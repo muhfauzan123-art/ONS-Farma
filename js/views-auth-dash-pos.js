@@ -1046,7 +1046,11 @@
       rx: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="M9 15h6"/>',
       warn: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
       sparkles: '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>',
-      key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>'
+      key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+      calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+      clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+      zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
     };
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="${cls || 'w-4 h-4 shrink-0'}">${p[name] || p.shield}</svg>`;
   }
@@ -1064,7 +1068,7 @@
     const hr = nowDt.getHours();
     const autoShift = (hr >= 15 && hr < 22) ? 'SORE' : 'PAGI';
     const greetWord = hr < 11 ? 'Selamat Pagi' : (hr < 15 ? 'Selamat Siang' : (hr < 19 ? 'Selamat Sore' : 'Selamat Malam'));
-    const greetIcon = hr < 11 ? '🌅' : (hr < 15 ? '☀️' : (hr < 19 ? '🌤️' : '🌙'));
+    const greetIcon = _loginIco(hr >= 18 || hr < 5 ? 'moon' : 'sun', 'w-3.5 h-3.5');
     const timeStr = nowDt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     const dateStr = nowDt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const isDark = !!(S().AppState && S().AppState.darkMode);
@@ -1116,8 +1120,9 @@
             <!-- Kartu Jam Operasional Live Desktop -->
             <div class="ons-login-clock-card hidden lg:flex items-center justify-between gap-3 shadow-lg">
               <div class="min-w-0">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-sky-200/80 flex items-center gap-1.5">
-                  <span>📅</span><span>${S().esc(dateStr)}</span>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-sky-200/85 flex items-center gap-1.5 whitespace-nowrap">
+                  ${_loginIco('calendar', 'w-3.5 h-3.5 text-sky-300 shrink-0')}
+                  <span>${S().esc(dateStr)}</span>
                 </div>
                 <div class="text-2xl sm:text-3xl font-extrabold font-mono-num tracking-tight text-white mt-1 flex items-baseline gap-2">
                   <span id="loginLiveClock">${S().esc(timeStr)}</span>
@@ -1125,8 +1130,8 @@
                 </div>
               </div>
               <div class="text-right shrink-0">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-sm ${autoShift === 'PAGI' ? 'bg-amber-400/25 text-amber-100 border border-amber-300/40' : 'bg-indigo-400/25 text-indigo-100 border border-indigo-300/40'}">
-                  <span>${autoShift === 'PAGI' ? '☀️' : '🌙'}</span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-sm whitespace-nowrap ${autoShift === 'PAGI' ? 'bg-amber-400/25 text-amber-100 border border-amber-300/40' : 'bg-indigo-400/25 text-indigo-100 border border-indigo-300/40'}">
+                  ${_loginIco(autoShift === 'PAGI' ? 'sun' : 'moon', 'w-3.5 h-3.5 shrink-0')}
                   <span>${autoShift === 'PAGI' ? 'Shift Pagi (08–15)' : 'Shift Sore (15–22)'}</span>
                 </span>
               </div>
@@ -1140,21 +1145,21 @@
               </div>
               <div class="space-y-2">
                 <div class="ons-login-feature-pill">
-                  <span class="ons-login-feat-icon text-amber-300 bg-amber-400/15 border border-amber-300/30">⚡</span>
+                  <span class="ons-login-feat-icon text-amber-300 bg-amber-400/15 border border-amber-300/30">${_loginIco('zap', 'w-4 h-4')}</span>
                   <div class="min-w-0">
                     <div class="font-bold text-white text-[12px]">Kasir POS Cepat &amp; Struk Thermal</div>
                     <div class="text-[10.5px] text-sky-100/75 leading-tight">Transaksi hitungan detik, cetak Bluetooth/USB 58 &amp; 80mm.</div>
                   </div>
                 </div>
                 <div class="ons-login-feature-pill">
-                  <span class="ons-login-feat-icon text-emerald-300 bg-emerald-400/15 border border-emerald-300/30">🛡️</span>
+                  <span class="ons-login-feat-icon text-emerald-300 bg-emerald-400/15 border border-emerald-300/30">${_loginIco('shield', 'w-4 h-4')}</span>
                   <div class="min-w-0">
                     <div class="font-bold text-white text-[12px]">Kontrol Stok FEFO &amp; ED CDOB BPOM</div>
                     <div class="text-[10.5px] text-sky-100/75 leading-tight">Deteksi dini obat kadaluarsa, batch lot, &amp; kartu stok otomatis.</div>
                   </div>
                 </div>
                 <div class="ons-login-feature-pill">
-                  <span class="ons-login-feat-icon text-sky-300 bg-sky-400/15 border border-sky-300/30">📊</span>
+                  <span class="ons-login-feat-icon text-sky-300 bg-sky-400/15 border border-sky-300/30">${_loginIco('chart', 'w-4 h-4')}</span>
                   <div class="min-w-0">
                     <div class="font-bold text-white text-[12px]">Laba Bersih &amp; Cloud Google Drive</div>
                     <div class="text-[10.5px] text-sky-100/75 leading-tight">Laporan keuangan transparan real-time &amp; cadangan otomatis.</div>
@@ -1166,16 +1171,16 @@
             <!-- Kepatuhan Hukum & Jam Ops Tanpa Truncation -->
             <div class="hidden lg:block space-y-2">
               <div class="ons-login-meta-chip">
-                <span class="text-emerald-300 shrink-0">${_loginIco('shield', 'w-4 h-4')}</span>
+                <span class="${prof.no_sia ? 'text-emerald-300' : 'text-amber-300'} shrink-0">${_loginIco('shield', 'w-4 h-4')}</span>
                 <div class="min-w-0 flex-1">
                   <div class="font-bold text-white text-[11.5px] truncate">${prof.no_sia ? `SIA: ${S().esc(prof.no_sia)}` : 'Izin SIA belum diisi'}</div>
-                  <div class="text-[10.5px] text-sky-200/80 truncate">${S().esc(prof.kota || 'Indonesia')} &bull; SIPA APJ: ${S().esc(prof.sipa_pemilik || prof.no_sipa || 'Aktif')}</div>
+                  <div class="text-[10.5px] text-sky-200/80 truncate">${S().esc(prof.kota || 'Indonesia')} &bull; SIPA APJ: ${S().esc(prof.sipa_pemilik || prof.no_sipa || 'Belum diatur')}</div>
                 </div>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">Aktif</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${prof.no_sia ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${prof.no_sia ? 'Aktif' : 'Lengkapi'}</span>
               </div>
               <div class="flex flex-col sm:flex-row gap-2">
                 <div class="ons-login-meta-chip flex-1 min-w-0">
-                  <span class="shrink-0 text-amber-300 text-sm">🕒</span>
+                  <span class="shrink-0 text-amber-300">${_loginIco('clock', 'w-3.5 h-3.5')}</span>
                   <span class="font-semibold text-[11px] truncate text-slate-100">${S().esc(jamOps)}</span>
                 </div>
                 <div class="ons-login-meta-chip shrink-0">
@@ -1192,29 +1197,35 @@
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="w-2.5 h-2.5 rounded-full shrink-0 ${demoMode ? 'bg-amber-400 ring-4 ring-amber-400/20' : 'bg-emerald-400 animate-pulse ring-4 ring-emerald-400/20'}"></span>
-                  <span class="text-[11px] font-black uppercase tracking-wider ${demoMode ? 'text-amber-300' : 'text-emerald-300'}">${demoMode ? 'Mode Lokal / Uji Coba' : 'Cloud Google Sheets Aktif'}</span>
+                  <span class="text-[11px] font-black uppercase tracking-wider ${demoMode ? 'text-amber-300' : 'text-emerald-300'}">${demoMode ? 'Mode Demo Lokal' : 'Cloud Google Sheets Aktif'}</span>
                 </div>
                 <button type="button" onclick="window.pingBackendHealth()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 text-[10.5px] font-bold text-white transition-all shrink-0 flex items-center gap-1">
-                  <span>⚡</span><span>Tes Koneksi</span>
+                  ${_loginIco('zap', 'w-3 h-3 text-amber-300')}<span>Tes Koneksi</span>
                 </button>
               </div>
-              <div id="loginConnDesc" class="text-[11px] text-slate-200/90 leading-snug">${demoMode ? 'Data tersimpan di perangkat ini (mode uji coba lokal).' : (gasConfigured ? 'Sinkronisasi real-time ke Google Sheets & Drive Apotek.' : 'URL Google Apps Script belum terpasang di config.js.')}</div>
+              <div id="loginConnDesc" class="text-[11px] text-slate-200/90 leading-snug">${demoMode ? 'Data tersimpan di perangkat ini (Mode Demo Lokal).' : (gasConfigured ? 'Sinkronisasi real-time ke Google Sheets & Drive Apotek.' : 'URL Google Apps Script belum terpasang di config.js.')}</div>
               <div id="loginPingResult" class="text-[10.5px] font-mono-num text-emerald-300 font-bold hidden"></div>
             </div>
 
-            ${demoMode ? `<div class="grid grid-cols-2 gap-2" role="group" aria-label="Pilih Mode Backend">
-              <button type="button" onclick="window.switchBackendMode('DEMO')" class="ons-login-mode-btn is-active-demo">
-                ${_loginIco('check', 'w-3.5 h-3.5')}
-                <span>Mode Lokal</span>
-              </button>
-              <button type="button" onclick="window.switchBackendMode('LIVE')" class="ons-login-mode-btn">
-                ${_loginIco('cloud', 'w-3.5 h-3.5')}
-                <span>Buka Cloud Live</span>
-              </button>
+            ${demoMode ? `<div class="space-y-2">
+              <div class="grid grid-cols-2 gap-2" role="group" aria-label="Pilih Mode Backend">
+                <button type="button" onclick="window.switchBackendMode('DEMO')" class="ons-login-mode-btn is-active-demo">
+                  ${_loginIco('check', 'w-3.5 h-3.5')}
+                  <span>Mode Demo Lokal</span>
+                </button>
+                <button type="button" onclick="window.switchBackendMode('LIVE')" class="ons-login-mode-btn">
+                  ${_loginIco('cloud', 'w-3.5 h-3.5')}
+                  <span>Buka Cloud Live</span>
+                </button>
+              </div>
+              <div class="text-[10.5px] text-sky-200/75 px-1 flex items-center justify-between">
+                <span>ONS Farma Digital v${S().esc(appVer)}</span>
+                <span class="text-amber-300 font-semibold">Uji Coba Lokal</span>
+              </div>
             </div>` : `<div class="flex items-center justify-between text-[10.5px] text-sky-200/75 px-1">
               <span>ONS Farma Digital v${S().esc(appVer)}</span>
               <button type="button" onclick="window.switchBackendMode('DEMO')" class="text-sky-300 hover:text-white hover:underline font-semibold flex items-center gap-1">
-                <span>Mode Uji Coba Lokal</span><span>&rarr;</span>
+                <span>Mode Demo Lokal</span><span>&rarr;</span>
               </button>
             </div>`}
           </div>
@@ -1260,12 +1271,12 @@
                 <input type="hidden" id="loginShift" value="${autoShift}"/>
                 <div class="ons-shift-seg" role="group" aria-label="Pilih Shift Operasional">
                   <button type="button" data-login-shift="PAGI" onclick="window.selectLoginShift('PAGI')" class="ons-shift-seg-btn ${autoShift === 'PAGI' ? 'is-active' : ''}">
-                    <span class="text-sm">☀️</span>
+                    ${_loginIco('sun', 'w-3.5 h-3.5 shrink-0')}
                     <span class="font-extrabold">Shift Pagi</span>
                     <span class="text-[10.5px] opacity-80 font-mono-num">(08:00 – 15:00)</span>
                   </button>
                   <button type="button" data-login-shift="SORE" onclick="window.selectLoginShift('SORE')" class="ons-shift-seg-btn ${autoShift === 'SORE' ? 'is-active' : ''}">
-                    <span class="text-sm">🌙</span>
+                    ${_loginIco('moon', 'w-3.5 h-3.5 shrink-0')}
                     <span class="font-extrabold">Shift Sore</span>
                     <span class="text-[10.5px] opacity-80 font-mono-num">(15:00 – 22:00)</span>
                   </button>
@@ -1356,7 +1367,9 @@
                   <span>Google Drive</span>
                 </span>
               </div>
-              ${!demoMode ? `<button type="button" onclick="window.switchBackendMode('DEMO')" class="text-blue-600 dark:text-sky-400 font-bold hover:underline">Mode Lokal &rarr;</button>` : `<span class="font-bold text-amber-600 dark:text-amber-400">Mode Sandbox</span>`}
+              ${!demoMode
+                ? `<button type="button" onclick="window.switchBackendMode('DEMO')" class="lg:hidden text-blue-600 dark:text-sky-400 font-bold hover:underline">Mode Demo Lokal &rarr;</button>`
+                : `<button type="button" onclick="window.switchBackendMode('LIVE')" class="lg:hidden text-amber-600 dark:text-amber-400 font-bold hover:underline">Buka Cloud Live &rarr;</button>`}
             </div>
           </div>
         </div>
@@ -2445,7 +2458,7 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3.5 min-w-0">
           <div class="flex items-start gap-3 sm:gap-3.5 min-w-0">
             <div class="relative shrink-0 pt-0.5">
-              <img src="${S().esc(fotoPem && S().getRole() === 'Pemilik' ? fotoPem : usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border-2 border-white/40 shadow-lg object-cover bg-white"/>
+              <img src="${S().esc(fotoPem && S().getRole() === 'Pemilik' ? fotoPem : usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border-2 border-white/40 dark:border-slate-500/60 shadow-lg object-cover bg-white/95 dark:bg-slate-800/90 p-0.5"/>
               <span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full ${activeShift ? 'bg-emerald-400' : 'bg-amber-400'} border-2 border-[#0A192F]" title="${activeShift ? 'Shift Kasir Terbuka' : 'Shift Belum Dibuka'}"></span>
             </div>
             <div class="flex-1 min-w-0 space-y-1.5">
@@ -2464,7 +2477,7 @@
           </div>
           <!-- Primary Hero Actions -->
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            ${canPos ? `<button type="button" onclick="navigateView('pos','kasir')" class="ons-dash-hero-btn ons-dash-hero-btn-primary shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h8M6 12h12M6 16h6"/></svg><span>Kasir POS (F2)</span></button>` : ''}
+            ${canPos ? `<button type="button" onclick="navigateView('pos','kasir')" class="ons-dash-hero-btn ons-dash-hero-btn-primary shadow-lg"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h8M6 12h12M6 16h6"/></svg><span>Kasir POS <span class="ons-kbd-desktop opacity-85">(F2)</span></span></button>` : ''}
             ${seeCost ? `<button type="button" onclick="window.openOwnerDailyDigestModal()" class="ons-dash-hero-btn bg-emerald-500/25 hover:bg-emerald-500/35 text-white border-emerald-300/35" title="Kirim Rekap Harian ke WA Pemilik"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Rekap WA</span></button>` : ''}
           </div>
         </div>
@@ -2480,7 +2493,7 @@
           <div class="flex items-center gap-1.5">
             ${seeCost ? (() => {
               const bk = S().getLastBackupInfo ? S().getLastBackupInfo() : { isOverdue: false, label: '-' };
-              return `<button type="button" onclick="window.runQuickBackupNow()" class="ons-dash-hero-btn text-[11px] py-1 px-2.5 ${bk.isOverdue ? 'bg-amber-500/30 border-amber-300/60' : ''}" title="Backup Data (Terakhir: ${S().esc(bk.label)})"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Backup Data</span>${bk.isOverdue ? '<span class="px-1.5 py-0.2 rounded-full bg-amber-300 text-slate-900 text-[9.5px] font-extrabold">Perlu</span>' : ''}</button>`;
+              return `<button type="button" onclick="window.runQuickBackupNow()" class="ons-dash-hero-btn text-[11px] py-1 px-2.5 ${bk.isOverdue ? 'bg-amber-500/25 border-amber-300/45' : ''}" title="Backup Data (Terakhir: ${S().esc(bk.label)})"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Backup Data</span>${bk.isOverdue ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-300/90 dark:bg-amber-400/25 text-slate-900 dark:text-amber-200 border border-amber-400/40 text-[9.5px] font-extrabold">Perlu</span>' : ''}</button>`;
             })() : ''}
             <button type="button" onclick="if(window.openCommandPalette)window.openCommandPalette()" class="ons-dash-hero-btn text-[11px] py-1 px-2.5 md:hidden" title="Cari Cepat"><span>Cari</span></button>
           </div>
@@ -2923,7 +2936,7 @@
             <circle cx="60" cy="60" r="40" fill="none" stroke="url(#onsAuditRingGrad)" stroke-width="11" stroke-linecap="round"
               stroke-dasharray="${dashArray} 251.2" transform="rotate(-90 60 60)"/>
             <text x="60" y="57" text-anchor="middle" font-size="22" font-weight="800" fill="currentColor">${readiness}%</text>
-            <text x="60" y="74" text-anchor="middle" font-size="9" fill="#64748B">Skor ${auditChecked}/${auditItems.length || 3} Audit</text>
+            <text x="60" y="74" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--ons-text-soft)">Skor ${auditChecked}/${auditItems.length || 3} Audit</text>
           </svg>
           <div class="w-full space-y-1.5 text-xs pt-2 border-t" style="border-color:var(--ons-border)">
             ${auditItems.slice(0, 4).map((it) => `
@@ -3665,11 +3678,11 @@
           </div>
           <div class="p-3 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
             <div class="text-[10.5px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Pesanan Aktif</div>
-            <div class="text-sm sm:text-base font-extrabold font-mono-num text-sky-600 dark:text-sky-400 mt-1">${openSpList.length} SP <span class="text-xs font-semibold">(${S().rp(pesananAktifRp)})</span></div>
+            <div class="text-sm sm:text-base font-extrabold font-mono-num text-sky-600 dark:text-sky-400 mt-1 flex flex-wrap items-baseline gap-x-1.5"><span>${openSpList.length} SP</span><span class="text-xs font-semibold whitespace-nowrap">(${S().rp(pesananAktifRp)})</span></div>
           </div>
           <div class="p-3 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
             <div class="text-[10.5px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Faktur Belum Lunas</div>
-            <div class="text-sm sm:text-base font-extrabold font-mono-num text-amber-600 dark:text-amber-400 mt-1">${openFakturList.length} Faktur <span class="text-xs font-semibold">(${S().rp(hutangPembelianRp)})</span></div>
+            <div class="text-sm sm:text-base font-extrabold font-mono-num text-amber-600 dark:text-amber-400 mt-1 flex flex-wrap items-baseline gap-x-1.5"><span>${openFakturList.length} Faktur</span><span class="text-xs font-semibold whitespace-nowrap">(${S().rp(hutangPembelianRp)})</span></div>
           </div>
           <div class="p-3 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
             <div class="text-[10.5px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Jatuh Tempo &le;7 Hari</div>
@@ -3872,7 +3885,7 @@
 
     const totalKatalog = (st.masterObat || []).length;
     const safeStockCount = Math.max(0, totalKatalog - invStatus.defectaProducts.length);
-    const safeStockPct = totalKatalog > 0 ? Math.round((safeStockCount / totalKatalog) * 100) : 100;
+    const safeStockPct = totalKatalog > 0 ? Math.round((safeStockCount / totalKatalog) * 100) : 0;
 
     // Prioritas Defecta Kritis
     const defectaList = (st.masterObat || []).filter((o) => {
@@ -4335,6 +4348,14 @@
 
   function renderPosCatalogCardsHtml(catalog, cart) {
     if (!catalog.length) {
+      const totalMaster = (S().AppState && Array.isArray(S().AppState.masterObat)) ? S().AppState.masterObat.length : 0;
+      if (totalMaster === 0) {
+        return `<div class="col-span-full p-8 text-center rounded-2xl border border-dashed space-y-2.5" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
+          <div class="text-sm font-bold">Katalog Obat Masih Kosong</div>
+          <div class="text-xs" style="color:var(--ons-text-soft)">Belum ada produk obat terdaftar di apotek ini. Tambahkan produk di Master Data atau terima barang melalui Faktur PBF.</div>
+          <button type="button" onclick="navigateView('obat')" class="ons-btn ons-btn-primary text-xs py-1.5 px-4">Buka Master Produk &rarr;</button>
+        </div>`;
+      }
       return `<div class="col-span-full p-8 text-center rounded-2xl border border-dashed space-y-2.5" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
         <div class="text-sm font-bold">Obat tidak ditemukan pada filter saat ini</div>
         <div class="text-xs" style="color:var(--ons-text-soft)">Coba ubah kata kunci pencarian, hapus filter golongan BPOM, atau tampilkan semua status stok.</div>
@@ -4879,12 +4900,12 @@
               </div>
             </div>
             ${seeCost ? `<div class="ons-dd-wrap inline-block">
-              <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-emerald text-xs h-9 px-3.5 font-semibold rounded-xl">📤 Ekspor &#9662;</button>
+              <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-emerald text-xs h-9 px-3.5 font-semibold rounded-xl inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Ekspor &#9662;</span></button>
               <div class="ons-dd-items hidden">
                 <div class="ons-float-hdr">Unduh Riwayat Penjualan</div>
-                <button type="button" onclick="window.exportPosHistoryExcel('xlsx')" class="ons-float-item"><span>📗</span><span>Export Excel (.xlsx)</span></button>
-                <button type="button" onclick="window.exportPosHistoryExcel('csv')" class="ons-float-item"><span>📄</span><span>Export CSV</span></button>
-                <button type="button" onclick="window.exportPosHistoryExcel('pdf')" class="ons-float-item"><span>📕</span><span>Export PDF</span></button>
+                <button type="button" onclick="window.exportPosHistoryExcel('xlsx')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h8"/></svg><span>Export Excel (.xlsx)</span></button>
+                <button type="button" onclick="window.exportPosHistoryExcel('csv')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Export CSV</span></button>
+                <button type="button" onclick="window.exportPosHistoryExcel('pdf')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg><span>Export PDF</span></button>
               </div>
             </div>` : ''}
             <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-primary text-xs h-9 px-3.5 rounded-xl">Segarkan</button>
@@ -5227,16 +5248,16 @@
         </div>
 
         <div class="ons-pos-fee-row">
-          <div class="flex items-center gap-1.5">
-            <span class="font-semibold">Diskon Faktur</span>
-            <div class="ons-pos-disc-toggle rounded-lg overflow-hidden border">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="font-semibold whitespace-nowrap">Diskon</span>
+            <div class="ons-pos-disc-toggle rounded-lg overflow-hidden border shrink-0">
               <button type="button" onclick="window.setCartDiscMode('PCT')" class="${cart.diskon_mode === 'PCT' ? 'is-active' : ''}">%</button>
               <button type="button" onclick="window.setCartDiscMode('RP')" class="${cart.diskon_mode !== 'PCT' ? 'is-active' : ''}">Rp</button>
             </div>
           </div>
-          <div class="flex items-center gap-1">
-            <input id="posRightDiscInp" type="number" min="0" max="${cart.diskon_mode === 'PCT' ? 100 : totals.subAfterItemDisc}" value="${cart.diskon_input || 0}" oninput="window.onPosFeeChange('diskon_input', this.value)" onchange="window.applyCartDiscInput(this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 rounded-xl"/>
-            <span class="text-[11px] font-bold shrink-0">${cart.diskon_mode === 'PCT' ? '%' : 'Rp'}</span>
+          <div class="relative w-full">
+            <input id="posRightDiscInp" type="number" min="0" max="${cart.diskon_mode === 'PCT' ? 100 : totals.subAfterItemDisc}" value="${cart.diskon_input || 0}" oninput="window.onPosFeeChange('diskon_input', this.value)" onchange="window.applyCartDiscInput(this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 pr-8 rounded-xl w-full"/>
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold pointer-events-none select-none" style="color:var(--ons-text-soft)">${cart.diskon_mode === 'PCT' ? '%' : 'Rp'}</span>
           </div>
         </div>
 
@@ -5288,11 +5309,11 @@
         <div class="grid grid-cols-2 gap-2 pt-2">
           <button id="posBayarPrimaryBtn" type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-btn ons-btn-primary py-2.5 text-xs font-extrabold shadow-sm justify-center rounded-xl">
             <span>Bayar</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] bg-white/20 font-mono-num">F2</span>
+            <span class="ons-kbd-desktop px-1.5 py-0.5 rounded text-[10px] bg-white/20 font-mono-num">F2</span>
           </button>
           <button id="posTundaPrimaryBtn" type="button" onclick="window.openHoldCartModal()" class="ons-btn ons-btn-ghost py-2.5 text-xs font-bold border justify-center rounded-xl" style="border-color:var(--ons-border-strong)" title="Tahan transaksi sementara (F4)">
             <span>Tunda</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] bg-slate-200 dark:bg-slate-700 font-mono-num">F4</span>
+            <span class="ons-kbd-desktop px-1.5 py-0.5 rounded text-[10px] bg-slate-200 dark:bg-slate-700 font-mono-num">F4</span>
           </button>
         </div>
 
@@ -5311,20 +5332,20 @@
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-bold">Pelanggan</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono-num bg-blue-600 text-white font-bold">F7</span>
+            <span class="ons-kbd-desktop px-1.5 py-0.5 rounded text-[10px] font-mono-num bg-blue-600 text-white font-bold">F7</span>
           </div>
           <div class="flex items-center gap-1 flex-1 min-w-[140px]">
             <select aria-label="Pilih Pelanggan" onchange="window.onPosMemberChange(this.value)" class="ons-select text-xs h-8 py-1 flex-1 rounded-xl">
               <option value="UMUM" ${cart.id_member === 'UMUM' ? 'selected' : ''}>Pasien Umum</option>
               ${st.members.map((m) => `<option value="${m.id_member}" ${cart.id_member === m.id_member ? 'selected' : ''}>${S().esc(m.nama_pasien)}</option>`).join('')}
             </select>
-            <button type="button" onclick="window.openPosQuickAddCustomerModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Tambah Pelanggan Baru">+</button>
+            <button type="button" aria-label="Tambah Pelanggan Baru" onclick="window.openPosQuickAddCustomerModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Tambah Pelanggan Baru">+</button>
           </div>
         </div>
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-bold">Dokter</span>
-            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono-num bg-blue-600 text-white font-bold">F6</span>
+            <span class="ons-kbd-desktop px-1.5 py-0.5 rounded text-[10px] font-mono-num bg-blue-600 text-white font-bold">F6</span>
           </div>
           <div class="flex items-center gap-1 flex-1 min-w-[140px]">
             <select aria-label="Pilih Dokter" onchange="window.onPosDoctorChange(this.value)" class="ons-select text-xs h-8 py-1 flex-1 rounded-xl">
@@ -5335,7 +5356,7 @@
               }).join('')}
               ${cart.dokter_nama && !dokterList.some((d) => (d.nama_dokter || d.nama) === cart.dokter_nama) ? `<option value="${S().esc(cart.dokter_nama)}" selected>${S().esc(cart.dokter_nama)}</option>` : ''}
             </select>
-            <button type="button" onclick="window.openPosQuickAddDoctorModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Input / Tambah Dokter Resep">+</button>
+            <button type="button" aria-label="Tambah Dokter Resep" onclick="window.openPosQuickAddDoctorModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Input / Tambah Dokter Resep">+</button>
           </div>
         </div>
       </div>
@@ -5515,17 +5536,20 @@
         <div class="ons-pos-dropdown w-full lg:flex-1 lg:min-w-[260px]">
           <div class="ons-pos-search-pill rounded-xl">
             <svg class="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input id="posSearchInput" placeholder="${(global.innerWidth || 1024) < 640 ? 'Cari obat atau scan barcode…' : '[F2] Cari nama obat, kode, zat aktif, atau scan barcode...'}" value="${S().esc(st.posSearchQ)}" oninput="window.onPosSearch(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();window.posAddFirstMatch();}"/>
-            <button id="posSearchClearBtn" type="button" onclick="window.clearPosSearchInput()" class="${String(st.posSearchQ || '').trim() ? '' : 'hidden'} px-2 py-0.5 rounded text-sm font-bold text-red-500 hover:bg-red-500/10" title="Bersihkan pencarian">&times;</button>
-            <button type="button" onclick="window.startPosCameraScan()" class="ons-btn ons-btn-primary text-xs py-1 px-3 min-h-0 h-8 rounded-lg font-bold shadow-sm shrink-0" title="Scan Barcode Kamera">Scan Barcode</button>
+            <input id="posSearchInput" placeholder="${(global.innerWidth || 1024) < 640 ? 'Cari obat / barcode…' : '[F1] Cari nama obat, kode, zat aktif, atau scan barcode...'}" value="${S().esc(st.posSearchQ)}" oninput="window.onPosSearch(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();window.posAddFirstMatch();}"/>
+            <button id="posSearchClearBtn" type="button" aria-label="Bersihkan pencarian" onclick="window.clearPosSearchInput()" class="${String(st.posSearchQ || '').trim() ? '' : 'hidden'} px-2 py-0.5 rounded text-sm font-bold text-red-500 hover:bg-red-500/10" title="Bersihkan pencarian">&times;</button>
+            <button type="button" aria-label="Scan Barcode Kamera" onclick="window.startPosCameraScan()" class="ons-btn ons-btn-primary text-xs py-1 px-2.5 sm:px-3 min-h-0 h-8 rounded-lg font-bold shadow-sm shrink-0 inline-flex items-center gap-1.5" title="Scan Barcode Kamera">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+              <span class="hidden sm:inline">Scan</span>
+            </button>
           </div>
           <div id="posSearchDropdown" class="ons-pos-search-menu ${String(st.posSearchQ || '').trim() ? '' : 'hidden'}">${String(st.posSearchQ || '').trim() ? renderPosSearchDropdownHtml(catalog) : ''}</div>
         </div>
         <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto lg:ml-auto">
           <div class="grid grid-cols-3 sm:flex items-center gap-1.5 w-full sm:w-auto">
-            <button type="button" onclick="window.openRacikanModalFromPos && window.openRacikanModalFromPos()" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1" title="Resep Dokter &amp; Obat Racikan (Compound)"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span>+ Racikan</span></button>
-            <button type="button" onclick="window.openDosageCalculatorModal && window.openDosageCalculatorModal()" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1" title="Kalkulator Dosis &amp; Aturan Pakai"><svg class="w-3.5 h-3.5 shrink-0 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/></svg><span>Hitung Dosis</span></button>
-            <button type="button" onclick="window.openClearPosCartModal()" class="ons-pos-bar-tool font-bold rounded-xl text-red-600 dark:text-red-400 justify-center text-center inline-flex items-center gap-1" title="Kosongkan Keranjang"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Bersihkan</span></button>
+            <button type="button" onclick="window.openRacikanModalFromPos && window.openRacikanModalFromPos()" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Resep Dokter &amp; Obat Racikan (F9)"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span>Racikan</span></button>
+            <button type="button" onclick="window.openDosageCalculatorModal && window.openDosageCalculatorModal()" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Kalkulator Dosis &amp; Aturan Pakai"><svg class="w-3.5 h-3.5 shrink-0 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/></svg><span class="sm:hidden">Dosis</span><span class="hidden sm:inline">Hitung Dosis</span></button>
+            <button type="button" onclick="window.openClearPosCartModal()" class="ons-pos-bar-tool font-bold rounded-xl text-red-600 dark:text-red-400 justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Kosongkan Keranjang"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Bersihkan</span></button>
           </div>
           <div class="ons-pos-total-box flex flex-col items-end justify-center">
             <div class="text-[9px] uppercase tracking-wider font-extrabold text-blue-200">TOTAL TAGIHAN</div>
@@ -5620,10 +5644,9 @@
                 <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
               </div>
               <div class="font-extrabold text-base mb-1" style="color:var(--ons-text-main)">Keranjang Masih Kosong</div>
-              <div class="text-xs max-w-md mx-auto mb-4">Ketik nama obat atau barcode di kolom pencarian (<span class="ons-shortcut-kbd">F2</span>), scan barcode kamera, atau klik produk pada katalog cepat di bawah.</div>
+              <div class="text-xs max-w-md mx-auto mb-4">Ketik nama obat atau barcode di kolom pencarian<span class="ons-kbd-desktop"> (<span class="ons-shortcut-kbd">F1</span>)</span>, pindai barcode kamera, atau klik produk pada katalog cepat di bawah.</div>
               <div class="flex flex-wrap items-center justify-center gap-2">
-                <button type="button" onclick="document.getElementById('posSearchInput')?.focus()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3.5 rounded-xl shadow-sm">Cari Produk (F2)</button>
-                <button type="button" onclick="window.startPosCameraScan()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3.5 rounded-xl border" style="border-color:var(--ons-border-strong)">Scan Barcode</button>
+                <button type="button" onclick="document.getElementById('posSearchInput')?.focus()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3.5 rounded-xl shadow-sm">Cari Produk <span class="ons-kbd-desktop opacity-85">(F1)</span></button>
               </div>
             </div>`}
 
@@ -5691,37 +5714,39 @@
       <!-- Bottom Action & Status Strip -->
       <div class="ons-pos-bottom-bar rounded-2xl p-3 shadow-sm">
         <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" onclick="window.openCartEtiketModal(0)" class="ons-pos-bar-tool font-semibold rounded-xl" title="Cetak Etiket Obat Putih/Biru">&#127991; Cetak Etiket</button>
-          <button type="button" onclick="window.openCopyResepFromPosModal()" class="ons-pos-bar-tool font-semibold rounded-xl" title="Salinan Resep p.c.c">&#128221; Copy Resep</button>
-          <button type="button" onclick="window.openKasMasukModal()" class="ons-pos-bar-tool font-semibold rounded-xl" title="Catat Kas Masuk Laci (Modal Tambahan / Tukar Receh)">+ Kas Masuk</button>
-          <button type="button" onclick="window.openKasKeluarModal()" class="ons-pos-bar-tool font-semibold rounded-xl" title="Catat Kas Keluar Laci (Petty Cash Operasional / Beli Plastik)">- Kas Keluar</button>
-          <button type="button" onclick="window.setPosSubTab('riwayat')" class="ons-pos-bar-tool font-semibold rounded-xl" title="Daftar Penjualan &amp; Draft">&#128203; Riwayat Penjualan</button>
-          <button type="button" onclick="window.setPosSubTab('tertolak')" class="ons-pos-bar-tool font-semibold rounded-xl text-amber-700 dark:text-amber-300" title="Catat Penjualan Tertolak / Lost Sales">&#9888; Obat Kosong</button>
-          <span class="px-2.5 py-1 rounded-xl font-semibold text-[11px] border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-soft)">${S().esc(prof.status_pajak || 'Non-PKP')}</span>
+          <button type="button" onclick="window.openCartEtiketModal(0)" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1.5" title="Cetak Etiket Obat Putih/Biru"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Cetak Etiket</span></button>
+          <button type="button" onclick="window.openCopyResepFromPosModal()" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1.5" title="Salinan Resep p.c.c"><svg class="w-3.5 h-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Copy Resep</span></button>
+          <button type="button" onclick="window.openKasMasukModal()" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1" title="Catat Kas Masuk Laci (Modal Tambahan / Tukar Receh)"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Kas Masuk</span></button>
+          <button type="button" onclick="window.openKasKeluarModal()" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1" title="Catat Kas Keluar Laci (Petty Cash Operasional / Beli Plastik)"><svg class="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Kas Keluar</span></button>
+          <button type="button" onclick="window.setPosSubTab('riwayat')" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1.5" title="Daftar Penjualan &amp; Draft"><svg class="w-3.5 h-3.5 shrink-0 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg><span>Riwayat Penjualan</span></button>
+          <button type="button" onclick="window.setPosSubTab('tertolak')" class="ons-pos-bar-tool font-semibold rounded-xl text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5" title="Catat Penjualan Tertolak / Lost Sales"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Obat Kosong</span></button>
         </div>
-        <div class="flex flex-wrap items-center gap-2 ml-auto">
+        <div class="flex flex-wrap items-center gap-2 ml-auto pt-1 sm:pt-0">
           <label class="flex items-center gap-1.5 text-[11px] font-semibold" style="color:var(--ons-text-soft)">
             <span>Tgl. Transaksi:</span>
             <input type="date" value="${S().esc(cart.tgl_transaksi || todayYmd)}" onchange="ONSStore.AppState.carts[ONSStore.AppState.activeCartIdx].tgl_transaksi=this.value" class="ons-input text-xs font-mono-num py-1 px-2.5 h-8 w-36 rounded-xl"/>
           </label>
-          <span class="px-3 py-1 rounded-xl font-bold text-xs border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-main)">${S().esc(branchLabel)}</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold select-none" style="background:transparent;border:1px dashed var(--ons-border-strong);color:var(--ons-text-soft)" title="Status Pajak Apotek"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>${S().esc(prof.status_pajak || 'Non-PKP')}</span>
+          <span class="px-3 py-1 rounded-xl font-bold text-xs border select-none" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-main)">${S().esc(branchLabel)}</span>
         </div>
       </div>
-      <!-- Mobile Floating Quick-Checkout Dock (Sticky di atas Mobile Bottom Nav saat Keranjang Terisi) -->
-      ${cart.items.length ? `
-      <aside aria-label="Ringkasan Cepat Kasir Mobile" class="ons-pos-mobile-checkout-dock lg:hidden fixed z-30 bottom-[4.2rem] inset-x-2 p-2.5 rounded-2xl flex items-center justify-between gap-2 shadow-2xl backdrop-blur-xl border border-blue-500/30" style="background:rgba(15, 23, 42, 0.92); color:#FFFFFF;">
+      <!-- Mobile Floating Quick-Checkout Dock (Sticky di atas Mobile Bottom Nav) -->
+      <aside aria-label="Ringkasan Cepat Kasir Mobile" class="ons-pos-mobile-checkout-dock lg:hidden fixed z-30 bottom-[4.35rem] inset-x-2 p-2.5 rounded-2xl flex items-center justify-between gap-2 shadow-2xl backdrop-blur-xl border border-blue-500/30" style="background:rgba(15, 23, 42, 0.94); color:#FFFFFF;">
         <div class="min-w-0 flex-1 pl-1">
-          <div class="text-[9.5px] uppercase tracking-wider font-extrabold text-blue-300 truncate">${cart.items.length} ITEM &bull; ${totals.pembulatan !== 0 ? 'PEMBULATAN AKTIF' : 'FEFO'}</div>
+          <div class="text-[9.5px] uppercase tracking-wider font-extrabold text-blue-300 truncate">${cart.items.length ? `${cart.items.length} ITEM &bull; ${totals.pembulatan !== 0 ? 'PEMBULATAN AKTIF' : 'FEFO'}` : 'KASIR CEPAT FEFO'}</div>
           <div class="text-base font-black text-white font-mono-num leading-tight truncate">${S().rp(grandTotal)}</div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="window.openHoldCartModal()" class="ons-btn px-2.5 py-1.5 text-xs font-bold rounded-xl border border-white/20 text-white bg-white/10 hover:bg-white/20" title="Tunda Transaksi (F4)">Tunda</button>
-          <button type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-btn px-3.5 py-1.5 text-xs font-black rounded-xl text-white shadow-lg flex items-center gap-1" style="background:linear-gradient(135deg, #0066FE, #0052CC);">
-            <span>Bayar</span>
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-          </button>
+          ${cart.items.length
+            ? `<button type="button" onclick="window.openHoldCartModal()" class="ons-btn px-2.5 py-1.5 text-xs font-bold rounded-xl border border-white/20 text-white bg-white/10 hover:bg-white/20" title="Tunda Transaksi">Tunda</button>
+               <button type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-btn px-3.5 py-1.5 text-xs font-black rounded-xl text-white shadow-lg flex items-center gap-1" style="background:linear-gradient(135deg, #0066FE, #0052CC);">
+                 <span>Bayar</span>
+                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+               </button>`
+            : `<button type="button" onclick="document.getElementById('posSearchInput')?.focus();window.scrollTo({top:0,behavior:'smooth'});" class="ons-btn px-3 py-1.5 text-xs font-bold rounded-xl border border-white/20 text-white bg-white/10 hover:bg-white/20">Cari Obat</button>
+               <button type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-btn px-3.5 py-1.5 text-xs font-black rounded-xl text-white shadow-lg" style="background:linear-gradient(135deg, #0066FE, #0052CC);">Bayar</button>`}
         </div>
-      </aside>` : ''}
+      </aside>
     </div>`;
   }
   global.toggleDashAuditCheck = async (itemId, isChecked) => {
@@ -9002,21 +9027,39 @@
         const inp = document.getElementById('posSearchInput');
         if (inp) { e.preventDefault(); inp.focus(); inp.select(); }
       } else if (e.key === 'F2') {
-        e.preventDefault();
-        const bayarBtn = document.getElementById('posBayarPrimaryBtn');
-        if (bayarBtn) bayarBtn.click();
-        else if (window.posQuickCheckoutShortcut) window.posQuickCheckoutShortcut('TUNAI');
+        if (S().AppState && S().AppState.activeView === 'pos') {
+          e.preventDefault();
+          const bayarBtn = document.getElementById('posBayarPrimaryBtn');
+          if (bayarBtn) bayarBtn.click();
+          else if (window.posQuickCheckoutShortcut) window.posQuickCheckoutShortcut('TUNAI');
+        }
       } else if (e.key === 'F4') {
-        e.preventDefault();
-        const tundaBtn = document.getElementById('posTundaPrimaryBtn');
-        if (tundaBtn) tundaBtn.click();
-        else if (window.openHoldCartModal) window.openHoldCartModal();
+        if (S().AppState && S().AppState.activeView === 'pos') {
+          e.preventDefault();
+          const tundaBtn = document.getElementById('posTundaPrimaryBtn');
+          if (tundaBtn) tundaBtn.click();
+          else if (window.openHoldCartModal) window.openHoldCartModal();
+        }
+      } else if (e.key === 'F6') {
+        if (S().AppState && S().AppState.activeView === 'pos') {
+          e.preventDefault();
+          if (window.openPosQuickAddDoctorModal) window.openPosQuickAddDoctorModal();
+        }
       } else if (e.key === 'F7') {
-        e.preventDefault();
-        if (window.openPosQuickAddCustomerModal) window.openPosQuickAddCustomerModal();
+        if (S().AppState && S().AppState.activeView === 'pos') {
+          e.preventDefault();
+          if (window.openPosQuickAddCustomerModal) window.openPosQuickAddCustomerModal();
+        }
       } else if (e.key === 'F8') {
-        e.preventDefault();
-        if (window.openRacikanModalFromPos) window.openRacikanModalFromPos();
+        if (S().AppState && S().AppState.activeView === 'pos') {
+          e.preventDefault();
+          if (window.posQuickCheckoutShortcut) window.posQuickCheckoutShortcut('QRIS');
+        }
+      } else if (e.key === 'F9') {
+        if (S().AppState && S().AppState.activeView === 'pos') {
+          e.preventDefault();
+          if (window.openRacikanModalFromPos) window.openRacikanModalFromPos();
+        }
       }
     });
   }

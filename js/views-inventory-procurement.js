@@ -5631,43 +5631,39 @@
 
     const renderForm = () => `
       <div data-ws-custom="1" class="ons-wiz-shell">
-        <!-- Header Full-Screen Bersih & Fokus -->
-        <header class="ons-wiz-header">
-          <div class="flex items-center gap-3 min-w-0">
-            <button type="button" onclick="ONSStore.closeModal()" class="ons-ws-back-btn" title="Kembali">
-              <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
-              <span class="text-xs font-semibold">Kembali</span>
-            </button>
-            <div class="w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm" style="background:linear-gradient(135deg,#0066FE,#0284C7)">
-              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+        <!-- Header Full-Screen Ringkas & Fokus -->
+        <header class="ons-wiz-header py-2.5">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <div class="w-8 h-8 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm" style="background:linear-gradient(135deg,#0066FE,#0284C7)">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
             </div>
             <div class="min-w-0">
-              <h2 class="font-extrabold text-base md:text-lg tracking-tight truncate">${o.id_obat ? 'Edit Produk: ' + S().esc(o.nama_dagang) : 'Tambah Produk Obat Baru'}</h2>
-              <div class="text-xs text-slate-500 dark:text-slate-400 truncate">Formulir layar penuh yang lega &mdash; pilih bentuk produk lalu lengkapi data langkah demi langkah.</div>
+              <h2 class="font-extrabold text-sm md:text-base tracking-tight truncate">${o.id_obat ? 'Edit Produk: ' + S().esc(o.nama_dagang) : 'Tambah Produk Obat Baru'}</h2>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">Pilih bentuk sediaan lalu lengkapi data langkah demi langkah.</div>
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <span id="wizCompBadge" class="ons-ws-pill font-mono-num font-bold text-xs bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800">Data Wajib: 0/5</span>
-            <button type="button" onclick="window.toggleObatWizardMode('${S().esc(editId || '')}')" class="ons-btn ons-btn-ghost text-xs min-h-[36px] px-3">
+            <span id="wizCompBadge" class="ons-ws-pill font-mono-num font-bold text-[11px] bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 whitespace-nowrap">Data Wajib: 0/5</span>
+            <button type="button" onclick="window.toggleObatWizardMode('${S().esc(editId || '')}')" class="ons-btn ons-btn-ghost text-xs min-h-[34px] px-2.5 whitespace-nowrap">
               ${wizardFullScrollMode ? 'Mode 5 Tahap' : 'Tampilkan Semua'}
             </button>
-            <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup" class="ons-ws-close-btn" title="Tutup (Esc)">&times;</button>
+            <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup formulir produk" class="ons-ws-close-btn" title="Tutup (Esc)">&times;</button>
           </div>
         </header>
 
-        <!-- Stepper Penuh Terpusat (max-w-5xl) -->
-        ${!wizardFullScrollMode ? `<div class="ons-wiz-stepper-wrap py-2.5 px-4 md:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+        <!-- Stepper Ringkas Terpusat (max-w-5xl) -->
+        ${!wizardFullScrollMode ? `<div class="ons-wiz-stepper-wrap py-2 px-4 md:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
           <div class="max-w-5xl mx-auto">
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2" id="wizStepNav">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5" id="wizStepNav">
               ${steps.map((stItem) => {
                 const stCls = stItem.n === wizardStep ? 'is-active' : '';
-                return `<button type="button" onclick="window.setObatWizardStep(${stItem.n})" class="ons-wiz-step-btn ${stCls} py-2 px-3 min-h-[40px] rounded-xl flex items-center gap-2">
+                return `<button type="button" onclick="window.setObatWizardStep(${stItem.n})" class="ons-wiz-step-btn ${stCls} py-1.5 px-2.5 min-h-[34px] rounded-xl flex items-center gap-2">
                   <span id="wizStepBadge${stItem.n}" class="ons-wiz-step-num w-5 h-5 text-[11px] font-bold rounded-full flex items-center justify-center shrink-0">${stItem.n}</span>
                   <span class="font-bold text-xs truncate">${stItem.label}</span>
                 </button>`;
               }).join('')}
             </div>
-            <div class="ons-wiz-progress-track mt-2 h-1 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div class="ons-wiz-progress-track mt-1.5 h-1 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
               <div id="wizProgFill" class="ons-wiz-progress-fill h-full bg-blue-600 rounded-full transition-all duration-300" style="width:${(wizardStep / 5) * 100}%"></div>
             </div>
           </div>
@@ -8360,46 +8356,49 @@
 
     const selectedCount = edSelectedIds.size;
     return `<div class="space-y-4">
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div class="ons-glance-tile">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Batch Gudang</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-500/10 text-blue-600">FEFO System</span>
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="ons-glance-tile min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider leading-tight min-w-0" style="color:var(--ons-text-soft)">Total Batch Gudang</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-500/10 text-blue-600 dark:text-sky-300 shrink-0 whitespace-nowrap">FEFO</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-600">${sorted.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">batch</span></div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-600 dark:text-sky-400">${sorted.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">batch</span></div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Batch aktif &amp; terarsip di rak gudang</div>
         </div>
-        <div class="ons-glance-tile cursor-pointer hover:border-red-400" onclick="window.setGudangBatchFilter('KRITIS')" title="Filter batch kadaluarsa atau kritis ≤90 hari">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kadaluarsa / Kritis &le;90H</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${expiredCount > 0 ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-emerald-500/10 text-emerald-600'}">Atensi ED</span>
+        <div class="ons-glance-tile min-w-0 cursor-pointer hover:border-red-400" onclick="window.setGudangBatchFilter('KRITIS')" title="Filter batch kadaluarsa atau kritis ≤90 hari">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider leading-tight min-w-0" style="color:var(--ons-text-soft)">ED &amp; Kritis &le;90H</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold shrink-0 whitespace-nowrap ${expiredCount > 0 ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'}">Atensi ED</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${expiredCount > 0 ? 'text-red-600' : 'text-amber-600'}">${expiredCount} <span class="text-xs font-semibold text-red-600">ED</span> &bull; ${kritisCount} <span class="text-xs font-semibold text-amber-600">Kritis</span></div>
+          <div class="text-xl sm:text-2xl font-black font-mono-num mt-2 tracking-tight flex flex-wrap items-baseline gap-x-2 gap-y-0.5 ${expiredCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}">
+            <span class="whitespace-nowrap">${expiredCount} <span class="text-xs font-semibold text-red-600 dark:text-red-400">ED</span></span>
+            <span class="whitespace-nowrap">${kritisCount} <span class="text-xs font-semibold text-amber-600 dark:text-amber-400">Kritis</span></span>
+          </div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Klik untuk isolasi &amp; persiapan retur PBF</div>
         </div>
-        <div class="ons-glance-tile cursor-pointer hover:border-amber-400" onclick="window.setGudangBatchFilter('KARANTINA')" title="Filter batch karantina recall">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Karantina / Recall</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/10 text-amber-700 dark:text-amber-300">Isolasi</span>
+        <div class="ons-glance-tile min-w-0 cursor-pointer hover:border-amber-400" onclick="window.setGudangBatchFilter('KARANTINA')" title="Filter batch karantina recall">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider leading-tight min-w-0" style="color:var(--ons-text-soft)">Karantina / Recall</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/10 text-amber-700 dark:text-amber-300 shrink-0 whitespace-nowrap">Isolasi</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${sorted.reduce((s, b) => s + Number(b.qty_karantina || 0), 0)} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span></div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600 dark:text-amber-400">${sorted.reduce((s, b) => s + Number(b.qty_karantina || 0), 0)} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span></div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Terkunci dari transaksi kasir POS</div>
         </div>
         ${seeCost ? `
-        <div class="ons-glance-tile">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Valuasi Persediaan</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600">HPP Beli</span>
+        <div class="ons-glance-tile min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider leading-tight min-w-0" style="color:var(--ons-text-soft)">Valuasi Persediaan</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 shrink-0 whitespace-nowrap">HPP Beli</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${S().rp(totalNilaiGudang)}</div>
+          <div class="text-xl sm:text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600 dark:text-emerald-400">${S().rp(totalNilaiGudang)}</div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Total aset stok aktif di gudang apotek</div>
         </div>` : `
-        <div class="ons-glance-tile">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Batch Ditampilkan</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-500/10 text-blue-600">Audit</span>
+        <div class="ons-glance-tile min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider leading-tight min-w-0" style="color:var(--ons-text-soft)">Batch Ditampilkan</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-500/10 text-blue-600 dark:text-sky-300 shrink-0 whitespace-nowrap">Audit</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-600">${filteredBatches.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">batch</span></div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-600 dark:text-sky-400">${filteredBatches.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">batch</span></div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Sesuai filter pencarian &amp; tanggal ED</div>
         </div>`}
       </div>
@@ -8407,7 +8406,7 @@
       <div class="ons-card p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap gap-2 items-center">
-            <input class="ons-input text-xs w-56" placeholder="Cari data (produk, rak, supplier, batch)..." value="${S().esc(gudangBatchQ)}" oninput="window.setGudangBatchQ(this.value)"/>
+            <input class="ons-input text-xs w-full sm:w-72" placeholder="Cari produk, rak, supplier, batch..." value="${S().esc(gudangBatchQ)}" oninput="window.setGudangBatchQ(this.value)"/>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
               <span class="text-[11px]" style="color:var(--ons-text-soft)">Filter Tgl ED:</span>
               <input type="date" value="${S().esc(edDateFrom)}" onchange="window.setEdDateRange(this.value, '${S().esc(edDateTo)}')" class="ons-input text-xs py-1 w-[150px] font-mono-num"/>
@@ -8456,7 +8455,16 @@
           </div>
         </div>` : ''}
 
-        <div class="ons-table-wrap">
+        ${filteredBatches.length === 0 ? `<div class="rounded-2xl border border-dashed p-6 text-center" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
+          ${S().renderEmptyState({
+            icon: 'box',
+            tone: 'blue',
+            title: 'Data Batch FEFO Tidak Ditemukan',
+            desc: 'Tidak ada batch obat aktif pada rak atau filter gudang saat ini.',
+            actionLabel: 'Reset Filter Batch',
+            actionOnClick: 'window.resetEdSearch()'
+          })}
+        </div>` : `<div class="ons-table-wrap">
           <table class="ons-table is-compact">
             <thead>
               <tr>
@@ -8524,18 +8532,10 @@
                   </td>
                   ${seeCost ? `<td><button onclick="window.triggerRecallBatch('${b.id_batch}','${S().esc(b.no_batch)}')" ${b.status_batch !== 'AKTIF' ? 'disabled' : ''} class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Recall BPOM</button></td>` : ''}
                 </tr>`;
-              }).join('') || S().renderEmptyState({
-                    icon: 'box',
-                    tone: 'blue',
-                    title: 'Data Batch FEFO Tidak Ditemukan',
-                    desc: 'Tidak ada batch obat aktif pada rak atau filter gudang saat ini.',
-                    actionLabel: 'Reset Filter Batch',
-                    actionOnClick: 'window.resetEdSearch()',
-                    colspan: seeCost ? 13 : 11
-                  })}
+              }).join('')}
             </tbody>
           </table>
-        </div>
+        </div>`}
         ${filteredBatches.length > 100 ? `<div class="p-2.5 text-center text-xs text-slate-500 border-t" style="border-color:var(--ons-border)">Menampilkan 100 dari <b>${filteredBatches.length}</b> batch. Ketik di kotak cari untuk mempersempit.</div>` : ''}
       </div>
     </div>`;
@@ -9498,7 +9498,7 @@
     const maxKulkas = kTemps.length ? Math.max(...kTemps).toFixed(1) : '-';
     const avgKulkas = kTemps.length ? (kTemps.reduce((a, b) => a + b, 0) / kTemps.length).toFixed(1) : '-';
     const kCompliant = kulkasMonthLogs.filter((l) => Number(l.suhu_celcius || 0) >= 2 && Number(l.suhu_celcius || 0) <= 8).length;
-    const complianceKulkasPct = kulkasMonthLogs.length ? ((kCompliant / kulkasMonthLogs.length) * 100).toFixed(1) : '100.0';
+    const complianceKulkasPct = kulkasMonthLogs.length ? ((kCompliant / kulkasMonthLogs.length) * 100).toFixed(1) : null;
 
     // Compute stats for Ruangan
     const ruanganMonthLogs = filterByMonthAndUnit(ruanganLogs);
@@ -9507,7 +9507,7 @@
     const maxRuangan = rTemps.length ? Math.max(...rTemps).toFixed(1) : '-';
     const avgRuangan = rTemps.length ? (rTemps.reduce((a, b) => a + b, 0) / rTemps.length).toFixed(1) : '-';
     const rCompliant = ruanganMonthLogs.filter((l) => Number(l.suhu_celcius || 0) >= 15 && Number(l.suhu_celcius || 0) <= 25 && Number(l.kelembapan || 55) <= 70).length;
-    const complianceRuanganPct = ruanganMonthLogs.length ? ((rCompliant / ruanganMonthLogs.length) * 100).toFixed(1) : '100.0';
+    const complianceRuanganPct = ruanganMonthLogs.length ? ((rCompliant / ruanganMonthLogs.length) * 100).toFixed(1) : null;
 
     // Has alarm check
     const hasKulkasAlarm = latestKulkas && (Number(latestKulkas.suhu_celcius || 0) < 2 || Number(latestKulkas.suhu_celcius || 0) > 8);
@@ -9517,16 +9517,19 @@
       <!-- Sub-Tab Navigation Bar & Filter Bulan -->
       <div class="ons-card p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-1.5">
-          <button onclick="window.setSuhuKategoriTab('kulkas')" class="ons-btn ${suhuActiveKategori === 'kulkas' ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs font-bold py-1.5 px-3">
-            🧊 Suhu Kulkas (2&ndash;8&deg;C) <span class="ml-1 opacity-80 font-normal">(${kulkasLogs.length})</span>
-            ${hasKulkasAlarm ? '<span class="ml-1 text-red-300 font-black animate-pulse">&#9888;</span>' : ''}
+          <button onclick="window.setSuhuKategoriTab('kulkas')" class="ons-btn ${suhuActiveKategori === 'kulkas' ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs font-bold py-1.5 px-3 inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/></svg>
+            <span>Suhu Kulkas (2&ndash;8&deg;C) <span class="ml-0.5 opacity-80 font-normal">(${kulkasLogs.length})</span></span>
+            ${hasKulkasAlarm ? '<span class="ml-1 text-red-300 font-black animate-pulse">!</span>' : ''}
           </button>
-          <button onclick="window.setSuhuKategoriTab('ruangan')" class="ons-btn ${suhuActiveKategori === 'ruangan' ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs font-bold py-1.5 px-3">
-            🌡️ Suhu Ruangan (15&ndash;25&deg;C) <span class="ml-1 opacity-80 font-normal">(${ruanganLogs.length})</span>
-            ${hasRuanganAlarm ? '<span class="ml-1 text-red-300 font-black animate-pulse">&#9888;</span>' : ''}
+          <button onclick="window.setSuhuKategoriTab('ruangan')" class="ons-btn ${suhuActiveKategori === 'ruangan' ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs font-bold py-1.5 px-3 inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+            <span>Suhu Ruangan (15&ndash;25&deg;C) <span class="ml-0.5 opacity-80 font-normal">(${ruanganLogs.length})</span></span>
+            ${hasRuanganAlarm ? '<span class="ml-1 text-red-300 font-black animate-pulse">!</span>' : ''}
           </button>
-          <button onclick="window.setSuhuKategoriTab('grafik')" class="ons-btn ${suhuActiveKategori === 'grafik' ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs font-bold py-1.5 px-3">
-            📊 Grafik &amp; Laporan Cetak (A4)
+          <button onclick="window.setSuhuKategoriTab('grafik')" class="ons-btn ${suhuActiveKategori === 'grafik' ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs font-bold py-1.5 px-3 inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>Grafik &amp; Laporan Cetak (A4)</span>
           </button>
         </div>
 
@@ -9586,10 +9589,10 @@
           <div class="ons-glance-tile">
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kepatuhan CDOB</span>
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${complianceKulkasPct >= 95 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'}">Cold Chain</span>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${complianceKulkasPct === null ? 'bg-slate-500/10 text-slate-600 dark:text-slate-300' : (Number(complianceKulkasPct) >= 95 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300')}">Cold Chain</span>
             </div>
-            <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${complianceKulkasPct >= 95 ? 'text-emerald-600' : 'text-amber-600'}">${complianceKulkasPct}%</div>
-            <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${coldItems.length} produk obat cold-chain</div>
+            <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${complianceKulkasPct === null ? 'text-slate-500 dark:text-slate-400' : (Number(complianceKulkasPct) >= 95 ? 'text-emerald-600' : 'text-amber-600')}">${complianceKulkasPct === null ? '—' : (complianceKulkasPct + '%')}</div>
+            <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${complianceKulkasPct === null ? 'Belum ada pencatatan bulan ini' : `${coldItems.length} produk obat cold-chain`}</div>
           </div>
         </div>
       ` : (suhuActiveKategori === 'ruangan' ? `
@@ -9632,8 +9635,8 @@
               <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kepatuhan Ruang</span>
               <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600">Stabilitas</span>
             </div>
-            <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600 dark:text-emerald-400">${complianceRuanganPct}%</div>
-            <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Stabilitas sediaan tablet, sirup &amp; salep</div>
+            <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${complianceRuanganPct === null ? 'text-slate-500 dark:text-slate-400' : 'text-emerald-600 dark:text-emerald-400'}">${complianceRuanganPct === null ? '—' : (complianceRuanganPct + '%')}</div>
+            <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${complianceRuanganPct === null ? 'Belum ada pencatatan bulan ini' : 'Stabilitas sediaan tablet, sirup &amp; salep'}</div>
           </div>
         </div>
       ` : `
@@ -9652,7 +9655,7 @@
               <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Kepatuhan Kulkas 2&ndash;8&deg;C</span>
               <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
             </div>
-            <div class="text-xl font-black font-mono-num mt-1 text-emerald-600">${complianceKulkasPct}%</div>
+            <div class="text-xl font-black font-mono-num mt-1 ${complianceKulkasPct === null ? 'text-slate-500 dark:text-slate-400' : 'text-emerald-600'}">${complianceKulkasPct === null ? '—' : (complianceKulkasPct + '%')}</div>
             <div class="text-[10px] mt-0.5" style="color:var(--ons-text-soft)">Rata-rata: ${avgKulkas}&deg;C</div>
           </div>
 
@@ -9661,7 +9664,7 @@
               <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Kepatuhan Ruang &le;25&deg;C</span>
               <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
             </div>
-            <div class="text-xl font-black font-mono-num mt-1 text-indigo-600">${complianceRuanganPct}%</div>
+            <div class="text-xl font-black font-mono-num mt-1 ${complianceRuanganPct === null ? 'text-slate-500 dark:text-slate-400' : 'text-indigo-600'}">${complianceRuanganPct === null ? '—' : (complianceRuanganPct + '%')}</div>
             <div class="text-[10px] mt-0.5" style="color:var(--ons-text-soft)">Rata-rata: ${avgRuangan}&deg;C</div>
           </div>
 
@@ -9690,25 +9693,27 @@
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" onclick="window.openTemperaturePrintPreview('${suhuActiveKategori}','${suhuSelectedMonth}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">
-              🖨️ Cetak Lembar Kendali A4
+            <button type="button" onclick="window.openTemperaturePrintPreview('${suhuActiveKategori}','${suhuSelectedMonth}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>Cetak Lembar Kendali A4</span>
             </button>
-            <button type="button" onclick="window.exportTemperatureLogs('xlsx','${suhuActiveKategori}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">
-              📊 Unduh Excel
+            <button type="button" onclick="window.exportTemperatureLogs('xlsx','${suhuActiveKategori}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Unduh Excel</span>
             </button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
-          <div class="sm:col-span-4 lg:col-span-2">
+          <div class="sm:col-span-6 lg:col-span-3">
             <label for="suhuKategoriInp" class="font-semibold block mb-1">Kategori *</label>
             <select id="suhuKategoriInp" class="ons-select font-bold w-full" onchange="window.handleSuhuKategoriChange(this.value)">
-              <option value="KULKAS" ${suhuActiveKategori !== 'ruangan' ? 'selected' : ''}>🧊 Kulkas (2–8°C)</option>
-              <option value="RUANGAN" ${suhuActiveKategori === 'ruangan' ? 'selected' : ''}>🌡️ Ruangan (15–25°C)</option>
+              <option value="KULKAS" ${suhuActiveKategori !== 'ruangan' ? 'selected' : ''}>Kulkas (2–8°C)</option>
+              <option value="RUANGAN" ${suhuActiveKategori === 'ruangan' ? 'selected' : ''}>Ruangan (15–25°C)</option>
             </select>
           </div>
 
-          <div class="sm:col-span-4 lg:col-span-3">
+          <div class="sm:col-span-6 lg:col-span-3">
             <label for="suhuUnitInp" class="font-semibold block mb-1">Unit / Lokasi *</label>
             <input id="suhuUnitInp" list="suhuUnitPresets" class="ons-input font-mono-num w-full" value="${S().esc(suhuUnitFilter || (suhuActiveKategori === 'ruangan' ? 'RUANG-APOTEK-01' : 'CHILLER-VAKSIN-01'))}"/>
             <datalist id="suhuUnitPresets">${currentUnits.map((u) => `<option value="${S().esc(u)}"></option>`).join('')}</datalist>
@@ -11563,12 +11568,16 @@
     });
 
     const groups = Object.values(groupKeyMap);
-    const summaryList = groups.map((g) => `${g.pbfName} [SP ${g.jenisSp}]: ${g.items.length} item`).join('\n• ');
-    const confirmMsg = targetPbf
-      ? `Konfirmasi Terbitkan SP untuk ${targetPbf}:\nSesuai regulasi BPOM CDOB, pesanan dipisahkan menjadi ${groups.length} lembar SP resmi terpisah (obat bebas/reguler, OOT, dan Prekursor tidak dicampur):\n• ${summaryList}\n\nLanjutkan terbitkan SP?`
-      : `Terbitkan ${groups.length} Surat Pesanan (SP) otomatis untuk seluruh distributor PBF sesuai pemisahan regulasi BPOM (Reguler, Prekursor, OOT masing-masing SP terpisah)?\n\n• ${summaryList}`;
-
-    if (!confirm(confirmMsg)) return;
+    const summaryHtml = groups.map((g) => `<li style="text-align:left">${S().esc(g.pbfName)} <b>[SP ${S().esc(g.jenisSp)}]</b>: ${g.items.length} item</li>`).join('');
+    const okSp = await window.onsConfirmDialog({
+      tone: 'primary',
+      title: targetPbf ? `Terbitkan Surat Pesanan (${targetPbf})` : `Terbitkan ${groups.length} Surat Pesanan BPOM`,
+      message: `Sesuai regulasi CDOB BPOM, obat bebas/reguler, OOT, dan Prekursor dipisahkan ke lembar SP resmi terpisah:<ul style="margin:0.5rem 0 0;padding-left:1.15rem;font-size:0.78rem">${summaryHtml}</ul>`,
+      subtext: 'Semua SP akan tersimpan dengan penomoran otomatis.',
+      confirmText: `Terbitkan ${groups.length} SP`,
+      cancelText: 'Batal'
+    });
+    if (!okSp) return;
 
     let createdCount = 0;
     let lastCreatedSp = null;
@@ -13649,10 +13658,16 @@
     }
 
     // Jika produk yang dipilih terdiri dari beragam PBF atau beragam golongan regulasi BPOM:
-    const summary = groups.map((g) => `${g.sup} [SP ${g.jenis}]: ${g.items.length} item`).join('\n• ');
-    const msg = `Pemisahan Regulasi Farmasi BPOM:\nSesuai aturan CDOB, obat Bebas/Reguler, Prekursor, OOT, dan Psikotropika TIDAK BOLEH dicampur dalam 1 lembar SP.\n\nSistem memisahkan ${picked.length} item terpilih menjadi ${groups.length} Surat Pesanan resmi terpisah:\n• ${summary}\n\nLanjutkan terbitkan ${groups.length} Surat Pesanan terpisah?`;
-
-    if (!confirm(msg)) return;
+    const summaryHtml = groups.map((g) => `<li style="text-align:left">${S().esc(g.sup)} <b>[SP ${S().esc(g.jenis)}]</b>: ${g.items.length} item</li>`).join('');
+    const okSplit = await window.onsConfirmDialog({
+      tone: 'primary',
+      title: 'Pemisahan Regulasi Surat Pesanan BPOM',
+      message: `Sesuai aturan CDOB, obat Reguler, Prekursor, OOT, dan Psikotropika tidak dicampur dalam 1 lembar SP. Sistem memisahkan <b>${picked.length} item</b> menjadi <b>${groups.length} SP resmi</b>:<ul style="margin:0.5rem 0 0;padding-left:1.15rem;font-size:0.78rem">${summaryHtml}</ul>`,
+      subtext: 'Klik lanjutkan untuk menerbitkan seluruh lembar SP terpisah.',
+      confirmText: `Terbitkan ${groups.length} SP`,
+      cancelText: 'Batal'
+    });
+    if (!okSplit) return;
 
     let createdCount = 0;
     const st = S().AppState;
@@ -17414,7 +17429,7 @@
     }
     if (!el) {
       if (window.onsShowWarning) window.onsShowWarning('Tidak ada tabel data untuk dicetak.');
-      else alert('Tidak ada tabel data untuk dicetak.');
+      else if (window.toast) window.toast('Tidak ada tabel data untuk dicetak.', 'warn');
       return;
     }
     var printTitle = title || 'Laporan ONS Farma';
@@ -17476,7 +17491,7 @@ ${el.outerHTML}
   global.onsExportCSV = function(data, filename, headerMap) {
     if (!data || !data.length) {
       if (window.onsShowWarning) window.onsShowWarning('Tidak ada data untuk diekspor.');
-      else alert('Tidak ada data untuk diekspor.');
+      else if (window.toast) window.toast('Tidak ada data untuk diekspor.', 'warn');
       return;
     }
     var keys = headerMap ? Object.keys(headerMap) : Object.keys(data[0]);

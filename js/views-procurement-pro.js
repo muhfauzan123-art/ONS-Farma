@@ -1869,7 +1869,15 @@
     if (String(sp.status_sp || '').toUpperCase() === 'SELESAI_DITERIMA') {
       return global.toast('Surat Pesanan yang sudah selesai diterima tidak dapat dibatalkan.', 'warn');
     }
-    const alasan = prompt('Batalkan Surat Pesanan ' + (sp.no_sp || idSp) + '?\n\nMasukkan alasan pembatalan (misal: Stok PBF kosong / Revisi pemesanan):', 'Stok PBF kosong / Revisi pemesanan');
+    const alasan = await window.onsPromptDialog({
+      tone: 'danger',
+      title: 'Batalkan Surat Pesanan ' + (sp.no_sp || idSp),
+      message: 'Masukkan alasan pembatalan resmi untuk tercatat di jejak audit pengadaan:',
+      defaultValue: 'Stok PBF kosong / Revisi pemesanan',
+      placeholder: 'Contoh: Stok PBF kosong / Revisi pemesanan',
+      confirmText: 'Ya, Batalkan SP',
+      cancelText: 'Kembali'
+    });
     if (alasan === null) return;
     try {
       await API().callApi('sp.cancel', { id_sp: idSp, alasan: (alasan || '').trim() || 'Dibatalkan oleh staf apotek' }, { isWrite: true });
@@ -1937,7 +1945,15 @@
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
-    if (!confirm('Tandai Surat Pesanan ' + (sp.no_sp || idSp) + ' sebagai SELESAI (CLOSED)?')) return;
+    const okClose = await window.onsConfirmDialog({
+      tone: 'primary',
+      title: 'Tandai Surat Pesanan Selesai',
+      message: `Tandai Surat Pesanan <b>${S().esc(sp.no_sp || idSp)}</b> sebagai <b>SELESAI (CLOSED)</b>?`,
+      subtext: 'Status SP akan ditutup manual dan tidak lagi muncul sebagai pesanan terbuka.',
+      confirmText: 'Ya, Tandai Selesai',
+      cancelText: 'Batal'
+    });
+    if (!okClose) return;
     try {
       await API().callApi('sp.save', { id_sp: idSp, status_sp: 'SELESAI_DITERIMA', catatan: (sp.catatan ? sp.catatan + ' | ' : '') + 'Ditutup selesai manual' }, { isWrite: true });
       global.toast('Surat Pesanan ' + (sp.no_sp || idSp) + ' ditandai selesai (CLOSED).', 'ok');

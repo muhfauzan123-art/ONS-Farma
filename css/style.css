@@ -117,7 +117,7 @@ html, body {
                     radial-gradient(at 90% 10%, rgba(16, 185, 129, 0.02) 0px, transparent 45%);
   background-attachment: fixed;
   color: var(--ons-text-main);
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -880,7 +880,7 @@ html.dark .ons-wiz-chip:hover {
 @media (max-width: 767px) {
   html, body, #appRoot {
     max-width: 100vw;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   .ons-input, .ons-select {
     min-height: 42px;
@@ -2595,16 +2595,26 @@ html.dark .ons-pos-bar {
   border-radius: 9999px;
   font-size: 0.72rem;
   font-weight: 700;
-  border: 1px solid var(--ons-border);
+  border: 1px solid var(--ons-border-strong);
   background: var(--ons-bg-subtle);
-  color: var(--ons-text-soft);
+  color: var(--ons-text-muted);
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.14s ease;
 }
+html.dark .ons-pos-chip {
+  background: #1E293B;
+  border-color: #334155;
+  color: #E2E8F0;
+}
 .ons-pos-chip:hover {
   border-color: var(--ons-primary-bright);
   color: var(--ons-primary-bright);
+}
+html.dark .ons-pos-chip:hover {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: #60A5FA;
+  color: #93C5FD;
 }
 .ons-pos-chip.is-active {
   background: var(--ons-primary-bright);
@@ -3631,11 +3641,13 @@ html.dark .ons-pos-search-pill {
   color: #F8FAFC;
   border: 1px solid rgba(148, 163, 184, 0.3);
 }
-.ons-pos-search-pill input {
+.ons-pos-search-pill input,
+html.dark .ons-pos-search-pill input {
   flex: 1;
-  min-width: 120px;
-  background: transparent;
-  border: 0;
+  min-width: 110px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
   outline: none;
   font-size: 0.84rem;
   font-weight: 500;
@@ -3697,24 +3709,26 @@ html.dark .ons-pos-total-hero {
 }
 .ons-pos-fee-row {
   display: grid;
-  grid-template-columns: minmax(105px, 1fr) minmax(110px, 145px);
+  grid-template-columns: minmax(112px, 1fr) minmax(136px, 168px);
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 .ons-pos-disc-toggle {
   display: inline-flex;
+  flex-shrink: 0;
   border-radius: 0.45rem;
   border: 1px solid #0066FE;
   overflow: hidden;
 }
 .ons-pos-disc-toggle button {
-  padding: 0.2rem 0.65rem;
-  font-size: 0.72rem;
+  padding: 0.16rem 0.48rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  min-height: 28px;
+  min-height: 26px;
   cursor: pointer;
   background: transparent;
   color: #0066FE;
+  white-space: nowrap;
 }
 .ons-pos-disc-toggle button.is-active {
   background: #0066FE;
@@ -5940,7 +5954,7 @@ html.dark .ons-ws-modal {
   /* 1. Prevent Horizontal Page Jiggle & iOS Zoom */
   html, body {
     max-width: 100vw !important;
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
     -webkit-text-size-adjust: 100% !important;
   }
 
@@ -5959,17 +5973,18 @@ html.dark .ons-ws-modal {
 
   /* 3. High-Contrast, Glassmorphic Mobile Bottom Navigation */
   .ons-mobile-bottom {
-    background: rgba(255, 255, 255, 0.94) !important;
+    background: rgba(255, 255, 255, 0.96) !important;
     backdrop-filter: blur(20px) !important;
     -webkit-backdrop-filter: blur(20px) !important;
     border-top: 1px solid rgba(226, 232, 240, 0.9) !important;
     box-shadow: 0 -4px 20px -2px rgba(15, 23, 42, 0.08) !important;
-    height: calc(4rem + env(safe-area-inset-bottom, 0px)) !important;
-    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+    height: auto !important;
+    min-height: calc(4.15rem + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 0.3rem 0.25rem max(0.38rem, env(safe-area-inset-bottom, 0px)) !important;
   }
 
   html.dark .ons-mobile-bottom {
-    background: rgba(13, 22, 38, 0.95) !important;
+    background: rgba(13, 22, 38, 0.96) !important;
     backdrop-filter: blur(20px) !important;
     -webkit-backdrop-filter: blur(20px) !important;
     border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -5979,8 +5994,17 @@ html.dark .ons-ws-modal {
   .ons-mobile-nav-btn {
     color: #64748B !important;
     min-height: 48px !important;
-    padding: 0.25rem 0.15rem !important;
+    padding: 0.24rem 0.15rem !important;
+    border-radius: 0.85rem !important;
+    outline: none !important;
     transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  }
+  .ons-mobile-nav-btn:focus-visible {
+    outline: none !important;
+    box-shadow: inset 0 0 0 2px #0066FE !important;
+  }
+  html.dark .ons-mobile-nav-btn:focus-visible {
+    box-shadow: inset 0 0 0 2px #38BDF8 !important;
   }
 
   html.dark .ons-mobile-nav-btn {
@@ -6182,27 +6206,30 @@ html, body {
 @media (max-width: 767px) {
   /* 3. Anti Horizontal Jiggle */
   body, #appRoot {
-    overflow-x: hidden !important;
+    overflow-x: clip !important;
     max-width: 100vw !important;
   }
 
-  /* 4. Sub-Tab Ribbon (Universal Horizontal Swipe for Dashboard, POS, Gudang, Faktur, dll.) */
+  /* 4. Sub-Tab Ribbon Mobile (Wrap rapi ke pil ringkas agar semua tab terlihat utuh tanpa terpotong) */
   .ons-dash-tab-nav {
-    padding: 0.35rem 0.5rem !important;
+    padding: 0.45rem 0.5rem !important;
     border-radius: 1rem !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.4rem !important;
   }
   .ons-dash-tab-nav > div:first-child {
     display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: none !important;
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
     width: 100% !important;
     gap: 0.35rem !important;
-    padding-bottom: 2px !important;
+    padding-bottom: 0 !important;
   }
-  .ons-dash-tab-nav > div:first-child::-webkit-scrollbar {
-    display: none !important;
+  .ons-dash-tab-nav .ons-dash-tab-btn {
+    padding: 0.38rem 0.65rem !important;
+    font-size: 0.72rem !important;
+    min-height: 36px !important;
   }
 
   /* 5. Mobile Input Active Focus Ring */
@@ -7053,29 +7080,21 @@ html.dark .ons-quick-pill-badge {
    v18.70.0 — PENYEMPURNAAN SUB-TAB, BADGE & KARTU KOKPIT
    ========================================================================== */
 
-/* 10. Navigasi sub-tab selalu satu baris rapi dengan scroll horizontal halus
-       bila melebihi lebar layar, tanpa menjatuhkan 1-2 tab ke baris kedua */
+/* 10. Navigasi sub-tab rapi: di desktop wrap alami agar 0 tab terpotong/tersembunyi;
+       di HP wrap rapi ke beberapa baris pil ringkas tanpa terpotong di tepi layar */
 .ons-dash-tab-nav {
-  flex-wrap: nowrap !important;
-  overflow-x: auto !important;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  flex-wrap: wrap !important;
+  overflow-x: visible !important;
+  row-gap: 0.45rem !important;
   max-width: 100%;
-}
-.ons-dash-tab-nav::-webkit-scrollbar {
-  display: none;
 }
 .ons-dash-tab-nav > div:first-child {
   display: flex !important;
-  flex-wrap: nowrap !important;
-  overflow-x: auto !important;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  flex-wrap: wrap !important;
+  overflow-x: visible !important;
   min-width: 0;
   flex: 1 1 auto;
-}
-.ons-dash-tab-nav > div:first-child::-webkit-scrollbar {
-  display: none;
+  gap: 0.35rem !important;
 }
 .ons-dash-tab-btn {
   flex-shrink: 0 !important;
@@ -7478,5 +7497,56 @@ html.dark .ons-subhero-banner .w-12.h-12.rounded-2xl {
   .ons-pos-bar-tool {
     min-height: 38px !important;
     justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   19. Paket A — Sticky Shell Desktop, Topbar Anti-Overlap, Mobile Polish
+   ========================================================================== */
+@media (min-width: 768px) {
+  #desktopSidebar.ons-sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    align-self: flex-start !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    overflow-y: auto !important;
+  }
+}
+
+.ons-topbar-crest {
+  min-width: 0;
+  overflow: hidden;
+  max-width: 240px;
+}
+
+@media (max-width: 767px) {
+  /* Sembunyikan pintasan keyboard desktop (F1-F9, Ctrl+K) di layar sentuh HP */
+  .ons-kbd-desktop,
+  .ons-shortcut-kbd {
+    display: none !important;
+  }
+  /* Sembunyikan menu "Tampilan Mode HP" saat aplikasi sudah dibuka di HP */
+  [data-nav-group-id="mobile-preview"] {
+    display: none !important;
+  }
+  /* Perlebar area kolom kanan panel Kasir HP agar dropdown Kanal Penjualan & Kode Eksternal lega */
+  .ons-pos-fee-row {
+    grid-template-columns: minmax(96px, 0.9fr) minmax(156px, 1.35fr) !important;
+  }
+  .ons-topbar-crest {
+    max-width: 175px;
+  }
+  /* Ruang ekstra bawah saat sticky quick-checkout POS mobile tampil */
+  #mainViewSlot:has(.ons-pos-mobile-checkout-dock) {
+    padding-bottom: calc(9.2rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .ons-quick-pills-ribbon {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
   }
 }

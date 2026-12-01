@@ -3447,7 +3447,21 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
     const subtext = config.subtext !== undefined ? config.subtext : 'Data yang dihapus tidak dapat dikembalikan.';
     const cancelText = config.cancelText || 'Tidak';
     const confirmText = config.confirmText || 'Ya, Hapus';
-    const isDanger = config.tone !== 'info' && config.tone !== 'warning';
+    const tone = config.tone || 'danger';
+    const isDanger = tone === 'danger';
+    const isPrimary = tone === 'primary' || tone === 'info';
+    const iconBg = isDanger ? 'rgba(239,68,68,0.14)' : (isPrimary ? 'rgba(37,99,235,0.14)' : 'rgba(245,158,11,0.14)');
+    const iconBorder = isDanger ? 'rgba(239,68,68,0.32)' : (isPrimary ? 'rgba(37,99,235,0.32)' : 'rgba(245,158,11,0.32)');
+    const iconStroke = isDanger ? '#ef4444' : (isPrimary ? '#2563eb' : '#f59e0b');
+    const heroSvg = isDanger
+      ? '<svg width="26" height="26" fill="none" stroke="' + iconStroke + '" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2,0,0,1-2,2H8a2,2,0,0,1-2-2L5,6"/><path d="M10,11v6M14,11v6"/><path d="M9,6V4a1,1,0,0,1,1-1h4a1,1,0,0,1,1,1v2"/></svg>'
+      : (isPrimary
+        ? '<svg width="26" height="26" fill="none" stroke="' + iconStroke + '" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>'
+        : '<svg width="26" height="26" fill="none" stroke="' + iconStroke + '" stroke-width="2.2" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>');
+    const okBtnStyle = isPrimary ? 'background:linear-gradient(135deg,#1d4ed8,#2563eb);box-shadow:0 4px 12px rgba(37,99,235,0.28);' : (tone === 'warning' ? 'background:linear-gradient(135deg,#d97706,#f59e0b);box-shadow:0 4px 12px rgba(217,119,6,0.28);' : '');
+    const okBtnSvg = isDanger
+      ? '<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2,0,0,1-2,2H8a2,2,0,0,1-2-2L5,6"/></svg>'
+      : '<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
 
     // Bersihkan dialog lama jika ada yang masih menggantung
     document.querySelectorAll('.ons-confirm-overlay').forEach((el) => {
@@ -3462,21 +3476,21 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
     overlay.innerHTML = `
       <div class="ons-confirm-box shadow-2xl">
         <div style="text-align:center;margin-bottom:1.35rem">
-          <div style="width:60px;height:60px;background:${isDanger ? 'rgba(239,68,68,0.14)' : 'rgba(245,158,11,0.14)'};border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;flex-shrink:0;border:1.5px solid ${isDanger ? 'rgba(239,68,68,0.32)' : 'rgba(245,158,11,0.32)'}">
-            <svg width="28" height="28" fill="none" stroke="${isDanger ? '#ef4444' : '#f59e0b'}" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2,0,0,1-2,2H8a2,2,0,0,1-2-2L5,6"/><path d="M10,11v6M14,11v6"/><path d="M9,6V4a1,1,0,0,1,1-1h4a1,1,0,0,1,1,1v2"/></svg>
+          <div style="width:58px;height:58px;background:${iconBg};border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;flex-shrink:0;border:1.5px solid ${iconBorder}">
+            ${heroSvg}
           </div>
-          <h3 style="font-size:1.15rem;font-weight:800;margin:0 0 0.5rem;color:var(--ons-text-main,#0f172a)">${(window.ONSStore && window.ONSStore.esc) ? window.ONSStore.esc(title) : title}</h3>
-          <div style="color:var(--ons-text-soft,#475569);font-size:0.875rem;margin:0;line-height:1.6">
+          <h3 style="font-size:1.12rem;font-weight:800;margin:0 0 0.5rem;color:var(--ons-text-main,#0f172a)">${(window.ONSStore && window.ONSStore.esc) ? window.ONSStore.esc(title) : title}</h3>
+          <div style="color:var(--ons-text-soft,#475569);font-size:0.86rem;margin:0;line-height:1.6">
             ${message}
-            ${subtext ? `<div style="font-size:0.78rem;opacity:0.85;margin-top:0.45rem;color:var(--ons-text-muted,#64748b)">${(window.ONSStore && window.ONSStore.esc) ? window.ONSStore.esc(subtext) : subtext}</div>` : ''}
+            ${subtext ? `<div style="font-size:0.78rem;opacity:0.88;margin-top:0.45rem;color:var(--ons-text-muted,#64748b)">${(window.ONSStore && window.ONSStore.esc) ? window.ONSStore.esc(subtext) : subtext}</div>` : ''}
           </div>
         </div>
         <div style="display:flex;gap:0.75rem;align-items:center">
           <button type="button" id="ons-confirm-cancel" class="ons-confirm-btn-no">
             ${(window.ONSStore && window.ONSStore.esc) ? window.ONSStore.esc(cancelText) : cancelText}
           </button>
-          <button type="button" id="ons-confirm-ok" class="ons-confirm-btn-yes">
-            <span>🗑️</span>
+          <button type="button" id="ons-confirm-ok" class="ons-confirm-btn-yes" style="${okBtnStyle}">
+            ${okBtnSvg}
             <span>${(window.ONSStore && window.ONSStore.esc) ? window.ONSStore.esc(confirmText) : confirmText}</span>
           </button>
         </div>
@@ -3538,6 +3552,67 @@ window.onsConfirmDelete = function(itemNameOrOpts, onConfirm, onCancel, extraOpt
 };
 
 window.onsConfirm = window.onsConfirmDelete;
+
+window.onsPromptDialog = function(opts) {
+  return new Promise((resolve) => {
+    const config = typeof opts === 'string' ? { message: opts } : (opts || {});
+    const esc = (v) => (window.ONSStore && window.ONSStore.esc) ? window.ONSStore.esc(v) : String(v || '');
+    const title = config.title || 'Masukkan Informasi';
+    const message = config.message || '';
+    const defaultValue = config.defaultValue || '';
+    const placeholder = config.placeholder || 'Ketik di sini...';
+    const cancelText = config.cancelText || 'Batal';
+    const confirmText = config.confirmText || 'Lanjutkan';
+    const isDanger = config.tone === 'danger';
+
+    document.querySelectorAll('.ons-confirm-overlay').forEach((el) => {
+      try { el.remove(); } catch (_) {}
+    });
+
+    const overlay = document.createElement('div');
+    overlay.className = 'ons-confirm-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `
+      <div class="ons-confirm-box shadow-2xl" style="max-width:440px">
+        <div style="margin-bottom:1.1rem">
+          <h3 style="font-size:1.08rem;font-weight:800;margin:0 0 0.4rem;color:var(--ons-text-main,#0f172a)">${esc(title)}</h3>
+          ${message ? `<p style="color:var(--ons-text-soft,#475569);font-size:0.84rem;margin:0 0 0.85rem;line-height:1.5">${message}</p>` : ''}
+          <input id="ons-prompt-input" type="text" class="ons-input w-full text-sm" value="${esc(defaultValue)}" placeholder="${esc(placeholder)}"/>
+        </div>
+        <div style="display:flex;gap:0.75rem;align-items:center">
+          <button type="button" id="ons-prompt-cancel" class="ons-confirm-btn-no">${esc(cancelText)}</button>
+          <button type="button" id="ons-prompt-ok" class="ons-confirm-btn-yes" style="${isDanger ? '' : 'background:linear-gradient(135deg,#1d4ed8,#2563eb);box-shadow:0 4px 12px rgba(37,99,235,0.28);'}">${esc(confirmText)}</button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(overlay);
+    const inp = overlay.querySelector('#ons-prompt-input');
+    const btnCancel = overlay.querySelector('#ons-prompt-cancel');
+    const btnOk = overlay.querySelector('#ons-prompt-ok');
+
+    let finished = false;
+    const finish = (val) => {
+      if (finished) return;
+      finished = true;
+      document.removeEventListener('keydown', keyHandler);
+      overlay.style.opacity = '0';
+      overlay.style.transition = 'opacity 0.14s ease';
+      setTimeout(() => { try { overlay.remove(); } catch (_) {} }, 140);
+      resolve(val);
+    };
+
+    if (btnCancel) btnCancel.onclick = () => finish(null);
+    if (btnOk) btnOk.onclick = () => finish(inp ? inp.value : '');
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(null); });
+    function keyHandler(e) {
+      if (e.key === 'Escape') finish(null);
+      else if (e.key === 'Enter') { e.preventDefault(); finish(inp ? inp.value : ''); }
+    }
+    document.addEventListener('keydown', keyHandler);
+    if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  });
+};
 
 // ===== ITEM #5: TOAST NOTIFICATION SYSTEM (Unified with showToast) =====
 // Catatan: fungsi showToast berada di dalam closure modul di atas dan sudah diekspor

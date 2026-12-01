@@ -1576,13 +1576,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           </div>
 
           <!-- Grid Biometrik Pasien -->
-          <div class="p-3 rounded-2xl border space-y-2" style="background: linear-gradient(135deg, rgba(239,246,255,0.6) 0%, rgba(240,253,250,0.6) 100%); border-color: var(--ons-border);">
-            <div class="flex items-center justify-between">
+          <div class="p-3 rounded-2xl border space-y-2 bg-blue-50/70 dark:bg-blue-950/30 border-blue-200/70 dark:border-blue-800/50">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
               <span class="font-bold text-[11px] text-blue-900 dark:text-blue-200">Biometrik Pasien (Penentu Dosis):</span>
-              <div class="flex gap-1 text-[10px]">
-                <button type="button" onclick="window.quickSetDosageAge(0.5, 7, ${isModal ? 'true' : 'false'})" class="px-1.5 py-0.5 rounded bg-white border text-blue-700 font-bold hover:bg-blue-50">Bayi 6 bln (7kg)</button>
-                <button type="button" onclick="window.quickSetDosageAge(2, 12, ${isModal ? 'true' : 'false'})" class="px-1.5 py-0.5 rounded bg-white border text-blue-700 font-bold hover:bg-blue-50">Balita 2 th (12kg)</button>
-                <button type="button" onclick="window.quickSetDosageAge(7, 22, ${isModal ? 'true' : 'false'})" class="px-1.5 py-0.5 rounded bg-white border text-blue-700 font-bold hover:bg-blue-50">Anak 7 th (22kg)</button>
+              <div class="flex flex-wrap gap-1 text-[10px]">
+                <button type="button" onclick="window.quickSetDosageAge(0.5, 7, ${isModal ? 'true' : 'false'})" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-blue-700 dark:text-sky-300 font-bold hover:bg-blue-50 dark:hover:bg-slate-700">Bayi 6 bln (7kg)</button>
+                <button type="button" onclick="window.quickSetDosageAge(2, 12, ${isModal ? 'true' : 'false'})" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-blue-700 dark:text-sky-300 font-bold hover:bg-blue-50 dark:hover:bg-slate-700">Balita 2 th (12kg)</button>
+                <button type="button" onclick="window.quickSetDosageAge(7, 22, ${isModal ? 'true' : 'false'})" class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-blue-700 dark:text-sky-300 font-bold hover:bg-blue-50 dark:hover:bg-slate-700">Anak 7 th (22kg)</button>
               </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1659,13 +1659,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
           <!-- Input Khusus jika Mode Infus / Ginjal -->
           ${dosageState.modeHitung === 'INFUS' ? `
-            <div class="p-3.5 rounded-2xl border border-indigo-200 bg-indigo-50/50 dark:bg-indigo-950/20 space-y-2">
-              <div class="font-extrabold text-xs text-indigo-700 flex items-center gap-1"><span>💧</span> Parameter Tetesan Infus (IV Flow Rate):</div>
+            <div class="p-3.5 rounded-2xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/30 space-y-2">
+              <div class="font-extrabold text-xs text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg><span>Parameter Tetesan Infus (IV Flow Rate):</span></div>
               <div class="grid grid-cols-3 gap-2">
-                <div><label class="text-[10px] font-bold block mb-0.5">Volume Infus (mL)</label><input type="number" class="ons-input font-mono-num text-xs font-bold bg-white" value="${dosageState.infusVolMl}" oninput="window.handleDosageLiveInput(this, 'infusVolMl', ${isModal ? 'true' : 'false'})"/></div>
-                <div><label class="text-[10px] font-bold block mb-0.5">Durasi Habis (Jam)</label><input type="number" step="0.5" class="ons-input font-mono-num text-xs font-bold bg-white" value="${dosageState.infusJam}" oninput="window.handleDosageLiveInput(this, 'infusJam', ${isModal ? 'true' : 'false'})"/></div>
+                <div><label class="text-[10px] font-bold block mb-0.5">Volume Infus (mL)</label><input type="number" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.infusVolMl}" oninput="window.handleDosageLiveInput(this, 'infusVolMl', ${isModal ? 'true' : 'false'})"/></div>
+                <div><label class="text-[10px] font-bold block mb-0.5">Durasi Habis (Jam)</label><input type="number" step="0.5" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.infusJam}" oninput="window.handleDosageLiveInput(this, 'infusJam', ${isModal ? 'true' : 'false'})"/></div>
                 <div><label class="text-[10px] font-bold block mb-0.5">Faktor Tetes</label>
-                  <select class="ons-select text-xs font-bold bg-white" onchange="window.setDosageParam('infusFaktor', Number(this.value), ${isModal ? 'true' : 'false'})">
+                  <select class="ons-select text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" onchange="window.setDosageParam('infusFaktor', Number(this.value), ${isModal ? 'true' : 'false'})">
                     <option value="20" ${dosageState.infusFaktor === 20 ? 'selected' : ''}>Makro Dewasa (20 tts/mL)</option>
                     <option value="60" ${dosageState.infusFaktor === 60 ? 'selected' : ''}>Mikro Pediatrik (60 tts/mL)</option>
                     <option value="15" ${dosageState.infusFaktor === 15 ? 'selected' : ''}>Transfusi Darah (15 tts/mL)</option>
@@ -1674,12 +1674,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               </div>
             </div>
           ` : dosageState.modeHitung === 'GINJAL' ? `
-            <div class="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
-              <div class="font-extrabold text-xs text-amber-800 flex items-center gap-1"><span>🩺</span> Parameter Klirens Ginjal (Cockcroft-Gault):</div>
+            <div class="p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/30 space-y-2">
+              <div class="font-extrabold text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>Parameter Klirens Ginjal (Cockcroft-Gault):</span></div>
               <div class="grid grid-cols-2 gap-2">
-                <div><label class="text-[10px] font-bold block mb-0.5">Serum Kreatinin (mg/dL)</label><input type="number" step="0.1" class="ons-input font-mono-num text-xs font-bold bg-white" value="${dosageState.serumKreatinin}" oninput="window.handleDosageLiveInput(this, 'serumKreatinin', ${isModal ? 'true' : 'false'})"/></div>
+                <div><label class="text-[10px] font-bold block mb-0.5">Serum Kreatinin (mg/dL)</label><input type="number" step="0.1" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.serumKreatinin}" oninput="window.handleDosageLiveInput(this, 'serumKreatinin', ${isModal ? 'true' : 'false'})"/></div>
                 <div><label class="text-[10px] font-bold block mb-0.5">Jenis Kelamin Pasien</label>
-                  <select class="ons-select text-xs font-bold bg-white" onchange="window.setDosageParam('gender', this.value, ${isModal ? 'true' : 'false'})">
+                  <select class="ons-select text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" onchange="window.setDosageParam('gender', this.value, ${isModal ? 'true' : 'false'})">
                     <option value="L" ${dosageState.gender === 'L' ? 'selected' : ''}>Laki-laki (Faktor 1.0)</option>
                     <option value="P" ${dosageState.gender === 'P' ? 'selected' : ''}>Perempuan (Faktor 0.85)</option>
                   </select>
@@ -5205,7 +5205,15 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   global.payHutangPbfNow = async (idBeli, nominal) => {
-    if (!confirm('Catat pelunasan faktur ' + idBeli + ' sebesar ' + S().rp(nominal) + ' ke jurnal pengeluaran kas?')) return;
+    const ok = await window.onsConfirmDialog({
+      tone: 'primary',
+      title: 'Konfirmasi Pelunasan Utang PBF',
+      message: `Catat pelunasan faktur <b>${S().esc(idBeli)}</b> sebesar <b class="font-mono-num">${S().rp(nominal)}</b> ke jurnal pengeluaran kas?`,
+      subtext: 'Saldo utang PBF dan jurnal buku kas akan diperbarui otomatis.',
+      confirmText: 'Ya, Catat Pelunasan',
+      cancelText: 'Batal'
+    });
+    if (!ok) return;
     try {
       await API().callApi('finance.payHutangPbf', { id_beli: idBeli, nominal_bayar: nominal, metode: 'TRANSFER_BANK' }, { isWrite: true });
       global.toast('Pelunasan hutang PBF dicatat ke Jurnal Kas!', 'ok');
@@ -11627,8 +11635,14 @@ S. prn 3 dd 1 tab</textarea>
     global.renderActiveView();
   };
 
-  global.deletePresensi = (idPresensi) => {
-    if (!confirm('Yakin ingin menghapus catatan presensi ini?')) return;
+  global.deletePresensi = async (idPresensi) => {
+    const ok = await window.onsConfirmDelete({
+      title: 'Hapus Catatan Presensi',
+      message: 'Yakin ingin menghapus catatan presensi staf ini?',
+      confirmText: 'Ya, Hapus',
+      cancelText: 'Batal'
+    });
+    if (!ok) return;
     let logs = _getPresensiLogs();
     logs = logs.filter((x) => x.id_presensi !== idPresensi && x.id !== idPresensi);
     _savePresensiLogs(logs);
@@ -12158,7 +12172,15 @@ S. prn 3 dd 1 tab</textarea>
       global.toast('Akun utama admin/pemilik tidak dapat dihapus!', 'warn');
       return;
     }
-    if (confirm(`Yakin ingin menonaktifkan pengguna "${target.nama_lengkap}" (@${target.username})?`)) {
+    window.onsConfirmDialog({
+      tone: 'warning',
+      title: 'Nonaktifkan Akun Pengguna',
+      message: `Yakin ingin menonaktifkan pengguna <b>${S().esc(target.nama_lengkap)}</b> (@${S().esc(target.username)})?`,
+      subtext: 'Akun nonaktif tidak dapat masuk ke aplikasi sebelum diaktifkan kembali.',
+      confirmText: 'Ya, Nonaktifkan',
+      cancelText: 'Batal'
+    }).then((ok) => {
+      if (!ok) return;
       target.status_aktif = 'NONAKTIF';
       if (settingsCache.users) {
         const cTarget = settingsCache.users.find((u) => u.id_user === target.id_user || u.username === target.username);
@@ -12166,7 +12188,7 @@ S. prn 3 dd 1 tab</textarea>
       }
       global.toast(`Pengguna "${target.nama_lengkap}" dinonaktifkan!`, 'ok');
       global.renderActiveView();
-    }
+    });
   };
 
   global.deleteRoleConfirm = (targetRoleId) => {
@@ -12687,9 +12709,13 @@ S. prn 3 dd 1 tab</textarea>
               <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-sky-500/25 text-sky-100 border border-sky-300/40 shadow-sm backdrop-blur-md">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Fasilitas Pelayanan Kefarmasian Resmi Kemenkes RI
               </span>
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> SIA &amp; SIPA Terverifikasi DPMPTSP
-              </span>
+              ${(merged.no_sia && merged.sipa_pemilik)
+                ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/25 text-emerald-200 border border-emerald-400/40">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> SIA &amp; SIPA Terverifikasi DPMPTSP
+                  </span>`
+                : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/25 text-amber-100 border border-amber-300/40">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span> Lengkapi Nomor SIA &amp; SIPA
+                  </span>`}
             </div>
 
             <!-- Theme Switcher Pills & Top Actions -->
@@ -12714,17 +12740,17 @@ S. prn 3 dd 1 tab</textarea>
           </div>
 
           <!-- Dual Identity Showcase: Logo Usaha & Avatar APJ -->
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
+          <div class="flex flex-col gap-4">
             <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0">
               <div class="flex items-center gap-3 shrink-0">
                 <!-- Box Logo Usaha -->
                 <div class="relative group">
-                  <div id="profHeroLogoBox" class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl p-1 bg-white dark:bg-slate-900 border-2 border-sky-400/50 shadow-2xl flex items-center justify-center overflow-hidden transition-all group-hover:scale-105">
+                  <div id="profHeroLogoBox" class="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl p-1 bg-white/95 dark:bg-slate-900 border-2 border-sky-400/50 shadow-2xl flex items-center justify-center overflow-hidden transition-all group-hover:scale-105">
                     ${renderProfileMediaInner('logo', logoUrl, merged.nama_usaha)}
                   </div>
                   ${canEdit ? `
                     <input type="file" id="profLogoUploadInput" accept="image/png,image/jpeg,image/webp,image/jpg" class="hidden" onchange="window.handleProfileImageUpload('logo', this)"/>
-                    <button type="button" onclick="document.getElementById('profLogoUploadInput').click()" class="absolute -bottom-2 -right-2 bg-blue-600 hover:bg-blue-500 text-white p-1.5 rounded-full shadow-lg border-2 border-white/90 transition-all" title="Klik untuk Ganti Logo Usaha">
+                    <button type="button" onclick="document.getElementById('profLogoUploadInput').click()" aria-label="Ganti Logo Usaha" class="absolute -bottom-2 -right-2 bg-blue-600 hover:bg-blue-500 text-white p-1.5 rounded-full shadow-lg border-2 border-white/90 transition-all" title="Klik untuk Ganti Logo Usaha">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                     </button>
                   ` : ''}
@@ -12732,25 +12758,25 @@ S. prn 3 dd 1 tab</textarea>
 
                 <!-- Box Foto APJ / Pemilik -->
                 <div class="relative group">
-                  <div id="profHeroAvatarBox" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1 bg-slate-900 border-2 border-sky-400/60 shadow-2xl flex items-center justify-center overflow-hidden transition-all group-hover:scale-105 text-white text-2xl font-bold">
+                  <div id="profHeroAvatarBox" class="w-20 h-20 sm:w-22 sm:h-22 rounded-full p-1 bg-slate-900 border-2 border-sky-400/60 shadow-2xl flex items-center justify-center overflow-hidden transition-all group-hover:scale-105 text-white text-2xl font-bold">
                     ${renderProfileMediaInner('foto', fotoUrl, merged.nama_pemilik)}
                   </div>
                   ${canEdit ? `
                     <input type="file" id="profFotoUploadInput" accept="image/png,image/jpeg,image/webp,image/jpg" class="hidden" onchange="window.handleProfileImageUpload('foto', this)"/>
-                    <button type="button" onclick="document.getElementById('profFotoUploadInput').click()" class="absolute -bottom-2 -right-2 bg-blue-600 hover:bg-blue-500 text-white p-1.5 rounded-full shadow-lg border-2 border-white/90 transition-all" title="Klik untuk Ganti Foto Pemilik / APJ">
+                    <button type="button" onclick="document.getElementById('profFotoUploadInput').click()" aria-label="Ganti Foto Pemilik atau APJ" class="absolute -bottom-2 -right-2 bg-blue-600 hover:bg-blue-500 text-white p-1.5 rounded-full shadow-lg border-2 border-white/90 transition-all" title="Klik untuk Ganti Foto Pemilik / APJ">
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     </button>
                   ` : ''}
                 </div>
               </div>
 
-              <!-- Judul, Slogan, dan Badge Kredensial -->
+              <!-- Judul, Slogan, dan Badge Kredensial (Lega Full-Width) -->
               <div class="min-w-0 flex-1 space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 id="profHeroNamaUsaha" class="text-xl sm:text-2xl font-black tracking-tight text-white truncate drop-shadow-sm">
+                  <h2 id="profHeroNamaUsaha" class="text-xl sm:text-2xl font-black tracking-tight text-white drop-shadow-sm break-words">
                     ${S().esc(merged.nama_usaha || 'Apotek ONS Farma')}
                   </h2>
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-400/25 text-sky-200 border border-sky-400/40">Official Store</span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-400/25 text-sky-200 border border-sky-400/40 shrink-0">Official Store</span>
                 </div>
                 <p id="profHeroSlogan" class="text-xs sm:text-sm text-sky-100 font-medium italic">
                   ${merged.slogan ? `"${S().esc(merged.slogan)}"` : 'Sahabat Kesehatan & Pelayanan Farmasi Keluarga'}
@@ -12772,17 +12798,17 @@ S. prn 3 dd 1 tab</textarea>
               </div>
             </div>
 
-            <!-- Tombol Cepat Media & Reset -->
-            ${canEdit ? `<div class="flex flex-wrap items-center gap-2 shrink-0 md:flex-col md:items-end">
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="document.getElementById('profLogoUploadInput').click()" class="ons-btn text-[11px] px-3 py-1.5 rounded-xl bg-sky-500/25 hover:bg-sky-500/40 text-sky-200 border border-sky-400/40 font-semibold shadow-sm inline-flex items-center gap-1.5">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>Upload Logo Usaha
+            <!-- Baris Media Upload Rapi (Tidak Menjepit Judul Usaha) -->
+            ${canEdit ? `<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="document.getElementById('profLogoUploadInput').click()" class="ons-btn text-[11px] px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 text-sky-100 border border-sky-400/35 font-semibold shadow-sm inline-flex items-center gap-1.5 min-h-[34px]">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Upload Logo Usaha</span>
                 </button>
-                <button type="button" onclick="document.getElementById('profFotoUploadInput').click()" class="ons-btn text-[11px] px-3 py-1.5 rounded-xl bg-blue-500/25 hover:bg-blue-500/40 text-blue-200 border border-blue-400/40 font-semibold shadow-sm inline-flex items-center gap-1.5">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Upload Foto APJ
+                <button type="button" onclick="document.getElementById('profFotoUploadInput').click()" class="ons-btn text-[11px] px-3 py-1.5 rounded-xl bg-blue-500/20 hover:bg-blue-500/35 text-blue-100 border border-blue-400/35 font-semibold shadow-sm inline-flex items-center gap-1.5 min-h-[34px]">
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg><span>Upload Foto APJ</span>
                 </button>
               </div>
-              ${(fotoUrl || logoUrl) ? `<div class="flex items-center gap-2 text-[10.5px] pt-1">
+              ${(fotoUrl || logoUrl) ? `<div class="flex items-center gap-2.5 text-[11px]">
                 ${fotoUrl ? `<button type="button" onclick="window.resetProfileMedia('foto')" class="text-red-300 hover:text-red-200 underline">Hapus Foto</button>` : ''}
                 ${(fotoUrl && logoUrl) ? `<span class="opacity-40">&bull;</span>` : ''}
                 ${logoUrl ? `<button type="button" onclick="window.resetProfileMedia('logo')" class="text-amber-300 hover:text-amber-200 underline">Reset Logo</button>` : ''}
@@ -12799,8 +12825,9 @@ S. prn 3 dd 1 tab</textarea>
               </div>
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold text-white bg-white/15 border border-white/25 font-mono-num shrink-0">${comp.pct || 95}% Lengkap</span>
             </div>
-            <div class="text-[11px] text-sky-100/95 font-medium">
-              ✅ Tersinkron ke Surat Pesanan (SP), Kwitansi &amp; Faktur
+            <div class="text-[11px] text-sky-100/95 font-medium inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-emerald-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>Tersinkron ke Surat Pesanan (SP), Kwitansi &amp; Faktur</span>
             </div>
           </div>
         </div>
@@ -13582,11 +13609,17 @@ S. prn 3 dd 1 tab</textarea>
     }
   };
 
-  global.deletePaymentChannelConfirm = (targetId) => {
+  global.deletePaymentChannelConfirm = async (targetId) => {
     const list = getPaymentChannelsList();
     const item = list.find((p) => p.id === targetId);
     if (!item) return;
-    if (confirm(`Hapus saluran pembayaran "${item.nama}"?`)) {
+    const ok = await window.onsConfirmDelete({
+      title: 'Hapus Saluran Pembayaran',
+      itemName: item.nama,
+      confirmText: 'Ya, Hapus',
+      cancelText: 'Batal'
+    });
+    if (ok) {
       const remaining = list.filter((p) => p.id !== targetId);
       savePaymentChannelsList(remaining);
       ONSStore.toast(`Saluran pembayaran "${item.nama}" dihapus!`, 'ok');
@@ -13841,7 +13874,7 @@ S. prn 3 dd 1 tab</textarea>
           <button onclick="window.runDriveBackupSnapshot()" class="ons-btn ons-btn-ghost text-xs">Snapshot Drive</button>
           <button onclick="window.saveStoreProfile()" class="ons-btn ons-btn-primary text-xs font-bold">Simpan Profil Bisnis</button>
         ` : (settingsTab === 'konfigurasi' ? `
-          <button type="button" onclick="window.saveStoreSettings()" class="ons-btn ons-btn-emerald text-xs font-bold px-4 py-2 shadow-sm">💾 Simpan Konfigurasi</button>
+          <button type="button" onclick="window.saveStoreSettings()" class="ons-btn ons-btn-emerald text-xs font-bold px-4 py-2 shadow-sm inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Simpan Konfigurasi</span></button>
           <button onclick="window.openChangeCredModal()" class="ons-btn ons-btn-ghost text-xs">Ganti Sandi / PIN</button>
         ` : (settingsTab === 'metode-bayar' ? `
           ${canEditProfile ? `<button type="button" onclick="window.openAddPaymentChannelModal()" class="ons-btn ons-btn-primary text-xs font-bold">+ Metode Baru</button>` : ''}
@@ -13851,14 +13884,13 @@ S. prn 3 dd 1 tab</textarea>
           <button onclick="window.openChangeCredModal()" class="ons-btn ons-btn-ghost text-xs">Ganti Sandi / PIN</button>
           <button type="button" onclick="window.runSecurityHealthCheck()" class="ons-btn ons-btn-ghost text-xs">Audit Keamanan</button>
         ` : (settingsTab === 'struk' ? `
-          <button type="button" onclick="ONSStore.ThermalPrinter.connect()" class="ons-btn ons-btn-ghost text-xs">🖨️ Hubungkan BT</button>
-          <button type="button" onclick="window.testPrintBluetoothStruk()" class="ons-btn ons-btn-ghost text-xs text-blue-600 font-bold">⚡ Uji Cetak BT</button>
+          <button type="button" onclick="ONSStore.ThermalPrinter.connect()" class="ons-btn ons-btn-ghost text-xs inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Hubungkan BT</span></button>
+          <button type="button" onclick="window.testPrintBluetoothStruk()" class="ons-btn ons-btn-ghost text-xs text-blue-600 dark:text-sky-400 font-bold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Uji Cetak BT</span></button>
           <button type="button" onclick="window.testPrintEditedStruk()" class="ons-btn ons-btn-ghost text-xs">Uji Browser</button>
           <button type="button" onclick="window.saveStrukTemplateServer()" class="ons-btn ons-btn-emerald text-xs font-bold">Simpan Template</button>
         ` : (settingsTab === 'vault' ? `
-          <button type="button" onclick="window.runQuickBackupNow()" class="ons-btn ons-btn-primary text-xs font-bold"><svg class="w-3.5 h-3.5 mr-1 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Unduh Backup JSON</button>
-          <button type="button" onclick="window.runDbAuditAndRepair(true)" ${dbAuditState.running ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs ${dbAuditState.running ? 'opacity-60 cursor-wait' : ''}">${dbAuditState.running && dbAuditState.dryRun ? 'Memindai DB...' : 'Pindai DB'}</button>
-          <button type="button" onclick="window.runDbAuditAndRepair(false)" ${dbAuditState.running ? 'disabled' : ''} class="ons-btn ons-btn-emerald text-xs font-bold ${dbAuditState.running ? 'opacity-60 cursor-wait' : ''}">${dbAuditState.running && !dbAuditState.dryRun ? 'Memperbaiki DB...' : 'Perbaiki DB'}</button>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Skema DB v13 Aktif</span>
+          <button type="button" onclick="window.setSettingsTab('audit')" class="ons-btn ons-btn-ghost text-xs">Buka Log Audit &rarr;</button>
         ` : `
           <button type="button" onclick="window.submitAuditSystemForm()" class="ons-btn ons-btn-emerald text-xs font-bold">Simpan Sistem Audit</button>
         `)))));
@@ -14327,19 +14359,19 @@ S. prn 3 dd 1 tab</textarea>
       </div>
 
       <!-- Audit & Perbaikan Database Sheets -->
-      <div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/80" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
+      <div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="max-w-3xl">
-            <div class="flex items-center gap-2">
-              <h3 class="font-extrabold text-sm" style="color:var(--ons-primary-ink)">Audit, Pembersihan &amp; Sinkronisasi Database Sheets</h3>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">Langsung ke DB Aktif &bull; Tanpa ID</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Audit, Pembersihan &amp; Sinkronisasi Database Sheets</h3>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 whitespace-nowrap">Langsung ke DB Aktif &bull; Tanpa ID</span>
             </div>
             <p class="mt-1" style="color:var(--ons-text-soft)">Berjalan langsung pada Google Sheets database utama aplikasi ini. Menghapus tab tidak penting/kosong (<code>Sheet1</code>, tab legacy, tab multi-cabang kosong), menghapus baris kosong, melengkapi kolom skema terbaru, menormalisasi sisa label lama, &amp; menyinkronkan ulang Piutang, Hutang PBF, Batch Stok, SP, Tagihan, dan Jurnal Keuangan.</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            ${(isOwner && dbId && !isDemo) ? `<a href="https://docs.google.com/spreadsheets/d/${S().esc(dbId)}/edit" target="_blank" rel="noopener" class="ons-btn ons-btn-primary text-xs font-bold">📊 Buka Google Sheets DB</a>` : ''}
-            <button type="button" onclick="window.runDbAuditAndRepair(true)" ${dbAuditState.running ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs ${dbAuditState.running ? 'opacity-60 cursor-wait' : ''}">${dbAuditState.running && dbAuditState.dryRun ? '⏳ Sedang Memindai DB...' : '1. Pindai Kesehatan DB'}</button>
-            <button type="button" onclick="window.runDbAuditAndRepair(false)" ${dbAuditState.running ? 'disabled' : ''} class="ons-btn ons-btn-emerald text-xs font-bold ${dbAuditState.running ? 'opacity-60 cursor-wait' : ''}">${dbAuditState.running && !dbAuditState.dryRun ? '⏳ Sedang Memperbaiki DB...' : '2. Perbaiki, Bersihkan &amp; Sinkronkan DB'}</button>
+            ${(isOwner && dbId && !isDemo) ? `<a href="https://docs.google.com/spreadsheets/d/${S().esc(dbId)}/edit" target="_blank" rel="noopener" class="ons-btn ons-btn-primary text-xs font-bold">Buka Google Sheets DB</a>` : ''}
+            <button type="button" onclick="window.runDbAuditAndRepair(true)" ${dbAuditState.running ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs ${dbAuditState.running ? 'opacity-60 cursor-wait' : ''}">${dbAuditState.running && dbAuditState.dryRun ? 'Sedang Memindai DB...' : '1. Pindai Kesehatan DB'}</button>
+            <button type="button" onclick="window.runDbAuditAndRepair(false)" ${dbAuditState.running ? 'disabled' : ''} class="ons-btn ons-btn-emerald text-xs font-bold ${dbAuditState.running ? 'opacity-60 cursor-wait' : ''}">${dbAuditState.running && !dbAuditState.dryRun ? 'Sedang Memperbaiki DB...' : '2. Perbaiki, Bersihkan &amp; Sinkronkan DB'}</button>
           </div>
         </div>
         <div id="dbAuditResultBox" class="${(dbAuditState.running || dbAuditState.result || dbAuditState.error) ? '' : 'hidden'}">${_renderDbAuditBoxHtml()}</div>
@@ -14353,21 +14385,24 @@ S. prn 3 dd 1 tab</textarea>
             ${!isOwner ? '<p class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">ID Database Sheets &amp; kunci integrasi API hanya ditampilkan saat login sebagai <b>Pemilik</b>.</p>' : (secretKeys.length === 0 ? '<p class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">Parameter server belum termuat — klik <b>Muat Ulang Parameter</b> di sebelah kanan.</p>' : '')}
           </div>
           <div class="flex flex-wrap gap-2">
-            ${(isOwner && dbId && !isDemo) ? `<a href="https://docs.google.com/spreadsheets/d/${S().esc(dbId)}/edit" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-xs font-bold">📊 Buka Google Sheets Database</a>` : ''}
-            ${(isOwner && driveId && !isDemo) ? `<a href="https://drive.google.com/drive/folders/${S().esc(driveId)}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-xs font-semibold">📁 Buka Folder Drive Arsip</a>` : ''}
-            ${(isOwner && secretKeys.length === 0) ? `<button type="button" onclick="window.loadSettingsBundle(true)" class="ons-btn ons-btn-ghost text-xs font-semibold">🔄 Muat Ulang Parameter</button>` : ''}
+            ${(isOwner && dbId && !isDemo) ? `<a href="https://docs.google.com/spreadsheets/d/${S().esc(dbId)}/edit" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-xs font-bold">Buka Google Sheets Database</a>` : ''}
+            ${(isOwner && driveId && !isDemo) ? `<a href="https://drive.google.com/drive/folders/${S().esc(driveId)}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-xs font-semibold">Buka Folder Drive Arsip</a>` : ''}
+            ${(isOwner && secretKeys.length === 0) ? `<button type="button" onclick="window.loadSettingsBundle(true)" class="ons-btn ons-btn-ghost text-xs font-semibold">Muat Ulang Parameter</button>` : ''}
           </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-          ${secretKeys.map((k) => `<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border" style="border-color:var(--ons-border)">
-            <div class="min-w-0"><b>${S().esc(k)}</b><div class="font-mono-num truncate" style="color:var(--ons-text-soft)">${S().esc(secrets[k] || '(Belum diatur)')}</div></div>
-            <button onclick="window.promptUpdateSecret('${S().esc(k)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 shrink-0">Ubah</button>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          ${secretKeys.map((k) => `<div class="flex items-center justify-between gap-3 p-3 rounded-xl border" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
+            <div class="flex-1 min-w-0 pr-1">
+              <div class="font-bold font-mono-num text-[11.5px] truncate" title="${S().esc(k)}">${S().esc(k)}</div>
+              <div class="font-mono-num text-[11px] truncate mt-0.5" style="color:var(--ons-text-soft)">${S().esc(secrets[k] || '(Belum diatur)')}</div>
+            </div>
+            <button type="button" onclick="window.promptUpdateSecret('${S().esc(k)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-3 shrink-0 min-h-[34px]">Ubah</button>
           </div>`).join('')}
         </div>
       </div>
 
       <!-- Factory Reset Panel -->
-      <div class="ons-card p-5 lg:col-span-12 space-y-3 border-red-200">
+      <div class="ons-card p-5 lg:col-span-12 space-y-3 border-red-200 dark:border-red-900/60">
         ${renderFactoryResetPanelHtml(isOwner, 'vault')}
       </div>
 
@@ -15490,9 +15525,9 @@ S. prn 3 dd 1 tab</textarea>
     return `<div class="space-y-3 text-xs">
       <div class="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <div class="flex items-center gap-2">
-            <h3 class="font-extrabold text-sm text-red-700">Zona Reset Data Pabrik &amp; Inisialisasi Produksi</h3>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-700 border border-red-200">Khusus Pemilik + PIN</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-extrabold text-sm text-red-700 dark:text-red-400">Zona Reset Data Pabrik &amp; Inisialisasi Produksi</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800/70 whitespace-nowrap">Khusus Pemilik + PIN</span>
           </div>
           <p class="mt-1" style="color:var(--ons-text-soft)">Gunakan fitur ini sebelum apotek mulai beroperasi nyata untuk membersihkan seluruh data dummy, transaksi simulasi POS, stok uji coba, E-Resep, Tagihan, CRM &amp; riwayat pemeriksaan.</p>
         </div>
@@ -15500,7 +15535,7 @@ S. prn 3 dd 1 tab</textarea>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div class="p-3 rounded-xl border border-red-200 bg-red-50/70 text-red-900 space-y-1">
+        <div class="p-3.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/35 text-red-900 dark:text-red-200 space-y-1">
           <div class="font-bold">Data yang Dibersihkan:</div>
           <ul class="list-disc pl-4 space-y-0.5 text-[11px]">
             <li>Seluruh Transaksi POS, Nota, Mutasi Stok &amp; Batch FEFO</li>
@@ -15509,7 +15544,7 @@ S. prn 3 dd 1 tab</textarea>
             <li>Rekam Klinis E-Resep, Pemeriksaan Pasien, Tagihan &amp; CRM WA</li>
           </ul>
         </div>
-        <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 text-emerald-900 space-y-1">
+        <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/35 text-emerald-900 dark:text-emerald-200 space-y-1">
           <div class="font-bold">Data yang Tetap Aman Terjaga:</div>
           <ul class="list-disc pl-4 space-y-0.5 text-[11px]">
             <li>Akun Login Pengguna, Password &amp; PIN (<code>PENGGUNA_CABANG</code>)</li>
@@ -15527,7 +15562,7 @@ S. prn 3 dd 1 tab</textarea>
 
       <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
         <div class="md:col-span-5">
-          <label class="font-semibold block mb-1">Ketik Konfirmasi: <code class="text-red-700 font-bold">RESET PABRIK</code></label>
+          <label class="font-semibold block mb-1">Ketik Konfirmasi: <code class="text-red-700 dark:text-red-400 font-bold">RESET PABRIK</code></label>
           <input id="rstConfirm_${sfx}" class="ons-input font-mono-num uppercase" placeholder="RESET PABRIK"/>
         </div>
         <div class="md:col-span-3">
