@@ -943,6 +943,38 @@
       };
     }
 
+    if (action === 'obat.delete') {
+      const idDel = String((d && d.id_obat) || '').trim();
+      if (!idDel) throw new Error('ID Obat wajib diisi.');
+      const target = (db.master_obat || []).find((o) => String(o.id_obat) === idDel);
+      if (!target) throw new Error('Data obat tidak ditemukan di katalog.');
+      target.status_aktif = 'NONAKTIF';
+      target.updated_at = nowIso;
+      db.audit_log.unshift({
+        id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role,
+        cabang_id: cabang, aksi: 'OBAT_DEACTIVATE', entitas: 'MASTER_OBAT', entitas_id: idDel
+      });
+      db.epoch++;
+      saveDb(db);
+      return { ok: true, id_obat: idDel, nama_dagang: target.nama_dagang, status_aktif: 'NONAKTIF' };
+    }
+
+    if (action === 'pos.syncOfflineQueue') {
+      const qItems = Array.isArray(d && d.items) ? d.items : [];
+      const synced = [];
+      qItems.forEach((tx) => {
+        try {
+          const dup = tx && tx.offline_sync_id && (db.penjualan || []).some((p) => p.offline_sync_id === tx.offline_sync_id);
+          if (dup) { synced.push({ ok: true, skipped: true, offline_sync_id: tx.offline_sync_id }); return; }
+          const res = handleAction('pos.checkout', tx, tokenPayload);
+          synced.push({ ok: true, no_invoice: res.no_invoice, offline_sync_id: tx.offline_sync_id || '' });
+        } catch (err) {
+          synced.push({ ok: false, error: err && err.message ? err.message : String(err), offline_sync_id: (tx && tx.offline_sync_id) || '' });
+        }
+      });
+      return { synced };
+    }
+
     if (action === 'obat.save') {
       const sanitizeNum = (v, def = 0) => {
         if (typeof v === 'number') return isNaN(v) ? def : v;

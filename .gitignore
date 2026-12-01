@@ -1,0 +1,7 @@
+# Internal test scripts, scratch files, and local docs (do not deploy publicly to Vercel)
+scratch/
+*.md
+*.log
+.DS_Store
+Thumbs.db
+node_modules/

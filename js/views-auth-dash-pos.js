@@ -8251,6 +8251,8 @@
       subtotal: cart.items.reduce((s, it) => s + it.harga_jual * it.qty, 0),
       diskon_total: Number(cart.diskon_global || 0) + itemDiscTotal + poinDiskonRp,
       grand_total: grandTotal,
+      tunai_diterima: metode === 'PIUTANG' ? piutangDp : tunaiBayar,
+      kembalian: kembaliRp,
       apj_override_id: apjOverride,
       supervisor_pin: verifiedSupervisorPin,
       allow_below_hpp: Boolean(apjOverride || seeCostChk),

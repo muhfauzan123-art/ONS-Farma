@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#0050CA"/>
-  <meta name="application-version" content="v18.89.0"/>
+  <meta name="application-version" content="v18.90.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.89.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.90.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,34 +22,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.89.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.89.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.90.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.90.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
   <div id="onsPrintZone" aria-hidden="true"></div>
 
-  <!-- Pustaka Offline Lokal (Tanpa Dependensi Eksternal Rawan Putus) -->
-  <script src="./vendor/ons-code128.js?v=18.89.0"></script>
-  <script src="./vendor/ons-xlsx-export.js?v=18.89.0"></script>
-  <script src="./vendor/ons-xlsx-lite.js?v=18.89.0"></script>
-
-  <!-- Core Config, Scale Turbo REST API, Thermal Printer & Sandbox Engine -->
-  <script src="./js/config.js?v=18.89.0"></script>
-  <script src="./js/struk-engine.js?v=18.89.0"></script>
-  <script src="./js/demo-engine.js?v=18.89.0"></script>
-  <script src="./js/api-turbo.js?v=18.89.0"></script>
-  <script src="./js/store.js?v=18.89.0"></script>
-  <script src="./js/invoice-scanner.js?v=18.89.0"></script>
-  <script src="./js/barcode-scanner.js?v=18.89.0"></script>
-
-  <!-- 17 Tampilan Layar & Sub-Menu Terstruktur Apotek Digital v18.0 -->
-  <script src="./js/views-auth-dash-pos.js?v=18.89.0"></script>
-  <script src="./js/views-procurement-pro.js?v=18.89.0"></script>
-  <script src="./js/views-inventory-procurement.js?v=18.89.0"></script>
-  <script src="./js/views-clinical-finance-admin.js?v=18.89.0"></script>
-  <script src="./js/views-pemeriksaan.js?v=18.89.0"></script>
-  <script src="./js/views-omnichannel-crm.js?v=18.89.0"></script>
+  <!-- Core Bundle Ringan (<1MB) untuk Login, Katalog Publik, Struk QR, Dashboard & Kasir POS Instan -->
+  <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
+  <script src="./vendor/ons-code128.js?v=18.90.0"></script>
+  <script src="./js/config.js?v=18.90.0"></script>
+  <script src="./js/struk-engine.js?v=18.90.0"></script>
+  <script src="./js/demo-engine.js?v=18.90.0"></script>
+  <script src="./js/api-turbo.js?v=18.90.0"></script>
+  <script src="./js/store.js?v=18.90.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.90.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1958,8 +1946,108 @@
         }
       };
 
+      /**
+       * Lazy Module Loader ERP (v18.90.0):
+       * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle preload.
+       */
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.90.0';
+      const _loadedScripts = Object.create(null);
+      const _pendingScripts = Object.create(null);
+      let _idlePreloadScheduled = false;
+
+      function _loadScriptOnce(src) {
+        const fullSrc = src + (src.indexOf('?') === -1 ? ('?v=' + _LAZY_VER) : '');
+        if (_loadedScripts[src]) return Promise.resolve();
+        if (_pendingScripts[src]) return _pendingScripts[src];
+        if (typeof document === 'undefined' || !document.createElement) return Promise.resolve();
+        _pendingScripts[src] = new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = fullSrc;
+          s.async = false;
+          s.onload = () => { _loadedScripts[src] = true; delete _pendingScripts[src]; resolve(); };
+          s.onerror = () => { delete _pendingScripts[src]; reject(new Error('Gagal memuat modul ' + src)); };
+          (document.body || document.head || document.documentElement).appendChild(s);
+        });
+        return _pendingScripts[src];
+      }
+
+      const _ERP_GROUPS = {
+        xlsx: {
+          ready: () => Boolean(window.ONSXlsxExport && window.ONSXlsxLite),
+          files: ['./vendor/ons-xlsx-export.js', './vendor/ons-xlsx-lite.js']
+        },
+        scanners: {
+          ready: () => Boolean(window.ONSBarcode && window.ONSInvoiceScanner),
+          files: ['./js/invoice-scanner.js', './js/barcode-scanner.js']
+        },
+        inventory: {
+          ready: () => Boolean(window.ONSViewsInventoryProcurement),
+          files: ['./vendor/ons-xlsx-export.js', './vendor/ons-xlsx-lite.js', './js/invoice-scanner.js', './js/barcode-scanner.js', './js/views-procurement-pro.js', './js/views-inventory-procurement.js']
+        },
+        clinical: {
+          ready: () => Boolean(window.ONSViewsClinicalFinanceAdmin),
+          files: ['./vendor/ons-xlsx-export.js', './vendor/ons-xlsx-lite.js', './js/views-clinical-finance-admin.js']
+        },
+        pemeriksaan: {
+          ready: () => Boolean(window.ONSViewsPemeriksaan),
+          files: ['./js/views-pemeriksaan.js']
+        },
+        crm: {
+          ready: () => Boolean(window.ONSViewsOmniCrm),
+          files: ['./js/views-omnichannel-crm.js']
+        }
+      };
+
+      window.ensureErpGroup = function (groupName) {
+        const g = _ERP_GROUPS[groupName];
+        if (!g || g.ready()) return Promise.resolve();
+        return g.files.reduce((chain, f) => chain.then(() => _loadScriptOnce(f)), Promise.resolve());
+      };
+
+      function _requiredGroupsForView(v, subTab) {
+        const groups = [];
+        if (['obat', 'kontak', 'gudang', 'defecta', 'faktur', 'konsinyasi', 'doc-engine'].includes(v)) {
+          groups.push('inventory');
+        } else if (['klinis', 'eresep-prb', 'finance', 'billing', 'tutup-shift', 'sipnap', 'analisis', 'users', 'settings', 'mobile-preview'].includes(v)) {
+          groups.push('clinical');
+        } else if (v === 'pemeriksaan') {
+          groups.push('pemeriksaan');
+        } else if (v === 'crm-wa') {
+          groups.push('crm');
+        } else if (v === 'pos' && subTab === 'tutup-shift') {
+          groups.push('clinical');
+        } else if (v === 'dashboard' && subTab === 'pembelian') {
+          groups.push('inventory');
+        }
+        return groups.filter((name) => _ERP_GROUPS[name] && !_ERP_GROUPS[name].ready());
+      }
+
+      function _scheduleIdleErpPreload() {
+        if (_idlePreloadScheduled) return;
+        _idlePreloadScheduled = true;
+        const runPreload = () => {
+          if (!ONSApi.getSession()) return;
+          ['scanners', 'inventory', 'clinical', 'pemeriksaan', 'crm'].reduce(
+            (p, name) => p.then(() => window.ensureErpGroup(name).catch(() => {})),
+            Promise.resolve()
+          );
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(runPreload, { timeout: 2000 });
+        } else {
+          setTimeout(runPreload, 750);
+        }
+      }
+
       window.triggerGlobalMobileScanner = function () {
-        if (typeof global.playFeedback === 'function') global.playFeedback('key');
+        if (typeof window.playFeedback === 'function') window.playFeedback('key');
+        if (!window.ONSBarcode) {
+          if (typeof window.toast === 'function') window.toast('Menyiapkan modul kamera barcode...', 'info');
+          window.ensureErpGroup('scanners').then(() => {
+            if (window.ONSBarcode) window.triggerGlobalMobileScanner();
+          }).catch(() => {});
+          return;
+        }
         const cur = ONSStore.AppState.activeView;
 
         if (cur === 'pos') {
@@ -2009,6 +2097,19 @@
         if (!slot) return;
         if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
         const v = ONSStore.AppState.activeView;
+        const activeSub = (ONSStore.AppState.subTabs && ONSStore.AppState.subTabs[v]) || ONSStore.AppState.activeSubTab || '';
+        const missingGroups = _requiredGroupsForView(v, activeSub);
+        if (missingGroups.length) {
+          slot.innerHTML = (ONSStore.renderSkeleton ? ONSStore.renderSkeleton('table') : '<div class="ons-card p-6 text-center text-xs">Memuat modul...</div>');
+          Promise.all(missingGroups.map((g) => window.ensureErpGroup(g)))
+            .then(() => {
+              if (ONSStore.AppState.activeView === v) window.renderActiveView();
+            })
+            .catch((err) => {
+              slot.innerHTML = `<div class="ons-card p-6 text-center space-y-2"><div class="text-sm font-bold text-red-600">Gagal memuat modul tampilan</div><p class="text-xs" style="color:var(--ons-text-soft)">${ONSStore.esc((err && err.message) || 'Periksa koneksi internet Anda lalu coba lagi.')}</p><button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-primary text-xs">Coba Lagi</button></div>`;
+            });
+          return;
+        }
         const v1 = window.ONSViewsAuthDashPos;
         const v2 = window.ONSViewsInventoryProcurement;
         const v3 = window.ONSViewsClinicalFinanceAdmin;
@@ -2843,6 +2944,7 @@
           </div>
         `;
         window.renderActiveView();
+        _scheduleIdleErpPreload();
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 

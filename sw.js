@@ -6,29 +6,22 @@
  * - Selalu sajikan UI instan dari cache untuk pengalaman bebas lag (<50ms)
  */
 
-const CACHE_NAME = 'ons-farma-pwa-v18.89.0';
+const CACHE_VER = '18.90.0';
+const CACHE_NAME = 'ons-farma-pwa-v' + CACHE_VER;
+// Precache tepat sesuai URL ber-versi (?v=...) yang dimuat index.html (menghilangkan double-download 100%)
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json',
-  './css/tailwind.min.css',
-  './css/style.css',
-  './js/config.js',
-  './js/demo-engine.js',
-  './js/api-turbo.js',
-  './js/struk-engine.js',
-  './js/store.js',
-  './js/invoice-scanner.js',
-  './js/barcode-scanner.js',
-  './js/views-auth-dash-pos.js',
-  './js/views-procurement-pro.js',
-  './js/views-inventory-procurement.js',
-  './js/views-clinical-finance-admin.js',
-  './js/views-pemeriksaan.js',
-  './js/views-omnichannel-crm.js',
-  './vendor/ons-code128.js',
-  './vendor/ons-xlsx-export.js',
-  './vendor/ons-xlsx-lite.js',
+  './manifest.json?v=' + CACHE_VER,
+  './css/tailwind.min.css?v=' + CACHE_VER,
+  './css/style.css?v=' + CACHE_VER,
+  './vendor/ons-code128.js?v=' + CACHE_VER,
+  './js/config.js?v=' + CACHE_VER,
+  './js/struk-engine.js?v=' + CACHE_VER,
+  './js/demo-engine.js?v=' + CACHE_VER,
+  './js/api-turbo.js?v=' + CACHE_VER,
+  './js/store.js?v=' + CACHE_VER,
+  './js/views-auth-dash-pos.js?v=' + CACHE_VER,
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/ons-farma-app-icon.png',
