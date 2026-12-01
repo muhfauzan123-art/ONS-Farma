@@ -2792,7 +2792,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — ULTRA-CLEAN MINIMALIST SINGLE CARD (v18.91.0)
+   W-01 LOGIN PORTAL — BIRU MEDIS & TOSKA SEGAR MINIMALIST (v18.92.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -2802,103 +2802,171 @@ html.dark .ons-pos-ledger {
   align-items: center;
   justify-content: center;
   padding: clamp(1.25rem, 4vw, 2.5rem);
-  background: #F5F7FA;
-  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse 68% 58% at 10% 8%, rgba(2, 132, 199, 0.16), transparent 62%),
+    radial-gradient(ellipse 64% 56% at 90% 92%, rgba(20, 184, 166, 0.18), transparent 62%),
+    radial-gradient(ellipse 52% 40% at 50% 0%, rgba(255, 255, 255, 0.85), transparent 68%),
+    linear-gradient(150deg, #EAF3FF 0%, #F2FAFC 52%, #E6F7F5 100%);
+  overflow: hidden;
 }
 html.dark .ons-login-stage {
-  background: #080E1A;
+  background:
+    radial-gradient(ellipse 68% 58% at 12% 10%, rgba(14, 165, 233, 0.18), transparent 60%),
+    radial-gradient(ellipse 62% 56% at 88% 90%, rgba(20, 184, 166, 0.17), transparent 60%),
+    linear-gradient(155deg, #040D1B 0%, #07192D 52%, #061D29 100%);
+}
+
+/* Cahaya Latar Lembut */
+.ons-login-orb {
+  position: fixed;
+  border-radius: 999px;
+  pointer-events: none;
+  filter: blur(68px);
+  z-index: 0;
+}
+.ons-login-orb-1 {
+  width: 24rem;
+  height: 24rem;
+  top: -7rem;
+  left: -6rem;
+  background: rgba(14, 165, 233, 0.18);
+}
+.ons-login-orb-2 {
+  width: 26rem;
+  height: 26rem;
+  bottom: -8rem;
+  right: -6rem;
+  background: rgba(20, 184, 166, 0.18);
+}
+html.dark .ons-login-orb-1 {
+  background: rgba(2, 132, 199, 0.22);
+}
+html.dark .ons-login-orb-2 {
+  background: rgba(13, 148, 136, 0.2);
 }
 
 .ons-login-theme-float {
   position: fixed;
-  top: 1rem;
-  right: 1rem;
+  top: 1.1rem;
+  right: 1.1rem;
   z-index: 20;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.75rem;
+  width: 2.55rem;
+  height: 2.55rem;
+  border-radius: 0.85rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  color: #475569;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(2, 132, 199, 0.14);
+  color: #0F4C75;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  box-shadow: 0 4px 14px -4px rgba(2, 132, 199, 0.14);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.15s ease;
 }
 .ons-login-theme-float:hover {
-  background: #F8FAFC;
-  border-color: #CBD5E1;
-  color: #0F172A;
+  background: #FFFFFF;
+  border-color: rgba(2, 132, 199, 0.35);
+  color: #005CE6;
+  transform: translateY(-1px);
 }
 html.dark .ons-login-theme-float {
-  background: #111A2E;
-  border-color: rgba(148, 163, 184, 0.16);
-  color: #CBD5E1;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  background: rgba(15, 28, 48, 0.78);
+  border-color: rgba(56, 189, 248, 0.2);
+  color: #BAE6FD;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 html.dark .ons-login-theme-float:hover {
-  background: #182540;
+  background: rgba(14, 165, 233, 0.18);
+  border-color: rgba(56, 189, 248, 0.45);
   color: #FFFFFF;
 }
 
 .ons-login-wrap {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 25.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  animation: onsFadeSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: onsFadeSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Kartu Utama dengan Pita Gradasi Biru Medis -> Toska Segar */
 .ons-login-card {
   width: 100%;
-  padding: 2rem 1.75rem;
-  border-radius: 1.35rem;
-  background: #FFFFFF;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 1.5rem;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(2, 132, 199, 0.13);
   box-shadow:
-    0 18px 42px -18px rgba(15, 23, 42, 0.12),
-    0 2px 8px -2px rgba(15, 23, 42, 0.04);
-}
-@media (min-width: 480px) {
-  .ons-login-card {
-    padding: 2.35rem 2.25rem;
-  }
+    0 24px 56px -18px rgba(2, 74, 138, 0.16),
+    0 6px 18px -6px rgba(13, 148, 136, 0.1);
 }
 html.dark .ons-login-card {
-  background: #0F182B;
-  border-color: rgba(148, 163, 184, 0.14);
+  background: rgba(12, 23, 41, 0.94);
+  border-color: rgba(56, 189, 248, 0.18);
   box-shadow:
-    0 24px 54px -16px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(255, 255, 255, 0.03);
+    0 28px 64px -16px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(20, 184, 166, 0.08);
 }
 
-/* Header Brand Terpusat */
+.ons-login-banner {
+  position: relative;
+  height: 4.5rem;
+  background: linear-gradient(125deg, #0057E7 0%, #0284C7 52%, #0D9488 100%);
+  overflow: hidden;
+}
+.ons-login-banner-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 20%, rgba(255, 255, 255, 0.28), transparent 52%),
+    radial-gradient(circle at 86% 85%, rgba(94, 234, 212, 0.32), transparent 50%);
+}
+
+.ons-login-body {
+  padding: 0 1.7rem 1.9rem;
+}
+@media (min-width: 480px) {
+  .ons-login-body {
+    padding: 0 2.2rem 2.2rem;
+  }
+}
+
+/* Header Brand dengan Logo Mengapung di Batas Pita */
 .ons-login-head {
   text-align: center;
-  margin-bottom: 1.75rem;
+  margin-bottom: 1.6rem;
 }
 .ons-login-logo-box {
-  width: 3.5rem;
-  height: 3.5rem;
-  margin: 0 auto 0.9rem;
-  border-radius: 1rem;
+  position: relative;
+  z-index: 2;
+  width: 4.1rem;
+  height: 4.1rem;
+  margin: -2.15rem auto 0.85rem;
+  border-radius: 1.15rem;
   padding: 3px;
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07);
+  border: 3px solid #FFFFFF;
+  box-shadow:
+    0 12px 26px -6px rgba(2, 132, 199, 0.32),
+    0 4px 10px -3px rgba(13, 148, 136, 0.2);
   overflow: hidden;
 }
 html.dark .ons-login-logo-box {
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  background: #FFFFFF;
+  border-color: #0C1729;
+  box-shadow:
+    0 12px 28px -4px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(56, 189, 248, 0.3);
 }
 .ons-login-logo-img {
   width: 100%;
   height: 100%;
-  border-radius: 0.78rem;
+  border-radius: 0.85rem;
   object-fit: cover;
   display: block;
 }
@@ -2907,21 +2975,21 @@ html.dark .ons-login-logo-box {
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.25;
-  color: #0F172A;
+  color: #0B2545;
   margin: 0;
 }
 html.dark .ons-login-title {
   color: #F8FAFC;
 }
 .ons-login-subtitle {
-  font-size: 0.85rem;
-  font-weight: 400;
-  line-height: 1.45;
-  color: #64748B;
-  margin: 0.35rem 0 0;
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: #52708B;
+  margin: 0.3rem 0 0;
 }
 html.dark .ons-login-subtitle {
-  color: #94A3B8;
+  color: #8FB2CC;
 }
 
 /* Form Ringkas */
@@ -2942,22 +3010,22 @@ html.dark .ons-login-subtitle {
 }
 .ons-login-label {
   display: block;
-  font-size: 0.8125rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: #334155;
-  margin-bottom: 0.4rem;
+  color: #25415E;
+  margin-bottom: 0.38rem;
 }
 html.dark .ons-login-label {
-  color: #CBD5E1;
+  color: #C2D7EA;
 }
 .ons-login-hint-demo {
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 600;
-  color: #059669;
-  margin-bottom: 0.4rem;
+  color: #0D9488;
+  margin-bottom: 0.38rem;
 }
 html.dark .ons-login-hint-demo {
-  color: #34D399;
+  color: #2DD4BF;
 }
 
 .ons-login-field-wrap {
@@ -2968,22 +3036,22 @@ html.dark .ons-login-hint-demo {
 }
 .ons-login-field-icon {
   position: absolute;
-  left: 0.9rem;
+  left: 0.92rem;
   width: 1.05rem;
   height: 1.05rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #94A3B8;
+  color: #7D99B5;
   pointer-events: none;
   transition: color 0.16s ease;
   z-index: 3;
 }
 .ons-login-field-wrap:focus-within .ons-login-field-icon {
-  color: #005CE6;
+  color: #0284C7;
 }
 html.dark .ons-login-field-wrap:focus-within .ons-login-field-icon {
-  color: #60A5FA;
+  color: #38BDF8;
 }
 
 .ons-login-field-wrap .ons-input,
@@ -2992,34 +3060,44 @@ html.dark .ons-login-field-wrap:focus-within .ons-login-field-icon {
   padding-left: 2.65rem !important;
   padding-right: 1rem !important;
   min-height: 46px !important;
-  border-radius: 0.72rem !important;
-  font-size: 0.925rem !important;
+  border-radius: 0.8rem !important;
+  font-size: 0.92rem !important;
   font-weight: 500 !important;
-  border: 1.5px solid #CBD5E1 !important;
-  background: #FFFFFF !important;
-  color: #0F172A !important;
+  border: 1.5px solid #D3E3F0 !important;
+  background: #F8FBFF !important;
+  color: #0B2545 !important;
   box-shadow: none !important;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease !important;
+}
+.ons-login-field-wrap .ons-input:hover,
+.ons-login-field-wrap .ons-login-select:hover {
+  border-color: #93C5FD !important;
 }
 .ons-login-field-wrap .ons-input::placeholder {
-  color: #94A3B8;
+  color: #8CA3BA;
   font-weight: 400;
 }
 .ons-login-field-wrap .ons-input:focus,
 .ons-login-field-wrap .ons-login-select:focus {
-  border-color: #005CE6 !important;
-  box-shadow: 0 0 0 3px rgba(0, 92, 230, 0.13) !important;
+  background: #FFFFFF !important;
+  border-color: #0284C7 !important;
+  box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.14) !important;
 }
 html.dark .ons-login-field-wrap .ons-input,
 html.dark .ons-login-field-wrap .ons-login-select {
-  background: #162238 !important;
-  border-color: rgba(148, 163, 184, 0.22) !important;
+  background: #122138 !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
   color: #F8FAFC !important;
+}
+html.dark .ons-login-field-wrap .ons-input:hover,
+html.dark .ons-login-field-wrap .ons-login-select:hover {
+  border-color: rgba(56, 189, 248, 0.36) !important;
 }
 html.dark .ons-login-field-wrap .ons-input:focus,
 html.dark .ons-login-field-wrap .ons-login-select:focus {
-  border-color: #3B82F6 !important;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22) !important;
+  background: #152742 !important;
+  border-color: #38BDF8 !important;
+  box-shadow: 0 0 0 3.5px rgba(56, 189, 248, 0.2) !important;
 }
 .ons-login-field-wrap .ons-input#loginPass {
   padding-right: 3rem !important;
@@ -3030,11 +3108,11 @@ html.dark .ons-login-field-wrap .ons-login-select:focus {
   right: 0.35rem;
   width: 2.3rem;
   height: 2.3rem;
-  border-radius: 0.5rem;
+  border-radius: 0.55rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #64748B;
+  color: #6B89A6;
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -3042,15 +3120,15 @@ html.dark .ons-login-field-wrap .ons-login-select:focus {
   z-index: 3;
 }
 .ons-login-eye-btn:hover {
-  background: #F1F5F9;
-  color: #0F172A;
+  background: #E6F2FA;
+  color: #0284C7;
 }
 html.dark .ons-login-eye-btn {
-  color: #94A3B8;
+  color: #8BA8C4;
 }
 html.dark .ons-login-eye-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #F8FAFC;
+  background: rgba(56, 189, 248, 0.14);
+  color: #7DD3FC;
 }
 
 /* Pintasan Peran (Hanya di Mode Demo) */
@@ -3064,47 +3142,47 @@ html.dark .ons-login-eye-btn:hover {
 .ons-login-quick-label {
   font-size: 0.74rem;
   font-weight: 500;
-  color: #64748B;
+  color: #5C7B96;
 }
 html.dark .ons-login-quick-label {
-  color: #94A3B8;
+  color: #8BA8C4;
 }
 .ons-login-role-pills {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.38rem;
 }
 .ons-login-role-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 30px;
-  padding: 0 0.72rem;
+  padding: 0 0.75rem;
   border-radius: 999px;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #334155;
-  background: #F1F5F9;
-  border: 1px solid #E2E8F0;
+  color: #25415E;
+  background: #EFF6FC;
+  border: 1px solid #D3E5F5;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .ons-login-role-pill:hover,
 .ons-login-role-pill.is-selected {
-  background: #EFF6FF;
-  border-color: #3B82F6;
-  color: #005CE6;
+  background: #E0F2FE;
+  border-color: #0284C7;
+  color: #0369A1;
 }
 html.dark .ons-login-role-pill {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(148, 163, 184, 0.18);
-  color: #CBD5E1;
+  background: rgba(14, 165, 233, 0.08);
+  border-color: rgba(56, 189, 248, 0.2);
+  color: #BAE6FD;
 }
 html.dark .ons-login-role-pill:hover,
 html.dark .ons-login-role-pill.is-selected {
-  background: rgba(59, 130, 246, 0.18);
-  border-color: rgba(96, 165, 250, 0.5);
-  color: #93C5FD;
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #FFFFFF;
 }
 
 /* Caps Lock & Error Inline */
@@ -3136,7 +3214,7 @@ html.dark .ons-login-caps {
   align-items: flex-start;
   gap: 0.5rem;
   padding: 0.7rem 0.85rem;
-  border-radius: 0.7rem;
+  border-radius: 0.75rem;
   font-size: 0.8rem;
   font-weight: 600;
   line-height: 1.4;
@@ -3150,106 +3228,141 @@ html.dark .ons-login-error {
   border-color: rgba(239, 68, 68, 0.3);
 }
 
-/* Segmented Toggle Shift Ringkas */
+/* Segmented Toggle Shift — Harmoni Biru & Toska */
 .ons-shift-seg {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 0.3rem;
+  gap: 0.32rem;
   padding: 0.28rem;
-  border-radius: 0.75rem;
-  background: #F1F5F9;
-  border: 1px solid #E2E8F0;
+  border-radius: 0.82rem;
+  background: #EDF5FB;
+  border: 1px solid #D6E6F3;
 }
 html.dark .ons-shift-seg {
-  background: #0A1120;
-  border-color: rgba(148, 163, 184, 0.16);
+  background: #091424;
+  border-color: rgba(56, 189, 248, 0.16);
 }
 .ons-shift-seg-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
-  min-height: 38px;
+  gap: 0.38rem;
+  min-height: 39px;
   padding: 0.35rem 0.5rem;
-  border-radius: 0.55rem;
+  border-radius: 0.62rem;
   border: 1px solid transparent;
   background: transparent;
-  color: #475569;
+  color: #506E8B;
   font-size: 0.82rem;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
 }
 .ons-shift-seg-btn:hover {
-  color: #0F172A;
+  color: #0B2545;
 }
 .ons-shift-name {
   font-weight: 700;
 }
 .ons-shift-time {
   font-size: 0.72rem;
-  opacity: 0.7;
+  opacity: 0.72;
 }
 .ons-shift-seg-btn.is-active {
   background: #FFFFFF;
-  color: #005CE6;
-  border-color: rgba(0, 92, 230, 0.18);
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
+  color: #0284C7;
+  border-color: rgba(2, 132, 199, 0.24);
+  box-shadow: 0 3px 10px -2px rgba(2, 132, 199, 0.16);
+}
+.ons-shift-seg-btn[data-login-shift="SORE"].is-active {
+  color: #0D9488;
+  border-color: rgba(13, 148, 136, 0.26);
+  box-shadow: 0 3px 10px -2px rgba(13, 148, 136, 0.16);
 }
 html.dark .ons-shift-seg-btn {
-  color: #94A3B8;
+  color: #8BA8C4;
 }
 html.dark .ons-shift-seg-btn:hover {
   color: #E2E8F0;
 }
 html.dark .ons-shift-seg-btn.is-active {
-  background: rgba(37, 99, 235, 0.22);
-  color: #93C5FD;
-  border-color: rgba(96, 165, 250, 0.38);
+  background: rgba(2, 132, 199, 0.22);
+  color: #7DD3FC;
+  border-color: rgba(56, 189, 248, 0.4);
+  box-shadow: 0 3px 12px rgba(2, 132, 199, 0.22);
+}
+html.dark .ons-shift-seg-btn[data-login-shift="SORE"].is-active {
+  background: rgba(13, 148, 136, 0.24);
+  color: #5EEAD4;
+  border-color: rgba(45, 212, 191, 0.42);
+  box-shadow: 0 3px 12px rgba(13, 148, 136, 0.22);
 }
 
-/* Tombol Masuk Utama */
+/* Tombol Masuk Utama — Gradasi Biru Medis ke Toska Segar */
 .ons-login-submit-btn {
   width: 100%;
-  min-height: 46px;
+  min-height: 48px;
   margin-top: 0.35rem;
-  border-radius: 0.72rem;
-  font-size: 0.9375rem;
+  border-radius: 0.8rem;
+  font-size: 0.94rem;
   font-weight: 700;
+  letter-spacing: 0.01em;
   color: #FFFFFF;
-  background: #005CE6;
+  background: linear-gradient(125deg, #0057E7 0%, #0284C7 55%, #0D9488 100%);
   border: 0;
+  box-shadow:
+    0 10px 24px -6px rgba(2, 132, 199, 0.48),
+    0 4px 12px -4px rgba(13, 148, 136, 0.28);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: transform 0.14s ease, box-shadow 0.18s ease, filter 0.16s ease;
 }
 .ons-login-submit-btn:hover {
-  background: #004CC4;
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow:
+    0 14px 28px -6px rgba(2, 132, 199, 0.56),
+    0 6px 14px -4px rgba(13, 148, 136, 0.34);
 }
 .ons-login-submit-btn:active {
-  transform: scale(0.99);
+  transform: translateY(0);
 }
 .ons-login-submit-btn:disabled {
-  opacity: 0.7;
+  opacity: 0.72;
   cursor: wait;
+}
+.ons-login-submit-arrow {
+  display: inline-flex;
+  transition: transform 0.16s ease;
+}
+.ons-login-submit-btn:hover .ons-login-submit-arrow {
+  transform: translateX(3px);
 }
 
 /* Strip Status Tenang di Bawah Kartu */
 .ons-login-meta-bar {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: 0.45rem;
-  margin-top: 1.25rem;
-  font-size: 0.75rem;
-  color: #64748B;
+  margin-top: 1.15rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(2, 132, 199, 0.12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 0.74rem;
+  color: #4A6884;
 }
 html.dark .ons-login-meta-bar {
-  color: #94A3B8;
+  background: rgba(12, 23, 41, 0.72);
+  border-color: rgba(56, 189, 248, 0.15);
+  color: #8FB2CC;
 }
 .ons-login-status-btn {
   display: inline-flex;
@@ -3257,46 +3370,48 @@ html.dark .ons-login-meta-bar {
   gap: 0.4rem;
   background: transparent;
   border: 0;
-  padding: 0.2rem 0.35rem;
+  padding: 0.15rem 0.25rem;
   border-radius: 0.4rem;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
   color: inherit;
   cursor: pointer;
   transition: color 0.15s ease;
 }
 .ons-login-status-btn:hover {
-  color: #0F172A;
+  color: #0B2545;
 }
 html.dark .ons-login-status-btn:hover {
   color: #F8FAFC;
 }
 .ons-login-dot {
-  width: 0.45rem;
-  height: 0.45rem;
+  width: 0.46rem;
+  height: 0.46rem;
   border-radius: 999px;
   flex-shrink: 0;
 }
 .ons-login-dot.is-live {
-  background: #10B981;
+  background: #14B8A6;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.22);
 }
 .ons-login-dot.is-demo {
   background: #F59E0B;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
 }
 .ons-login-sep {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 .ons-login-meta-link {
   background: transparent;
   border: 0;
-  padding: 0.2rem 0.25rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #005CE6;
+  padding: 0.15rem 0.2rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #0284C7;
   cursor: pointer;
 }
 html.dark .ons-login-meta-link {
-  color: #60A5FA;
+  color: #38BDF8;
 }
 .ons-login-meta-link:hover {
   text-decoration: underline;
@@ -3305,14 +3420,14 @@ html.dark .ons-login-meta-link {
   opacity: 0.75;
 }
 .ons-login-ping-result {
-  margin-top: 0.4rem;
+  margin-top: 0.45rem;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #059669;
+  color: #0D9488;
   text-align: center;
 }
 html.dark .ons-login-ping-result {
-  color: #34D399;
+  color: #2DD4BF;
 }
 
 .ons-login-portal-pill {
