@@ -420,8 +420,14 @@
       } else if (p.type === 'qr') {
         const qrVal = p.value || norm.QR_URL || norm.URL_VERIFIKASI || '';
         if (qrVal) {
+          const localQrSvg = (typeof window !== 'undefined' && window.ONSStore && typeof window.ONSStore.renderSvgQr === 'function')
+            ? window.ONSStore.renderSvgQr(qrVal, 96)
+            : '';
+          const qrVisual = localQrSvg
+            ? `<div style="display:inline-block;padding:3px;background:#fff;border:1px solid #cbd5e1;border-radius:4px;">${localQrSvg}</div>`
+            : `<div style="font-size:8.5px;font-family:monospace;padding:4px 6px;border:1px dashed #94a3b8;border-radius:4px;word-break:break-all;">${escHtml(qrVal)}</div>`;
           parts.push(`<div style="text-align:center;margin:7px 0 4px;" data-qr-val="${escHtml(qrVal)}">
-            <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(qrVal)}" alt="QR Struk" onerror="this.style.display='none'" style="width:88px;height:88px;margin:0 auto;display:block;border:1px solid #cbd5e1;padding:2px;background:#fff;border-radius:3px;">
+            ${qrVisual}
             <div style="font-size:8.5px;color:#475569;margin-top:3px;">Scan QR untuk Verifikasi Keaslian Struk</div>
           </div>`);
         }

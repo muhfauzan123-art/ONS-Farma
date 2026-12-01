@@ -193,7 +193,7 @@
       </label>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button onclick="ONSViewsOmniCrm.submitUpdateOmni('${S().esc(ord.id_order)}')" class="ons-btn ons-btn-emerald text-xs">Simpan Status</button>
+        <button onclick="ONSViewsOmniCrm.submitUpdateOmni('${S().escJs(ord.id_order)}')" class="ons-btn ons-btn-emerald text-xs">Simpan Status</button>
       </div>
     </div>`, '500px');
   }
@@ -303,8 +303,8 @@
                 <div class="flex flex-wrap gap-1.5">
                   <a href="${waHref(o.no_wa, 'Halo Kak ' + o.nama_pelanggan + ', pesanan ' + o.no_order + ' di Apotek ONS Farma siap diambil di apotek.')}" target="_blank" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Chat WA</a>
                   ${o.status_order !== 'SELESAI' && o.status_order !== 'BATAL' ? `
-                    <button onclick="ONSViewsOmniCrm.openUpdateOmniModal('${S().esc(o.id_order)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Update Status</button>
-                    <button onclick="ONSViewsOmniCrm.loadOmniOrderToPos('${S().esc(o.id_order)}')" class="ons-btn ons-btn-primary text-xs py-1 px-3">Muat ke POS &rarr;</button>
+                    <button onclick="ONSViewsOmniCrm.openUpdateOmniModal('${S().escJs(o.id_order)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Update Status</button>
+                    <button onclick="ONSViewsOmniCrm.loadOmniOrderToPos('${S().escJs(o.id_order)}')" class="ons-btn ons-btn-primary text-xs py-1 px-3">Muat ke POS &rarr;</button>
                   ` : ''}
                 </div>
               </div>
@@ -564,7 +564,7 @@
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                           <span>Chat WA</span>
                         </a>
-                        <button type="button" onclick="ONSViewsOmniCrm.toggleOptOut('${S().esc(c.id_kontak)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5" title="${isOptOut ? 'Aktifkan kembali agar bisa menerima broadcast' : 'Kecualikan dari broadcast massal'}">
+                        <button type="button" onclick="ONSViewsOmniCrm.toggleOptOut('${S().escJs(c.id_kontak)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5" title="${isOptOut ? 'Aktifkan kembali agar bisa menerima broadcast' : 'Kecualikan dari broadcast massal'}">
                           ${isOptOut ? 'Aktifkan' : 'Opt-Out'}
                         </button>
                       </div>
@@ -1145,8 +1145,8 @@
                         <a href="${S().esc(waUrl)}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 shadow-sm flex items-center gap-1" title="Kirim Pesan WhatsApp Personal">
                           <span>📲 Kirim WA H-3</span>
                         </a>
-                        <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().esc(p.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Catat Penebusan Baru (+30 Hari)">+30 Hari</button>
-                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().esc(p.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus">&times;</button>
+                        <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().escJs(p.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Catat Penebusan Baru (+30 Hari)">+30 Hari</button>
+                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus">&times;</button>
                       </div>
                     </td>
                   </tr>

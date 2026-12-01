@@ -136,7 +136,7 @@
     return `<div class="ons-pos-rekap-foot">
       <div class="flex items-center justify-between gap-2 ${isCollapsed ? '' : 'mb-2'}">
         <span class="font-extrabold text-sm text-blue-600 dark:text-blue-400">${titleText}</span>
-        <button type="button" onclick="window.toggleInvRekapPanel('${S().esc(keyId)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" aria-label="Toggle Ringkasan">${isCollapsed ? '&#9660;' : '&#9650;'}</button>
+        <button type="button" onclick="window.toggleInvRekapPanel('${S().escJs(keyId)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" aria-label="Toggle Ringkasan">${isCollapsed ? '&#9660;' : '&#9650;'}</button>
       </div>
       ${isCollapsed ? '' : `<div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-1">${colsHtml}</div>`}
     </div>`;
@@ -498,17 +498,17 @@
     };
 
     const actionButtons = (o) => `<div class="flex items-center gap-1 justify-end">
-      <button type="button" onclick="window.openObatDetailModal('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-primary ons-btn-xs" title="Detail Monograf Klinis &amp; Batch FEFO">👁️ Detail</button>
+      <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary ons-btn-xs" title="Detail Monograf Klinis &amp; Batch FEFO">👁️ Detail</button>
       <div class="ons-dd-wrap inline-block">
         <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost ons-btn-xs font-semibold" title="Pilihan Aksi Produk">&#8942; Aksi &#9662;</button>
         <div class="ons-dd-items hidden">
           <div class="ons-float-hdr">${S().esc(String(o.nama_dagang || 'Produk').slice(0, 26))}</div>
-          ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().esc(o.id_obat)}')" class="ons-float-item"><span>✏️</span><span>Edit Data &amp; Harga</span></button>` : ''}
-          ${seeCost ? `<button type="button" onclick="window.openObatRiwayatBeliModal('${S().esc(o.id_obat)}')" class="ons-float-item"><span>📈</span><span>Riwayat Beli &amp; PBF</span></button>` : ''}
-          <button type="button" onclick="window.openObatKartuStok('${S().esc(o.id_obat)}')" class="ons-float-item"><span>📊</span><span>Kartu Stok &amp; Mutasi</span></button>
-          <button type="button" onclick="window.openShelfLabelModal('${S().esc(o.id_obat)}')" class="ons-float-item"><span>🏷️</span><span>Cetak Label Rak</span></button>
-          <button type="button" onclick="window.openProductBarcodeModal('${S().esc(o.id_obat)}')" class="ons-float-item"><span>🔖</span><span>Cetak Barcode</span></button>
-          ${seeCost ? `<div class="ons-float-sep"></div><button type="button" onclick="window.confirmDeleteObat('${S().esc(o.id_obat)}')" class="ons-float-item is-danger"><span>🗑️</span><span>Hapus dari Katalog</span></button>` : ''}
+          ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>✏️</span><span>Edit Data &amp; Harga</span></button>` : ''}
+          ${seeCost ? `<button type="button" onclick="window.openObatRiwayatBeliModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>📈</span><span>Riwayat Beli &amp; PBF</span></button>` : ''}
+          <button type="button" onclick="window.openObatKartuStok('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>📊</span><span>Kartu Stok &amp; Mutasi</span></button>
+          <button type="button" onclick="window.openShelfLabelModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>🏷️</span><span>Cetak Label Rak</span></button>
+          <button type="button" onclick="window.openProductBarcodeModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>🔖</span><span>Cetak Barcode</span></button>
+          ${seeCost ? `<div class="ons-float-sep"></div><button type="button" onclick="window.confirmDeleteObat('${S().escJs(o.id_obat)}')" class="ons-float-item is-danger"><span>🗑️</span><span>Hapus dari Katalog</span></button>` : ''}
         </div>
       </div>
     </div>`;
@@ -568,7 +568,7 @@
                   <span class="ons-status-badge ${isAktifJual ? 'ons-status-success' : 'ons-status-warning'} text-[10px]">${isAktifJual ? 'Dijual' : 'Nonaktif'}</span>
                 </div>
                 <h3 class="font-bold text-sm leading-snug">
-                  <button type="button" onclick="window.openObatDetailModal('${S().esc(o.id_obat)}')" class="hover:text-blue-600 text-left transition-colors">${S().esc(o.nama_dagang)}</button>
+                  <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="hover:text-blue-600 text-left transition-colors">${S().esc(o.nama_dagang)}</button>
                 </h3>
                 <div class="text-xs truncate" style="color:var(--ons-text-soft)">${S().esc(o.zat_aktif || '-')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''} &bull; <span class="font-semibold">${S().esc(o.bentuk_sediaan || 'Sediaan Farmasi')}</span></div>
               </div>
@@ -594,7 +594,7 @@
                 ${m.nearBatch ? `<span class="${m.isNearEd ? 'text-red-600 font-bold' : ''}">ED: ${S().esc(S().formatEd(m.nearBatch.tgl_kadaluarsa))} (${m.edDays <= 0 ? 'EXPIRED' : m.edDays + 'h'})</span>` : '<span>Belum ada batch</span>'}
               </div>
               ${m.isCritical ? `
-              <button type="button" onclick="window.addObatToPurchasePlan('${S().esc(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="ons-btn ons-btn-emerald ons-btn-xs w-full font-bold flex items-center justify-center gap-1 shadow-xs" title="Masukkan kekurangan stok ke Rencana Pemesanan SP">
+              <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="ons-btn ons-btn-emerald ons-btn-xs w-full font-bold flex items-center justify-center gap-1 shadow-xs" title="Masukkan kekurangan stok ke Rencana Pemesanan SP">
                 ⚡ + Defecta (Pesan ke PBF)
               </button>` : ''}
               <div class="text-[10.5px] font-mono-num pt-1 border-t border-slate-200 dark:border-slate-700" style="color:var(--ons-text-soft)">
@@ -687,7 +687,7 @@
                   <div class="flex items-start gap-1.5">
                     <span class="inline-block w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background:${m.stokTone.color}" title="Status Stok: ${m.stokTone.label}"></span>
                     <div>
-                      <button type="button" onclick="window.openObatDetailModal('${S().esc(o.id_obat)}')" class="font-bold text-left hover:text-blue-600 transition-colors leading-tight">${S().esc(o.nama_dagang)}</button>
+                      <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="font-bold text-left hover:text-blue-600 transition-colors leading-tight">${S().esc(o.nama_dagang)}</button>
                       <div class="text-[11px]" style="color:var(--ons-text-soft)">${S().esc(o.zat_aktif || '-')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''} &bull; <span class="font-semibold">${S().esc(o.bentuk_sediaan || 'Sediaan Farmasi')}</span></div>
                       <div class="flex flex-wrap items-center gap-1 mt-1">
                         ${S().bpomBadge(o.golongan_bpom)}
@@ -700,11 +700,11 @@
                 <td class="font-mono-num text-xs whitespace-nowrap">
                   <div class="flex items-center gap-1">
                     <span class="font-semibold text-blue-600">${S().esc(o.kode_kfa || o.id_obat || '-')}</span>
-                    ${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().esc(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn" title="Salin KFA">📋</button>` : ''}
+                    ${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn" title="Salin KFA">📋</button>` : ''}
                   </div>
                   <div class="text-[11px] flex items-center gap-1 mt-0.5" style="color:var(--ons-text-soft)">
                     <span>NIE: ${S().esc(o.nie_bpom || '-')}</span>
-                    ${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().esc(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn" title="Salin NIE">📋</button>` : ''}
+                    ${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn" title="Salin NIE">📋</button>` : ''}
                   </div>
                 </td>
                 <td class="text-xs">
@@ -730,7 +730,7 @@
                   </div>
                   ${m.nearBatch ? `<div class="text-[10px] font-mono-num mt-0.5 ${m.isNearEd ? 'text-red-600 font-bold' : 'text-slate-400'}">ED: ${S().esc(S().formatEd(m.nearBatch.tgl_kadaluarsa))} (${m.edDays <= 0 ? 'EXPIRED' : m.edDays + 'h'})</div>` : '<div class="text-[10px] text-slate-400 mt-0.5">Belum ada batch</div>'}
                   ${m.isCritical ? `
-                  <button type="button" onclick="window.addObatToPurchasePlan('${S().esc(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="mt-1.5 w-full ons-btn ons-btn-emerald ons-btn-xs font-bold flex items-center justify-center gap-1 shadow-xs" title="1-Klik Masukkan ke Keranjang Defecta / SP">
+                  <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="mt-1.5 w-full ons-btn ons-btn-emerald ons-btn-xs font-bold flex items-center justify-center gap-1 shadow-xs" title="1-Klik Masukkan ke Keranjang Defecta / SP">
                     ⚡ + Defecta
                   </button>
                   ` : ''}
@@ -762,7 +762,7 @@
                   ${seeCost && rugiWarn ? '<div class="text-[10px] font-bold text-red-600 mt-0.5">⚠️ Di Bawah HPP</div>' : ''}
                 </td>
                 <td class="text-center">
-                  <button type="button" onclick="window.toggleObatStatusJual('${S().esc(o.id_obat)}')" class="badge-bpom ${isAktifJual ? 'bpom-bebas' : 'bpom-prekursor'} cursor-pointer hover:opacity-80 transition-opacity" title="Klik untuk ubah status jual">
+                  <button type="button" onclick="window.toggleObatStatusJual('${S().escJs(o.id_obat)}')" class="badge-bpom ${isAktifJual ? 'bpom-bebas' : 'bpom-prekursor'} cursor-pointer hover:opacity-80 transition-opacity" title="Klik untuk ubah status jual">
                     ${isAktifJual ? '✓ Dijual' : '✕ Nonaktif'}
                   </button>
                 </td>
@@ -1042,9 +1042,9 @@
     </div>`;
 
     const actionHtml = (p) => `<div class="flex flex-wrap gap-1">
-      <button type="button" onclick="window.openSupplierPbfModal('${S().esc(p.id_pbf)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
+      <button type="button" onclick="window.openSupplierPbfModal('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
       <button type="button" onclick="window.navigateView('faktur','sp')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold" title="Buat Surat Pesanan PBF">Buat SP</button>
-      <button type="button" onclick="window.deleteMasterSupplier('${S().esc(p.id_pbf)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
+      <button type="button" onclick="window.deleteMasterSupplier('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
     </div>`;
 
     const bodyHtml = filtered.length === 0 ? `<div class="ons-card p-8 text-center space-y-2">
@@ -1202,8 +1202,8 @@
     </div>`;
 
     const actionHtml = (m) => `<div class="flex flex-wrap gap-1">
-      <button type="button" onclick="window.openMasterPelangganModal('${S().esc(m.id_member)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
-      <button type="button" onclick="window.deleteMasterPelanggan('${S().esc(m.id_member)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
+      <button type="button" onclick="window.openMasterPelangganModal('${S().escJs(m.id_member)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
+      <button type="button" onclick="window.deleteMasterPelanggan('${S().escJs(m.id_member)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
     </div>`;
 
     const bodyHtml = filtered.length === 0 ? `<div class="ons-card p-8 text-center space-y-2">
@@ -1366,8 +1366,8 @@
     </div>`;
 
     const actionHtml = (d) => `<div class="flex flex-wrap gap-1">
-      <button type="button" onclick="window.openMasterDokterModal('${S().esc(d.id_dokter)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
-      <button type="button" onclick="window.deleteMasterDokter('${S().esc(d.id_dokter)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
+      <button type="button" onclick="window.openMasterDokterModal('${S().escJs(d.id_dokter)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
+      <button type="button" onclick="window.deleteMasterDokter('${S().escJs(d.id_dokter)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
     </div>`;
 
     const bodyHtml = filtered.length === 0 ? `<div class="ons-card p-8 text-center space-y-2">
@@ -1518,8 +1518,8 @@
     </div>`;
 
     const actionHtml = (x) => `<div class="flex flex-wrap gap-1">
-      <button type="button" onclick="window.openMasterSalesModal('${S().esc(x.id_sales)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
-      <button type="button" onclick="window.deleteMasterSales('${S().esc(x.id_sales)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
+      <button type="button" onclick="window.openMasterSalesModal('${S().escJs(x.id_sales)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
+      <button type="button" onclick="window.deleteMasterSales('${S().escJs(x.id_sales)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
     </div>`;
 
     const bodyHtml = filtered.length === 0 ? `<div class="ons-card p-8 text-center space-y-2">
@@ -1855,8 +1855,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddKategoriModal('${S().esc(k.id_kategori)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteKategoriConfirm('${S().esc(k.id_kategori)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddKategoriModal('${S().escJs(k.id_kategori)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteKategoriConfirm('${S().escJs(k.id_kategori)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -1929,8 +1929,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddSatuanModal('${S().esc(s.id_satuan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteSatuanConfirm('${S().esc(s.id_satuan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddSatuanModal('${S().escJs(s.id_satuan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteSatuanConfirm('${S().escJs(s.id_satuan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2003,8 +2003,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddRakModal('${S().esc(r.id_rak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteRakConfirm('${S().esc(r.id_rak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddRakModal('${S().escJs(r.id_rak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteRakConfirm('${S().escJs(r.id_rak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2072,8 +2072,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddGudangModal('${S().esc(g.id_gudang)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteGudangConfirm('${S().esc(g.id_gudang)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddGudangModal('${S().escJs(g.id_gudang)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteGudangConfirm('${S().escJs(g.id_gudang)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2143,8 +2143,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddKatPelangganModal('${S().esc(kp.id_kat_pelanggan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteKatPelangganConfirm('${S().esc(kp.id_kat_pelanggan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddKatPelangganModal('${S().escJs(kp.id_kat_pelanggan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteKatPelangganConfirm('${S().escJs(kp.id_kat_pelanggan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="5" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2208,8 +2208,8 @@
               <td class="text-right font-mono-num font-semibold text-slate-700 dark:text-slate-200">${Number(p.nilai_pajak || 0)}%</td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddPajakModal('${S().esc(p.id_pajak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deletePajakConfirm('${S().esc(p.id_pajak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddPajakModal('${S().escJs(p.id_pajak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deletePajakConfirm('${S().escJs(p.id_pajak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2632,7 +2632,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.saveKategoriFromModal('${S().esc(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
+        <button type="button" onclick="window.saveKategoriFromModal('${S().escJs(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
       </div>
     </div>`, '440px');
   };
@@ -2710,7 +2710,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.saveSatuanFromModal('${S().esc(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
+        <button type="button" onclick="window.saveSatuanFromModal('${S().escJs(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
       </div>
     </div>`, '440px');
   };
@@ -2788,7 +2788,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.saveRakFromModal('${S().esc(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
+        <button type="button" onclick="window.saveRakFromModal('${S().escJs(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
       </div>
     </div>`, '440px');
   };
@@ -2866,7 +2866,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.saveGudangFromModal('${S().esc(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
+        <button type="button" onclick="window.saveGudangFromModal('${S().escJs(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
       </div>
     </div>`, '440px');
   };
@@ -2948,7 +2948,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.saveKatPelangganFromModal('${S().esc(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
+        <button type="button" onclick="window.saveKatPelangganFromModal('${S().escJs(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
       </div>
     </div>`, '440px');
   };
@@ -3025,7 +3025,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.savePajakFromModal('${S().esc(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
+        <button type="button" onclick="window.savePajakFromModal('${S().escJs(id || '')}')" class="ons-btn text-xs text-white" style="background:#0D9488">Simpan</button>
       </div>
     </div>`, '440px');
   };
@@ -3161,7 +3161,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.submitMasterSales('${S().esc(idSales || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan</button>
+        <button type="button" onclick="window.submitMasterSales('${S().escJs(idSales || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan</button>
       </div>
     </div>`, '460px');
   };
@@ -3276,7 +3276,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.submitMasterPelanggan('${S().esc(idMember || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan Data Pelanggan</button>
+        <button type="button" onclick="window.submitMasterPelanggan('${S().escJs(idMember || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan Data Pelanggan</button>
       </div>
     </div>`, '640px');
   };
@@ -3377,7 +3377,7 @@
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.submitMasterDokter('${S().esc(idDokter || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan Data Dokter</button>
+        <button type="button" onclick="window.submitMasterDokter('${S().escJs(idDokter || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan Data Dokter</button>
       </div>
     </div>`, '620px');
   };
@@ -3616,7 +3616,7 @@
       </div>
       <div class="flex justify-end gap-2">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.submitKontakImport('${S().esc(k)}')" class="ons-btn ons-btn-emerald text-xs">Proses Import</button>
+        <button type="button" onclick="window.submitKontakImport('${S().escJs(k)}')" class="ons-btn ons-btn-emerald text-xs">Proses Import</button>
       </div>
     </div>`, '580px');
   };
@@ -4050,7 +4050,7 @@
 
         <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
           <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
-          <button type="button" onclick="window.printProductBarcodeDirect('${S().esc(idObat)}')" class="ons-btn ons-btn-emerald text-xs font-bold px-4 py-2">🖨️ Cetak ke Thermal Printer</button>
+          <button type="button" onclick="window.printProductBarcodeDirect('${S().escJs(idObat)}')" class="ons-btn ons-btn-emerald text-xs font-bold px-4 py-2">🖨️ Cetak ke Thermal Printer</button>
         </div>
       </div>
     `, '440px');
@@ -4140,7 +4140,7 @@
           <div class="text-[11px] text-slate-500">Ukuran Display: 70 &times; 45 mm</div>
           <div class="flex gap-2">
             <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
-            <button type="button" onclick="window.printShelfTalker('${S().esc(idObat)}')" class="ons-btn ons-btn-primary text-xs font-bold px-4 py-2">🖨️ Cetak ke Printer</button>
+            <button type="button" onclick="window.printShelfTalker('${S().escJs(idObat)}')" class="ons-btn ons-btn-primary text-xs font-bold px-4 py-2">🖨️ Cetak ke Printer</button>
           </div>
         </div>
       </div>
@@ -4696,7 +4696,7 @@
           <div class="space-y-1.5">
             <div class="text-[11px] font-bold text-slate-700 dark:text-slate-300">Pilih Target Margin Apotek:</div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button type="button" onclick="window.calcObatPricingSim('${S().esc(o.id_obat)}', 20, 100)" class="p-2.5 rounded-xl border text-left bg-white dark:bg-slate-800 hover:border-blue-500 hover:shadow-sm transition-all text-xs group">
+              <button type="button" onclick="window.calcObatPricingSim('${S().escJs(o.id_obat)}', 20, 100)" class="p-2.5 rounded-xl border text-left bg-white dark:bg-slate-800 hover:border-blue-500 hover:shadow-sm transition-all text-xs group">
                 <div class="flex items-center justify-between">
                   <span class="font-bold text-slate-800 dark:text-slate-200">20% Reguler</span>
                   <span class="text-[10px] text-slate-400 group-hover:text-blue-600 font-bold">Pilih &rarr;</span>
@@ -4705,7 +4705,7 @@
                 <div class="text-[9.5px] text-slate-400 mt-0.5">Laba: ${S().rp(recPrice20 - activeHpp)}/${satDasar}</div>
               </button>
 
-              <button type="button" onclick="window.calcObatPricingSim('${S().esc(o.id_obat)}', 25, 100)" class="p-2.5 rounded-xl border-2 border-emerald-500 text-left bg-emerald-50/50 dark:bg-emerald-950/30 hover:border-emerald-600 hover:shadow-sm transition-all text-xs group relative">
+              <button type="button" onclick="window.calcObatPricingSim('${S().escJs(o.id_obat)}', 25, 100)" class="p-2.5 rounded-xl border-2 border-emerald-500 text-left bg-emerald-50/50 dark:bg-emerald-950/30 hover:border-emerald-600 hover:shadow-sm transition-all text-xs group relative">
                 <span class="absolute -top-2 right-2 text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-emerald-600 text-white tracking-wider">Rekomendasi</span>
                 <div class="flex items-center justify-between">
                   <span class="font-bold text-emerald-800 dark:text-emerald-200">25% Ideal</span>
@@ -4715,7 +4715,7 @@
                 <div class="text-[9.5px] text-emerald-700 dark:text-emerald-300 mt-0.5">Laba: ${S().rp(recPrice25 - activeHpp)}/${satDasar}</div>
               </button>
 
-              <button type="button" onclick="window.calcObatPricingSim('${S().esc(o.id_obat)}', 30, 100)" class="p-2.5 rounded-xl border text-left bg-white dark:bg-slate-800 hover:border-blue-500 hover:shadow-sm transition-all text-xs group">
+              <button type="button" onclick="window.calcObatPricingSim('${S().escJs(o.id_obat)}', 30, 100)" class="p-2.5 rounded-xl border text-left bg-white dark:bg-slate-800 hover:border-blue-500 hover:shadow-sm transition-all text-xs group">
                 <div class="flex items-center justify-between">
                   <span class="font-bold text-slate-800 dark:text-slate-200">30% Etis</span>
                   <span class="text-[10px] text-slate-400 group-hover:text-blue-600 font-bold">Pilih &rarr;</span>
@@ -4724,7 +4724,7 @@
                 <div class="text-[9.5px] text-slate-400 mt-0.5">Laba: ${S().rp(recPrice30 - activeHpp)}/${satDasar}</div>
               </button>
 
-              <button type="button" onclick="window.calcObatPricingSim('${S().esc(o.id_obat)}', 35, 100)" class="p-2.5 rounded-xl border text-left bg-white dark:bg-slate-800 hover:border-blue-500 hover:shadow-sm transition-all text-xs group">
+              <button type="button" onclick="window.calcObatPricingSim('${S().escJs(o.id_obat)}', 35, 100)" class="p-2.5 rounded-xl border text-left bg-white dark:bg-slate-800 hover:border-blue-500 hover:shadow-sm transition-all text-xs group">
                 <div class="flex items-center justify-between">
                   <span class="font-bold text-slate-800 dark:text-slate-200">35% Maksimal</span>
                   <span class="text-[10px] text-slate-400 group-hover:text-blue-600 font-bold">Pilih &rarr;</span>
@@ -4746,7 +4746,7 @@
                   <input id="simPriceInp_${o.id_obat}" type="number" min="0" step="50"
                     class="ons-input pl-9 font-mono-num font-extrabold text-sm text-blue-700 dark:text-blue-400"
                     value="${currentHargaUmum}"
-                    oninput="window.onCustomPriceInpChange('${S().esc(o.id_obat)}', this.value)"/>
+                    oninput="window.onCustomPriceInpChange('${S().escJs(o.id_obat)}', this.value)"/>
                 </div>
               </div>
 
@@ -4763,7 +4763,7 @@
 
               <div class="flex items-center">
                 <button type="button" id="btnApplyPriceSim_${o.id_obat}"
-                  onclick="window.applyNewObatPrice('${S().esc(o.id_obat)}')"
+                  onclick="window.applyNewObatPrice('${S().escJs(o.id_obat)}')"
                   class="ons-btn ons-btn-emerald w-full py-2.5 text-xs font-bold shadow-sm">
                   ✓ Terapkan Harga Jual Baru
                 </button>
@@ -4941,7 +4941,7 @@
             </div>
           </div>
         </div>
-        <button type="button" onclick="ONSStore.closeModal();window.openObatRiwayatBeliModal('${S().esc(idObat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 text-blue-700 font-bold border border-blue-300 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-300">
+        <button type="button" onclick="ONSStore.closeModal();window.openObatRiwayatBeliModal('${S().escJs(idObat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 text-blue-700 font-bold border border-blue-300 hover:bg-blue-100 dark:border-blue-700 dark:text-blue-300">
           Buka Riwayat Beli &amp; Tren HPP &rarr;
         </button>
       </div>
@@ -5167,14 +5167,14 @@
               <span style="color:var(--ons-text-soft)">Nomor Izin Edar (NIE BPOM):</span>
               <div class="flex items-center gap-1 font-mono-num font-semibold">
                 <span>${S().esc(o.nie_bpom || '-')}</span>
-                ${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().esc(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn">📋</button>` : ''}
+                ${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn">📋</button>` : ''}
               </div>
             </div>
             <div class="flex justify-between items-center py-1 border-b border-slate-200 dark:border-slate-700">
               <span style="color:var(--ons-text-soft)">Kode KFA Kemenkes:</span>
               <div class="flex items-center gap-1 font-mono-num font-semibold">
                 <span class="text-blue-600">${S().esc(o.kode_kfa || o.id_obat)}</span>
-                ${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().esc(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn">📋</button>` : ''}
+                ${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn">📋</button>` : ''}
               </div>
             </div>
             <div class="flex justify-between items-center py-1 border-b border-slate-200 dark:border-slate-700">
@@ -5330,15 +5330,15 @@
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="ONSStore.closeDrawer();window.openObatKartuStok('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Lihat Kartu Stok Lengkap">📊 Kartu Stok</button>
-          <button type="button" onclick="window.openShelfLabelModal('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 text-teal-700 font-semibold" title="Cetak Label Harga Rak Apotek (Shelf Talker)">🏷️ Label Rak</button>
-          <button type="button" onclick="window.openProductBarcodeModal('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Barcode Label Stiker 58/80mm">🏷️ Cetak Barcode</button>
+          <button type="button" onclick="ONSStore.closeDrawer();window.openObatKartuStok('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Lihat Kartu Stok Lengkap">📊 Kartu Stok</button>
+          <button type="button" onclick="window.openShelfLabelModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 text-teal-700 font-semibold" title="Cetak Label Harga Rak Apotek (Shelf Talker)">🏷️ Label Rak</button>
+          <button type="button" onclick="window.openProductBarcodeModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Barcode Label Stiker 58/80mm">🏷️ Cetak Barcode</button>
           ${seeCost ? `<button type="button" onclick="window.setObatDetailTab('riwayat-beli')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 text-blue-700 font-semibold" title="Buka Riwayat Pembelian PBF &amp; Hitung Margin">📈 Riwayat Beli</button>` : ''}
         </div>
         <div class="flex gap-2">
-          ${m.isCritical ? `<button type="button" onclick="window.addObatToPurchasePlan('${S().esc(o.id_obat)}', undefined, 'Defecta dari Detail Master');" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5 font-bold flex items-center gap-1 shadow-xs" title="1-Klik Masukkan ke Defecta">⚡ + Defecta</button>` : ''}
+          ${m.isCritical ? `<button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Detail Master');" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5 font-bold flex items-center gap-1 shadow-xs" title="1-Klik Masukkan ke Defecta">⚡ + Defecta</button>` : ''}
           <button type="button" onclick="ONSStore.closeDrawer();navigateView('defecta','sp')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Buka Form Pemesanan SP Defecta">🛒 Buat SP</button>
-          ${seeCost ? `<button type="button" onclick="ONSStore.closeDrawer();window.openObatWizardModal('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold">✏️ Edit Produk</button>` : ''}
+          ${seeCost ? `<button type="button" onclick="ONSStore.closeDrawer();window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold">✏️ Edit Produk</button>` : ''}
         </div>
       </div>
     </div>`, '680px');
@@ -5644,7 +5644,7 @@
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <span id="wizCompBadge" class="ons-ws-pill font-mono-num font-bold text-[11px] bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 whitespace-nowrap">Data Wajib: 0/5</span>
-            <button type="button" onclick="window.toggleObatWizardMode('${S().esc(editId || '')}')" class="ons-btn ons-btn-ghost text-xs min-h-[34px] px-2.5 whitespace-nowrap">
+            <button type="button" onclick="window.toggleObatWizardMode('${S().escJs(editId || '')}')" class="ons-btn ons-btn-ghost text-xs min-h-[34px] px-2.5 whitespace-nowrap">
               ${wizardFullScrollMode ? 'Mode 5 Tahap' : 'Tampilkan Semua'}
             </button>
             <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup formulir produk" class="ons-ws-close-btn" title="Tutup (Esc)">&times;</button>
@@ -5838,7 +5838,7 @@
                       <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 block mb-1.5">Suhu Penyimpanan CDOB</label>
                       <input id="wSuhu" class="${inpCls}" value="${S().esc(o.suhu_simpan || 'Suhu Ruang (15-25°C)')}" placeholder="Suhu Ruang (15-25°C)"/>
                       <div class="flex flex-wrap gap-1.5 mt-2">
-                        ${suhuPresets.map((sp) => `<button type="button" onclick="window.pickObatFieldChip('wSuhu','${S().esc(sp)}')" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[28px]">${S().esc(sp)}</button>`).join('')}
+                        ${suhuPresets.map((sp) => `<button type="button" onclick="window.pickObatFieldChip('wSuhu','${S().escJs(sp)}')" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[28px]">${S().esc(sp)}</button>`).join('')}
                       </div>
                     </div>
                     <div>
@@ -6167,7 +6167,7 @@
                     <div id="wizSubPicker" class="flex flex-wrap gap-1.5">
                       ${otherMeds.map((m) => {
                         const sel = curSubs.includes(m.id_obat);
-                        return `<button type="button" data-sub-id="${S().esc(m.id_obat)}" onclick="window.toggleObatSubstitusiTag('${S().esc(m.id_obat)}')" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[30px] ${sel ? 'is-selected' : ''}">
+                        return `<button type="button" data-sub-id="${S().esc(m.id_obat)}" onclick="window.toggleObatSubstitusiTag('${S().escJs(m.id_obat)}')" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[30px] ${sel ? 'is-selected' : ''}">
                           <span class="font-mono-num font-bold">${S().esc(m.id_obat)}</span>
                           <span>${S().esc(m.nama_dagang)}</span>
                         </button>`;
@@ -8409,9 +8409,9 @@
             <input class="ons-input text-xs w-full sm:w-72" placeholder="Cari produk, rak, supplier, batch..." value="${S().esc(gudangBatchQ)}" oninput="window.setGudangBatchQ(this.value)"/>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
               <span class="text-[11px]" style="color:var(--ons-text-soft)">Filter Tgl ED:</span>
-              <input type="date" value="${S().esc(edDateFrom)}" onchange="window.setEdDateRange(this.value, '${S().esc(edDateTo)}')" class="ons-input text-xs py-1 w-[150px] font-mono-num"/>
+              <input type="date" value="${S().esc(edDateFrom)}" onchange="window.setEdDateRange(this.value, '${S().escJs(edDateTo)}')" class="ons-input text-xs py-1 w-[150px] font-mono-num"/>
               <span>-</span>
-              <input type="date" value="${S().esc(edDateTo)}" onchange="window.setEdDateRange('${S().esc(edDateFrom)}', this.value)" class="ons-input text-xs py-1 w-[150px] font-mono-num"/>
+              <input type="date" value="${S().esc(edDateTo)}" onchange="window.setEdDateRange('${S().escJs(edDateFrom)}', this.value)" class="ons-input text-xs py-1 w-[150px] font-mono-num"/>
             </div>
             <div class="ons-quick-pills-ribbon" role="toolbar" aria-label="Filter Cepat Batch FEFO">
               <button type="button" onclick="window.setGudangBatchFilter('SEMUA')" class="ons-quick-pill ${gudangBatchFilter === 'SEMUA' ? 'is-active' : ''}">
@@ -8496,7 +8496,7 @@
                 const tglMasuk = b.created_at || b.tgl_masuk || '-';
                 const gudangName = b.gudang || (b.cabang_id && b.cabang_id !== 'ONS-01' ? b.cabang_id : 'Gudang Utama');
                 return `<tr>
-                  <td><input type="checkbox" data-batch-sel="${S().esc(b.id_batch)}" ${checked ? 'checked' : ''} onchange="window.toggleEdBatchSelect('${S().esc(b.id_batch)}', this.checked)" aria-label="Pilih batch ${S().esc(b.no_batch)}"/></td>
+                  <td><input type="checkbox" data-batch-sel="${S().esc(b.id_batch)}" ${checked ? 'checked' : ''} onchange="window.toggleEdBatchSelect('${S().escJs(b.id_batch)}', this.checked)" aria-label="Pilih batch ${S().esc(b.no_batch)}"/></td>
                   <td class="font-mono-num text-xs">${idx + 1}.</td>
                   <td class="text-xs">
                     <div class="font-semibold">${S().esc(o ? o.nama_dagang : b.id_obat)}</div>
@@ -8530,7 +8530,7 @@
                       </div>`;
                     })()}
                   </td>
-                  ${seeCost ? `<td><button onclick="window.triggerRecallBatch('${b.id_batch}','${S().esc(b.no_batch)}')" ${b.status_batch !== 'AKTIF' ? 'disabled' : ''} class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Recall BPOM</button></td>` : ''}
+                  ${seeCost ? `<td><button onclick="window.triggerRecallBatch('${b.id_batch}','${S().escJs(b.no_batch)}')" ${b.status_batch !== 'AKTIF' ? 'disabled' : ''} class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Recall BPOM</button></td>` : ''}
                 </tr>`;
               }).join('')}
             </tbody>
@@ -8824,9 +8824,9 @@
             <input class="ons-input text-xs w-52" placeholder="Cari data produk / petugas..." value="${S().esc(adjSearchQ)}" oninput="window.setAdjSearchQ(this.value)"/>
             <div class="flex items-center gap-1 text-xs">
               <span class="text-[11px]" style="color:var(--ons-text-soft)">Filter Tgl:</span>
-              <input type="date" value="${S().esc(adjDateFrom)}" onchange="window.setAdjDateRange(this.value, '${S().esc(adjDateTo)}')" class="ons-input text-xs py-1 w-32 font-mono-num"/>
+              <input type="date" value="${S().esc(adjDateFrom)}" onchange="window.setAdjDateRange(this.value, '${S().escJs(adjDateTo)}')" class="ons-input text-xs py-1 w-32 font-mono-num"/>
               <span>-</span>
-              <input type="date" value="${S().esc(adjDateTo)}" onchange="window.setAdjDateRange('${S().esc(adjDateFrom)}', this.value)" class="ons-input text-xs py-1 w-32 font-mono-num"/>
+              <input type="date" value="${S().esc(adjDateTo)}" onchange="window.setAdjDateRange('${S().escJs(adjDateFrom)}', this.value)" class="ons-input text-xs py-1 w-32 font-mono-num"/>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -8860,7 +8860,7 @@
                 ${seeCost ? `<td class="font-mono-num text-xs font-semibold ${r.nilai_selisih < 0 ? 'text-red-600' : 'text-emerald-600'}">${S().rp(r.nilai_selisih)}</td>` : ''}
                 <td class="text-xs"><span class="badge-bpom bpom-terbatas">${S().esc(r.penyebab)}</span></td>
                 <td class="text-xs" style="color:var(--ons-text-soft)">${S().esc(r.catatan)}</td>
-                <td><button type="button" onclick="window.openObatDetailModal('${S().esc(r.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Detail</button></td>
+                <td><button type="button" onclick="window.openObatDetailModal('${S().escJs(r.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Detail</button></td>
               </tr>`).join('') : `<tr><td colspan="${seeCost ? 9 : 8}" class="text-center py-6 text-xs">Data tidak ditemukan. Klik <b>+ Sesuaikan Stok</b> untuk mencatat penyesuaian manual.</td></tr>`}
             </tbody>
           </table>
@@ -8949,9 +8949,9 @@
             <input class="ons-input text-xs w-52" placeholder="Cari data transaksi / produk..." value="${S().esc(trfSearchQ)}" oninput="window.setTrfSearchQ(this.value)"/>
             <div class="flex items-center gap-1 text-xs">
               <span class="text-[11px]" style="color:var(--ons-text-soft)">Filter Tgl:</span>
-              <input type="date" value="${S().esc(trfDateFrom)}" onchange="window.setTrfDateRange(this.value, '${S().esc(trfDateTo)}')" class="ons-input text-xs py-1 w-32 font-mono-num"/>
+              <input type="date" value="${S().esc(trfDateFrom)}" onchange="window.setTrfDateRange(this.value, '${S().escJs(trfDateTo)}')" class="ons-input text-xs py-1 w-32 font-mono-num"/>
               <span>-</span>
-              <input type="date" value="${S().esc(trfDateTo)}" onchange="window.setTrfDateRange('${S().esc(trfDateFrom)}', this.value)" class="ons-input text-xs py-1 w-32 font-mono-num"/>
+              <input type="date" value="${S().esc(trfDateTo)}" onchange="window.setTrfDateRange('${S().escJs(trfDateFrom)}', this.value)" class="ons-input text-xs py-1 w-32 font-mono-num"/>
             </div>
             <select class="ons-select text-xs w-36" onchange="window.setTrfFilterMode(this.value)" aria-label="Filter Jenis Perpindahan">
               <option value="SEMUA" ${trfFilterMode === 'SEMUA' ? 'selected' : ''}>Semua Mode</option>
@@ -8994,9 +8994,9 @@
                   <td>
                     <div class="flex flex-wrap gap-1.5">
                       ${r.kind === 'CABANG'
-                        ? `<button type="button" onclick="window.printSuratJalanMutasi('${S().esc(r.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak SJ</button>
-                           ${isPendingCabang ? `<button type="button" onclick="window.receiveMutasiCabang('${S().esc(r.id)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Terima</button>` : ''}`
-                        : `<button type="button" onclick="window.printInternalTransferNote('${S().esc(r.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak Bukti</button>`}
+                        ? `<button type="button" onclick="window.printSuratJalanMutasi('${S().escJs(r.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak SJ</button>
+                           ${isPendingCabang ? `<button type="button" onclick="window.receiveMutasiCabang('${S().escJs(r.id)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Terima</button>` : ''}`
+                        : `<button type="button" onclick="window.printInternalTransferNote('${S().escJs(r.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak Bukti</button>`}
                     </div>
                   </td>
                 </tr>`;
@@ -10018,9 +10018,9 @@
         <div style="display:flex;align-items:center;gap:12px;">
           <div style="width:48px;height:48px;border-radius:10px;background:#1D4ED8;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px;">+</div>
           <div>
-            <div style="font-size:17px;font-weight:900;letter-spacing:0.5px;color:#0F172A;">${(prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase()}</div>
-            <div style="font-size:11px;color:#334155;">${prof.alamat || 'Jl. Kesehatan Raya No. 45, Kota Semarang'} &bull; Telp: (024) 8412345</div>
-            <div style="font-size:11px;color:#334155;"><b>No. SIA:</b> ${prof.no_sia || '-'} &bull; <b>APJ:</b> ${prof.nama_pemilik || 'Apoteker Penanggung Jawab'} (<b>SIPA:</b> ${prof.sipa_pemilik || '-'})</div>
+            <div style="font-size:17px;font-weight:900;letter-spacing:0.5px;color:#0F172A;">${S().esc((prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase())}</div>
+            <div style="font-size:11px;color:#334155;">${S().esc(prof.alamat_usaha || prof.alamat || 'Jl. Kesehatan Raya No. 45, Kota Semarang')} &bull; Telp: ${S().esc(prof.telepon_usaha || '(024) 8412345')}</div>
+            <div style="font-size:11px;color:#334155;"><b>No. SIA:</b> ${S().esc(prof.no_sia || '-')} &bull; <b>APJ:</b> ${S().esc(prof.nama_pemilik || 'Apoteker Penanggung Jawab')} (<b>SIPA:</b> ${S().esc(prof.sipa_pemilik || '-')})</div>
           </div>
         </div>
         <div style="text-align:right;">
@@ -10090,14 +10090,14 @@
         <div style="text-align:center;padding:8px;">
           <div>Petugas Pemantau:</div>
           <div style="height:48px;"></div>
-          <div style="font-weight:bold;text-decoration:underline;">${(unitLogs[0] && unitLogs[0].petugas_id) || 'apt. Siti Rahma, S.Farm'}</div>
+          <div style="font-weight:bold;text-decoration:underline;">${S().esc((unitLogs[0] && unitLogs[0].petugas_id) || 'apt. Siti Rahma, S.Farm')}</div>
           <div style="font-size:10px;color:#64748B;">Staf / Asisten Tenaga Kefarmasian</div>
         </div>
         <div style="text-align:center;padding:8px;">
           <div>Mengetahui &amp; Memvalidasi:</div>
           <div style="height:48px;"></div>
-          <div style="font-weight:bold;text-decoration:underline;">${prof.nama_pemilik || 'Apoteker Penanggung Jawab'}</div>
-          <div style="font-size:10px;color:#64748B;">Apoteker Penanggung Jawab (APJ)<br/>SIPA: ${prof.sipa_pemilik || '-'}</div>
+          <div style="font-weight:bold;text-decoration:underline;">${S().esc(prof.nama_pemilik || 'Apoteker Penanggung Jawab')}</div>
+          <div style="font-size:10px;color:#64748B;">Apoteker Penanggung Jawab (APJ)<br/>SIPA: ${S().esc(prof.sipa_pemilik || '-')}</div>
         </div>
       </div>
     </div>`;
@@ -10693,8 +10693,8 @@
               <td>${S().esc(d.asal)} &rarr; ${S().esc(d.tujuan)}</td>
               <td class="font-mono-num font-bold">${Number(d.qty || 0)}</td>
               <td class="flex gap-1">
-                <button type="button" onclick="window.applyTransferDraft('${S().esc(d.id)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2">Lanjutkan</button>
-                <button type="button" onclick="window.deleteTransferDraft('${S().esc(d.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>
+                <button type="button" onclick="window.applyTransferDraft('${S().escJs(d.id)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2">Lanjutkan</button>
+                <button type="button" onclick="window.deleteTransferDraft('${S().escJs(d.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>
               </td>
             </tr>`).join('') : '<tr><td colspan="5" class="text-center py-6">Belum ada draft perpindahan stok tersimpan.</td></tr>'}
           </tbody>
@@ -11164,7 +11164,7 @@
               <span class="font-bold text-slate-800 dark:text-slate-100">${S().esc(ls.nama_obat)}</span>
               <span class="text-[10px] text-amber-600 dark:text-amber-400 font-bold font-mono-num">${ls.qty || 1}x dicari</span>
               <span class="text-[10px] text-slate-400 font-mono-num">${S().esc(ls.tanggal || '')}</span>
-              <button type="button" onclick="window.addLostSaleToPurchasePlan('${S().esc(ls.nama_obat)}', ${Number(ls.qty || 1)})" class="ons-btn ons-btn-emerald text-[10px] py-0.5 px-1.5 font-bold shadow-sm" title="Tambahkan langsung ke Rencana Pembelian SP">+ Rencana SP</button>
+              <button type="button" onclick="window.addLostSaleToPurchasePlan('${S().escJs(ls.nama_obat)}', ${Number(ls.qty || 1)})" class="ons-btn ons-btn-emerald text-[10px] py-0.5 px-1.5 font-bold shadow-sm" title="Tambahkan langsung ke Rencana Pembelian SP">+ Rencana SP</button>
             </span>
           `).join('')}
         </div>
@@ -11187,7 +11187,7 @@
           ${Object.keys(groupedPbf).map((pbfName) => {
             const pbfItems = groupedPbf[pbfName];
             const pbfVal = pbfItems.reduce((sum, o) => sum + getOrderQty(o) * Number(o.hpp_terakhir || o.hpp_avg || 0), 0);
-            return `<button type="button" onclick="window.generateSpFromDefecta('${S().esc(pbfName)}')" class="ons-btn text-xs py-1.5 px-3 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-white dark:bg-slate-900 hover:border-blue-500 hover:shadow-sm font-semibold flex items-center gap-2 group">
+            return `<button type="button" onclick="window.generateSpFromDefecta('${S().escJs(pbfName)}')" class="ons-btn text-xs py-1.5 px-3 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-white dark:bg-slate-900 hover:border-blue-500 hover:shadow-sm font-semibold flex items-center gap-2 group">
               <span class="group-hover:text-blue-600 transition-colors">🏢 ${S().esc(pbfName)}</span>
               <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">${pbfItems.length} item</span>
               <span class="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 font-bold">${S().rp(pbfVal)}</span>
@@ -11291,14 +11291,14 @@
 
                 return `<tr class="${isChecked ? 'bg-blue-50/60 dark:bg-blue-950/30' : ''}">
                   <td class="text-center align-middle">
-                    <input type="checkbox" aria-label="Pilih ${S().esc(o.nama_dagang)}" ${isChecked ? 'checked' : ''} onchange="window.toggleDefectaSelect('${S().esc(o.id_obat)}', this.checked)" class="rounded cursor-pointer w-3.5 h-3.5"/>
+                    <input type="checkbox" aria-label="Pilih ${S().esc(o.nama_dagang)}" ${isChecked ? 'checked' : ''} onchange="window.toggleDefectaSelect('${S().escJs(o.id_obat)}', this.checked)" class="rounded cursor-pointer w-3.5 h-3.5"/>
                   </td>
                   <td class="font-mono-num text-xs text-center text-slate-400 align-middle">${idx + 1}.</td>
                   <td>
                     <div class="flex items-start gap-1.5">
                       <span class="inline-block w-2 h-2 rounded-full mt-1.5 shrink-0 ${isKosong ? 'bg-red-500' : 'bg-amber-500'}" title="${isKosong ? 'Stok Habis' : 'Stok Menipis'}"></span>
                       <div>
-                        <button type="button" onclick="window.openObatDetailModal('${S().esc(o.id_obat)}')" class="font-bold text-xs text-left hover:text-blue-600 transition-colors leading-tight">
+                        <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="font-bold text-xs text-left hover:text-blue-600 transition-colors leading-tight">
                           ${S().esc(o.nama_dagang)}
                         </button>
                         <div class="text-[11px]" style="color:var(--ons-text-soft)">
@@ -11351,9 +11351,9 @@
                   </td>
                   <td class="text-right whitespace-nowrap">
                     <div class="flex items-center justify-end gap-1">
-                      <button type="button" onclick="window.addObatToPurchasePlan('${S().esc(o.id_obat)}', ${qtyOrder}, 'Dari Defecta Stok Tipis')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2 font-bold" title="Masukkan ke Rencana Pembelian">+ Rencana</button>
-                      <button type="button" onclick="window.openSpModalForSingleObat('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold shadow-sm flex items-center gap-1" title="1-Klik Buat Surat Pesanan (SP) untuk Obat Ini">⚡ + SP</button>
-                      <button type="button" onclick="window.openObatDetailModal('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5" title="Buka Detail Monograf &amp; Riwayat Beli">👁️</button>
+                      <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', ${qtyOrder}, 'Dari Defecta Stok Tipis')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2 font-bold" title="Masukkan ke Rencana Pembelian">+ Rencana</button>
+                      <button type="button" onclick="window.openSpModalForSingleObat('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold shadow-sm flex items-center gap-1" title="1-Klik Buat Surat Pesanan (SP) untuk Obat Ini">⚡ + SP</button>
+                      <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5" title="Buka Detail Monograf &amp; Riwayat Beli">👁️</button>
                     </div>
                   </td>
                 </tr>`;
@@ -11397,10 +11397,10 @@
                   <td><span class="badge-bpom ${done ? 'bpom-bebas' : 'bpom-terbatas'}">${done ? ('DITERIMA: ' + S().esc(sp.no_faktur_pbf || 'OK')) : S().esc(sp.status_sp || 'MENUNGGU_BARANG')}</span></td>
                   <td>
                     <div class="flex flex-wrap gap-1.5">
-                      <button type="button" onclick="window.openSpA4PreviewModal('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Preview A4</button>
-                      <button type="button" onclick="window.openEditSpModal('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Edit</button>
+                      <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Preview A4</button>
+                      <button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Edit</button>
                       ${!done
-                        ? `<button onclick="window.loadSpIntoGrn('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5">Terima Faktur (GRN) &rarr;</button>`
+                        ? `<button onclick="window.loadSpIntoGrn('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5">Terima Faktur (GRN) &rarr;</button>`
                         : `<button onclick="window.setFakturTab('daftar')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Lihat Faktur</button>`}
                     </div>
                   </td>
@@ -11495,7 +11495,7 @@
       </div>
       <div class="flex justify-end gap-2">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button onclick="window.submitSupplierPbf('${S().esc(idPbf || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan Supplier PBF ke Database</button>
+        <button onclick="window.submitSupplierPbf('${S().escJs(idPbf || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan Supplier PBF ke Database</button>
       </div>
     </div>`, '580px');
   };
@@ -11769,7 +11769,7 @@
                 <div class="font-bold text-xs">🏢 ${S().esc(pbf)}</div>
                 <div class="text-[11px] text-slate-500">${list.length} produk (${list.map((x) => S().esc(x.nama_dagang)).slice(0, 3).join(', ')}${list.length > 3 ? '...' : ''})</div>
               </div>
-              <button type="button" onclick="ONSStore.closeModal();window.openSpForSpecificPbfGroup('${S().esc(pbf)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold whitespace-nowrap shadow-sm">Buka SP ${S().esc(pbf)} &rarr;</button>
+              <button type="button" onclick="ONSStore.closeModal();window.openSpForSpecificPbfGroup('${S().escJs(pbf)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold whitespace-nowrap shadow-sm">Buka SP ${S().esc(pbf)} &rarr;</button>
             </div>`;
           }).join('')}
         </div>
@@ -12114,10 +12114,10 @@
                     <td>
                       <div class="flex flex-wrap gap-1.5">
                         ${u.is_manual ? `
-                          <button type="button" onclick="window.payManualUtang('${S().esc(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
+                          <button type="button" onclick="window.payManualUtang('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
                         ` : `
-                          <button type="button" onclick="window.openPayHutangModal('${S().esc(u.id_row)}', '${S().esc(u.no_faktur)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-primary text-xs py-1 px-2">Cicil</button>
-                          <button type="button" onclick="window.openPayHutangModal('${S().esc(u.id_row)}', '${S().esc(u.no_faktur)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
+                          <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}', '${S().escJs(u.no_faktur)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-primary text-xs py-1 px-2">Cicil</button>
+                          <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}', '${S().escJs(u.no_faktur)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
                         `}
                       </div>
                     </td>
@@ -12201,7 +12201,7 @@
               ${list.length === 0 ? `
                 <tr><td colspan="6" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Belum ada data Surat Pesanan. Klik "+ Pesanan Baru (A4)" untuk membuat SP baru.</td></tr>
               ` : list.map((sp) => `
-                <tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50" onclick="typeof window.openSpDetailModal === 'function' ? window.openSpDetailModal('${S().esc(sp.id_sp)}') : null">
+                <tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50" onclick="typeof window.openSpDetailModal === 'function' ? window.openSpDetailModal('${S().escJs(sp.id_sp)}') : null">
                   <td class="font-mono-num font-bold text-blue-600">${S().esc(sp.no_sp || sp.id_sp)}</td>
                   <td class="font-mono-num text-xs">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')}</td>
                   <td class="text-xs font-medium">${S().esc(sp.nama_pbf || '-')}</td>
@@ -12209,9 +12209,9 @@
                   <td><span class="ons-badge ${sp.status_sp === 'SELESAI' ? 'ons-badge-emerald' : 'ons-badge-amber'} text-[10px]">${S().esc(sp.status_sp || 'MENUNGGU')}</span></td>
                   <td class="text-right">
                     <div class="flex items-center justify-end gap-1.5">
-                      <button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openSpDetailModal === 'function' ? window.openSpDetailModal('${S().esc(sp.id_sp)}') : null">Detail</button>
-                      <button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openEditSpModal === 'function' ? window.openEditSpModal('${S().esc(sp.id_sp)}') : null">Edit SP</button>
-                      <button type="button" class="ons-btn text-xs py-1 px-2 text-rose-600 hover:bg-rose-50 font-bold border border-rose-200" onclick="event.stopPropagation(); typeof window.deleteSp === 'function' ? window.deleteSp('${S().esc(sp.id_sp)}') : null">Hapus</button>
+                      <button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openSpDetailModal === 'function' ? window.openSpDetailModal('${S().escJs(sp.id_sp)}') : null">Detail</button>
+                      <button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openEditSpModal === 'function' ? window.openEditSpModal('${S().escJs(sp.id_sp)}') : null">Edit SP</button>
+                      <button type="button" class="ons-btn text-xs py-1 px-2 text-rose-600 hover:bg-rose-50 font-bold border border-rose-200" onclick="event.stopPropagation(); typeof window.deleteSp === 'function' ? window.deleteSp('${S().escJs(sp.id_sp)}') : null">Hapus</button>
                     </div>
                   </td>
                 </tr>
@@ -12539,30 +12539,30 @@
                     const sisaStok = p.id_obat ? S().getSellableStok(p.id_obat) : 0;
                     const pbfs = st.supplierPbf || [];
                     return `<tr>
-                      <td><input type="checkbox" aria-label="Pilih ${S().esc(p.nama_produk)}" ${p.selected ? 'checked' : ''} onchange="window.togglePlanSelected('${S().esc(p.id_plan)}', this.checked)"/></td>
+                      <td><input type="checkbox" aria-label="Pilih ${S().esc(p.nama_produk)}" ${p.selected ? 'checked' : ''} onchange="window.togglePlanSelected('${S().escJs(p.id_plan)}', this.checked)"/></td>
                       <td>
                         <div class="font-bold text-xs">${S().esc(p.nama_produk)}</div>
                         <div class="text-[10px]" style="color:var(--ons-text-soft)">${S().esc(p.satuan || 'Unit')} &bull; Subtotal: <b class="font-mono-num">${S().rp(Number(p.kuantitas || 0) * Number(p.harga_beli || 0))}</b></div>
                       </td>
                       <td>
-                        <select class="ons-select text-[11px] py-1 min-h-0 w-28" onchange="window.updatePurchasePlanField('${S().esc(p.id_plan)}', 'jenis_sp', this.value)">
+                        <select class="ons-select text-[11px] py-1 min-h-0 w-28" onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'jenis_sp', this.value)">
                           ${['REGULER', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].map((g) => `<option value="${g}" ${p.jenis_sp === g ? 'selected' : ''}>${g}</option>`).join('')}
                         </select>
                       </td>
                       <td>
-                        <select class="ons-select text-[11px] py-1 min-h-0 w-44" onchange="window.updatePurchasePlanField('${S().esc(p.id_plan)}', 'nama_supplier', this.value)">
+                        <select class="ons-select text-[11px] py-1 min-h-0 w-44" onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'nama_supplier', this.value)">
                           ${pbfs.map((sup) => `<option value="${S().esc(sup.nama_pbf)}" ${p.nama_supplier === sup.nama_pbf ? 'selected' : ''}>${S().esc(sup.nama_pbf)}</option>`).join('')}
                           ${p.nama_supplier && !pbfs.some((sup) => sup.nama_pbf === p.nama_supplier) ? `<option value="${S().esc(p.nama_supplier)}" selected>${S().esc(p.nama_supplier)}</option>` : ''}
                         </select>
                       </td>
-                      <td><input type="number" min="1" class="ons-input text-xs font-mono-num text-right w-20 py-1 min-h-0" value="${Number(p.kuantitas || 1)}" onchange="window.updatePurchasePlanField('${S().esc(p.id_plan)}', 'kuantitas', Number(this.value||1))"/></td>
+                      <td><input type="number" min="1" class="ons-input text-xs font-mono-num text-right w-20 py-1 min-h-0" value="${Number(p.kuantitas || 1)}" onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'kuantitas', Number(this.value||1))"/></td>
                       <td class="text-right font-mono-num text-xs font-bold ${sisaStok <= 0 ? 'text-red-600' : ''}">${sisaStok}</td>
-                      <td><input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num text-right w-28 py-1 min-h-0" value="${S().formatDots(p.harga_beli || 0)}" oninput="window.maskNumberInput(this)" onchange="window.updatePurchasePlanField('${S().esc(p.id_plan)}', 'harga_beli', window.parseNumber(this.value))"/></td>
-                      <td><input class="ons-input text-xs w-36 py-1 min-h-0" value="${S().esc(p.keterangan || '')}" placeholder="Catatan..." onchange="window.updatePurchasePlanField('${S().esc(p.id_plan)}', 'keterangan', this.value)"/></td>
+                      <td><input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num text-right w-28 py-1 min-h-0" value="${S().formatDots(p.harga_beli || 0)}" oninput="window.maskNumberInput(this)" onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'harga_beli', window.parseNumber(this.value))"/></td>
+                      <td><input class="ons-input text-xs w-36 py-1 min-h-0" value="${S().esc(p.keterangan || '')}" placeholder="Catatan..." onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'keterangan', this.value)"/></td>
                       <td>
                         <div class="flex gap-1.5">
-                          <button type="button" onclick="window.convertSinglePlanToSp('${S().esc(p.id_plan)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2">Buat SP</button>
-                          <button type="button" onclick="window.removePurchasePlan('${S().esc(p.id_plan)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">&times;</button>
+                          <button type="button" onclick="window.convertSinglePlanToSp('${S().escJs(p.id_plan)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2">Buat SP</button>
+                          <button type="button" onclick="window.removePurchasePlan('${S().escJs(p.id_plan)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">&times;</button>
                         </div>
                       </td>
                     </tr>`;
@@ -12636,7 +12636,7 @@
                 <div class="p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs" style="background:rgba(16,185,129,.10);border-color:rgba(16,185,129,.35)">
                   <div><b class="text-emerald-700">&#10003; Terhubung ke SP:</b> <span class="font-mono-num font-bold">${S().esc(activeSp.no_sp)}</span> (${S().esc(activeSp.nama_pbf)}) &mdash; Scan faktur tetap mempertahankan tautan SP ini.</div>
                   <div class="flex gap-1.5">
-                    <button type="button" onclick="window.openSpA4PreviewModal('${S().esc(activeSp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Lihat SP A4</button>
+                    <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(activeSp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Lihat SP A4</button>
                     <button type="button" onclick="window.setGrnField('id_sp','',false);window.setGrnField('no_sp','',true);" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-red-600">Lepas Tautan</button>
                   </div>
                 </div>
@@ -12846,7 +12846,7 @@
                         ${showCheaperPbf ? `<div class="text-amber-700 dark:text-amber-300 font-semibold">💡 PBF Termurah: <b>${S().esc(cheapBuy.pbf)}</b> @ ${S().rp(cheapBuy.hpp)}</div>` : ''}
                         ${isThinMargin ? `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                           <span class="text-red-600 font-bold">${hppBelowJual ? '&#9888;&#65039; RUGI (Modal >= Harga Jual ' + S().rp(curSell) + ')' : '&#9888;&#65039; Margin tipis ' + newMarginPct + '% (Jual ' + S().rp(curSell) + ')'}</span>
-                          <button type="button" onclick="window.quickAdjustHargaFromGrn('${S().esc(it.id_obat)}', ${hargaPokokPreview}, 25)" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[9.5px] hover:bg-emerald-700">⚡ Naikkan Jual (+25%)</button>
+                          <button type="button" onclick="window.quickAdjustHargaFromGrn('${S().escJs(it.id_obat)}', ${hargaPokokPreview}, 25)" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[9.5px] hover:bg-emerald-700">⚡ Naikkan Jual (+25%)</button>
                         </div>` : ''}
                       </div>`}
                     </td>
@@ -12952,7 +12952,7 @@
                       <td class="font-mono-num text-xs"><div>${S().esc(b.no_batch)}</div><div class="${dLeft <= 90 ? 'text-red-600 font-bold' : (dLeft <= 180 ? 'text-amber-600 font-bold' : '')}">${S().esc(S().formatEd(b.tgl_kadaluarsa))} (${dLeft}h)</div></td>
                       <td class="text-right font-mono-num text-xs font-bold">${b.qty_sisa}</td>
                       <td class="text-right font-mono-num text-xs"><div>${S().rp(hpp)}/unit</div><div style="color:var(--ons-text-soft)">Max ${S().rp(estCut)}</div></td>
-                      <td><button type="button" onclick="window.openReturBarModal('${S().esc(b.id_batch)}')" class="ons-btn ons-btn-amber text-xs py-1 px-2.5">Proses Retur BAR-PBF</button></td>
+                      <td><button type="button" onclick="window.openReturBarModal('${S().escJs(b.id_batch)}')" class="ons-btn ons-btn-amber text-xs py-1 px-2.5">Proses Retur BAR-PBF</button></td>
                     </tr>`;
                   }).join('') : `<tr><td colspan="6" class="text-center py-6 text-xs">${returFilterMode === 'NEAR_ED' ? 'Tidak ada batch mendekati kadaluarsa (&le;180 hari). Pilih mode "Semua Batch Aktif" untuk retur barang rusak/recall.' : 'Tidak ada batch aktif yang cocok dengan pencarian.'}</td></tr>`}
                 </tbody>
@@ -12974,7 +12974,7 @@
                     <td class="text-xs font-semibold">${S().esc(r.supplier)}</td>
                     <td class="text-xs">${S().esc(r.items.slice(0, 2).map((x) => `${x.nama} (${x.qty})`).join(', '))}${r.items.length > 2 ? ` +${r.items.length - 2} lagi` : ''}</td>
                     <td class="text-right font-mono-num text-xs font-bold text-amber-600">${S().rp(r.total_retur)}</td>
-                    <td><button type="button" onclick="window.printBarPbfDocument('${S().esc(r.no_bar)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak BAR-PBF</button></td>
+                    <td><button type="button" onclick="window.printBarPbfDocument('${S().escJs(r.no_bar)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak BAR-PBF</button></td>
                   </tr>`).join('') : '<tr><td colspan="8" class="text-center py-6 text-xs">Data tidak ditemukan. Klik <b>+ Retur Pembelian</b> atau <b>Proses Retur BAR-PBF</b> untuk mencatat retur distributor.</td></tr>'}
                 </tbody>
               </table>
@@ -13100,7 +13100,7 @@
                           <td class="text-center font-mono-num text-xs font-bold">${data.count} faktur</td>
                           <td class="text-right font-mono-num text-xs font-bold text-blue-600">${S().rp(data.total)}</td>
                           <td class="font-mono-num text-xs">${S().formatTgl(data.lastDate)}</td>
-                          <td><button type="button" onclick="window.setFakturListQ('${S().esc(petugas)}');window.setFakturPilihanData('FAKTUR');" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Filter Faktur</button></td>
+                          <td><button type="button" onclick="window.setFakturListQ('${S().escJs(petugas)}');window.setFakturPilihanData('FAKTUR');" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Filter Faktur</button></td>
                         </tr>
                       `).join('');
                     })()}
@@ -13136,7 +13136,7 @@
                             <td class="text-right font-mono-num text-xs font-bold ${data.sisa > 0 ? 'text-red-600' : 'text-emerald-600'}">${S().rp(data.sisa)}</td>
                             <td>
                               <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="window.setFakturListPbfFilter('${S().esc(sup)}');window.setFakturPilihanData('FAKTUR');" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Lihat Faktur</button>
+                                <button type="button" onclick="window.setFakturListPbfFilter('${S().escJs(sup)}');window.setFakturPilihanData('FAKTUR');" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Lihat Faktur</button>
                                 ${data.sisa > 0 ? `<button type="button" onclick="window.navigateView('finance','hutang')" class="ons-btn ons-btn-emerald text-xs py-1 px-2 font-bold">Bayar Utang</button>` : ''}
                               </div>
                             </td>
@@ -13179,11 +13179,11 @@
                     <td><span class="badge-bpom ${isKons ? 'bpom-terbatas' : (f.status_bayar === 'LUNAS' ? 'bpom-bebas' : 'bpom-prekursor')}">${S().esc(f.status_bayar)}</span></td>
                     <td>
                       <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="window.openFakturDetailModal('${S().esc(f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Detail</button>
-                        <button type="button" onclick="window.printFakturPembelianA4('${S().esc(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Cetak Bukti Penerimaan Barang Resmi (GRN A4)">Cetak GRN</button>
-                        <button type="button" onclick="window.duplicateFaktur('${S().esc(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Duplikasi Faktur ke Form Input">Duplikat</button>
-                        ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (Number(f.sisa_hutang || 0) > 0 ? `<button type="button" onclick="window.openPayHutangModal('${S().esc(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().esc(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '')}
-                        ${f.status_bayar !== 'DIBATALKAN' ? `<button type="button" onclick="window.cancelFaktur('${S().esc(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-1.5 text-red-500 hover:text-red-700" title="Batalkan Faktur Pembelian">&times;</button>` : ''}
+                        <button type="button" onclick="window.openFakturDetailModal('${S().escJs(f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Detail</button>
+                        <button type="button" onclick="window.printFakturPembelianA4('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Cetak Bukti Penerimaan Barang Resmi (GRN A4)">Cetak GRN</button>
+                        <button type="button" onclick="window.duplicateFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Duplikasi Faktur ke Form Input">Duplikat</button>
+                        ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (Number(f.sisa_hutang || 0) > 0 ? `<button type="button" onclick="window.openPayHutangModal('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '')}
+                        ${f.status_bayar !== 'DIBATALKAN' ? `<button type="button" onclick="window.cancelFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-1.5 text-red-500 hover:text-red-700" title="Batalkan Faktur Pembelian">&times;</button>` : ''}
                       </div>
                     </td>
                   </tr>`;
@@ -13990,8 +13990,8 @@
                 <td class="text-right font-mono-num text-xs font-bold">${S().rp(tot)}</td>
                 <td>
                   <div class="flex gap-1.5">
-                    <button type="button" onclick="window.loadGrnDraftFromLocal('${S().esc(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Lanjutkan</button>
-                    <button type="button" onclick="window.deleteGrnDraftFromLocal('${S().esc(d.id_draft)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>
+                    <button type="button" onclick="window.loadGrnDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Lanjutkan</button>
+                    <button type="button" onclick="window.deleteGrnDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>
                   </div>
                 </td>
               </tr>`;
@@ -14536,8 +14536,8 @@
               <option value="produk" ${konsEntryMode === 'produk' ? 'selected' : ''}>Pilihan: Produk</option>
             </select>
             <input class="ons-input text-xs w-48" placeholder="Cari data (faktur/supplier/obat)..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" title="Dari tanggal" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().esc(konsDateTo)}')"/></label>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" title="Sampai tanggal" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().esc(konsDateFrom)}', this.value)"/></label>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" title="Dari tanggal" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" title="Sampai tanggal" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
             ${(konsDateFrom || konsDateTo || konsSearchQ) ? `<button type="button" onclick="window.setKonsSearchQ('');window.setKonsDateRange('','')" class="ons-btn ons-btn-ghost text-xs">Reset</button>` : ''}
             <button type="button" onclick="window.exportKonsinyasiData('masuk')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
           </div>
@@ -14568,8 +14568,8 @@
                 <td class="text-right font-mono-num text-xs font-bold">${S().rp(r.total_masuk)}</td>
                 <td>
                   <div class="flex flex-wrap gap-1.5">
-                    <button type="button" onclick="window.openKonsinyasiMasukDetail('${S().esc(r.key)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Detail</button>
-                    ${r.tagihan_belum_bayar > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().esc(r.id_pbf)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
+                    <button type="button" onclick="window.openKonsinyasiMasukDetail('${S().escJs(r.key)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Detail</button>
+                    ${r.tagihan_belum_bayar > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(r.id_pbf)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
                   </div>
                 </td>
               </tr>`).join('') : '<tr><td colspan="7" class="text-center py-6 text-xs">Data tidak ditemukan. Klik <b>+ Input Konsinyasi</b> untuk mencatat barang titip jual masuk.</td></tr>'}
@@ -14609,8 +14609,8 @@
             <h3 class="font-bold text-sm">Retur Konsinyasi</h3>
             <div class="flex flex-wrap items-center gap-2">
               <input class="ons-input text-xs w-48" placeholder="Cari data retur..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
-              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().esc(konsDateTo)}')"/></label>
-              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().esc(konsDateFrom)}', this.value)"/></label>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
               <button type="button" onclick="window.exportKonsinyasiData('retur')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
             </div>
           </div>
@@ -14625,7 +14625,7 @@
                   <td class="text-xs font-semibold">${S().esc(r.id_pbf)}</td>
                   <td class="text-xs"><div class="font-bold">${S().esc(r.nama_dagang)}</div><div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">Batch ${S().esc(r.no_batch)} &bull; ${r.qty_retur} ${S().esc(r.satuan)}</div></td>
                   <td class="text-right font-mono-num text-xs font-bold text-amber-600">${S().rp(r.total_retur)}</td>
-                  <td><button type="button" onclick="window.printKonsinyasiReturBukti('${S().esc(r.id_mutasi)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak Bukti</button></td>
+                  <td><button type="button" onclick="window.printKonsinyasiReturBukti('${S().escJs(r.id_mutasi)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak Bukti</button></td>
                 </tr>`).join('') : '<tr><td colspan="7" class="text-center py-6 text-xs">Data tidak ditemukan. Gunakan tombol <b>Tarik Tak Laku</b> di tab <b>Status Konsinyasi</b> untuk mencatat retur ke supplier.</td></tr>'}
               </tbody>
             </table>
@@ -14659,8 +14659,8 @@
               <option value="">Semua Supplier (${suppliers.length})</option>
               ${suppliers.map((sup) => `<option value="${S().esc(sup)}" ${fakturKonsinyasiPbfFilter === sup ? 'selected' : ''}>${S().esc(sup)}</option>`).join('')}
             </select>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" title="ED dari" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().esc(konsDateTo)}')"/></label>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" title="ED sampai" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().esc(konsDateFrom)}', this.value)"/></label>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" title="ED dari" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
+            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" title="ED sampai" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
             <button type="button" onclick="window.exportKonsinyasiData('stok')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
           </div>
         </div>
@@ -14710,7 +14710,7 @@
             </select>
             <button type="button" onclick="window.exportKonsinyasiData('status')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
           </div>
-          ${filteredTagihan > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().esc(fakturKonsinyasiPbfFilter || (filteredItems.find((x) => x.qty_belum_bayar > 0) || {}).id_pbf || '')}')" class="ons-btn ons-btn-emerald text-xs font-bold">Lunasi / Settle Terjual (${S().rp(filteredTagihan)})</button>` : ''}
+          ${filteredTagihan > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(fakturKonsinyasiPbfFilter || (filteredItems.find((x) => x.qty_belum_bayar > 0) || {}).id_pbf || '')}')" class="ons-btn ons-btn-emerald text-xs font-bold">Lunasi / Settle Terjual (${S().rp(filteredTagihan)})</button>` : ''}
         </div>
         <div class="ons-table-wrap">
           <table class="ons-table">
@@ -14724,8 +14724,8 @@
                 <td class="text-right font-mono-num text-xs font-bold ${p.belum_disetor > 0 ? 'text-red-600' : 'text-emerald-600'}">${S().rp(p.belum_disetor)}</td>
                 <td>
                   <div class="flex flex-wrap gap-1.5">
-                    <button type="button" onclick="window.setKonsinyasiSupplierFilter('${S().esc(fakturKonsinyasiPbfFilter === p.id_pbf ? '' : p.id_pbf)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">${fakturKonsinyasiPbfFilter === p.id_pbf ? 'Semua' : 'Filter'}</button>
-                    ${p.belum_disetor > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().esc(p.id_pbf)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
+                    <button type="button" onclick="window.setKonsinyasiSupplierFilter('${S().escJs(fakturKonsinyasiPbfFilter === p.id_pbf ? '' : p.id_pbf)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">${fakturKonsinyasiPbfFilter === p.id_pbf ? 'Semua' : 'Filter'}</button>
+                    ${p.belum_disetor > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
                   </div>
                 </td>
               </tr>`).join('') : '<tr><td colspan="6" class="text-center py-4 text-xs">Data tidak ditemukan.</td></tr>'}
@@ -14750,8 +14750,8 @@
                 <td class="text-right font-mono-num text-xs"><div>HPP: ${S().rp(it.hpp_beli)}</div><div class="font-bold ${it.qty_belum_bayar > 0 ? 'text-red-600' : 'text-emerald-600'}">${it.qty_belum_bayar} unit (${S().rp(it.tagihan_belum_bayar)})</div></td>
                 <td>
                   <div class="flex flex-wrap gap-1.5">
-                    ${it.qty_belum_bayar > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().esc(it.id_pbf)}', '${S().esc(it.id_batch)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
-                    ${it.qty_sisa > 0 ? `<button type="button" onclick="window.openReturnKonsinyasiModal('${S().esc(it.id_batch)}', '${S().esc(it.nama_dagang)}', ${Number(it.qty_sisa || 0)})" class="ons-btn ons-btn-amber text-[11px] py-1 px-2">Tarik Tak Laku</button>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Kosong</span>'}
+                    ${it.qty_belum_bayar > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(it.id_pbf)}', '${S().escJs(it.id_batch)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
+                    ${it.qty_sisa > 0 ? `<button type="button" onclick="window.openReturnKonsinyasiModal('${S().escJs(it.id_batch)}', '${S().escJs(it.nama_dagang)}', ${Number(it.qty_sisa || 0)})" class="ons-btn ons-btn-amber text-[11px] py-1 px-2">Tarik Tak Laku</button>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Kosong</span>'}
                   </div>
                 </td>
               </tr>`).join('') : '<tr><td colspan="5" class="text-center py-6 text-xs">Belum ada batch titip jual (konsinyasi). Gunakan <b>+ Input Konsinyasi</b> di atas untuk menerima faktur titip jual dengan Rp 0 hutang awal.</td></tr>'}
@@ -14979,8 +14979,8 @@
         ` : ''}
 
         <div class="flex flex-wrap justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
-          ${linkedSp ? `<button type="button" onclick="window.ONSStore.closeModal();window.openSpA4PreviewModal('${S().esc(linkedSp.id_sp)}')" class="ons-btn ons-btn-ghost text-xs">Lihat SP A4</button>` : ''}
-          <button type="button" onclick="window.ONSStore.closeModal();window.printFakturPembelianA4('${S().esc(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs font-bold text-blue-600">🖨️ Cetak Bukti Terima (GRN A4)</button>
+          ${linkedSp ? `<button type="button" onclick="window.ONSStore.closeModal();window.openSpA4PreviewModal('${S().escJs(linkedSp.id_sp)}')" class="ons-btn ons-btn-ghost text-xs">Lihat SP A4</button>` : ''}
+          <button type="button" onclick="window.ONSStore.closeModal();window.printFakturPembelianA4('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs font-bold text-blue-600">🖨️ Cetak Bukti Terima (GRN A4)</button>
           ${isKons ? `<button type="button" onclick="window.ONSStore.closeModal();window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs">Kelola Settlement Konsinyasi</button>` : (sisa > 0 ? `<button type="button" onclick="window.ONSStore.closeModal();window.navigateView('finance','hutang')" class="ons-btn ons-btn-emerald text-xs">Bayar / Cicil di Hutang PBF</button>` : '')}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
@@ -15031,7 +15031,7 @@
 
         <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-          <button type="button" onclick="window.submitReturBarModal('${S().esc(b.id_batch)}')" class="ons-btn ons-btn-amber text-xs font-bold">Konfirmasi Buat BAR-PBF &amp; Potong Stok</button>
+          <button type="button" onclick="window.submitReturBarModal('${S().escJs(b.id_batch)}')" class="ons-btn ons-btn-amber text-xs font-bold">Konfirmasi Buat BAR-PBF &amp; Potong Stok</button>
         </div>
       </div>
     `, { mode: 'spotlight', maxWidth: '520px' });
@@ -15285,8 +15285,8 @@
                 <td class="text-right font-mono-num text-xs font-bold">${S().rp(tot)}</td>
                 <td>
                   <div class="flex gap-1.5">
-                    <button type="button" onclick="window.loadReturDraftFromLocal('${S().esc(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Lanjutkan</button>
-                    <button type="button" onclick="window.deleteReturDraftFromLocal('${S().esc(d.id_draft)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>
+                    <button type="button" onclick="window.loadReturDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Lanjutkan</button>
+                    <button type="button" onclick="window.deleteReturDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>
                   </div>
                 </td>
               </tr>`;
@@ -15502,7 +15502,7 @@
         </select>
       </div>
       <div><label class="font-semibold block mb-1">Catatan Settlement (Opsional)</label><input id="knsCatatanInp" class="ons-input" value="Settlement konsinyasi barang laku terjual"/></div>
-      <button type="button" onclick="window.submitSettleKonsinyasi('${S().esc(pbfName)}', '${S().esc(batchCsv)}')" class="ons-btn ons-btn-emerald w-full py-2.5 font-bold">Bayar &amp; Catat Jurnal Settlement</button>
+      <button type="button" onclick="window.submitSettleKonsinyasi('${S().escJs(pbfName)}', '${S().escJs(batchCsv)}')" class="ons-btn ons-btn-emerald w-full py-2.5 font-bold">Bayar &amp; Catat Jurnal Settlement</button>
     </div>`, '480px');
   };
   global.submitSettleKonsinyasi = async (idPbf, batchCsv) => {
@@ -15527,7 +15527,7 @@
       </div>
       <div><label class="font-semibold block mb-1">Qty Ditarik Kembali Distributor *</label><input id="knsReturQty" type="number" min="1" max="${maxQty}" value="${maxQty}" class="ons-input font-mono-num"/></div>
       <div><label class="font-semibold block mb-1">Alasan Penarikan</label><input id="knsReturAlasan" class="ons-input" value="Penarikan barang konsinyasi tak laku / selesai periode"/></div>
-      <button type="button" onclick="window.submitReturnKonsinyasi('${S().esc(idBatch)}')" class="ons-btn ons-btn-amber w-full py-2.5 font-bold">Proses Tarik Konsinyasi</button>
+      <button type="button" onclick="window.submitReturnKonsinyasi('${S().escJs(idBatch)}')" class="ons-btn ons-btn-amber w-full py-2.5 font-bold">Proses Tarik Konsinyasi</button>
     </div>`, '440px');
   };
   global.submitReturnKonsinyasi = async (idBatch) => {
@@ -15620,8 +15620,8 @@
                 <td class="text-right font-mono-num text-xs font-bold">${S().rp(tot)}</td>
                 <td>
                   <div class="flex gap-1.5">
-                    <button type="button" onclick="window.loadKonsinyasiDraftFromLocal('${S().esc(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2">Lanjutkan</button>
-                    <button type="button" onclick="window.deleteKonsinyasiDraftFromLocal('${S().esc(d.id_draft)}')" class="ons-btn ons-btn-rose text-[11px] py-1 px-2">Hapus</button>
+                    <button type="button" onclick="window.loadKonsinyasiDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2">Lanjutkan</button>
+                    <button type="button" onclick="window.deleteKonsinyasiDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-rose text-[11px] py-1 px-2">Hapus</button>
                   </div>
                 </td>
               </tr>`;
@@ -15968,8 +15968,8 @@
             Total tercatat: <b>${filteredMutasi.length} mutasi</b> &bull; Standar Pelaporan Resmi BPOM &amp; Dinkes
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="window.printObatKartuStokDirect('${S().esc(ob.id_obat)}')" class="ons-btn ons-btn-ghost text-xs font-semibold">&#128438; Cetak PDF Kartu Stok</button>
-            <button type="button" onclick="window.exportObatKartuStokExcel('${S().esc(ob.id_obat)}')" class="ons-btn ons-btn-emerald text-xs font-bold">&#128196; Export Excel (.xlsx)</button>
+            <button type="button" onclick="window.printObatKartuStokDirect('${S().escJs(ob.id_obat)}')" class="ons-btn ons-btn-ghost text-xs font-semibold">&#128438; Cetak PDF Kartu Stok</button>
+            <button type="button" onclick="window.exportObatKartuStokExcel('${S().escJs(ob.id_obat)}')" class="ons-btn ons-btn-emerald text-xs font-bold">&#128196; Export Excel (.xlsx)</button>
             <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
           </div>
         </div>
@@ -16342,7 +16342,7 @@
             <span class="text-[10px]" style="color:var(--ons-text-soft)">1 ${S().esc(sat3)} = ${ras3} ${S().esc(sat1)}</span>
           </div>
           <div class="flex items-center gap-2">
-            <input id="calcOpnameQ3" type="number" min="0" value="${initQ3}" oninput="window.updateOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3}, '${S().esc(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
+            <input id="calcOpnameQ3" type="number" min="0" value="${initQ3}" oninput="window.updateOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3}, '${S().escJs(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
             <span class="font-semibold text-xs w-12">${S().esc(sat3)}</span>
           </div>
         </div>` : ''}
@@ -16353,7 +16353,7 @@
             <span class="text-[10px]" style="color:var(--ons-text-soft)">1 ${S().esc(sat2)} = ${ras2} ${S().esc(sat1)}</span>
           </div>
           <div class="flex items-center gap-2">
-            <input id="calcOpnameQ2" type="number" min="0" value="${initQ2}" oninput="window.updateOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3}, '${S().esc(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
+            <input id="calcOpnameQ2" type="number" min="0" value="${initQ2}" oninput="window.updateOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3}, '${S().escJs(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
             <span class="font-semibold text-xs w-12">${S().esc(sat2)}</span>
           </div>
         </div>` : ''}
@@ -16364,7 +16364,7 @@
             <span class="text-[10px]" style="color:var(--ons-text-soft)">Satuan dasar inventaris</span>
           </div>
           <div class="flex items-center gap-2">
-            <input id="calcOpnameQ1" type="number" min="0" value="${initQ1}" oninput="window.updateOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3}, '${S().esc(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
+            <input id="calcOpnameQ1" type="number" min="0" value="${initQ1}" oninput="window.updateOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3}, '${S().escJs(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
             <span class="font-semibold text-xs w-12">${S().esc(sat1)}</span>
           </div>
         </div>
@@ -17382,7 +17382,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
-          <button type="button" onclick="window.confirmCancelFaktur('${S().esc(f.id_beli || f.no_faktur_pbf)}')" class="ons-btn ons-btn-danger text-xs font-bold">Konfirmasi Batalkan</button>
+          <button type="button" onclick="window.confirmCancelFaktur('${S().escJs(f.id_beli || f.no_faktur_pbf)}')" class="ons-btn ons-btn-danger text-xs font-bold">Konfirmasi Batalkan</button>
         </div>
       </div>
     `);
@@ -17432,8 +17432,10 @@
       else if (window.toast) window.toast('Tidak ada tabel data untuk dicetak.', 'warn');
       return;
     }
-    var printTitle = title || 'Laporan ONS Farma';
-    var now = new Date().toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+    var escHtmlSafe = function (s) { return (S() && S().esc) ? S().esc(s) : String(s || '').replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
+    var printTitle = escHtmlSafe(title || 'Laporan ONS Farma');
+    var safeSubtitle = subtitle ? escHtmlSafe(subtitle) : '';
+    var now = escHtmlSafe(new Date().toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }));
     var w = window.open('', '_blank', 'width=1000,height=750');
     if (!w) { if (window.onsShowWarning) window.onsShowWarning('Popup diblokir browser. Izinkan popup untuk mencetak.'); return; }
     w.document.write(`<!DOCTYPE html>
@@ -17466,12 +17468,12 @@
   <div>
     <div class="print-logo">🏥 ONS Farma</div>
     <h1>${printTitle}</h1>
-    ${subtitle ? `<div class="meta">${subtitle}</div>` : ''}
+    ${safeSubtitle ? `<div class="meta">${safeSubtitle}</div>` : ''}
     <div class="meta">Dicetak: ${now}</div>
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v18.31.0 — Rahasia & Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v18.89.0 — Rahasia & Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">✕ Tutup</button>
@@ -17483,7 +17485,7 @@ ${el.outerHTML}
   };
 
   /**
-   * onsExportCSV - Export data array ke file CSV
+   * onsExportCSV - Export data array ke file CSV (dengan sanitasi anti CSV Formula Injection)
    * @param {Array} data - Array of objects
    * @param {string} filename - Nama file (tanpa .csv)
    * @param {Object} headerMap - {fieldKey: 'Label Kolom'} opsional
@@ -17494,17 +17496,24 @@ ${el.outerHTML}
       else if (window.toast) window.toast('Tidak ada data untuk diekspor.', 'warn');
       return;
     }
+    var csvSafeCell = function(raw) {
+      var v = raw !== undefined && raw !== null ? String(raw) : '';
+      var trimmed = v.trim();
+      var isNegNum = /^-\d+(\.\d+)?$/.test(trimmed);
+      if (!isNegNum && (/^[=+\-@\t\r]/.test(v) || /^[=+\-@\t\r]/.test(trimmed))) {
+        v = "'" + v;
+      }
+      if (v.indexOf(',') > -1 || v.indexOf('\n') > -1 || v.indexOf('\r') > -1 || v.indexOf('"') > -1) {
+        v = '"' + v.replace(/"/g, '""') + '"';
+      }
+      return v;
+    };
     var keys = headerMap ? Object.keys(headerMap) : Object.keys(data[0]);
-    var labels = headerMap ? keys.map(function(k){ return headerMap[k]; }) : keys;
+    var labels = headerMap ? keys.map(function(k){ return csvSafeCell(headerMap[k]); }) : keys.map(csvSafeCell);
     var csvRows = [labels.join(',')];
     data.forEach(function(row) {
       csvRows.push(keys.map(function(k) {
-        var v = row[k] !== undefined && row[k] !== null ? String(row[k]) : '';
-        // Quote jika mengandung koma, newline, atau tanda kutip
-        if (v.indexOf(',') > -1 || v.indexOf('\n') > -1 || v.indexOf('"') > -1) {
-          v = '"' + v.replace(/"/g, '""') + '"';
-        }
-        return v;
+        return csvSafeCell(row[k]);
       }).join(','));
     });
     var csv = '\uFEFF' + csvRows.join('\r\n'); // BOM untuk Excel UTF-8

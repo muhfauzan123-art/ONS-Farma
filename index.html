@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#0050CA"/>
-  <meta name="application-version" content="v18.88.0"/>
+  <meta name="application-version" content="v18.89.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.88.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.89.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,34 +22,34 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.88.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.88.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.89.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.89.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
   <div id="onsPrintZone" aria-hidden="true"></div>
 
   <!-- Pustaka Offline Lokal (Tanpa Dependensi Eksternal Rawan Putus) -->
-  <script src="./vendor/ons-code128.js?v=18.88.0"></script>
-  <script src="./vendor/ons-xlsx-export.js?v=18.88.0"></script>
-  <script src="./vendor/ons-xlsx-lite.js?v=18.88.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.89.0"></script>
+  <script src="./vendor/ons-xlsx-export.js?v=18.89.0"></script>
+  <script src="./vendor/ons-xlsx-lite.js?v=18.89.0"></script>
 
   <!-- Core Config, Scale Turbo REST API, Thermal Printer & Sandbox Engine -->
-  <script src="./js/config.js?v=18.88.0"></script>
-  <script src="./js/struk-engine.js?v=18.88.0"></script>
-  <script src="./js/demo-engine.js?v=18.88.0"></script>
-  <script src="./js/api-turbo.js?v=18.88.0"></script>
-  <script src="./js/store.js?v=18.88.0"></script>
-  <script src="./js/invoice-scanner.js?v=18.88.0"></script>
-  <script src="./js/barcode-scanner.js?v=18.88.0"></script>
+  <script src="./js/config.js?v=18.89.0"></script>
+  <script src="./js/struk-engine.js?v=18.89.0"></script>
+  <script src="./js/demo-engine.js?v=18.89.0"></script>
+  <script src="./js/api-turbo.js?v=18.89.0"></script>
+  <script src="./js/store.js?v=18.89.0"></script>
+  <script src="./js/invoice-scanner.js?v=18.89.0"></script>
+  <script src="./js/barcode-scanner.js?v=18.89.0"></script>
 
   <!-- 17 Tampilan Layar & Sub-Menu Terstruktur Apotek Digital v18.0 -->
-  <script src="./js/views-auth-dash-pos.js?v=18.88.0"></script>
-  <script src="./js/views-procurement-pro.js?v=18.88.0"></script>
-  <script src="./js/views-inventory-procurement.js?v=18.88.0"></script>
-  <script src="./js/views-clinical-finance-admin.js?v=18.88.0"></script>
-  <script src="./js/views-pemeriksaan.js?v=18.88.0"></script>
-  <script src="./js/views-omnichannel-crm.js?v=18.88.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.89.0"></script>
+  <script src="./js/views-procurement-pro.js?v=18.89.0"></script>
+  <script src="./js/views-inventory-procurement.js?v=18.89.0"></script>
+  <script src="./js/views-clinical-finance-admin.js?v=18.89.0"></script>
+  <script src="./js/views-pemeriksaan.js?v=18.89.0"></script>
+  <script src="./js/views-omnichannel-crm.js?v=18.89.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -701,7 +701,7 @@
                 </div>
                 ${matches.slice(0, 6).map((m, idx) => `
                   <button type="button"
-                    onclick="window.selectSidebarSearchResult('${m.viewId}','${m.subTab}','${ONSStore.esc(m.title)}')"
+                    onclick="window.selectSidebarSearchResult('${m.viewId}','${m.subTab}','${ONSStore.escJs(m.title)}')"
                     class="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center gap-2 hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors ${idx === 0 ? 'bg-blue-50/80 dark:bg-slate-800/80 font-semibold text-blue-600 dark:text-blue-400 ring-1 ring-blue-500/30' : 'text-slate-700 dark:text-slate-200'}">
                     <span class="p-1 rounded-md bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 shrink-0">${svgIcon(m.icon, 'w-3.5 h-3.5')}</span>
                     <div class="min-w-0 flex-1">
@@ -1604,6 +1604,7 @@
         st.rbacPermissions = data.rbac_permissions || {};
         st.staffDirectory = data.staff_directory || [];
         st.vaultLinks = data.vault_links || st.vaultLinks || null;
+        if (data.erx_signed_token) st.erxSignedToken = data.erx_signed_token;
         if (data.audit_system && ONSStore.setAuditSystem) ONSStore.setAuditSystem(data.audit_system);
       };
       const applyBootPayload = window.applyBootPayload;
@@ -1617,6 +1618,8 @@
         const st = ONSStore.AppState;
         st.user = null;
         st.booted = false;
+        st.erxSignedToken = '';
+        st.vaultLinks = null;
         st.needsPasswordUpgrade = false;
         st.penjualan = [];
         st.detailPenjualan = [];
@@ -1648,20 +1651,50 @@
       };
 
       /**
-       * #1 Layar Kunci Otomatis & Kunci Cepat Ber-PIN (Tidak Menghapus Keranjang Kasir)
+       * #1 Layar Kunci Otomatis & Kunci Cepat Ber-PIN (Hardened: simpan sesi di closure privat, sembunyikan #appRoot, anti-tamper DevTools)
        */
       window._isScreenLocked = false;
+      let _lockedSessionStash = null;
+      let _lockTamperObserver = null;
+
+      function _teardownLockOverlayInternal() {
+        window._isScreenLocked = false;
+        if (_lockTamperObserver) {
+          try { _lockTamperObserver.disconnect(); } catch (_) {}
+          _lockTamperObserver = null;
+        }
+        const ov = document.getElementById('onsPinLockOverlay');
+        if (ov) ov.remove();
+        const rootEl = document.getElementById('appRoot');
+        if (rootEl) rootEl.style.visibility = '';
+      }
+
+      window.logoutFromPinLock = function () {
+        _lockedSessionStash = null;
+        _teardownLockOverlayInternal();
+        window.logoutUser('Keluar sesi dari layar kunci.');
+      };
+
       window.lockScreenNow = function (reasonMsg) {
-        if (!ONSApi.getSession() || !ONSStore.AppState.user) return;
+        const activeSes = ONSApi.getSession();
+        if (!activeSes || !ONSStore.AppState.user) return;
         if (document.getElementById('onsPinLockOverlay')) return;
         window._isScreenLocked = true;
+        // Amankan token keluar dari sessionStorage/localStorage selama layar terkunci agar tidak bisa diambil via DevTools
+        _lockedSessionStash = activeSes;
+        try { sessionStorage.removeItem('ons_farma_v10_session'); } catch (_) {}
+        try { localStorage.removeItem('ons_farma_v10_session'); } catch (_) {}
+
         const st = ONSStore.AppState;
         const prof = ONSStore.getStoreProfile ? ONSStore.getStoreProfile() : {};
-        const logoUrl = prof.logo_usaha_url || './icons/ons-farma-app-icon.png';
+        const logoUrl = (ONSStore.safeUrl ? ONSStore.safeUrl(prof.logo_usaha_url, './icons/ons-farma-app-icon.png') : (prof.logo_usaha_url || './icons/ons-farma-app-icon.png'));
         const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
         const uName = (st.user && (st.user.nama_lengkap || st.user.username)) || 'Staf Apotek';
         const uRole = (st.user && st.user.role) || 'Kasir';
         const isDemo = ONSApi.isDemoMode();
+
+        const rootEl = document.getElementById('appRoot');
+        if (rootEl) rootEl.style.visibility = 'hidden';
 
         const ov = document.createElement('div');
         ov.id = 'onsPinLockOverlay';
@@ -1687,17 +1720,27 @@
           </form>
           <div class="pt-2 border-t flex items-center justify-between gap-2 text-[11px]" style="border-color:var(--ons-border)">
             <span style="color:var(--ons-text-soft)">Bukan Anda?</span>
-            <button type="button" onclick="window.removePinLockOverlay();window.logoutUser('Keluar sesi dari layar kunci.');" class="text-red-600 font-bold hover:underline">Ganti Akun / Logout &rarr;</button>
+            <button type="button" onclick="window.logoutFromPinLock();" class="text-red-600 font-bold hover:underline">Ganti Akun / Logout &rarr;</button>
           </div>
         </div>`;
         document.body.appendChild(ov);
-        setTimeout(() => { const inp = document.getElementById('onsPinUnlockInp'); if (inp) inp.focus(); }, 60);
-      };
 
-      window.removePinLockOverlay = function () {
-        window._isScreenLocked = false;
-        const ov = document.getElementById('onsPinLockOverlay');
-        if (ov) ov.remove();
+        // Deteksi manipulasi DOM overlay (anti-bypass DevTools): jika overlay dihapus/disembunyikan tanpa verifikasi PIN, langsung logout penuh!
+        if (typeof MutationObserver === 'function') {
+          _lockTamperObserver = new MutationObserver(() => {
+            if (!window._isScreenLocked) return;
+            const cur = document.getElementById('onsPinLockOverlay');
+            const hidden = !cur || cur.style.display === 'none' || cur.style.visibility === 'hidden' || cur.hidden;
+            if (hidden) {
+              _lockedSessionStash = null;
+              _teardownLockOverlayInternal();
+              window.logoutUser('Sesi diakhiri otomatis karena perubahan layar kunci tidak sah.');
+            }
+          });
+          _lockTamperObserver.observe(document.body, { childList: true });
+          _lockTamperObserver.observe(ov, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+        }
+        setTimeout(() => { const inp = document.getElementById('onsPinUnlockInp'); if (inp) inp.focus(); }, 60);
       };
 
       window.unlockOnsPinScreen = async function () {
@@ -1709,10 +1752,16 @@
           if (errEl) { errEl.textContent = 'Masukkan 6 digit PIN yang valid.'; errEl.classList.remove('hidden'); }
           return;
         }
+        if (!_lockedSessionStash || !_lockedSessionStash.token) {
+          window.logoutFromPinLock();
+          return;
+        }
         if (btn) btn.disabled = true;
         try {
-          await ONSApi.callApi('auth.verifyPin', { pin: pinVal }, { isWrite: true });
-          window.removePinLockOverlay();
+          await ONSApi.callApi('auth.verifyPin', { pin: pinVal, mode: 'unlock_self' }, { isWrite: true, token: _lockedSessionStash.token });
+          ONSApi.setSession(_lockedSessionStash);
+          _lockedSessionStash = null;
+          _teardownLockOverlayInternal();
           if (typeof toast === 'function') toast('Layar berhasil dibuka kembali.', 'ok');
         } catch (e) {
           if (errEl) {

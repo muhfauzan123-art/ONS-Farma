@@ -1010,7 +1010,7 @@
           <div class="text-xs" style="color:var(--ons-text-soft)">Klik tombol di bawah untuk mencatat hasil cek Tensi, Gula Darah, Kolesterol, atau Asam Urat pasien dan kirimkan salinannya ke WhatsApp mereka.</div>
           <div class="flex flex-wrap justify-center gap-2">
             ${hasActiveFilter ? `<button onclick="window.resetPemeriksaanFilter()" class="ons-btn ons-btn-ghost text-xs">Tampilkan Semua</button>` : ''}
-            <button onclick="window.openPemeriksaanModal('','${S().esc(subTab)}')" class="ons-btn ons-btn-primary text-xs">+ Mulai Pemeriksaan Pasien</button>
+            <button onclick="window.openPemeriksaanModal('','${S().escJs(subTab)}')" class="ons-btn ons-btn-primary text-xs">+ Mulai Pemeriksaan Pasien</button>
           </div>
         </div>` : `<div class="ons-table-wrap rounded-xl border" style="border-color:var(--ons-border)">
           <table class="ons-table">
@@ -1047,13 +1047,13 @@
                   <td>
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="font-bold text-xs">${S().esc(r.nama_pasien)}</span>
-                      ${visitCnt > 1 ? `<button onclick="window.openPatientTrendDrawer('${S().esc(r.id_periksa)}')" class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-[10px] font-bold hover:opacity-80" title="Lihat grafik & riwayat kunjungan">${visitCnt}x Cek</button>` : ''}
+                      ${visitCnt > 1 ? `<button onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-[10px] font-bold hover:opacity-80" title="Lihat grafik & riwayat kunjungan">${visitCnt}x Cek</button>` : ''}
                     </div>
                     <div class="text-[11px]" style="color:var(--ons-text-soft)">${r.jenis_kelamin === 'P' ? 'P' : 'L'}${r.usia_tahun ? (' · ' + r.usia_tahun + ' th') : ''}${stEv.imt_bmi ? (' · IMT ' + stEv.imt_bmi) : ''} &bull; <span class="font-mono-num">${S().esc(r.no_wa || 'No. WA belum diisi')}</span></div>
                     <div class="text-[10px] font-mono-num opacity-75">${S().formatTgl(r.tanggal)} &bull; ${S().esc(r.id_periksa)}${r.id_member ? (' &bull; Member ' + S().esc(r.id_member)) : ''}</div>
                     <div class="mt-1 flex flex-wrap gap-1">
                       <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${risk.cls}">${S().esc(risk.label)}</span>
-                      ${!r.id_member ? `<button onclick="window.daftarkanMemberDariPemeriksaan('${S().esc(r.id_periksa)}')" class="px-1.5 py-0.5 rounded border text-[10px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ Member</button>` : ''}
+                      ${!r.id_member ? `<button onclick="window.daftarkanMemberDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="px-1.5 py-0.5 rounded border text-[10px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ Member</button>` : ''}
                     </div>
                   </td>
                   ${(subTab === 'semua' || subTab === 'tensi') ? `<td>${renderParamChip(tensiTxt, r.status_tensi || stEv.status_tensi, deltas.tensi, 'mmHg')}${stEv.map_mmhg ? `<div class="text-[10px] font-mono-num opacity-70 mt-0.5">MAP ${stEv.map_mmhg} · PP ${stEv.pulse_pressure || '-'}</div>` : ''}${(stEv.status_nadi && stEv.status_nadi !== 'NORMAL') ? `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${metaStatusBadge(stEv.status_nadi).hex}">${S().esc(metaStatusBadge(stEv.status_nadi).label)}</span></div>` : ''}</td>` : ''}
@@ -1071,14 +1071,14 @@
                   </td>
                   <td class="text-right">
                     <div class="flex flex-wrap justify-end gap-1">
-                      <button onclick="window.openPatientTrendDrawer('${S().esc(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Grafik Tren & Riwayat Pasien">Tren</button>
-                      <button onclick="window.kirimWaLangsungPemeriksaan('${S().esc(r.id_periksa)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2" ${!hasWa ? 'title="Lengkapi No. WA di Pratinjau"' : 'title="Kirim laporan langsung ke WhatsApp pasien"'}>Kirim WA</button>
-                      <button onclick="window.openWaPemeriksaanModal('${S().esc(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pratinjau</button>
-                      <button onclick="window.printPemeriksaanCard('${S().esc(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Kartu Hasil Pasien">Cetak</button>
-                      ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().esc(r.id_periksa)}')" class="ons-btn text-[11px] py-1 px-2 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">🚨 Rujukan</button>` : `<button onclick="window.printSuratRujukanDokter('${S().esc(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
-                      <button onclick="window.catatSoapDariPemeriksaan('${S().esc(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>
-                      <button onclick="window.openPemeriksaanModal('${S().esc(r.id_periksa)}','${S().esc(subTab)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Ubah</button>
-                      ${isSupv ? `<button onclick="window.deletePemeriksaanRecord('${S().esc(r.id_periksa)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>` : ''}
+                      <button onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Grafik Tren & Riwayat Pasien">Tren</button>
+                      <button onclick="window.kirimWaLangsungPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2" ${!hasWa ? 'title="Lengkapi No. WA di Pratinjau"' : 'title="Kirim laporan langsung ke WhatsApp pasien"'}>Kirim WA</button>
+                      <button onclick="window.openWaPemeriksaanModal('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pratinjau</button>
+                      <button onclick="window.printPemeriksaanCard('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Kartu Hasil Pasien">Cetak</button>
+                      ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" class="ons-btn text-[11px] py-1 px-2 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">🚨 Rujukan</button>` : `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
+                      <button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>
+                      <button onclick="window.openPemeriksaanModal('${S().escJs(r.id_periksa)}','${S().escJs(subTab)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Ubah</button>
+                      ${isSupv ? `<button onclick="window.deletePemeriksaanRecord('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>` : ''}
                     </div>
                   </td>
                 </tr>`;
@@ -1269,9 +1269,9 @@
       </div>
 
       <div class="flex flex-wrap gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
-        <button onclick="ONSStore.closeDrawer();window.openPemeriksaanModal('','semua','${S().esc(latest.id_periksa)}');" class="ons-btn ons-btn-primary flex-1 text-xs">+ Cek Ulang Pasien Ini</button>
-        <button onclick="window.printPemeriksaanCard('${S().esc(latest.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs">Cetak Terakhir</button>
-        <button onclick="window.openWaPemeriksaanModal('${S().esc(latest.id_periksa)}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA</button>
+        <button onclick="ONSStore.closeDrawer();window.openPemeriksaanModal('','semua','${S().escJs(latest.id_periksa)}');" class="ons-btn ons-btn-primary flex-1 text-xs">+ Cek Ulang Pasien Ini</button>
+        <button onclick="window.printPemeriksaanCard('${S().escJs(latest.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs">Cetak Terakhir</button>
+        <button onclick="window.openWaPemeriksaanModal('${S().escJs(latest.id_periksa)}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA</button>
       </div>
     </div>`, '540px');
   };
@@ -1335,7 +1335,7 @@
           ${prev.asam_urat ? (' · AU ' + prev.asam_urat) : ''}
         </span>
       </div>
-      <button type="button" onclick="window.openPatientTrendDrawer('${S().esc(prev.id_periksa)}')" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2">Lihat Grafik Tren &rarr;</button>
+      <button type="button" onclick="window.openPatientTrendDrawer('${S().escJs(prev.id_periksa)}')" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2">Lihat Grafik Tren &rarr;</button>
     </div>`;
   }
 
@@ -1903,7 +1903,7 @@
                   <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <label class="font-semibold">Keluhan / Catatan Pasien</label>
                     <div class="flex flex-wrap gap-1">
-                      ${quickKeluhanList.map((kl) => `<button type="button" onclick="window.setKeluhanQuickPemeriksaan('${S().esc(kl)}')" class="px-2 py-0.5 rounded border text-[10px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ ${S().esc(kl)}</button>`).join('')}
+                      ${quickKeluhanList.map((kl) => `<button type="button" onclick="window.setKeluhanQuickPemeriksaan('${S().escJs(kl)}')" class="px-2 py-0.5 rounded border text-[10px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ ${S().esc(kl)}</button>`).join('')}
                     </div>
                   </div>
                   <input id="chkKeluhan" oninput="window.updatePemeriksaanPreview()" class="ons-input" value="${S().esc((rec && rec.keluhan_catatan) || '')}" placeholder="cth. Pusing ringan sejak pagi / cek kontrol bulanan"/>
@@ -2175,12 +2175,12 @@
       <div class="ons-ws-pane space-y-3 text-xs">
         <div class="flex flex-wrap gap-2 items-center justify-between">
           <div class="flex gap-1.5">
-            <button id="waModeHasilBtn" onclick="window.switchWaPemeriksaanMode('${S().esc(rec.id_periksa)}','HASIL')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Laporan Hasil Lengkap</button>
-            <button id="waModeReminderBtn" onclick="window.switchWaPemeriksaanMode('${S().esc(rec.id_periksa)}','REMINDER')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Pengingat Kontrol Ulang</button>
+            <button id="waModeHasilBtn" onclick="window.switchWaPemeriksaanMode('${S().escJs(rec.id_periksa)}','HASIL')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Laporan Hasil Lengkap</button>
+            <button id="waModeReminderBtn" onclick="window.switchWaPemeriksaanMode('${S().escJs(rec.id_periksa)}','REMINDER')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Pengingat Kontrol Ulang</button>
           </div>
           <div class="flex gap-1.5">
             <button onclick="window.copyWaPemeriksaanText()" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Salin Teks</button>
-            <button onclick="window.printPemeriksaanCard('${S().esc(rec.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Cetak Kartu</button>
+            <button onclick="window.printPemeriksaanCard('${S().escJs(rec.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Cetak Kartu</button>
           </div>
         </div>
         <div>
@@ -2195,8 +2195,8 @@
       <div class="ons-ws-foot">
         <div class="text-xs" style="color:var(--ons-text-soft)">Status saat ini: <b>${S().esc(rec.wa_terkirim || 'BELUM')}</b></div>
         <div class="flex flex-wrap gap-2">
-          <button onclick="window.sendPemeriksaanViaFonnte('${S().esc(rec.id_periksa)}')" class="ons-btn ons-btn-primary text-xs">Kirim via Antrean Fonnte</button>
-          <button onclick="window.openWaFromModal('${S().esc(rec.id_periksa)}')" class="ons-btn ons-btn-emerald text-xs">Buka WhatsApp Pasien (wa.me)</button>
+          <button onclick="window.sendPemeriksaanViaFonnte('${S().escJs(rec.id_periksa)}')" class="ons-btn ons-btn-primary text-xs">Kirim via Antrean Fonnte</button>
+          <button onclick="window.openWaFromModal('${S().escJs(rec.id_periksa)}')" class="ons-btn ons-btn-emerald text-xs">Buka WhatsApp Pasien (wa.me)</button>
         </div>
       </div>
     </div>`, 'full');

@@ -394,7 +394,7 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <span>Jml Stiker:</span>
-              <input type="number" min="0" max="40" value="${labelCopies[o.id_obat]}" oninput="window.__setBarcodeCopyCount('${S.esc(o.id_obat)}', this.value)" class="ons-input font-mono-num text-center w-16 py-1 min-h-0 h-7"/>
+              <input type="number" min="0" max="40" value="${labelCopies[o.id_obat]}" oninput="window.__setBarcodeCopyCount('${S.escJs(o.id_obat)}', this.value)" class="ons-input font-mono-num text-center w-16 py-1 min-h-0 h-7"/>
             </div>
           </div>`).join('')}
       </div>
@@ -479,7 +479,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
           <button
             type="button"
-            onclick="ONSStore.closeModal(); navigateView('pos', 'kasir'); setTimeout(() => { if(window.posAddToCart) window.posAddToCart('${S.esc(obat.id_obat)}'); }, 80);"
+            onclick="ONSStore.closeModal(); navigateView('pos', 'kasir'); setTimeout(() => { if(window.posAddToCart) window.posAddToCart('${S.escJs(obat.id_obat)}'); }, 80);"
             class="ons-btn ons-btn-primary py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-md"
           >
             <span>🛒</span>
@@ -487,7 +487,7 @@
           </button>
           <button
             type="button"
-            onclick="ONSStore.closeModal(); navigateView('obat', 'obat'); setTimeout(() => { if(window.onMasterSearch) window.onMasterSearch('${S.esc(obat.nama_dagang)}'); }, 80);"
+            onclick="ONSStore.closeModal(); navigateView('obat', 'obat'); setTimeout(() => { if(window.onMasterSearch) window.onMasterSearch('${S.escJs(obat.nama_dagang)}'); }, 80);"
             class="ons-btn ons-btn-ghost py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-300 dark:border-slate-700"
           >
             <span>📋</span>

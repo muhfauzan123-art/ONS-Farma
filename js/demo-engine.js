@@ -610,9 +610,14 @@
           sipa_pemilik: prof.sipa_pemilik || '',
           logo_usaha_url: prof.logo_usaha_url || './icons/ons-farma-app-icon.png'
         },
-        items: db.master_obat.filter((o) => o.status_aktif !== 'NONAKTIF').map((o) => {
+        items: db.master_obat.filter((o) => {
+          if (o.status_aktif === 'NONAKTIF') return false;
+          const g = String(o.golongan_bpom || 'BEBAS').toUpperCase();
+          return g !== 'NARKOTIKA' && g !== 'PSIKOTROPIKA';
+        }).map((o) => {
           const qty = stockMap[o.id_obat] || 0;
           const gol = String(o.golongan_bpom || 'BEBAS').toUpperCase();
+          const publicSafeQty = qty > 10 ? 11 : qty;
           return {
             id_obat: o.id_obat, nama_dagang: o.nama_dagang, zat_aktif: o.zat_aktif, kekuatan: o.kekuatan,
             golongan_bpom: gol, kategori: classifyKat(o),
@@ -622,7 +627,7 @@
             isi_per_strip: Number(o.isi_per_strip || 0),
             harga_strip: Number(o.harga_strip || 0),
             foto_url: String(o.foto_url || o.gambar_url || '').trim(),
-            stok_tersedia: qty,
+            stok_tersedia: publicSafeQty,
             tersedia: qty > 0,
             status_stok: qty > 20 ? 'TERSEDIA' : (qty > 0 ? 'STOK_TERBATAS' : 'KONSULTASI_RESTOK'),
             butuh_resep: ['KERAS', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].includes(gol)
@@ -680,13 +685,14 @@
       db.omnichannel_orders.unshift(ord);
       db.epoch++;
       saveDb(db);
-      return { ok: true, id_order: ord.id_order, no_order: ord.no_order, status_order: 'BARU', has_resep: hasResep, item: ord };
+      return { ok: true, id_order: ord.id_order, no_order: ord.no_order, track_token: 'TRKDEMO_' + ord.no_order.slice(-6), status_order: 'BARU', has_resep: hasResep, item: ord };
     }
 
     if (action === 'public.trackOrder') {
       const qOrder = String((d && d.no_order) || '').trim().toUpperCase();
       const qWaRaw = String((d && d.no_wa) || '').replace(/[^0-9]/g, '');
-      if (!qOrder || qWaRaw.length < 4) throw new Error('Masukkan Nomor Order dan minimal 4 digit terakhir nomor WhatsApp.');
+      const qTrackTok = String((d && d.track_token) || '').trim();
+      if (!qOrder || (!qTrackTok && qWaRaw.length < 9)) throw new Error('Masukkan Nomor Order dan Nomor WhatsApp lengkap (minimal 9 digit).');
       const norm62 = (r) => {
         const s = String(r || '').replace(/[^0-9]/g, '');
         if (!s) return '';
@@ -694,14 +700,14 @@
         if (s.startsWith('8')) return '62' + s;
         return s;
       };
-      const qWaNorm = norm62(qWaRaw);
-      const qLast4 = qWaRaw.slice(-4);
+      const qWaNorm = qWaRaw ? norm62(qWaRaw) : '';
       const match = (db.omnichannel_orders || []).find((r) => {
         if (String(r.no_order || '').trim().toUpperCase() !== qOrder) return false;
         const rWa = norm62(r.no_wa || '');
-        return (rWa && qWaNorm && rWa === qWaNorm) || (rWa && rWa.slice(-4) === qLast4);
+        const tokOk = qTrackTok && qTrackTok === ('TRKDEMO_' + String(r.no_order || '').slice(-6));
+        return tokOk || (rWa && qWaNorm && rWa === qWaNorm);
       });
-      if (!match) throw new Error('Pesanan tidak ditemukan atau nomor WhatsApp tidak cocok.');
+      if (!match) throw new Error('Pesanan tidak ditemukan atau nomor WhatsApp lengkap tidak cocok.');
       let items = [];
       try { items = JSON.parse(match.items_json || '[]') || []; } catch (e) { items = []; }
       const maskName = (nm) => String(nm || 'Pelanggan').trim().split(/\s+/).map((w) => (w.length <= 2 ? w[0] + '*' : w.slice(0, 2) + '***')).join(' ');
@@ -722,6 +728,7 @@
           biaya_kirim: 0,
           total_estimasi: Number(match.total_estimasi || 0),
           no_invoice_pos: match.no_invoice_pos || '',
+          struk_sig: match.no_invoice_pos ? ('DEMOSIG_' + String(match.no_invoice_pos).slice(-6)) : '',
           nama_masked: maskName(match.nama_pelanggan),
           has_resep: hasResep,
           item_count: items.reduce((s, it) => s + Number(it.qty || 1), 0),
@@ -730,10 +737,15 @@
       };
     }
 
-    // --- STRUK DIGITAL RESMI PUBLIK (1-Klik WhatsApp Pasien & Paperless) ---
+    // --- STRUK DIGITAL RESMI PUBLIK (Verifikasi Signature & Masking Nama Pasien) ---
     if (action === 'public.struk' || action === 'pos.publicStruk') {
       const qInv = String((d && (d.no_invoice || d.nota)) || '').trim();
+      const qSig = String((d && (d.sig || d.s)) || '').trim();
       if (!qInv) throw new Error('Nomor nota/invoice wajib diisi.');
+      const expSig = 'DEMOSIG_' + qInv.slice(-6);
+      if (!qSig || qSig !== expSig) {
+        throw new Error('Tanda tangan verifikasi struk tidak valid atau tautan tidak lengkap. Pindai ulang QR pada struk resmi.');
+      }
       const trx = (db.penjualan || []).find((p) => p && String(p.no_invoice || '').trim() === qInv);
       if (!trx) throw new Error('Struk transaksi dengan nomor ' + qInv + ' tidak ditemukan.');
       const dets = (db.detail_penjualan || []).filter((dt) => String(dt.id_transaksi) === String(trx.id_transaksi));
@@ -749,13 +761,16 @@
           aturan_pakai: dt.aturan_pakai || ''
         };
       });
-      const prof = db.store_profile || {};
+      const rawPel = String(trx.pelanggan_nama || 'Pasien Umum').trim();
+      const maskedPel = rawPel.toLowerCase() === 'pasien umum' ? 'Pasien Umum' : rawPel.split(/\s+/).map((w) => (w.length <= 2 ? w[0] + '*' : w.slice(0, 2) + '***')).join(' ');
+      const prof = db.store_profile || db.profil_usaha || {};
       return {
         ok: true,
+        verified_hmac: true,
         penjualan: {
           no_invoice: trx.no_invoice,
           tanggal: trx.tanggal,
-          pelanggan_nama: trx.pelanggan_nama || 'Pasien Umum',
+          pelanggan_nama: maskedPel,
           metode_bayar: trx.metode_bayar || 'TUNAI',
           subtotal: Number(trx.subtotal || trx.grand_total || 0),
           diskon_total: Number(trx.diskon_total || 0),
@@ -765,8 +780,8 @@
           tunai_diterima: Number(trx.tunai_diterima || trx.grand_total || 0),
           kembalian: Number(trx.kembalian || 0),
           status_trx: trx.status_trx || 'LUNAS',
-          kasir_id: trx.kasir_id || 'Kasir',
-          catatan: trx.catatan || ''
+          kasir_id: 'Staf Kasir',
+          catatan: ''
         },
         items: items,
         apotek: {
@@ -804,6 +819,46 @@
         out.boot = handleAction('boot.getState', d, { uid: sesObj.uid, nama: sesObj.nama, role: sesObj.role, sipa: sesObj.sipa, branch: sesObj.branch, hak_akses: userPerms });
       }
       return out;
+    }
+
+    if (action === 'auth.erxLinkPreview') {
+      const tok = String((d && d.e_resep_token) || '').trim();
+      if (!tok || tok.indexOf('ERX1.') !== 0) {
+        throw new Error('Token E-Resep tidak valid atau sudah kedaluwarsa. Minta tautan resmi bertanda tangan dari Apoteker (APJ).');
+      }
+      return { valid: true, cabang_id: 'ONS-01', expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), existing: null };
+    }
+
+    if (action === 'auth.erxSubmitDoctor') {
+      const tok = String((d && d.e_resep_token) || '').trim();
+      if (!tok || tok.indexOf('ERX1.') !== 0) {
+        throw new Error('Token E-Resep dokter tidak valid atau kedaluwarsa.');
+      }
+      if (!d || !d.nama_pasien || !d.dokter_asal || !d.catatan_resep) {
+        throw new Error('Nama pasien, nama dokter, dan isi resep wajib diisi.');
+      }
+      const idKlinis = 'ERX-' + Date.now().toString().slice(-6);
+      db.rekam_klinis.unshift({
+        id_klinis: idKlinis,
+        tanggal: new Date().toISOString(),
+        cabang_id: 'ONS-01',
+        nama_pasien: String(d.nama_pasien).slice(0, 120),
+        no_wa_pasien: String(d.no_wa_pasien || '').slice(0, 20),
+        dokter_asal: String(d.dokter_asal).slice(0, 120),
+        no_sip_dokter: String(d.no_sip_dokter || '').slice(0, 60),
+        alergi_pasien: String(d.alergi_pasien || '-').slice(0, 200),
+        layanan_jenis: 'E_RESEP_DOKTER',
+        soap_notes: String(d.catatan_resep || '').slice(0, 1500),
+        e_resep_token: tok,
+        status_klinis: 'ANTRIAN_VALIDASI_APJ'
+      });
+      db.epoch++;
+      saveDb(db);
+      return { ok: true, id_klinis: idKlinis, pesan: 'E-Resep berhasil terkirim ke antrean Apoteker ONS Farma (Mode Demo).' };
+    }
+
+    if (action === 'klinis.issueErxToken') {
+      return { ok: true, e_resep_token: 'ERX1.DEMO.' + Date.now().toString(36).toUpperCase(), ttl_days: 30 };
     }
 
     if (action === 'auth.verifyPin') {
@@ -867,7 +922,8 @@
         master_dokter: db.master_dokter || [],
         cold_chain: db.cold_chain,
         rekam_klinis: db.rekam_klinis.map((r) => maskRow(r, role)),
-        penjualan: db.penjualan.map((p) => maskRow(p, role)),
+        penjualan: db.penjualan.map((p) => Object.assign(maskRow(p, role), { struk_sig: p.no_invoice ? ('DEMOSIG_' + String(p.no_invoice).slice(-6)) : '' })),
+        erx_signed_token: (role === 'Pemilik' || role === 'APJ') ? 'ERX1.DEMO.SIGNEDTOKEN' : '',
         detail_penjualan: enrichedDetails,
         mutasi_stok: db.mutasi_stok || [],
         omnichannel_orders: db.omnichannel_orders || [],
@@ -1253,7 +1309,9 @@
       }
       db.epoch++;
       saveDb(db);
-      return { penjualan: maskRow(trx, role), detail: outDetails.map((dr) => maskRow(dr, role)), no_invoice: noInv };
+      const demoSig = 'DEMOSIG_' + String(noInv).slice(-6);
+      const maskedDemoTrx = Object.assign(maskRow(trx, role), { struk_sig: demoSig });
+      return { penjualan: maskedDemoTrx, detail: outDetails.map((dr) => maskRow(dr, role)), no_invoice: noInv, struk_sig: demoSig };
     }
 
     if (action === 'stok.addBatch') {

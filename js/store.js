@@ -379,6 +379,38 @@
       .replace(/`/g, '&#96;');
   }
 
+  /**
+   * Escape aman khusus untuk string literal JS di dalam atribut event HTML (onclick="fn('${escJs(x)}')")
+   * Mencegah HTML-entity decoding breakout, backslash escape, dan template-literal injection.
+   */
+  function escJs(s) {
+    return String(s == null ? '' : s)
+      .replace(/\\/g, '\\u005C')
+      .replace(/'/g, '\\u0027')
+      .replace(/"/g, '\\u0022')
+      .replace(/`/g, '\\u0060')
+      .replace(/\$/g, '\\u0024')
+      .replace(/</g, '\\u003C')
+      .replace(/>/g, '\\u003E')
+      .replace(/&/g, '\\u0026')
+      .replace(/\r/g, '\\r')
+      .replace(/\n/g, '\\n')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
+  }
+
+  /**
+   * Validasi URL aman (blokir javascript:, vbscript:, data:text/html)
+   */
+  function safeUrl(url, fallback) {
+    const s = String(url == null ? '' : url).trim();
+    if (!s) return fallback || '';
+    if (s.startsWith('./') || s.startsWith('/') || /^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)) {
+      return s;
+    }
+    return fallback || '';
+  }
+
   function formatTgl(iso, withTime) {
     if (!iso) return '-';
     try {
@@ -3441,6 +3473,8 @@
     Feedback,
     playFeedback: Feedback.play,
     esc,
+    escJs,
+    safeUrl,
     formatTgl,
     daysUntil,
     bpomBadge,

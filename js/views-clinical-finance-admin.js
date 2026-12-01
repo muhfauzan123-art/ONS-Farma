@@ -1811,7 +1811,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
           <!-- Action Buttons Bar -->
           <div class="pt-3 border-t flex flex-wrap gap-2" style="border-color:var(--ons-border)">
-            <button type="button" onclick="window.copyDosageAturanText('${S().esc(res.aturanText)}')" class="calc-copy-btn ons-btn ons-btn-emerald flex-1 text-xs min-h-[40px] font-extrabold shadow-sm flex items-center justify-center gap-1.5">
+            <button type="button" onclick="window.copyDosageAturanText('${S().escJs(res.aturanText)}')" class="calc-copy-btn ons-btn ons-btn-emerald flex-1 text-xs min-h-[40px] font-extrabold shadow-sm flex items-center justify-center gap-1.5">
               <span>📋</span> Salin Aturan Pakai
             </button>
             <a target="_blank" rel="noopener" href="${S().esc(waHref)}" class="calc-wa-btn ons-btn ons-btn-primary flex-1 text-xs min-h-[40px] font-extrabold text-center flex items-center justify-center gap-1.5 shadow-sm" style="background:#25D366;border-color:#25D366;color:#fff;">
@@ -1862,9 +1862,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const naranjoCat = naranjoScore >= 9 ? 'SANGAT PASTI (Definite)' : (naranjoScore >= 5 ? 'MUNGKIN BESAR (Probable)' : (naranjoScore >= 1 ? 'MUNGKIN (Possible)' : 'MERAGUKAN (Doubtful)'));
     const mesoList = (st.rekamKlinis || []).filter((k) => String(k.layanan_jenis || '').toUpperCase() === 'MESO');
 
-    // Data Antrean E-Resep Terpadu
-    const erxUrl = `${global.location.origin}${global.location.pathname}?erx=DR-MITRA-${new Date().getFullYear()}`;
-    const erxAll = (st.rekamKlinis || []).filter((k) => String(k.status_klinis || '') === 'ANTRIAN_VALIDASI_APJ' || String(k.layanan_jenis || '') === 'ERX_DOKTER');
+    // Data Antrean E-Resep Terpadu (gunakan token HMAC resmi dari server)
+    const activeErxTok = st.erxSignedToken || (API().isDemoMode() ? 'ERX1.DEMO.SIGNEDTOKEN' : '');
+    const erxUrl = activeErxTok ? `${global.location.origin}${global.location.pathname}?erx=${encodeURIComponent(activeErxTok)}` : '';
+    global._activeErxShareUrl = erxUrl;
+    const erxAll = (st.rekamKlinis || []).filter((k) => String(k.status_klinis || '') === 'ANTRIAN_VALIDASI_APJ' || String(k.layanan_jenis || '') === 'ERX_DOKTER' || String(k.layanan_jenis || '') === 'E_RESEP_DOKTER');
     const eq = erxSearchQ.trim().toLowerCase();
     const erxQueue = erxAll.filter((rx) => !eq || `${rx.id_klinis} ${rx.nama_pasien} ${rx.dokter_asal} ${rx.soap_notes}`.toLowerCase().includes(eq));
     const antreCount = erxAll.filter((x) => x.status_klinis === 'ANTRIAN_VALIDASI_APJ').length;
@@ -1961,13 +1963,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <div class="font-extrabold text-sm text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
                 <span>🌐</span> <span>Tautan Khusus Mini-Portal Dokter Mitra (E-Resep Digital):</span>
               </div>
-              <div class="text-[11px]" style="color:var(--ons-text-soft)">Bagikan tautan ini kepada dokter mitra apotek agar dapat meresepkan obat secara digital dari klinik / praktik mandiri.</div>
-              <code class="font-mono-num text-xs px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-300 font-bold block max-w-xl break-all mt-1">${S().esc(erxUrl)}</code>
+              <div class="text-[11px]" style="color:var(--ons-text-soft)">Bagikan tautan bertanda tangan kriptografis (HMAC, berlaku 30 hari) ini kepada dokter mitra resmi apotek agar dapat meresepkan obat secara digital.</div>
+              <code class="font-mono-num text-xs px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-300 font-bold block max-w-xl break-all mt-1">${S().esc(erxUrl || 'Klik "Buat Tautan Resmi" untuk menerbitkan token E-Resep bertanda tangan.')}</code>
             </div>
-            <div class="flex gap-2 shrink-0">
-              <button type="button" onclick="navigator.clipboard?.writeText('${S().esc(erxUrl)}');toast('Tautan E-Resep Dokter Mitra disalin!','ok')" class="ons-btn ons-btn-primary text-xs px-3.5 py-2 rounded-xl shadow-sm font-bold flex items-center gap-1.5">
+            <div class="flex flex-wrap gap-2 shrink-0">
+              ${erxUrl ? `<button type="button" onclick="window.copyActiveErxUrl()" class="ons-btn ons-btn-primary text-xs px-3.5 py-2 rounded-xl shadow-sm font-bold flex items-center gap-1.5">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 <span>Salin Tautan</span>
+              </button>` : ''}
+              <button type="button" onclick="window.rotateErxDoctorToken()" class="ons-btn ons-btn-ghost text-xs px-3 py-2 rounded-xl font-bold">
+                <span>${erxUrl ? 'Buat Token Baru' : 'Buat Tautan Resmi'}</span>
               </button>
             </div>
           </div>
@@ -2018,8 +2023,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                     ${rx.cdss_warning ? `<div class="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1"><span>⚠️</span> <span>${S().esc(rx.cdss_warning)}</span></div>` : ''}
                   </div>
                   <div class="flex flex-wrap gap-2 shrink-0">
-                    <button type="button" onclick="window.openErxDetailModal('${S().esc(rx.id_klinis)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 rounded-xl border">Detail</button>
-                    ${rx.status_klinis === 'ANTRIAN_VALIDASI_APJ' ? `<button type="button" onclick="window.verifyErxWithPin('${S().esc(rx.id_klinis)}')" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 rounded-xl font-bold shadow-sm">Verifikasi PIN APJ &rarr; POS</button>` : `<button type="button" onclick="window.sendErxToPosCart('${S().esc(rx.id_klinis)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 rounded-xl font-bold shadow-sm">Kirim ke POS</button>`}
+                    <button type="button" onclick="window.openErxDetailModal('${S().escJs(rx.id_klinis)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 rounded-xl border">Detail</button>
+                    ${rx.status_klinis === 'ANTRIAN_VALIDASI_APJ' ? `<button type="button" onclick="window.verifyErxWithPin('${S().escJs(rx.id_klinis)}')" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 rounded-xl font-bold shadow-sm">Verifikasi PIN APJ &rarr; POS</button>` : `<button type="button" onclick="window.sendErxToPosCart('${S().escJs(rx.id_klinis)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 rounded-xl font-bold shadow-sm">Kirim ke POS</button>`}
                   </div>
                 </div>`).join('')}
             </div>
@@ -2374,7 +2379,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                     <td class="text-xs max-w-xs">${k.cdss_warning ? `<span class="text-amber-600 dark:text-amber-400 font-bold">${S().esc(k.cdss_warning)}</span>` : '<span class="text-emerald-600 font-semibold">Aman</span>'}</td>
                     <td class="text-xs max-w-xs whitespace-pre-line">${S().esc(k.soap_notes || '-')}</td>
                     <td class="text-xs font-bold text-emerald-600">${S().esc(k.apj_pin_verified_by || 'Menunggu')}</td>
-                    <td><button type="button" onclick="window.openFhirJsonModal('${S().esc(k.id_klinis)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 rounded-lg border font-semibold">Lihat FHIR R4</button></td>
+                    <td><button type="button" onclick="window.openFhirJsonModal('${S().escJs(k.id_klinis)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 rounded-lg border font-semibold">Lihat FHIR R4</button></td>
                   </tr>`).join('') : '<tr><td colspan="6" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Belum ada catatan klinis sesuai filter ini.</td></tr>'}
                 </tbody>
               </table>
@@ -2528,8 +2533,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>
       </div>
       <div class="flex gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
-        <button onclick="ONSStore.closeModal();window.openPemeriksaanModal('${S().esc(m.id_member)}','semua')" class="ons-btn ons-btn-emerald flex-1">+ Cek Lab (POCT)</button>
-        <button onclick="window.openPioFromMember('${S().esc(m.id_member)}')" class="ons-btn ons-btn-primary flex-1">Buat Kartu PIO WA &rarr;</button>
+        <button onclick="ONSStore.closeModal();window.openPemeriksaanModal('${S().escJs(m.id_member)}','semua')" class="ons-btn ons-btn-emerald flex-1">+ Cek Lab (POCT)</button>
+        <button onclick="window.openPioFromMember('${S().escJs(m.id_member)}')" class="ons-btn ons-btn-primary flex-1">Buat Kartu PIO WA &rarr;</button>
       </div>
     </div>`, '430px');
   };
@@ -2587,13 +2592,42 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }]
     };
     const jsonStr = JSON.stringify(fhir, null, 2);
+    global._activeFhirJsonPayload = jsonStr;
     S().openModal(`<div class="p-6 space-y-3">
-      <div class="flex justify-between items-center"><h3 class="font-bold text-base">Payload HL7 FHIR R4 SATUSEHAT Kemenkes</h3><button onclick="ONSStore.closeModal()" class="text-xl">&times;</button></div>
+      <div class="flex justify-between items-center"><h3 class="font-bold text-base">Payload HL7 FHIR R4 SATUSEHAT Kemenkes</h3><button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button></div>
       <pre class="text-xs font-mono-num p-3 rounded-xl border overflow-auto max-h-80" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">${S().esc(jsonStr)}</pre>
       <div class="flex gap-2 justify-end">
-        <button onclick="navigator.clipboard?.writeText(\`${S().esc(jsonStr)}\`);toast('JSON FHIR disalin ke clipboard!','ok')" class="ons-btn ons-btn-primary text-xs">Salin JSON</button>
+        <button type="button" onclick="window.copyActiveFhirJson()" class="ons-btn ons-btn-primary text-xs">Salin JSON</button>
       </div>
     </div>`, '640px');
+  };
+
+  global.copyActiveFhirJson = () => {
+    const payload = String(global._activeFhirJsonPayload || '');
+    if (!payload) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(payload).then(() => global.toast('JSON FHIR disalin ke clipboard!', 'ok')).catch(() => global.toast('Gagal menyalin ke clipboard.', 'warn'));
+    }
+  };
+
+  global.copyActiveErxUrl = () => {
+    const url = String(global._activeErxShareUrl || '');
+    if (!url) { global.toast('Token E-Resep belum tersedia. Klik Buat Tautan Resmi.', 'warn'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => global.toast('Tautan E-Resep bertanda tangan disalin!', 'ok')).catch(() => global.toast('Gagal menyalin tautan.', 'warn'));
+    }
+  };
+
+  global.rotateErxDoctorToken = async () => {
+    try {
+      const res = await API().callApi('klinis.issueErxToken', { ttl_days: 30 }, { isWrite: true });
+      if (res && res.e_resep_token) {
+        S().AppState.erxSignedToken = res.e_resep_token;
+        global._activeErxShareUrl = `${global.location.origin}${global.location.pathname}?erx=${encodeURIComponent(res.e_resep_token)}`;
+        global.toast('Tautan E-Resep resmi bertanda tangan HMAC (30 hari) berhasil diterbitkan!', 'ok');
+        global.renderActiveView();
+      }
+    } catch (e) { global.toast((e && e.message) || 'Gagal menerbitkan token E-Resep.', 'err'); }
   };
 
   global.openInputResepModal = () => {
@@ -2653,8 +2687,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   function renderEresepPrbView() {
     const st = S().AppState;
     eresepTab = (st.subTabs && st.subTabs['eresep-prb']) || eresepTab || 'prb';
-    const erxUrl = `${global.location.origin}${global.location.pathname}?erx=DR-MITRA-${new Date().getFullYear()}`;
-    const erxAll = (st.rekamKlinis || []).filter((k) => String(k.status_klinis || '') === 'ANTRIAN_VALIDASI_APJ' || String(k.layanan_jenis || '') === 'ERX_DOKTER');
+    const activeErxTok2 = st.erxSignedToken || (API().isDemoMode() ? 'ERX1.DEMO.SIGNEDTOKEN' : '');
+    const erxUrl = activeErxTok2 ? `${global.location.origin}${global.location.pathname}?erx=${encodeURIComponent(activeErxTok2)}` : '';
+    global._activeErxShareUrl = erxUrl;
+    const erxAll = (st.rekamKlinis || []).filter((k) => String(k.status_klinis || '') === 'ANTRIAN_VALIDASI_APJ' || String(k.layanan_jenis || '') === 'ERX_DOKTER' || String(k.layanan_jenis || '') === 'E_RESEP_DOKTER');
     const eq = erxSearchQ.trim().toLowerCase();
     const erxQueue = erxAll.filter((rx) => !eq || `${rx.id_klinis} ${rx.nama_pasien} ${rx.dokter_asal} ${rx.soap_notes}`.toLowerCase().includes(eq));
     const antreCount = erxAll.filter((x) => x.status_klinis === 'ANTRIAN_VALIDASI_APJ').length;
@@ -2785,8 +2821,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                     </td>
                     <td>
                       <div class="flex flex-wrap gap-1">
-                        <button onclick="window.openMemberProfileDrawer('${S().esc(m.id_member)}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Profil</button>
-                        <button onclick="window.openPemeriksaanModal('${S().esc(m.id_member)}','semua')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Catat Cek Tensi, Gula, Kolesterol, Asam Urat">+ Cek Lab</button>
+                        <button onclick="window.openMemberProfileDrawer('${S().escJs(m.id_member)}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Profil</button>
+                        <button onclick="window.openPemeriksaanModal('${S().escJs(m.id_member)}','semua')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Catat Cek Tensi, Gula, Kolesterol, Asam Urat">+ Cek Lab</button>
                         ${(() => {
                           if (!m.no_hp) return '';
                           const profPrb = S().getStoreProfile ? S().getStoreProfile() : {};
@@ -2815,11 +2851,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         <div class="space-y-4">
           <div class="ons-card p-4 flex flex-wrap items-center justify-between gap-3">
             <div class="text-xs">
-              <div class="font-bold text-sm">Tautan Khusus Mini-Portal Dokter Mitra (E-Resep):</div>
-              <code class="font-mono-num text-blue-600 break-all">${S().esc(erxUrl)}</code>
+              <div class="font-bold text-sm">Tautan Khusus Mini-Portal Dokter Mitra (E-Resep HMAC):</div>
+              <code class="font-mono-num text-blue-600 break-all">${S().esc(erxUrl || 'Klik "Buat Tautan Resmi" untuk menerbitkan token bertanda tangan.')}</code>
             </div>
-            <div class="flex gap-2">
-              <button onclick="navigator.clipboard?.writeText('${S().esc(erxUrl)}');toast('Tautan E-Resep Dokter Mitra disalin!','ok')" class="ons-btn ons-btn-ghost text-xs">Salin Tautan</button>
+            <div class="flex flex-wrap gap-2">
+              ${erxUrl ? `<button type="button" onclick="window.copyActiveErxUrl()" class="ons-btn ons-btn-ghost text-xs">Salin Tautan</button>` : ''}
+              <button type="button" onclick="window.rotateErxDoctorToken()" class="ons-btn ons-btn-primary text-xs">${erxUrl ? 'Buat Token Baru' : 'Buat Tautan Resmi'}</button>
             </div>
           </div>
 
@@ -2844,8 +2881,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                     ${rx.cdss_warning ? `<div class="text-amber-600 font-semibold">${S().esc(rx.cdss_warning)}</div>` : ''}
                   </div>
                   <div class="flex flex-wrap gap-2 shrink-0">
-                    ${rx.status_klinis === 'ANTRIAN_VALIDASI_APJ' ? `<button onclick="window.approveErxWithPinModal('${S().esc(rx.id_klinis)}')" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3">Verifikasi PIN APJ</button>` : ''}
-                    <button onclick="window.loadErxToPosCart('${S().esc(rx.id_klinis)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3">Muat ke POS &rarr;</button>
+                    ${rx.status_klinis === 'ANTRIAN_VALIDASI_APJ' ? `<button onclick="window.approveErxWithPinModal('${S().escJs(rx.id_klinis)}')" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3">Verifikasi PIN APJ</button>` : ''}
+                    <button onclick="window.loadErxToPosCart('${S().escJs(rx.id_klinis)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3">Muat ke POS &rarr;</button>
                   </div>
                 </div>`).join('')}
             </div>
@@ -3074,9 +3111,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       <div class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-bold text-slate-700 dark:text-slate-300">Periode Evaluasi:</span>
-          <input type="date" aria-label="Tanggal Awal Evaluasi" class="ons-input text-xs w-[134px] sm:w-36" value="${S().esc(financeDateFrom)}" onchange="window.setFinanceDateRange(this.value, '${S().esc(financeDateTo)}')"/>
+          <input type="date" aria-label="Tanggal Awal Evaluasi" class="ons-input text-xs w-[134px] sm:w-36" value="${S().esc(financeDateFrom)}" onchange="window.setFinanceDateRange(this.value, '${S().escJs(financeDateTo)}')"/>
           <span class="text-slate-400">s/d</span>
-          <input type="date" aria-label="Tanggal Akhir Evaluasi" class="ons-input text-xs w-[134px] sm:w-36" value="${S().esc(financeDateTo)}" onchange="window.setFinanceDateRange('${S().esc(financeDateFrom)}', this.value)"/>
+          <input type="date" aria-label="Tanggal Akhir Evaluasi" class="ons-input text-xs w-[134px] sm:w-36" value="${S().esc(financeDateTo)}" onchange="window.setFinanceDateRange('${S().escJs(financeDateFrom)}', this.value)"/>
           ${(financeDateFrom || financeDateTo) ? `<button type="button" onclick="window.setFinanceDateRange('','')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Reset</button>` : ''}
         </div>
         <div class="flex items-center gap-1.5">
@@ -3227,8 +3264,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               </td>
               <td class="text-right">
                 <div class="inline-flex items-center gap-1.5">
-                  <button type="button" onclick="window.openTransferKasModal('${S().esc(a.id_akun)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold" title="Transfer Saldo Antar Kas">Transfer</button>
-                  <button type="button" onclick="window.openBukuKasForAkun('${S().esc(a.id_akun)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold" title="Lihat Buku Kas Akun Ini">Buku Kas</button>
+                  <button type="button" onclick="window.openTransferKasModal('${S().escJs(a.id_akun)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold" title="Transfer Saldo Antar Kas">Transfer</button>
+                  <button type="button" onclick="window.openBukuKasForAkun('${S().escJs(a.id_akun)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold" title="Lihat Buku Kas Akun Ini">Buku Kas</button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="7" class="text-center py-8 text-xs text-slate-400">Data akun kas tidak ditemukan sesuai filter pencarian.</td></tr>'}
@@ -3310,8 +3347,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             ${kasAccounts.map((a) => `<option value="${S().esc(a.id_akun)}" ${kasBookAccountFilter === a.id_akun ? 'selected' : ''}>${S().esc(a.nama)}</option>`).join('')}
           </select>
           <input class="ons-input text-xs w-44" placeholder="Cari aktivitas / ref..." value="${S().esc(kasBookSearchQ)}" oninput="window.setKasBookSearchQ(this.value)"/>
-          <input type="date" class="ons-input text-xs w-36" value="${S().esc(financeDateFrom)}" onchange="window.setFinanceDateRange(this.value, '${S().esc(financeDateTo)}')"/>
-          <input type="date" class="ons-input text-xs w-36" value="${S().esc(financeDateTo)}" onchange="window.setFinanceDateRange('${S().esc(financeDateFrom)}', this.value)"/>
+          <input type="date" class="ons-input text-xs w-36" value="${S().esc(financeDateFrom)}" onchange="window.setFinanceDateRange(this.value, '${S().escJs(financeDateTo)}')"/>
+          <input type="date" class="ons-input text-xs w-36" value="${S().esc(financeDateTo)}" onchange="window.setFinanceDateRange('${S().escJs(financeDateFrom)}', this.value)"/>
           <div class="inline-flex rounded-lg border p-0.5 text-xs" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             ${['SEMUA', 'MASUK', 'KELUAR'].map((f) => `<button type="button" onclick="window.setJurnalFilter('${f}')" class="px-2.5 py-1 rounded font-semibold transition ${jurnalFilter === f ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm font-bold' : 'text-slate-500 hover:text-slate-800'}">${f}</button>`).join('')}
           </div>
@@ -3348,7 +3385,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${j.status_lock === 'TERKUNCI' ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'}">${S().esc(j.status_lock || 'TERBUKA')}</span>
               </td>
               <td class="text-right">
-                <button type="button" onclick="window.openKasTrxDetailModal('${S().esc(j.id_jurnal || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Detail</button>
+                <button type="button" onclick="window.openKasTrxDetailModal('${S().escJs(j.id_jurnal || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Detail</button>
               </td>
             </tr>`).join('') : '<tr><td colspan="8" class="text-center py-8 text-xs text-slate-400">Tidak ada entri buku kas pada filter periode ini.</td></tr>'}
           </tbody>
@@ -3483,7 +3520,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 <td class="text-xs">${S().esc(r.metode || 'Kas Utama')}</td>
                 <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(r.kategori || '-')}</td>
                 <td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(r.nominal || 0)}</td>
-                <td class="text-right"><button type="button" onclick="window.printKwitansiPiutang('${S().esc(r.id_jurnal || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Kwitansi</button></td>
+                <td class="text-right"><button type="button" onclick="window.printKwitansiPiutang('${S().escJs(r.id_jurnal || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Kwitansi</button></td>
               </tr>`).join('') : '<tr><td colspan="8" class="text-center py-8 text-xs text-slate-400">Belum ada riwayat pembayaran piutang.</td></tr>'}
             </tbody>
           </table>
@@ -3593,8 +3630,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 </td>
                 <td class="text-right">
                   <div class="inline-flex items-center gap-1">
-                    ${!isPaid ? `<button type="button" onclick="window.openPayPiutangModal('${S().esc(pt.id_piutang)}','${S().esc(invNo)}','${S().esc(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Cicil / Lunas</button>` : ''}
-                    ${!isPaid ? `<button type="button" onclick="window.openBuatTtfModal('${S().esc(invNo)}','${S().esc(pt.nama_pelanggan)}',${Number(pt.total_tagihan || 0)})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">TTF</button>` : ''}
+                    ${!isPaid ? `<button type="button" onclick="window.openPayPiutangModal('${S().escJs(pt.id_piutang)}','${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Cicil / Lunas</button>` : ''}
+                    ${!isPaid ? `<button type="button" onclick="window.openBuatTtfModal('${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.total_tagihan || 0)})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">TTF</button>` : ''}
                     ${!isPaid ? `<a target="_blank" rel="noopener" href="${S().esc(waUrl)}" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-emerald-600 font-semibold" title="Kirim Tagihan WA">💬 WA</a>` : ''}
                   </div>
                 </td>
@@ -3800,8 +3837,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                     <td class="text-right font-mono-num text-xs font-extrabold text-amber-600 dark:text-amber-400">${S().rp(sg.totalSisa)}</td>
                     <td class="text-right">
                       <div class="inline-flex items-center gap-1.5">
-                        <button type="button" onclick="window.paySupplierAllOpenFaktur('${S().esc(sg.kreditur)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold shadow-sm" title="Bayar / cicil tagihan supplier ini">💳 Bayar</button>
-                        <button type="button" onclick="window.setHutangGroupingMode('TAGIHAN'); window.setHutangSearchQ('${S().esc(sg.kreditur)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Rincian faktur supplier ini">Faktur &rarr;</button>
+                        <button type="button" onclick="window.paySupplierAllOpenFaktur('${S().escJs(sg.kreditur)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold shadow-sm" title="Bayar / cicil tagihan supplier ini">💳 Bayar</button>
+                        <button type="button" onclick="window.setHutangGroupingMode('TAGIHAN'); window.setHutangSearchQ('${S().escJs(sg.kreditur)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Rincian faktur supplier ini">Faktur &rarr;</button>
                       </div>
                     </td>
                   </tr>`;
@@ -3844,11 +3881,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                     <td class="text-right">
                       <div class="inline-flex items-center gap-1">
                         ${u.is_manual ? `
-                          <button type="button" onclick="window.payManualUtang('${S().esc(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Bayar Lunas</button>
+                          <button type="button" onclick="window.payManualUtang('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Bayar Lunas</button>
                         ` : `
-                          <button type="button" onclick="window.openPayHutangModal('${S().esc(u.id_row)}','${S().esc(u.no_faktur)}',${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-primary text-[11px] py-1 px-2 font-bold">Cicil</button>
-                          <button type="button" onclick="window.payHutangPbfNow('${S().esc(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2 font-bold">Bayar Lunas</button>
-                          <button type="button" onclick="window.printKuitansiPembayaranUtangA4('${S().esc(u.id_row)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 font-semibold" title="Cetak Bukti Pembayaran">🖨️ Kuitansi</button>
+                          <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}','${S().escJs(u.no_faktur)}',${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-primary text-[11px] py-1 px-2 font-bold">Cicil</button>
+                          <button type="button" onclick="window.payHutangPbfNow('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2 font-bold">Bayar Lunas</button>
+                          <button type="button" onclick="window.printKuitansiPembayaranUtangA4('${S().escJs(u.id_row)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 font-semibold" title="Cetak Bukti Pembayaran">🖨️ Kuitansi</button>
                         `}
                       </div>
                     </td>
@@ -5184,7 +5221,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
       <div class="pt-2 border-t flex flex-wrap gap-2 justify-end" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.submitPayHutangPartial('${S().esc(idBeli)}')" class="ons-btn ons-btn-emerald text-xs font-bold py-2 px-4 shadow-sm">&#10003; Konfirmasi &amp; Catat ke Jurnal Kas</button>
+        <button type="button" onclick="window.submitPayHutangPartial('${S().escJs(idBeli)}')" class="ons-btn ons-btn-emerald text-xs font-bold py-2 px-4 shadow-sm">&#10003; Konfirmasi &amp; Catat ke Jurnal Kas</button>
       </div>
     </div>`, '480px');
   };
@@ -5362,7 +5399,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         <div class="space-y-2">
           ${(billingCache.history || []).filter((h) => h.Status === 'TERVERIFIKASI').map((h) => `<div class="p-2.5 rounded-lg border flex justify-between items-center text-xs">
             <div><b class="font-mono-num">${S().esc(h.NoKwitansi)}</b> (${S().esc(h.GrupBayar)}) &bull; ${S().rp(h.NominalBayar)}</div>
-            <button onclick="window.openKwitansiQrModal('${S().esc(h.NoKwitansi)}', ${h.NominalBayar}, '${S().esc(h.Sig || '')}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Lihat &amp; Cetak Kwitansi QR</button>
+            <button onclick="window.openKwitansiQrModal('${S().escJs(h.NoKwitansi)}', ${h.NominalBayar}, '${S().escJs(h.Sig || '')}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Lihat &amp; Cetak Kwitansi QR</button>
           </div>`).join('')}
         </div>
       </div>` : ''}
@@ -5612,7 +5649,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           ${tpls.map((t) => `<div class="p-3 rounded-xl border space-y-2">
             <div class="flex justify-between items-start gap-2">
               <div><div class="font-bold text-sm">${S().esc(t.Nama)}</div><div class="font-mono-num text-blue-600">${S().esc(t.Kode)} &bull; ${S().esc(t.JenisFile)}</div></div>
-              <button onclick="window.openCreateDocModal('${S().esc(t.Kode)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Buat Surat &rarr;</button>
+              <button onclick="window.openCreateDocModal('${S().escJs(t.Kode)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Buat Surat &rarr;</button>
             </div>
             <div style="color:var(--ons-text-soft)">Placeholder: ${S().esc(t.PlaceholderJson)}</div>
           </div>`).join('')}
@@ -5655,12 +5692,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const res = await API().callApi('doc.scanTemplate', { file_id: fileId.trim(), nama, jenis_file: jenis }, { isWrite: true });
       const tags = res.placeholders || res.tags || [];
       const blocks = res.blocks || [];
+      global._lastScannedDocTags = tags;
       const box = document.getElementById('deScanResultBox');
       if (box) {
         box.classList.remove('hidden');
         box.innerHTML = `<div class="flex flex-wrap justify-between items-center gap-2">
           <div><b class="text-emerald-600">${tags.length} Placeholder Terdeteksi:</b> <span class="font-mono-num">${S().esc(tags.join(', '))}</span>${blocks.length ? ` | Blok: <b>${S().esc(blocks.join(', '))}</b>` : ''}</div>
-          <button onclick="window.openCreateDocModal('', ${S().esc(JSON.stringify(tags))})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5">Isi Form &amp; Buat Draf &rarr;</button>
+          <button type="button" onclick="window.openCreateDocModal('', window._lastScannedDocTags)" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5">Isi Form &amp; Buat Draf &rarr;</button>
         </div>`;
       }
       global.toast('Berhasil memindai ' + tags.length + ' placeholder dari templat!', 'ok');
@@ -6663,7 +6701,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </select>
       </div>
       <div><label class="font-semibold block mb-1">Catatan</label><input id="payPiutangNote" class="ons-input" placeholder="Opsional: transfer BCA an ..."/></div>
-      <button onclick="window.submitPayPiutang('${S().esc(idPiutang)}', ${isManual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald w-full py-2.5 text-xs">Catat Pembayaran ke Buku Kas (MASUK_PIUTANG)</button>
+      <button onclick="window.submitPayPiutang('${S().escJs(idPiutang)}', ${isManual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald w-full py-2.5 text-xs">Catat Pembayaran ke Buku Kas (MASUK_PIUTANG)</button>
     </div>`, '440px');
   };
 
@@ -6894,7 +6932,7 @@ S. prn 3 dd 1 tab</textarea>
     return `<div class="ons-pos-rekap-foot">
       <div class="flex items-center justify-between gap-2 ${isCollapsed ? '' : 'mb-2'}">
         <span class="font-extrabold text-sm text-blue-600 dark:text-blue-400">${titleText}</span>
-        <button type="button" onclick="window.toggleLapRekapPanel('${S().esc(keyId)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" aria-label="Toggle Rekap">${isCollapsed ? '&#9660;' : '&#9650;'}</button>
+        <button type="button" onclick="window.toggleLapRekapPanel('${S().escJs(keyId)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" aria-label="Toggle Rekap">${isCollapsed ? '&#9660;' : '&#9650;'}</button>
       </div>
       ${isCollapsed ? '' : `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-1">${colsHtml}</div>`}
     </div>`;
@@ -7094,7 +7132,7 @@ S. prn 3 dd 1 tab</textarea>
                   <td class="text-right font-mono-num text-xs font-bold">${S().rp(tot)}</td>
                   <td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(tot - hpp)}</td>
                   <td><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">${S().esc(p.metode_bayar || 'TUNAI')}</span></td>
-                  <td class="text-right"><button type="button" onclick="window.viewPosTransactionReceipt('${S().esc(p.id_penjualan || p.kode_penjualan)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Struk</button></td>
+                  <td class="text-right"><button type="button" onclick="window.viewPosTransactionReceipt('${S().escJs(p.id_penjualan || p.kode_penjualan)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Struk</button></td>
                 </tr>`;
               }).join('') : '<tr><td colspan="9" class="text-center py-8 text-xs text-slate-400">Data transaksi faktur tidak ditemukan.</td></tr>'}
             </tbody>
@@ -8157,7 +8195,7 @@ S. prn 3 dd 1 tab</textarea>
                       <td class="text-right">
                         <div class="inline-flex items-center gap-1">
                           <button type="button" onclick="navigateView('pos','kasir')" class="ons-btn ons-btn-ghost text-[10.5px] py-1 px-2 font-semibold" title="Buka Kasir untuk Promo">Promo</button>
-                          <button type="button" onclick="window.openReturFromDeadStock('${S().esc(b.id_batch || b.no_batch)}')" class="ons-btn ons-btn-primary text-[10.5px] py-1 px-2 font-bold" title="Ajukan Retur PBF">Retur</button>
+                          <button type="button" onclick="window.openReturFromDeadStock('${S().escJs(b.id_batch || b.no_batch)}')" class="ons-btn ons-btn-primary text-[10.5px] py-1 px-2 font-bold" title="Ajukan Retur PBF">Retur</button>
                         </div>
                       </td>
                     </tr>`;
@@ -10037,8 +10075,8 @@ S. prn 3 dd 1 tab</textarea>
                     </td>
                     <td class="text-right">
                       <div class="flex items-center justify-end gap-1.5">
-                        <button type="button" onclick="window.openEditUserModal ? window.openEditUserModal('${S().esc(u.id_user)}') : window.openAddUserModal('${S().esc(u.id_user)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm" title="Edit Data Pengguna">Edit</button>
-                        <button type="button" onclick="window.toggleUserStatus ? window.toggleUserStatus('${S().esc(u.id_user)}') : null" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-slate-500" title="Ubah Status Akun">${isAktif ? 'Off' : 'On'}</button>
+                        <button type="button" onclick="window.openEditUserModal ? window.openEditUserModal('${S().escJs(u.id_user)}') : window.openAddUserModal('${S().escJs(u.id_user)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm" title="Edit Data Pengguna">Edit</button>
+                        <button type="button" onclick="window.toggleUserStatus ? window.toggleUserStatus('${S().escJs(u.id_user)}') : null" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-slate-500" title="Ubah Status Akun">${isAktif ? 'Off' : 'On'}</button>
                       </div>
                     </td>
                   </tr>
@@ -10168,8 +10206,8 @@ S. prn 3 dd 1 tab</textarea>
                       <span class="text-xs text-slate-400 font-medium italic">Role Inti Sistem</span>
                     ` : `
                       <div class="inline-flex items-center justify-end gap-1.5">
-                        <button type="button" onclick="window.openAddRoleModal('${S().esc(r.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm" title="Edit Hak Akses">Edit</button>
-                        <button type="button" onclick="window.deleteRoleConfirm('${S().esc(r.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus Role">&times;</button>
+                        <button type="button" onclick="window.openAddRoleModal('${S().escJs(r.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm" title="Edit Hak Akses">Edit</button>
+                        <button type="button" onclick="window.deleteRoleConfirm('${S().escJs(r.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus Role">&times;</button>
                       </div>
                     `}
                   </td>
@@ -13726,8 +13764,8 @@ S. prn 3 dd 1 tab</textarea>
                   </td>
                   <td style="text-align:center">
                     <div class="inline-flex items-center justify-center gap-1.5">
-                      <button type="button" onclick="window.openAddPaymentChannelModal('${S().esc(p.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-medium">Edit</button>
-                      <button type="button" onclick="window.deletePaymentChannelConfirm('${S().esc(p.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                      <button type="button" onclick="window.openAddPaymentChannelModal('${S().escJs(p.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-medium">Edit</button>
+                      <button type="button" onclick="window.deletePaymentChannelConfirm('${S().escJs(p.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                     </div>
                   </td>
                 </tr>
@@ -14117,7 +14155,7 @@ S. prn 3 dd 1 tab</textarea>
           </div>
           <div class="flex flex-wrap gap-2 pt-1">
             <button type="button" onclick="window.saveQuickStaffCard('APJ')" class="ons-btn ons-btn-primary text-xs">Simpan Nama &amp; SIPA APJ</button>
-            <button type="button" onclick="window.openAddUserModal('${S().esc(apjAcc.id_user || apjAcc.username)}')" class="ons-btn ons-btn-ghost text-xs">Atur Hak Akses APJ</button>
+            <button type="button" onclick="window.openAddUserModal('${S().escJs(apjAcc.id_user || apjAcc.username)}')" class="ons-btn ons-btn-ghost text-xs">Atur Hak Akses APJ</button>
           </div>
         </div>
 
@@ -14142,7 +14180,7 @@ S. prn 3 dd 1 tab</textarea>
           </div>
           <div class="flex flex-wrap gap-2 pt-1">
             <button type="button" onclick="window.saveQuickStaffCard('Kasir')" class="ons-btn ons-btn-emerald text-xs">Simpan Nama Kasir</button>
-            <button type="button" onclick="window.openAddUserModal('${S().esc(kasirAcc.id_user || kasirAcc.username)}')" class="ons-btn ons-btn-ghost text-xs">Atur Hak Akses Kasir</button>
+            <button type="button" onclick="window.openAddUserModal('${S().escJs(kasirAcc.id_user || kasirAcc.username)}')" class="ons-btn ons-btn-ghost text-xs">Atur Hak Akses Kasir</button>
           </div>
         </div>
       </div>
@@ -14189,8 +14227,8 @@ S. prn 3 dd 1 tab</textarea>
                   <td><span class="badge-bpom ${u.status_aktif === 'AKTIF' ? 'bpom-bebas' : 'bpom-keras'}">${S().esc(u.status_aktif || 'AKTIF')}</span></td>
                   <td>
                     <div class="flex flex-wrap gap-1.5">
-                      <button onclick="window.openAddUserModal('${S().esc(u.id_user || u.username)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Edit Hak</button>
-                      <button onclick="window.openChangeCredModal('${S().esc(u.username)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Sandi / PIN</button>
+                      <button onclick="window.openAddUserModal('${S().escJs(u.id_user || u.username)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Edit Hak</button>
+                      <button onclick="window.openChangeCredModal('${S().escJs(u.username)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Sandi / PIN</button>
                     </div>
                   </td>
                 </tr>`;
@@ -14247,7 +14285,7 @@ S. prn 3 dd 1 tab</textarea>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-semibold mr-1" style="color:var(--ons-text-soft)">Preset Cepat:</span>
-            ${presets.map((pr) => `<button type="button" onclick="window.applyStrukPreset('${S().esc(pr.id)}')" class="ons-struk-preset-btn ${curTpl.kode === pr.kode ? 'active' : ''}">${S().esc(pr.label)}</button>`).join('')}
+            ${presets.map((pr) => `<button type="button" onclick="window.applyStrukPreset('${S().escJs(pr.id)}')" class="ons-struk-preset-btn ${curTpl.kode === pr.kode ? 'active' : ''}">${S().esc(pr.label)}</button>`).join('')}
           </div>
           ${tpls.length > 1 ? `<div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
             <span class="text-[11px] font-semibold shrink-0" style="color:var(--ons-text-soft)">Template Tersimpan:</span>
@@ -14396,7 +14434,7 @@ S. prn 3 dd 1 tab</textarea>
               <div class="font-bold font-mono-num text-[11.5px] truncate" title="${S().esc(k)}">${S().esc(k)}</div>
               <div class="font-mono-num text-[11px] truncate mt-0.5" style="color:var(--ons-text-soft)">${S().esc(secrets[k] || '(Belum diatur)')}</div>
             </div>
-            <button type="button" onclick="window.promptUpdateSecret('${S().esc(k)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-3 shrink-0 min-h-[34px]">Ubah</button>
+            <button type="button" onclick="window.promptUpdateSecret('${S().escJs(k)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-3 shrink-0 min-h-[34px]">Ubah</button>
           </div>`).join('')}
         </div>
       </div>
@@ -15340,7 +15378,7 @@ S. prn 3 dd 1 tab</textarea>
       </div>
       <div class="flex justify-end gap-2 pt-1">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost">Batal</button>
-        <button type="button" onclick="window.submitUpdateSecret('${S().esc(key)}')" class="ons-btn ons-btn-primary">Simpan ke ScriptProperties</button>
+        <button type="button" onclick="window.submitUpdateSecret('${S().escJs(key)}')" class="ons-btn ons-btn-primary">Simpan ke ScriptProperties</button>
       </div>
     </div>`, '440px');
   };
@@ -15755,7 +15793,7 @@ S. prn 3 dd 1 tab</textarea>
       <p style="color:var(--ons-text-soft)">Sesuai Permenkes 73/2016, verifikasi E-Resep wajib menggunakan PIN Apoteker Penanggung Jawab${isDemo ? ' (Demo PIN: 123456)' : ''}.</p>
       <div><label class="font-semibold block mb-1">PIN APJ (6 Digit)</label><input id="erxApprovePin" type="password" maxlength="6" autocomplete="off" class="ons-input font-mono-num" placeholder="${isDemo ? 'Contoh: 123456' : 'Masukkan 6 digit PIN APJ'}"/></div>
       <div><label class="font-semibold block mb-1">Catatan Telaah / PIO Apoteker (Opsional)</label><input id="erxApproveNote" class="ons-input" placeholder="Dosis sesuai, edukasi aturan pakai disiapkan"/></div>
-      <button onclick="window.submitApproveErx('${S().esc(idKlinis)}')" class="ons-btn ons-btn-emerald w-full">Verifikasi Sah &amp; Siapkan Obat</button>
+      <button onclick="window.submitApproveErx('${S().escJs(idKlinis)}')" class="ons-btn ons-btn-emerald w-full">Verifikasi Sah &amp; Siapkan Obat</button>
     </div>`, '480px');
   };
 
@@ -15835,7 +15873,7 @@ S. prn 3 dd 1 tab</textarea>
       ${rx.cdss_warning ? `<div class="p-2.5 rounded-lg border bg-amber-500/10 text-amber-700 dark:text-amber-300 font-bold">⚠️ ${S().esc(rx.cdss_warning)}</div>` : ''}
       <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
-        ${rx.status_klinis === 'ANTRIAN_VALIDASI_APJ' ? `<button type="button" onclick="ONSStore.closeModal();window.approveErxWithPinModal('${S().esc(rx.id_klinis)}')" class="ons-btn ons-btn-emerald text-xs font-bold">Verifikasi PIN APJ</button>` : `<button type="button" onclick="ONSStore.closeModal();window.loadErxToPosCart('${S().esc(rx.id_klinis)}')" class="ons-btn ons-btn-primary text-xs font-bold">Muat ke POS</button>`}
+        ${rx.status_klinis === 'ANTRIAN_VALIDASI_APJ' ? `<button type="button" onclick="ONSStore.closeModal();window.approveErxWithPinModal('${S().escJs(rx.id_klinis)}')" class="ons-btn ons-btn-emerald text-xs font-bold">Verifikasi PIN APJ</button>` : `<button type="button" onclick="ONSStore.closeModal();window.loadErxToPosCart('${S().escJs(rx.id_klinis)}')" class="ons-btn ons-btn-primary text-xs font-bold">Muat ke POS</button>`}
       </div>
     </div>`, '520px');
   };

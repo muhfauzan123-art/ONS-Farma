@@ -38,8 +38,9 @@
     try {
       const sessRaw = sessionStorage.getItem(SESSION_KEY);
       if (sessRaw) return JSON.parse(sessRaw);
-      const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      // Hapus sisa token sesi lama di localStorage agar sesi otomatis berakhir saat browser ditutup di PC kasir bersama
+      try { localStorage.removeItem(SESSION_KEY); } catch (_) {}
+      return null;
     } catch (e) { return null; }
   }
 
@@ -50,7 +51,7 @@
       clearCachedReads();
     } else {
       try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(ses)); } catch (e) {}
-      try { localStorage.setItem(SESSION_KEY, JSON.stringify(ses)); } catch (e) {}
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
     }
   }
 
@@ -447,7 +448,7 @@
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && k.indexOf('ons_swr_') === 0) {
+        if (k && (k.indexOf('ons_swr_') === 0 || k.indexOf('ons_pub_receipt_') === 0)) {
           toRemove.push(k);
         }
       }

@@ -429,17 +429,17 @@
                     <div class="flex flex-col gap-1 min-w-[210px]">
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
                         <span class="font-bold text-blue-600">Harga 1 (${S().esc(calc.sat1)}):</span>
-                        <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num font-bold py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH1)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().esc(o.id_obat)}','harga_jual_1',this.value)"/>
+                        <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num font-bold py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH1)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_1',this.value)"/>
                       </label>
                       ${calc.valid2 ? `
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
                         <span class="font-bold text-emerald-600">Harga 2 (${S().esc(calc.sat2)}):</span>
-                        <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH2)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().esc(o.id_obat)}','harga_jual_2',this.value)"/>
+                        <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH2)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_2',this.value)"/>
                       </label>` : ''}
                       ${calc.valid3 ? `
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
                         <span class="font-bold text-purple-600">Harga 3 (${S().esc(calc.sat3)}):</span>
-                        <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().esc(o.id_obat)}','harga_jual_3',this.value)"/>
+                        <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_3',this.value)"/>
                       </label>` : ''}
                       ${!calc.valid2 && !calc.valid3 ? `<div class="text-[9.5px] text-slate-400 italic">Satuan 1 Tunggal (${S().esc(calc.sat1)})</div>` : ''}
                     </div>
@@ -450,8 +450,8 @@
                   </td>
                   <td>
                     <div class="flex flex-col gap-1">
-                      <button type="button" onclick="window.fillSuggestedPriceRow('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pakai Saran</button>
-                      <button type="button" onclick="window.applySinglePriceAnalysis('${S().esc(o.id_obat)}')" class="ons-btn ${isDirty || calc.needsAction ? 'ons-btn-primary' : 'ons-btn-emerald'} text-[11px] py-1 px-2">Simpan Harga</button>
+                      <button type="button" onclick="window.fillSuggestedPriceRow('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pakai Saran</button>
+                      <button type="button" onclick="window.applySinglePriceAnalysis('${S().escJs(o.id_obat)}')" class="ons-btn ${isDirty || calc.needsAction ? 'ons-btn-primary' : 'ons-btn-emerald'} text-[11px] py-1 px-2">Simpan Harga</button>
                     </div>
                   </td>
                 </tr>`;
@@ -926,7 +926,7 @@
                     const sp = row.sp;
                     const qty = Number(it.qty || it.qty_pesan || 0);
                     const hpp = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || 0));
-                    return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.openSpDetailModal('${S().esc(sp.id_sp)}')">
+                    return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')">
                       <td class="font-mono-num text-xs text-slate-400">${idx + 1}.</td>
                       <td class="text-xs">
                         <div class="font-bold text-slate-900 dark:text-white">${S().esc(it.nama_dagang || it.id_obat)}</div>
@@ -941,7 +941,7 @@
                       <td class="font-mono-num text-xs font-extrabold text-right text-blue-600 dark:text-blue-400">${S().rp(qty * hpp)}</td>
                       <td>${spStatusBadge(sp.status_sp)}</td>
                       <td onclick="event.stopPropagation()" class="text-right">
-                        <button type="button" onclick="window.openSpDetailModal('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 rounded-lg font-semibold">Detail SP</button>
+                        <button type="button" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 rounded-lg font-semibold">Detail SP</button>
                       </td>
                     </tr>`;
                   }).join('');
@@ -985,7 +985,7 @@
                   return pbfRows.map((p, idx) => {
                     const pRef = (st.supplierPbf || []).find((x) => x.id_pbf === p.id || x.nama_pbf === p.nama) || {};
                     const waDigits = String(pRef.kontak_wa || '').replace(/\D/g, '').replace(/^0/, '62');
-                    return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.setSpFilterPbf('${S().esc(p.id)}');window.setSpViewMode('PESANAN');">
+                    return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.setSpFilterPbf('${S().escJs(p.id)}');window.setSpViewMode('PESANAN');">
                       <td class="font-mono-num text-xs text-slate-400">${idx + 1}.</td>
                       <td class="text-xs">
                         <div class="font-bold text-blue-700 dark:text-blue-300">${S().esc(p.nama)}</div>
@@ -1002,7 +1002,7 @@
                         ` : `<span class="text-slate-400">-</span>`}
                       </td>
                       <td onclick="event.stopPropagation()" class="text-right">
-                        <button type="button" onclick="window.setSpFilterPbf('${S().esc(p.id)}');window.setSpViewMode('PESANAN');" class="ons-btn ons-btn-ghost text-[11px] py-1 px-3 rounded-lg font-bold text-blue-600 dark:text-blue-400">Lihat SP PBF Ini &rarr;</button>
+                        <button type="button" onclick="window.setSpFilterPbf('${S().escJs(p.id)}');window.setSpViewMode('PESANAN');" class="ons-btn ons-btn-ghost text-[11px] py-1 px-3 rounded-lg font-bold text-blue-600 dark:text-blue-400">Lihat SP PBF Ini &rarr;</button>
                       </td>
                     </tr>`;
                   }).join('');
@@ -1037,12 +1037,12 @@
                   const pbfWaDigits = String(pbfWa).replace(/\D/g, '').replace(/^0/, '62');
                   const waMsg = `Halo ${sp.nama_pbf || 'PBF'}, kami dari ${prof.nama_usaha || 'Apotek ONS Farma'} ingin konfirmasi Surat Pesanan ${sp.no_sp} (${items.length} item, total ${S().rp(sp.estimasi_total || 0)}). Mohon info ketersediaan stok & perkiraan pengiriman. Terima kasih.`;
 
-                  return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.openSpDetailModal('${S().esc(sp.id_sp)}')">
-                    <td onclick="event.stopPropagation()"><input type="checkbox" aria-label="Pilih ${S().esc(sp.no_sp)}" ${checked ? 'checked' : ''} onchange="window.toggleSelectSpRow('${S().esc(sp.id_sp)}', this.checked)"/></td>
+                  return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')">
+                    <td onclick="event.stopPropagation()"><input type="checkbox" aria-label="Pilih ${S().esc(sp.no_sp)}" ${checked ? 'checked' : ''} onchange="window.toggleSelectSpRow('${S().escJs(sp.id_sp)}', this.checked)"/></td>
                     <td class="font-mono-num text-xs text-slate-400">${idx + 1}.</td>
                     <td class="text-xs font-mono-num whitespace-nowrap">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')}</td>
                     <td class="text-xs font-mono-num font-bold whitespace-nowrap">
-                      <button type="button" onclick="event.stopPropagation();window.openSpA4PreviewModal('${S().esc(sp.id_sp)}')" class="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline font-extrabold text-left font-mono-num" title="Klik untuk Pratinjau &amp; Cetak A4 Resmi">
+                      <button type="button" onclick="event.stopPropagation();window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline font-extrabold text-left font-mono-num" title="Klik untuk Pratinjau &amp; Cetak A4 Resmi">
                         <span>📄</span>
                         <span>${S().esc(sp.no_sp)}</span>
                       </button>
@@ -1075,23 +1075,23 @@
                     <td class="text-right font-mono-num text-xs font-extrabold text-blue-600 dark:text-blue-400 whitespace-nowrap">${S().rp(sp.estimasi_total || 0)}</td>
                     <td onclick="event.stopPropagation()" class="text-right">
                       <div class="flex flex-wrap items-center justify-end gap-1.5">
-                        <button type="button" onclick="window.openSpA4PreviewModal('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 rounded-lg shadow-sm font-bold flex items-center gap-1" title="Cetak / Pratinjau Dokumen Format A4 Resmi BPOM">
+                        <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 rounded-lg shadow-sm font-bold flex items-center gap-1" title="Cetak / Pratinjau Dokumen Format A4 Resmi BPOM">
                           <span>🖨️</span><span>Cetak A4</span>
                         </button>
-                        <button type="button" onclick="window.openSpDetailModal('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Lihat detail pesanan">Detail</button>
+                        <button type="button" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Lihat detail pesanan">Detail</button>
                         ${!done && !isBatal ? `
-                          <button type="button" onclick="window.loadSpIntoGrn('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 rounded-lg font-bold flex items-center gap-1 shadow-xs" title="Barang Tiba &rarr; Input Faktur Pembelian (GRN)">
+                          <button type="button" onclick="window.loadSpIntoGrn('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 rounded-lg font-bold flex items-center gap-1 shadow-xs" title="Barang Tiba &rarr; Input Faktur Pembelian (GRN)">
                             <span>📥 &rarr; Faktur</span>
                           </button>
-                          <button type="button" onclick="window.openEditSpModal('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Edit isi atau supplier SP">✏️</button>
+                          <button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Edit isi atau supplier SP">✏️</button>
                         ` : ''}
-                        <button type="button" onclick="window.sendSpViaWa('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 hover:bg-emerald-50 font-semibold" title="Kirim Surat Pesanan via WhatsApp PBF">💬</button>
-                        <button type="button" onclick="window.duplicateSp('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg" title="Duplikat SP">&#128203;</button>
+                        <button type="button" onclick="window.sendSpViaWa('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 hover:bg-emerald-50 font-semibold" title="Kirim Surat Pesanan via WhatsApp PBF">💬</button>
+                        <button type="button" onclick="window.duplicateSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg" title="Duplikat SP">&#128203;</button>
                         ${!done && !isBatal ? `
-                          <button type="button" onclick="window.markSpClosed('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 font-semibold" title="Tandai Selesai">&#10003;</button>
-                          <button type="button" onclick="window.confirmCancelSp('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-amber-600 hover:bg-amber-50" title="Batalkan SP">&times;</button>
+                          <button type="button" onclick="window.markSpClosed('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 font-semibold" title="Tandai Selesai">&#10003;</button>
+                          <button type="button" onclick="window.confirmCancelSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-amber-600 hover:bg-amber-50" title="Batalkan SP">&times;</button>
                         ` : ''}
-                        ${!done ? `<button type="button" onclick="window.deleteSp('${S().esc(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-300 dark:border-rose-800 font-bold" title="Hapus SP">🗑</button>` : ''}
+                        ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-300 dark:border-rose-800 font-bold" title="Hapus SP">🗑</button>` : ''}
                       </div>
                     </td>
                   </tr>`;
@@ -1247,9 +1247,9 @@
                     <div class="text-[10px]" style="color:var(--ons-text-soft)">Stok: <b>${stok}</b> &bull; Dipesan: <b>${sedang}</b> &bull; HPP: ${S().rp(o.hpp_terakhir || o.hpp_avg || 0)}</div>
                   </div>
                   ${isMatch ? `
-                    <button type="button" onclick="window.addSpDraftItem('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 shrink-0">+ Tambah</button>
+                    <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 shrink-0">+ Tambah</button>
                   ` : `
-                    <button type="button" onclick="window.addSpDraftItem('${S().esc(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2 text-rose-600 border border-rose-300 dark:border-rose-800 shrink-0 font-semibold" title="Obat ${oGol} tidak boleh masuk ke SP ${spDraftGol}">⛔ Beda SP</button>
+                    <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2 text-rose-600 border border-rose-300 dark:border-rose-800 shrink-0 font-semibold" title="Obat ${oGol} tidak boleh masuk ke SP ${spDraftGol}">⛔ Beda SP</button>
                   `}
                 </div>`;
               }).join('')}
@@ -1437,8 +1437,8 @@
                 <td class="text-right font-mono-num text-xs font-bold">${S().rp(total)}</td>
                 <td>
                   <div class="flex gap-1.5">
-                    <button type="button" onclick="window.loadSpDraftFromLocal('${S().esc(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Lanjutkan</button>
-                    <button type="button" onclick="window.deleteSpDraftFromLocal('${S().esc(d.id_draft)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>
+                    <button type="button" onclick="window.loadSpDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Lanjutkan</button>
+                    <button type="button" onclick="window.deleteSpDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>
                   </div>
                 </td>
               </tr>`;
@@ -1980,10 +1980,10 @@
           <p class="text-[11px]" style="color:var(--ons-text-soft)">Rincian lengkap data pemesanan obat ke supplier distributor PBF.</p>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="window.openSpA4PreviewModal('${S().esc(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">&#128424; Cetak / Preview A4</button>
-          ${!done ? `<button type="button" onclick="window.openEditSpModal('${S().esc(idSp)}')" class="ons-btn ons-btn-amber text-xs">&#9998; Edit SP</button>` : ''}
-          <button type="button" onclick="window.duplicateSp('${S().esc(idSp)}')" class="ons-btn ons-btn-ghost text-xs">&#128203; Duplikat</button>
-          ${!done ? `<button type="button" onclick="window.deleteSp('${S().esc(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">🗑 Hapus SP</button>` : ''}
+          <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">&#128424; Cetak / Preview A4</button>
+          ${!done ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">&#9998; Edit SP</button>` : ''}
+          <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">&#128203; Duplikat</button>
+          ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">🗑 Hapus SP</button>` : ''}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
       </div>
@@ -2044,19 +2044,19 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
-            <input type="checkbox" ${spPreviewShowPrice ? 'checked' : ''} onchange="window.toggleSpA4PricePreview('${S().esc(idSp)}', this.checked)"/>
+            <input type="checkbox" ${spPreviewShowPrice ? 'checked' : ''} onchange="window.toggleSpA4PricePreview('${S().escJs(idSp)}', this.checked)"/>
             <span>Tampilkan Estimasi Harga</span>
           </label>
           <label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
-            <input type="checkbox" ${spPreviewHideKop ? 'checked' : ''} onchange="window.toggleSpHideKopPreview('${S().esc(idSp)}', this.checked)"/>
+            <input type="checkbox" ${spPreviewHideKop ? 'checked' : ''} onchange="window.toggleSpHideKopPreview('${S().escJs(idSp)}', this.checked)"/>
             <span>Sembunyikan Kop Surat (Pre-Printed)</span>
           </label>
-          <select class="ons-select text-xs w-28" onchange="window.changeSpPaperSize('${S().esc(idSp)}', this.value)">
+          <select class="ons-select text-xs w-28" onchange="window.changeSpPaperSize('${S().escJs(idSp)}', this.value)">
             <option value="A4" ${spPaperSize === 'A4' ? 'selected' : ''}>Ukuran A4</option>
             <option value="A5" ${spPaperSize === 'A5' ? 'selected' : ''}>Ukuran A5</option>
           </select>
           ${isNarc ? `
-            <select class="ons-select text-xs w-36" onchange="window.changeSpRangkap('${S().esc(idSp)}', this.value)">
+            <select class="ons-select text-xs w-36" onchange="window.changeSpRangkap('${S().escJs(idSp)}', this.value)">
               <option value="0" ${spPreviewRangkap === 0 ? 'selected' : ''}>Semua 4 Rangkap</option>
               <option value="1" ${spPreviewRangkap === 1 ? 'selected' : ''}>Rangkap 1 (PBF)</option>
               <option value="2" ${spPreviewRangkap === 2 ? 'selected' : ''}>Rangkap 2 (Dinkes)</option>
@@ -2064,16 +2064,16 @@
               <option value="4" ${spPreviewRangkap === 4 ? 'selected' : ''}>Rangkap 4 (Apotek)</option>
             </select>
           ` : ''}
-          <button type="button" onclick="window.printSuratPesananA4('${S().esc(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">&#128424; Cetak Kertas A4</button>
-          <button type="button" onclick="window.downloadSpDocument('${S().esc(idSp)}')" class="ons-btn ons-btn-ghost text-xs">&#11015; Unduh HTML</button>
-          ${!isBatal ? `<button type="button" onclick="window.openEditSpModal('${S().esc(idSp)}')" class="ons-btn ons-btn-amber text-xs">&#9998; Edit Isi SP</button>` : ''}
-          <button type="button" onclick="window.duplicateSp('${S().esc(idSp)}')" class="ons-btn ons-btn-ghost text-xs">&#128203; Duplikat SP</button>
-          <button type="button" onclick="window.sendSpViaWa('${S().esc(idSp)}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA PBF</button>
+          <button type="button" onclick="window.printSuratPesananA4('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">&#128424; Cetak Kertas A4</button>
+          <button type="button" onclick="window.downloadSpDocument('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">&#11015; Unduh HTML</button>
+          ${!isBatal ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">&#9998; Edit Isi SP</button>` : ''}
+          <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">&#128203; Duplikat SP</button>
+          <button type="button" onclick="window.sendSpViaWa('${S().escJs(idSp)}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA PBF</button>
           ${!done && !isBatal ? `
-            <button type="button" onclick="window.confirmCancelSp('${S().esc(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Batalkan SP</button>
-            <button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${S().esc(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>
+            <button type="button" onclick="window.confirmCancelSp('${S().escJs(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Batalkan SP</button>
+            <button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>
           ` : ''}
-          ${!done ? `<button type="button" onclick="window.deleteSp('${S().esc(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">🗑 Hapus SP</button>` : ''}
+          ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">🗑 Hapus SP</button>` : ''}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
       </div>
