@@ -2950,8 +2950,8 @@
             `).join('')}
           </div>
           <div class="w-full p-2.5 rounded-xl border text-[11px] space-y-1" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-            <div class="truncate" style="color:var(--ons-text-soft)">APJ: <b style="color:var(--ons-text)">${S().esc(auditSys.apj_nama || '-')}</b></div>
-            <div class="truncate" style="color:var(--ons-text-soft)">Kasir: <b style="color:var(--ons-text)">${S().esc(auditSys.kasir_nama || '-')}</b></div>
+            <div class="leading-snug break-words" style="color:var(--ons-text-soft)">APJ: <b style="color:var(--ons-text)">${S().esc(auditSys.apj_nama || '-')}</b></div>
+            <div class="leading-snug break-words" style="color:var(--ons-text-soft)">Kasir: <b style="color:var(--ons-text)">${S().esc(auditSys.kasir_nama || '-')}</b></div>
             ${S().canAccessView('settings') ? `<button type="button" onclick="navigateView('settings','audit')" class="ons-btn ons-btn-ghost w-full text-[11px] py-1 mt-1">Edit Sistem Audit, APJ &amp; Kasir &rarr;</button>` : ''}
           </div>
         </div>
@@ -4655,7 +4655,7 @@
       </div>
     </div>`;
 
-    const rowsHtml = filteredSales.slice(0, 80).map((p, idx) => {
+    const rowsHtml = filteredSales.slice(0, 500).map((p, idx) => {
       const mem = (st.members || []).find((m) => m.id_member === p.id_member);
       const ret = _extractPosReturInfo(p, st.mutasiStok);
       const items = _getPosItemsForTrx(st, p);
@@ -5553,7 +5553,7 @@
           </div>
           <div class="ons-pos-total-box flex flex-col items-end justify-center">
             <div class="text-[9px] uppercase tracking-wider font-extrabold text-blue-200">TOTAL TAGIHAN</div>
-            <div id="posHeroTotalDisplay" class="ons-pos-total-hero text-xl sm:text-2xl font-black">${S().rp(grandTotal)}</div>
+            <div id="posHeroTotalDisplay" aria-live="polite" aria-atomic="true" class="ons-pos-total-hero text-xl sm:text-2xl font-black">${S().rp(grandTotal)}</div>
           </div>
         </div>
       </div>

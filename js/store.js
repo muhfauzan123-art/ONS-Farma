@@ -1184,11 +1184,20 @@
     if (!wrap) {
       wrap = document.createElement('div');
       wrap.id = 'onsToastPortal';
+      if (typeof wrap.setAttribute === 'function') {
+        wrap.setAttribute('role', 'region');
+        wrap.setAttribute('aria-live', 'polite');
+        wrap.setAttribute('aria-atomic', 'false');
+        wrap.setAttribute('aria-label', 'Notifikasi Sistem');
+      }
       document.body.appendChild(wrap);
     }
 
     const toast = document.createElement('div');
     toast.className = `ons-progressive-toast ${toneCls}`;
+    if (typeof toast.setAttribute === 'function') {
+      toast.setAttribute('role', (tNorm === 'err' || tNorm === 'error') ? 'alert' : 'status');
+    }
 
     let undoCallback = null;
     let undoLabel = 'Urungkan';
@@ -1212,7 +1221,7 @@
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         ${undoButtonHtml}
-        <button type="button" class="p-1 text-white/70 hover:text-white rounded-lg transition-colors leading-none" title="Tutup notifikasi">
+        <button type="button" aria-label="Tutup notifikasi" class="p-1 text-white/70 hover:text-white rounded-lg transition-colors leading-none" title="Tutup notifikasi">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
         </button>
       </div>
@@ -1300,8 +1309,54 @@
    * v16.1: Default membuka Workspace Layar Penuh (100vw x 100vh) agar form & tabel nyaman,
    * kecuali mode: 'spotlight' untuk pencarian cepat Ctrl+K.
    */
+  let _modalPrevFocus = null;
+  let _modalTrapHandler = null;
+  let _drawerPrevFocus = null;
+
+  function _attachFocusTrap(container) {
+    _detachFocusTrap();
+    if (!container || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    const focusSel = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    _modalTrapHandler = function (e) {
+      if (e.key !== 'Tab' || typeof container.querySelectorAll !== 'function') return;
+      const list = Array.from(container.querySelectorAll(focusSel)).filter((el) => el.offsetParent !== null);
+      if (!list.length) return;
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !container.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', _modalTrapHandler, true);
+    setTimeout(() => {
+      try {
+        if (!document.body || !document.body.contains || !document.body.contains(container)) return;
+        if (typeof global.onsEnhanceA11y === 'function') global.onsEnhanceA11y(container);
+        if (typeof container.contains === 'function' && !container.contains(document.activeElement)) {
+          const target = container.querySelector('input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])');
+          if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+        }
+      } catch (_) {}
+    }, 30);
+  }
+
+  function _detachFocusTrap() {
+    if (_modalTrapHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('keydown', _modalTrapHandler, true);
+    }
+    _modalTrapHandler = null;
+  }
+
   function openModal(html, widthOrOpts = 'full') {
+    const prevEl = (typeof document !== 'undefined') ? document.activeElement : null;
     closeModal();
+    _modalPrevFocus = prevEl;
     const isObj = typeof widthOrOpts === 'object' && widthOrOpts !== null;
     const isSpotlight = isObj && widthOrOpts.mode === 'spotlight';
     const maxWidth = isObj ? (widthOrOpts.maxWidth || '680px') : (typeof widthOrOpts === 'string' && widthOrOpts !== 'full' ? widthOrOpts : '680px');
@@ -1342,9 +1397,11 @@
       _modalCloseHook = widthOrOpts.onClose;
     }
     document.body.appendChild(back);
+    _attachFocusTrap(back);
   }
 
   function closeModal() {
+    _detachFocusTrap();
     const hook = _modalCloseHook;
     _modalCloseHook = null;
     if (typeof hook === 'function') {
@@ -1352,26 +1409,40 @@
     }
     const el = document.getElementById('onsModalRoot');
     if (el) el.remove();
+    const toRestore = _modalPrevFocus;
+    _modalPrevFocus = null;
+    if (toRestore && typeof toRestore.focus === 'function' && document.body && document.body.contains(toRestore)) {
+      try { toRestore.focus({ preventScroll: true }); } catch (_) {}
+    }
   }
 
   /**
    * Slide-Over Context Drawer Kanan (v16.0: Detail Obat, Komparasi Cabang, Profil Member PRB)
    */
   function openDrawer(html, maxWidth = '560px') {
+    const prevEl = (typeof document !== 'undefined') ? document.activeElement : null;
     closeDrawer();
+    _drawerPrevFocus = prevEl;
     const back = document.createElement('div');
     back.id = 'onsDrawerRoot';
     back.className = 'ons-context-drawer-backdrop';
-    back.innerHTML = `<div id="onsDrawerBody" class="ons-context-drawer-panel" role="dialog" style="max-width:${maxWidth};">${html}</div>`;
+    back.innerHTML = `<div id="onsDrawerBody" class="ons-context-drawer-panel" role="dialog" aria-modal="true" style="max-width:${maxWidth};">${html}</div>`;
     back.addEventListener('click', (e) => {
       if (e.target === back) closeDrawer();
     });
     document.body.appendChild(back);
+    _attachFocusTrap(back);
   }
 
   function closeDrawer() {
+    _detachFocusTrap();
     const el = document.getElementById('onsDrawerRoot');
     if (el) el.remove();
+    const toRestore = _drawerPrevFocus;
+    _drawerPrevFocus = null;
+    if (toRestore && typeof toRestore.focus === 'function' && document.body && document.body.contains(toRestore)) {
+      try { toRestore.focus({ preventScroll: true }); } catch (_) {}
+    }
   }
 
   /**

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#0050CA"/>
-  <meta name="application-version" content="v18.87.0"/>
+  <meta name="application-version" content="v18.88.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.87.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.88.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -20,43 +20,36 @@
   <link rel="preconnect" href="https://script.googleusercontent.com"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link rel="preconnect" href="https://cdn.tailwindcss.com"/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'], mono: ['"JetBrains Mono"', 'monospace'] } } }
-    };
-  </script>
-  <link rel="stylesheet" href="./css/style.css?v=18.87.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.88.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.88.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
   <div id="onsPrintZone" aria-hidden="true"></div>
 
   <!-- Pustaka Offline Lokal (Tanpa Dependensi Eksternal Rawan Putus) -->
-  <script src="./vendor/ons-code128.js?v=18.87.0"></script>
-  <script src="./vendor/ons-xlsx-export.js?v=18.87.0"></script>
-  <script src="./vendor/ons-xlsx-lite.js?v=18.87.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.88.0"></script>
+  <script src="./vendor/ons-xlsx-export.js?v=18.88.0"></script>
+  <script src="./vendor/ons-xlsx-lite.js?v=18.88.0"></script>
 
   <!-- Core Config, Scale Turbo REST API, Thermal Printer & Sandbox Engine -->
-  <script src="./js/config.js?v=18.87.0"></script>
-  <script src="./js/struk-engine.js?v=18.87.0"></script>
-  <script src="./js/demo-engine.js?v=18.87.0"></script>
-  <script src="./js/api-turbo.js?v=18.87.0"></script>
-  <script src="./js/store.js?v=18.87.0"></script>
-  <script src="./js/invoice-scanner.js?v=18.87.0"></script>
-  <script src="./js/barcode-scanner.js?v=18.87.0"></script>
+  <script src="./js/config.js?v=18.88.0"></script>
+  <script src="./js/struk-engine.js?v=18.88.0"></script>
+  <script src="./js/demo-engine.js?v=18.88.0"></script>
+  <script src="./js/api-turbo.js?v=18.88.0"></script>
+  <script src="./js/store.js?v=18.88.0"></script>
+  <script src="./js/invoice-scanner.js?v=18.88.0"></script>
+  <script src="./js/barcode-scanner.js?v=18.88.0"></script>
 
   <!-- 17 Tampilan Layar & Sub-Menu Terstruktur Apotek Digital v18.0 -->
-  <script src="./js/views-auth-dash-pos.js?v=18.87.0"></script>
-  <script src="./js/views-procurement-pro.js?v=18.87.0"></script>
-  <script src="./js/views-inventory-procurement.js?v=18.87.0"></script>
-  <script src="./js/views-clinical-finance-admin.js?v=18.87.0"></script>
-  <script src="./js/views-pemeriksaan.js?v=18.87.0"></script>
-  <script src="./js/views-omnichannel-crm.js?v=18.87.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.88.0"></script>
+  <script src="./js/views-procurement-pro.js?v=18.88.0"></script>
+  <script src="./js/views-inventory-procurement.js?v=18.88.0"></script>
+  <script src="./js/views-clinical-finance-admin.js?v=18.88.0"></script>
+  <script src="./js/views-pemeriksaan.js?v=18.88.0"></script>
+  <script src="./js/views-omnichannel-crm.js?v=18.88.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -2002,6 +1995,8 @@
         _enhanceSubTabBarsToDropdowns(slot);
         if (typeof window.onsCenterActiveTabs === 'function') window.onsCenterActiveTabs(slot);
         if (typeof window.onsEnsureTableScroll === 'function') window.onsEnsureTableScroll(slot);
+        if (typeof window.onsPaginateTables === 'function') window.onsPaginateTables(slot);
+        if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(slot);
         if (typeof window._onsStartTableObs === 'function') window._onsStartTableObs();
         if (typeof window.updateScannerFabContext === 'function') window.updateScannerFabContext();
       };
@@ -2049,6 +2044,105 @@
         }
       };
       (function () {
+        const _pagerState = Object.create(null);
+
+        function _renderTablePage(table, key) {
+          const tbody = table.tBodies && table.tBodies[0];
+          if (!tbody) return;
+          const rows = Array.from(tbody.rows).filter((tr) => !tr.hasAttribute('data-ons-empty-row'));
+          const total = rows.length;
+          if (total <= 25) return;
+
+          const st = _pagerState[key] || (_pagerState[key] = { page: 1, size: 25 });
+          const size = st.size <= 0 ? total : st.size;
+          const totalPages = Math.max(1, Math.ceil(total / size));
+          if (st.page > totalPages) st.page = totalPages;
+          if (st.page < 1) st.page = 1;
+
+          const startIdx = (st.page - 1) * size;
+          const endIdx = Math.min(total, startIdx + size);
+          for (let i = 0; i < total; i++) {
+            rows[i].hidden = (i < startIdx || i >= endIdx);
+          }
+
+          const wrap = table.closest('.ons-table-wrap, .ons-auto-scroll-x') || table.parentElement;
+          if (!wrap || !wrap.parentElement) return;
+          let bar = wrap.nextElementSibling;
+          if (!bar || !bar.classList.contains('ons-tbl-pager') || bar.getAttribute('data-pager-key') !== key) {
+            bar = document.createElement('div');
+            bar.className = 'ons-tbl-pager';
+            bar.setAttribute('data-pager-key', key);
+            bar.setAttribute('role', 'navigation');
+            bar.setAttribute('aria-label', 'Navigasi Halaman Tabel');
+            wrap.parentElement.insertBefore(bar, wrap.nextSibling);
+          }
+
+          bar.innerHTML = `
+            <div class="ons-tbl-pager-info">
+              Menampilkan <b>${startIdx + 1}&ndash;${endIdx}</b> dari <b>${total}</b> baris
+            </div>
+            <div class="ons-tbl-pager-ctrl">
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold">
+                <span>Tampil:</span>
+                <select class="ons-tbl-pager-select" aria-label="Jumlah baris per halaman">
+                  ${[25, 50, 100, 0].map((opt) => `<option value="${opt}" ${st.size === opt ? 'selected' : ''}>${opt === 0 ? 'Semua' : opt}</option>`).join('')}
+                </select>
+              </label>
+              <button type="button" data-act="prev" class="ons-tbl-pager-btn" ${st.page <= 1 ? 'disabled' : ''} aria-label="Halaman sebelumnya">&lsaquo; Prev</button>
+              <span class="ons-tbl-pager-page" aria-live="polite">${st.page} / ${totalPages}</span>
+              <button type="button" data-act="next" class="ons-tbl-pager-btn" ${st.page >= totalPages ? 'disabled' : ''} aria-label="Halaman berikutnya">Next &rsaquo;</button>
+            </div>`;
+
+          const sel = bar.querySelector('select');
+          if (sel) sel.onchange = () => { st.size = Number(sel.value) || 0; st.page = 1; _renderTablePage(table, key); };
+          const btnPrev = bar.querySelector('[data-act="prev"]');
+          if (btnPrev) btnPrev.onclick = () => { if (st.page > 1) { st.page--; _renderTablePage(table, key); } };
+          const btnNext = bar.querySelector('[data-act="next"]');
+          if (btnNext) btnNext.onclick = () => { if (st.page < totalPages) { st.page++; _renderTablePage(table, key); } };
+        }
+
+        window.onsPaginateTables = function (root) {
+          const host = root || document.getElementById('mainViewSlot');
+          if (!host) return;
+          const viewTag = (ONSStore.AppState && ONSStore.AppState.activeView || 'v') + ':' + ((ONSStore.AppState && ONSStore.AppState.subTabs && ONSStore.AppState.subTabs[ONSStore.AppState.activeView]) || 'main');
+          const tables = host.querySelectorAll('table:not([data-no-paginate])');
+          tables.forEach((t, idx) => {
+            if (t.closest('#onsPrintZone, .ons-thermal-paper-box')) return;
+            const tbody = t.tBodies && t.tBodies[0];
+            if (!tbody || tbody.rows.length <= 25) return;
+            // Skip tables whose surrounding card already has custom built-in pagination (e.g. Master Obat)
+            const card = t.closest('.ons-card');
+            if (card && card.querySelector('[data-built-in-pager], #obatPageSelect, #masterObatPager')) return;
+            if (card && /Halaman\s+\d+\s*\//i.test(card.textContent || '') && !card.querySelector('.ons-tbl-pager')) return;
+            const key = viewTag + '#' + (t.id || idx);
+            _renderTablePage(t, key);
+          });
+        };
+
+        window.onsEnhanceA11y = function (root) {
+          const host = root || document.getElementById('appRoot') || document.body;
+          if (!host || !host.querySelectorAll) return;
+          const symbolMap = {
+            '+': 'Tambah', '−': 'Kurangi', '-': 'Kurangi',
+            '×': 'Tutup', '✕': 'Tutup', '✖': 'Tutup',
+            '‹': 'Sebelumnya', '›': 'Berikutnya', '«': 'Halaman pertama', '»': 'Halaman terakhir'
+          };
+          host.querySelectorAll('button:not([aria-label]), a[role="button"]:not([aria-label])').forEach((btn) => {
+            const rawTxt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+            if (!rawTxt || symbolMap[rawTxt]) {
+              const lbl = (btn.getAttribute('title') || '').trim() || symbolMap[rawTxt] || 'Tombol aksi';
+              btn.setAttribute('aria-label', lbl);
+            }
+            btn.querySelectorAll('svg:not([aria-hidden])').forEach((s) => s.setAttribute('aria-hidden', 'true'));
+          });
+          host.querySelectorAll('input:not([type="hidden"]):not([aria-label]):not([aria-labelledby]), select:not([aria-label]):not([aria-labelledby]), textarea:not([aria-label]):not([aria-labelledby])').forEach((fld) => {
+            if (fld.id && host.querySelector && host.querySelector('label[for="' + fld.id.replace(/"/g, '\\"') + '"]')) return;
+            if (fld.closest && fld.closest('label')) return;
+            const hint = (fld.getAttribute('placeholder') || fld.getAttribute('title') || '').trim();
+            if (hint) fld.setAttribute('aria-label', hint);
+          });
+        };
+
         let _twQueued = false;
         // Dipanggil dari renderActiveView: pasang pengamat sekali per elemen #mainViewSlot
         window._onsStartTableObs = function () {
@@ -2057,7 +2151,12 @@
           slot._onsTwObs = new MutationObserver(() => {
             if (_twQueued) return;
             _twQueued = true;
-            requestAnimationFrame(() => { _twQueued = false; window.onsEnsureTableScroll(slot); });
+            requestAnimationFrame(() => {
+              _twQueued = false;
+              window.onsEnsureTableScroll(slot);
+              if (typeof window.onsPaginateTables === 'function') window.onsPaginateTables(slot);
+              if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(slot);
+            });
           });
           slot._onsTwObs.observe(slot, { childList: true, subtree: true });
         };
@@ -2574,6 +2673,7 @@
           : String(cleanWords[0] || 'OF').slice(0, 2).toUpperCase();
 
         root.innerHTML = `
+          <a href="#mainViewSlot" class="ons-skip-link" onclick="event.preventDefault();var m=document.getElementById('mainViewSlot');if(m){m.focus({preventScroll:false});m.scrollIntoView({behavior:'smooth'});}">Lewati ke Konten Utama</a>
           <div class="min-h-screen flex flex-col md:flex-row">
             <!-- Sidebar Desktop Menu Terstruktur v17.7 -->
             <aside id="desktopSidebar" class="ons-sidebar ${sidebarCollapsed ? 'collapsed' : ''} shrink-0 p-2.5 flex flex-col justify-between ons-desktop-only sticky top-0 h-screen overflow-y-auto">
@@ -2672,7 +2772,7 @@
               <!-- Breadcrumb & Sub-Menu Kontekstual Cepat -->
               <div id="workspaceSubnavBar" class="ons-subnav-bar">${renderSubnavBarHtml()}</div>
 
-              <main id="mainViewSlot" class="flex-1 p-3 sm:p-4 md:p-6 ons-main-scroll"></main>
+              <main id="mainViewSlot" tabindex="-1" class="flex-1 p-3 sm:p-4 md:p-6 ons-main-scroll focus:outline-none"></main>
             </div>
 
             <!-- Mobile Bottom Nav 5-Ikon Cepat seperti Native App -->
@@ -2694,6 +2794,7 @@
           </div>
         `;
         window.renderActiveView();
+        if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
       // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.70.0)

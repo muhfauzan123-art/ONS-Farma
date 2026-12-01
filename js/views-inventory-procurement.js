@@ -8484,7 +8484,7 @@
               </tr>
             </thead>
             <tbody>
-              ${filteredBatches.slice(0, 100).map((b, idx) => {
+              ${filteredBatches.slice(0, 500).map((b, idx) => {
                 const o = _getOb(b.id_obat);
                 const d = S().daysUntil(b.tgl_kadaluarsa);
                 const isEd = d < 0 && Number(b.qty_sisa || 0) > 0;
@@ -8536,7 +8536,7 @@
             </tbody>
           </table>
         </div>`}
-        ${filteredBatches.length > 100 ? `<div class="p-2.5 text-center text-xs text-slate-500 border-t" style="border-color:var(--ons-border)">Menampilkan 100 dari <b>${filteredBatches.length}</b> batch. Ketik di kotak cari untuk mempersempit.</div>` : ''}
+        ${filteredBatches.length > 500 ? `<div class="p-2.5 text-center text-xs text-slate-500 border-t" style="border-color:var(--ons-border)">Menampilkan 500 dari <b>${filteredBatches.length}</b> batch. Ketik di kotak cari untuk mempersempit.</div>` : ''}
       </div>
     </div>`;
   }
@@ -8851,7 +8851,7 @@
               </tr>
             </thead>
             <tbody>
-              ${filtered.length ? filtered.slice(0, 120).map((r, idx) => `<tr>
+              ${filtered.length ? filtered.slice(0, 500).map((r, idx) => `<tr>
                 <td class="font-mono-num text-xs">${idx + 1}.</td>
                 <td class="font-mono-num text-xs whitespace-nowrap">${S().formatTgl(r.timestamp, true)}</td>
                 <td class="text-xs"><div class="font-semibold">${S().esc(r.nama_dagang)}</div><div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">Batch: ${S().esc(r.no_batch)}</div></td>

@@ -6,11 +6,12 @@
  * - Selalu sajikan UI instan dari cache untuk pengalaman bebas lag (<50ms)
  */
 
-const CACHE_NAME = 'ons-farma-pwa-v18.87.0';
+const CACHE_NAME = 'ons-farma-pwa-v18.88.0';
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './css/tailwind.min.css',
   './css/style.css',
   './js/config.js',
   './js/demo-engine.js',
@@ -31,8 +32,7 @@ const CORE_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/ons-farma-app-icon.png',
-  './icons/apotek-ons-logo.png',
-  'https://cdn.tailwindcss.com'
+  './icons/apotek-ons-logo.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -68,24 +68,6 @@ self.addEventListener('fetch', (event) => {
     url.includes('api.fonnte.com') ||
     url.includes('satusehat')
   ) {
-    return;
-  }
-
-  // Tailwind CDN Cache (Audit #12): Cache runtime CDN tailwind agar tampilan offline tetap rapi
-  if (url.includes('cdn.tailwindcss.com')) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match(event.request).then((cached) => {
-          if (cached) return cached;
-          return fetch(event.request).then((resp) => {
-            if (resp && (resp.status === 200 || resp.type === 'opaque')) {
-              cache.put(event.request, resp.clone());
-            }
-            return resp;
-          }).catch(() => cached);
-        })
-      )
-    );
     return;
   }
 

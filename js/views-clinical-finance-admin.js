@@ -5834,7 +5834,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       </div>
       <div class="ons-denom-ctrl">
         <button type="button" onclick="window.stepShiftDenom(${item.val}, -1)" aria-label="Kurangi 1 lembar ${item.label}" class="ons-denom-stepbtn">&minus;</button>
-        <input id="denomInp_${item.val}" type="number" min="0" value="${qty}" oninput="window.updateShiftDenom(${item.val}, this.value)" aria-label="Jumlah ${item.label}" class="ons-input font-mono-num w-14 text-center py-1 min-h-0 h-9 font-bold"/>
+        <input id="denomInp_${item.val}" type="number" min="0" value="${qty}" oninput="window.updateShiftDenom(${item.val}, this.value)" aria-label="Jumlah ${item.label}" class="ons-input font-mono-num w-16 px-2 text-center py-1 min-h-0 h-9 font-bold"/>
         <button type="button" onclick="window.stepShiftDenom(${item.val}, 1)" aria-label="Tambah 1 lembar ${item.label}" class="ons-denom-stepbtn">+1</button>
         <button type="button" onclick="window.stepShiftDenom(${item.val}, 5)" aria-label="Tambah 5 lembar ${item.label}" class="ons-denom-stepbtn hidden sm:inline-flex items-center justify-center">+5</button>
       </div>
@@ -9967,7 +9967,7 @@ S. prn 3 dd 1 tab</textarea>
             <span>Portal Akses Login Staf</span>
             <span class="ons-cockpit-badge text-blue-600 bg-blue-500/10">HTTPS Live</span>
           </div>
-          <div class="ons-cockpit-val text-blue-600 text-sm truncate font-mono">${loginHost}/login</div>
+          <div class="ons-cockpit-val text-blue-600 text-xs break-all font-mono leading-snug">${loginHost}/login</div>
           
         </div>
       </div>

@@ -872,7 +872,7 @@
                     </div>
                   </td>
                 </tr>
-              ` : queue.slice(0, 50).map((q) => {
+              ` : queue.slice(0, 300).map((q) => {
                 const isSent = q.status === 'TERKIRIM';
                 const isFailed = q.status === 'GAGAL';
                 const isPending = q.status === 'ANTRI';
