@@ -3814,22 +3814,24 @@ window.onsAnimateTab = function(containerEl) {
       }
     }
 
-    // ? — Tampilkan bantuan shortcut
+    // ? — Tampilkan bantuan shortcut (hanya setelah masuk aplikasi)
     if (key === '?' && !e.ctrlKey && !e.altKey) {
+      if (!AppState || !AppState.user) return;
       e.preventDefault();
       window.onsShowInfo && window.onsShowInfo(
-        '<strong>⌨️ Shortcut Keyboard:</strong><br>• <kbd style="background:#334155;color:#e2e8f0;padding:1px 5px;border-radius:3px;font-size:0.8em">F2</kbd> Fokus pencarian<br>• <kbd style="background:#334155;color:#e2e8f0;padding:1px 5px;border-radius:3px;font-size:0.8em">Esc</kbd> Tutup dialog',
+        'Shortcut Keyboard: F2 fokus pencarian cepat • Esc tutup dialog • ? bantuan shortcut',
         'info', 5000
       );
     }
   });
 
-  // Tampilkan hint shortcut saat pertama buka (sekali saja)
+  // Tampilkan hint shortcut hanya ketika sesi staf sudah aktif (tidak mengganggu halaman Login)
   document.addEventListener('DOMContentLoaded', function() {
     var shown = sessionStorage.getItem('ons-shortcut-hint');
     if (!shown) {
       setTimeout(function() {
-        window.onsShowInfo && window.onsShowInfo('💡 Tips: Tekan <strong>F2</strong> untuk pencarian cepat, <strong>?</strong> untuk bantuan shortcut', 'info', 5000);
+        if (!AppState || !AppState.user) return;
+        window.onsShowInfo && window.onsShowInfo('Tips: Tekan F2 untuk pencarian cepat atau ? untuk daftar shortcut.', 'info', 4500);
         sessionStorage.setItem('ons-shortcut-hint', '1');
       }, 2500);
     }

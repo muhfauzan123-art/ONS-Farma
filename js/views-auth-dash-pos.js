@@ -1085,7 +1085,6 @@
       sparkles: '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>',
       key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
       calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
-      clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
       zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
       chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
     };
@@ -1093,340 +1092,127 @@
   }
 
   /**
-   * W-01: Halaman Autentikasi & Multi-Branch Switcher Enterprise
+   * W-01: Halaman Autentikasi Ultra-Minimalis, Tenang & Mudah Dipahami (v18.91.0)
    */
   function renderLoginView(root) {
     const demoMode = API().isDemoMode();
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaLogo = prof.logo_usaha_url || './icons/ons-farma-app-icon.png';
-    const usahaNama = prof.nama_usaha || 'APOTEK ONS FARMA';
-    const pemilikNama = prof.nama_pemilik || 'Apoteker Penanggung Jawab';
+    const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
     const nowDt = new Date();
     const hr = nowDt.getHours();
     const autoShift = (hr >= 15 && hr < 22) ? 'SORE' : 'PAGI';
-    const greetWord = hr < 11 ? 'Selamat Pagi' : (hr < 15 ? 'Selamat Siang' : (hr < 19 ? 'Selamat Sore' : 'Selamat Malam'));
-    const greetIcon = _loginIco(hr >= 18 || hr < 5 ? 'moon' : 'sun', 'w-3.5 h-3.5');
-    const timeStr = nowDt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    const dateStr = nowDt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const cfgLogin = S().getStoreSettings ? S().getStoreSettings() : {};
-    const lockMinLogin = Number(cfgLogin.idle_lock_minutes !== undefined ? cfgLogin.idle_lock_minutes : 15);
-    const jamOps = prof.jam_operasional || 'Buka Setiap Hari • 08:00 - 22:00';
-    const zonaWkt = cfgLogin.zona_waktu || 'WITA';
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.56.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.91.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
     root.innerHTML = `<div class="ons-login-stage">
-      <div class="ons-login-shell grid grid-cols-1 lg:grid-cols-12">
-        <!-- Panel Kiri: Identitas Apotek Modern, Jam Live & Status Cloud -->
-        <div class="ons-login-hero lg:col-span-5 p-5 sm:p-7 lg:p-8 flex flex-col justify-between gap-5 relative overflow-hidden">
-          <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-            <div class="ons-login-hero-glow-1"></div>
-            <div class="ons-login-hero-glow-2"></div>
-          </div>
+      <button type="button" onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="${isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}" title="${isDark ? 'Mode Terang' : 'Mode Gelap'}" class="ons-login-theme-float">
+        ${_loginIco(isDark ? 'sun' : 'moon', 'w-4 h-4')}
+      </button>
 
-          <div class="space-y-4 lg:space-y-5 relative z-10">
-            <!-- Header Brand Identitas Apotek -->
-            <div class="flex items-center justify-between gap-3 min-w-0">
-              <div class="flex items-center gap-3.5 min-w-0">
-                <div class="ons-login-logo-ring shrink-0">
-                  <img src="${S().esc(usahaLogo)}" alt="Logo ${S().esc(usahaNama)}" class="w-12 h-12 lg:w-14 lg:h-14 rounded-[0.95rem] object-cover bg-white"/>
-                  <span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-[#04142B] flex items-center justify-center text-white shadow-md">${_loginIco('check', 'w-3 h-3')}</span>
-                </div>
-                <div class="min-w-0">
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/35 text-[10px] font-extrabold tracking-wider uppercase text-emerald-200 mb-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    Portal Resmi Apotek
-                  </span>
-                  <div class="font-black text-lg sm:text-xl lg:text-2xl tracking-tight text-white leading-tight break-words">${S().esc(usahaNama)}</div>
-                  <div class="text-[11px] lg:text-xs text-sky-200/90 font-medium mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0 min-w-0">
-                    <span class="truncate max-w-full">${S().esc(pemilikNama)}</span>
-                    <span class="text-sky-300/60">•</span>
-                    <span class="text-emerald-300 font-semibold whitespace-nowrap">Standar BPOM</span>
-                  </div>
-                </div>
+      <div class="ons-login-wrap">
+        <main class="ons-login-card">
+          <header class="ons-login-head">
+            <div class="ons-login-logo-box">
+              <img src="${S().esc(usahaLogo)}" alt="Logo ${S().esc(usahaNama)}" class="ons-login-logo-img"/>
+            </div>
+            <h1 class="ons-login-title">${S().esc(usahaNama)}</h1>
+            <p class="ons-login-subtitle">${demoMode ? 'Mode Demo aktif — pilih peran atau klik Masuk' : 'Masuk dengan akun staf Anda'}</p>
+          </header>
+
+          <form onsubmit="event.preventDefault();window.handleLoginSubmit();" class="ons-login-form" autocomplete="on">
+            ${multiBranch && branches.length > 1 ? `<div class="ons-login-group">
+              <label for="loginBranch" class="ons-login-label">Cabang</label>
+              <div class="ons-login-field-wrap">
+                <span class="ons-login-field-icon">${_loginIco('building', 'w-4 h-4')}</span>
+                <select id="loginBranch" class="ons-select ons-login-select">
+                  ${branches.map((bid) => `<option value="${S().esc(bid)}">${S().esc(bid)} &bull; ${S().esc(S().getBranchLabel ? S().getBranchLabel(bid) : bid)}</option>`).join('')}
+                </select>
               </div>
-              <span class="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10.5px] font-bold shrink-0 ${demoMode ? 'bg-amber-400/20 text-amber-200 border border-amber-300/35' : 'bg-emerald-400/20 text-emerald-200 border border-emerald-300/35'}">
-                <span class="w-2 h-2 rounded-full ${demoMode ? 'bg-amber-400' : 'bg-emerald-400 animate-pulse'}"></span>
-                <span>${demoMode ? 'Lokal' : 'Cloud'}</span>
-              </span>
+            </div>` : `<input type="hidden" id="loginBranch" value="ONS-01"/>`}
+
+            <div class="ons-login-group">
+              <label for="loginUser" class="ons-login-label">Username</label>
+              <div class="ons-login-field-wrap">
+                <span class="ons-login-field-icon">${_loginIco('user', 'w-4 h-4')}</span>
+                <input id="loginUser" name="username" autocomplete="username" oninput="window.clearLoginInlineError()" class="ons-input" placeholder="${demoMode ? 'pemilik / apj / kasir' : 'Masukkan username'}" value="${demoMode ? 'pemilik' : ''}" required/>
+              </div>
+              ${demoMode ? `<div class="ons-login-quick-row" role="group" aria-label="Masuk cepat akun demo">
+                <span class="ons-login-quick-label">Masuk cepat:</span>
+                <div class="ons-login-role-pills">
+                  <button type="button" data-login-role="pemilik" onclick="window.quickRoleLogin('pemilik')" class="ons-login-role-pill is-selected">Pemilik</button>
+                  <button type="button" data-login-role="apj" onclick="window.quickRoleLogin('apj')" class="ons-login-role-pill">APJ</button>
+                  <button type="button" data-login-role="kasir" onclick="window.quickRoleLogin('kasir')" class="ons-login-role-pill">Kasir</button>
+                </div>
+              </div>` : ''}
             </div>
 
-            <!-- Kartu Jam Operasional Live Desktop -->
-            <div class="ons-login-clock-card hidden lg:flex items-center justify-between gap-3 shadow-lg">
-              <div class="min-w-0">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-sky-200/85 flex items-center gap-1.5 whitespace-nowrap">
-                  ${_loginIco('calendar', 'w-3.5 h-3.5 text-sky-300 shrink-0')}
-                  <span>${S().esc(dateStr)}</span>
-                </div>
-                <div class="text-2xl sm:text-3xl font-extrabold font-mono-num tracking-tight text-white mt-1 flex items-baseline gap-2">
-                  <span id="loginLiveClock">${S().esc(timeStr)}</span>
-                  <span class="text-xs font-black px-1.5 py-0.5 rounded bg-emerald-400/20 text-emerald-300 border border-emerald-300/30">${S().esc(zonaWkt)}</span>
-                </div>
+            <div class="ons-login-group">
+              <div class="ons-login-label-row">
+                <label for="loginPass" class="ons-login-label">Kata Sandi</label>
+                ${demoMode ? `<span class="ons-login-hint-demo">Opsional</span>` : ''}
               </div>
-              <div class="text-right shrink-0">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold shadow-sm whitespace-nowrap ${autoShift === 'PAGI' ? 'bg-amber-400/25 text-amber-100 border border-amber-300/40' : 'bg-indigo-400/25 text-indigo-100 border border-indigo-300/40'}">
-                  ${_loginIco(autoShift === 'PAGI' ? 'sun' : 'moon', 'w-3.5 h-3.5 shrink-0')}
-                  <span>${autoShift === 'PAGI' ? 'Shift Pagi (08–15)' : 'Shift Sore (15–22)'}</span>
-                </span>
-              </div>
-            </div>
-
-            <!-- Feature Value Bullets Desktop -->
-            <div class="hidden lg:block space-y-2.5 py-1 ons-login-features">
-              <div class="text-[11px] font-extrabold tracking-wider uppercase text-sky-300/90 flex items-center gap-1.5">
-                ${_loginIco('sparkles', 'w-3.5 h-3.5 text-amber-300')}
-                <span>Fitur Unggulan Sistem Farmasi</span>
-              </div>
-              <div class="space-y-2">
-                <div class="ons-login-feature-pill">
-                  <span class="ons-login-feat-icon text-amber-300 bg-amber-400/15 border border-amber-300/30">${_loginIco('zap', 'w-4 h-4')}</span>
-                  <div class="min-w-0">
-                    <div class="font-bold text-white text-[12px]">Kasir POS Cepat &amp; Struk Thermal</div>
-                    <div class="text-[10.5px] text-sky-100/75 leading-tight">Transaksi hitungan detik, cetak Bluetooth/USB 58 &amp; 80mm.</div>
-                  </div>
-                </div>
-                <div class="ons-login-feature-pill">
-                  <span class="ons-login-feat-icon text-emerald-300 bg-emerald-400/15 border border-emerald-300/30">${_loginIco('shield', 'w-4 h-4')}</span>
-                  <div class="min-w-0">
-                    <div class="font-bold text-white text-[12px]">Kontrol Stok FEFO &amp; ED CDOB BPOM</div>
-                    <div class="text-[10.5px] text-sky-100/75 leading-tight">Deteksi dini obat kadaluarsa, batch lot, &amp; kartu stok otomatis.</div>
-                  </div>
-                </div>
-                <div class="ons-login-feature-pill">
-                  <span class="ons-login-feat-icon text-sky-300 bg-sky-400/15 border border-sky-300/30">${_loginIco('chart', 'w-4 h-4')}</span>
-                  <div class="min-w-0">
-                    <div class="font-bold text-white text-[12px]">Laba Bersih &amp; Cloud Google Drive</div>
-                    <div class="text-[10.5px] text-sky-100/75 leading-tight">Laporan keuangan transparan real-time &amp; cadangan otomatis.</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Kepatuhan Hukum & Jam Ops Tanpa Truncation -->
-            <div class="hidden lg:block space-y-2">
-              <div class="ons-login-meta-chip">
-                <span class="${prof.no_sia ? 'text-emerald-300' : 'text-amber-300'} shrink-0">${_loginIco('shield', 'w-4 h-4')}</span>
-                <div class="min-w-0 flex-1">
-                  <div class="font-bold text-white text-[11.5px] truncate">${prof.no_sia ? `SIA: ${S().esc(prof.no_sia)}` : 'Izin SIA belum diisi'}</div>
-                  <div class="text-[10.5px] text-sky-200/80 truncate">${S().esc(prof.kota || 'Indonesia')} &bull; SIPA APJ: ${S().esc(prof.sipa_pemilik || prof.no_sipa || 'Belum diatur')}</div>
-                </div>
-                <span class="px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${prof.no_sia ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-amber-500/20 text-amber-200 border border-amber-400/30'}">${prof.no_sia ? 'Aktif' : 'Lengkapi'}</span>
-              </div>
-              <div class="flex flex-col sm:flex-row gap-2">
-                <div class="ons-login-meta-chip flex-1 min-w-0">
-                  <span class="shrink-0 text-amber-300">${_loginIco('clock', 'w-3.5 h-3.5')}</span>
-                  <span class="font-semibold text-[11px] truncate text-slate-100">${S().esc(jamOps)}</span>
-                </div>
-                <div class="ons-login-meta-chip shrink-0">
-                  <span class="text-sky-300 shrink-0">${_loginIco('lock', 'w-3.5 h-3.5')}</span>
-                  <span class="font-semibold text-[11px] text-slate-100">${lockMinLogin > 0 ? `Auto-Lock ${lockMinLogin}m` : 'PIN Siap'}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Status Koneksi Cloud Ringkas di Kiri -->
-          <div class="hidden lg:block space-y-2.5 relative z-10 pt-2 border-t border-white/10">
-            <div class="p-3.5 rounded-2xl bg-black/30 border border-white/15 space-y-2 backdrop-blur-md shadow-inner">
-              <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="w-2.5 h-2.5 rounded-full shrink-0 ${demoMode ? 'bg-amber-400 ring-4 ring-amber-400/20' : 'bg-emerald-400 animate-pulse ring-4 ring-emerald-400/20'}"></span>
-                  <span class="text-[11px] font-black uppercase tracking-wider ${demoMode ? 'text-amber-300' : 'text-emerald-300'}">${demoMode ? 'Mode Demo Lokal' : 'Cloud Google Sheets Aktif'}</span>
-                </div>
-                <button type="button" onclick="window.pingBackendHealth()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 text-[10.5px] font-bold text-white transition-all shrink-0 flex items-center gap-1">
-                  ${_loginIco('zap', 'w-3 h-3 text-amber-300')}<span>Tes Koneksi</span>
+              <div class="ons-login-field-wrap">
+                <span class="ons-login-field-icon">${_loginIco('lock', 'w-4 h-4')}</span>
+                <input id="loginPass" name="password" type="password" autocomplete="current-password" oninput="window.clearLoginInlineError()" onkeyup="window.handleLoginCapsCheck(event)" onkeydown="window.handleLoginCapsCheck(event)" class="ons-input" placeholder="${demoMode ? 'Boleh dikosongkan' : 'Masukkan kata sandi'}" value="" ${demoMode ? '' : 'required'}/>
+                <button type="button" data-icon-only="1" onclick="window.togglePasswordFieldVis('loginPass', this)" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi" class="ons-login-eye-btn">
+                  ${_loginIco('eye', 'w-4 h-4')}
                 </button>
               </div>
-              <div id="loginConnDesc" class="text-[11px] text-slate-200/90 leading-snug">${demoMode ? 'Data tersimpan di perangkat ini (Mode Demo Lokal).' : (gasConfigured ? 'Sinkronisasi real-time ke Google Sheets & Drive Apotek.' : 'URL Google Apps Script belum terpasang di config.js.')}</div>
-              <div id="loginPingResult" class="text-[10.5px] font-mono-num text-emerald-300 font-bold hidden"></div>
+              <div id="loginCapsWarn" class="ons-login-caps hidden">
+                ${_loginIco('warn', 'w-3.5 h-3.5 shrink-0')}
+                <span>Caps Lock aktif</span>
+              </div>
             </div>
 
-            ${demoMode ? `<div class="space-y-2">
-              <div class="grid grid-cols-2 gap-2" role="group" aria-label="Pilih Mode Backend">
-                <button type="button" onclick="window.switchBackendMode('DEMO')" class="ons-login-mode-btn is-active-demo">
-                  ${_loginIco('check', 'w-3.5 h-3.5')}
-                  <span>Mode Demo Lokal</span>
+            <div class="ons-login-group">
+              <label class="ons-login-label">Shift</label>
+              <input type="hidden" id="loginShift" value="${autoShift}"/>
+              <div class="ons-shift-seg" role="group" aria-label="Pilih Shift">
+                <button type="button" data-login-shift="PAGI" onclick="window.selectLoginShift('PAGI')" class="ons-shift-seg-btn ${autoShift === 'PAGI' ? 'is-active' : ''}">
+                  <span class="ons-shift-name">Pagi</span>
+                  <span class="ons-shift-time font-mono-num">08–15</span>
                 </button>
-                <button type="button" onclick="window.switchBackendMode('LIVE')" class="ons-login-mode-btn">
-                  ${_loginIco('cloud', 'w-3.5 h-3.5')}
-                  <span>Buka Cloud Live</span>
+                <button type="button" data-login-shift="SORE" onclick="window.selectLoginShift('SORE')" class="ons-shift-seg-btn ${autoShift === 'SORE' ? 'is-active' : ''}">
+                  <span class="ons-shift-name">Sore</span>
+                  <span class="ons-shift-time font-mono-num">15–22</span>
                 </button>
               </div>
-              <div class="text-[10.5px] text-sky-200/75 px-1 flex items-center justify-between">
-                <span>ONS Farma Digital v${S().esc(appVer)}</span>
-                <span class="text-amber-300 font-semibold">Uji Coba Lokal</span>
-              </div>
-            </div>` : `<div class="flex items-center justify-between text-[10.5px] text-sky-200/75 px-1">
-              <span>ONS Farma Digital v${S().esc(appVer)}</span>
-              <button type="button" onclick="window.switchBackendMode('DEMO')" class="text-sky-300 hover:text-white hover:underline font-semibold flex items-center gap-1">
-                <span>Mode Demo Lokal</span><span>&rarr;</span>
-              </button>
-            </div>`}
-          </div>
-        </div>
-
-        <!-- Panel Kanan: Form Masuk Bersih & Elegan -->
-        <div class="lg:col-span-7 p-6 sm:p-9 lg:p-11 flex flex-col justify-center bg-white dark:bg-[#0A1120] transition-colors">
-          <div class="space-y-6 max-w-md mx-auto w-full">
-            <!-- Header Kartu Kanan -->
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold mb-2 shadow-sm" style="background:var(--ons-primary-tint, #EFF6FF);color:var(--ons-primary, #0066FE);border:1px solid rgba(0, 102, 254, 0.18)">
-                  <span>${greetIcon}</span><span>${S().esc(greetWord)}</span>
-                </span>
-                <h1 class="text-2xl sm:text-[28px] font-black tracking-tight text-slate-900 dark:text-white leading-tight">Masuk ke Ruang Kerja</h1>
-                <p class="text-xs sm:text-[13px] mt-1 text-slate-500 dark:text-slate-400 font-medium">Silakan verifikasi akun staf Anda untuk memulai shift &amp; transaksi apotek.</p>
-              </div>
-              <button type="button" onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="Ganti Tema Terang atau Malam" class="ons-btn ons-btn-ghost text-xs px-3.5 min-h-[40px] rounded-xl shrink-0 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow" title="Ganti Tema">
-                ${_loginIco(isDark ? 'sun' : 'moon', 'w-4 h-4')}
-                <span class="hidden sm:inline font-bold">${isDark ? 'Mode Terang' : 'Mode Gelap'}</span>
-              </button>
             </div>
 
-            <!-- Pilihan Outlet (jika multi-cabang) & Toggle Shift Segmented Modern -->
-            <div class="space-y-3">
-              ${multiBranch && branches.length > 1 ? `<div>
-                <label for="loginBranch" class="text-xs font-bold block mb-1.5 text-slate-700 dark:text-slate-300">Cabang Apotek</label>
-                <div class="relative">
-                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">${_loginIco('building', 'w-4 h-4')}</span>
-                  <select id="loginBranch" class="ons-select pl-10 text-[13px] font-semibold w-full">
-                    ${branches.map((bid) => `<option value="${S().esc(bid)}">${S().esc(bid)} &bull; ${S().esc(S().getBranchLabel ? S().getBranchLabel(bid) : bid)}</option>`).join('')}
-                  </select>
-                </div>
-              </div>` : `<input type="hidden" id="loginBranch" value="ONS-01"/>`}
-
-              <div>
-                <div class="flex items-center justify-between mb-1.5">
-                  <label class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <span>Shift Operasional Kasir</span>
-                  </label>
-                  <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${S().esc((prof && prof.nama_usaha) || 'Outlet Utama')}</span>
-                </div>
-                <input type="hidden" id="loginShift" value="${autoShift}"/>
-                <div class="ons-shift-seg" role="group" aria-label="Pilih Shift Operasional">
-                  <button type="button" data-login-shift="PAGI" onclick="window.selectLoginShift('PAGI')" class="ons-shift-seg-btn ${autoShift === 'PAGI' ? 'is-active' : ''}">
-                    ${_loginIco('sun', 'w-3.5 h-3.5 shrink-0')}
-                    <span class="font-extrabold">Shift Pagi</span>
-                    <span class="text-[10.5px] opacity-80 font-mono-num">(08:00 – 15:00)</span>
-                  </button>
-                  <button type="button" data-login-shift="SORE" onclick="window.selectLoginShift('SORE')" class="ons-shift-seg-btn ${autoShift === 'SORE' ? 'is-active' : ''}">
-                    ${_loginIco('moon', 'w-3.5 h-3.5 shrink-0')}
-                    <span class="font-extrabold">Shift Sore</span>
-                    <span class="text-[10.5px] opacity-80 font-mono-num">(15:00 – 22:00)</span>
-                  </button>
-                </div>
-              </div>
+            <div id="loginInlineError" role="alert" class="ons-login-error hidden">
+              ${_loginIco('warn', 'w-4 h-4 shrink-0')}
+              <span id="loginInlineErrorText"></span>
             </div>
 
-            <form onsubmit="event.preventDefault();window.handleLoginSubmit();" class="space-y-4" autocomplete="on">
-              <div>
-                <div class="flex items-center justify-between mb-1.5">
-                  <label for="loginUser" class="text-xs font-bold text-slate-700 dark:text-slate-300">Username Staf</label>
-                  <span class="text-[10.5px] text-slate-400">Kasir / APJ / Pemilik</span>
-                </div>
-                <div class="ons-login-field-wrap">
-                  <span class="ons-login-field-icon">${_loginIco('user', 'w-4 h-4')}</span>
-                  <input id="loginUser" name="username" autocomplete="username" oninput="window.clearLoginInlineError()" class="ons-input" placeholder="${demoMode ? 'pemilik / apj / kasir' : 'Masukkan username staf'}" value="${demoMode ? 'pemilik' : ''}" required/>
-                </div>
-              </div>
+            <button id="loginSubmitBtn" type="submit" class="ons-login-submit-btn">
+              <span>Masuk</span>
+            </button>
+          </form>
+        </main>
 
-              <div>
-                <div class="flex items-center justify-between mb-1.5">
-                  <label for="loginPass" class="text-xs font-bold text-slate-700 dark:text-slate-300">Kata Sandi</label>
-                  ${demoMode ? `<span class="text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">Bebas di Mode Demo</span>` : `<span class="text-[10.5px] text-slate-400">Verifikasi Resmi</span>`}
-                </div>
-                <div class="ons-login-field-wrap">
-                  <span class="ons-login-field-icon">${_loginIco('lock', 'w-4 h-4')}</span>
-                  <input id="loginPass" name="password" type="password" autocomplete="current-password" oninput="window.clearLoginInlineError()" onkeyup="window.handleLoginCapsCheck(event)" onkeydown="window.handleLoginCapsCheck(event)" class="ons-input" placeholder="${demoMode ? 'Boleh dikosongkan' : 'Masukkan kata sandi akun'}" value="" ${demoMode ? '' : 'required'}/>
-                  <button type="button" onclick="window.togglePasswordFieldVis('loginPass', this)" aria-label="Tampilkan atau sembunyikan kata sandi" class="ons-login-eye-btn">
-                    ${_loginIco('eye', 'w-3.5 h-3.5')}
-                    <span>Lihat</span>
-                  </button>
-                </div>
-                <div id="loginCapsWarn" class="hidden mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/25">
-                  ${_loginIco('warn', 'w-3.5 h-3.5 shrink-0')}
-                  <span>Caps Lock aktif &mdash; perhatikan huruf besar &amp; kecil.</span>
-                </div>
-              </div>
-
-              <!-- Pintasan Akun / Quick Role Selector -->
-              <div class="pt-1">
-                <div class="flex items-center justify-between mb-2">
-                  <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    ${_loginIco('key', 'w-3.5 h-3.5 text-blue-500')}
-                    <span>${demoMode ? 'Pintasan Masuk Cepat Akun Demo:' : 'Pintasan Username Akun:'}</span>
-                  </span>
-                  ${demoMode ? `<button type="button" onclick="window.switchBackendMode('LIVE')" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline">Buka Cloud Live &rarr;</button>` : ''}
-                </div>
-                <div class="grid grid-cols-3 gap-2">
-                  <button type="button" onclick="${demoMode ? `window.quickRoleLogin('pemilik')` : `window.quickFillUsername('pemilik')`}" class="ons-login-quick-card group">
-                    <span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/25 group-hover:bg-blue-500 group-hover:text-white transition-colors"><span class="ons-qc-emoji">👑 </span>Pemilik</span>
-                    <span class="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 mt-1">Akses Penuh</span>
-                  </button>
-                  <button type="button" onclick="${demoMode ? `window.quickRoleLogin('apj')` : `window.quickFillUsername('apj')`}" class="ons-login-quick-card group">
-                    <span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 group-hover:bg-emerald-500 group-hover:text-white transition-colors"><span class="ons-qc-emoji">💊 </span>APJ</span>
-                    <span class="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 mt-1">Klinis &amp; Stok</span>
-                  </button>
-                  <button type="button" onclick="${demoMode ? `window.quickRoleLogin('kasir')` : `window.quickFillUsername('kasir')`}" class="ons-login-quick-card group">
-                    <span class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25 group-hover:bg-amber-500 group-hover:text-white transition-colors"><span class="ons-qc-emoji">🛒 </span>Kasir</span>
-                    <span class="font-extrabold text-[11px] text-slate-800 dark:text-slate-200 mt-1">Kasir POS</span>
-                  </button>
-                </div>
-              </div>
-
-              <div id="loginInlineError" role="alert" class="hidden p-3 rounded-xl border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 text-xs font-semibold flex items-start gap-2">
-                ${_loginIco('warn', 'w-4 h-4 mt-0.5 shrink-0')}
-                <span id="loginInlineErrorText"></span>
-              </div>
-
-              <button id="loginSubmitBtn" type="submit" class="ons-login-submit-btn group">
-                <span class="font-black text-sm tracking-wide">Masuk ke Ruang Kerja</span>
-                <span class="transition-transform group-hover:translate-x-1">${_loginIco('arrowRight', 'w-4 h-4')}</span>
-              </button>
-            </form>
-
-            <!-- Footer Keamanan & Kepercayaan Enterprise -->
-            <div class="pt-4 border-t flex flex-wrap items-center justify-between gap-2.5 text-[11px] text-slate-500 dark:text-slate-400" style="border-color:var(--ons-border, #E2E8F0)">
-              <div class="flex items-center gap-3">
-                <span class="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
-                  ${_loginIco('shield', 'w-3.5 h-3.5')}
-                  <span>TLS 256-bit</span>
-                </span>
-                <span class="inline-flex items-center gap-1 font-semibold text-slate-500 dark:text-slate-400">
-                  ${_loginIco('lock', 'w-3.5 h-3.5 text-blue-500')}
-                  <span>Auto-Lock PIN</span>
-                </span>
-                <span class="hidden sm:inline-flex items-center gap-1 font-semibold text-slate-500 dark:text-slate-400">
-                  ${_loginIco('cloud', 'w-3.5 h-3.5 text-teal-500')}
-                  <span>Google Drive</span>
-                </span>
-              </div>
-              ${!demoMode
-                ? `<button type="button" onclick="window.switchBackendMode('DEMO')" class="lg:hidden text-blue-600 dark:text-sky-400 font-bold hover:underline">Mode Demo Lokal &rarr;</button>`
-                : `<button type="button" onclick="window.switchBackendMode('LIVE')" class="lg:hidden text-amber-600 dark:text-amber-400 font-bold hover:underline">Buka Cloud Live &rarr;</button>`}
-            </div>
-          </div>
-        </div>
+        <footer class="ons-login-meta-bar">
+          <button type="button" onclick="window.pingBackendHealth()" title="Klik untuk cek koneksi server" class="ons-login-status-btn">
+            <span class="ons-login-dot ${demoMode ? 'is-demo' : 'is-live'}"></span>
+            <span>${demoMode ? 'Mode Demo' : 'Cloud Aktif'}</span>
+          </button>
+          <span class="ons-login-sep" aria-hidden="true">&middot;</span>
+          ${demoMode
+            ? `<button type="button" onclick="window.switchBackendMode('LIVE')" class="ons-login-meta-link">Buka Cloud Live</button>`
+            : `<button type="button" onclick="window.switchBackendMode('DEMO')" class="ons-login-meta-link">Mode Demo</button>`}
+          <span class="ons-login-sep" aria-hidden="true">&middot;</span>
+          <span class="ons-login-ver">v${S().esc(appVer)}</span>
+        </footer>
+        <div id="loginPingResult" class="ons-login-ping-result font-mono-num hidden"></div>
       </div>
     </div>`;
 
     if (global._loginClockTimer) {
       try { clearInterval(global._loginClockTimer); } catch (_) {}
       global._loginClockTimer = null;
-    }
-    if (typeof setInterval === 'function' && typeof document !== 'undefined') {
-      global._loginClockTimer = setInterval(() => {
-        const clk = document.getElementById('loginLiveClock');
-        if (!clk) {
-          clearInterval(global._loginClockTimer);
-          global._loginClockTimer = null;
-          return;
-        }
-        clk.textContent = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-      }, 15000);
     }
     if (!demoMode && gasConfigured && API() && typeof API().warmUpBackend === 'function') {
       API().warmUpBackend();
@@ -1439,12 +1225,14 @@
       u.value = username;
       global.clearLoginInlineError();
     }
+    if (typeof document !== 'undefined' && document.querySelectorAll) {
+      document.querySelectorAll('[data-login-role]').forEach((btn) => {
+        btn.classList.toggle('is-selected', btn.getAttribute('data-login-role') === username);
+      });
+    }
     const p = document.getElementById('loginPass');
     if (p) {
       p.focus();
-    }
-    if (typeof global.toast === 'function') {
-      global.toast('Username staf dipilih: ' + username + '. Masukkan kata sandi.', 'info');
     }
   };
 
@@ -1501,7 +1289,17 @@
     const isPw = inp.type === 'password';
     inp.type = isPw ? 'text' : 'password';
     if (btnEl) {
-      btnEl.innerHTML = `${_loginIco(isPw ? 'eyeOff' : 'eye', 'w-3.5 h-3.5')}<span>${isPw ? 'Tutup' : 'Lihat'}</span>`;
+      const iconOnly = typeof btnEl.getAttribute === 'function' && btnEl.getAttribute('data-icon-only') === '1';
+      if (iconOnly) {
+        btnEl.innerHTML = _loginIco(isPw ? 'eyeOff' : 'eye', 'w-4 h-4');
+        const lbl = isPw ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi';
+        if (typeof btnEl.setAttribute === 'function') {
+          btnEl.setAttribute('aria-label', lbl);
+          btnEl.setAttribute('title', lbl);
+        }
+      } else {
+        btnEl.innerHTML = `${_loginIco(isPw ? 'eyeOff' : 'eye', 'w-3.5 h-3.5')}<span>${isPw ? 'Tutup' : 'Lihat'}</span>`;
+      }
     }
   };
 

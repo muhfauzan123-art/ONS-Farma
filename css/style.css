@@ -273,8 +273,13 @@ html.dark .ons-select {
 .ons-kpi-card:focus-visible,
 .ons-ops-tile:focus-visible,
 .ons-priority-pill:focus-visible,
-.ons-login-mode-btn:focus-visible,
-.ons-login-quick-card:focus-visible,
+.ons-login-role-pill:focus-visible,
+.ons-login-theme-float:focus-visible,
+.ons-login-status-btn:focus-visible,
+.ons-login-meta-link:focus-visible,
+.ons-login-eye-btn:focus-visible,
+.ons-shift-seg-btn:focus-visible,
+.ons-login-submit-btn:focus-visible,
 .ons-login-portal-pill:focus-visible {
   outline: 2px solid var(--ons-primary-bright);
   outline-offset: 2px;
@@ -1012,12 +1017,10 @@ html.dark .ons-wiz-chip:hover {
 
   /* Login & Context Drawer lega di HP */
   .ons-login-stage {
-    padding: 0.65rem !important;
-    align-items: flex-start;
-    padding-top: 1rem !important;
+    padding: 1.25rem 1rem !important;
   }
-  .ons-login-shell {
-    border-radius: 1.2rem !important;
+  .ons-login-card {
+    border-radius: 1.25rem !important;
   }
   .ons-context-drawer-panel {
     width: 100vw !important;
@@ -2789,145 +2792,174 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL PRO — CLINICAL ENTERPRISE AUTH CANVAS & CONTROLS
+   W-01 LOGIN PORTAL — ULTRA-CLEAN MINIMALIST SINGLE CARD (v18.91.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(0.85rem, 3vw, 2.5rem);
-  background:
-    radial-gradient(ellipse 68% 58% at 12% 10%, rgba(14, 165, 233, 0.16), transparent 60%),
-    radial-gradient(ellipse 58% 55% at 88% 88%, rgba(16, 185, 129, 0.16), transparent 60%),
-    radial-gradient(ellipse 50% 45% at 82% 12%, rgba(37, 99, 235, 0.12), transparent 55%),
-    linear-gradient(155deg, #F0F6FE 0%, #E2EEFC 52%, #F5F9FF 100%);
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  background: #F5F7FA;
   overflow-x: hidden;
 }
 html.dark .ons-login-stage {
-  background:
-    radial-gradient(ellipse 65% 55% at 15% 15%, rgba(14, 165, 233, 0.22), transparent 58%),
-    radial-gradient(ellipse 55% 55% at 88% 85%, rgba(16, 185, 129, 0.18), transparent 58%),
-    radial-gradient(ellipse 50% 45% at 80% 20%, rgba(37, 99, 235, 0.18), transparent 55%),
-    linear-gradient(155deg, #030816 0%, #06152B 52%, #0A1C36 100%);
+  background: #080E1A;
 }
-.ons-login-stage::before {
-  content: '';
+
+.ons-login-theme-float {
   position: fixed;
-  inset: 0;
-  background-image:
-    radial-gradient(rgba(15, 23, 42, 0.055) 1px, transparent 1px);
-  background-size: 26px 26px;
-  pointer-events: none;
-}
-html.dark .ons-login-stage::before {
-  background-image:
-    radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-}
-.ons-login-shell {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 62rem;
-  border-radius: 1.75rem;
-  overflow: hidden;
-  background: var(--ons-bg-card, #FFFFFF);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow:
-    0 30px 70px -20px rgba(15, 23, 42, 0.2),
-    0 12px 30px -12px rgba(0, 102, 254, 0.12);
-  animation: onsFadeSlideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-html.dark .ons-login-shell {
-  border-color: rgba(148, 163, 184, 0.18);
-  box-shadow:
-    0 35px 85px -16px rgba(0, 0, 0, 0.75),
-    0 0 0 1px rgba(255, 255, 255, 0.06);
-}
-.ons-login-hero {
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 14% 14%, rgba(56, 189, 248, 0.28), transparent 46%),
-    radial-gradient(circle at 88% 88%, rgba(16, 185, 129, 0.26), transparent 48%),
-    linear-gradient(158deg, #04142B 0%, #082950 48%, #063447 100%);
-  color: #F8FAFC;
-}
-.ons-login-hero-glow-1 {
-  position: absolute;
-  top: -4rem;
-  left: -4rem;
-  width: 18rem;
-  height: 18rem;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, transparent 70%);
-  pointer-events: none;
-  filter: blur(20px);
-}
-.ons-login-hero-glow-2 {
-  position: absolute;
-  bottom: -4rem;
-  right: -4rem;
-  width: 18rem;
-  height: 18rem;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.25) 0%, transparent 70%);
-  pointer-events: none;
-  filter: blur(20px);
-}
-.ons-login-logo-ring {
-  position: relative;
-  display: inline-flex;
-  padding: 3.5px;
-  border-radius: 1.2rem;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.9), rgba(16, 185, 129, 0.95));
-  box-shadow: 0 10px 28px rgba(2, 132, 199, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.3) inset;
-}
-.ons-login-clock-card {
-  padding: 0.9rem 1.1rem;
-  border-radius: 1.1rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.2);
-}
-.ons-login-feature-pill {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.55rem 0.8rem;
-  border-radius: 0.85rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  transition: all 0.18s ease;
-}
-.ons-login-feature-pill:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.16);
-  transform: translateX(2px);
-}
-.ons-login-feat-icon {
-  width: 1.85rem;
-  height: 1.85rem;
-  border-radius: 0.55rem;
+  top: 1rem;
+  right: 1rem;
+  z-index: 20;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.9rem;
-  flex-shrink: 0;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  color: #475569;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
-.ons-login-meta-chip {
+.ons-login-theme-float:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+html.dark .ons-login-theme-float {
+  background: #111A2E;
+  border-color: rgba(148, 163, 184, 0.16);
+  color: #CBD5E1;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+html.dark .ons-login-theme-float:hover {
+  background: #182540;
+  color: #FFFFFF;
+}
+
+.ons-login-wrap {
+  width: 100%;
+  max-width: 25.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: onsFadeSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ons-login-card {
+  width: 100%;
+  padding: 2rem 1.75rem;
+  border-radius: 1.35rem;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 18px 42px -18px rgba(15, 23, 42, 0.12),
+    0 2px 8px -2px rgba(15, 23, 42, 0.04);
+}
+@media (min-width: 480px) {
+  .ons-login-card {
+    padding: 2.35rem 2.25rem;
+  }
+}
+html.dark .ons-login-card {
+  background: #0F182B;
+  border-color: rgba(148, 163, 184, 0.14);
+  box-shadow:
+    0 24px 54px -16px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.03);
+}
+
+/* Header Brand Terpusat */
+.ons-login-head {
+  text-align: center;
+  margin-bottom: 1.75rem;
+}
+.ons-login-logo-box {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 auto 0.9rem;
+  border-radius: 1rem;
+  padding: 3px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.07);
+  overflow: hidden;
+}
+html.dark .ons-login-logo-box {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.ons-login-logo-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.78rem;
+  object-fit: cover;
+  display: block;
+}
+.ons-login-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  color: #0F172A;
+  margin: 0;
+}
+html.dark .ons-login-title {
+  color: #F8FAFC;
+}
+.ons-login-subtitle {
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.45;
+  color: #64748B;
+  margin: 0.35rem 0 0;
+}
+html.dark .ons-login-subtitle {
+  color: #94A3B8;
+}
+
+/* Form Ringkas */
+.ons-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.05rem;
+}
+.ons-login-group {
+  display: flex;
+  flex-direction: column;
+}
+.ons-login-label-row {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.62rem 0.88rem;
-  border-radius: 0.85rem;
-  background: rgba(255, 255, 255, 0.065);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 0.74rem;
-  color: #E2E8F0;
-  backdrop-filter: blur(8px);
+  justify-content: space-between;
+  gap: 0.5rem;
 }
+.ons-login-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #334155;
+  margin-bottom: 0.4rem;
+}
+html.dark .ons-login-label {
+  color: #CBD5E1;
+}
+.ons-login-hint-demo {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #059669;
+  margin-bottom: 0.4rem;
+}
+html.dark .ons-login-hint-demo {
+  color: #34D399;
+}
+
 .ons-login-field-wrap {
   position: relative;
   display: flex;
@@ -2936,199 +2968,353 @@ html.dark .ons-login-shell {
 }
 .ons-login-field-icon {
   position: absolute;
-  left: 1.05rem;
-  width: 1.15rem;
-  height: 1.15rem;
+  left: 0.9rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: #94A3B8;
   pointer-events: none;
-  transition: color 0.18s ease, filter 0.18s ease;
+  transition: color 0.16s ease;
   z-index: 3;
 }
 .ons-login-field-wrap:focus-within .ons-login-field-icon {
-  color: #0066FE;
-  filter: drop-shadow(0 0 5px rgba(0, 102, 254, 0.35));
+  color: #005CE6;
 }
-.ons-login-field-wrap .ons-input {
-  padding-left: 3rem !important;
-  padding-right: 1.25rem !important;
-  min-height: 48px !important;
-  border-radius: 0.95rem !important;
-  font-size: 0.9rem !important;
+html.dark .ons-login-field-wrap:focus-within .ons-login-field-icon {
+  color: #60A5FA;
+}
+
+.ons-login-field-wrap .ons-input,
+.ons-login-field-wrap .ons-login-select {
+  width: 100%;
+  padding-left: 2.65rem !important;
+  padding-right: 1rem !important;
+  min-height: 46px !important;
+  border-radius: 0.72rem !important;
+  font-size: 0.925rem !important;
   font-weight: 500 !important;
-  border: 1.5px solid var(--ons-border, #E2E8F0) !important;
-  background: var(--ons-bg-card, #FFFFFF) !important;
-  color: var(--ons-text-main, #0F172A) !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease !important;
+  border: 1.5px solid #CBD5E1 !important;
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  box-shadow: none !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
-.ons-login-field-wrap .ons-input:focus {
-  border-color: #0066FE !important;
-  box-shadow: 0 0 0 4px rgba(0, 102, 254, 0.15), 0 4px 12px rgba(0, 102, 254, 0.08) !important;
+.ons-login-field-wrap .ons-input::placeholder {
+  color: #94A3B8;
+  font-weight: 400;
+}
+.ons-login-field-wrap .ons-input:focus,
+.ons-login-field-wrap .ons-login-select:focus {
+  border-color: #005CE6 !important;
+  box-shadow: 0 0 0 3px rgba(0, 92, 230, 0.13) !important;
+}
+html.dark .ons-login-field-wrap .ons-input,
+html.dark .ons-login-field-wrap .ons-login-select {
+  background: #162238 !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  color: #F8FAFC !important;
+}
+html.dark .ons-login-field-wrap .ons-input:focus,
+html.dark .ons-login-field-wrap .ons-login-select:focus {
+  border-color: #3B82F6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22) !important;
 }
 .ons-login-field-wrap .ons-input#loginPass {
-  padding-right: 5.25rem !important;
+  padding-right: 3rem !important;
 }
+
 .ons-login-eye-btn {
   position: absolute;
-  right: 0.55rem;
+  right: 0.35rem;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 0.5rem;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.35rem 0.65rem;
-  min-height: 32px;
-  border-radius: 0.65rem;
-  font-size: 0.72rem;
-  font-weight: 700;
+  justify-content: center;
   color: #64748B;
-  background: #F1F5F9;
-  border: 1px solid #E2E8F0;
+  background: transparent;
+  border: 0;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
   z-index: 3;
 }
 .ons-login-eye-btn:hover {
-  background: #FFFFFF;
-  color: #0066FE;
-  border-color: rgba(0, 102, 254, 0.35);
-  box-shadow: 0 2px 6px rgba(0, 102, 254, 0.12);
+  background: #F1F5F9;
+  color: #0F172A;
 }
 html.dark .ons-login-eye-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #CBD5E1;
+  color: #94A3B8;
 }
 html.dark .ons-login-eye-btn:hover {
-  background: rgba(0, 102, 254, 0.25);
-  border-color: rgba(96, 165, 250, 0.45);
+  background: rgba(255, 255, 255, 0.08);
+  color: #F8FAFC;
+}
+
+/* Pintasan Peran (Hanya di Mode Demo) */
+.ons-login-quick-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+.ons-login-quick-label {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #64748B;
+}
+html.dark .ons-login-quick-label {
+  color: #94A3B8;
+}
+.ons-login-role-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.ons-login-role-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 0.72rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ons-login-role-pill:hover,
+.ons-login-role-pill.is-selected {
+  background: #EFF6FF;
+  border-color: #3B82F6;
+  color: #005CE6;
+}
+html.dark .ons-login-role-pill {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(148, 163, 184, 0.18);
+  color: #CBD5E1;
+}
+html.dark .ons-login-role-pill:hover,
+html.dark .ons-login-role-pill.is-selected {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.5);
   color: #93C5FD;
 }
+
+/* Caps Lock & Error Inline */
+.ons-login-caps.hidden,
+.ons-login-error.hidden,
+.ons-login-ping-result.hidden {
+  display: none !important;
+}
+.ons-login-caps {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.55rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #B45309;
+  background: #FFFBEB;
+  border: 1px solid #FDE68A;
+}
+html.dark .ons-login-caps {
+  color: #FCD34D;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.28);
+}
+.ons-login-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #B91C1C;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+}
+html.dark .ons-login-error {
+  color: #FCA5A5;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+/* Segmented Toggle Shift Ringkas */
 .ons-shift-seg {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 0.4rem;
-  padding: 0.32rem;
-  border-radius: 0.95rem;
-  background: var(--ons-bg-subtle, #F8FAFC);
-  border: 1.5px solid var(--ons-border, #E2E8F0);
+  gap: 0.3rem;
+  padding: 0.28rem;
+  border-radius: 0.75rem;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+}
+html.dark .ons-shift-seg {
+  background: #0A1120;
+  border-color: rgba(148, 163, 184, 0.16);
 }
 .ons-shift-seg-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  min-height: 40px;
-  padding: 0.45rem 0.65rem;
-  border-radius: 0.75rem;
+  gap: 0.35rem;
+  min-height: 38px;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.55rem;
   border: 1px solid transparent;
   background: transparent;
-  color: var(--ons-text-soft, #64748B);
-  font-size: 0.76rem;
+  color: #475569;
+  font-size: 0.82rem;
+  white-space: nowrap;
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ons-shift-seg-btn:hover {
+  color: #0F172A;
+}
+.ons-shift-name {
+  font-weight: 700;
+}
+.ons-shift-time {
+  font-size: 0.72rem;
+  opacity: 0.7;
 }
 .ons-shift-seg-btn.is-active {
-  background: var(--ons-bg-card, #FFFFFF);
-  color: #0066FE;
-  border-color: rgba(0, 102, 254, 0.25);
-  box-shadow: 0 4px 12px -2px rgba(0, 102, 254, 0.15), 0 2px 4px rgba(15, 23, 42, 0.04);
+  background: #FFFFFF;
+  color: #005CE6;
+  border-color: rgba(0, 92, 230, 0.18);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06);
 }
-html.dark .ons-shift-seg {
-  background: #0B1424;
-  border-color: rgba(255, 255, 255, 0.1);
+html.dark .ons-shift-seg-btn {
+  color: #94A3B8;
+}
+html.dark .ons-shift-seg-btn:hover {
+  color: #E2E8F0;
 }
 html.dark .ons-shift-seg-btn.is-active {
-  background: rgba(0, 102, 254, 0.25);
+  background: rgba(37, 99, 235, 0.22);
   color: #93C5FD;
-  border-color: rgba(96, 165, 250, 0.45);
-  box-shadow: 0 4px 14px rgba(0, 102, 254, 0.25);
+  border-color: rgba(96, 165, 250, 0.38);
 }
+
+/* Tombol Masuk Utama */
 .ons-login-submit-btn {
   width: 100%;
-  min-height: 50px;
-  border-radius: 0.95rem;
-  font-size: 0.92rem;
-  font-weight: 800;
-  letter-spacing: 0.015em;
+  min-height: 46px;
+  margin-top: 0.35rem;
+  border-radius: 0.72rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
   color: #FFFFFF;
-  background: linear-gradient(135deg, #0066FE 0%, #0284C7 52%, #0D9488 100%);
+  background: #005CE6;
   border: 0;
-  box-shadow: 0 10px 25px -4px rgba(0, 102, 254, 0.45), 0 4px 10px -2px rgba(13, 148, 136, 0.25);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.18s ease;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 .ons-login-submit-btn:hover {
-  transform: translateY(-1.5px);
-  box-shadow: 0 14px 30px -4px rgba(0, 102, 254, 0.55), 0 6px 14px -2px rgba(13, 148, 136, 0.35);
-  filter: brightness(1.05);
+  background: #004CC4;
 }
 .ons-login-submit-btn:active {
-  transform: translateY(0);
+  transform: scale(0.99);
 }
-.ons-login-mode-btn {
-  display: inline-flex;
+.ons-login-submit-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+/* Strip Status Tenang di Bawah Kartu */
+.ons-login-meta-bar {
+  display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 1.25rem;
+  font-size: 0.75rem;
+  color: #64748B;
+}
+html.dark .ons-login-meta-bar {
+  color: #94A3B8;
+}
+.ons-login-status-btn {
+  display: inline-flex;
+  align-items: center;
   gap: 0.4rem;
-  min-height: 38px;
-  padding: 0.42rem 0.7rem;
-  border-radius: 0.72rem;
-  font-size: 0.73rem;
-  font-weight: 700;
+  background: transparent;
+  border: 0;
+  padding: 0.2rem 0.35rem;
+  border-radius: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: inherit;
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.08);
-  color: #CBD5E1;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  transition: color 0.15s ease;
 }
-.ons-login-mode-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #FFFFFF;
-}
-.ons-login-mode-btn.is-active-demo {
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
-  border-color: #FBBF24;
+.ons-login-status-btn:hover {
   color: #0F172A;
-  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.28);
 }
-.ons-login-mode-btn.is-active-live {
-  background: linear-gradient(135deg, #059669 0%, #10B981 100%);
-  border-color: #34D399;
-  color: #FFFFFF;
-  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+html.dark .ons-login-status-btn:hover {
+  color: #F8FAFC;
 }
-.ons-login-quick-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 0.2rem;
-  min-height: 62px;
-  padding: 0.65rem 0.8rem;
-  border-radius: 0.9rem;
-  border: 1.5px solid var(--ons-border, #E2E8F0);
-  background: var(--ons-bg-subtle, #F8FAFC);
-  text-align: left;
+.ons-login-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.ons-login-dot.is-live {
+  background: #10B981;
+}
+.ons-login-dot.is-demo {
+  background: #F59E0B;
+}
+.ons-login-sep {
+  opacity: 0.45;
+}
+.ons-login-meta-link {
+  background: transparent;
+  border: 0;
+  padding: 0.2rem 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #005CE6;
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.ons-login-quick-card:hover {
-  border-color: #0066FE;
-  background: var(--ons-primary-tint, #EFF6FF);
-  transform: translateY(-1.5px);
-  box-shadow: 0 6px 16px -2px rgba(0, 102, 254, 0.16);
+html.dark .ons-login-meta-link {
+  color: #60A5FA;
 }
-html.dark .ons-login-quick-card {
-  background: #0B1424;
-  border-color: rgba(255, 255, 255, 0.1);
+.ons-login-meta-link:hover {
+  text-decoration: underline;
 }
-html.dark .ons-login-quick-card:hover {
-  background: rgba(0, 102, 254, 0.18);
-  border-color: rgba(96, 165, 250, 0.45);
+.ons-login-ver {
+  opacity: 0.75;
 }
+.ons-login-ping-result {
+  margin-top: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #059669;
+  text-align: center;
+}
+html.dark .ons-login-ping-result {
+  color: #34D399;
+}
+
 .ons-login-portal-pill {
   display: inline-flex;
   align-items: center;
@@ -7030,21 +7216,16 @@ html.dark .ons-quick-pill-badge {
 /* Item grid tidak boleh melebar melebihi kolomnya (penyebab tabel/form keluar dari kartu) */
 #mainViewSlot .grid > * { min-width: 0; }
 
-/* 5. Halaman Login — muat dalam satu layar laptop & rapi di HP */
-@media (min-width: 1024px) and (max-height: 860px) {
-  .ons-login-features { display: none !important; }
-}
-@media (min-width: 1024px) and (max-height: 700px) {
-  .ons-login-clock-card { display: none !important; }
-}
-@media (max-width: 480px) {
-  .ons-shift-seg-btn { flex-wrap: wrap; row-gap: 0; line-height: 1.25; padding: 0.4rem 0.5rem; }
-  .ons-shift-seg-btn > .font-mono-num { flex-basis: 100%; text-align: center; font-size: 10px !important; }
-  .ons-login-quick-card { padding: 0.6rem 0.55rem; }
-  .ons-login-quick-card > span:first-child { white-space: nowrap; letter-spacing: 0.02em; padding-left: 0.4rem; padding-right: 0.4rem; }
-}
+/* 5. Halaman Login — penyesuaian layar kecil */
 @media (max-width: 400px) {
-  .ons-qc-emoji { display: none; }
+  .ons-shift-seg-btn {
+    padding: 0.4rem 0.4rem;
+    gap: 0.3rem;
+    font-size: 0.78rem;
+  }
+  .ons-shift-time {
+    font-size: 0.68rem;
+  }
 }
 
 /* 6. Tombol Scan (FAB) di HP dibuat ringkas (ikon saja) agar tidak menutupi isi,
