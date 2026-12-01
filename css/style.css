@@ -5,26 +5,26 @@
 
 :root {
   color-scheme: light;
-  --ons-bg-canvas: #F4F6F9;
+  --ons-bg-canvas: #F1F6FA;
   --ons-bg-card: #FFFFFF;
-  --ons-bg-subtle: #EDF2F7;
-  --ons-topbar-bg: linear-gradient(135deg, #0A1528 0%, #0F203C 50%, #132D56 100%);
+  --ons-bg-subtle: #EAF2F8;
+  --ons-topbar-bg: linear-gradient(120deg, #072547 0%, #0A3D66 55%, #0B5662 100%);
   --ons-topbar-text: #FFFFFF;
-  --ons-border: #E2E8F0;
-  --ons-border-strong: #CBD5E1;
-  --ons-border-soft: rgba(226, 232, 240, 0.7);
-  --ons-text-main: #0F172A;
-  --ons-text-muted: #334155;
-  --ons-text-soft: #64748B;
+  --ons-border: #D9E6F0;
+  --ons-border-strong: #BDD3E4;
+  --ons-border-soft: rgba(217, 230, 240, 0.78);
+  --ons-text-main: #0B2545;
+  --ons-text-muted: #2B4A68;
+  --ons-text-soft: #5A7692;
 
-  --ons-primary: #1D4ED8;
-  --ons-primary-bright: #2563EB;
-  --ons-primary-hover: #1E40AF;
-  --ons-primary-tint: #EFF6FF;
+  --ons-primary: #0284C7;
+  --ons-primary-bright: #0EA5E9;
+  --ons-primary-hover: #0369A1;
+  --ons-primary-tint: #E8F4FC;
 
-  --ons-secondary: #059669;
-  --ons-emerald: #10B981;
-  --ons-emerald-tint: #ECFDF5;
+  --ons-secondary: #0D9488;
+  --ons-emerald: #14B8A6;
+  --ons-emerald-tint: #E6F8F5;
   --ons-tertiary: #0D9488;
   --ons-cyan: #0284C7;
   --ons-amber: #D97706;
@@ -34,72 +34,72 @@
   --ons-purple: #7C3AED;
   --ons-purple-tint: #F5F3FF;
 
-  --ons-nav-start: #0A1528;
-  --ons-nav-end: #10223D;
-  --ons-nav-border: rgba(255, 255, 255, 0.08);
-  --ons-nav-divider: rgba(255, 255, 255, 0.12);
-  --ons-nav-text: rgba(255, 255, 255, 0.85);
+  --ons-nav-start: #07203B;
+  --ons-nav-end: #0A3B4C;
+  --ons-nav-border: rgba(94, 234, 212, 0.12);
+  --ons-nav-divider: rgba(186, 230, 253, 0.14);
+  --ons-nav-text: rgba(240, 249, 255, 0.88);
   --ons-nav-text-strong: #FFFFFF;
-  --ons-nav-muted: rgba(255, 255, 255, 0.65);
-  --ons-nav-hover-bg: rgba(255, 255, 255, 0.08);
+  --ons-nav-muted: rgba(186, 230, 253, 0.72);
+  --ons-nav-hover-bg: rgba(56, 189, 248, 0.12);
   --ons-nav-hover-text: #FFFFFF;
-  --ons-nav-active-bg: rgba(255, 255, 255, 0.12);
-  --ons-nav-active-border: rgba(56, 189, 248, 0.4);
+  --ons-nav-active-bg: rgba(20, 184, 166, 0.16);
+  --ons-nav-active-border: rgba(45, 212, 191, 0.42);
   --ons-nav-active-text: #FFFFFF;
-  --ons-nav-accent: #38BDF8;
-  --ons-nav-brand-sub: #BAE6FD;
-  --ons-nav-subline: rgba(255, 255, 255, 0.18);
-  --ons-nav-danger: #F87171;
-  --ons-nav-danger-bg: rgba(239, 68, 68, 0.15);
-  --ons-nav-status-ok: #34D399;
+  --ons-nav-accent: #2DD4BF;
+  --ons-nav-brand-sub: #99F6E4;
+  --ons-nav-subline: rgba(125, 211, 252, 0.22);
+  --ons-nav-danger: #FCA5A5;
+  --ons-nav-danger-bg: rgba(239, 68, 68, 0.18);
+  --ons-nav-status-ok: #5EEAD4;
 
-  --ons-shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.03), 0 4px 16px -2px rgba(15, 23, 42, 0.04);
-  --ons-shadow-card-hover: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
-  --ons-shadow-elev: 0 20px 40px -8px rgba(15, 23, 42, 0.12);
+  --ons-shadow-card: 0 1px 3px 0 rgba(7, 37, 71, 0.04), 0 6px 18px -4px rgba(2, 132, 199, 0.06);
+  --ons-shadow-card-hover: 0 10px 26px -6px rgba(2, 132, 199, 0.13), 0 2px 8px -2px rgba(13, 148, 136, 0.07);
+  --ons-shadow-elev: 0 20px 44px -10px rgba(7, 37, 71, 0.16);
 }
 
 html.dark {
   color-scheme: dark;
-  --ons-bg-canvas: #0B1120;
-  --ons-bg-card: #151F32;
-  --ons-bg-subtle: #1E293B;
-  --ons-topbar-bg: linear-gradient(135deg, #030712 0%, #0B1120 40%, #111E36 100%);
+  --ons-bg-canvas: #060F1D;
+  --ons-bg-card: #0D1B2E;
+  --ons-bg-subtle: #13253D;
+  --ons-topbar-bg: linear-gradient(120deg, #041224 0%, #07213A 55%, #072D38 100%);
   --ons-topbar-text: #FFFFFF;
-  --ons-nav-start: #080D1A;
-  --ons-nav-end: #0B1325;
-  --ons-nav-border: #1E293B;
-  --ons-nav-divider: rgba(148, 163, 184, 0.14);
-  --ons-nav-text: #CBD5E1;
+  --ons-nav-start: #051120;
+  --ons-nav-end: #072433;
+  --ons-nav-border: rgba(56, 189, 248, 0.14);
+  --ons-nav-divider: rgba(125, 211, 252, 0.14);
+  --ons-nav-text: #D5E7F5;
   --ons-nav-text-strong: #F8FAFC;
-  --ons-nav-muted: #94A3B8;
-  --ons-nav-hover-bg: rgba(255, 255, 255, 0.06);
+  --ons-nav-muted: #8BA8C4;
+  --ons-nav-hover-bg: rgba(56, 189, 248, 0.1);
   --ons-nav-hover-text: #FFFFFF;
-  --ons-nav-active-bg: rgba(59, 130, 246, 0.16);
-  --ons-nav-active-border: rgba(96, 165, 250, 0.35);
-  --ons-nav-active-text: #93C5FD;
-  --ons-nav-accent: #38BDF8;
-  --ons-nav-brand-sub: #7DD3FC;
-  --ons-nav-subline: rgba(148, 163, 184, 0.22);
+  --ons-nav-active-bg: rgba(14, 165, 233, 0.18);
+  --ons-nav-active-border: rgba(45, 212, 191, 0.38);
+  --ons-nav-active-text: #7DD3FC;
+  --ons-nav-accent: #2DD4BF;
+  --ons-nav-brand-sub: #5EEAD4;
+  --ons-nav-subline: rgba(56, 189, 248, 0.22);
   --ons-nav-danger: #FCA5A5;
   --ons-nav-danger-bg: rgba(239, 68, 68, 0.18);
-  --ons-nav-status-ok: #6EE7B7;
-  --ons-border: #1E293B;
-  --ons-border-strong: #334155;
-  --ons-text-main: #F8FAFC;
-  --ons-text-muted: #CBD5E1;
-  --ons-text-soft: #94A3B8;
+  --ons-nav-status-ok: #5EEAD4;
+  --ons-border: #1A314D;
+  --ons-border-strong: #274568;
+  --ons-text-main: #F1F7FC;
+  --ons-text-muted: #C2D7EA;
+  --ons-text-soft: #88A7C4;
 
-  --ons-primary: #3B82F6;
-  --ons-primary-bright: #60A5FA;
-  --ons-primary-hover: #2563EB;
-  --ons-primary-tint: rgba(59, 130, 246, 0.14);
+  --ons-primary: #38BDF8;
+  --ons-primary-bright: #38BDF8;
+  --ons-primary-hover: #0EA5E9;
+  --ons-primary-tint: rgba(14, 165, 233, 0.14);
 
-  --ons-emerald-tint: rgba(16, 185, 129, 0.14);
+  --ons-emerald-tint: rgba(20, 184, 166, 0.15);
   --ons-amber-tint: rgba(245, 158, 11, 0.14);
   --ons-red-tint: rgba(220, 38, 38, 0.15);
   --ons-purple-tint: rgba(124, 58, 237, 0.16);
-  --ons-shadow-card: 0 4px 14px rgba(0, 0, 0, 0.36);
-  --ons-shadow-card-hover: 0 12px 28px -6px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(96, 165, 250, 0.25);
+  --ons-shadow-card: 0 4px 16px rgba(0, 0, 0, 0.38);
+  --ons-shadow-card-hover: 0 12px 28px -6px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(56, 189, 248, 0.26);
   --ons-shadow-elev: 0 18px 44px rgba(2, 6, 23, 0.74);
 }
 
@@ -113,14 +113,18 @@ html, body {
   min-height: 100%;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--ons-bg-canvas);
-  background-image: radial-gradient(at 10% 0%, rgba(37, 99, 235, 0.025) 0px, transparent 45%),
-                    radial-gradient(at 90% 10%, rgba(16, 185, 129, 0.02) 0px, transparent 45%);
+  background-image: radial-gradient(at 8% 0%, rgba(2, 132, 199, 0.055) 0px, transparent 48%),
+                    radial-gradient(at 92% 10%, rgba(20, 184, 166, 0.05) 0px, transparent 48%);
   background-attachment: fixed;
   color: var(--ons-text-main);
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+html.dark, html.dark body {
+  background-image: radial-gradient(at 10% 0%, rgba(14, 165, 233, 0.10) 0px, transparent 50%),
+                    radial-gradient(at 90% 10%, rgba(20, 184, 166, 0.09) 0px, transparent 50%);
 }
 
 .font-mono-num {
@@ -8002,4 +8006,338 @@ html.dark .ons-subhero-banner .w-12.h-12.rounded-2xl {
   .ons-tbl-pager-select {
     min-height: 40px;
   }
+}
+
+/* ==========================================================================
+   21. Unified Biru Medis & Toska Segar Inner Theme (v18.93.0)
+       Selaras dengan Halaman Login — Light & Dark Mode, Desktop & Mobile
+   ========================================================================== */
+
+/* Sidebar & Mobile Drawer: Biru Laut Medis -> Toska Dalam */
+.ons-sidebar,
+.ons-drawer-panel {
+  background: linear-gradient(180deg, #07203B 0%, #09304E 54%, #0A3E4E 100%) !important;
+  border-right-color: rgba(94, 234, 212, 0.14) !important;
+  box-shadow: 2px 0 20px rgba(7, 32, 59, 0.16);
+}
+html.dark .ons-sidebar,
+html.dark .ons-drawer-panel {
+  background: linear-gradient(180deg, #051120 0%, #071D32 54%, #062734 100%) !important;
+  border-right-color: rgba(56, 189, 248, 0.14) !important;
+}
+
+.ons-nav-group.is-open,
+.ons-nav-group.has-active {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(125, 211, 252, 0.2) !important;
+  border-left: 3.5px solid #2DD4BF !important;
+}
+html.dark .ons-nav-group.is-open,
+html.dark .ons-nav-group.has-active {
+  background: rgba(6, 25, 44, 0.72) !important;
+  border-color: rgba(56, 189, 248, 0.22) !important;
+  border-left: 3.5px solid #2DD4BF !important;
+}
+.ons-nav-group.is-open .ons-nav-row-btn .ons-nav-svg,
+.ons-nav-group.has-active .ons-nav-row-btn .ons-nav-svg,
+.ons-nav-group.is-open .ons-nav-caret[aria-expanded="true"],
+.ons-nav-group.has-active .ons-nav-caret[aria-expanded="true"] {
+  color: #5EEAD4 !important;
+}
+.ons-nav-btn.active,
+.ons-submenu-btn.active,
+.ons-nav-group.is-open .ons-submenu-btn.active,
+.ons-nav-group.is-open .ons-submenu-btn[data-active="true"],
+html.dark .ons-nav-group.is-open .ons-submenu-btn.active,
+html.dark .ons-nav-group.is-open .ons-submenu-btn[data-active="true"] {
+  background: linear-gradient(125deg, #0057E7 0%, #0284C7 56%, #0D9488 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(153, 246, 228, 0.36) !important;
+  box-shadow: 0 4px 14px -2px rgba(2, 132, 199, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+.ons-nav-group.is-open .ons-submenu-btn:hover:not(.active):not([data-active="true"]) {
+  background: rgba(45, 212, 191, 0.14) !important;
+}
+.ons-sb-search-pill:focus {
+  border-color: #2DD4BF !important;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.22) !important;
+}
+
+/* Topbar & Subnav Ribbon */
+.ons-topbar {
+  background: var(--ons-topbar-bg) !important;
+  border-bottom: 1px solid rgba(94, 234, 212, 0.18) !important;
+  box-shadow: 0 4px 22px -4px rgba(7, 37, 71, 0.26) !important;
+}
+.ons-topbar #pwaInstallBtn,
+.ons-topbar .ons-btn-primary#pwaInstallBtn {
+  color: #0369A1 !important;
+}
+.ons-topbar #pwaInstallBtn:hover,
+.ons-topbar .ons-btn-primary#pwaInstallBtn:hover {
+  background: #F0F9FF !important;
+  color: #0284C7 !important;
+}
+.ons-subnav-bar {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-bottom-color: rgba(217, 230, 240, 0.92) !important;
+}
+html.dark .ons-subnav-bar {
+  background: rgba(13, 27, 46, 0.9) !important;
+  border-bottom-color: rgba(26, 49, 77, 0.92) !important;
+}
+
+/* Hero Banner, Identity Hero & POS Total Box */
+.ons-dash-hero,
+.ons-identity-hero,
+.ons-pos-total-box {
+  background: linear-gradient(125deg, #072B54 0%, #0270B5 54%, #0D9488 100%) !important;
+  border-color: rgba(153, 246, 228, 0.22) !important;
+  box-shadow: 0 12px 30px -10px rgba(2, 112, 181, 0.34), 0 4px 12px -4px rgba(13, 148, 136, 0.2) !important;
+}
+html.dark .ons-dash-hero,
+html.dark .ons-identity-hero,
+html.dark .ons-pos-total-box {
+  background: linear-gradient(125deg, #051D3B 0%, #084B7D 54%, #0A6C68 100%) !important;
+  border-color: rgba(94, 234, 212, 0.22) !important;
+}
+.ons-dash-hero::after {
+  background: radial-gradient(circle, rgba(94, 234, 212, 0.26) 0%, transparent 70%) !important;
+}
+.ons-dash-hero-btn-primary {
+  color: #072B54 !important;
+}
+
+/* Tombol Utama & Toska-Emerald */
+.ons-btn-primary {
+  background: linear-gradient(125deg, #0057E7 0%, #0284C7 58%, #0D9488 100%) !important;
+  border: 1px solid rgba(2, 132, 199, 0.4) !important;
+  box-shadow: 0 4px 12px -2px rgba(2, 132, 199, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+.ons-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 6px 18px -2px rgba(2, 132, 199, 0.45), 0 2px 8px -2px rgba(13, 148, 136, 0.28) !important;
+}
+.ons-btn-emerald {
+  background: linear-gradient(135deg, #0D9488 0%, #10B981 100%) !important;
+  border: 1px solid rgba(13, 148, 136, 0.5) !important;
+  box-shadow: 0 4px 12px -2px rgba(13, 148, 136, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+.ons-btn-emerald:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 6px 16px -2px rgba(13, 148, 136, 0.44) !important;
+}
+.ons-btn-ghost:hover:not(:disabled) {
+  background: var(--ons-primary-tint) !important;
+  border-color: rgba(2, 132, 199, 0.42) !important;
+  color: var(--ons-primary) !important;
+}
+html.dark .ons-btn-ghost:hover:not(:disabled) {
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  color: #7DD3FC !important;
+}
+
+/* Tab, Sub-Tab & Chip Aktif: Gradasi Biru Medis -> Toska Segar */
+.ons-tab-btn.active,
+.ons-dash-tab-btn.active,
+.ons-dash-tab-btn.is-active,
+.ons-subnav-chip.active,
+.ons-md-tab.active,
+.ons-pos-chip.is-active,
+.ons-cmdk-chip.active,
+.ons-wiz-chip.is-selected {
+  background: linear-gradient(125deg, #0057E7 0%, #0284C7 56%, #0D9488 100%) !important;
+  color: #FFFFFF !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 14px -2px rgba(2, 132, 199, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+html.dark .ons-tab-btn.active,
+html.dark .ons-dash-tab-btn.active,
+html.dark .ons-dash-tab-btn.is-active,
+html.dark .ons-subnav-chip.active,
+html.dark .ons-md-tab.active,
+html.dark .ons-pos-chip.is-active {
+  background: linear-gradient(125deg, #0057E7 0%, #0284C7 56%, #0D9488 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 16px -2px rgba(14, 165, 233, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+.ons-tab-btn:hover:not(.active),
+.ons-dash-tab-btn:hover:not(.active):not(.is-active) {
+  color: #0284C7 !important;
+  background: rgba(2, 132, 199, 0.08) !important;
+}
+html.dark .ons-tab-btn:hover:not(.active),
+html.dark .ons-dash-tab-btn:hover:not(.active):not(.is-active) {
+  color: #38BDF8 !important;
+  background: rgba(56, 189, 248, 0.14) !important;
+}
+
+/* Kartu, Sub-Hero, Dropdown Sub-Menu, Tabel & Input */
+.ons-card,
+.ons-glance-tile,
+.ons-chart-box,
+.ons-dash-tab-nav {
+  border-color: var(--ons-border) !important;
+}
+html.dark .ons-card,
+html.dark .ons-glance-tile,
+html.dark .ons-chart-box,
+html.dark .ons-dash-tab-nav {
+  background: linear-gradient(180deg, #0F1F35 0%, #0C182A 100%) !important;
+  border-color: rgba(56, 189, 248, 0.14) !important;
+}
+.ons-card[onclick]:hover,
+.ons-kpi-card:hover,
+.ons-glance-tile:hover,
+.ons-pos-card:hover,
+.ons-product-card:hover {
+  border-color: rgba(2, 132, 199, 0.42) !important;
+  box-shadow: 0 12px 28px -6px rgba(2, 132, 199, 0.14), 0 4px 12px -4px rgba(13, 148, 136, 0.08) !important;
+}
+html.dark .ons-card[onclick]:hover,
+html.dark .ons-kpi-card:hover,
+html.dark .ons-glance-tile:hover,
+html.dark .ons-pos-card:hover,
+html.dark .ons-product-card:hover {
+  border-color: rgba(56, 189, 248, 0.42) !important;
+  box-shadow: 0 12px 30px -6px rgba(2, 132, 199, 0.25), 0 0 0 1px rgba(45, 212, 191, 0.22) !important;
+}
+
+.ons-subhero-banner,
+.ons-view-enter > .ons-card:first-child,
+.ons-view-enter > .space-y-4 > .ons-card:first-child {
+  background: linear-gradient(130deg, rgba(2, 132, 199, 0.055) 0%, rgba(20, 184, 166, 0.048) 52%, rgba(255, 255, 255, 0.98) 100%) !important;
+  border-color: rgba(2, 132, 199, 0.14) !important;
+}
+html.dark .ons-subhero-banner,
+html.dark .ons-view-enter > .ons-card:first-child,
+html.dark .ons-view-enter > .space-y-4 > .ons-card:first-child {
+  background: linear-gradient(130deg, rgba(2, 132, 199, 0.16) 0%, rgba(13, 148, 136, 0.13) 52%, rgba(13, 27, 46, 0.96) 100%) !important;
+  border-color: rgba(56, 189, 248, 0.18) !important;
+}
+.ons-hero-welcome {
+  border-top: 3px solid #0284C7 !important;
+  background: radial-gradient(circle at 94% 14%, rgba(20, 184, 166, 0.16), transparent 44%),
+              radial-gradient(circle at 8% 88%, rgba(2, 132, 199, 0.14), transparent 48%),
+              linear-gradient(135deg, rgba(232, 244, 252, 0.72) 0%, var(--ons-bg-card) 58%) !important;
+}
+html.dark .ons-hero-welcome {
+  border-top-color: #2DD4BF !important;
+  background: radial-gradient(circle at 94% 14%, rgba(20, 184, 166, 0.2), transparent 45%),
+              radial-gradient(circle at 8% 88%, rgba(14, 165, 233, 0.22), transparent 50%),
+              linear-gradient(135deg, rgba(7, 43, 84, 0.34) 0%, var(--ons-bg-card) 60%) !important;
+}
+
+.ons-subtab-dd-bar {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(238, 246, 252, 0.94) 100%) !important;
+  border-color: rgba(2, 132, 199, 0.16) !important;
+}
+html.dark .ons-subtab-dd-bar {
+  background: linear-gradient(135deg, rgba(13, 27, 46, 0.96) 0%, rgba(8, 26, 40, 0.96) 100%) !important;
+  border-color: rgba(56, 189, 248, 0.2) !important;
+}
+.ons-subtab-dd-lbl {
+  color: #0369A1 !important;
+  background: rgba(2, 132, 199, 0.1) !important;
+  border-color: rgba(2, 132, 199, 0.22) !important;
+}
+html.dark .ons-subtab-dd-lbl {
+  color: #5EEAD4 !important;
+  background: rgba(20, 184, 166, 0.14) !important;
+  border-color: rgba(45, 212, 191, 0.28) !important;
+}
+.ons-subtab-dd-select:hover,
+.ons-subtab-dd-select:focus {
+  border-color: #0284C7 !important;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16) !important;
+}
+
+.ons-input:focus,
+.ons-select:focus,
+.ons-textarea:focus {
+  border-color: #0284C7 !important;
+  box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.16) !important;
+}
+html.dark .ons-input:focus,
+html.dark .ons-select:focus,
+html.dark .ons-textarea:focus {
+  border-color: #38BDF8 !important;
+  box-shadow: 0 0 0 3.5px rgba(56, 189, 248, 0.2) !important;
+}
+.ons-table thead th,
+.ons-table th {
+  background: #EAF3FA;
+  color: #25415E;
+}
+html.dark .ons-table thead th,
+html.dark .ons-table th {
+  background: #112238;
+  color: #B4CFE6;
+}
+.ons-table tbody tr:hover {
+  background-color: rgba(2, 132, 199, 0.055) !important;
+}
+html.dark .ons-table tbody tr:hover {
+  background-color: rgba(56, 189, 248, 0.09) !important;
+}
+
+/* POS Active Cart & Ticket Accents */
+.ons-pos-card.is-incart,
+.ons-pos-listrow.is-incart {
+  border-color: #0284C7 !important;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16), var(--ons-shadow-card) !important;
+}
+.ons-pos-ticket {
+  border-top: 3px solid #0D9488 !important;
+}
+.ons-pos-ledger {
+  background: linear-gradient(180deg, var(--ons-bg-subtle) 0%, rgba(230, 248, 245, 0.55) 100%) !important;
+}
+html.dark .ons-pos-ledger {
+  background: linear-gradient(180deg, var(--ons-bg-subtle) 0%, rgba(13, 148, 136, 0.14) 100%) !important;
+}
+
+/* Mobile Bottom Nav & Auto-Lock PIN Screen */
+.ons-mobile-bottom {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-top: 1px solid rgba(2, 132, 199, 0.14) !important;
+  box-shadow: 0 -6px 20px rgba(7, 37, 71, 0.07) !important;
+}
+html.dark .ons-mobile-bottom {
+  background: rgba(7, 21, 38, 0.95) !important;
+  border-top: 1px solid rgba(56, 189, 248, 0.16) !important;
+  box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.45) !important;
+}
+.ons-mobile-nav-btn.is-active {
+  color: #0284C7 !important;
+}
+html.dark .ons-mobile-nav-btn.is-active {
+  color: #38BDF8 !important;
+}
+.ons-mobile-nav-btn.is-active::before {
+  background: linear-gradient(90deg, #0284C7, #14B8A6) !important;
+}
+.ons-pinlock-overlay {
+  background: rgba(4, 15, 30, 0.8) !important;
+}
+.ons-pinlock-card {
+  border-top: 3.5px solid #0284C7 !important;
+}
+.ons-skip-link {
+  background: linear-gradient(125deg, #0057E7, #0D9488) !important;
+}
+.ons-wiz-progress-fill,
+.ons-scan-progress-fill {
+  background: linear-gradient(90deg, #0284C7 0%, #14B8A6 100%) !important;
+}
+.ons-kpi-card.is-blue,
+.ons-cockpit-card.is-blue {
+  --kpi-accent: linear-gradient(90deg, #0284C7, #2DD4BF);
+}
+.ons-cockpit-card.is-blue::before {
+  background: linear-gradient(90deg, #0284C7, #2DD4BF) !important;
+}
+.ons-cockpit-card.is-emerald::before {
+  background: linear-gradient(90deg, #0D9488, #34D399) !important;
 }

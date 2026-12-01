@@ -276,13 +276,13 @@
     document.documentElement.classList.toggle('dark', AppState.darkMode);
     try {
       const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', AppState.darkMode ? '#0A1528' : '#0050CA');
+      if (metaTheme) metaTheme.setAttribute('content', AppState.darkMode ? '#051324' : '#072547');
     } catch (_) {}
   }
   document.documentElement.classList.toggle('dark', AppState.darkMode);
   try {
     const _initMetaTheme = document.querySelector('meta[name="theme-color"]');
-    if (_initMetaTheme) _initMetaTheme.setAttribute('content', AppState.darkMode ? '#0A1528' : '#0050CA');
+    if (_initMetaTheme) _initMetaTheme.setAttribute('content', AppState.darkMode ? '#051324' : '#072547');
   } catch (_) {}
 
   /**

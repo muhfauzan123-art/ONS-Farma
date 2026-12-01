@@ -1,13 +1,13 @@
 {
-  "name": "Apotek ONS Farma Enterprise v18.92.0",
+  "name": "Apotek ONS Farma Enterprise v18.93.0",
   "short_name": "ONS Farma",
   "description": "Sistem ERP, POS Kecepatan Tinggi, Layanan Klinis & Keuangan Terintegrasi Apotek ONS Farma",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#09202A",
-  "theme_color": "#09202A",
+  "background_color": "#072547",
+  "theme_color": "#072547",
   "icons": [
     {
       "src": "./icons/icon-192.png",
