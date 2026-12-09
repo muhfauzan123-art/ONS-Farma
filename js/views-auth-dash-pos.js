@@ -1092,7 +1092,7 @@
   }
 
   /**
-   * W-01: Halaman Autentikasi Minimalis — Biru Medis & Toska Segar (v18.92.0)
+   * W-01: Halaman Autentikasi Minimalis — Biru Medis & Toska Segar (v18.94.0)
    */
   function renderLoginView(root) {
     const demoMode = API().isDemoMode();
@@ -1104,7 +1104,7 @@
     const autoShift = (hr >= 15 && hr < 22) ? 'SORE' : 'PAGI';
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.92.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.94.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1120,6 +1120,11 @@
         <main class="ons-login-card">
           <div class="ons-login-banner" aria-hidden="true">
             <div class="ons-login-banner-glow"></div>
+            <svg class="ons-login-banner-svg" viewBox="0 0 420 84" fill="none" preserveAspectRatio="none">
+              <circle cx="52" cy="42" r="36" stroke="white" stroke-opacity="0.16" stroke-width="1.2"/>
+              <circle cx="368" cy="24" r="46" stroke="white" stroke-opacity="0.14" stroke-width="1.2"/>
+              <path d="M116 42h44l10-14 14 28 11-14h108" stroke="white" stroke-opacity="0.22" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
           </div>
 
           <div class="ons-login-body">
@@ -1146,7 +1151,7 @@
                 <label for="loginUser" class="ons-login-label">Username</label>
                 <div class="ons-login-field-wrap">
                   <span class="ons-login-field-icon">${_loginIco('user', 'w-4 h-4')}</span>
-                  <input id="loginUser" name="username" autocomplete="username" oninput="window.clearLoginInlineError()" class="ons-input" placeholder="${demoMode ? 'pemilik / apj / kasir' : 'Masukkan username'}" value="${demoMode ? 'pemilik' : ''}" required/>
+                  <input id="loginUser" name="username" autocomplete="username" oninput="window.clearLoginInlineError();window._syncLoginRolePills && window._syncLoginRolePills(this.value);" class="ons-input" placeholder="${demoMode ? 'pemilik / apj / kasir' : 'Masukkan username'}" value="${demoMode ? 'pemilik' : ''}" required/>
                 </div>
                 ${demoMode ? `<div class="ons-login-quick-row" role="group" aria-label="Masuk cepat akun demo">
                   <span class="ons-login-quick-label">Cepat:</span>
@@ -1231,17 +1236,22 @@
     }
   }
 
+  global._syncLoginRolePills = (username) => {
+    const clean = String(username || '').trim().toLowerCase();
+    if (typeof document !== 'undefined' && document.querySelectorAll) {
+      document.querySelectorAll('[data-login-role]').forEach((btn) => {
+        btn.classList.toggle('is-selected', btn.getAttribute('data-login-role') === clean);
+      });
+    }
+  };
+
   global.quickFillUsername = (username) => {
     const u = document.getElementById('loginUser');
     if (u) {
       u.value = username;
       global.clearLoginInlineError();
     }
-    if (typeof document !== 'undefined' && document.querySelectorAll) {
-      document.querySelectorAll('[data-login-role]').forEach((btn) => {
-        btn.classList.toggle('is-selected', btn.getAttribute('data-login-role') === username);
-      });
-    }
+    global._syncLoginRolePills(username);
     const p = document.getElementById('loginPass');
     if (p) {
       p.focus();
@@ -1278,7 +1288,9 @@
   global.pingBackendHealth = async () => {
     const resEl = document.getElementById('loginPingResult');
     if (resEl) {
-      if (resEl.classList && typeof resEl.classList.remove === 'function') resEl.classList.remove('hidden');
+      if (resEl.classList && typeof resEl.classList.remove === 'function') {
+        resEl.classList.remove('hidden', 'is-err');
+      }
       resEl.textContent = 'Menguji koneksi ke server backend...';
     }
     const t0 = (global.performance && typeof global.performance.now === 'function') ? global.performance.now() : Date.now();
@@ -1286,11 +1298,14 @@
       const pong = await API().callApi('ping', {}, { token: '' });
       const ms = Math.max(1, Math.round(((global.performance && typeof global.performance.now === 'function') ? global.performance.now() : Date.now()) - t0));
       const ver = (pong && pong.version) || 'Aktif';
-      const msg = `Terhubung (${ver}) • Latensi ${ms} ms`;
+      const msg = `Terhubung (v${String(ver).replace(/^v/i, '')}) • ${ms} ms`;
       if (resEl) resEl.textContent = msg;
       global.toast('Koneksi backend berhasil: ' + msg, 'ok');
     } catch (e) {
-      if (resEl) resEl.textContent = 'Gagal terhubung: ' + e.message;
+      if (resEl) {
+        if (resEl.classList && typeof resEl.classList.add === 'function') resEl.classList.add('is-err');
+        resEl.textContent = 'Gagal terhubung: ' + e.message;
+      }
       global.toast('Koneksi server gagal: ' + e.message, 'err');
     }
   };
@@ -1377,12 +1392,21 @@
       btn.innerHTML = `<span class="ons-spinner-sm inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span><span>Memverifikasi akun...</span>`;
     }
     try {
-      // 1. Decoupled Fast Auth: include_boot: false ensures instantaneous (~1s) response from GAS
+      // 1. Cek local SWR boot cache lebih dulu: jika kosong (cold login), kirim include_boot: true agar 1 roundtrip saja!
+      let cachedBoot = (API() && typeof API().getCachedRead === 'function')
+        ? API().getCachedRead('boot.getState', { cabang_id: branch })
+        : null;
+      if (!cachedBoot && API() && typeof API().getCachedReadEntryAsync === 'function') {
+        const idbEntry = await API().getCachedReadEntryAsync('boot.getState', { cabang_id: branch });
+        cachedBoot = idbEntry ? idbEntry.data : null;
+      }
+      const hasLocalBoot = Boolean(cachedBoot && typeof global.applyBootPayload === 'function');
+
       const res = await API().callApi('auth.login', {
         username,
         password: password || (API().isDemoMode() ? 'demo-sandbox' : ''),
         cabang_id: branch,
-        include_boot: false
+        include_boot: !hasLocalBoot
       }, { isWrite: true, token: '' });
 
       const passEl = document.getElementById('loginPass');
@@ -1396,16 +1420,7 @@
       if (shift === 'MALAM') S().toggleDarkMode(true);
       S().AppState.activeView = 'dashboard';
 
-      // 3. SWR Decoupled Dashboard Entry (cek localStorage lalu IndexedDB untuk katalog besar):
-      let cachedBoot = (API() && typeof API().getCachedRead === 'function')
-        ? API().getCachedRead('boot.getState', { cabang_id: branch })
-        : null;
-      if (!cachedBoot && API() && typeof API().getCachedReadEntryAsync === 'function') {
-        const idbEntry = await API().getCachedReadEntryAsync('boot.getState', { cabang_id: branch });
-        cachedBoot = idbEntry ? idbEntry.data : null;
-      }
-
-      if (cachedBoot && typeof global.applyBootPayload === 'function') {
+      if (hasLocalBoot) {
         // Instant Render in 0ms: User immediately enters the dashboard without waiting!
         global.applyBootPayload(cachedBoot);
         S().AppState.booted = true;
@@ -1414,19 +1429,24 @@
 
         // Silent SWR background refresh: fetches live delta without blocking UI
         if (typeof global.bootLoadState === 'function') {
-          global.bootLoadState(false).catch(() => {});
+          global.bootLoadState({ force: false, background: true }).catch(() => {});
         }
+      } else if (res.boot && typeof global.applyBootPayload === 'function') {
+        // Cold Login 1-Roundtrip Hit: payload boot sudah menempel dari auth.login!
+        if (API() && typeof API().setCachedRead === 'function') {
+          try { API().setCachedRead('boot.getState', { cabang_id: branch }, res.boot); } catch (_) {}
+        }
+        global.applyBootPayload(res.boot);
+        S().AppState.booted = true;
+        global.renderApp();
+        global.toast('Selamat datang, ' + res.user.nama_lengkap, 'ok');
       } else {
-        // Cold start (first time on this device / cache empty):
-        // Transition to app layout immediately so user is never stuck on login card
+        // Fallback jika backend belum mengembalikan boot payload
         global.renderApp();
         if (typeof global.showViewSkeleton === 'function') {
           global.showViewSkeleton('dashboard');
         }
-        // Mode Demo memuat data lokal secara instan, jadi notifikasi "menyambungkan" hanya untuk mode Live
         const connectToast = !API().isDemoMode() ? global.toast('Menyambungkan katalog apotek...', 'info') : null;
-
-        // Fetch live state
         await global.bootLoadState(true);
         if (connectToast && connectToast.parentNode) connectToast.remove();
         global.toast('Selamat datang, ' + res.user.nama_lengkap, 'ok');
@@ -1698,7 +1718,7 @@
   function _renderDashFilterBar(range, extraRightHtml) {
     return `<div class="ons-dash-filterbar flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 w-full sm:w-auto">
       <div class="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-        <select aria-label="Pilih Rentang Waktu Dashboard" onchange="window.setDashPeriodPreset(this.value)" class="ons-input text-xs py-1.5 px-3 w-full sm:w-auto font-semibold">
+        <select aria-label="Pilih Rentang Waktu Dashboard" onchange="window.setDashPeriodPreset(this.value)" class="ons-select text-xs py-1.5 px-3 w-full sm:w-auto font-semibold">
           <option value="today" ${dashPeriodPreset === 'today' ? 'selected' : ''}>Hari Ini</option>
           <option value="7d" ${dashPeriodPreset === '7d' ? 'selected' : ''}>7 Hari Terakhir</option>
           <option value="30d" ${dashPeriodPreset === '30d' ? 'selected' : ''}>30 Hari Terakhir</option>
@@ -5522,7 +5542,7 @@
             ${posCatalogExpanded ? `
               <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t" style="border-color:var(--ons-border)">
                 <div class="flex flex-wrap items-center gap-2">
-                  <select class="ons-select text-xs font-semibold py-1 px-2.5 min-w-[160px] rounded-xl" onchange="ONSStore.AppState.posFilterGol=this.value;window.refreshPosCatalogView();" aria-label="Filter Golongan BPOM">
+                  <select class="ons-select ons-pos-filter-select w-auto text-xs font-semibold py-1 px-2.5 min-w-[160px] rounded-xl" onchange="ONSStore.AppState.posFilterGol=this.value;window.refreshPosCatalogView();" aria-label="Filter Golongan BPOM">
                     ${[
                       { id: '', lbl: '🏷️ Semua Golongan BPOM' },
                       { id: 'BEBAS', lbl: '🟢 Obat Bebas' },
@@ -5534,7 +5554,7 @@
                       { id: 'NARKOTIKA', lbl: '⚪ Narkotika' }
                     ].map((g) => `<option value="${g.id}" ${fGol === g.id ? 'selected' : ''}>${g.lbl}</option>`).join('')}
                   </select>
-                  <select class="ons-select text-xs font-semibold py-1 px-2.5 min-w-[135px] rounded-xl" onchange="window.setPosStockFilter(this.value)" aria-label="Filter Status Stok">
+                  <select class="ons-select ons-pos-filter-select w-auto text-xs font-semibold py-1 px-2.5 min-w-[135px] rounded-xl" onchange="window.setPosStockFilter(this.value)" aria-label="Filter Status Stok">
                     ${[
                       { id: 'ALL', lbl: '📦 Semua Stok' },
                       { id: 'READY', lbl: '✅ Siap Jual' },

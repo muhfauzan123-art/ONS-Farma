@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.93.0"/>
+  <meta name="application-version" content="v18.94.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.93.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.94.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.93.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.93.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.94.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.94.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,13 +31,13 @@
 
   <!-- Core Bundle Ringan (<1MB) untuk Login, Katalog Publik, Struk QR, Dashboard & Kasir POS Instan -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.93.0"></script>
-  <script src="./js/config.js?v=18.93.0"></script>
-  <script src="./js/struk-engine.js?v=18.93.0"></script>
-  <script src="./js/demo-engine.js?v=18.93.0"></script>
-  <script src="./js/api-turbo.js?v=18.93.0"></script>
-  <script src="./js/store.js?v=18.93.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.93.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.94.0"></script>
+  <script src="./js/config.js?v=18.94.0"></script>
+  <script src="./js/struk-engine.js?v=18.94.0"></script>
+  <script src="./js/demo-engine.js?v=18.94.0"></script>
+  <script src="./js/api-turbo.js?v=18.94.0"></script>
+  <script src="./js/store.js?v=18.94.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.94.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1409,6 +1409,23 @@
         return window.bootLoadState(true);
       };
 
+      window.hydrateBootFromCacheSync = function () {
+        try {
+          const ses = ONSApi.getSession();
+          if (!ses || !ses.token || !ONSApi.getCachedRead) return false;
+          const st = ONSStore.AppState;
+          st.user = ses.user;
+          st.cabangId = ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
+          const cached = ONSApi.getCachedRead('boot.getState', { cabang_id: st.cabangId });
+          if (cached) {
+            applyBootPayload(cached);
+            st.booted = true;
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      };
+
       window.bootLoadState = async function (forceOrOpts) {
         const opts = (typeof forceOrOpts === 'object' && forceOrOpts) ? forceOrOpts : { force: !!forceOrOpts };
         const forceRefresh = !!opts.force;
@@ -1431,10 +1448,14 @@
         const cached = cachedEntry ? cachedEntry.data : (!forceRefresh && ONSApi.getCachedRead ? ONSApi.getCachedRead('boot.getState', { cabang_id: st.cabangId }) : null);
         let renderedDigest = st.booted ? _computeBootDigest(_buildLiveBootSnapshot()) : '';
         if (cached && !forceRefresh) {
-          renderedDigest = _computeBootDigest(cached);
-          applyBootPayload(cached);
-          st.booted = true;
-          window.renderApp();
+          if (!st.booted) {
+            renderedDigest = _computeBootDigest(cached);
+            applyBootPayload(cached);
+            st.booted = true;
+            window.renderApp();
+          } else {
+            renderedDigest = _computeBootDigest(cached);
+          }
           if (cachedEntry && cachedEntry.ageMs < 90000) {
             return;
           }
@@ -1446,13 +1467,29 @@
 
         _setTopbarSyncBusy(true);
         try {
-          const live = await ONSApi.callApi('boot.getState', { cabang_id: st.cabangId });
+          const live = await ONSApi.callApi('boot.getState', { cabang_id: st.cabangId }, forceRefresh ? { _fresh: true } : undefined);
           const liveDigest = _computeBootDigest(live);
           const unchanged = st.booted && renderedDigest && liveDigest === renderedDigest;
           applyBootPayload(live);
           st.booted = true;
           if (!unchanged) {
-            window.renderApp();
+            const winY = typeof window.scrollY === 'number' ? window.scrollY : 0;
+            const prevSlot = document.getElementById('mainViewSlot');
+            const slotScroll = prevSlot ? prevSlot.scrollTop : 0;
+            const activeTag = document.activeElement && document.activeElement.tagName;
+            const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+            if (!(opts.background && isTyping)) {
+              window.renderApp();
+              if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => {
+                  const nextSlot = document.getElementById('mainViewSlot');
+                  if (nextSlot && slotScroll) nextSlot.scrollTop = slotScroll;
+                  if (winY && typeof window.scrollTo === 'function') window.scrollTo(0, winY);
+                });
+              }
+            } else if (typeof window.syncNavHighlight === 'function') {
+              window.syncNavHighlight(true);
+            }
           } else if (typeof window.syncNavHighlight === 'function') {
             window.syncNavHighlight(true);
           }
@@ -1947,10 +1984,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.93.0):
-       * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle preload.
+       * Lazy Module Loader ERP (v18.94.0):
+       * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.93.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.94.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -2100,12 +2137,20 @@
         const activeSub = (ONSStore.AppState.subTabs && ONSStore.AppState.subTabs[v]) || ONSStore.AppState.activeSubTab || '';
         const missingGroups = _requiredGroupsForView(v, activeSub);
         if (missingGroups.length) {
-          slot.innerHTML = (ONSStore.renderSkeleton ? ONSStore.renderSkeleton('table') : '<div class="ons-card p-6 text-center text-xs">Memuat modul...</div>');
+          let settled = false;
+          const skelTimer = setTimeout(() => {
+            if (settled || ONSStore.AppState.activeView !== v) return;
+            slot.innerHTML = (ONSStore.renderSkeleton ? ONSStore.renderSkeleton('table') : '<div class="ons-card p-6 text-center text-xs">Memuat modul...</div>');
+          }, 90);
           Promise.all(missingGroups.map((g) => window.ensureErpGroup(g)))
             .then(() => {
+              settled = true;
+              clearTimeout(skelTimer);
               if (ONSStore.AppState.activeView === v) window.renderActiveView();
             })
             .catch((err) => {
+              settled = true;
+              clearTimeout(skelTimer);
               slot.innerHTML = `<div class="ons-card p-6 text-center space-y-2"><div class="text-sm font-bold text-red-600">Gagal memuat modul tampilan</div><p class="text-xs" style="color:var(--ons-text-soft)">${ONSStore.esc((err && err.message) || 'Periksa koneksi internet Anda lalu coba lagi.')}</p><button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-primary text-xs">Coba Lagi</button></div>`;
             });
           return;
@@ -3129,6 +3174,42 @@
       } catch (_e) {}
       // ─────────────────────────────────────────────────────────────────────
 
+      // Intent Prefetch: mulai muat modul lazy saat pengguna hover/touch tombol navigasi sebelum klik selesai
+      (function _bindIntentPrefetch() {
+        const rootEl = typeof document !== 'undefined' && document.getElementById ? document.getElementById('appRoot') : null;
+        if (!rootEl || typeof rootEl.addEventListener !== 'function') return;
+        if (rootEl.dataset) {
+          if (rootEl.dataset.prefetchBound === '1') return;
+          rootEl.dataset.prefetchBound = '1';
+        } else {
+          if (rootEl._prefetchBound) return;
+          rootEl._prefetchBound = true;
+        }
+        const handler = (ev) => {
+          if (!ONSApi.getSession()) return;
+          const btn = ev.target && ev.target.closest ? ev.target.closest('button, a') : null;
+          if (!btn) return;
+          let targetView = btn.getAttribute('data-nav-view') || btn.getAttribute('data-mobile-nav') || '';
+          let targetSub = btn.getAttribute('data-nav-sub') || '';
+          if (!targetView) {
+            const onClk = btn.getAttribute('onclick') || '';
+            const m = onClk.match(/navigateView\(\s*'([^']+)'(?:\s*,\s*'([^']*)')?\s*\)/);
+            if (m) {
+              targetView = m[1];
+              targetSub = m[2] || '';
+            }
+          }
+          if (!targetView) return;
+          _requiredGroupsForView(targetView, targetSub).forEach((g) => {
+            window.ensureErpGroup(g).catch(() => {});
+          });
+        };
+        rootEl.addEventListener('mouseover', handler, { passive: true });
+        rootEl.addEventListener('touchstart', handler, { passive: true });
+        rootEl.addEventListener('focusin', handler, { passive: true });
+      })();
+
+      window.hydrateBootFromCacheSync();
       window.renderApp();
       if (ONSApi.getSession()) window.bootLoadState(false);
     })();

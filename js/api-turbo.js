@@ -200,7 +200,7 @@
       if (!force && _lastWarmupTs && (now - _lastWarmupTs) < 90000) return false;
       _lastWarmupTs = now;
       const sep = url.indexOf('?') === -1 ? '?' : '&';
-      Promise.resolve(fetch(url + sep + 'action=ping&t=' + now, {
+      Promise.resolve(fetch(url + sep + 'action=ping&w=boot&t=' + now, {
         method: 'GET',
         mode: 'cors',
         redirect: 'follow',
@@ -280,20 +280,27 @@
       return demoRes;
     }
 
-    const reqKey = !o.isWrite ? (action + ':' + JSON.stringify(data || {})) : null;
+    const reqKey = (!o.isWrite && !o._fresh && !o.sesudah) ? (action + ':' + JSON.stringify(data || {})) : null;
     if (reqKey && _inflight.has(reqKey)) {
       return _inflight.get(reqKey);
     }
 
     const execFetch = async () => {
       const reqId = o.requestId || (o.isWrite ? ('REQ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)) : '');
+      const payloadData = o._fresh ? Object.assign({}, data || {}, { _fresh: true }) : (data || {});
       const bodyPayload = {
         action: action,
         token: token,
         cabang_id: cabang,
         request_id: reqId,
-        data: data || {}
+        data: payloadData
       };
+      if (action === 'batch' && payloadData && Array.isArray(payloadData.calls)) {
+        bodyPayload.calls = payloadData.calls;
+      }
+      if (Array.isArray(o.sesudah) && o.sesudah.length) {
+        bodyPayload._sesudah = o.sesudah.slice(0, 6);
+      }
       const maxAttempts = o.isWrite ? 1 : 2;
       let lastErr = null;
 
@@ -314,8 +321,9 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.0.0';
-            badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.94.0';
+            const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
+            badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
 
           if (!json.ok) {
@@ -329,6 +337,16 @@
             throw apiErr;
           }
 
+          if (json.meta && json.meta.token_baru) {
+            try {
+              const curSes = getSession();
+              if (curSes && curSes.token) {
+                curSes.token = json.meta.token_baru;
+                setSession(curSes);
+              }
+            } catch (_) {}
+          }
+
           if (o.isWrite) {
             bumpClientEpoch();
             if (typeof global._onApiWriteSuccess === 'function') {
@@ -337,7 +355,22 @@
           } else {
             setCachedRead(action, data, json.data);
           }
-          return json.data;
+
+          if (json.sesudah && typeof json.sesudah === 'object') {
+            Object.keys(json.sesudah).forEach((sAct) => {
+              const sVal = json.sesudah[sAct];
+              if (sVal === null || sVal === undefined) return;
+              try {
+                const sParam = sAct === 'boot.getState' ? { cabang_id: cabang } : {};
+                setCachedRead(sAct, sParam, sVal);
+                if (sAct === 'boot.getState' && typeof global.applyBootPayload === 'function') {
+                  global.applyBootPayload(sVal);
+                }
+              } catch (_) {}
+            });
+          }
+
+          return o.fullResponse ? json : json.data;
         } catch (err) {
           lastErr = err;
           if (attempt < maxAttempts && (!err.code || err.code >= 500)) {

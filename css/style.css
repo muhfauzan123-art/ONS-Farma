@@ -217,6 +217,15 @@ html.dark .ons-card:hover {
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
+.ons-input.w-auto, .ons-select.w-auto {
+  width: auto;
+}
+@media (min-width: 640px) {
+  .ons-input.sm\:w-auto, .ons-select.sm\:w-auto {
+    width: auto;
+  }
+}
+
 .ons-select {
   appearance: none;
   -webkit-appearance: none;
@@ -1020,9 +1029,6 @@ html.dark .ons-wiz-chip:hover {
   }
 
   /* Login & Context Drawer lega di HP */
-  .ons-login-stage {
-    padding: 1.25rem 1rem !important;
-  }
   .ons-login-card {
     border-radius: 1.25rem !important;
   }
@@ -2811,7 +2817,14 @@ html.dark .ons-pos-ledger {
     radial-gradient(ellipse 64% 56% at 90% 92%, rgba(20, 184, 166, 0.18), transparent 62%),
     radial-gradient(ellipse 52% 40% at 50% 0%, rgba(255, 255, 255, 0.85), transparent 68%),
     linear-gradient(150deg, #EAF3FF 0%, #F2FAFC 52%, #E6F7F5 100%);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+@media (max-width: 520px) {
+  .ons-login-stage {
+    padding: 4.1rem 1rem 1.75rem;
+    align-items: flex-start;
+  }
 }
 html.dark .ons-login-stage {
   background:
@@ -2929,6 +2942,13 @@ html.dark .ons-login-card {
   background:
     radial-gradient(circle at 18% 20%, rgba(255, 255, 255, 0.28), transparent 52%),
     radial-gradient(circle at 86% 85%, rgba(94, 234, 212, 0.32), transparent 50%);
+}
+.ons-login-banner-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .ons-login-body {
@@ -3424,14 +3444,36 @@ html.dark .ons-login-meta-link {
   opacity: 0.75;
 }
 .ons-login-ping-result {
-  margin-top: 0.45rem;
+  margin-top: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.28rem 0.78rem;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.08);
+  border: 1px solid rgba(13, 148, 136, 0.24);
   font-size: 0.72rem;
   font-weight: 600;
-  color: #0D9488;
+  color: #0F766E;
   text-align: center;
 }
+.ons-login-ping-result.hidden {
+  display: none !important;
+}
+.ons-login-ping-result.is-err {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.26);
+  color: #B91C1C;
+}
 html.dark .ons-login-ping-result {
-  color: #2DD4BF;
+  background: rgba(45, 212, 191, 0.12);
+  border-color: rgba(45, 212, 191, 0.28);
+  color: #5EEAD4;
+}
+html.dark .ons-login-ping-result.is-err {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.3);
+  color: #FCA5A5;
 }
 
 .ons-login-portal-pill {
@@ -8334,6 +8376,10 @@ html.dark .ons-mobile-nav-btn.is-active {
 .ons-kpi-card.is-blue,
 .ons-cockpit-card.is-blue {
   --kpi-accent: linear-gradient(90deg, #0284C7, #2DD4BF);
+}
+.ons-pos-filter-select {
+  width: auto !important;
+  min-height: 36px !important;
 }
 .ons-cockpit-card.is-blue::before {
   background: linear-gradient(90deg, #0284C7, #2DD4BF) !important;
