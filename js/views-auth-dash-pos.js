@@ -1092,144 +1092,244 @@
   }
 
   /**
-   * W-01: Halaman Autentikasi Minimalis — Biru Medis & Toska Segar (v18.94.0)
+   * W-01: Portal Autentikasi Modern Apotek — Split Showcase & Biru Medis-Toska (v18.95.0)
    */
+  function _formatLoginTimeWita(dt) {
+    const d = dt || new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    let tgl = '';
+    try {
+      tgl = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (_) {
+      tgl = `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+    }
+    return { clock: `${hh}:${mm} WITA`, date: tgl };
+  }
+
   function renderLoginView(root) {
     const demoMode = API().isDemoMode();
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaLogo = prof.logo_usaha_url || './icons/ons-farma-app-icon.png';
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
+    const usahaTag = prof.tagline || 'Sistem Manajemen Apotek, Kasir FEFO & Layanan Klinis';
     const nowDt = new Date();
     const hr = nowDt.getHours();
     const autoShift = (hr >= 15 && hr < 22) ? 'SORE' : 'PAGI';
+    const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.94.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.95.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
     root.innerHTML = `<div class="ons-login-stage">
       <div class="ons-login-orb ons-login-orb-1" aria-hidden="true"></div>
       <div class="ons-login-orb ons-login-orb-2" aria-hidden="true"></div>
+      <div class="ons-login-grid-bg" aria-hidden="true"></div>
 
-      <button type="button" onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="${isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}" title="${isDark ? 'Mode Terang' : 'Mode Gelap'}" class="ons-login-theme-float">
-        ${_loginIco(isDark ? 'sun' : 'moon', 'w-4 h-4')}
-      </button>
-
-      <div class="ons-login-wrap">
-        <main class="ons-login-card">
-          <div class="ons-login-banner" aria-hidden="true">
-            <div class="ons-login-banner-glow"></div>
-            <svg class="ons-login-banner-svg" viewBox="0 0 420 84" fill="none" preserveAspectRatio="none">
-              <circle cx="52" cy="42" r="36" stroke="white" stroke-opacity="0.16" stroke-width="1.2"/>
-              <circle cx="368" cy="24" r="46" stroke="white" stroke-opacity="0.14" stroke-width="1.2"/>
-              <path d="M116 42h44l10-14 14 28 11-14h108" stroke="white" stroke-opacity="0.22" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <div class="ons-auth-shell">
+        <aside class="ons-auth-showcase">
+          <div class="ons-auth-showcase-bg" aria-hidden="true">
+            <svg class="ons-auth-pattern-svg" viewBox="0 0 460 620" fill="none" preserveAspectRatio="xMidYMid slice">
+              <circle cx="380" cy="70" r="150" stroke="white" stroke-opacity="0.09" stroke-width="1.2"/>
+              <circle cx="380" cy="70" r="95" stroke="white" stroke-opacity="0.12" stroke-width="1"/>
+              <circle cx="65" cy="540" r="145" stroke="#5EEAD4" stroke-opacity="0.14" stroke-width="1.2"/>
+              <path d="M-20 355H92l18-32 24 64 20-48 16 16h125l14-24 18 40 15-16h145" stroke="white" stroke-opacity="0.16" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M352 496h24v-24h16v24h24v16h-24v24h-16v-24h-24z" fill="white" fill-opacity="0.07"/>
             </svg>
           </div>
 
-          <div class="ons-login-body">
-            <header class="ons-login-head">
-              <div class="ons-login-logo-box">
-                <img src="${S().esc(usahaLogo)}" alt="Logo ${S().esc(usahaNama)}" class="ons-login-logo-img"/>
+          <div class="ons-auth-showcase-inner">
+            <div class="ons-auth-top-badge">
+              <span class="ons-auth-pulse-dot" aria-hidden="true"></span>
+              <span>SISTEM OPERASIONAL APOTEK TERPADU</span>
+            </div>
+
+            <div class="ons-auth-brand">
+              <div class="ons-auth-logo-wrap">
+                <img src="${S().esc(usahaLogo)}" alt="Logo ${S().esc(usahaNama)}" class="ons-auth-logo-img"/>
               </div>
-              <h1 class="ons-login-title">${S().esc(usahaNama)}</h1>
-              <p class="ons-login-subtitle">${demoMode ? 'Mode Demo — pilih peran atau Masuk' : 'Masuk akun staf'}</p>
-            </header>
-
-            <form onsubmit="event.preventDefault();window.handleLoginSubmit();" class="ons-login-form" autocomplete="on">
-              ${multiBranch && branches.length > 1 ? `<div class="ons-login-group">
-                <label for="loginBranch" class="ons-login-label">Cabang</label>
-                <div class="ons-login-field-wrap">
-                  <span class="ons-login-field-icon">${_loginIco('building', 'w-4 h-4')}</span>
-                  <select id="loginBranch" class="ons-select ons-login-select">
-                    ${branches.map((bid) => `<option value="${S().esc(bid)}">${S().esc(bid)} &bull; ${S().esc(S().getBranchLabel ? S().getBranchLabel(bid) : bid)}</option>`).join('')}
-                  </select>
-                </div>
-              </div>` : `<input type="hidden" id="loginBranch" value="ONS-01"/>`}
-
-              <div class="ons-login-group">
-                <label for="loginUser" class="ons-login-label">Username</label>
-                <div class="ons-login-field-wrap">
-                  <span class="ons-login-field-icon">${_loginIco('user', 'w-4 h-4')}</span>
-                  <input id="loginUser" name="username" autocomplete="username" oninput="window.clearLoginInlineError();window._syncLoginRolePills && window._syncLoginRolePills(this.value);" class="ons-input" placeholder="${demoMode ? 'pemilik / apj / kasir' : 'Masukkan username'}" value="${demoMode ? 'pemilik' : ''}" required/>
-                </div>
-                ${demoMode ? `<div class="ons-login-quick-row" role="group" aria-label="Masuk cepat akun demo">
-                  <span class="ons-login-quick-label">Cepat:</span>
-                  <div class="ons-login-role-pills">
-                    <button type="button" data-login-role="pemilik" onclick="window.quickRoleLogin('pemilik')" class="ons-login-role-pill is-selected">Pemilik</button>
-                    <button type="button" data-login-role="apj" onclick="window.quickRoleLogin('apj')" class="ons-login-role-pill">APJ</button>
-                    <button type="button" data-login-role="kasir" onclick="window.quickRoleLogin('kasir')" class="ons-login-role-pill">Kasir</button>
-                  </div>
-                </div>` : ''}
+              <div class="ons-auth-brand-text">
+                <h1 class="ons-auth-brand-title">${S().esc(usahaNama)}</h1>
+                <p class="ons-auth-brand-sub">${S().esc(usahaTag)}</p>
               </div>
+            </div>
 
-              <div class="ons-login-group">
-                <div class="ons-login-label-row">
-                  <label for="loginPass" class="ons-login-label">Kata Sandi</label>
-                  ${demoMode ? `<span class="ons-login-hint-demo">Opsional</span>` : ''}
-                </div>
-                <div class="ons-login-field-wrap">
-                  <span class="ons-login-field-icon">${_loginIco('lock', 'w-4 h-4')}</span>
-                  <input id="loginPass" name="password" type="password" autocomplete="current-password" oninput="window.clearLoginInlineError()" onkeyup="window.handleLoginCapsCheck(event)" onkeydown="window.handleLoginCapsCheck(event)" class="ons-input" placeholder="${demoMode ? 'Boleh dikosongkan' : 'Masukkan kata sandi'}" value="" ${demoMode ? '' : 'required'}/>
-                  <button type="button" data-icon-only="1" onclick="window.togglePasswordFieldVis('loginPass', this)" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi" class="ons-login-eye-btn">
-                    ${_loginIco('eye', 'w-4 h-4')}
-                  </button>
-                </div>
-                <div id="loginCapsWarn" class="ons-login-caps hidden">
-                  ${_loginIco('warn', 'w-3.5 h-3.5 shrink-0')}
-                  <span>Caps Lock aktif</span>
+            <div class="ons-auth-livebar">
+              <div class="ons-auth-live-item">
+                <span class="ons-auth-live-ico">${_loginIco('clock', 'w-3.5 h-3.5')}</span>
+                <div>
+                  <div class="ons-auth-live-val font-mono-num" id="loginLiveClock">${S().esc(timeInfo.clock)}</div>
+                  <div class="ons-auth-live-lbl" id="loginLiveDate">${S().esc(timeInfo.date)}</div>
                 </div>
               </div>
-
-              <div class="ons-login-group">
-                <label class="ons-login-label">Shift</label>
-                <input type="hidden" id="loginShift" value="${autoShift}"/>
-                <div class="ons-shift-seg" role="group" aria-label="Pilih Shift">
-                  <button type="button" data-login-shift="PAGI" onclick="window.selectLoginShift('PAGI')" class="ons-shift-seg-btn ${autoShift === 'PAGI' ? 'is-active' : ''}">
-                    ${_loginIco('sun', 'w-3.5 h-3.5 shrink-0')}
-                    <span class="ons-shift-name">Pagi</span>
-                    <span class="ons-shift-time font-mono-num">08–15</span>
-                  </button>
-                  <button type="button" data-login-shift="SORE" onclick="window.selectLoginShift('SORE')" class="ons-shift-seg-btn ${autoShift === 'SORE' ? 'is-active' : ''}">
-                    ${_loginIco('moon', 'w-3.5 h-3.5 shrink-0')}
-                    <span class="ons-shift-name">Sore</span>
-                    <span class="ons-shift-time font-mono-num">15–22</span>
-                  </button>
+              <div class="ons-auth-live-sep" aria-hidden="true"></div>
+              <div class="ons-auth-live-item">
+                <span class="ons-auth-live-ico">${_loginIco(autoShift === 'PAGI' ? 'sun' : 'moon', 'w-3.5 h-3.5')}</span>
+                <div>
+                  <div class="ons-auth-live-val">Shift ${autoShift === 'PAGI' ? 'Pagi' : 'Sore'}</div>
+                  <div class="ons-auth-live-lbl font-mono-num">${autoShift === 'PAGI' ? '08:00 - 15:00' : '15:00 - 22:00'}</div>
                 </div>
               </div>
+            </div>
 
-              <div id="loginInlineError" role="alert" class="ons-login-error hidden">
-                ${_loginIco('warn', 'w-4 h-4 shrink-0')}
-                <span id="loginInlineErrorText"></span>
-              </div>
+            <ul class="ons-auth-pillars" aria-label="Keunggulan Operasional">
+              <li class="ons-auth-pillar">
+                <span class="ons-auth-pillar-ico">${_loginIco('bolt', 'w-4 h-4')}</span>
+                <div>
+                  <div class="ons-auth-pillar-title">Kasir POS &amp; FEFO Otomatis</div>
+                  <div class="ons-auth-pillar-desc">Prioritas batch tercepat &amp; cegah stok kedaluwarsa di meja kasir.</div>
+                </div>
+              </li>
+              <li class="ons-auth-pillar">
+                <span class="ons-auth-pillar-ico">${_loginIco('rx', 'w-4 h-4')}</span>
+                <div>
+                  <div class="ons-auth-pillar-title">E-Resep &amp; Pelayanan Klinis</div>
+                  <div class="ons-auth-pillar-desc">Skrining resep, catatan PRB kronis, hingga copy resep terstruktur.</div>
+                </div>
+              </li>
+              <li class="ons-auth-pillar">
+                <span class="ons-auth-pillar-ico">${_loginIco('shield', 'w-4 h-4')}</span>
+                <div>
+                  <div class="ons-auth-pillar-title">Kendali Stok, PBF &amp; Tutup Shift</div>
+                  <div class="ons-auth-pillar-desc">Faktur masuk, audit CDOB, dan rekonsiliasi kas secara real-time.</div>
+                </div>
+              </li>
+            </ul>
 
-              <button id="loginSubmitBtn" type="submit" class="ons-login-submit-btn">
-                <span>Masuk</span>
-                <span class="ons-login-submit-arrow">${_loginIco('arrowRight', 'w-4 h-4')}</span>
+            <div class="ons-auth-trust-footer">
+              <button type="button" onclick="window.openManualVerifyPrompt()" class="ons-auth-qr-btn">
+                ${_loginIco('qr', 'w-3.5 h-3.5 shrink-0')}
+                <span>Verifikasi Struk / Dokumen QR</span>
               </button>
-            </form>
+              <span class="ons-auth-sec-note">HMAC-SHA256</span>
+            </div>
           </div>
-        </main>
+        </aside>
 
-        <footer class="ons-login-meta-bar">
-          <button type="button" onclick="window.pingBackendHealth()" title="Klik untuk cek koneksi server" class="ons-login-status-btn">
-            <span class="ons-login-dot ${demoMode ? 'is-demo' : 'is-live'}"></span>
-            <span>${demoMode ? 'Mode Demo' : 'Cloud Aktif'}</span>
-          </button>
-          <span class="ons-login-sep" aria-hidden="true">&middot;</span>
-          ${demoMode
-            ? `<button type="button" onclick="window.switchBackendMode('LIVE')" class="ons-login-meta-link">Cloud Live</button>`
-            : `<button type="button" onclick="window.switchBackendMode('DEMO')" class="ons-login-meta-link">Mode Demo</button>`}
-          <span class="ons-login-sep" aria-hidden="true">&middot;</span>
-          <span class="ons-login-ver">v${S().esc(appVer)}</span>
-        </footer>
-        <div id="loginPingResult" class="ons-login-ping-result font-mono-num hidden"></div>
+        <main class="ons-auth-panel">
+          <div class="ons-auth-panel-top">
+            <span class="ons-auth-eyebrow">${demoMode ? 'MODE DEMO SANDBOX' : 'PORTAL AKSES STAF'}</span>
+            <button type="button" onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="${isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}" title="${isDark ? 'Mode Terang' : 'Mode Gelap'}" class="ons-login-theme-float">
+              ${_loginIco(isDark ? 'sun' : 'moon', 'w-4 h-4')}
+            </button>
+          </div>
+
+          <header class="ons-auth-panel-head">
+            <h2 class="ons-login-title">Masuk ke Ruang Kerja</h2>
+            <p class="ons-login-subtitle">${demoMode ? 'Pilih peran demo di bawah atau langsung tekan tombol Masuk.' : 'Masuk menggunakan akun staf terdaftar untuk memulai sesi shift.'}</p>
+          </header>
+
+          <form onsubmit="event.preventDefault();window.handleLoginSubmit();" class="ons-login-form" autocomplete="on">
+            ${multiBranch && branches.length > 1 ? `<div class="ons-login-group">
+              <label for="loginBranch" class="ons-login-label">Lokasi Cabang</label>
+              <div class="ons-login-field-wrap">
+                <span class="ons-login-field-icon">${_loginIco('building', 'w-4 h-4')}</span>
+                <select id="loginBranch" class="ons-select ons-login-select">
+                  ${branches.map((bid) => `<option value="${S().esc(bid)}">${S().esc(bid)} &bull; ${S().esc(S().getBranchLabel ? S().getBranchLabel(bid) : bid)}</option>`).join('')}
+                </select>
+              </div>
+            </div>` : `<input type="hidden" id="loginBranch" value="ONS-01"/>`}
+
+            <div class="ons-login-group">
+              <label for="loginUser" class="ons-login-label">Username</label>
+              <div class="ons-login-field-wrap">
+                <span class="ons-login-field-icon">${_loginIco('user', 'w-4 h-4')}</span>
+                <input id="loginUser" name="username" autocomplete="username" oninput="window.clearLoginInlineError();window._syncLoginRolePills && window._syncLoginRolePills(this.value);" class="ons-input" placeholder="${demoMode ? 'pemilik / apj / kasir' : 'Masukkan username staf'}" value="${demoMode ? 'pemilik' : ''}" required/>
+              </div>
+              ${demoMode ? `<div class="ons-login-quick-row" role="group" aria-label="Masuk cepat akun demo">
+                <span class="ons-login-quick-label">Cepat:</span>
+                <div class="ons-login-role-pills">
+                  <button type="button" data-login-role="pemilik" onclick="window.quickRoleLogin('pemilik')" class="ons-login-role-pill is-selected">Pemilik</button>
+                  <button type="button" data-login-role="apj" onclick="window.quickRoleLogin('apj')" class="ons-login-role-pill">APJ</button>
+                  <button type="button" data-login-role="kasir" onclick="window.quickRoleLogin('kasir')" class="ons-login-role-pill">Kasir</button>
+                </div>
+              </div>` : ''}
+            </div>
+
+            <div class="ons-login-group">
+              <div class="ons-login-label-row">
+                <label for="loginPass" class="ons-login-label">Kata Sandi</label>
+                ${demoMode ? `<span class="ons-login-hint-demo">Opsional di Mode Demo</span>` : ''}
+              </div>
+              <div class="ons-login-field-wrap">
+                <span class="ons-login-field-icon">${_loginIco('lock', 'w-4 h-4')}</span>
+                <input id="loginPass" name="password" type="password" autocomplete="current-password" oninput="window.clearLoginInlineError()" onkeyup="window.handleLoginCapsCheck(event)" onkeydown="window.handleLoginCapsCheck(event)" class="ons-input" placeholder="${demoMode ? 'Boleh dikosongkan' : 'Masukkan kata sandi'}" value="" ${demoMode ? '' : 'required'}/>
+                <button type="button" data-icon-only="1" onclick="window.togglePasswordFieldVis('loginPass', this)" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi" class="ons-login-eye-btn">
+                  ${_loginIco('eye', 'w-4 h-4')}
+                </button>
+              </div>
+              <div id="loginCapsWarn" class="ons-login-caps hidden">
+                ${_loginIco('warn', 'w-3.5 h-3.5 shrink-0')}
+                <span>Caps Lock aktif</span>
+              </div>
+            </div>
+
+            <div class="ons-login-group">
+              <label class="ons-login-label">Jadwal Shift Kerja</label>
+              <input type="hidden" id="loginShift" value="${autoShift}"/>
+              <div class="ons-shift-seg" role="group" aria-label="Pilih Shift">
+                <button type="button" data-login-shift="PAGI" onclick="window.selectLoginShift('PAGI')" class="ons-shift-seg-btn ${autoShift === 'PAGI' ? 'is-active' : ''}">
+                  ${_loginIco('sun', 'w-3.5 h-3.5 shrink-0')}
+                  <span class="ons-shift-name">Pagi</span>
+                  <span class="ons-shift-time font-mono-num">08–15</span>
+                </button>
+                <button type="button" data-login-shift="SORE" onclick="window.selectLoginShift('SORE')" class="ons-shift-seg-btn ${autoShift === 'SORE' ? 'is-active' : ''}">
+                  ${_loginIco('moon', 'w-3.5 h-3.5 shrink-0')}
+                  <span class="ons-shift-name">Sore</span>
+                  <span class="ons-shift-time font-mono-num">15–22</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="loginInlineError" role="alert" class="ons-login-error hidden">
+              ${_loginIco('warn', 'w-4 h-4 shrink-0')}
+              <span id="loginInlineErrorText"></span>
+            </div>
+
+            <button id="loginSubmitBtn" type="submit" class="ons-login-submit-btn">
+              <span>Masuk Ruang Kerja</span>
+              <span class="ons-login-submit-arrow">${_loginIco('arrowRight', 'w-4 h-4')}</span>
+            </button>
+          </form>
+
+          <footer class="ons-login-meta-bar">
+            <button type="button" onclick="window.pingBackendHealth()" title="Klik untuk cek koneksi server" class="ons-login-status-btn">
+              <span class="ons-login-dot ${demoMode ? 'is-demo' : 'is-live'}"></span>
+              <span>${demoMode ? 'Mode Demo' : 'Cloud Aktif'}</span>
+            </button>
+            <span class="ons-login-sep" aria-hidden="true">&middot;</span>
+            ${demoMode
+              ? `<button type="button" onclick="window.switchBackendMode('LIVE')" class="ons-login-meta-link">Cloud Live</button>`
+              : `<button type="button" onclick="window.switchBackendMode('DEMO')" class="ons-login-meta-link">Mode Demo</button>`}
+            <span class="ons-login-sep ons-auth-mobile-only" aria-hidden="true">&middot;</span>
+            <button type="button" onclick="window.openManualVerifyPrompt()" class="ons-login-meta-link ons-auth-mobile-only">Cek QR</button>
+            <span class="ons-login-sep" aria-hidden="true">&middot;</span>
+            <span class="ons-login-ver font-mono-num">v${S().esc(appVer)}</span>
+          </footer>
+          <div id="loginPingResult" class="ons-login-ping-result font-mono-num hidden"></div>
+        </main>
       </div>
     </div>`;
 
     if (global._loginClockTimer) {
       try { clearInterval(global._loginClockTimer); } catch (_) {}
       global._loginClockTimer = null;
+    }
+    if (typeof setInterval === 'function') {
+      global._loginClockTimer = setInterval(() => {
+        const el = typeof document !== 'undefined' && document.getElementById ? document.getElementById('loginLiveClock') : null;
+        if (!el) {
+          try { clearInterval(global._loginClockTimer); } catch (_) {}
+          global._loginClockTimer = null;
+          return;
+        }
+        const cur = _formatLoginTimeWita(new Date());
+        el.textContent = cur.clock;
+        const dtEl = document.getElementById('loginLiveDate');
+        if (dtEl) dtEl.textContent = cur.date;
+      }, 15000);
     }
     if (!demoMode && gasConfigured && API() && typeof API().warmUpBackend === 'function') {
       API().warmUpBackend();
