@@ -1488,12 +1488,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       <div class="rounded-2xl border p-4 shadow-sm" style="background: linear-gradient(135deg, rgba(30,58,138,0.05) 0%, rgba(13,148,136,0.07) 50%, rgba(37,99,235,0.03) 100%); border-color: var(--ons-border);">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <div class="w-7 h-7 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
               </div>
               <h2 class="text-base font-extrabold" style="color:var(--ons-primary)">Kalkulator Dosis Obat &amp; Rekomendasi Klinis Apoteker</h2>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">41 Sediaan Populer</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800 whitespace-nowrap shrink-0">41 Sediaan Populer</span>
             </div>
             
           </div>
@@ -6205,21 +6205,21 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">1</span>
           <div class="min-w-0">
             <div class="font-bold text-xs" style="color:var(--ons-text-main)">Hitung Fisik Laci</div>
-            <div class="text-[11px] truncate" style="color:var(--ons-text-soft)">Kertas &amp; koin pada kalkulator rupiah</div>
+            <div class="text-[11px] leading-snug" style="color:var(--ons-text-soft)">Kertas &amp; koin pada kalkulator rupiah</div>
           </div>
         </div>
         <div class="ons-card p-3.5 border-l-4 border-l-emerald-600 flex items-center gap-3 bg-emerald-500/5">
           <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">2</span>
           <div class="min-w-0">
             <div class="font-bold text-xs" style="color:var(--ons-text-main)">Alokasi Modal &amp; Setoran</div>
-            <div class="text-[11px] truncate" style="color:var(--ons-text-soft)">Sisihkan modal laci &amp; setoran brankas</div>
+            <div class="text-[11px] leading-snug" style="color:var(--ons-text-soft)">Sisihkan modal laci &amp; setoran brankas</div>
           </div>
         </div>
         <div class="ons-card p-3.5 border-l-4 border-l-teal-600 flex items-center gap-3 bg-teal-500/5">
           <span class="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">3</span>
           <div class="min-w-0">
             <div class="font-bold text-xs" style="color:var(--ons-text-main)">Otorisasi PIN &amp; Z-Report</div>
-            <div class="text-[11px] truncate" style="color:var(--ons-text-soft)">Pengesahan APJ &amp; cetak struk rekap</div>
+            <div class="text-[11px] leading-snug" style="color:var(--ons-text-soft)">Pengesahan APJ &amp; cetak struk rekap</div>
           </div>
         </div>
       </div>
@@ -10363,10 +10363,7 @@ S. prn 3 dd 1 tab</textarea>
                     ${S().esc(r.desc || 'Kewenangan hak akses staf apotek.')}
                   </td>
                   <td>
-                    <span class="badge-bpom bpom-bebas inline-flex items-center gap-1.5">
-                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block shrink-0"></span>
-                      <span>${S().esc(r.status || 'Aktif')}</span>
-                    </span>
+                    <span class="badge-bpom bpom-bebas">${S().esc(r.status || 'Aktif')}</span>
                   </td>
                   <td class="text-right">
                     ${!r.editable ? `

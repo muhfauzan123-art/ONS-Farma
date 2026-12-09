@@ -5643,7 +5643,8 @@ html.dark .ons-kpi-card {
   border-radius: 1rem !important;
   border: 1px solid rgba(226, 232, 240, 0.9) !important;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 6px 16px -4px rgba(15, 23, 42, 0.04) !important;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   background-color: var(--ons-bg-card, #FFFFFF) !important;
 }
 html.dark .ons-table-wrap {
@@ -9183,6 +9184,7 @@ html.dark .ons-btn:focus-visible {
   border-radius: 1rem !important;
   border: 1px solid rgba(203, 213, 225, 0.72) !important;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03) !important;
+  overflow-x: auto !important;
 }
 html.dark .ons-table-wrap {
   border-color: rgba(148, 163, 184, 0.14) !important;
