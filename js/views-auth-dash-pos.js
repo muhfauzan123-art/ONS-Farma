@@ -5283,7 +5283,7 @@
         <div class="ons-pos-fee-row font-semibold" style="color:#0050CA;">
           <span class="flex items-center gap-1.5">
             <span>Pembulatan Kasir</span>
-            <span class="text-[9px] px-1 py-0.2 rounded bg-blue-100 text-blue-800 font-normal">Auto</span>
+            <span class="text-[9px] px-1 py-0.2 rounded bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200 font-normal">Auto</span>
           </span>
           <span class="font-mono-num text-right text-xs font-bold">${totals.pembulatan > 0 ? '+' : ''}${S().rp(totals.pembulatan)}</span>
         </div>` : ''}
@@ -5874,7 +5874,16 @@
     if (!tp) return;
     if (tp.characteristic) {
       const devName = tp.deviceName || 'Thermal Printer';
-      const ans = typeof global.confirm === 'function' ? global.confirm(`Printer Bluetooth (${devName}) sudah aktif & terhubung.\n\nKlik OK untuk cetak tes struk uji coba.\nKlik Batal jika ingin menghubungkan ulang perangkat lain.`) : false;
+      const ans = typeof window.onsConfirmAction === 'function'
+        ? await window.onsConfirmAction({
+          tone: 'primary',
+          title: `Printer Bluetooth Terhubung (${devName})`,
+          message: `Perangkat <b>${S().esc(devName)}</b> sudah aktif.<br/>Pilih <b>Cetak Tes Struk</b> untuk menguji cetak, atau <b>Hubungkan Ulang</b> untuk mengganti printer.`,
+          plainText: `Printer Bluetooth (${devName}) sudah aktif & terhubung. Klik Ya untuk cetak tes struk.`,
+          confirmText: 'Cetak Tes Struk',
+          cancelText: 'Hubungkan Ulang'
+        })
+        : false;
       if (ans) {
         const dummyTpl = `[C]<b>${(S().getStoreProfile && S().getStoreProfile().nama_usaha) || 'APOTEK ONS FARMA'}</b>\n[C]Tes Koneksi Bluetooth Printer OK!\n[C]Status: TERHUBUNG & SIAP POS\n[LR]Tanggal||${new Date().toLocaleDateString('id-ID')}\n[C]================================\n[C]Terima kasih\n[CUT]`;
         const bytes = global.StrukEngine ? global.StrukEngine.buildEscPosBytes(dummyTpl, {}, 58) : new TextEncoder().encode('TEST BT PRINTER OK\n\n\n');
@@ -6098,7 +6107,7 @@
     const wa = ((document.getElementById('posQuickCustWa') || {}).value || '').trim();
     const alergi = ((document.getElementById('posQuickCustAlergi') || {}).value || 'Tidak Ada').trim();
     if (!nama) return global.toast('Nama pelanggan wajib diisi.', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Daftarkan pelanggan baru "' + nama + '"?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan pelanggan baru "' + nama + '"?'))) return;
     try {
       const res = await API().callApi('member.save', {
         nama_pasien: nama,
@@ -6138,7 +6147,7 @@
     const nama = ((document.getElementById('posQuickDokNama') || {}).value || '').trim();
     const spec = ((document.getElementById('posQuickDokSpec') || {}).value || '').trim();
     if (!nama) return global.toast('Nama dokter wajib diisi.', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Daftarkan dokter baru "' + nama + '"?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan dokter baru "' + nama + '"?'))) return;
     try {
       await API().callApi('dokter.save', { nama_dokter: nama, spesialisasi: spec }, { isWrite: true });
     } catch (e) {}
@@ -7718,7 +7727,7 @@
       const modeEl = document.querySelector('input[name="voidMode"]:checked');
       const mode = modeEl ? modeEl.value : 'FULL';
       const promptMode = mode === 'PARTIAL' ? 'Retur Sebagian' : 'Void / Retur Penuh';
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Sah-kan ' + promptMode + ' untuk nota ' + noInvoice + '?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Otorisasi Retur', message: 'Sah-kan <b>' + S().esc(promptMode) + '</b> untuk nota <b>' + S().esc(noInvoice) + '</b>?', plainText: 'Konfirmasi: Sah-kan ' + promptMode + ' untuk nota ' + noInvoice + '?', confirmText: 'Ya, Sah-kan Retur' }))) return;
       const payload = {
         no_invoice: noInvoice,
         alasan: (document.getElementById('voidAlasanInp') || {}).value || 'Retur PIN',
@@ -8184,7 +8193,7 @@
       return;
     }
 
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Pembayaran:\nSelesaikan transaksi kasir (' + metode + ') sebesar ' + S().rp(grandTotal) + '?')) {
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'primary', title: 'Konfirmasi Pembayaran Kasir', message: 'Selesaikan transaksi kasir (<b>' + S().esc(metode) + '</b>) sebesar <b>' + S().rp(grandTotal) + '</b>?', plainText: 'Konfirmasi Pembayaran:\nSelesaikan transaksi kasir (' + metode + ') sebesar ' + S().rp(grandTotal) + '?', confirmText: 'Ya, Bayar & Cetak Struk' }))) {
       return;
     }
 

@@ -656,7 +656,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: '16.0.0-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.101.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1045,13 +1045,20 @@
             kas_accounts: ['Pemilik', 'APJ'],
             manual_utang: ['Pemilik', 'APJ'],
             manual_piutang: ['Pemilik', 'APJ'],
-            ttf_piutang: ['Pemilik', 'APJ']
+            ttf_piutang: ['Pemilik', 'APJ'],
+            jadwal_kerja: ['Pemilik', 'APJ', 'Kasir'],
+            presensi_logs: ['Pemilik', 'APJ', 'Kasir'],
+            payroll_config: ['Pemilik', 'APJ'],
+            tele_refill: ['Pemilik', 'APJ', 'Kasir'],
+            internal_transfers: ['Pemilik', 'APJ', 'Kasir'],
+            opname_hist: ['Pemilik', 'APJ']
           };
           const src = (db.shared_sync && typeof db.shared_sync === 'object') ? db.shared_sync : {};
           const out = {};
           Object.keys(src).forEach((k) => {
-            if (policy[k] && policy[k].includes(role) && Array.isArray(src[k])) {
-              out[k] = src[k].slice();
+            if (policy[k] && policy[k].includes(role)) {
+              if (Array.isArray(src[k])) out[k] = src[k].slice();
+              else if (k === 'payroll_config' && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
             }
           });
           return out;
@@ -3766,12 +3773,21 @@
         kas_accounts: ['Pemilik', 'APJ'],
         manual_utang: ['Pemilik', 'APJ'],
         manual_piutang: ['Pemilik', 'APJ'],
-        ttf_piutang: ['Pemilik', 'APJ']
+        ttf_piutang: ['Pemilik', 'APJ'],
+        jadwal_kerja: ['Pemilik', 'APJ', 'Kasir'],
+        presensi_logs: ['Pemilik', 'APJ', 'Kasir'],
+        payroll_config: ['Pemilik', 'APJ'],
+        tele_refill: ['Pemilik', 'APJ', 'Kasir'],
+        internal_transfers: ['Pemilik', 'APJ', 'Kasir'],
+        opname_hist: ['Pemilik', 'APJ']
       };
       const src = (db.shared_sync && typeof db.shared_sync === 'object') ? db.shared_sync : {};
       const out = {};
       Object.keys(src).forEach((k) => {
-        if (policy[k] && policy[k].includes(role) && Array.isArray(src[k])) out[k] = src[k].slice();
+        if (policy[k] && policy[k].includes(role)) {
+          if (Array.isArray(src[k])) out[k] = src[k].slice();
+          else if (k === 'payroll_config' && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
+        }
       });
       return { shared_sync: out };
     }
@@ -3784,30 +3800,48 @@
         kas_accounts: { read: ['Pemilik', 'APJ'], write: ['Pemilik'], limit: 30, idKey: 'id_akun' },
         manual_utang: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 150, idKey: 'id_utang' },
         manual_piutang: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 150, idKey: 'id_piutang' },
-        ttf_piutang: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 150, idKey: 'id_ttf' }
+        ttf_piutang: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 150, idKey: 'id_ttf' },
+        jadwal_kerja: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ'], limit: 60, idKey: 'id_jadwal' },
+        presensi_logs: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], limit: 150, idKey: 'id_presensi' },
+        payroll_config: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], isObject: true, limit: 1 },
+        tele_refill: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], limit: 200, idKey: 'id' },
+        internal_transfers: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], limit: 150, idKey: 'id' },
+        opname_hist: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 100, idKey: 'id' }
       };
       const kvKey = String((d && d.kv_key) || '').trim();
       const pol = policy[kvKey];
       if (!pol) throw new Error('Kunci sinkronisasi tidak dikenal: ' + kvKey);
       if (!pol.write.includes(role)) throw new Error('AKSES DITOLAK: Role ' + role + ' tidak berhak mengubah ' + kvKey);
       if (!db.shared_sync || typeof db.shared_sync !== 'object') db.shared_sync = {};
-      const curList = Array.isArray(db.shared_sync[kvKey]) ? db.shared_sync[kvKey].slice() : [];
-      let nextList;
-      if (d && d.mode === 'append' && d.item && typeof d.item === 'object') {
-        nextList = curList;
-        const idK = pol.idKey;
-        const newId = idK && d.item[idK] ? String(d.item[idK]) : '';
-        if (newId) {
-          const idx = nextList.findIndex((x) => x && String(x[idK] || '') === newId);
-          if (idx >= 0) nextList[idx] = d.item;
-          else nextList.push(d.item);
+      if (pol.isObject) {
+        const curObj = (db.shared_sync[kvKey] && typeof db.shared_sync[kvKey] === 'object' && !Array.isArray(db.shared_sync[kvKey]))
+          ? Object.assign({}, db.shared_sync[kvKey]) : {};
+        if (d && d.mode === 'append' && d.item && typeof d.item === 'object' && !Array.isArray(d.item)) {
+          db.shared_sync[kvKey] = Object.assign({}, curObj, d.item);
         } else {
-          nextList.push(d.item);
+          const srcObj = (d && d.items && typeof d.items === 'object' && !Array.isArray(d.items))
+            ? d.items : ((d && d.item && typeof d.item === 'object' && !Array.isArray(d.item)) ? d.item : {});
+          db.shared_sync[kvKey] = Object.assign({}, srcObj);
         }
       } else {
-        nextList = Array.isArray(d && d.items) ? d.items.slice() : [];
+        const curList = Array.isArray(db.shared_sync[kvKey]) ? db.shared_sync[kvKey].slice() : [];
+        let nextList;
+        if (d && d.mode === 'append' && d.item && typeof d.item === 'object') {
+          nextList = curList;
+          const idK = pol.idKey;
+          const newId = idK && d.item[idK] ? String(d.item[idK]) : '';
+          if (newId) {
+            const idx = nextList.findIndex((x) => x && String(x[idK] || '') === newId);
+            if (idx >= 0) nextList[idx] = d.item;
+            else nextList.push(d.item);
+          } else {
+            nextList.push(d.item);
+          }
+        } else {
+          nextList = Array.isArray(d && d.items) ? d.items.slice() : [];
+        }
+        db.shared_sync[kvKey] = nextList.slice(-pol.limit);
       }
-      db.shared_sync[kvKey] = nextList.slice(-pol.limit);
       db.epoch = Number(db.epoch || 1) + 1;
       saveDb(db);
       return { ok: true, kv_key: kvKey, items: db.shared_sync[kvKey], updated_at: nowIso };

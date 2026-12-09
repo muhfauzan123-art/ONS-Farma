@@ -2641,11 +2641,11 @@
       </div>
     </div>`, '440px');
   };
-  global.saveKategoriFromModal = (id) => {
+  global.saveKategoriFromModal = async (id) => {
     const nama = ((document.getElementById('kategoriNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('kategoriStatusInp') || {}).value || 'Aktif').trim();
     if (!nama) return global.toast('Nama kategori wajib diisi!', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm(id ? 'Konfirmasi: Simpan perubahan kategori "' + nama + '"?' : 'Konfirmasi: Tambahkan kategori baru "' + nama + '"?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan kategori "' + nama + '"?' : 'Konfirmasi: Tambahkan kategori baru "' + nama + '"?'))) return;
     const list = _getMasterKategoriList().slice();
     if (id) {
       const idx = list.findIndex((k) => k.id_kategori === id);
@@ -2719,11 +2719,11 @@
       </div>
     </div>`, '440px');
   };
-  global.saveSatuanFromModal = (id) => {
+  global.saveSatuanFromModal = async (id) => {
     const nama = ((document.getElementById('satuanNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('satuanStatusInp') || {}).value || 'Aktif').trim();
     if (!nama) return global.toast('Nama satuan kemasan wajib diisi!', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm(id ? 'Konfirmasi: Simpan perubahan satuan "' + nama + '"?' : 'Konfirmasi: Tambahkan satuan baru "' + nama + '"?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan satuan "' + nama + '"?' : 'Konfirmasi: Tambahkan satuan baru "' + nama + '"?'))) return;
     const list = _getMasterSatuanList().slice();
     if (id) {
       const idx = list.findIndex((s) => s.id_satuan === id);
@@ -2797,11 +2797,11 @@
       </div>
     </div>`, '440px');
   };
-  global.saveRakFromModal = (id) => {
+  global.saveRakFromModal = async (id) => {
     const nama = ((document.getElementById('rakNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('rakStatusInp') || {}).value || 'Aktif').trim();
     if (!nama) return global.toast('Nama rak wajib diisi!', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm(id ? 'Konfirmasi: Simpan perubahan lokasi rak "' + nama + '"?' : 'Konfirmasi: Tambahkan lokasi rak baru "' + nama + '"?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan lokasi rak "' + nama + '"?' : 'Konfirmasi: Tambahkan lokasi rak baru "' + nama + '"?'))) return;
     const list = _getMasterRakList().slice();
     if (id) {
       const idx = list.findIndex((r) => r.id_rak === id);
@@ -2875,11 +2875,11 @@
       </div>
     </div>`, '440px');
   };
-  global.saveGudangFromModal = (id) => {
+  global.saveGudangFromModal = async (id) => {
     const nama = ((document.getElementById('gudangNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('gudangStatusInp') || {}).value || 'Aktif').trim();
     if (!nama) return global.toast('Nama gudang wajib diisi!', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm(id ? 'Konfirmasi: Simpan perubahan gudang "' + nama + '"?' : 'Konfirmasi: Tambahkan gudang baru "' + nama + '"?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan gudang "' + nama + '"?' : 'Konfirmasi: Tambahkan gudang baru "' + nama + '"?'))) return;
     const list = _getMasterGudangList().slice();
     if (id) {
       const idx = list.findIndex((g) => g.id_gudang === id);
@@ -2957,12 +2957,12 @@
       </div>
     </div>`, '440px');
   };
-  global.saveKatPelangganFromModal = (id) => {
+  global.saveKatPelangganFromModal = async (id) => {
     const nama = ((document.getElementById('katPelangganNamaInp') || {}).value || '').trim();
     const kode = (((document.getElementById('katPelangganKodeInp') || {}).value || '').trim() || 'REG').toUpperCase();
     const status = ((document.getElementById('katPelangganStatusInp') || {}).value || 'Aktif').trim();
     if (!nama) return global.toast('Nama kategori pelanggan wajib diisi!', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm(id ? 'Konfirmasi: Simpan perubahan kategori pelanggan "' + nama + '"?' : 'Konfirmasi: Tambahkan kategori pelanggan baru "' + nama + '"?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan kategori pelanggan "' + nama + '"?' : 'Konfirmasi: Tambahkan kategori pelanggan baru "' + nama + '"?'))) return;
     const list = _getMasterKatPelangganList().slice();
     if (id) {
       const idx = list.findIndex((kp) => kp.id_kat_pelanggan === id);
@@ -3034,11 +3034,11 @@
       </div>
     </div>`, '440px');
   };
-  global.savePajakFromModal = (id) => {
+  global.savePajakFromModal = async (id) => {
     const nama = ((document.getElementById('pajakNamaInp') || {}).value || '').trim();
     const nilai = Number((document.getElementById('pajakNilaiInp') || {}).value || 0);
     if (!nama) return global.toast('Nama pajak wajib diisi!', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm(id ? 'Konfirmasi: Simpan perubahan data pajak "' + nama + '" (' + nilai + '%)?' : 'Konfirmasi: Tambahkan data pajak baru "' + nama + '" (' + nilai + '%)?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan data pajak "' + nama + '" (' + nilai + '%)?' : 'Konfirmasi: Tambahkan data pajak baru "' + nama + '" (' + nilai + '%)?'))) return;
     const list = _getMasterPajakList().slice();
     if (id) {
       const idx = list.findIndex((p) => p.id_pajak === id);
@@ -3291,7 +3291,7 @@
       const nama = ((document.getElementById('mdPelNama') || {}).value || '').trim();
       if (!nama) throw new Error('Nama pelanggan wajib diisi!');
       const isEdit = Boolean(idMember);
-      if (typeof global.confirm === 'function' && !global.confirm(isEdit ? 'Konfirmasi: Simpan perubahan data pelanggan "' + nama + '"?' : 'Konfirmasi: Daftarkan pelanggan baru "' + nama + '"?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(isEdit ? 'Konfirmasi: Simpan perubahan data pelanggan "' + nama + '"?' : 'Konfirmasi: Daftarkan pelanggan baru "' + nama + '"?'))) return;
       const rawRm = ((document.getElementById('mdPelNoRm') || {}).value || '').trim();
       const rawKode = ((document.getElementById('mdPelKode') || {}).value || '').trim();
       const autoSeed = String(Date.now()).slice(-6);
@@ -3392,7 +3392,7 @@
       const nama = ((document.getElementById('mdDokNama') || {}).value || '').trim();
       if (!nama) throw new Error('Nama dokter wajib diisi!');
       const isEdit = Boolean(idDokter);
-      if (typeof global.confirm === 'function' && !global.confirm(isEdit ? 'Konfirmasi: Simpan perubahan data dokter "' + nama + '"?' : 'Konfirmasi: Daftarkan dokter baru "' + nama + '"?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(isEdit ? 'Konfirmasi: Simpan perubahan data dokter "' + nama + '"?' : 'Konfirmasi: Daftarkan dokter baru "' + nama + '"?'))) return;
       const nikSatuSehat = ((document.getElementById('mdDokNik') || {}).value || '').trim();
       _saveExtraRecord(DOKTER_EXTRA_KEY, idDokter, nama, { nik_satusehat: nikSatuSehat });
       await API().callApi('dokter.save', {
@@ -3819,7 +3819,7 @@
     const breakdown = Object.entries(counts).filter(([k, v]) => v > 0).map(([k, v]) => `${k}: ${v} produk`).join('\n• ');
     const confirmMsg = `Konfirmasi Deteksi Otomatis Golongan BPOM:\nSistem mendeteksi ${changes.length} dari ${list.length} obat dapat diperbarui golongannya secara otomatis berdasarkan zat aktif, NIE BPOM, dan nama produk:\n• ${breakdown}\n\nTerapkan pembaruan golongan obat sekarang?`;
 
-    if (typeof global.confirm === 'function' && !global.confirm(confirmMsg)) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmMsg))) return;
 
     try {
       changes.forEach((ch) => {
@@ -3860,12 +3860,12 @@
     if (global.navigateView) global.navigateView('gudang', 'kartu-stok');
   };
 
-  global.toggleObatStatusJual = (idObat) => {
+  global.toggleObatStatusJual = async (idObat) => {
     const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
     if (!o) return;
     const isAktif = String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
     const nextStatus = isAktif ? 'NONAKTIF (Tidak Dijual)' : 'AKTIF (Dijual)';
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Ubah status produk "' + o.nama_dagang + '" menjadi ' + nextStatus + '?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Ubah status produk "' + o.nama_dagang + '" menjadi ' + nextStatus + '?'))) return;
     o.status_aktif = isAktif ? 'NONAKTIF' : 'AKTIF';
     if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
     if (typeof S().saveState === 'function') S().saveState();
@@ -4905,7 +4905,7 @@
                         ${p.diff_rp !== 0 ? `<div class="text-[9px] text-slate-400">${p.diff_rp > 0 ? '+' : ''}${S().rp(p.diff_rp)}</div>` : ''}
                       </td>
                       <td class="text-xs">
-                        <span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${p.status_batch === 'AKTIF' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+                        <span class="text-[10px] font-bold px-1.5 py-0.2 rounded ${p.status_batch === 'AKTIF' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}">
                           ${S().esc(p.status_batch)}
                         </span>
                       </td>
@@ -5247,7 +5247,7 @@
                   <td class="font-mono-num text-xs">1 ${S().esc(s1)}</td>
                   <td class="font-mono-num text-xs">${seeCost ? S().rp(o.hpp_avg || 0) : '-'}</td>
                   <td class="font-mono-num font-bold text-blue-600 text-xs">${S().rp(h1)}</td>
-                  <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
+                  <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
                 </tr>
                 ${valid2 ? `
                 <tr>
@@ -5255,7 +5255,7 @@
                   <td class="font-mono-num text-xs">${r2} ${S().esc(s1)}</td>
                   <td class="font-mono-num text-xs">${seeCost ? S().rp(Number(o.hpp_avg || 0) * r2) : '-'}</td>
                   <td class="font-mono-num font-bold text-emerald-600 text-xs">${S().rp(h2)}</td>
-                  <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
+                  <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
                 </tr>` : ''}
                 ${valid3 ? `
                 <tr>
@@ -5263,7 +5263,7 @@
                   <td class="font-mono-num text-xs">${r3} ${S().esc(s1)}</td>
                   <td class="font-mono-num text-xs">${seeCost ? S().rp(Number(o.hpp_avg || 0) * r3) : '-'}</td>
                   <td class="font-mono-num font-bold text-indigo-600 dark:text-indigo-400 text-xs">${S().rp(h3)}</td>
-                  <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
+                  <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
                 </tr>` : ''}
               </tbody>
             </table>
@@ -7435,7 +7435,9 @@
       const hBes = satBes ? parseNum('wHrgBes', rasioBesar > 1 ? hUmum * rasioBesar : 0) : 0;
 
       if (hppVal > 0 && hUmum < hppVal) {
-        const ok = global.confirm('PERINGATAN MARGIN (ANTI-RUGI): Harga jual eceran di bawah HPP (' + S().rp(hppVal) + '). Tetap simpan?');
+        const ok = typeof window.onsConfirmAction === 'function'
+          ? await window.onsConfirmAction({ tone: 'warning', title: 'Peringatan Margin (Anti-Rugi)', plainText: 'PERINGATAN MARGIN (ANTI-RUGI): Harga jual eceran di bawah HPP (' + S().rp(hppVal) + '). Tetap simpan?', confirmText: 'Ya, Tetap Simpan' })
+          : true;
         if (!ok) return;
       }
 
@@ -7443,7 +7445,7 @@
       const confirmObatMsg = isEditObat
         ? ('Konfirmasi: Simpan perubahan data produk "' + nama + '"?')
         : ('Konfirmasi: Tambahkan produk baru "' + nama + '" ke Master Data Obat?');
-      if (typeof global.confirm === 'function' && !global.confirm(confirmObatMsg)) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmObatMsg))) return;
 
       const rawStokMin = val('wStokMin');
       const rawStokMax = val('wStokMax');
@@ -10506,7 +10508,7 @@
       const oObj = bObj ? (S().AppState.masterObat || []).find((o) => o.id_obat === bObj.id_obat) : null;
       const namaObat = oObj ? oObj.nama_dagang : (bObj ? bObj.no_batch : 'Batch');
       const sat = oObj ? (oObj.satuan_1 || oObj.satuan_dasar || 'unit') : 'unit';
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Penyesuaian Stok:\nUbah stok fisik "' + namaObat + '" (Batch: ' + (bObj ? bObj.no_batch : '-') + ') menjadi ' + qtyFisik + ' ' + sat + '?\nPenyebab: ' + penyebab)) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penyesuaian Stok:\nUbah stok fisik "' + namaObat + '" (Batch: ' + (bObj ? bObj.no_batch : '-') + ') menjadi ' + qtyFisik + ' ' + sat + '?\nPenyebab: ' + penyebab))) return;
       const res = await API().callApi('stok.opnameSave', {
         is_adjustment: true,
         penyebab,
@@ -10642,7 +10644,7 @@
       const tujuan = mode === 'CABANG' ? (document.getElementById('mvTujuanCab') || {}).value : (document.getElementById('mvTujuanInt') || {}).value;
 
       if (asDraft) {
-        if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Simpan draf perpindahan stok ' + qty + ' unit "' + (ob.nama_dagang || idObat) + '"?')) return;
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan draf perpindahan stok ' + qty + ' unit "' + (ob.nama_dagang || idObat) + '"?'))) return;
         const drafts = _readJsonLs('ONS_TRANSFER_DRAFTS_V1', []);
         drafts.unshift({
           id: 'DRF-' + Date.now().toString().slice(-6),
@@ -10657,7 +10659,7 @@
       }
 
       if (mode === 'CABANG') {
-        if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Mutasi Antar-Cabang:\nKirim ' + qty + ' unit "' + (ob.nama_dagang || idObat) + '" dari cabang ' + asal + ' ke ' + tujuan + '?')) return;
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Mutasi Antar-Cabang:\nKirim ' + qty + ' unit "' + (ob.nama_dagang || idObat) + '" dari cabang ' + asal + ' ke ' + tujuan + '?'))) return;
         const res = await API().callApi('cabang.transferSend', { cabang_asal: asal, cabang_tujuan: tujuan, items: [{ id_obat: idObat, qty }], catatan }, { isWrite: true });
         S().closeModal();
         global.toast('Surat Jalan ' + (res.item ? res.item.no_surat_jalan : 'Mutasi') + ' terkirim!', 'ok');
@@ -10668,7 +10670,7 @@
       if (asal === tujuan) throw new Error('Lokasi tujuan wajib berbeda dari lokasi asal.');
       const avStok = S().getSellableStok(idObat);
       if (avStok < qty) throw new Error(`Stok tersedia hanya ${avStok} ${ob.satuan_dasar || 'unit'}.`);
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Perpindahan Stok:\nPindahkan ' + qty + ' ' + (ob.satuan_1 || ob.satuan_dasar || 'unit') + ' "' + (ob.nama_dagang || idObat) + '" dari ' + asal + ' ke ' + tujuan + '?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perpindahan Stok:\nPindahkan ' + qty + ' ' + (ob.satuan_1 || ob.satuan_dasar || 'unit') + ' "' + (ob.nama_dagang || idObat) + '" dari ' + asal + ' ke ' + tujuan + '?'))) return;
       const hppUnit = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
       const list = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []);
       const noTrx = 'TRF-INT/' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '/' + String(list.length + 1).padStart(3, '0');
@@ -10682,6 +10684,7 @@
         catatan
       });
       _writeJsonLs('ONS_INTERNAL_TRANSFERS_V1', list);
+      if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('internal_transfers', list, 'replace');
       S().closeModal();
       global.toast(`Perpindahan stok ${ob.nama_dagang || idObat} (${qty} unit) ke ${tujuan} tercatat!`, 'ok');
       global.renderActiveView();
@@ -10765,6 +10768,7 @@
       okCount++;
     });
     _writeJsonLs('ONS_INTERNAL_TRANSFERS_V1', list);
+    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('internal_transfers', list, 'replace');
     S().closeModal();
     global.toast(`${okCount} baris perpindahan stok berhasil diimport!`, okCount ? 'ok' : 'warn');
     global.renderActiveView();
@@ -10840,7 +10844,7 @@
       }
       const edDays = typeof S().daysUntil === 'function' ? S().daysUntil(normEd) : 999;
       if (edDays < 0) {
-        if (typeof global.confirm !== 'function' || !global.confirm(`PERINGATAN ED: Tanggal kadaluarsa ${normEd} sudah terlewat (EXPIRED).\nApakah Anda yakin tetap ingin mencatat batch ini?`)) {
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Peringatan Batch Kadaluarsa (ED)', plainText: `PERINGATAN ED: Tanggal kadaluarsa ${normEd} sudah terlewat (EXPIRED).\nApakah Anda yakin tetap ingin mencatat batch ini?`, confirmText: 'Ya, Tetap Catat' }))) {
           return;
         }
       }
@@ -10869,7 +10873,7 @@
       .filter((id) => opnameDraftQty[id] !== '' && opnameDraftQty[id] !== undefined)
       .map((id) => ({ id_batch: id, qty_fisik: Number(opnameDraftQty[id]), penyebab: 'Stok Opname', catatan: reasonText, alasan: reasonText }));
     if (!entries.length) { global.toast('Isi minimal 1 hitungan fisik batch sebelum menyimpan!', 'warn'); return; }
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?'))) return;
     try {
       const res = await API().callApi('stok.opnameSave', { entries, penyebab: 'Stok Opname', catatan: reasonText }, { isWrite: true });
       const hist = _readJsonLs('ONS_OPNAME_HIST_V1', []);
@@ -10883,6 +10887,7 @@
         catatan: reasonText
       });
       _writeJsonLs('ONS_OPNAME_HIST_V1', hist);
+      if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('opname_hist', hist, 'replace');
       opnameDraftQty = {};
       opnameSessionActive = false;
       global.toast('Stock Opname berhasil disimpan (' + (res.adjusted || entries.length) + ' batch diperbarui ke Kartu Stok).', 'ok');
@@ -11016,7 +11021,7 @@
       if (inp.value !== '') entries.push({ id_batch: inp.getAttribute('data-opname-batch'), qty_fisik: Number(inp.value) });
     });
     if (!entries.length) { global.toast('Isi minimal 1 batch fisik.', 'warn'); return; }
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?'))) return;
     try {
       const res = await API().callApi('stok.opnameSave', { entries }, { isWrite: true });
       S().closeModal();
@@ -11530,7 +11535,7 @@
       const namaPbf = ((document.getElementById('pbfNamaInp') || {}).value || '').trim();
       if (!namaPbf) throw new Error('Nama supplier PBF wajib diisi!');
       const isEdit = Boolean(idPbf);
-      if (typeof global.confirm === 'function' && !global.confirm(isEdit ? 'Konfirmasi: Simpan perubahan data supplier PBF "' + namaPbf + '"?' : 'Konfirmasi: Daftarkan supplier PBF baru "' + namaPbf + '"?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(isEdit ? 'Konfirmasi: Simpan perubahan data supplier PBF "' + namaPbf + '"?' : 'Konfirmasi: Daftarkan supplier PBF baru "' + namaPbf + '"?'))) return;
       _saveExtraRecord(SUPPLIER_EXTRA_KEY, idPbf, namaPbf, {
         min_order: Math.max(0, Number((document.getElementById('pbfMinOrderInp') || {}).value || 0)),
         alamat: ((document.getElementById('pbfAlamatInp') || {}).value || '').trim()
@@ -14856,7 +14861,7 @@
       );
       const jenisPenerimaan = grnHeader.jenis_penerimaan || 'BELI_PUTUS';
       const stUser = (S().AppState && S().AppState.user && S().AppState.user.nama) || 'APJ / Pemilik';
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item, Total ' + S().rp(netto) + ') dan masukkan ke stok FEFO?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item, Total ' + S().rp(netto) + ') dan masukkan ke stok FEFO?'))) return;
       const res = await API().callApi('pengadaan.fakturSave', {
         id_sp: grnHeader.id_sp || '',
         sp_status: grnHeader.id_sp ? (grnHeader.sp_status || 'SELESAI_DITERIMA') : '',
@@ -15082,7 +15087,7 @@
     const qty = Number(qtyEl ? qtyEl.value : 0);
     const alasan = reasonEl ? reasonEl.value : 'Retur Batch ED Dekat';
     if (!qty || qty <= 0) return global.toast('Qty retur harus lebih dari 0.', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Retur Barang:\nKeluarkan ' + qty + ' unit batch ini untuk retur ke PBF?\nAlasan: ' + alasan)) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Barang', plainText: 'Konfirmasi Retur Barang:\nKeluarkan ' + qty + ' unit batch ini untuk retur ke PBF?\nAlasan: ' + alasan, confirmText: 'Ya, Keluarkan Retur' }))) return;
     S().closeModal();
     await window.prosesReturBar(idBatch, qty, alasan);
   };
@@ -15376,7 +15381,7 @@
       if (catEl) returFormState.catatan = String(catEl.value || '').trim();
       if (!returFormState.items.length) throw new Error('Tambahkan minimal 1 batch produk untuk diretur.');
       const noBar = returFormState.no_bar || ('BAR-' + (returFormState.tanggal || new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '-' + String(Date.now()).slice(-3));
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Retur Pembelian ke PBF:\nProses retur ' + returFormState.items.length + ' item produk (No. BAR: ' + noBar + ')?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Pembelian ke PBF', plainText: 'Konfirmasi Retur Pembelian ke PBF:\nProses retur ' + returFormState.items.length + ' item produk (No. BAR: ' + noBar + ')?', confirmText: 'Ya, Proses Retur' }))) return;
       const fullAlasan = `${returFormState.alasan} [${returFormState.metode}] ${returFormState.catatan || ''}`.trim();
       let totalCut = 0;
       for (let i = 0; i < returFormState.items.length; i++) {
@@ -15574,7 +15579,7 @@
       const qtyRet = Number((document.getElementById('knsReturQty') || {}).value || 0);
       const alasan = (document.getElementById('knsReturAlasan') || {}).value || '';
       if (!qtyRet || qtyRet <= 0) return global.toast('Kuantitas penarikan harus lebih dari 0!', 'warn');
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Tarik Konsinyasi:\nTarik ' + qtyRet + ' unit barang konsinyasi dari etalase/gudang?\nAlasan: ' + alasan)) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Tarik Konsinyasi', plainText: 'Konfirmasi Tarik Konsinyasi:\nTarik ' + qtyRet + ' unit barang konsinyasi dari etalase/gudang?\nAlasan: ' + alasan, confirmText: 'Ya, Tarik Konsinyasi' }))) return;
       const res = await API().callApi('konsinyasi.returnUnsold', {
         id_batch: idBatch,
         qty_retur: qtyRet,
@@ -16477,8 +16482,9 @@
       const newH2 = (o.satuan_2 || o.satuan_sedang) && r2 > 1 ? newH1 * r2 : Number(o.harga_sedang || 0);
       const newH3 = (o.satuan_3 || o.satuan_besar) && r3 > 1 ? newH1 * r3 : Number(o.harga_besar || 0);
 
-      const ok = typeof global.confirm === 'function'
-        ? global.confirm(`Sesuaikan harga jual "${o.nama_dagang}"?\n\n• Harga Beli Baru: ${S().rp(hpp)}\n• Harga Jual Lama: ${S().rp(oldH1)}\n• Harga Jual Baru (+${markupPct}%): ${S().rp(newH1)}`)
+      const adjustMsg = `Sesuaikan harga jual "${o.nama_dagang}"?\n\n• Harga Beli Baru: ${S().rp(hpp)}\n• Harga Jual Lama: ${S().rp(oldH1)}\n• Harga Jual Baru (+${markupPct}%): ${S().rp(newH1)}`;
+      const ok = typeof window.onsConfirmAction === 'function'
+        ? await window.onsConfirmAction({ tone: 'primary', title: 'Konfirmasi Penyesuaian Harga', plainText: adjustMsg, confirmText: 'Ya, Perbarui Harga' })
         : true;
       if (!ok) return;
 
@@ -17512,7 +17518,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.100.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.101.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

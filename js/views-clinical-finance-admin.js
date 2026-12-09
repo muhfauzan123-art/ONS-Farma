@@ -1406,7 +1406,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       el.textContent = res.peringatan;
     });
     document.querySelectorAll('.calc-jadwal-pills').forEach((el) => {
-      el.innerHTML = res.jadwalWaktu.map((j) => `<span class="px-2 py-0.5 rounded-full font-bold text-[10px] bg-blue-50 text-blue-700 border border-blue-200">⏰ ${S().esc(j)}</span>`).join(' ');
+      el.innerHTML = res.jadwalWaktu.map((j) => `<span class="px-2 py-0.5 rounded-full font-bold text-[10px] bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-sky-300 dark:border-blue-800 inline-flex items-center gap-1"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>${S().esc(j)}</span>`).join(' ');
     });
 
     // 2. Buttons
@@ -1559,7 +1559,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <svg class="w-4 h-4 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               <h3 class="font-extrabold text-sm">Parameter Pasien &amp; Sediaan Obat</h3>
             </div>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200">${S().esc((curPreset && curPreset.kategori) || 'Formula Farmasi')}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-sky-300 dark:border-blue-800">${S().esc((curPreset && curPreset.kategori) || 'Formula Farmasi')}</span>
           </div>
 
           <!-- Data Pasien -->
@@ -1728,7 +1728,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             <div class="p-2.5 rounded-2xl border bg-slate-50 dark:bg-slate-900/40 space-y-1.5" style="border-color:var(--ons-border)">
               <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Jadwal Minum Terjadwal:</div>
               <div class="calc-jadwal-pills flex flex-wrap gap-1.5">
-                ${res.jadwalWaktu.map((j) => `<span class="px-2 py-0.5 rounded-full font-bold text-[10px] bg-blue-50 text-blue-700 border border-blue-200">⏰ ${S().esc(j)}</span>`).join(' ')}
+                ${res.jadwalWaktu.map((j) => `<span class="px-2 py-0.5 rounded-full font-bold text-[10px] bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-sky-300 dark:border-blue-800 inline-flex items-center gap-1"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>${S().esc(j)}</span>`).join(' ')}
               </div>
             </div>
 
@@ -2656,7 +2656,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.saveKlinisSubmit = async () => {
     try {
       const psn = (document.getElementById('klPasien') || {}).value || 'Pasien';
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Simpan catatan rekam klinis & SOAP untuk pasien "' + psn + '"?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan catatan rekam klinis & SOAP untuk pasien "' + psn + '"?'))) return;
       await API().callApi('klinis.save', {
         nama_pasien: document.getElementById('klPasien').value,
         dokter_asal: document.getElementById('klDokter').value,
@@ -2970,7 +2970,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const memId = document.getElementById('skrMemId').value;
       const m = S().AppState.members.find((x) => x.id_member === memId);
       if (!m) throw new Error('Pasien tidak ditemukan.');
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Simpan hasil skrining kesehatan pasien ini?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan hasil skrining kesehatan pasien ini?'))) return;
       let arr = [];
       try { arr = JSON.parse(m.riwayat_skrining_json || '[]'); } catch (e) {}
       if (!Array.isArray(arr)) arr = [];
@@ -3006,7 +3006,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.saveMemberPrbSubmit = async () => {
     try {
       const nama = ((document.getElementById('mbNama') || {}).value || '').trim() || 'Pasien';
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Daftarkan pasien/member baru "' + nama + '"?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan pasien/member baru "' + nama + '"?'))) return;
       await API().callApi('member.save', {
         nama_pasien: document.getElementById('mbNama').value,
         no_hp: document.getElementById('mbHp').value,
@@ -4477,10 +4477,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       if (btn) btn.className = `ons-btn ${k === akunKasJenisTemp ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-2`;
     });
   };
-  global.saveAkunKasModal = () => {
+  global.saveAkunKasModal = async () => {
     const nama = String((document.getElementById('akNamaInp') || {}).value || '').trim();
     if (!nama) return global.toast('Nama Akun Kas wajib diisi.', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Tambahkan Akun Kas baru "' + nama + '"?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Tambahkan Akun Kas baru "' + nama + '"?'))) return;
     const list = _getKasAccountsList();
     list.push({
       id_akun: 'KAS-' + Date.now().toString().slice(-5),
@@ -4653,7 +4653,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const accounts = _getKasAccountsList();
       const akFrom = accounts.find((a) => a.id_akun === fromId) || { nama: fromId };
       const akTo = accounts.find((a) => a.id_akun === toId) || { nama: toId };
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Transfer Kas:\nPindahkan ' + S().rp(amt) + ' dari ' + akFrom.nama + ' ke ' + akTo.nama + '?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Transfer Kas:\nPindahkan ' + S().rp(amt) + ' dari ' + akFrom.nama + ' ke ' + akTo.nama + '?'))) return;
       const refCode = 'TRF-' + Date.now().toString().slice(-6);
       const per = _localYmdFin().slice(0, 7);
       await API().callApi('finance.saveJurnal', { jenis_trx: 'KELUAR_TRANSFER_KAS', kategori: `Transfer ke ${akTo.nama}${note ? ' (' + note + ')' : ''}`, nominal: amt, metode: akFrom.nama, referensi_id: `${refCode} [AKUN:${fromId}]`, periode_bulan: per }, { isWrite: true });
@@ -4765,7 +4765,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const accounts = _getKasAccountsList();
       const akObj = accounts.find((a) => a.id_akun === akunId) || { nama: 'Kas Utama' };
       const jenisTxt = kasTrxTabTemp === 'MASUK' ? 'Kas Masuk' : 'Kas Keluar';
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Catat transaksi ' + jenisTxt + ' sebesar ' + S().rp(nom) + ' (' + kat + ')?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Catat transaksi ' + jenisTxt + ' sebesar ' + S().rp(nom) + ' (' + kat + ')?'))) return;
       const fullKat = `${kat}${ket ? ' - ' + ket : ''}${fileName ? ' [Bukti: ' + fileName + ']' : ''}`;
       let tglSubmit = waktu;
       if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(waktu)) {
@@ -4885,11 +4885,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const tb = document.getElementById('cuJurnalPrev');
     if (tb) tb.innerHTML = `<tr><td>1</td><td>Hutang Usaha</td><td class="text-right">-</td><td class="text-right font-mono-num">${S().rp(val)}</td></tr><tr><td>2</td><td>${S().esc(akun)}</td><td class="text-right font-mono-num">${S().rp(val)}</td><td class="text-right">-</td></tr>`;
   };
-  global.submitCatatUtangModal = () => {
+  global.submitCatatUtangModal = async () => {
     const amt = Math.max(0, window.parseNumber ? window.parseNumber((document.getElementById('cuJumlah') || {}).value || 0) : Number((document.getElementById('cuJumlah') || {}).value || 0));
     if (amt <= 0) return global.toast('Jumlah Utang harus lebih dari 0.', 'warn');
     const sup = (document.getElementById('cuSupplier') || {}).value || 'Supplier';
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Catat utang usaha baru sebesar ' + S().rp(amt) + ' kepada ' + sup + '?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Catat utang usaha baru sebesar ' + S().rp(amt) + ' kepada ' + sup + '?'))) return;
     const list = _readFinLocalList(MANUAL_UTANG_KEY);
     list.unshift({
       id_utang: 'UTG-' + Date.now().toString().slice(-6),
@@ -5013,12 +5013,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const tb = document.getElementById('cpJurnalPrev');
     if (tb) tb.innerHTML = `<tr><td>1</td><td>Piutang Usaha</td><td class="text-right font-mono-num">${S().rp(val)}</td><td class="text-right">-</td></tr><tr><td>2</td><td>${S().esc(akun)}</td><td class="text-right">-</td><td class="text-right font-mono-num">${S().rp(val)}</td></tr>`;
   };
-  global.submitCatatPiutangModal = () => {
+  global.submitCatatPiutangModal = async () => {
     const cust = String((document.getElementById('cpCustomer') || {}).value || '').trim();
     const amt = Math.max(0, window.parseNumber ? window.parseNumber((document.getElementById('cpJumlah') || {}).value || 0) : Number((document.getElementById('cpJumlah') || {}).value || 0));
     if (!cust) return global.toast('Customer wajib diisi.', 'warn');
     if (amt <= 0) return global.toast('Jumlah Piutang harus lebih dari 0.', 'warn');
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Catat piutang baru sebesar ' + S().rp(amt) + ' untuk ' + cust + '?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Catat piutang baru sebesar ' + S().rp(amt) + ' untuk ' + cust + '?'))) return;
     const list = _readFinLocalList(MANUAL_PIUTANG_KEY);
     list.unshift({
       id_piutang: 'PTGM-' + Date.now().toString().slice(-6),
@@ -5329,7 +5329,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const met = metEl ? (metEl.value || 'TRANSFER_BANK') : 'TRANSFER_BANK';
       const ref = (document.getElementById('payHutangRef') || {}).value || '';
       if (amt <= 0) throw new Error('Nominal bayar harus > 0.');
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Bayar hutang faktur ' + idBeli + ' sebesar ' + S().rp(amt) + ' (' + met + ')?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Bayar hutang faktur ' + idBeli + ' sebesar ' + S().rp(amt) + ' (' + met + ')?'))) return;
       await API().callApi('finance.payHutangPbf', { id_beli: idBeli, nominal_bayar: amt, metode: met, id_akun: akunKas, ref_no: ref }, { isWrite: true });
       S().closeModal();
       global.toast('Pembayaran hutang PBF sebesar ' + S().rp(amt) + ' berhasil dibukukan!', 'ok');
@@ -9667,7 +9667,7 @@ S. prn 3 dd 1 tab</textarea>
     const ras3 = sat3 ? Math.max(1, Number(o.rasio_3 !== undefined ? o.rasio_3 : (o.rasio_besar || 1))) : 1;
     const h2 = (sat2 && ras2 > 1) ? Math.round(newPrice * ras2) : 0;
     const h3 = (sat3 && ras3 > 1) ? Math.round(newPrice * ras3) : 0;
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Perubahan Harga:\nPerbarui harga jual obat "' + o.nama_dagang + '" (' + sat1 + ') menjadi ' + S().rp(newPrice) + '?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perubahan Harga:\nPerbarui harga jual obat "' + o.nama_dagang + '" (' + sat1 + ') menjadi ' + S().rp(newPrice) + '?'))) return;
     try {
       await API().callApi('obat.updatePrices', {
         items: [{
@@ -9730,7 +9730,7 @@ S. prn 3 dd 1 tab</textarea>
       };
     });
 
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi Kenaikan Harga Massal:\nTerapkan pembaruan harga jual untuk ' + items.length + ' produk terpilih?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Kenaikan Harga Massal:\nTerapkan pembaruan harga jual untuk ' + items.length + ' produk terpilih?'))) return;
 
     try {
       await API().callApi('obat.updatePrices', { items, catatan: 'Update Sekaligus Target Margin ' + anlHargaTargetMarkup + '%' }, { isWrite: true });
@@ -10496,12 +10496,15 @@ S. prn 3 dd 1 tab</textarea>
         updated_at: new Date().toISOString()
       };
     });
-    _saveJadwalKerjaList(seeded);
+    _saveJadwalKerjaList(seeded, true);
     return seeded;
   }
 
-  function _saveJadwalKerjaList(list) {
+  function _saveJadwalKerjaList(list, skipSync) {
     try { localStorage.setItem(JADWAL_KEY, JSON.stringify(list)); } catch (_) {}
+    if (!skipSync && typeof global.onsSyncSharedList === 'function') {
+      global.onsSyncSharedList('jadwal_kerja', list, 'replace');
+    }
   }
 
   function _computePresensiMetrics(shift, jamMasuk, jamPulang) {
@@ -10566,10 +10569,14 @@ S. prn 3 dd 1 tab</textarea>
 
     const staff = _getStaffList();
     const seeded = [];
-    const dates = [
-      '15-11-2026', '14-11-2026', '13-11-2026', '12-11-2026', '11-11-2026',
-      '10-11-2026', '09-11-2026', '08-11-2026', '07-11-2026', '06-11-2026'
-    ];
+    const nowDt = new Date();
+    const curY = nowDt.getFullYear();
+    const curM = String(nowDt.getMonth() + 1).padStart(2, '0');
+    const maxD = Math.min(28, Math.max(1, nowDt.getDate()));
+    const dates = Array.from({ length: Math.min(10, maxD) }, (_, idx) => {
+      const dd = String(maxD - idx).padStart(2, '0');
+      return `${dd}-${curM}-${curY}`;
+    });
 
     dates.forEach((d, di) => {
       staff.forEach((u, ui) => {
@@ -10608,12 +10615,15 @@ S. prn 3 dd 1 tab</textarea>
       });
     });
 
-    _savePresensiLogs(seeded);
+    _savePresensiLogs(seeded, true);
     return seeded;
   }
 
-  function _savePresensiLogs(logs) {
+  function _savePresensiLogs(logs, skipSync) {
     try { localStorage.setItem(PRESENSI_KEY, JSON.stringify(logs)); } catch (_) {}
+    if (!skipSync && typeof global.onsSyncSharedList === 'function') {
+      global.onsSyncSharedList('presensi_logs', logs, 'replace');
+    }
   }
 
   function _getPayrollConfig() {
@@ -10657,12 +10667,15 @@ S. prn 3 dd 1 tab</textarea>
         tunjangan_profesi: 0
       }
     };
-    _savePayrollConfig(defaults);
+    _savePayrollConfig(defaults, true);
     return defaults;
   }
 
-  function _savePayrollConfig(cfg) {
+  function _savePayrollConfig(cfg, skipSync) {
     try { localStorage.setItem(PAYROLL_CONFIG_KEY, JSON.stringify(cfg)); } catch (_) {}
+    if (!skipSync && typeof global.onsSyncSharedList === 'function') {
+      global.onsSyncSharedList('payroll_config', cfg, 'replace');
+    }
   }
 
   function _calculateStaffPayroll(idUser, periodeBulan, overrides) {
@@ -10686,7 +10699,7 @@ S. prn 3 dd 1 tab</textarea>
       if (l.id_user !== idUser) return false;
       const parts = String(l.tgl || '').split('-');
       if (parts.length === 3) {
-        const ym = `${parts[2]}-${parts[1]}`;
+        const ym = parts[0].length === 4 ? `${parts[0]}-${parts[1]}` : `${parts[2]}-${parts[1]}`;
         if (ym !== targetMonth) return false;
       }
       return true;
@@ -12021,7 +12034,7 @@ S. prn 3 dd 1 tab</textarea>
           <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-xl text-slate-400 hover:text-slate-600">&times;</button>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="font-semibold block mb-1">Pilih Staf Apotek</label>
             <select id="prlStaffSelect" class="ons-select w-full" onchange="window.openPayrollCalculatorModal(this.value, '${targetPeriod}')">
@@ -12031,6 +12044,12 @@ S. prn 3 dd 1 tab</textarea>
           <div>
             <label class="font-semibold block mb-1">Periode Bulan</label>
             <input type="month" id="prlBulanSelect" class="ons-input font-mono-num" value="${targetPeriod}" onchange="window.openPayrollCalculatorModal('${selUser.id_user}', this.value)"/>
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Akun Pembayaran Gaji</label>
+            <select id="prlAkunKas" class="ons-select w-full">
+              ${_getKasAccountsList().filter((a) => String(a.status || 'Aktif').toLowerCase() !== 'nonaktif').map((a) => `<option value="${S().esc(a.id_akun)}" ${a.id_akun === 'KAS-01' ? 'selected' : ''}>${S().esc(a.nama)}</option>`).join('') || '<option value="KAS-01">Kas Utama (Laci POS)</option>'}
+            </select>
           </div>
         </div>
 
@@ -12297,33 +12316,61 @@ S. prn 3 dd 1 tab</textarea>
     return S().exportDataset('xlsx', `Rekap Penggajian Karyawan Apotek - Periode ${targetPeriod}`, `Rekap_Payroll_${targetPeriod}`, headers, rows, { sheetName: 'Payroll' });
   };
 
-  // ── POSTING BEBAN GAJI KE BUKU KAS (JURNAL OPERASIONAL) ──
-  global.postPayrollToKasJurnal = (idUser, periodeBulan) => {
-    const p = _calculateStaffPayroll(idUser, periodeBulan);
-    const nominal = p.take_home_pay;
-    if (nominal <= 0) return global.toast('Nominal gaji tidak valid untuk diposting.', 'err');
-
-    const desc = `Beban Gaji Karyawan: ${p.nama} (${p.total_jam_kerja} Jam Kerja, Periode ${p.periode})`;
-    const idJurnal = 'JRN-' + Date.now().toString(36).toUpperCase();
-
+  // ── POSTING BEBAN GAJI KE BUKU KAS (JURNAL OPERASIONAL & KEUANGAN_KAS_PAJAK) ──
+  global.postPayrollToKasJurnal = async (idUser, periodeBulan) => {
     try {
-      const KAS_JURNAL_KEY = 'ONS_KAS_JURNAL_V1';
-      const raw = localStorage.getItem(KAS_JURNAL_KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      list.unshift({
-        id_jurnal: idJurnal,
-        tanggal: new Date().toISOString().slice(0, 10),
-        jenis: 'KELUAR_OPERASIONAL',
-        kategori: 'BEBAN_GAJI',
-        akun_kas: 'KAS_UTAMA',
-        nominal: nominal,
-        keterangan: desc,
-        created_at: new Date().toISOString()
-      });
-      localStorage.setItem(KAS_JURNAL_KEY, JSON.stringify(list));
-    } catch (_) {}
+      if (S().canSeeFinancialCost && !S().canSeeFinancialCost()) {
+        return global.toast('Akses ditolak: hanya Pemilik/APJ yang dapat memposting beban gaji.', 'warn');
+      }
+      const p = _calculateStaffPayroll(idUser, periodeBulan);
+      const nominal = Math.round(Number(p.take_home_pay || 0));
+      if (nominal <= 0) return global.toast('Nominal gaji tidak valid untuk diposting.', 'err');
 
-    global.toast(`Gaji ${p.nama} sebesar ${S().rp(nominal)} berhasil diposting ke Buku Kas (Beban Gaji)!`, 'ok');
+      const targetPer = /^\d{4}-\d{2}$/.test(String(periodeBulan || p.periode || '')) ? String(periodeBulan || p.periode) : _localYmdFin().slice(0, 7);
+      const akunEl = document.getElementById('prlAkunKas');
+      const accounts = _getKasAccountsList();
+      const akunId = (akunEl && akunEl.value) ? String(akunEl.value) : ((accounts[0] && accounts[0].id_akun) || 'KAS-01');
+      const akObj = accounts.find((a) => a.id_akun === akunId) || { id_akun: akunId, nama: 'Kas Utama' };
+
+      const refPrefix = `PAY-${idUser}-${targetPer}`;
+      const existingJrn = (S().AppState.jurnalKeuangan || []).find((j) =>
+        String(j.referensi_id || '').indexOf(refPrefix) === 0 &&
+        String(j.jenis_trx || '').indexOf('KELUAR') !== -1
+      );
+
+      if (typeof window.onsConfirmDialog === 'function') {
+        const ok = await window.onsConfirmDialog({
+          tone: existingJrn ? 'warning' : 'primary',
+          title: existingJrn ? 'Gaji Periode Ini Sudah Tercatat' : 'Posting Beban Gaji ke Buku Kas',
+          message: existingJrn
+            ? `Gaji <b>${S().esc(p.nama)}</b> periode <b>${S().esc(targetPer)}</b> sebelumnya sudah diposting (${S().esc(existingJrn.referensi_id)}). Tetap posting ulang sebesar <b>${S().rp(nominal)}</b> dari <b>${S().esc(akObj.nama)}</b>?`
+            : `Posting beban gaji <b>${S().esc(p.nama)}</b> sebesar <b>${S().rp(nominal)}</b> ke Buku Kas melalui akun <b>${S().esc(akObj.nama)}</b>?`,
+          subtext: 'Pengeluaran gaji akan tersimpan ke Buku Kas database, mengurangi saldo akun kas terpilih, dan terhitung di Laporan Keuangan & Arus Kas.',
+          confirmText: 'Ya, Posting ke Buku Kas',
+          cancelText: 'Batal'
+        });
+        if (!ok) return;
+      }
+
+      const refId = `${refPrefix}-${Date.now().toString(36).toUpperCase().slice(-4)} [AKUN:${akunId}]`;
+      const desc = `Beban Gaji: ${p.nama} (${p.total_jam_kerja} Jam Kerja, Periode ${targetPer})`;
+      await API().callApi('finance.saveJurnal', {
+        tanggal: new Date().toISOString(),
+        jenis_trx: 'KELUAR_OPERASIONAL',
+        kategori: desc,
+        nominal: nominal,
+        metode: akObj.nama,
+        referensi_id: refId,
+        periode_bulan: targetPer
+      }, { isWrite: true });
+
+      if (S().closeModal) S().closeModal();
+      global.toast(`Gaji ${p.nama} sebesar ${S().rp(nominal)} berhasil diposting ke Buku Kas!`, 'ok');
+      await (global.syncAfterWrite ? global.syncAfterWrite() : (global.bootLoadState ? global.bootLoadState(true) : Promise.resolve()));
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+    } catch (e) {
+      global.toast((e && e.message) || 'Gagal memposting beban gaji ke Buku Kas.', 'err');
+    }
   };
 
   global.viewShiftDetail = (kode) => {
@@ -12685,11 +12732,11 @@ S. prn 3 dd 1 tab</textarea>
     items.forEach((el) => { if (!el.disabled) el.checked = anyUnchecked; });
   };
 
-  global.saveRoleMatrixFromModal = () => {
+  global.saveRoleMatrixFromModal = async () => {
     try {
       const name = (document.getElementById('modalRoleName') || {}).value.trim();
       if (!name) throw new Error('Nama role wajib diisi.');
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Simpan peran & hak akses "' + name + '"?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan peran & hak akses "' + name + '"?'))) return;
       const checkedPerms = Array.from(document.querySelectorAll('.role-perm-toggle:checked')).map((c) => c.value);
 
       const customRoles = getCustomRoles().slice();
@@ -13564,23 +13611,23 @@ S. prn 3 dd 1 tab</textarea>
           <!-- KEPATUHAN STANDAR FARMASI & PERIZINAN -->
           <div class="ons-card p-4 space-y-2.5">
             <h3 class="font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-              <span>🛡️</span> Kepatuhan Standar Farmasi &amp; Legalitas
+              <svg class="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg><span>Kepatuhan Standar Farmasi &amp; Legalitas</span>
             </h3>
             <div class="space-y-2 text-[11px]">
               <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold">
-                <span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center text-xs shrink-0">✅</span>
+                <span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center shrink-0"><svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
                 <span>Permenkes RI No. 73/2016 (Standar Farmasi)</span>
               </div>
               <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold">
-                <span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center text-xs shrink-0">✅</span>
+                <span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center shrink-0"><svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
                 <span>BPOM Pelaporan SIPNAP &amp; e-Report Farmasi</span>
               </div>
               <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold">
-                <span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center text-xs shrink-0">✅</span>
+                <span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center shrink-0"><svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
                 <span>Perpajakan NITKU 16 Digit &amp; Faktur Pajak</span>
               </div>
               <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold">
-                <span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center text-xs shrink-0">✅</span>
+                <span class="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 flex items-center justify-center shrink-0"><svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></span>
                 <span>Autentikasi Presisi Titik Koordinat GPS Outlet</span>
               </div>
             </div>
@@ -13589,7 +13636,7 @@ S. prn 3 dd 1 tab</textarea>
           <!-- PINTASAN PENGATURAN TERKAIT -->
           <div class="ons-card p-4 space-y-2">
             <h3 class="font-bold text-xs uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-              <span>⚡</span> Pintasan Pengaturan Terkait
+              <svg class="w-3.5 h-3.5 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg><span>Pintasan Pengaturan Terkait</span>
             </h3>
             <div class="grid grid-cols-1 gap-1.5">
               <button type="button" onclick="window.setSettingsTab('struk')" class="ons-btn ons-btn-ghost text-xs justify-start py-2 px-3 text-left hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-all">
@@ -13768,7 +13815,7 @@ S. prn 3 dd 1 tab</textarea>
     }
   };
 
-  global.savePaymentChannelFromModal = () => {
+  global.savePaymentChannelFromModal = async () => {
     try {
       const id = (document.getElementById('modalPayId') || {}).value || '';
       const nama = ((document.getElementById('modalPayNama') || {}).value || '').trim();
@@ -13779,7 +13826,7 @@ S. prn 3 dd 1 tab</textarea>
 
       if (!nama) throw new Error('Nama metode pembayaran wajib diisi.');
       if (!deskripsi) throw new Error('Deskripsi metode pembayaran wajib diisi.');
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Simpan konfigurasi saluran pembayaran "' + nama + '"?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan konfigurasi saluran pembayaran "' + nama + '"?'))) return;
 
       const list = getPaymentChannelsList();
       if (id) {
@@ -14299,7 +14346,7 @@ S. prn 3 dd 1 tab</textarea>
       return `<div class="ons-card p-5 space-y-3 text-xs">
         ${S().AppState.needsPasswordUpgrade && !API().isDemoMode() ? `<div class="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"><b>Peringatan:</b> Anda masih memakai sandi awal. Klik tombol <b>Ganti Sandi / PIN Saya</b> di atas untuk mengamankan akun Anda.</div>` : ''}
         <div class="flex items-center gap-2">
-          <span>🔒</span>
+          <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
           <div>Gunakan tombol <b>Ganti Sandi / PIN Saya</b> di atas untuk memperbarui kredensial akun Anda (wajib memasukkan kata sandi saat ini demi keamanan).</div>
         </div>
       </div>`;
@@ -15646,7 +15693,7 @@ S. prn 3 dd 1 tab</textarea>
       ONSStore.toast('Nama Pemilik dan Nama Tempat Usaha wajib diisi.', 'err');
       return;
     }
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Simpan perubahan data Profil Apotek dan Berkas Legalitas?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan perubahan data Profil Apotek dan Berkas Legalitas?'))) return;
     try {
       const res = await API().callApi('profil.save', payload, { isWrite: true });
       const rawProf = (res && (res.profile || res.item)) || (res && res.nama_usaha ? res : null);
@@ -15851,7 +15898,7 @@ S. prn 3 dd 1 tab</textarea>
       global.toast('Username dan Nama ' + targetRole + ' wajib diisi.', 'err');
       return;
     }
-    if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Perbarui data staf ' + targetRole + ' (' + nama + ')?')) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Perbarui data staf ' + targetRole + ' (' + nama + ')?'))) return;
     const existing = (settingsCache.users || []).find((u) => u.id_user === idUser || u.role === targetRole) || {};
     try {
       const res = await API().callApi('users.save', {
@@ -15895,7 +15942,7 @@ S. prn 3 dd 1 tab</textarea>
     try {
       const idUser = (document.getElementById('usrEditId') || {}).value || '';
       const nama = document.getElementById('usrFull').value.trim();
-      if (typeof global.confirm === 'function' && !global.confirm(idUser ? 'Konfirmasi: Simpan perubahan data pengguna "' + nama + '"?' : 'Konfirmasi: Daftarkan pengguna baru "' + nama + '"?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(idUser ? 'Konfirmasi: Simpan perubahan data pengguna "' + nama + '"?' : 'Konfirmasi: Daftarkan pengguna baru "' + nama + '"?'))) return;
       const perms = Array.from(document.querySelectorAll('.usr-perm-chk:checked')).map((c) => c.value);
       const payload = {
         id_user: idUser || undefined,
@@ -16004,7 +16051,7 @@ S. prn 3 dd 1 tab</textarea>
         }
       }
       const targetUser = document.getElementById('credTargetUser').value;
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Perbarui kata sandi / PIN untuk pengguna "' + targetUser + '"?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Perbarui kata sandi / PIN untuk pengguna "' + targetUser + '"?'))) return;
       const res = await API().callApi('users.changeCredentials', payload, { isWrite: true });
       if (res && res.new_token) {
         const curSes = API().getSession() || {};
@@ -16099,14 +16146,14 @@ S. prn 3 dd 1 tab</textarea>
         }
         const cnt = preview.counts || {};
         const expTgl = preview.exported_at ? S().formatTgl(preview.exported_at, true) : '-';
-        const ok = typeof global.confirm === 'function'
-          ? global.confirm(
-              `Pulihkan data dari file backup "${file.name}"?\n\n` +
-              `• Apotek: ${preview.apotek || 'Apotek ONS Farma'}\n` +
-              `• Tanggal Backup: ${expTgl}\n` +
-              `• Isi: ${cnt.masterObat || 0} obat, ${cnt.stokBatch || 0} batch, ${cnt.penjualan || 0} transaksi\n\n` +
-              `Data lokal perangkat saat ini akan diganti dengan isi file backup ini.`
-            )
+        const backupMsg =
+          `Pulihkan data dari file backup "${file.name}"?\n\n` +
+          `• Apotek: ${preview.apotek || 'Apotek ONS Farma'}\n` +
+          `• Tanggal Backup: ${expTgl}\n` +
+          `• Isi: ${cnt.masterObat || 0} obat, ${cnt.stokBatch || 0} batch, ${cnt.penjualan || 0} transaksi\n\n` +
+          `Data lokal perangkat saat ini akan diganti dengan isi file backup ini.`;
+        const ok = typeof window.onsConfirmAction === 'function'
+          ? await window.onsConfirmAction({ tone: 'warning', title: 'Pulihkan Data Backup', plainText: backupMsg, confirmText: 'Ya, Pulihkan Data' })
           : true;
         if (!ok) {
           if (inputEl) inputEl.value = '';
@@ -16211,7 +16258,7 @@ S. prn 3 dd 1 tab</textarea>
     const sfx = scope || 'vault';
     const isDemo = API().isDemoMode && API().isDemoMode();
     if (!isOwner) {
-      return `<div class="p-3 rounded-xl border bg-amber-50 text-amber-800 border-amber-200 text-xs">
+      return `<div class="p-3 rounded-xl border bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-800 text-xs">
         <b>Zona Reset Data Pabrik:</b> Fitur pembersihan data pabrik hanya dapat dijalankan oleh akun berhak akses <b>Pemilik</b>.
       </div>`;
     }
@@ -16412,7 +16459,7 @@ S. prn 3 dd 1 tab</textarea>
                 <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                 <span class="truncate">${S().esc((S().getStoreProfile && S().getStoreProfile().nama_usaha) || 'Apotek ONS Farma')}</span>
               </div>
-              <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono-num shrink-0">${mobilePreviewBp}</span>
+              <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/60 dark:text-sky-300 dark:border-blue-800 text-[10px] font-mono-num shrink-0">${mobilePreviewBp}</span>
             </div>
             <div class="p-3.5 space-y-3 text-xs">
               <div class="p-4 rounded-2xl text-white space-y-2 shadow-sm" style="background:linear-gradient(130deg,#1E3A8A 0%,#1D4ED8 55%,#2563EB 100%)">
@@ -17968,9 +18015,9 @@ S. prn 3 dd 1 tab</textarea>
     </div>`;
   }
 
-  global.saveStoreSettings = () => {
+  global.saveStoreSettings = async () => {
     try {
-      if (typeof global.confirm === 'function' && !global.confirm('Konfirmasi: Simpan seluruh konfigurasi operasional sistem apotek?')) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan seluruh konfigurasi operasional sistem apotek?'))) return;
       const getVal = (id, isNum, isBool) => {
         const el = document.getElementById(id);
         if (!el) return undefined;

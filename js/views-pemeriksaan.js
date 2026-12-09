@@ -2017,7 +2017,7 @@
     const confirmPeriksaMsg = isEdit
       ? ('Konfirmasi: Simpan perubahan hasil pemeriksaan pasien "' + draft.nama_pasien + '"?')
       : ('Konfirmasi: Simpan data rekam pemeriksaan kesehatan pasien "' + draft.nama_pasien + '"?');
-    if (typeof global.confirm === 'function' && !global.confirm(confirmPeriksaMsg)) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmPeriksaMsg))) return;
 
     try {
       const res = await API().callApi('pemeriksaan.save', payload, { isWrite: true });

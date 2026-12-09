@@ -2258,7 +2258,7 @@
     const opts = options || {};
     const cfgExp = getStoreSettings ? getStoreSettings() : {};
     if (!canSeeFinancialCost() && cfgExp.lock_kasir_export !== false && !opts.allowKasirExport) {
-      showToast('🔒 Akses Export Database dibatasi khusus Pemilik / APJ.', 'warn');
+      showToast('Akses Export Database dibatasi khusus Pemilik / APJ.', 'warn');
       return false;
     }
     const fmt = String(format || 'xlsx').toLowerCase() === 'excel' ? 'xlsx' : String(format || 'xlsx').toLowerCase();
@@ -3640,6 +3640,20 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
 
     const btnCancel = overlay.querySelector('#ons-confirm-cancel');
     const btnOk = overlay.querySelector('#ons-confirm-ok');
+    if (!btnCancel && !btnOk && typeof window.confirm === 'function') {
+      try { overlay.remove(); } catch (_) {}
+      const rawMsg = config.plainText || String(title ? title + '\n' + (config.message || '') : (config.message || '')).replace(/<[^>]+>/g, '');
+      const ok = Boolean(window.confirm(rawMsg));
+      if (ok) {
+        if (typeof onConfirm === 'function') onConfirm();
+        if (typeof config.onConfirm === 'function') config.onConfirm();
+      } else {
+        if (typeof onCancel === 'function') onCancel();
+        if (typeof config.onCancel === 'function') config.onCancel();
+      }
+      resolve(ok);
+      return;
+    }
     if (btnCancel) btnCancel.onclick = () => finish(false);
     if (btnOk) btnOk.onclick = () => finish(true);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(false); });
@@ -3671,6 +3685,26 @@ window.onsConfirmDelete = function(itemNameOrOpts, onConfirm, onCancel, extraOpt
 };
 
 window.onsConfirm = window.onsConfirmDelete;
+
+window.onsConfirmAction = function(messageOrOpts, extraOpts) {
+  const esc = (v) => (window.ONSStore && window.ONSStore.esc) ? window.ONSStore.esc(v) : String(v || '');
+  const cfg = typeof messageOrOpts === 'string'
+    ? Object.assign({ messageText: messageOrOpts }, extraOpts || {})
+    : Object.assign({}, messageOrOpts || {});
+  const plainText = cfg.plainText || cfg.messageText || String(cfg.message || '').replace(/<[^>]+>/g, '') || cfg.title || 'Lanjutkan tindakan ini?';
+  const lines = String(plainText).split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const title = cfg.title || (lines.length > 1 && lines[0].length <= 60 ? lines[0].replace(/:$/, '') : 'Konfirmasi Tindakan');
+  const htmlBody = cfg.message || lines.map((ln, idx) => (idx === 0 && title === ln.replace(/:$/, '') ? '' : esc(ln))).filter(Boolean).join('<br/>') || esc(plainText);
+  return window.onsConfirmDialog(Object.assign({
+    tone: cfg.tone || 'primary',
+    title,
+    message: htmlBody,
+    plainText,
+    subtext: cfg.subtext !== undefined ? cfg.subtext : '',
+    confirmText: cfg.confirmText || 'Ya, Lanjutkan',
+    cancelText: cfg.cancelText || 'Batal'
+  }, extraOpts || {}));
+};
 
 window.onsPromptDialog = function(opts) {
   return new Promise((resolve) => {
