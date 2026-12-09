@@ -64,6 +64,8 @@
     }
   };
   const SP_DRAFTS_KEY = 'ONS_SP_DRAFTS_V1';
+  const SP_PREVIEW_CONFIG_KEY = 'ONS_SP_PREVIEW_CONFIG_V1';
+  const SP_PREVIEW_ACCENT_PRESETS = ['#003d99', '#0f172a', '#047857', '#1d4ed8', '#6d28d9'];
   let spFilterStatus = 'SEMUA';
   let spFilterPbf = '';
   let spFilterGol = 'SEMUA';
@@ -76,6 +78,163 @@
   let spDateTo = '';
   let spSelectedIds = new Set();
   let spPreviewShowPrice = true;
+  let spPreviewEditOpen = false;
+  let spPreviewDraftSpId = '';
+  let spPreviewDraftCfg = null;
+  let spPreviewDirty = false;
+  let spSearchRestoreSel = null;
+
+  function getSpPreviewDefaultConfig() {
+    return {
+      show_price: true,
+      hide_kop: false,
+      paper_size: 'A4',
+      rangkap: 0,
+      show_zat_aktif: true,
+      show_qr: true,
+      font_scale: 'normal',
+      accent_color: '#003d99',
+      kop_title: '',
+      kop_address: '',
+      kop_badge_sub: 'Format Regulasi CDOB / BPOM',
+      banner_label: '',
+      doc_title: '',
+      signer_intro: 'Yang bertanda tangan di bawah ini:',
+      signer_name: '',
+      signer_sipa: '',
+      signer_stra: '',
+      signer_role_label: 'Apoteker Penanggung Jawab (APJ)',
+      recipient_heading: 'Mengajukan Pesanan Kepada:',
+      body_intro: 'Agar dikirimkan sediaan farmasi / alat kesehatan untuk keperluan pelayanan kefarmasian di apotek sebagai berikut:',
+      footer_note_default: '',
+      closing_text: '',
+      signature_city: '',
+      signature_heading: 'Pemesan / Apoteker Penanggung Jawab,',
+      custom_extra_note: '',
+      updated_at: '',
+      updated_by: '',
+      saved_version: 0
+    };
+  }
+
+  function sanitizeSpPreviewDraftObj(raw) {
+    const def = getSpPreviewDefaultConfig();
+    if (!raw || typeof raw !== 'object') return def;
+    const cleanText = (v, maxLen) => String(v === undefined || v === null ? '' : v).replace(/\r/g, '').trim().slice(0, maxLen || 600);
+    const col = String(raw.accent_color || '').trim();
+    const validColor = /^#[0-9a-fA-F]{6}$/.test(col) ? col : def.accent_color;
+    const paper = String(raw.paper_size || '').toUpperCase() === 'A5' ? 'A5' : 'A4';
+    const scale = ['compact', 'normal', 'large'].includes(String(raw.font_scale || '').toLowerCase())
+      ? String(raw.font_scale).toLowerCase() : 'normal';
+    const rVal = Number(raw.rangkap);
+    return {
+      show_price: raw.show_price !== undefined ? Boolean(raw.show_price) : def.show_price,
+      hide_kop: raw.hide_kop !== undefined ? Boolean(raw.hide_kop) : def.hide_kop,
+      paper_size: paper,
+      rangkap: (Number.isFinite(rVal) && rVal >= 0 && rVal <= 4) ? Math.floor(rVal) : 0,
+      show_zat_aktif: raw.show_zat_aktif !== undefined ? Boolean(raw.show_zat_aktif) : def.show_zat_aktif,
+      show_qr: raw.show_qr !== undefined ? Boolean(raw.show_qr) : def.show_qr,
+      font_scale: scale,
+      accent_color: validColor,
+      kop_title: cleanText(raw.kop_title, 200),
+      kop_address: cleanText(raw.kop_address, 300),
+      kop_badge_sub: raw.kop_badge_sub !== undefined ? cleanText(raw.kop_badge_sub, 120) : def.kop_badge_sub,
+      banner_label: cleanText(raw.banner_label, 180),
+      doc_title: cleanText(raw.doc_title, 200),
+      signer_intro: raw.signer_intro !== undefined ? cleanText(raw.signer_intro, 200) : def.signer_intro,
+      signer_name: cleanText(raw.signer_name, 140),
+      signer_sipa: cleanText(raw.signer_sipa, 120),
+      signer_stra: cleanText(raw.signer_stra, 120),
+      signer_role_label: raw.signer_role_label !== undefined ? cleanText(raw.signer_role_label, 140) : def.signer_role_label,
+      recipient_heading: raw.recipient_heading !== undefined ? cleanText(raw.recipient_heading, 140) : def.recipient_heading,
+      body_intro: raw.body_intro !== undefined ? cleanText(raw.body_intro, 400) : def.body_intro,
+      footer_note_default: cleanText(raw.footer_note_default, 600),
+      closing_text: cleanText(raw.closing_text, 600),
+      signature_city: cleanText(raw.signature_city, 100),
+      signature_heading: raw.signature_heading !== undefined ? cleanText(raw.signature_heading, 160) : def.signature_heading,
+      custom_extra_note: cleanText(raw.custom_extra_note, 600),
+      updated_at: cleanText(raw.updated_at, 60),
+      updated_by: cleanText(raw.updated_by, 120),
+      saved_version: Math.max(0, Number(raw.saved_version || 0))
+    };
+  }
+
+  function readLocalSpPreviewConfigRaw() {
+    try {
+      if (!global.localStorage) return null;
+      const raw = global.localStorage.getItem(SP_PREVIEW_CONFIG_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+    } catch (_) { return null; }
+  }
+
+  function writeLocalSpPreviewConfigRaw(obj) {
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(SP_PREVIEW_CONFIG_KEY, JSON.stringify(obj || {}));
+      }
+    } catch (_) {}
+  }
+
+  function getSavedSpGlobalPreviewConfig() {
+    const st = S() && S().AppState;
+    const cloudObj = (st && st.sharedSync && st.sharedSync.sp_preview_config && typeof st.sharedSync.sp_preview_config === 'object')
+      ? st.sharedSync.sp_preview_config : null;
+    const localObj = readLocalSpPreviewConfigRaw();
+    let chosen = null;
+    if (cloudObj && localObj) {
+      const cTime = String(cloudObj.updated_at || '');
+      const lTime = String(localObj.updated_at || '');
+      chosen = lTime > cTime ? localObj : cloudObj;
+    } else {
+      chosen = cloudObj || localObj;
+    }
+    if (!chosen || chosen.is_reset === true) return null;
+    return sanitizeSpPreviewDraftObj(chosen);
+  }
+
+  function parseSpPreviewOverride(sp) {
+    if (!sp || !sp.preview_override_json) return null;
+    try {
+      const parsed = typeof sp.preview_override_json === 'string'
+        ? JSON.parse(sp.preview_override_json) : sp.preview_override_json;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.is_reset === true) return null;
+      return sanitizeSpPreviewDraftObj(parsed);
+    } catch (_) { return null; }
+  }
+
+  function resolveEffectiveSpPreviewConfig(sp, draftOpt) {
+    const def = getSpPreviewDefaultConfig();
+    const globalCfg = getSavedSpGlobalPreviewConfig();
+    const spOverride = parseSpPreviewOverride(sp);
+    let merged = Object.assign({}, def);
+    if (globalCfg) merged = Object.assign(merged, globalCfg);
+    if (spOverride) merged = Object.assign(merged, spOverride);
+    if (draftOpt && typeof draftOpt === 'object') {
+      const cleanDraft = sanitizeSpPreviewDraftObj(draftOpt);
+      merged = Object.assign(merged, cleanDraft);
+    }
+    return merged;
+  }
+
+  function interpolateSpPreviewTokens(tmpl, ctx) {
+    return String(tmpl || '').replace(/\{\{([A-Z0-9_]+)\}\}/g, (_, k) => {
+      return ctx && ctx[k] !== undefined && ctx[k] !== null ? String(ctx[k]) : '';
+    });
+  }
+
+  // Hydrate initial layout vars from persisted SP preview template if present
+  try {
+    const _initSpPrev = readLocalSpPreviewConfigRaw();
+    if (_initSpPrev && !_initSpPrev.is_reset) {
+      const _c = sanitizeSpPreviewDraftObj(_initSpPrev);
+      spPreviewShowPrice = _c.show_price;
+      spPreviewHideKop = _c.hide_kop;
+      spPaperSize = _c.paper_size;
+      spPreviewRangkap = _c.rangkap;
+    }
+  } catch (_) {}
 
   let spEditingId = '';
   let spActiveDraftLocalId = '';
@@ -466,48 +625,112 @@
   // ==========================
   // 2. SURAT PESANAN (SP) & PREVIEW CETAK A4
   // ==========================
-  function buildSpA4DocumentHtml(sp, showPrice, rangkapIdx = 0, hideKop = false, paperSize = 'A4') {
+  function buildSpA4DocumentHtml(sp, showPrice, rangkapIdx, hideKop, paperSize, previewOpt) {
     const st = S().AppState;
     const prof = S().getStoreProfile();
     const items = parseSpItems(sp);
     const pbf = (st.supplierPbf || []).find((p) => p.id_pbf === sp.id_pbf || p.nama_pbf === sp.nama_pbf) || {};
     const gol = String(sp.golongan_sp || 'REGULER').toUpperCase();
     const isNarc = gol === 'NARKOTIKA';
-    const isNarcPsiPreOot = gol !== 'REGULER';
-    const includePrice = showPrice !== undefined ? Boolean(showPrice) : !isNarcPsiPreOot;
-    const isA5 = paperSize === 'A5';
-    const estSum = items.reduce((s, it) => s + (Number(it.qty || it.qty_pesan || 0) * Number(it.hpp_terakhir || it.hpp_unit || it.hpp || 0)), 0);
+    const isEditMode = Boolean(previewOpt && previewOpt._editMode);
 
-    const apotekName = prof.nama_usaha || prof.nama_apotek || 'APOTEK ONS FARMA';
-    const apotekAddr = [prof.alamat_usaha || prof.alamat || '', prof.kota || '', prof.kode_pos || ''].filter(Boolean).join(', ') || 'Jl. Perintis Kemerdekaan No. 10, Makassar';
+    let cfg = resolveEffectiveSpPreviewConfig(sp, (previewOpt && typeof previewOpt === 'object') ? previewOpt : (typeof showPrice === 'object' ? showPrice : null));
+    if (showPrice !== undefined && showPrice !== null && typeof showPrice !== 'object') {
+      cfg.show_price = Boolean(showPrice);
+    }
+    if (hideKop !== undefined && hideKop !== null) {
+      cfg.hide_kop = Boolean(hideKop);
+    }
+    if (paperSize) {
+      cfg.paper_size = String(paperSize).toUpperCase() === 'A5' ? 'A5' : 'A4';
+    }
+    const rIdxResolved = (rangkapIdx !== undefined && rangkapIdx !== null) ? Number(rangkapIdx) : Number(cfg.rangkap || 0);
+
+    const includePrice = Boolean(cfg.show_price);
+    const effectiveHideKop = Boolean(cfg.hide_kop);
+    const isA5 = cfg.paper_size === 'A5';
+    const showZat = cfg.show_zat_aktif !== false;
+    const showQr = cfg.show_qr !== false;
+    const accent = /^#[0-9a-fA-F]{6}$/.test(String(cfg.accent_color || '')) ? cfg.accent_color : '#003d99';
+
+    const estSum = items.reduce((s, it) => s + (Number(it.qty || it.qty_pesan || it.qty_order || 0) * Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp || 0)))), 0);
+
+    const baseApotekName = prof.nama_usaha || prof.nama_apotek || 'APOTEK ONS FARMA';
+    const baseApotekAddr = [prof.alamat_usaha || prof.alamat || '', prof.kota || '', prof.kode_pos || ''].filter(Boolean).join(', ') || 'Jl. Perintis Kemerdekaan No. 10, Makassar';
     const apotekTelp = prof.wa_usaha || prof.telepon_usaha || prof.telp_wa || '0812-3456-7890';
     const apotekEmail = prof.email_usaha || 'admin@onsfarma.id';
     const apotekLogo = prof.logo_usaha_url || '';
-    const apjName = prof.nama_pemilik || prof.nama_apj || sp.dibuat_oleh || 'Apoteker Penanggung Jawab';
-    const apjSipa = prof.sipa_pemilik || prof.no_sipa || '-';
-    const apjStra = prof.no_stra || '-';
+    const apotekSia = prof.no_sia || '503/001/SIA/DPMPTSP/2025';
+    const baseApjName = prof.nama_pemilik || prof.nama_apj || sp.dibuat_oleh || 'Apoteker Penanggung Jawab';
+    const baseApjSipa = prof.sipa_pemilik || prof.no_sipa || '-';
+    const baseApjStra = prof.no_stra || '-';
+    const baseCity = prof.kota || 'Makassar';
     const spTanggalFormatted = S().formatTgl(sp.tanggal || sp.tgl_sp || new Date().toISOString().slice(0, 10));
 
+    const apotekName = cfg.kop_title || baseApotekName;
+    const apotekAddr = cfg.kop_address || baseApotekAddr;
+    const apjName = cfg.signer_name || baseApjName;
+    const apjSipa = cfg.signer_sipa || baseApjSipa;
+    const apjStra = cfg.signer_stra || baseApjStra;
+    const sigCity = cfg.signature_city || baseCity;
+
+    const ctx = {
+      NAMA_APOTEK: apotekName,
+      NO_SIA: apotekSia,
+      GOLONGAN: gol,
+      NO_SP: sp.no_sp || '-',
+      TANGGAL_SP: spTanggalFormatted,
+      NAMA_PBF: sp.nama_pbf || pbf.nama_pbf || '-',
+      APJ_NAME: apjName,
+      NO_SIPA: apjSipa,
+      NO_STRA: apjStra
+    };
+
     // Rangkap Text for Narkotika / BPOM
-    let rangkapLabel = '';
+    let defaultRangkapLabel = '';
     if (isNarc) {
-      const rNum = Number(rangkapIdx || 1);
-      if (rNum === 1) rangkapLabel = 'RANGKAP 1: ASLI UNTUK DISTRIBUTOR / PEDAGANG BESAR FARMASI (PBF)';
-      else if (rNum === 2) rangkapLabel = 'RANGKAP 2: ARSIP DINAS KESEHATAN KABUPATEN / KOTA';
-      else if (rNum === 3) rangkapLabel = 'RANGKAP 3: ARSIP BALAI BESAR PENGAWAS OBAT DAN MAKANAN (BBPOM)';
-      else if (rNum === 4) rangkapLabel = 'RANGKAP 4: ARSIP RESMI APOTEK PEMESAN';
-      else rangkapLabel = 'RANGKAP 1: ASLI UNTUK PEDAGANG BESAR FARMASI (PBF)';
+      const rNum = Number(rIdxResolved || 1);
+      if (rNum === 1) defaultRangkapLabel = 'RANGKAP 1: ASLI UNTUK DISTRIBUTOR / PEDAGANG BESAR FARMASI (PBF)';
+      else if (rNum === 2) defaultRangkapLabel = 'RANGKAP 2: ARSIP DINAS KESEHATAN KABUPATEN / KOTA';
+      else if (rNum === 3) defaultRangkapLabel = 'RANGKAP 3: ARSIP BALAI BESAR PENGAWAS OBAT DAN MAKANAN (BBPOM)';
+      else if (rNum === 4) defaultRangkapLabel = 'RANGKAP 4: ARSIP RESMI APOTEK PEMESAN';
+      else defaultRangkapLabel = 'RANGKAP 1: ASLI UNTUK PEDAGANG BESAR FARMASI (PBF)';
     } else {
-      rangkapLabel = 'LEMBAR ASLI PEMESANAN RESMI APOTEK';
+      defaultRangkapLabel = 'LEMBAR ASLI PEMESANAN RESMI APOTEK';
     }
+
+    const bannerLabel = interpolateSpPreviewTokens(cfg.banner_label || defaultRangkapLabel, ctx);
+    const kopBadgeSub = interpolateSpPreviewTokens(cfg.kop_badge_sub || 'Format Regulasi CDOB / BPOM', ctx);
+    const docTitle = interpolateSpPreviewTokens(cfg.doc_title || spGolTitle(gol), ctx);
+    const signerIntro = interpolateSpPreviewTokens(cfg.signer_intro || 'Yang bertanda tangan di bawah ini:', ctx);
+    const signerRoleLabel = interpolateSpPreviewTokens(cfg.signer_role_label || 'Apoteker Penanggung Jawab (APJ)', ctx);
+    const recipientHeading = interpolateSpPreviewTokens(cfg.recipient_heading || 'Mengajukan Pesanan Kepada:', ctx);
+    const bodyIntro = interpolateSpPreviewTokens(cfg.body_intro || 'Agar dikirimkan sediaan farmasi / alat kesehatan untuk keperluan pelayanan kefarmasian di apotek sebagai berikut:', ctx);
+    const defaultClosing = 'Obat tersebut di atas akan dipergunakan untuk memenuhi kebutuhan pelayanan kefarmasian di {{NAMA_APOTEK}} (SIA: {{NO_SIA}}). Atas kerja sama dan pengirimannya kami ucapkan terima kasih.';
+    const closingText = interpolateSpPreviewTokens(cfg.closing_text || defaultClosing, ctx);
+    const sigHeading = interpolateSpPreviewTokens(cfg.signature_heading || 'Pemesan / Apoteker Penanggung Jawab,', ctx);
+    const footerTemplateNote = interpolateSpPreviewTokens(cfg.footer_note_default || '', ctx);
+    const extraNoteText = interpolateSpPreviewTokens(cfg.custom_extra_note || '', ctx);
+
+    const editableAttr = (field, label) => isEditMode
+      ? ` contenteditable="true" spellcheck="false" data-sp-edit-field="${S().esc(field)}" title="Klik untuk edit ${S().esc(label)}" oninput="window.onSpPaperInlineEdit('${S().escJs(field)}', this)" style="outline:1.5px dashed rgba(37,99,235,0.55);outline-offset:2px;border-radius:3px;background:rgba(239,246,255,0.45);cursor:text;padding:0 2px"`
+      : '';
 
     const isBatal = String(sp.status_sp || '').toUpperCase() === 'DIBATALKAN';
     const qrData = encodeURIComponent('ONS-FARMA|SP|' + (sp.no_sp || '-') + '|' + spTanggalFormatted + '|' + apjName + '|VALID-BPOM');
     const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=84x84&data=' + qrData;
 
     const maxWidth = isA5 ? '560px' : '794px';
-    const padVal = isA5 ? '18px 22px' : '28px 34px';
-    const fontSize = isA5 ? '11px' : '12px';
+    const scaleKey = cfg.font_scale || 'normal';
+    const padVal = isA5
+      ? (scaleKey === 'compact' ? '14px 18px' : '18px 22px')
+      : (scaleKey === 'compact' ? '20px 24px' : (scaleKey === 'large' ? '32px 38px' : '28px 34px'));
+    const fontSize = isA5
+      ? (scaleKey === 'compact' ? '10px' : '11px')
+      : (scaleKey === 'compact' ? '10.5px' : (scaleKey === 'large' ? '13px' : '12px'));
+    const tblFontSize = scaleKey === 'compact' ? '10px' : (scaleKey === 'large' ? '11.5px' : '11px');
+    const colSpanEmpty = 4 + (showZat ? 1 : 0) + (includePrice ? 2 : 0);
+    const colSpanTotal = 4 + (showZat ? 1 : 0) + (includePrice ? 1 : 0);
 
     return `<div id="spA4PaperSheet" style="width:100%;max-width:${maxWidth};margin:0 auto;background:#ffffff;color:#0f172a;padding:${padVal};border:1px solid #cbd5e1;border-radius:4px;font-family:'Segoe UI',Arial,sans-serif;font-size:${fontSize};line-height:1.45;box-shadow:0 8px 30px rgba(15,23,42,.12);position:relative">
       ${isBatal ? `
@@ -517,7 +740,7 @@
       ` : ''}
 
       <!-- KOP SURAT APOTEK RESMI (ATAU SPACE PRE-PRINTED KOP) -->
-      ${hideKop ? `
+      ${effectiveHideKop ? `
         <div class="ons-kop-preprinted" style="height:38mm;border:1px dashed #cbd5e1;border-radius:4px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:10px;text-transform:uppercase;letter-spacing:1px">
           [ Ruang Cetak Kop Surat Apotek Pre-Printed ]
         </div>
@@ -526,60 +749,60 @@
           <div style="display:flex;align-items:flex-start;gap:12px">
             ${apotekLogo ? `<img src="${S().esc(apotekLogo)}" alt="Logo Apotek" style="width:48px;height:48px;border-radius:8px;object-fit:cover;border:1px solid #cbd5e1;flex-shrink:0"/>` : ''}
             <div>
-              <div style="font-size:17px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#003d99">${S().esc(apotekName)}</div>
-              <div style="font-size:11px;color:#334155">${S().esc(apotekAddr)}</div>
-              <div style="font-size:11px;color:#334155">SIA: <b>${S().esc(prof.no_sia || '503/001/SIA/DPMPTSP/2025')}</b> &bull; Telp/WA: ${S().esc(apotekTelp)}${apotekEmail ? ` &bull; ${S().esc(apotekEmail)}` : ''}</div>
+              <div style="font-size:17px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:${accent}"${editableAttr('kop_title', 'Nama Apotek / Kop')}>${S().esc(apotekName)}</div>
+              <div style="font-size:11px;color:#334155"${editableAttr('kop_address', 'Alamat Kop Surat')}>${S().esc(apotekAddr)}</div>
+              <div style="font-size:11px;color:#334155">SIA: <b>${S().esc(apotekSia)}</b> &bull; Telp/WA: ${S().esc(apotekTelp)}${apotekEmail ? ` &bull; ${S().esc(apotekEmail)}` : ''}</div>
             </div>
           </div>
           <div style="text-align:right;font-size:11px;white-space:nowrap">
-            <div style="display:inline-block;padding:3px 8px;border:1.5px solid #003d99;border-radius:4px;font-weight:800;color:#003d99">${S().esc(gol)}</div>
-            <div style="margin-top:4px;color:#475569">Format Regulasi CDOB / BPOM</div>
+            <div style="display:inline-block;padding:3px 8px;border:1.5px solid ${accent};border-radius:4px;font-weight:800;color:${accent}">${S().esc(gol)}</div>
+            <div style="margin-top:4px;color:#475569"${editableAttr('kop_badge_sub', 'Sub-label Kanan Kop')}>${S().esc(kopBadgeSub)}</div>
           </div>
         </div>
       `}
 
       <!-- WATERMARK / INDIKATOR RANGKAP BPOM -->
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:#f1f5f9;border-left:4px solid #0050CA;margin-bottom:12px;font-size:10.5px;font-weight:700;color:#1e3a8a">
-        <span>${rangkapLabel}</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:#f1f5f9;border-left:4px solid ${accent};margin-bottom:12px;font-size:10.5px;font-weight:700;color:${accent}">
+        <span${editableAttr('banner_label', 'Label Lembar / Rangkap')}>${S().esc(bannerLabel)}</span>
         <span style="font-family:monospace">STATUS: ${S().esc(sp.status_sp || 'MENUNGGU_BARANG')}</span>
       </div>
 
       <!-- JUDUL & META SP -->
       <div style="text-align:center;margin-bottom:14px">
-        <div style="font-size:15px;font-weight:800;text-decoration:underline;letter-spacing:.4px">${spGolTitle(gol)}</div>
+        <div style="font-size:15px;font-weight:800;text-decoration:underline;letter-spacing:.4px"${editableAttr('doc_title', 'Judul Surat Pesanan')}>${S().esc(docTitle)}</div>
         <div style="font-size:12px;font-family:monospace;margin-top:2px">Nomor: <b>${S().esc(sp.no_sp || '-')}</b></div>
       </div>
 
-      <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:11px">
+      <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:${tblFontSize}">
         <tr>
           <td style="width:52%;vertical-align:top;padding:4px 0">
-            <div>Yang bertanda tangan di bawah ini:</div>
+            <div${editableAttr('signer_intro', 'Kalimat Pembuka Pemesan')}>${S().esc(signerIntro)}</div>
             <table style="width:100%;margin-top:4px">
-              <tr><td style="width:110px;color:#475569">Nama Apoteker</td><td>: <b>${S().esc(apjName)}</b></td></tr>
-              <tr><td style="color:#475569">No. SIPA</td><td>: ${S().esc(apjSipa)}</td></tr>
-              <tr><td style="color:#475569">No. STRA</td><td>: ${S().esc(apjStra)}</td></tr>
-              <tr><td style="color:#475569">Jabatan</td><td>: Apoteker Penanggung Jawab (APJ)</td></tr>
+              <tr><td style="width:110px;color:#475569">Nama Apoteker</td><td>: <b${editableAttr('signer_name', 'Nama Apoteker')}>${S().esc(apjName)}</b></td></tr>
+              <tr><td style="color:#475569">No. SIPA</td><td>: <span${editableAttr('signer_sipa', 'Nomor SIPA')}>${S().esc(apjSipa)}</span></td></tr>
+              <tr><td style="color:#475569">No. STRA</td><td>: <span${editableAttr('signer_stra', 'Nomor STRA')}>${S().esc(apjStra)}</span></td></tr>
+              <tr><td style="color:#475569">Jabatan</td><td>: <span${editableAttr('signer_role_label', 'Jabatan Pemesan')}>${S().esc(signerRoleLabel)}</span></td></tr>
             </table>
           </td>
           <td style="width:48%;vertical-align:top;padding:6px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px">
-            <div style="font-weight:700;margin-bottom:3px">Mengajukan Pesanan Kepada:</div>
+            <div style="font-weight:700;margin-bottom:3px"${editableAttr('recipient_heading', 'Heading Penerima PBF')}>${S().esc(recipientHeading)}</div>
             <div style="font-weight:800;font-size:12.5px">${S().esc(sp.nama_pbf || pbf.nama_pbf || '-')}</div>
             <div style="font-size:11px;color:#334155">Izin CDOB: ${S().esc(pbf.kode_cdob || 'PBF-CDOB-2025/081')}</div>
             <div style="font-size:11px;color:#334155">Telp / Email: ${S().esc(pbf.kontak_wa || '-')} / ${S().esc(pbf.email_pbf || '-')}</div>
-            <div style="font-size:11px;color:#334155">Tanggal SP: <b>${spTanggalFormatted}</b></div>
+            <div style="font-size:11px;color:#334155">Tanggal SP: <b>${spTanggalFormatted}</b>${sp.metode_pembayaran ? ` &bull; ${S().esc(sp.metode_pembayaran)}` : ''}</div>
           </td>
         </tr>
       </table>
 
-      <div style="margin-bottom:8px;font-size:11px">Agar dikirimkan sediaan farmasi / alat kesehatan untuk keperluan pelayanan kefarmasian di apotek sebagai berikut:</div>
+      <div style="margin-bottom:8px;font-size:${tblFontSize}"${editableAttr('body_intro', 'Kalimat Permintaan Pengiriman')}>${S().esc(bodyIntro)}</div>
 
       <!-- TABEL ITEM PESANAN -->
-      <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:11px">
+      <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:${tblFontSize}">
         <thead>
           <tr style="background:#e2e8f0;color:#0f172a">
             <th style="border:1px solid #64748b;padding:6px;text-align:center;width:34px">No</th>
             <th style="border:1px solid #64748b;padding:6px;text-align:left">Nama Obat / Bentuk Sediaan</th>
-            <th style="border:1px solid #64748b;padding:6px;text-align:left">Zat Aktif &amp; Gol</th>
+            ${showZat ? '<th style="border:1px solid #64748b;padding:6px;text-align:left">Zat Aktif &amp; Gol</th>' : ''}
             <th style="border:1px solid #64748b;padding:6px;text-align:center;width:70px">Satuan</th>
             <th style="border:1px solid #64748b;padding:6px;text-align:right;width:76px">Qty Pesan</th>
             ${includePrice ? '<th style="border:1px solid #64748b;padding:6px;text-align:right;width:100px">Est. HPP Unit</th><th style="border:1px solid #64748b;padding:6px;text-align:right;width:110px">Est. Subtotal</th>' : ''}
@@ -587,47 +810,49 @@
         </thead>
         <tbody>
           ${items.length ? items.map((it, idx) => {
-            const qty = Number(it.qty || it.qty_pesan || 0);
-            const hpp = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || it.hpp || 0));
+            const qty = Number(it.qty || it.qty_pesan || it.qty_order || 0);
+            const hpp = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp || 0)));
             const obRef = (st.masterObat || []).find((m) => m.id_obat === it.id_obat) || {};
             return `<tr>
               <td style="border:1px solid #94a3b8;padding:5px;text-align:center">${idx + 1}</td>
-              <td style="border:1px solid #94a3b8;padding:5px"><b>${S().esc(it.nama_dagang || obRef.nama_dagang || it.id_obat)}</b></td>
-              <td style="border:1px solid #94a3b8;padding:5px;color:#334155">${S().esc(it.zat_aktif || obRef.zat_aktif || '-')} (${S().esc(it.golongan_bpom || obRef.golongan_bpom || gol)})</td>
+              <td style="border:1px solid #94a3b8;padding:5px"><b>${S().esc(it.nama_dagang || obRef.nama_dagang || it.id_obat)}</b>${it.keterangan ? `<div style="font-size:9.5px;color:#475569">Ket: ${S().esc(it.keterangan)}</div>` : ''}</td>
+              ${showZat ? `<td style="border:1px solid #94a3b8;padding:5px;color:#334155">${S().esc(it.zat_aktif || obRef.zat_aktif || '-')} (${S().esc(it.golongan_bpom || obRef.golongan_bpom || gol)})</td>` : ''}
               <td style="border:1px solid #94a3b8;padding:5px;text-align:center">${S().esc(it.satuan_dasar || it.satuan || obRef.satuan_dasar || 'Unit')}</td>
               <td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-weight:800;font-family:monospace">${qty}</td>
               ${includePrice ? `<td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-family:monospace">${S().rp(hpp)}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-family:monospace;font-weight:700">${S().rp(qty * hpp)}</td>` : ''}
             </tr>`;
-          }).join('') : `<tr><td colspan="${includePrice ? 7 : 5}" style="border:1px solid #94a3b8;padding:12px;text-align:center;color:#64748b">Belum ada item terlampir pada SP ini.</td></tr>`}
+          }).join('') : `<tr><td colspan="${colSpanEmpty}" style="border:1px solid #94a3b8;padding:12px;text-align:center;color:#64748b">Belum ada item terlampir pada SP ini.</td></tr>`}
           ${includePrice ? `
             <tr style="background:#f8fafc">
-              <td colspan="6" style="border:1px solid #64748b;padding:6px;text-align:right;font-weight:800">TOTAL ESTIMASI NILAI PESANAN</td>
+              <td colspan="${colSpanTotal}" style="border:1px solid #64748b;padding:6px;text-align:right;font-weight:800">TOTAL ESTIMASI NILAI PESANAN</td>
               <td style="border:1px solid #64748b;padding:6px;text-align:right;font-weight:800;font-family:monospace">${S().rp(estSum || sp.estimasi_total || 0)}</td>
             </tr>
           ` : ''}
         </tbody>
       </table>
 
-      ${sp.catatan ? `<div style="margin-bottom:12px;padding:6px 10px;background:#f8fafc;border-left:3px solid #0050CA;font-size:10.5px"><b>Catatan Pengadaan:</b> ${S().esc(sp.catatan)}</div>` : ''}
+      ${sp.catatan ? `<div style="margin-bottom:8px;padding:6px 10px;background:#f8fafc;border-left:3px solid ${accent};font-size:10.5px"><b>Catatan Pengadaan:</b> ${S().esc(sp.catatan)}</div>` : ''}
+      ${(footerTemplateNote || isEditMode) ? `<div style="margin-bottom:8px;padding:6px 10px;background:#f8fafc;border-left:3px solid #64748b;font-size:10.5px"><b>Syarat &amp; Ketentuan Pengiriman:</b> <span${editableAttr('footer_note_default', 'Syarat Baku Pengiriman')}>${S().esc(footerTemplateNote || (isEditMode ? 'Klik untuk menulis syarat pengiriman standar (mis. ED min. 2 tahun / sertakan faktur asli)...' : ''))}</span></div>` : ''}
+      ${(extraNoteText || isEditMode) ? `<div style="margin-bottom:10px;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:4px;font-size:10px;color:#334155"><b>Informasi Tambahan:</b> <span${editableAttr('custom_extra_note', 'Info Tambahan Preview')}>${S().esc(extraNoteText || (isEditMode ? 'Tambahkan info tambahan bila perlu (kosongkan jika tidak dipakai)...' : ''))}</span></div>` : ''}
 
-      <div style="font-size:10.5px;color:#334155;margin-bottom:16px">
-        Obat tersebut di atas akan dipergunakan untuk memenuhi kebutuhan pelayanan kefarmasian di <b>${S().esc(apotekName)}</b> (SIA: ${S().esc(prof.no_sia || '503/001/SIA/DPMPTSP/2025')}). Atas kerja sama dan pengirimannya kami ucapkan terima kasih.
-      </div>
+      <div style="font-size:10.5px;color:#334155;margin-bottom:16px"${editableAttr('closing_text', 'Kalimat Penutup Surat')}>${S().esc(closingText)}</div>
 
       <!-- TANDA TANGAN APJ & VERIFIKASI QR CODE -->
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;gap:14px">
-        <div style="display:flex;align-items:center;gap:10px;border:1px dashed #94a3b8;padding:6px 10px;border-radius:4px;background:#f8fafc;max-width:300px">
-          <img src="${qrUrl}" alt="QR Verifikasi Dokumen" style="width:64px;height:64px;border-radius:3px;border:1px solid #cbd5e1"/>
-          <div style="font-size:9.5px;color:#475569;line-height:1.35">
-            <div><b>Verifikasi Digital BPOM</b></div>
-            <div style="font-family:monospace;font-size:9px">${S().esc(sp.no_sp || '-')}</div>
-            <div>Status: <b>${S().esc(sp.status_sp || 'MENUNGGU_BARANG')}</b></div>
-            <div style="color:#64748b">Pindai QR untuk validasi dokumen</div>
+      <div style="display:flex;justify-content:${showQr ? 'space-between' : 'flex-end'};align-items:flex-end;margin-top:14px;gap:14px">
+        ${showQr ? `
+          <div style="display:flex;align-items:center;gap:10px;border:1px dashed #94a3b8;padding:6px 10px;border-radius:4px;background:#f8fafc;max-width:300px">
+            <img src="${qrUrl}" alt="QR Verifikasi Dokumen" style="width:64px;height:64px;border-radius:3px;border:1px solid #cbd5e1"/>
+            <div style="font-size:9.5px;color:#475569;line-height:1.35">
+              <div><b>Verifikasi Digital BPOM</b></div>
+              <div style="font-family:monospace;font-size:9px">${S().esc(sp.no_sp || '-')}</div>
+              <div>Status: <b>${S().esc(sp.status_sp || 'MENUNGGU_BARANG')}</b></div>
+              <div style="color:#64748b">Pindai QR untuk validasi dokumen</div>
+            </div>
           </div>
-        </div>
+        ` : ''}
         <div style="text-align:center;min-width:220px">
-          <div>${S().esc(prof.kota || 'Makassar')}, ${spTanggalFormatted}</div>
-          <div style="font-weight:700;margin-top:2px">Pemesan / Apoteker Penanggung Jawab,</div>
+          <div><span${editableAttr('signature_city', 'Kota Penandatangan')}>${S().esc(sigCity)}</span>, ${spTanggalFormatted}</div>
+          <div style="font-weight:700;margin-top:2px"${editableAttr('signature_heading', 'Jabatan Di Atas Tanda Tangan')}>${S().esc(sigHeading)}</div>
           <div style="height:48px"></div>
           <div style="font-weight:800;text-decoration:underline">${S().esc(apjName)}</div>
           <div style="font-size:10.5px">SIPA: ${S().esc(apjSipa)}</div>
@@ -658,6 +883,17 @@
 
     const totalNilaiAllSp = allSp.reduce((sum, sp) => sum + Number(sp.estimasi_total || 0), 0);
 
+    const matchSpQuery = (sp, tokens) => {
+      if (!tokens.length) return true;
+      const itemsText = parseSpItems(sp).map((x) => `${x.nama_dagang || ''} ${x.zat_aktif || ''} ${x.golongan_bpom || ''} ${x.satuan_dasar || ''} ${x.id_obat || ''} ${x.keterangan || ''}`).join(' ');
+      const isoDate = String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
+      const dispDate = isoDate ? S().formatTgl(isoDate) : '';
+      const hay = `${sp.id_sp || ''} ${sp.no_sp || ''} ${sp.nama_pbf || ''} ${sp.id_pbf || ''} ${sp.no_faktur_pbf || ''} ${sp.golongan_sp || ''} ${sp.metode_pembayaran || ''} ${sp.status_sp || ''} ${sp.dibuat_oleh || ''} ${sp.catatan || ''} ${sp.tgl_diterima || ''} ${isoDate} ${dispDate} ${itemsText}`.toLowerCase();
+      return tokens.every((tok) => hay.includes(tok));
+    };
+    const qTokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const archiveQueryOnlyCount = qTokens.length ? allSp.filter((sp) => matchSpQuery(sp, qTokens)).length : 0;
+
     const rows = allSp.filter((sp) => {
       const s = String(sp.status_sp || 'MENUNGGU_BARANG').toUpperCase();
       if (spFilterStatus === 'MENUNGGU' && (s === 'SELESAI_DITERIMA' || s === 'DITERIMA_SEBAGIAN' || s === 'DIBATALKAN')) return false;
@@ -670,13 +906,23 @@
       const tStr = String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
       if (spDateFrom && tStr && tStr < spDateFrom) return false;
       if (spDateTo && tStr && tStr > spDateTo) return false;
-      if (q) {
-        const itemsText = parseSpItems(sp).map((x) => `${x.nama_dagang || ''} ${x.id_obat || ''}`).join(' ');
-        const hay = `${sp.no_sp || ''} ${sp.nama_pbf || ''} ${sp.no_faktur_pbf || ''} ${sp.golongan_sp || ''} ${itemsText}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+      if (!matchSpQuery(sp, qTokens)) return false;
       return true;
     });
+
+    if (spSearchRestoreSel) {
+      const restore = spSearchRestoreSel;
+      spSearchRestoreSel = null;
+      const tryRestore = () => {
+        const el = document.getElementById('spArchiveSearchInp');
+        if (el) {
+          el.focus();
+          try { el.setSelectionRange(restore.start, restore.end); } catch (_) {}
+        }
+      };
+      if (typeof global.requestAnimationFrame === 'function') global.requestAnimationFrame(tryRestore);
+      else setTimeout(tryRestore, 0);
+    }
 
     const totalNilaiPesanan = rows.reduce((sum, sp) => sum + Number(sp.estimasi_total || 0), 0);
     const allVisibleSelected = rows.length > 0 && rows.every((sp) => spSelectedIds.has(sp.id_sp));
@@ -843,6 +1089,12 @@
             <span>Narkotika</span>
             <span class="ons-quick-pill-badge">${narkotikaCnt}</span>
           </button>
+          ${batalCnt > 0 ? `
+          <button type="button" onclick="window.setSpQuickPill('STATUS', 'BATAL')" class="ons-quick-pill tone-danger ${spFilterStatus === 'BATAL' ? 'is-active' : ''}">
+            <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
+            <span>Dibatalkan</span>
+            <span class="ons-quick-pill-badge">${batalCnt}</span>
+          </button>` : ''}
           <button type="button" onclick="window.openSpDraftModal()" class="ons-quick-pill">
             <svg class="w-3.5 h-3.5 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             <span>Draft Tersimpan</span>
@@ -854,8 +1106,8 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-2 w-full md:flex-1 md:min-w-0">
             <!-- Search Input with icon -->
-            <div class="relative w-full sm:flex-1 sm:min-w-[200px]">
-              <input class="ons-input text-xs pl-8 pr-7 py-2 w-full rounded-xl" placeholder="Cari No. SP, nama PBF, nama produk..." value="${S().esc(spSearchQ)}" oninput="window.setSpSearchQ(this.value)"/>
+            <div class="relative w-full sm:flex-1 sm:min-w-[220px]">
+              <input id="spArchiveSearchInp" class="ons-input text-xs pl-8 pr-7 py-2 w-full rounded-xl" placeholder="Cari No. SP, PBF, nama obat, zat aktif, no. faktur, catatan, tanggal..." value="${S().esc(spSearchQ)}" oninput="window.setSpSearchQ(this.value, this)"/>
               <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-3 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
               ${spSearchQ ? `<button type="button" onclick="window.setSpSearchQ('');" class="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600 p-0.5" title="Bersihkan pencarian">&times;</button>` : ''}
             </div>
@@ -893,6 +1145,17 @@
         </div>
 
         <!-- 4. DATA TABLES -->
+        ${q && !rows.length && archiveQueryOnlyCount > 0 ? `
+          <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-amber-800 dark:text-amber-200">Ditemukan <b>${archiveQueryOnlyCount} Surat Pesanan</b> yang cocok dengan <b>"${S().esc(spSearchQ)}"</b> di arsip (tersembunyi oleh filter status/tanggal/PBF saat ini).</span>
+            <button type="button" onclick="window.resetSpArchiveFilters()" class="ons-btn ons-btn-amber text-xs py-1 px-3 font-bold">Tampilkan Semua Hasil Arsip</button>
+          </div>
+        ` : (q && rows.length ? `
+          <div class="text-[11px] flex flex-wrap items-center justify-between gap-2 px-1" style="color:var(--ons-text-soft)">
+            <span>Menampilkan <b>${rows.length}</b> arsip Surat Pesanan cocok dengan <b>"${S().esc(spSearchQ)}"</b>.</span>
+            ${(spFilterStatus !== 'SEMUA' || spFilterGol !== 'SEMUA' || spFilterPbf || spDateFrom || spDateTo) ? `<button type="button" onclick="window.resetSpArchiveFilters()" class="text-blue-600 dark:text-blue-400 font-bold hover:underline">Reset filter status &amp; tanggal</button>` : ''}
+          </div>
+        ` : '')}
         <div class="ons-table-wrap">
           ${spViewMode === 'PRODUK' ? `
             <table class="ons-table">
@@ -1043,10 +1306,11 @@
                     <td class="font-mono-num text-xs text-slate-400">${idx + 1}.</td>
                     <td class="text-xs font-mono-num whitespace-nowrap">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')}</td>
                     <td class="text-xs font-mono-num font-bold whitespace-nowrap">
-                      <button type="button" onclick="event.stopPropagation();window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline font-extrabold text-left font-mono-num" title="Klik untuk Pratinjau &amp; Cetak A4 Resmi">
+                      <button type="button" onclick="event.stopPropagation();window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline font-extrabold text-left font-mono-num" title="Klik untuk Pratinjau, Edit Preview &amp; Cetak A4 Resmi">
                         <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                         <span>${S().esc(sp.no_sp)}</span>
                       </button>
+                      ${parseSpPreviewOverride(sp) ? '<div class="mt-0.5"><span class="inline-flex items-center px-1.5 py-0.2 rounded-md text-[9.5px] font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">Preview Kustom</span></div>' : ''}
                     </td>
                     <td class="text-xs">
                       <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(sp.nama_pbf || '-')}</div>
@@ -1066,6 +1330,8 @@
                     <td class="text-xs">
                       ${spStatusBadge(sp.status_sp)}
                       ${sp.no_faktur_pbf ? `<div class="text-[10.5px] font-mono-num mt-1 text-slate-400">Faktur: ${S().esc(sp.no_faktur_pbf)}</div>` : ''}
+                      ${sp.tgl_diterima ? `<div class="text-[10px] font-mono-num text-emerald-600 dark:text-emerald-400">Tiba: ${S().formatTgl(sp.tgl_diterima)}</div>` : ''}
+                      ${sp.dibuat_oleh ? `<div class="text-[10px] text-slate-400 truncate max-w-[140px]">Oleh: ${S().esc(sp.dibuat_oleh)}</div>` : ''}
                     </td>
                     <td>
                       <div class="flex flex-col gap-1 items-start">
@@ -1375,7 +1641,23 @@
   // EKSPOR GLOBAL HANDLERS
   // ==========================
   global.setSpFilterStatus = (v) => { spFilterStatus = v || 'SEMUA'; global.renderActiveView(); };
-  global.setSpSearchQ = (v) => { spSearchQ = v || ''; global.renderActiveView(); };
+  global.setSpSearchQ = (v, inpEl) => {
+    spSearchQ = v || '';
+    if (inpEl && typeof inpEl.selectionStart === 'number') {
+      spSearchRestoreSel = { start: inpEl.selectionStart, end: inpEl.selectionEnd };
+    } else if (v === '') {
+      spSearchRestoreSel = { start: 0, end: 0 };
+    }
+    global.renderActiveView();
+  };
+  global.resetSpArchiveFilters = () => {
+    spFilterStatus = 'SEMUA';
+    spFilterGol = 'SEMUA';
+    spFilterPbf = '';
+    spDateFrom = '';
+    spDateTo = '';
+    global.renderActiveView();
+  };
   global.setSpDateRange = (which, val) => {
     if (which === 'from') spDateFrom = val || '';
     else if (which === 'to') spDateTo = val || '';
@@ -1400,8 +1682,13 @@
       no_sp: sp.no_sp || '',
       golongan: sp.golongan_sp || 'REGULER',
       supplier: sp.nama_pbf || '',
+      metode: sp.metode_pembayaran || 'KREDIT',
       jml_item: parseSpItems(sp).length,
+      daftar_obat: parseSpItems(sp).map((x) => `${x.nama_dagang || x.id_obat} (${x.qty || x.qty_pesan || 0} ${x.satuan_dasar || x.satuan || ''})`).join('; '),
       status_terima: sp.status_sp || 'MENUNGGU_BARANG',
+      no_faktur: sp.no_faktur_pbf || '',
+      dibuat_oleh: sp.dibuat_oleh || '',
+      catatan: sp.catatan || '',
       total: Number(sp.estimasi_total || 0)
     }));
     S().exportDataset(fmt || 'xlsx', 'Daftar Pesanan Pembelian (SP)', `pesanan-pembelian-${new Date().toISOString().slice(0, 10)}`, [
@@ -1410,8 +1697,13 @@
       { key: 'no_sp', label: 'No. SP', type: 'str', width: 22 },
       { key: 'golongan', label: 'Jenis SP', type: 'str', width: 13 },
       { key: 'supplier', label: 'Supplier', type: 'wrap', width: 26 },
+      { key: 'metode', label: 'Metode', type: 'str', width: 10 },
       { key: 'jml_item', label: 'Produk', type: 'int', width: 10 },
+      { key: 'daftar_obat', label: 'Rincian Obat', type: 'wrap', width: 34 },
       { key: 'status_terima', label: 'Status Penerimaan', type: 'str', width: 18 },
+      { key: 'no_faktur', label: 'No. Faktur PBF', type: 'str', width: 18 },
+      { key: 'dibuat_oleh', label: 'Pemesan / APJ', type: 'str', width: 18 },
+      { key: 'catatan', label: 'Catatan', type: 'wrap', width: 24 },
       { key: 'total', label: 'Total', type: 'currency', sum: true, width: 18 }
     ], rows, { sheetName: 'PesananPembelian' });
   };
@@ -1892,22 +2184,44 @@
     }
   };
 
+  function getCurrentSpPreviewCfg(idSp) {
+    const st = S().AppState;
+    const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
+    if (!sp) return getSpPreviewDefaultConfig();
+    if (spPreviewDraftCfg && spPreviewDraftSpId === idSp) return spPreviewDraftCfg;
+    return resolveEffectiveSpPreviewConfig(sp);
+  }
+
+  function refreshSpPreviewDomLive(idSp) {
+    const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
+    if (!sp) return;
+    const host = document.getElementById('spA4PreviewPaperHost');
+    if (host) {
+      const cfg = getCurrentSpPreviewCfg(idSp);
+      host.innerHTML = buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: spPreviewEditOpen }));
+    }
+    const dirtyBanner = document.getElementById('spPreviewDirtyIndicator');
+    if (dirtyBanner) dirtyBanner.classList.toggle('hidden', !spPreviewDirty);
+  }
+
   global.downloadSpDocument = (idSp) => {
     const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
+    const cfg = getCurrentSpPreviewCfg(idSp);
+    const pageSizeCss = cfg.paper_size === 'A5' ? '@page { size: A5 portrait; margin: 8mm; }' : '@page { size: A4 portrait; margin: 12mm; }';
     const docHtml = `<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="utf-8"/>
   <title>Surat Pesanan - ${S().esc(sp.no_sp || idSp)}</title>
   <style>
-    @page { size: A4 portrait; margin: 12mm; }
+    ${pageSizeCss}
     body { margin: 0; background: #e2e8f0; font-family: 'Segoe UI', Arial, sans-serif; display: flex; justify-content: center; padding: 20px; }
     @media print { body { background: #fff; padding: 0; } }
   </style>
 </head>
 <body>
-  ${buildSpA4DocumentHtml(sp, spPreviewShowPrice, spPreviewRangkap, spPreviewHideKop, spPaperSize)}
+  ${buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: false }))}
 </body>
 </html>`;
     const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
@@ -1919,11 +2233,16 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    global.toast('Dokumen Surat Pesanan HTML berhasil diunduh.', 'ok');
+    global.toast('Dokumen Surat Pesanan HTML berhasil diunduh sesuai preview terbaru.', 'ok');
   };
 
   global.changeSpRangkap = (idSp, val) => {
-    spPreviewRangkap = Number(val || 0);
+    const n = Number(val || 0);
+    spPreviewRangkap = n;
+    const cfg = getCurrentSpPreviewCfg(idSp);
+    spPreviewDraftSpId = idSp;
+    spPreviewDraftCfg = Object.assign({}, cfg, { rangkap: n });
+    spPreviewDirty = true;
     global.openSpA4PreviewModal(idSp);
   };
 
@@ -1934,13 +2253,204 @@
   };
 
   global.toggleSpHideKopPreview = (idSp, checked) => {
-    spPreviewHideKop = Boolean(checked);
+    const b = Boolean(checked);
+    spPreviewHideKop = b;
+    const cfg = getCurrentSpPreviewCfg(idSp);
+    spPreviewDraftSpId = idSp;
+    spPreviewDraftCfg = Object.assign({}, cfg, { hide_kop: b });
+    spPreviewDirty = true;
     global.openSpA4PreviewModal(idSp);
   };
 
   global.changeSpPaperSize = (idSp, size) => {
-    spPaperSize = size || 'A4';
+    const sVal = String(size || 'A4').toUpperCase() === 'A5' ? 'A5' : 'A4';
+    spPaperSize = sVal;
+    const cfg = getCurrentSpPreviewCfg(idSp);
+    spPreviewDraftSpId = idSp;
+    spPreviewDraftCfg = Object.assign({}, cfg, { paper_size: sVal });
+    spPreviewDirty = true;
     global.openSpA4PreviewModal(idSp);
+  };
+
+  global.toggleSpPreviewEditMode = (idSp) => {
+    spPreviewEditOpen = !spPreviewEditOpen;
+    if (!spPreviewDraftCfg || spPreviewDraftSpId !== idSp) {
+      const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
+      spPreviewDraftSpId = idSp;
+      spPreviewDraftCfg = resolveEffectiveSpPreviewConfig(sp);
+    }
+    global.openSpA4PreviewModal(idSp);
+  };
+
+  global.onSpPaperInlineEdit = (field, el) => {
+    if (!el || !spPreviewDraftSpId) return;
+    if (!spPreviewDraftCfg) spPreviewDraftCfg = getCurrentSpPreviewCfg(spPreviewDraftSpId);
+    const val = String(el.innerText || '').replace(/\r/g, '').trim();
+    spPreviewDraftCfg[field] = val;
+    spPreviewDirty = true;
+    const panelInp = document.getElementById('spPrevInp_' + field);
+    if (panelInp && panelInp.value !== val) panelInp.value = val;
+    const dirtyBanner = document.getElementById('spPreviewDirtyIndicator');
+    if (dirtyBanner) dirtyBanner.classList.remove('hidden');
+  };
+
+  global.updateSpPreviewDraftField = (idSp, field, val, source) => {
+    const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
+    if (!sp) return;
+    if (!spPreviewDraftCfg || spPreviewDraftSpId !== idSp) {
+      spPreviewDraftSpId = idSp;
+      spPreviewDraftCfg = resolveEffectiveSpPreviewConfig(sp);
+    }
+    if (['show_price', 'hide_kop', 'show_zat_aktif', 'show_qr'].includes(field)) {
+      spPreviewDraftCfg[field] = Boolean(val);
+    } else if (field === 'rangkap') {
+      spPreviewDraftCfg[field] = Math.max(0, Math.min(4, Number(val || 0)));
+    } else {
+      spPreviewDraftCfg[field] = String(val === undefined || val === null ? '' : val);
+    }
+    spPreviewShowPrice = Boolean(spPreviewDraftCfg.show_price);
+    spPreviewHideKop = Boolean(spPreviewDraftCfg.hide_kop);
+    spPaperSize = spPreviewDraftCfg.paper_size || 'A4';
+    spPreviewRangkap = Number(spPreviewDraftCfg.rangkap || 0);
+    spPreviewDirty = true;
+    if (source === 'panel' || ['show_price', 'hide_kop', 'show_zat_aktif', 'show_qr', 'paper_size', 'font_scale', 'accent_color', 'rangkap'].includes(field)) {
+      refreshSpPreviewDomLive(idSp);
+    }
+    if (['paper_size', 'accent_color'].includes(field)) {
+      global.openSpA4PreviewModal(idSp);
+    }
+  };
+
+  global.saveSpPreviewAsGlobalLatest = async (idSp) => {
+    try {
+      const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
+      if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
+      const curCfg = getCurrentSpPreviewCfg(idSp);
+      const prevGlobal = getSavedSpGlobalPreviewConfig();
+      const nextVersion = Math.max(Number((prevGlobal && prevGlobal.saved_version) || 0), Number(curCfg.saved_version || 0)) + 1;
+      const nowIso = new Date().toISOString();
+      const userObj = S().AppState.user || {};
+      const finalCfg = sanitizeSpPreviewDraftObj(Object.assign({}, curCfg, {
+        updated_at: nowIso,
+        updated_by: userObj.nama || userObj.username || 'APJ/Pemilik',
+        saved_version: nextVersion
+      }));
+      finalCfg.is_reset = false;
+
+      // Persist immediately locally + AppState + Cloud SHARED_APP_KV
+      writeLocalSpPreviewConfigRaw(finalCfg);
+      if (!S().AppState.sharedSync || typeof S().AppState.sharedSync !== 'object') S().AppState.sharedSync = {};
+      S().AppState.sharedSync.sp_preview_config = finalCfg;
+      spPreviewShowPrice = finalCfg.show_price;
+      spPreviewHideKop = finalCfg.hide_kop;
+      spPaperSize = finalCfg.paper_size;
+      spPreviewRangkap = finalCfg.rangkap;
+
+      const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
+      if (hasSession && API() && typeof API().callApi === 'function') {
+        await API().callApi('sync.saveSharedState', {
+          kv_key: 'sp_preview_config',
+          mode: 'replace',
+          items: finalCfg,
+          cabang_id: (S().AppState && S().AppState.cabangId) || 'ONS-01'
+        }, { isWrite: true });
+      }
+      // If current SP previously had a custom per-SP override, sync it to match the newly promoted latest global preview
+      if (parseSpPreviewOverride(sp) && hasSession && API() && typeof API().callApi === 'function') {
+        await API().callApi('sp.save', { id_sp: idSp, preview_override_json: '' }, { isWrite: true });
+      }
+
+      spPreviewDraftSpId = idSp;
+      spPreviewDraftCfg = finalCfg;
+      spPreviewDirty = false;
+      spPreviewEditOpen = false;
+      global.toast(`Preview Surat Pesanan v${nextVersion} disimpan sebagai Preview Terbaru (berlaku untuk semua cetak/preview berikutnya)!`, 'ok');
+      global.openSpA4PreviewModal(idSp);
+    } catch (e) {
+      global.toast('Gagal menyimpan preview terbaru: ' + e.message, 'err');
+    }
+  };
+
+  global.saveSpPreviewForThisSp = async (idSp) => {
+    try {
+      const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
+      if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
+      const curCfg = getCurrentSpPreviewCfg(idSp);
+      const nowIso = new Date().toISOString();
+      const userObj = S().AppState.user || {};
+      const perSpCfg = sanitizeSpPreviewDraftObj(Object.assign({}, curCfg, {
+        updated_at: nowIso,
+        updated_by: userObj.nama || userObj.username || 'APJ/Pemilik',
+        saved_version: Math.max(1, Number(curCfg.saved_version || 0) + 1)
+      }));
+      const res = await API().callApi('sp.save', {
+        id_sp: idSp,
+        preview_override_json: JSON.stringify(perSpCfg)
+      }, { isWrite: true });
+      if (res && res.item) {
+        sp.preview_override_json = res.item.preview_override_json || JSON.stringify(perSpCfg);
+      } else {
+        sp.preview_override_json = JSON.stringify(perSpCfg);
+      }
+      spPreviewDraftSpId = idSp;
+      spPreviewDraftCfg = perSpCfg;
+      spPreviewDirty = false;
+      spPreviewEditOpen = false;
+      global.toast('Preview khusus untuk SP ' + (sp.no_sp || idSp) + ' berhasil disimpan!', 'ok');
+      await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      global.openSpA4PreviewModal(idSp);
+    } catch (e) {
+      global.toast('Gagal menyimpan preview khusus SP: ' + e.message, 'err');
+    }
+  };
+
+  global.resetSpPreviewConfig = async (idSp) => {
+    const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
+    const hasSpOverride = Boolean(sp && parseSpPreviewOverride(sp));
+    const ok = typeof window.onsConfirmDialog === 'function'
+      ? await window.onsConfirmDialog({
+          tone: 'danger',
+          title: 'Kembalikan Preview ke Bawaan Aplikasi?',
+          message: hasSpOverride
+            ? 'Preview khusus SP ini dan/atau template Preview Terbaru akan dikembalikan ke format bawaan awal aplikasi.'
+            : 'Template Preview Terbaru akan dikembalikan ke format bawaan awal aplikasi.',
+          confirmText: 'Ya, Reset Bawaan',
+          cancelText: 'Batal'
+        })
+      : true;
+    if (!ok) return;
+    try {
+      const resetMarker = { is_reset: true, updated_at: new Date().toISOString() };
+      writeLocalSpPreviewConfigRaw(resetMarker);
+      if (!S().AppState.sharedSync || typeof S().AppState.sharedSync !== 'object') S().AppState.sharedSync = {};
+      S().AppState.sharedSync.sp_preview_config = resetMarker;
+      const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
+      if (hasSession && API() && typeof API().callApi === 'function') {
+        await API().callApi('sync.saveSharedState', {
+          kv_key: 'sp_preview_config',
+          mode: 'replace',
+          items: resetMarker,
+          cabang_id: (S().AppState && S().AppState.cabangId) || 'ONS-01'
+        }, { isWrite: true });
+        if (hasSpOverride) {
+          await API().callApi('sp.save', { id_sp: idSp, preview_override_json: '' }, { isWrite: true });
+          sp.preview_override_json = '';
+        }
+      }
+      const def = getSpPreviewDefaultConfig();
+      spPreviewShowPrice = def.show_price;
+      spPreviewHideKop = def.hide_kop;
+      spPaperSize = def.paper_size;
+      spPreviewRangkap = def.rangkap;
+      spPreviewDraftSpId = idSp;
+      spPreviewDraftCfg = def;
+      spPreviewDirty = false;
+      spPreviewEditOpen = false;
+      global.toast('Preview dikembalikan ke format bawaan aplikasi.', 'info');
+      global.openSpA4PreviewModal(idSp);
+    } catch (e) {
+      global.toast('Gagal reset preview: ' + e.message, 'err');
+    }
   };
 
   global.markSpClosed = async (idSp) => {
@@ -1997,8 +2507,11 @@
           <div><span class="text-slate-500 block text-[10.5px]">Jenis SP BPOM</span><span class="badge-bpom bpom-keras">${S().esc(sp.golongan_sp || 'REGULER')}</span></div>
           <div><span class="text-slate-500 block text-[10.5px]">Metode Bayar</span><b>${S().esc(sp.metode_pembayaran || 'KREDIT')}</b></div>
           <div><span class="text-slate-500 block text-[10.5px]">Jatuh Tempo</span><b class="font-mono-num">${S().esc(sp.tgl_jatuh_tempo || '-')}</b></div>
-          <div><span class="text-slate-500 block text-[10.5px]">Status Dokumen</span>${spStatusBadge(sp.status_sp)}</div>
+          <div><span class="text-slate-500 block text-[10.5px]">Status Dokumen</span>${spStatusBadge(sp.status_sp)}${parseSpPreviewOverride(sp) ? ' <span class="badge-bpom bpom-terbatas">Preview Kustom</span>' : ''}</div>
           <div><span class="text-slate-500 block text-[10.5px]">Total Estimasi Nilai</span><b class="font-mono-num text-sm text-emerald-600">${S().rp(sp.estimasi_total || 0)}</b></div>
+          <div><span class="text-slate-500 block text-[10.5px]">No. Faktur / Tgl Terima</span><b class="font-mono-num">${S().esc(sp.no_faktur_pbf || '-')}</b>${sp.tgl_diterima ? ` <span class="text-slate-400">(${S().formatTgl(sp.tgl_diterima)})</span>` : ''}</div>
+          <div><span class="text-slate-500 block text-[10.5px]">Dibuat / Pemesan</span><b>${S().esc(sp.dibuat_oleh || '-')}</b></div>
+          <div class="col-span-2"><span class="text-slate-500 block text-[10.5px]">Catatan Arsip SP</span><span>${S().esc(sp.catatan || '-')}</span></div>
         </div>
 
         <div class="ons-card p-4 space-y-2">
@@ -2030,6 +2543,186 @@
     S().openModal(html, 'full');
   };
 
+  function buildSpPreviewEditorPanelHtml(idSp, cfg, hasSpOverride, globalCfg) {
+    const safeIdJs = S().escJs(idSp);
+    const inpCls = 'ons-input text-xs py-1.5 px-2.5 w-full rounded-lg';
+    return `<div id="spPreviewEditorPanel" class="ons-card p-3.5 sm:p-4 space-y-3 h-fit lg:sticky lg:top-16 border-2 border-blue-500/30 shadow-lg" style="max-height:80vh;overflow-y:auto">
+      <div class="flex items-start justify-between gap-2 border-b pb-2.5" style="border-color:var(--ons-border)">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            <span>Editor Preview Surat Pesanan</span>
+          </div>
+          <p class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">Ubah tata letak atau klik langsung teks pada kertas sebelah kanan, lalu simpan agar tidak kembali ke format bawaan.</p>
+        </div>
+        <button type="button" onclick="window.toggleSpPreviewEditMode('${safeIdJs}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Tutup panel editor">&times;</button>
+      </div>
+
+      <!-- STATUS TEMPLATE AKTIF -->
+      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[11px] space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-slate-700 dark:text-slate-200">Status Preview:</span>
+          ${hasSpOverride
+            ? '<span class="px-2 py-0.5 rounded-full bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/35 font-bold text-[10px]">Khusus SP Ini</span>'
+            : (globalCfg
+              ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">Preview Terbaru v${globalCfg.saved_version || 1}</span>`
+              : '<span class="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-[10px]">Bawaan Aplikasi</span>')}
+        </div>
+        ${cfg.updated_at ? `<div class="text-[10px] text-slate-400">Terakhir disimpan: ${S().formatTgl(cfg.updated_at, true)}${cfg.updated_by ? ' oleh ' + S().esc(cfg.updated_by) : ''}</div>` : ''}
+      </div>
+
+      <!-- 1. TATA LETAK & TAMPILAN -->
+      <div class="space-y-2 pt-1">
+        <div class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">1. Tata Letak &amp; Elemen Kertas</div>
+        <div class="grid grid-cols-2 gap-1.5 text-xs">
+          <label class="flex items-center gap-1.5 p-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
+            <input type="checkbox" ${cfg.show_price ? 'checked' : ''} onchange="window.updateSpPreviewDraftField('${safeIdJs}','show_price',this.checked,'panel')"/>
+            <span>Kolom Harga</span>
+          </label>
+          <label class="flex items-center gap-1.5 p-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
+            <input type="checkbox" ${cfg.hide_kop ? 'checked' : ''} onchange="window.updateSpPreviewDraftField('${safeIdJs}','hide_kop',this.checked,'panel')"/>
+            <span>Kop Pre-Printed</span>
+          </label>
+          <label class="flex items-center gap-1.5 p-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
+            <input type="checkbox" ${cfg.show_zat_aktif !== false ? 'checked' : ''} onchange="window.updateSpPreviewDraftField('${safeIdJs}','show_zat_aktif',this.checked,'panel')"/>
+            <span>Kolom Zat Aktif</span>
+          </label>
+          <label class="flex items-center gap-1.5 p-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
+            <input type="checkbox" ${cfg.show_qr !== false ? 'checked' : ''} onchange="window.updateSpPreviewDraftField('${safeIdJs}','show_qr',this.checked,'panel')"/>
+            <span>QR Verifikasi</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <label class="space-y-1">
+            <span class="text-[11px] font-semibold block" style="color:var(--ons-text-soft)">Ukuran Kertas</span>
+            <select class="ons-select text-xs w-full py-1.5" onchange="window.updateSpPreviewDraftField('${safeIdJs}','paper_size',this.value,'panel')">
+              <option value="A4" ${cfg.paper_size === 'A4' ? 'selected' : ''}>A4 Portrait</option>
+              <option value="A5" ${cfg.paper_size === 'A5' ? 'selected' : ''}>A5 Ringkas</option>
+            </select>
+          </label>
+          <label class="space-y-1">
+            <span class="text-[11px] font-semibold block" style="color:var(--ons-text-soft)">Ukuran Teks</span>
+            <select class="ons-select text-xs w-full py-1.5" onchange="window.updateSpPreviewDraftField('${safeIdJs}','font_scale',this.value,'panel')">
+              <option value="compact" ${cfg.font_scale === 'compact' ? 'selected' : ''}>Padat (Compact)</option>
+              <option value="normal" ${cfg.font_scale === 'normal' ? 'selected' : ''}>Standar</option>
+              <option value="large" ${cfg.font_scale === 'large' ? 'selected' : ''}>Besar (Jelas)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-xs pt-0.5">
+          <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Warna Aksen Surat:</span>
+          <div class="flex items-center gap-1.5">
+            ${SP_PREVIEW_ACCENT_PRESETS.map((hex) => `
+              <button type="button" onclick="window.updateSpPreviewDraftField('${safeIdJs}','accent_color','${hex}','panel')" title="Pilih warna ${hex}" class="w-5 h-5 rounded-full border-2 transition" style="background:${hex};${cfg.accent_color === hex ? 'transform:scale(1.15);border-color:#0f172a;box-shadow:0 0 0 2px #fff' : 'border-color:transparent'}"></button>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. KOP, JUDUL & PENANDATANGAN -->
+      <div class="space-y-2 pt-2 border-t text-xs" style="border-color:var(--ons-border)">
+        <div class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">2. Kop Surat, Judul &amp; Identitas APJ</div>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Judul Dokumen (kosong = otomatis golongan; dukung <code>{{GOLONGAN}}</code>)</span>
+          <input id="spPrevInp_doc_title" class="${inpCls}" placeholder="Contoh: SURAT PESANAN RESMI {{GOLONGAN}}" value="${S().esc(cfg.doc_title)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','doc_title',this.value,'panel')"/>
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Judul Kop Apotek (kosong = ikut Profil Bisnis)</span>
+          <input id="spPrevInp_kop_title" class="${inpCls}" placeholder="Otomatis dari Profil Apotek..." value="${S().esc(cfg.kop_title)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','kop_title',this.value,'panel')"/>
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Alamat Kop Surat (kosong = ikut Profil Bisnis)</span>
+          <input id="spPrevInp_kop_address" class="${inpCls}" placeholder="Otomatis dari Profil Apotek..." value="${S().esc(cfg.kop_address)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','kop_address',this.value,'panel')"/>
+        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block space-y-1">
+            <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Sub-label Kop</span>
+            <input id="spPrevInp_kop_badge_sub" class="${inpCls}" value="${S().esc(cfg.kop_badge_sub)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','kop_badge_sub',this.value,'panel')"/>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Label Lembar</span>
+            <input id="spPrevInp_banner_label" class="${inpCls}" placeholder="Auto CDOB..." value="${S().esc(cfg.banner_label)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','banner_label',this.value,'panel')"/>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block space-y-1">
+            <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Nama APJ Override</span>
+            <input id="spPrevInp_signer_name" class="${inpCls}" placeholder="Ikut Profil..." value="${S().esc(cfg.signer_name)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','signer_name',this.value,'panel')"/>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Kota TTD</span>
+            <input id="spPrevInp_signature_city" class="${inpCls}" placeholder="Ikut Profil..." value="${S().esc(cfg.signature_city)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','signature_city',this.value,'panel')"/>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block space-y-1">
+            <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">No. SIPA Override</span>
+            <input id="spPrevInp_signer_sipa" class="${inpCls}" placeholder="Ikut Profil..." value="${S().esc(cfg.signer_sipa)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','signer_sipa',this.value,'panel')"/>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">No. STRA Override</span>
+            <input id="spPrevInp_signer_stra" class="${inpCls}" placeholder="Ikut Profil..." value="${S().esc(cfg.signer_stra)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','signer_stra',this.value,'panel')"/>
+          </label>
+        </div>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Jabatan &amp; Heading TTD</span>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="spPrevInp_signer_role_label" class="${inpCls}" value="${S().esc(cfg.signer_role_label)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','signer_role_label',this.value,'panel')"/>
+            <input id="spPrevInp_signature_heading" class="${inpCls}" value="${S().esc(cfg.signature_heading)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','signature_heading',this.value,'panel')"/>
+          </div>
+        </label>
+      </div>
+
+      <!-- 3. REDAKSI SURAT & CATATAN -->
+      <div class="space-y-2 pt-2 border-t text-xs" style="border-color:var(--ons-border)">
+        <div class="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">3. Redaksi Surat &amp; Syarat Pengiriman</div>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block space-y-1">
+            <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Pembuka Pemesan</span>
+            <input id="spPrevInp_signer_intro" class="${inpCls}" value="${S().esc(cfg.signer_intro)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','signer_intro',this.value,'panel')"/>
+          </label>
+          <label class="block space-y-1">
+            <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Heading Tujuan PBF</span>
+            <input id="spPrevInp_recipient_heading" class="${inpCls}" value="${S().esc(cfg.recipient_heading)}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','recipient_heading',this.value,'panel')"/>
+          </label>
+        </div>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Kalimat Pengantar Daftar Item</span>
+          <textarea id="spPrevInp_body_intro" rows="2" class="${inpCls}" oninput="window.updateSpPreviewDraftField('${safeIdJs}','body_intro',this.value,'panel')">${S().esc(cfg.body_intro)}</textarea>
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Syarat Pengiriman Standar (muncul di bawah tabel)</span>
+          <textarea id="spPrevInp_footer_note_default" rows="2" class="${inpCls}" placeholder="Misal: Sertakan faktur asli, COA, dan ED minimal 24 bulan..." oninput="window.updateSpPreviewDraftField('${safeIdJs}','footer_note_default',this.value,'panel')">${S().esc(cfg.footer_note_default)}</textarea>
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Kalimat Penutup (kosong = default; dukung <code>{{NAMA_APOTEK}}</code>, <code>{{NO_SIA}}</code>)</span>
+          <textarea id="spPrevInp_closing_text" rows="2" class="${inpCls}" placeholder="Otomatis penutup standar apotek..." oninput="window.updateSpPreviewDraftField('${safeIdJs}','closing_text',this.value,'panel')">${S().esc(cfg.closing_text)}</textarea>
+        </label>
+        <label class="block space-y-1">
+          <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Informasi Tambahan (opsional)</span>
+          <textarea id="spPrevInp_custom_extra_note" rows="2" class="${inpCls}" placeholder="Misal: Jadwal penerimaan barang Senin-Sabtu 08.00-20.00..." oninput="window.updateSpPreviewDraftField('${safeIdJs}','custom_extra_note',this.value,'panel')">${S().esc(cfg.custom_extra_note)}</textarea>
+        </label>
+      </div>
+
+      <!-- 4. AKSI SIMPAN -->
+      <div class="pt-2 border-t space-y-2" style="border-color:var(--ons-border)">
+        <button type="button" onclick="window.saveSpPreviewAsGlobalLatest('${safeIdJs}')" class="ons-btn ons-btn-primary w-full text-xs font-extrabold py-2.5 shadow-sm">
+          Jadikan Preview Terbaru (Semua SP &amp; Tersimpan Permanen)
+        </button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="window.saveSpPreviewForThisSp('${safeIdJs}')" class="ons-btn ons-btn-emerald text-[11px] font-bold py-2">
+            Simpan Khusus SP Ini
+          </button>
+          <button type="button" onclick="window.resetSpPreviewConfig('${safeIdJs}')" class="ons-btn ons-btn-ghost text-[11px] text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 py-2">
+            Reset Bawaan
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }
+
   global.openSpA4PreviewModal = (idSp) => {
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
@@ -2038,49 +2731,95 @@
     const isBatal = String(sp.status_sp || '').toUpperCase() === 'DIBATALKAN';
     const isNarc = String(sp.golongan_sp || '').toUpperCase() === 'NARKOTIKA';
 
-    const modalHtml = `<div class="ons-ws-modal" data-ws-custom="1">
+    const modalWasMissing = !document.getElementById('spPreviewModalRoot');
+    if (modalWasMissing) {
+      spPreviewEditOpen = false;
+    }
+    if (spPreviewDraftSpId !== idSp || !spPreviewDraftCfg || modalWasMissing) {
+      spPreviewDraftSpId = idSp;
+      spPreviewDraftCfg = resolveEffectiveSpPreviewConfig(sp);
+      spPreviewDirty = false;
+    }
+    const cfg = spPreviewDraftCfg;
+    spPreviewShowPrice = Boolean(cfg.show_price);
+    spPreviewHideKop = Boolean(cfg.hide_kop);
+    spPaperSize = cfg.paper_size || 'A4';
+    spPreviewRangkap = Number(cfg.rangkap || 0);
+
+    const globalCfg = getSavedSpGlobalPreviewConfig();
+    const hasSpOverride = Boolean(parseSpPreviewOverride(sp));
+    const safeIdJs = S().escJs(idSp);
+
+    const modalHtml = `<div id="spPreviewModalRoot" class="ons-ws-modal" data-ws-custom="1">
       <div class="ons-ws-header">
         <div>
-          <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Preview Cetak Kertas A4 &mdash; ${S().esc(sp.no_sp)}</h2>
-          <p class="text-[11px]" style="color:var(--ons-text-soft)">Pratinjau proporsi kertas A4 Portrait (210 &times; 297 mm) standar BPOM. Dilengkapi QR Code verifikasi legalitas APJ.</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Preview Cetak Kertas ${S().esc(cfg.paper_size)} &mdash; ${S().esc(sp.no_sp)}</h2>
+            ${hasSpOverride
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/35">Preview Kustom SP Ini</span>'
+              : (globalCfg
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Preview Terbaru v${globalCfg.saved_version || 1}</span>`
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Format Bawaan</span>')}
+            <span id="spPreviewDirtyIndicator" class="${spPreviewDirty ? '' : 'hidden'} px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">Belum Disimpan</span>
+          </div>
+          <p class="text-[11px]" style="color:var(--ons-text-soft)">Pratinjau proporsi kertas ${S().esc(cfg.paper_size)} Portrait standar BPOM. Klik <b>Edit Preview</b> untuk mengubah tampilan &amp; menjadikannya preview terbaru.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
-            <input type="checkbox" ${spPreviewShowPrice ? 'checked' : ''} onchange="window.toggleSpA4PricePreview('${S().escJs(idSp)}', this.checked)"/>
+            <input type="checkbox" ${cfg.show_price ? 'checked' : ''} onchange="window.toggleSpA4PricePreview('${safeIdJs}', this.checked)"/>
             <span>Tampilkan Estimasi Harga</span>
           </label>
           <label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
-            <input type="checkbox" ${spPreviewHideKop ? 'checked' : ''} onchange="window.toggleSpHideKopPreview('${S().escJs(idSp)}', this.checked)"/>
+            <input type="checkbox" ${cfg.hide_kop ? 'checked' : ''} onchange="window.toggleSpHideKopPreview('${safeIdJs}', this.checked)"/>
             <span>Sembunyikan Kop Surat (Pre-Printed)</span>
           </label>
-          <select class="ons-select text-xs w-28" onchange="window.changeSpPaperSize('${S().escJs(idSp)}', this.value)">
-            <option value="A4" ${spPaperSize === 'A4' ? 'selected' : ''}>Ukuran A4</option>
-            <option value="A5" ${spPaperSize === 'A5' ? 'selected' : ''}>Ukuran A5</option>
+          <select class="ons-select text-xs w-28" onchange="window.changeSpPaperSize('${safeIdJs}', this.value)">
+            <option value="A4" ${cfg.paper_size === 'A4' ? 'selected' : ''}>Ukuran A4</option>
+            <option value="A5" ${cfg.paper_size === 'A5' ? 'selected' : ''}>Ukuran A5</option>
           </select>
           ${isNarc ? `
-            <select class="ons-select text-xs w-36" onchange="window.changeSpRangkap('${S().escJs(idSp)}', this.value)">
-              <option value="0" ${spPreviewRangkap === 0 ? 'selected' : ''}>Semua 4 Rangkap</option>
-              <option value="1" ${spPreviewRangkap === 1 ? 'selected' : ''}>Rangkap 1 (PBF)</option>
-              <option value="2" ${spPreviewRangkap === 2 ? 'selected' : ''}>Rangkap 2 (Dinkes)</option>
-              <option value="3" ${spPreviewRangkap === 3 ? 'selected' : ''}>Rangkap 3 (BBPOM)</option>
-              <option value="4" ${spPreviewRangkap === 4 ? 'selected' : ''}>Rangkap 4 (Apotek)</option>
+            <select class="ons-select text-xs w-36" onchange="window.changeSpRangkap('${safeIdJs}', this.value)">
+              <option value="0" ${cfg.rangkap === 0 ? 'selected' : ''}>Semua 4 Rangkap</option>
+              <option value="1" ${cfg.rangkap === 1 ? 'selected' : ''}>Rangkap 1 (PBF)</option>
+              <option value="2" ${cfg.rangkap === 2 ? 'selected' : ''}>Rangkap 2 (Dinkes)</option>
+              <option value="3" ${cfg.rangkap === 3 ? 'selected' : ''}>Rangkap 3 (BBPOM)</option>
+              <option value="4" ${cfg.rangkap === 4 ? 'selected' : ''}>Rangkap 4 (Apotek)</option>
             </select>
           ` : ''}
-          <button type="button" onclick="window.printSuratPesananA4('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak Kertas A4</button>
-          <button type="button" onclick="window.downloadSpDocument('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Unduh HTML</button>
-          ${!isBatal ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">Edit Isi SP</button>` : ''}
-          <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Duplikat SP</button>
-          <button type="button" onclick="window.sendSpViaWa('${S().escJs(idSp)}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA PBF</button>
-          ${!done && !isBatal ? `
-            <button type="button" onclick="window.confirmCancelSp('${S().escJs(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Batalkan SP</button>
-            <button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>
+          <button type="button" onclick="window.toggleSpPreviewEditMode('${safeIdJs}')" class="ons-btn ${spPreviewEditOpen ? 'ons-btn-amber' : 'ons-btn-ghost border border-blue-400 dark:border-blue-600 text-blue-700 dark:text-blue-300'} text-xs font-bold">
+            ${spPreviewEditOpen ? 'Selesai Edit Preview' : 'Edit Preview'}
+          </button>
+          ${spPreviewDirty ? `
+            <button type="button" onclick="window.saveSpPreviewAsGlobalLatest('${safeIdJs}')" class="ons-btn ons-btn-emerald text-xs font-extrabold shadow-sm">
+              Jadikan Preview Terbaru
+            </button>
           ` : ''}
-          ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
+          <button type="button" onclick="window.printSuratPesananA4('${safeIdJs}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak Kertas ${S().esc(cfg.paper_size)}</button>
+          <button type="button" onclick="window.downloadSpDocument('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Unduh HTML</button>
+          ${!isBatal ? `<button type="button" onclick="window.openEditSpModal('${safeIdJs}')" class="ons-btn ons-btn-amber text-xs">Edit Isi SP</button>` : ''}
+          <button type="button" onclick="window.duplicateSp('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Duplikat SP</button>
+          <button type="button" onclick="window.sendSpViaWa('${safeIdJs}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA PBF</button>
+          ${!done && !isBatal ? `
+            <button type="button" onclick="window.confirmCancelSp('${safeIdJs}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Batalkan SP</button>
+            <button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>
+          ` : ''}
+          ${!done ? `<button type="button" onclick="window.deleteSp('${safeIdJs}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
       </div>
-      <div class="ons-ws-body bg-slate-200 dark:bg-slate-900" style="padding:24px 12px">
-        ${buildSpA4DocumentHtml(sp, spPreviewShowPrice, spPreviewRangkap)}
+      <div class="ons-ws-body bg-slate-200 dark:bg-slate-900" style="padding:20px 12px">
+        ${spPreviewEditOpen ? `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mx-auto items-start" style="max-width:1260px">
+            <div class="lg:col-span-4">${buildSpPreviewEditorPanelHtml(idSp, cfg, hasSpOverride, globalCfg)}</div>
+            <div id="spA4PreviewPaperHost" class="lg:col-span-8">
+              ${buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: true }))}
+            </div>
+          </div>
+        ` : `
+          <div id="spA4PreviewPaperHost">
+            ${buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: false }))}
+          </div>
+        `}
       </div>
     </div>`;
     S().openModal(modalHtml, 'full');
@@ -2151,24 +2890,31 @@
   };
 
   global.toggleSpA4PricePreview = (idSp, checked) => {
-    spPreviewShowPrice = Boolean(checked);
+    const b = Boolean(checked);
+    spPreviewShowPrice = b;
+    const cfg = getCurrentSpPreviewCfg(idSp);
+    spPreviewDraftSpId = idSp;
+    spPreviewDraftCfg = Object.assign({}, cfg, { show_price: b });
+    spPreviewDirty = true;
     global.openSpA4PreviewModal(idSp);
   };
 
   global.printSuratPesananA4 = (idSp) => {
     const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
+    const cfg = getCurrentSpPreviewCfg(idSp);
     const gol = String(sp.golongan_sp || 'REGULER').toUpperCase();
     const isNarc = gol === 'NARKOTIKA';
-    const isA5 = spPaperSize === 'A5';
+    const isA5 = cfg.paper_size === 'A5';
+    const cleanOpt = Object.assign({}, cfg, { _editMode: false });
 
     let printBody = '';
-    if (isNarc && (spPreviewRangkap === 0 || !spPreviewRangkap)) {
+    if (isNarc && (cfg.rangkap === 0 || !cfg.rangkap)) {
       printBody = [1, 2, 3, 4].map((rIdx) => {
-        return `<div style="${rIdx < 4 ? 'page-break-after:always;' : ''}">${buildSpA4DocumentHtml(sp, spPreviewShowPrice, rIdx, spPreviewHideKop, spPaperSize)}</div>`;
+        return `<div style="${rIdx < 4 ? 'page-break-after:always;' : ''}">${buildSpA4DocumentHtml(sp, cfg.show_price, rIdx, cfg.hide_kop, cfg.paper_size, cleanOpt)}</div>`;
       }).join('');
     } else {
-      printBody = buildSpA4DocumentHtml(sp, spPreviewShowPrice, spPreviewRangkap || 1, spPreviewHideKop, spPaperSize);
+      printBody = buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap || 1, cfg.hide_kop, cfg.paper_size, cleanOpt);
     }
 
     const pageSizeCss = isA5 ? 'size:A5 portrait;margin:8mm;' : 'size:A4 portrait;margin:10mm;';
@@ -2311,6 +3057,10 @@
     parseSpItems,
     computePriceDecision,
     buildSpA4DocumentHtml,
+    getSpPreviewDefaultConfig,
+    getSavedSpGlobalPreviewConfig,
+    resolveEffectiveSpPreviewConfig,
+    parseSpPreviewOverride,
     renderSuratPesananTab,
     renderAnalisaHargaTab,
     renderStockFlowSummary

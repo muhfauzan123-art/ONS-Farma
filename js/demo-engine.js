@@ -656,7 +656,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.103.1') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.104.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1051,14 +1051,15 @@
             payroll_config: ['Pemilik', 'APJ'],
             tele_refill: ['Pemilik', 'APJ', 'Kasir'],
             internal_transfers: ['Pemilik', 'APJ', 'Kasir'],
-            opname_hist: ['Pemilik', 'APJ']
+            opname_hist: ['Pemilik', 'APJ'],
+            sp_preview_config: ['Pemilik', 'APJ', 'Kasir']
           };
           const src = (db.shared_sync && typeof db.shared_sync === 'object') ? db.shared_sync : {};
           const out = {};
           Object.keys(src).forEach((k) => {
             if (policy[k] && policy[k].includes(role)) {
               if (Array.isArray(src[k])) out[k] = src[k].slice();
-              else if (k === 'payroll_config' && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
+              else if ((k === 'payroll_config' || k === 'sp_preview_config') && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
             }
           });
           return out;
@@ -1727,24 +1728,41 @@
     }
 
     if (action === 'sp.save') {
-      const spItems = Array.isArray(d.items) ? d.items : [];
-      if ((!d.id_pbf && !d.nama_pbf) || !spItems.length) {
-        throw new Error('Supplier PBF dan minimal 1 item obat Surat Pesanan wajib diisi.');
-      }
-      const pbf = db.supplier_pbf.find((p) => p.id_pbf === d.id_pbf || String(p.nama_pbf || '').toLowerCase() === String(d.nama_pbf || '').toLowerCase());
       const existing = d.id_sp ? db.surat_pesanan.find((s) => s.id_sp === d.id_sp) : null;
       const isUpdate = Boolean(existing);
+      const hasExplicitItems = Array.isArray(d.items) && d.items.length > 0;
+      let spItems = hasExplicitItems ? d.items : [];
+      if (!hasExplicitItems && existing) {
+        if (Array.isArray(existing.items)) spItems = existing.items;
+        else {
+          try { spItems = JSON.parse(existing.items_json || '[]'); } catch (_) { spItems = []; }
+        }
+      }
+      const hasSupplier = Boolean((d.id_pbf || d.nama_pbf) || (existing && (existing.id_pbf || existing.nama_pbf)));
+      if (!hasSupplier || !spItems.length) {
+        throw new Error('Supplier PBF dan minimal 1 item obat Surat Pesanan wajib diisi.');
+      }
+      const reqPbfId = d.id_pbf || (existing && existing.id_pbf) || '';
+      const reqPbfName = d.nama_pbf || (existing && existing.nama_pbf) || '';
+      const pbf = db.supplier_pbf.find((p) => (reqPbfId && p.id_pbf === reqPbfId) || (reqPbfName && String(p.nama_pbf || '').toLowerCase() === String(reqPbfName).toLowerCase()));
       const idSp = isUpdate ? existing.id_sp : (d.id_sp || ('SP-' + Date.now().toString().slice(-6)));
       if (!isUpdate) db.doc_counter = (db.doc_counter || 13) + 1;
       const noSp = String(d.no_sp || (existing && existing.no_sp) || ('SP/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + String(today.getMonth() + 1).padStart(2, '0') + '/' + today.getFullYear())).trim();
-      const namaPbf = (pbf && pbf.nama_pbf) || d.nama_pbf || d.id_pbf;
+      const namaPbf = (pbf && pbf.nama_pbf) || reqPbfName || reqPbfId;
       const golSp = String(d.golongan_sp || (existing && existing.golongan_sp) || 'REGULER').toUpperCase();
-      const estTotal = spItems.reduce((s, it) => s + (Number(it.qty || it.qty_order || 0) * Number(it.hpp_unit || it.hpp_terakhir || 0)), 0);
+      let estTotal = spItems.reduce((s, it) => {
+        const q = Number(it.qty || it.qty_pesan || it.qty_order || 0);
+        const h = Number(it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp || 0)));
+        return s + (q * h);
+      }, 0);
+      if (!hasExplicitItems && existing && Number(existing.estimasi_total || 0) > 0 && estTotal <= 0) {
+        estTotal = Number(existing.estimasi_total || 0);
+      }
 
       // Validasi Pemisahan Regulasi BPOM CDOB:
       // Obat Bebas/Reguler, Prekursor, OOT, Psikotropika, dan Narkotika WAJIB SP terpisah!
       const resolver = (typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp : null);
-      if (resolver) {
+      if (resolver && (hasExplicitItems || (d.golongan_sp && existing && String(existing.golongan_sp || '').toUpperCase() !== golSp))) {
         for (const it of spItems) {
           const itemGol = resolver(it);
           if (itemGol !== golSp) {
@@ -1766,7 +1784,7 @@
             TANGGAL: isoToday,
             GOLONGAN_SP: golSp,
             NAMA_PBF: namaPbf,
-            DAFTAR_OBAT: spItems.map((it, idx) => (idx + 1) + '. ' + (it.nama_dagang || it.id_obat) + ' (' + (it.qty || it.qty_order || 0) + ' ' + (it.satuan_dasar || 'Unit') + ')').join('; '),
+            DAFTAR_OBAT: spItems.map((it, idx) => (idx + 1) + '. ' + (it.nama_dagang || it.id_obat) + ' (' + (it.qty || it.qty_pesan || it.qty_order || 0) + ' ' + (it.satuan_dasar || 'Unit') + ')').join('; '),
             ESTIMASI_TOTAL: estTotal
           }),
           Status: 'MENUNGGU_TTD',
@@ -1779,18 +1797,30 @@
         db.de_dokumen.unshift(docObj);
       }
 
+      let previewOverrideStr = (existing && existing.preview_override_json) ? String(existing.preview_override_json) : '';
+      if (d.preview_override_json !== undefined) {
+        if (d.preview_override_json === null || d.preview_override_json === '') previewOverrideStr = '';
+        else if (typeof d.preview_override_json === 'string') previewOverrideStr = d.preview_override_json.slice(0, 20000);
+        else if (typeof d.preview_override_json === 'object') previewOverrideStr = JSON.stringify(d.preview_override_json).slice(0, 20000);
+      }
+
       if (isUpdate) {
         existing.no_sp = noSp;
         existing.tanggal = d.tanggal || existing.tanggal || isoToday;
-        existing.id_pbf = (pbf && pbf.id_pbf) || d.id_pbf || existing.id_pbf || '';
+        existing.id_pbf = (pbf && pbf.id_pbf) || reqPbfId || '';
         existing.nama_pbf = namaPbf;
         existing.golongan_sp = golSp;
-        existing.metode_pembayaran = d.metode_pembayaran || existing.metode_pembayaran || 'KREDIT';
+        existing.metode_pembayaran = d.metode_pembayaran !== undefined ? String(d.metode_pembayaran || 'KREDIT').toUpperCase() : (existing.metode_pembayaran || 'KREDIT');
         existing.tgl_jatuh_tempo = d.tgl_jatuh_tempo !== undefined ? String(d.tgl_jatuh_tempo || '') : (existing.tgl_jatuh_tempo || '');
-        if (d.pemesan) existing.dibuat_oleh = String(d.pemesan);
-        existing.items_json = JSON.stringify(spItems);
+        if (d.pemesan || d.dibuat_oleh) existing.dibuat_oleh = String(d.pemesan || d.dibuat_oleh);
+        if (d.status_sp) existing.status_sp = String(d.status_sp);
+        if (d.no_faktur_pbf !== undefined) existing.no_faktur_pbf = String(d.no_faktur_pbf || '');
+        if (d.tgl_diterima !== undefined) existing.tgl_diterima = String(d.tgl_diterima || '');
+        if (hasExplicitItems) existing.items_json = JSON.stringify(spItems);
         existing.estimasi_total = Math.round(estTotal);
         if (d.catatan !== undefined) existing.catatan = String(d.catatan || '');
+        existing.preview_override_json = previewOverrideStr;
+        existing.updated_at = nowIso;
         db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: 'SURAT_PESANAN_UPDATE', entitas: 'SURAT_PESANAN', entitas_id: idSp, diff_sesudah_json: JSON.stringify({ no_sp: noSp, pbf: namaPbf, jml_item: spItems.length }) });
         db.epoch++;
         saveDb(db);
@@ -1813,8 +1843,10 @@
         id_dokumen: docObj ? docObj.ID : '',
         no_faktur_pbf: '',
         tgl_diterima: '',
-        dibuat_oleh: d.pemesan || userNama,
-        catatan: d.catatan || ''
+        dibuat_oleh: d.pemesan || d.dibuat_oleh || userNama,
+        catatan: d.catatan || '',
+        preview_override_json: previewOverrideStr,
+        updated_at: nowIso
       };
       db.surat_pesanan.unshift(row);
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: 'SURAT_PESANAN_CREATE', entitas: 'SURAT_PESANAN', entitas_id: idSp, diff_sesudah_json: JSON.stringify({ no_sp: noSp, pbf: namaPbf, jml_item: spItems.length }) });
@@ -3779,14 +3811,15 @@
         payroll_config: ['Pemilik', 'APJ'],
         tele_refill: ['Pemilik', 'APJ', 'Kasir'],
         internal_transfers: ['Pemilik', 'APJ', 'Kasir'],
-        opname_hist: ['Pemilik', 'APJ']
+        opname_hist: ['Pemilik', 'APJ'],
+        sp_preview_config: ['Pemilik', 'APJ', 'Kasir']
       };
       const src = (db.shared_sync && typeof db.shared_sync === 'object') ? db.shared_sync : {};
       const out = {};
       Object.keys(src).forEach((k) => {
         if (policy[k] && policy[k].includes(role)) {
           if (Array.isArray(src[k])) out[k] = src[k].slice();
-          else if (k === 'payroll_config' && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
+          else if ((k === 'payroll_config' || k === 'sp_preview_config') && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
         }
       });
       return { shared_sync: out };
@@ -3806,7 +3839,8 @@
         payroll_config: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], isObject: true, limit: 1 },
         tele_refill: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], limit: 200, idKey: 'id' },
         internal_transfers: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], limit: 150, idKey: 'id' },
-        opname_hist: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 100, idKey: 'id' }
+        opname_hist: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 100, idKey: 'id' },
+        sp_preview_config: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ'], isObject: true, limit: 1 }
       };
       const kvKey = String((d && d.kv_key) || '').trim();
       const pol = policy[kvKey];

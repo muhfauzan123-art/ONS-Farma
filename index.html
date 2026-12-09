@@ -1144,7 +1144,8 @@
         payroll_config: 'ONS_PAYROLL_CONFIG_V1',
         tele_refill: 'ons_farma_tele_refill_patients_v2',
         internal_transfers: 'ONS_INTERNAL_TRANSFERS_V1',
-        opname_hist: 'ONS_OPNAME_HIST_V1'
+        opname_hist: 'ONS_OPNAME_HIST_V1',
+        sp_preview_config: 'ONS_SP_PREVIEW_CONFIG_V1'
       };
 
       function _applySharedKvToLocal(kvKey, val) {
@@ -1152,7 +1153,7 @@
         const lsKey = _SHARED_LS_MIRROR[kvKey];
         if (!lsKey) return;
         if (kvKey === 'kas_accounts' && Array.isArray(val) && val.length === 0) return;
-        if (kvKey === 'payroll_config' && !Array.isArray(val) && Object.keys(val).length === 0) return;
+        if ((kvKey === 'payroll_config' || kvKey === 'sp_preview_config') && !Array.isArray(val) && Object.keys(val).length === 0) return;
         try {
           if (typeof localStorage !== 'undefined') {
             localStorage.setItem(lsKey, JSON.stringify(val));
@@ -1441,8 +1442,12 @@
             if (resData.item) _upsertByKey(st.suratPesanan, 'id_sp', resData.item, true);
             break;
           case 'sp.cancel': {
-            const sp = (st.suratPesanan || []).find((x) => String(x.id_sp) === String(d.id_sp || resData.id_sp || ''));
-            if (sp) sp.status_sp = 'DIBATALKAN';
+            if (resData.item) {
+              _upsertByKey(st.suratPesanan, 'id_sp', resData.item, false);
+            } else {
+              const sp = (st.suratPesanan || []).find((x) => String(x.id_sp) === String(d.id_sp || resData.id_sp || ''));
+              if (sp) sp.status_sp = 'DIBATALKAN';
+            }
             break;
           }
           case 'sp.delete':
@@ -1501,6 +1506,7 @@
                 if ((d.id_sp && String(sp.id_sp) === String(d.id_sp)) || (noSp && noSp !== '-' && String(sp.no_sp) === noSp)) {
                   sp.status_sp = nextSpSt;
                   sp.no_faktur_pbf = d.no_faktur_pbf || sp.no_faktur_pbf;
+                  sp.tgl_diterima = d.tgl_faktur || sp.tgl_diterima || new Date().toISOString().slice(0, 10);
                 }
               });
             }
@@ -1614,7 +1620,7 @@
             if (resData.staff_directory) st.staffDirectory = resData.staff_directory;
             break;
           case 'sync.saveSharedState':
-            if (resData.kv_key && Array.isArray(resData.items)) {
+            if (resData.kv_key && resData.items !== undefined && resData.items !== null && typeof resData.items === 'object') {
               if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
               st.sharedSync[resData.kv_key] = resData.items;
               _applySharedKvToLocal(resData.kv_key, resData.items);
