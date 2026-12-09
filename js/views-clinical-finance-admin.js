@@ -10846,6 +10846,37 @@ S. prn 3 dd 1 tab</textarea>
     };
   }
 
+  const WEEKDAYS_MON_SAT = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+  function _computeBackfillSlots(activeRoster) {
+    const list = Array.isArray(activeRoster) ? activeRoster : [];
+    const kasirRows = list.filter((x) => {
+      const r = String(x.role || '').toUpperCase();
+      return r !== 'PEMILIK' && r !== 'ADMIN' && r !== 'APJ';
+    });
+    const srcRows = kasirRows.length ? kasirRows : list;
+    return DAYS_OF_WEEK.map((day) => {
+      let hasPagi = false;
+      let hasSore = false;
+      srcRows.forEach((it) => {
+        const sc = String((it.jadwal && it.jadwal[day]) || 'OFF').toUpperCase();
+        if (sc === 'PAGI') hasPagi = true;
+        else if (sc === 'SORE') hasSore = true;
+        else if (sc === 'FULL') { hasPagi = true; hasSore = true; }
+      });
+      if (!hasPagi && !hasSore) {
+        return { day, code: 'FULL', label: 'Pagi & Sore (08:00 - 22:00)', short: 'Penuh (Diisi Pemilik/APJ)', hours: 14 };
+      }
+      if (!hasPagi) {
+        return { day, code: 'PAGI', label: 'Shift Pagi (08:00 - 15:00)', short: 'Pagi (Diisi Pemilik/APJ)', hours: 7 };
+      }
+      if (!hasSore) {
+        return { day, code: 'SORE', label: 'Shift Sore (15:00 - 22:00)', short: 'Sore (Diisi Pemilik/APJ)', hours: 7 };
+      }
+      return { day, code: 'OK', label: 'Lengkap 2 Shift (Kasir/TTK)', short: 'Lengkap', hours: 0 };
+    });
+  }
+
   function _renderUsersJadwalSubTab() {
     const st = S().AppState;
     const allJadwal = typeof _getJadwalKerjaList === 'function' ? _getJadwalKerjaList() : [];
@@ -10864,6 +10895,9 @@ S. prn 3 dd 1 tab</textarea>
       const r = String(it.role || '').toUpperCase();
       return r !== 'PEMILIK' && r !== 'ADMIN' && r !== 'APJ';
     }).length;
+    const backfillSlots = _computeBackfillSlots(activeRoster);
+    const openBackfillSlots = backfillSlots.filter((b) => b.code !== 'OK');
+    const backfillHours = openBackfillSlots.reduce((s, b) => s + b.hours, 0);
 
     return `
       <!-- SUBHERO BANNER: JADWAL KERJA (Unified Standard) -->
@@ -10875,11 +10909,11 @@ S. prn 3 dd 1 tab</textarea>
             </div>
             <div>
               <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">Penjadwalan Otomatis &amp; Libur Shift Apotek</h2>
-              <p class="text-xs" style="color:var(--ons-text-soft)">Periode Aktif: <b>${S().esc(curPeriode)}</b> &bull; Bisa atur khusus 2 Kasir/TTK, hari libur, serta delegasi tanpa APJ login.</p>
+              <p class="text-xs" style="color:var(--ons-text-soft)">Periode Aktif: <b>${S().esc(curPeriode)}</b> &bull; Libur otomatis Senin&ndash;Sabtu per minggu; Minggu &amp; jam kosong diisi Pemilik/APJ.</p>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            ${canEditJadwal ? `<button type="button" onclick="window.openAutoScheduleModal()" class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold" title="Buka Pengatur Jadwal Otomatis & Libur 2 Kasir/TTK">
+            ${canEditJadwal ? `<button type="button" onclick="window.openAutoScheduleModal()" class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold" title="Buka Pengatur Jadwal Otomatis & Libur Sen-Sab">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               <span>Jadwal Otomatis &amp; Libur</span>
             </button>
@@ -10887,7 +10921,7 @@ S. prn 3 dd 1 tab</textarea>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
               <span>Edit Manual</span>
             </button>
-            <button type="button" onclick="window.copyJadwalToNextWeek()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5 shadow-sm" title="Terapkan rotasi Pagi/Sore untuk pekan depan (libur tetap terjaga)">
+            <button type="button" onclick="window.copyJadwalToNextWeek()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5 shadow-sm" title="Rotasi Pagi/Sore & Libur Sen-Sab untuk pekan depan">
               <svg class="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span>Rotasi Pekan Depan</span>
             </button>` : ''}
@@ -10941,10 +10975,10 @@ S. prn 3 dd 1 tab</textarea>
         </div>
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
-            <span>Rata-Rata Jam Kerja</span>
-            <span class="ons-cockpit-badge text-sky-600 bg-sky-500/10 font-mono-num">${avgJam} Jam</span>
+            <span>Slot Diisi Pemilik / APJ</span>
+            <span class="ons-cockpit-badge text-amber-600 bg-amber-500/10 font-mono-num">${openBackfillSlots.length} Hari</span>
           </div>
-          <div class="ons-cockpit-val text-sky-600">${avgJam} Jam/Pekan</div>
+          <div class="ons-cockpit-val text-amber-600 dark:text-amber-400">${backfillHours} Jam <span class="text-xs font-normal" style="color:var(--ons-text-soft)">(Minggu &amp; Kosong)</span></div>
         </div>
       </div>
 
@@ -11017,18 +11051,48 @@ S. prn 3 dd 1 tab</textarea>
           </table>
         </div>
 
+        <!-- Slot Minggu & Jam Kosong untuk Pemilik / APJ -->
+        <div class="p-3.5 rounded-xl border bg-blue-50/60 dark:bg-blue-950/25 space-y-2.5" style="border-color:rgba(37,99,235,0.22)">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-blue-600 dark:text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+              <span>Jadwal Jaga Pemilik / APJ (Mengisi Hari Minggu &amp; Jam Kosong Saat Kasir Libur)</span>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ${openBackfillSlots.length ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-700' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'} font-mono-num">
+              ${openBackfillSlots.length ? `${openBackfillSlots.length} Hari &bull; ${backfillHours} Jam Diisi Pemilik/APJ` : 'Semua Shift Terisi Kasir'}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-[11px]">
+            ${backfillSlots.map((b) => {
+              const isOpen = b.code !== 'OK';
+              const boxCls = !isOpen
+                ? 'bg-white/75 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+                : (b.code === 'FULL'
+                  ? 'bg-blue-600/10 dark:bg-blue-900/40 border-blue-300 dark:border-blue-700 text-blue-900 dark:text-sky-200'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200');
+              return `<div class="p-2 rounded-lg border ${boxCls}">
+                <div class="font-bold flex items-center justify-between gap-1">
+                  <span>${b.day}</span>
+                  ${isOpen ? `<span class="px-1.5 py-0.2 rounded text-[9.5px] font-extrabold ${b.code === 'FULL' ? 'bg-blue-600 text-white' : 'bg-amber-500 text-white'}">${b.code}</span>` : '<span class="text-[9.5px] text-emerald-600 dark:text-emerald-400 font-bold">Penuh</span>'}
+                </div>
+                <div class="text-[10px] mt-0.5 leading-snug">${isOpen ? `Diisi Pemilik/APJ (${b.code === 'FULL' ? '08-22' : (b.code === 'PAGI' ? '08-15' : '15-22')})` : 'Terisi 2 Shift Kasir'}</div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+
         ${excludedRoster.length ? `
           <div class="p-3 rounded-xl border bg-slate-50/70 dark:bg-slate-900/30 flex flex-wrap items-center justify-between gap-2 text-[11px]" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="font-semibold">Tidak ikut shift kasir harian (${excludedRoster.length}):</span>
+              <span class="font-semibold">Akun Manajemen (Mengisi Minggu &amp; Jam Kosong) (${excludedRoster.length}):</span>
               ${excludedRoster.map((ex) => `
                 <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold">
                   <span>${S().esc(ex.nama_staf)} (${S().esc(ex.role)})</span>
-                  ${canEditJadwal ? `<button type="button" onclick="window.toggleRosterMemberActive('${S().escJs(ex.id_user)}', true)" class="text-blue-600 dark:text-sky-400 hover:underline font-bold" title="Masukkan kembali ke jadwal">+ Masukkan</button>` : ''}
+                  ${canEditJadwal ? `<button type="button" onclick="window.toggleRosterMemberActive('${S().escJs(ex.id_user)}', true)" class="text-blue-600 dark:text-sky-400 hover:underline font-bold" title="Masukkan kembali ke tabel shift harian">+ Masukkan ke Tabel</button>` : ''}
                 </span>
               `).join('')}
             </div>
-            <span>Apoteker / Pemilik tidak wajib isi jadwal shift kasir.</span>
+            <span>Pemilik/APJ otomatis tampil di panel jaga Minggu &amp; jam kosong di atas.</span>
           </div>
         ` : ''}
 
@@ -11598,24 +11662,61 @@ S. prn 3 dd 1 tab</textarea>
   function _computeBalancedWeekSchedule(opts) {
     const selectedIds = Array.isArray(opts.selectedIds) ? opts.selectedIds : [];
     const offMap = opts.offMap || {};
-    const coverMode = opts.coverMode || 'COVER_FULL';
+    const coverMode = opts.coverMode || 'ISI_OWNER_APJ';
     const rotMode = opts.rotMode || 'SEIMBANG_BLOK';
     const weekOffset = Number(opts.weekOffset || 0);
+    const sundayOff = Boolean(opts.sundayOff);
+    const randSeed = Number(opts.randSeed || 0);
+    const resolvedOffMap = {};
+    const usedMonSat = new Set();
+
+    selectedIds.forEach((uid, sIdx) => {
+      const rawOffs = Array.isArray(offMap[uid]) ? offMap[uid].slice() : [];
+      const daySet = new Set();
+      if (rawOffs.includes('AUTO_SENIN_SABTU')) {
+        let pickIdx = (sIdx * 3 + weekOffset + randSeed) % WEEKDAYS_MON_SAT.length;
+        for (let t = 0; t < WEEKDAYS_MON_SAT.length; t++) {
+          const candidate = WEEKDAYS_MON_SAT[(pickIdx + t) % WEEKDAYS_MON_SAT.length];
+          if (!usedMonSat.has(candidate)) {
+            usedMonSat.add(candidate);
+            daySet.add(candidate);
+            break;
+          }
+        }
+        if (!daySet.size) daySet.add(WEEKDAYS_MON_SAT[pickIdx]);
+      } else {
+        rawOffs.forEach((d) => {
+          if (DAYS_OF_WEEK.includes(d)) {
+            daySet.add(d);
+            if (WEEKDAYS_MON_SAT.includes(d)) usedMonSat.add(d);
+          }
+        });
+      }
+      if (sundayOff) daySet.add('Minggu');
+      resolvedOffMap[uid] = Array.from(daySet);
+    });
+
     const out = {};
+    let soloToggle = weekOffset % 2;
 
     DAYS_OF_WEEK.forEach((day, di) => {
-      const workingIds = selectedIds.filter((uid) => {
-        const offs = Array.isArray(offMap[uid]) ? offMap[uid] : [];
-        return !offs.includes(day);
-      });
+      const workingIds = selectedIds.filter((uid) => !resolvedOffMap[uid].includes(day));
       if (workingIds.length === 0) return;
 
       if (workingIds.length === 1) {
         const soloId = workingIds[0];
         if (!out[soloId]) out[soloId] = {};
-        if (coverMode === 'SATU_SHIFT_PAGI') out[soloId][day] = 'PAGI';
-        else if (coverMode === 'SATU_SHIFT_SORE') out[soloId][day] = 'SORE';
-        else out[soloId][day] = 'FULL';
+        if (coverMode === 'COVER_FULL') {
+          out[soloId][day] = 'FULL';
+        } else if (coverMode === 'SATU_SHIFT_SORE') {
+          out[soloId][day] = 'SORE';
+        } else if (coverMode === 'ISI_OWNER_APJ') {
+          // Kasir tetap bekerja 1 shift normal (7 jam), shift kosong diisi Pemilik/APJ
+          out[soloId][day] = (soloToggle % 2 === 0) ? 'PAGI' : 'SORE';
+          soloToggle++;
+        } else {
+          out[soloId][day] = 'PAGI';
+        }
         return;
       }
 
@@ -11827,36 +11928,39 @@ S. prn 3 dd 1 tab</textarea>
     }
   };
 
+  let autoSchedRandSeed = 0;
+
   global.openAutoScheduleModal = () => {
     const list = _getJadwalKerjaList();
-    const defaultOffCycle = ['Minggu', 'Rabu', 'Jumat', 'Senin', 'Selasa', 'Kamis', 'Sabtu'];
-
     const nonExecCount = list.filter((it) => {
       const r = String(it.role || '').toUpperCase();
       return r !== 'PEMILIK' && r !== 'ADMIN' && r !== 'APJ';
     }).length;
+    const anySundayOff = list.some((it) => it.sunday_off === true || (it.roster_active !== false && it.jadwal && it.jadwal.Minggu === 'OFF'));
 
-    const rowsHtml = list.map((it, i) => {
+    const rowsHtml = list.map((it) => {
       const rUp = String(it.role || '').toUpperCase();
       const isExec = rUp === 'PEMILIK' || rUp === 'ADMIN' || rUp === 'APJ';
       const defaultChecked = nonExecCount >= 2 ? !isExec : (it.roster_active !== false);
-      const curOff = Array.isArray(it.off_days) && it.off_days.length
-        ? it.off_days[0]
-        : (DAYS_OF_WEEK.find((d) => it.jadwal && it.jadwal[d] === 'OFF') || defaultOffCycle[i % defaultOffCycle.length]);
+      const isAutoMonSat = it.auto_weekday_off === true;
+      const savedMonSatOff = (Array.isArray(it.off_days) ? it.off_days.find((d) => WEEKDAYS_MON_SAT.includes(d)) : '') ||
+        (WEEKDAYS_MON_SAT.find((d) => it.jadwal && it.jadwal[d] === 'OFF')) || '';
+      const curOffVal = isAutoMonSat ? 'AUTO_SENIN_SABTU' : (savedMonSatOff || 'AUTO_SENIN_SABTU');
       return `
         <div class="p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900" style="border-color:var(--ons-border)">
           <label class="flex items-center gap-2.5 cursor-pointer min-w-[180px] flex-1">
             <input type="checkbox" class="auto-sched-chk w-4 h-4 rounded text-blue-600" data-uid="${S().esc(it.id_user)}" data-role="${S().esc(it.role)}" ${defaultChecked ? 'checked' : ''} onchange="window.refreshAutoSchedulePreview()"/>
             <div>
               <div class="font-bold text-xs text-slate-900 dark:text-slate-100">${S().esc(it.nama_staf)}</div>
-              <div class="text-[10px] font-mono-num text-slate-500">${S().esc(it.role)} ${isExec ? '&bull; Opsional' : ''}</div>
+              <div class="text-[10px] font-mono-num text-slate-500">${S().esc(it.role)} ${isExec ? '&bull; Isi Minggu &amp; Jam Kosong' : ''}</div>
             </div>
           </label>
           <div class="flex items-center gap-1.5">
-            <span class="text-[10.5px] font-semibold text-slate-500">Hari Libur:</span>
+            <span class="text-[10.5px] font-semibold text-slate-500">Libur Sen&ndash;Sab:</span>
             <select class="ons-select text-xs py-1 px-2 min-h-[34px] auto-sched-off" data-uid="${S().esc(it.id_user)}" onchange="window.refreshAutoSchedulePreview()">
-              ${DAYS_OF_WEEK.map((d) => `<option value="${d}" ${curOff === d ? 'selected' : ''}>Libur ${d}</option>`).join('')}
-              <option value="NONE" ${curOff === 'NONE' ? 'selected' : ''}>Tanpa Libur</option>
+              <option value="AUTO_SENIN_SABTU" ${curOffVal === 'AUTO_SENIN_SABTU' ? 'selected' : ''}>Otomatis Sen&ndash;Sab (Acak/Giliran)</option>
+              ${WEEKDAYS_MON_SAT.map((d) => `<option value="${d}" ${curOffVal === d ? 'selected' : ''}>Libur ${d}</option>`).join('')}
+              <option value="NONE" ${savedMonSatOff === '' && !isAutoMonSat && it.off_days && it.off_days.length === 0 ? 'selected' : ''}>Tanpa Libur Sen&ndash;Sab</option>
             </select>
           </div>
         </div>
@@ -11867,19 +11971,19 @@ S. prn 3 dd 1 tab</textarea>
       <div class="rounded-xl overflow-hidden text-xs">
         <div class="p-4 flex items-center justify-between text-white" style="background:linear-gradient(135deg,#1D4ED8 0%,#0284C7 100%)">
           <div>
-            <h3 class="font-bold text-sm text-white">Penjadwalan Otomatis 2-Shift &amp; Hari Libur</h3>
-            <p class="text-[11px] text-sky-100">Susun jadwal otomatis untuk 2 Kasir/TTK, atur libur bergiliran atau bersamaan, tanpa APJ harus login.</p>
+            <h3 class="font-bold text-sm text-white">Penjadwalan Otomatis 2-Shift &amp; Hari Libur (Senin&ndash;Sabtu + Minggu)</h3>
+            <p class="text-[11px] text-sky-100">Kasir/TTK otomatis mendapat 1 hari libur antara Senin&ndash;Sabtu; Minggu &amp; jam kosong otomatis ditandai untuk Pemilik/APJ.</p>
           </div>
           <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup modal" class="text-white hover:opacity-80 text-xl font-bold">&times;</button>
         </div>
 
         <div class="p-5 space-y-4 max-h-[78vh] overflow-y-auto">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-extrabold text-xs">1. Pilih Petugas yang Masuk Jadwal</span>
+            <span class="font-extrabold text-xs">1. Pilih Petugas &amp; Preset Aturan Libur</span>
             <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="window.applyAutoSchedPreset('KASIR_ONLY')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Fokus Kasir/TTK (Kecualikan APJ &amp; Pemilik)</button>
-              <button type="button" onclick="window.applyAutoSchedPreset('LIBUR_GILIR')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Libur Bergiliran (Buka 7 Hari)</button>
-              <button type="button" onclick="window.applyAutoSchedPreset('LIBUR_MINGGU')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Semua Libur Minggu</button>
+              <button type="button" onclick="window.applyAutoSchedPreset('OWNER_FILL_SEN_SAB')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold">2 Kasir Libur Otomatis Sen&ndash;Sab (Pemilik Isi Minggu &amp; Kosong)</button>
+              <button type="button" onclick="window.applyAutoSchedPreset('KASIR_ONLY')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Fokus Kasir/TTK Saja</button>
+              <button type="button" onclick="window.applyAutoSchedPreset('ACAK_SEN_SAB')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Acak Ulang Sen&ndash;Sab</button>
             </div>
           </div>
 
@@ -11887,27 +11991,36 @@ S. prn 3 dd 1 tab</textarea>
             ${rowsHtml}
           </div>
 
+          <div class="p-3 rounded-xl border bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800 flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="autoSchedSundayOff" ${anySundayOff ? 'checked' : 'checked'} onchange="window.refreshAutoSchedulePreview()" class="w-4 h-4 rounded text-blue-600"/>
+              <span class="font-bold text-xs text-slate-900 dark:text-slate-100">Hari Minggu: Kasir Libur (Diisi oleh Pemilik / APJ)</span>
+            </label>
+            <span class="text-[10.5px] text-blue-700 dark:text-sky-300 font-semibold">Otomatis berlaku tiap pekan</span>
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
               <label class="block font-bold mb-1">2. Pola Pembagian Pagi / Sore</label>
               <select id="autoSchedRotMode" class="ons-select text-xs w-full" onchange="window.refreshAutoSchedulePreview()">
-                <option value="SEIMBANG_BLOK">Blok Seimbang (Sen-Rab &amp; Kam-Min bergantian)</option>
+                <option value="SEIMBANG_BLOK">Blok Seimbang (Sen-Rab &amp; Kam-Sab bergantian)</option>
                 <option value="GANTI_TIAP_HARI">Tukar Tiap Hari (Selang-seling Pagi / Sore)</option>
-                <option value="TETAP_PEKAN">Tetap per Pekan (Rotasi saat pekan berikutnya)</option>
+                <option value="TETAP_PEKAN">Tetap per Pekan (Rotasi tiap pekan depan)</option>
               </select>
             </div>
             <div>
-              <label class="block font-bold mb-1">3. Saat Rekan Sedang Libur (OFF)</label>
+              <label class="block font-bold mb-1">3. Jam Kosong Saat Rekan Libur (Sen&ndash;Sab)</label>
               <select id="autoSchedCoverMode" class="ons-select text-xs w-full" onchange="window.refreshAutoSchedulePreview()">
-                <option value="COVER_FULL">Cover FULL Day (08:00 - 22:00 &bull; Tetap buka 2 shift)</option>
-                <option value="SATU_SHIFT_PAGI">Masuk Shift PAGI Saja (08:00 - 15:00)</option>
-                <option value="SATU_SHIFT_SORE">Masuk Shift SORE Saja (15:00 - 22:00)</option>
+                <option value="ISI_OWNER_APJ">Jam Kosong Diisi Pemilik / APJ (Kasir masuk 1 shift 7j)</option>
+                <option value="COVER_FULL">Rekan Ambil FULL Day (08:00 - 22:00 &bull; 14j)</option>
+                <option value="SATU_SHIFT_PAGI">Buka Shift PAGI Saja (08:00 - 15:00)</option>
+                <option value="SATU_SHIFT_SORE">Buka Shift SORE Saja (15:00 - 22:00)</option>
               </select>
             </div>
           </div>
 
           <div class="space-y-1.5">
-            <div class="font-extrabold text-xs">4. Pratinjau Jadwal Otomatis Mingguan</div>
+            <div class="font-extrabold text-xs">4. Pratinjau Jadwal Mingguan (Termasuk Slot Pemilik / APJ)</div>
             <div id="autoSchedPreviewBox" class="p-3 rounded-xl border bg-slate-50 dark:bg-slate-900/50 overflow-x-auto" style="border-color:var(--ons-border)"></div>
           </div>
         </div>
@@ -11920,7 +12033,7 @@ S. prn 3 dd 1 tab</textarea>
           </div>
         </div>
       </div>
-    `, '740px');
+    `, '760px');
     window.refreshAutoSchedulePreview();
   };
 
@@ -11928,37 +12041,44 @@ S. prn 3 dd 1 tab</textarea>
     const chks = Array.from(document.querySelectorAll('.auto-sched-chk'));
     const selectedIds = chks.filter((el) => el.checked).map((el) => el.getAttribute('data-uid'));
     const offMap = {};
+    const autoFlags = {};
     document.querySelectorAll('.auto-sched-off').forEach((sel) => {
       const uid = sel.getAttribute('data-uid');
       const v = sel.value;
+      autoFlags[uid] = v === 'AUTO_SENIN_SABTU';
       offMap[uid] = (v && v !== 'NONE') ? [v] : [];
     });
+    const sundayOff = Boolean((document.getElementById('autoSchedSundayOff') || {}).checked);
     const rotMode = (document.getElementById('autoSchedRotMode') || {}).value || 'SEIMBANG_BLOK';
-    const coverMode = (document.getElementById('autoSchedCoverMode') || {}).value || 'COVER_FULL';
-    return { selectedIds, offMap, rotMode, coverMode };
+    const coverMode = (document.getElementById('autoSchedCoverMode') || {}).value || 'ISI_OWNER_APJ';
+    return { selectedIds, offMap, autoFlags, sundayOff, rotMode, coverMode, randSeed: autoSchedRandSeed };
   }
 
   global.applyAutoSchedPreset = (preset) => {
     const chks = Array.from(document.querySelectorAll('.auto-sched-chk'));
     const offs = Array.from(document.querySelectorAll('.auto-sched-off'));
-    if (preset === 'KASIR_ONLY') {
+    const sunEl = document.getElementById('autoSchedSundayOff');
+    const covEl = document.getElementById('autoSchedCoverMode');
+    if (preset === 'OWNER_FILL_SEN_SAB' || preset === 'KASIR_ONLY') {
       chks.forEach((c) => {
         const r = String(c.getAttribute('data-role') || '').toUpperCase();
         c.checked = (r !== 'PEMILIK' && r !== 'ADMIN' && r !== 'APJ');
       });
+    }
+    if (preset === 'OWNER_FILL_SEN_SAB') {
+      offs.forEach((s) => { s.value = 'AUTO_SENIN_SABTU'; });
+      if (sunEl) sunEl.checked = true;
+      if (covEl) covEl.value = 'ISI_OWNER_APJ';
+      autoSchedRandSeed = (autoSchedRandSeed + 1) % 6;
+    } else if (preset === 'ACAK_SEN_SAB') {
+      offs.forEach((s) => { s.value = 'AUTO_SENIN_SABTU'; });
+      autoSchedRandSeed = (autoSchedRandSeed + 1) % 6;
     } else if (preset === 'LIBUR_MINGGU') {
-      offs.forEach((s) => { s.value = 'Minggu'; });
+      offs.forEach((s) => { s.value = 'NONE'; });
+      if (sunEl) sunEl.checked = true;
     } else if (preset === 'LIBUR_GILIR') {
-      const gilir = ['Minggu', 'Rabu', 'Jumat', 'Senin', 'Selasa', 'Kamis', 'Sabtu'];
-      let k = 0;
-      offs.forEach((s) => {
-        const uid = s.getAttribute('data-uid');
-        const chk = chks.find((c) => c.getAttribute('data-uid') === uid);
-        if (!chk || chk.checked) {
-          s.value = gilir[k % gilir.length];
-          k++;
-        }
-      });
+      offs.forEach((s) => { s.value = 'AUTO_SENIN_SABTU'; });
+      autoSchedRandSeed = (autoSchedRandSeed + 1) % 6;
     }
     window.refreshAutoSchedulePreview();
   };
@@ -11966,13 +12086,20 @@ S. prn 3 dd 1 tab</textarea>
   global.refreshAutoSchedulePreview = () => {
     const box = document.getElementById('autoSchedPreviewBox');
     if (!box) return;
-    const { selectedIds, offMap, rotMode, coverMode } = _readAutoSchedModalInputs();
+    const { selectedIds, offMap, sundayOff, rotMode, coverMode, randSeed } = _readAutoSchedModalInputs();
     if (!selectedIds.length) {
       box.innerHTML = '<div class="text-center py-3 text-rose-600 dark:text-rose-400 font-semibold">Centang minimal 1 petugas untuk disusun jadwalnya.</div>';
       return;
     }
     const list = _getJadwalKerjaList();
-    const schedMap = _computeBalancedWeekSchedule({ selectedIds, offMap, rotMode, coverMode, weekOffset: 0 });
+    const schedMap = _computeBalancedWeekSchedule({ selectedIds, offMap, sundayOff, rotMode, coverMode, weekOffset: 0, randSeed });
+    const simRows = selectedIds.map((uid) => {
+      const stItem = list.find((x) => String(x.id_user) === String(uid)) || { id_user: uid, nama_staf: uid, role: 'Kasir' };
+      return { id_user: uid, nama_staf: stItem.nama_staf, role: stItem.role, jadwal: schedMap[uid] || {} };
+    });
+    const backfill = _computeBackfillSlots(simRows);
+    const bfHours = backfill.reduce((s, b) => s + b.hours, 0);
+
     box.innerHTML = `<table class="w-full text-[11px] border-collapse">
       <thead>
         <tr class="border-b" style="border-color:var(--ons-border)">
@@ -11982,37 +12109,45 @@ S. prn 3 dd 1 tab</textarea>
         </tr>
       </thead>
       <tbody>
-        ${selectedIds.map((uid) => {
-          const stItem = list.find((x) => String(x.id_user) === String(uid)) || { nama_staf: uid };
-          const h = schedMap[uid] || {};
-          const hrs = _calcJadwalRowHours(h);
-          return `<tr class="border-b last:border-0" style="border-color:var(--ons-border)">
-            <td class="py-1.5 pr-2 font-bold">${S().esc(stItem.nama_staf)}</td>
+        ${simRows.map((row) => {
+          const hrs = _calcJadwalRowHours(row.jadwal);
+          return `<tr class="border-b" style="border-color:var(--ons-border)">
+            <td class="py-1.5 pr-2 font-bold">${S().esc(row.nama_staf)}</td>
             ${DAYS_OF_WEEK.map((d) => {
-              const code = h[d] || 'OFF';
+              const code = row.jadwal[d] || 'OFF';
               const sDef = SHIFT_DEFS[code] || SHIFT_DEFS.OFF;
               return `<td class="text-center py-1 px-0.5"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${sDef.badge}">${code}</span></td>`;
             }).join('')}
             <td class="text-right py-1.5 pl-2 font-mono-num font-bold text-emerald-600 dark:text-emerald-400">${hrs}j</td>
           </tr>`;
         }).join('')}
+        <tr class="bg-blue-50/70 dark:bg-blue-950/35">
+          <td class="py-1.5 pr-2 font-extrabold text-blue-800 dark:text-sky-300">Pemilik / APJ (Backfill)</td>
+          ${backfill.map((b) => `<td class="text-center py-1 px-0.5">${b.code === 'OK'
+            ? '<span class="text-[10px] text-slate-400">&mdash;</span>'
+            : `<span class="px-1.5 py-0.5 rounded font-extrabold text-[9.5px] ${b.code === 'FULL' ? 'bg-blue-600 text-white' : 'bg-amber-500 text-white'}">${b.code === 'FULL' ? 'PENUH' : b.code}</span>`}</td>`).join('')}
+          <td class="text-right py-1.5 pl-2 font-mono-num font-extrabold text-blue-700 dark:text-sky-300">${bfHours}j</td>
+        </tr>
       </tbody>
     </table>`;
   };
 
   global.runAutoScheduleGenerator = () => {
-    const { selectedIds, offMap, rotMode, coverMode } = _readAutoSchedModalInputs();
+    const { selectedIds, offMap, autoFlags, sundayOff, rotMode, coverMode, randSeed } = _readAutoSchedModalInputs();
     if (!selectedIds.length) return global.toast('Pilih minimal 1 petugas terlebih dahulu.', 'err');
     const list = _getJadwalKerjaList();
-    const schedMap = _computeBalancedWeekSchedule({ selectedIds, offMap, rotMode, coverMode, weekOffset: 0 });
+    const schedMap = _computeBalancedWeekSchedule({ selectedIds, offMap, sundayOff, rotMode, coverMode, weekOffset: 0, randSeed });
     const nowIso = new Date().toISOString();
     list.forEach((item) => {
       const uid = String(item.id_user);
       if (selectedIds.includes(uid)) {
+        const h = schedMap[uid] || item.jadwal;
         item.roster_active = true;
-        item.jadwal = schedMap[uid] || item.jadwal;
-        item.off_days = offMap[uid] || [];
-        item.total_jam = _calcJadwalRowHours(item.jadwal);
+        item.jadwal = h;
+        item.auto_weekday_off = Boolean(autoFlags[uid]);
+        item.sunday_off = sundayOff;
+        item.off_days = DAYS_OF_WEEK.filter((d) => h[d] === 'OFF');
+        item.total_jam = _calcJadwalRowHours(h);
         item.updated_at = nowIso;
       } else {
         item.roster_active = false;
@@ -12021,7 +12156,7 @@ S. prn 3 dd 1 tab</textarea>
     });
     _saveJadwalKerjaList(list);
     S().closeModal();
-    global.toast(`Jadwal otomatis untuk ${selectedIds.length} petugas & hari libur berhasil diterapkan!`, 'ok');
+    global.toast(`Jadwal otomatis ${selectedIds.length} petugas & slot Pemilik/APJ berhasil diterapkan!`, 'ok');
     global.renderActiveView();
   };
 
@@ -12138,13 +12273,44 @@ S. prn 3 dd 1 tab</textarea>
     global.renderActiveView();
   };
 
+  const JADWAL_WEEK_IDX_KEY = 'ONS_JADWAL_WEEK_IDX_V1';
+
   global.copyJadwalToNextWeek = () => {
     const list = _getJadwalKerjaList();
-    const nextPeriode = _getDefaultJadwalPeriodeLabel(1);
-    try { localStorage.setItem(JADWAL_PERIOD_KEY, nextPeriode); } catch (_) {}
+    let curWeekIdx = 0;
+    try { curWeekIdx = Number(localStorage.getItem(JADWAL_WEEK_IDX_KEY) || 0) + 1; } catch (_) { curWeekIdx = 1; }
+    const nextPeriode = _getDefaultJadwalPeriodeLabel(curWeekIdx);
+    try {
+      localStorage.setItem(JADWAL_WEEK_IDX_KEY, String(curWeekIdx));
+      localStorage.setItem(JADWAL_PERIOD_KEY, nextPeriode);
+    } catch (_) {}
+
+    const activeAutoItems = list.filter((x) => x.roster_active !== false && x.auto_weekday_off === true);
+    if (activeAutoItems.length) {
+      const autoIds = activeAutoItems.map((x) => String(x.id_user));
+      const autoOffMap = {};
+      activeAutoItems.forEach((x) => { autoOffMap[String(x.id_user)] = ['AUTO_SENIN_SABTU']; });
+      const sunOff = activeAutoItems.some((x) => x.sunday_off === true || (x.jadwal && x.jadwal.Minggu === 'OFF'));
+      const autoSched = _computeBalancedWeekSchedule({
+        selectedIds: autoIds,
+        offMap: autoOffMap,
+        sundayOff: sunOff,
+        rotMode: 'SEIMBANG_BLOK',
+        coverMode: 'ISI_OWNER_APJ',
+        weekOffset: curWeekIdx,
+        randSeed: 0
+      });
+      activeAutoItems.forEach((item) => {
+        const h = autoSched[String(item.id_user)] || item.jadwal;
+        item.jadwal = h;
+        item.off_days = DAYS_OF_WEEK.filter((d) => h[d] === 'OFF');
+        item.total_jam = _calcJadwalRowHours(h);
+      });
+    }
+
     list.forEach((item) => {
       item.periode = nextPeriode;
-      if (item.roster_active !== false && item.jadwal) {
+      if (item.roster_active !== false && item.auto_weekday_off !== true && item.jadwal) {
         DAYS_OF_WEEK.forEach((d) => {
           if (item.jadwal[d] === 'PAGI') item.jadwal[d] = 'SORE';
           else if (item.jadwal[d] === 'SORE') item.jadwal[d] = 'PAGI';
@@ -12154,7 +12320,7 @@ S. prn 3 dd 1 tab</textarea>
       item.updated_at = new Date().toISOString();
     });
     _saveJadwalKerjaList(list);
-    global.toast(`Rotasi jadwal pekan depan (${nextPeriode}) berhasil disimpan! Shift Pagi & Sore bertukar adil dan hari libur tetap terjaga.`, 'ok');
+    global.toast(`Rotasi jadwal pekan berikutnya (${nextPeriode}) berhasil disimpan! Libur Senin-Sabtu & shift bergiliran otomatis diperbarui.`, 'ok');
     global.renderActiveView();
   };
 
@@ -12163,6 +12329,8 @@ S. prn 3 dd 1 tab</textarea>
     const list = allList.filter((x) => x.roster_active !== false);
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const curPeriode = (list[0] && list[0].periode) || _getDefaultJadwalPeriodeLabel(0);
+    const backfill = _computeBackfillSlots(list);
+    const bfHours = backfill.reduce((s, b) => s + b.hours, 0);
     const html = `
       <div style="font-family:Arial,sans-serif;padding:24px;max-width:850px;margin:auto;font-size:12px;">
         <div style="border-bottom:2px solid #0050CA;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
@@ -12195,6 +12363,12 @@ S. prn 3 dd 1 tab</textarea>
                 <td style="text-align:right;font-weight:bold;">${_calcJadwalRowHours(it.jadwal)} Jam</td>
               </tr>
             `).join('')}
+            <tr style="background:#EFF6FF;">
+              <td><b>Pemilik / APJ</b></td>
+              <td>Pengisi Minggu &amp; Jam Kosong</td>
+              ${backfill.map((b) => `<td style="text-align:center;font-weight:bold;color:${b.code === 'OK' ? '#64748B' : '#1D4ED8'};">${b.code === 'OK' ? '-' : (b.code === 'FULL' ? 'PENUH' : b.code)}</td>`).join('')}
+              <td style="text-align:right;font-weight:bold;color:#1D4ED8;">${bfHours} Jam</td>
+            </tr>
           </tbody>
         </table>
         <div style="margin-top:32px;display:flex;justify-content:space-between;font-size:11px;">
