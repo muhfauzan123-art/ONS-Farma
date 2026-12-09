@@ -5,84 +5,84 @@
 
 :root {
   color-scheme: light;
-  --ons-bg-canvas: #F1F6FA;
+  --ons-bg-canvas: #F8FAFC;
   --ons-bg-card: #FFFFFF;
-  --ons-bg-subtle: #EAF2F8;
-  --ons-topbar-bg: linear-gradient(120deg, #072547 0%, #0A3D66 55%, #0B5662 100%);
-  --ons-topbar-text: #FFFFFF;
-  --ons-border: #D9E6F0;
-  --ons-border-strong: #BDD3E4;
-  --ons-border-soft: rgba(217, 230, 240, 0.78);
-  --ons-text-main: #0B2545;
-  --ons-text-muted: #2B4A68;
-  --ons-text-soft: #5A7692;
+  --ons-bg-subtle: #F1F5F9;
+  --ons-topbar-bg: rgba(255, 255, 255, 0.92);
+  --ons-topbar-text: #0F172A;
+  --ons-border: #E2E8F0;
+  --ons-border-strong: #CBD5E1;
+  --ons-border-soft: rgba(226, 232, 240, 0.85);
+  --ons-text-main: #0F172A;
+  --ons-text-muted: #334155;
+  --ons-text-soft: #64748B;
 
-  --ons-primary: #0284C7;
-  --ons-primary-bright: #0EA5E9;
-  --ons-primary-hover: #0369A1;
-  --ons-primary-tint: #E8F4FC;
+  --ons-primary: #2563EB;
+  --ons-primary-bright: #3B82F6;
+  --ons-primary-hover: #1D4ED8;
+  --ons-primary-tint: #EFF6FF;
 
-  --ons-secondary: #0D9488;
-  --ons-emerald: #14B8A6;
-  --ons-emerald-tint: #E6F8F5;
-  --ons-tertiary: #0D9488;
+  --ons-secondary: #059669;
+  --ons-emerald: #10B981;
+  --ons-emerald-tint: #ECFDF5;
+  --ons-tertiary: #0284C7;
   --ons-cyan: #0284C7;
   --ons-amber: #D97706;
   --ons-amber-tint: #FFFBEB;
   --ons-red: #DC2626;
   --ons-red-tint: #FEF2F2;
-  --ons-purple: #7C3AED;
-  --ons-purple-tint: #F5F3FF;
+  --ons-purple: #6366F1;
+  --ons-purple-tint: #EEF2FF;
 
-  --ons-nav-start: #07203B;
-  --ons-nav-end: #0A3B4C;
-  --ons-nav-border: rgba(94, 234, 212, 0.12);
-  --ons-nav-divider: rgba(186, 230, 253, 0.14);
-  --ons-nav-text: rgba(240, 249, 255, 0.88);
-  --ons-nav-text-strong: #FFFFFF;
-  --ons-nav-muted: rgba(186, 230, 253, 0.72);
-  --ons-nav-hover-bg: rgba(56, 189, 248, 0.12);
-  --ons-nav-hover-text: #FFFFFF;
-  --ons-nav-active-bg: rgba(20, 184, 166, 0.16);
-  --ons-nav-active-border: rgba(45, 212, 191, 0.42);
-  --ons-nav-active-text: #FFFFFF;
-  --ons-nav-accent: #2DD4BF;
-  --ons-nav-brand-sub: #99F6E4;
-  --ons-nav-subline: rgba(125, 211, 252, 0.22);
-  --ons-nav-danger: #FCA5A5;
-  --ons-nav-danger-bg: rgba(239, 68, 68, 0.18);
-  --ons-nav-status-ok: #5EEAD4;
+  --ons-nav-start: #FFFFFF;
+  --ons-nav-end: #FFFFFF;
+  --ons-nav-border: #E2E8F0;
+  --ons-nav-divider: #E2E8F0;
+  --ons-nav-text: #334155;
+  --ons-nav-text-strong: #0F172A;
+  --ons-nav-muted: #64748B;
+  --ons-nav-hover-bg: #F1F5F9;
+  --ons-nav-hover-text: #0F172A;
+  --ons-nav-active-bg: #EFF6FF;
+  --ons-nav-active-border: #BFDBFE;
+  --ons-nav-active-text: #1D4ED8;
+  --ons-nav-accent: #2563EB;
+  --ons-nav-brand-sub: #64748B;
+  --ons-nav-subline: #CBD5E1;
+  --ons-nav-danger: #DC2626;
+  --ons-nav-danger-bg: #FEF2F2;
+  --ons-nav-status-ok: #059669;
 
-  --ons-shadow-card: 0 1px 3px 0 rgba(7, 37, 71, 0.04), 0 6px 18px -4px rgba(2, 132, 199, 0.06);
-  --ons-shadow-card-hover: 0 10px 26px -6px rgba(2, 132, 199, 0.13), 0 2px 8px -2px rgba(13, 148, 136, 0.07);
-  --ons-shadow-elev: 0 20px 44px -10px rgba(7, 37, 71, 0.16);
+  --ons-shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 4px 14px -4px rgba(15, 23, 42, 0.05);
+  --ons-shadow-card-hover: 0 10px 24px -6px rgba(37, 99, 235, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  --ons-shadow-elev: 0 20px 44px -10px rgba(15, 23, 42, 0.14);
 }
 
 html.dark {
   color-scheme: dark;
-  --ons-bg-canvas: #060F1D;
-  --ons-bg-card: #0D1B2E;
-  --ons-bg-subtle: #13253D;
-  --ons-topbar-bg: linear-gradient(120deg, #041224 0%, #07213A 55%, #072D38 100%);
-  --ons-topbar-text: #FFFFFF;
-  --ons-nav-start: #051120;
-  --ons-nav-end: #072433;
-  --ons-nav-border: rgba(56, 189, 248, 0.14);
-  --ons-nav-divider: rgba(125, 211, 252, 0.14);
-  --ons-nav-text: #D5E7F5;
+  --ons-bg-canvas: #0B1120;
+  --ons-bg-card: #111827;
+  --ons-bg-subtle: #1E293B;
+  --ons-topbar-bg: rgba(15, 23, 42, 0.90);
+  --ons-topbar-text: #F8FAFC;
+  --ons-nav-start: #0F172A;
+  --ons-nav-end: #0F172A;
+  --ons-nav-border: rgba(51, 65, 85, 0.85);
+  --ons-nav-divider: rgba(51, 65, 85, 0.85);
+  --ons-nav-text: #CBD5E1;
   --ons-nav-text-strong: #F8FAFC;
-  --ons-nav-muted: #8BA8C4;
-  --ons-nav-hover-bg: rgba(56, 189, 248, 0.1);
+  --ons-nav-muted: #94A3B8;
+  --ons-nav-hover-bg: rgba(51, 65, 85, 0.55);
   --ons-nav-hover-text: #FFFFFF;
-  --ons-nav-active-bg: rgba(14, 165, 233, 0.18);
-  --ons-nav-active-border: rgba(45, 212, 191, 0.38);
-  --ons-nav-active-text: #7DD3FC;
-  --ons-nav-accent: #2DD4BF;
-  --ons-nav-brand-sub: #5EEAD4;
-  --ons-nav-subline: rgba(56, 189, 248, 0.22);
+  --ons-nav-active-bg: rgba(37, 99, 235, 0.18);
+  --ons-nav-active-border: rgba(59, 130, 246, 0.42);
+  --ons-nav-active-text: #93C5FD;
+  --ons-nav-accent: #60A5FA;
+  --ons-nav-brand-sub: #94A3B8;
+  --ons-nav-subline: rgba(71, 85, 105, 0.7);
   --ons-nav-danger: #FCA5A5;
   --ons-nav-danger-bg: rgba(239, 68, 68, 0.18);
-  --ons-nav-status-ok: #5EEAD4;
+  --ons-nav-status-ok: #34D399;
   --ons-border: #1A314D;
   --ons-border-strong: #274568;
   --ons-text-main: #F1F7FC;
@@ -1681,68 +1681,58 @@ html.dark .ons-nav-badge.info {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
 }
 
-/* Breadcrumb & Sub-Menu Horizontal Ribbon di Workspace Utama */
+/* Topbar Clean White & Frosted Medical Sapphire */
 .ons-topbar {
   background: var(--ons-topbar-bg);
-  color: #FFFFFF;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 4px 24px -2px rgba(15, 23, 42, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--ons-topbar-text);
+  border-bottom: 1px solid var(--ons-border);
+  box-shadow: 0 1px 10px -2px rgba(15, 23, 42, 0.05);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
 
-/* Topbar Action Buttons: High-contrast translucent glass pills, never solid white on white */
 .ons-topbar .ons-btn-ghost,
 .ons-topbar button.ons-btn-ghost,
 .ons-topbar a.ons-btn-ghost {
-  background: rgba(255, 255, 255, 0.14) !important;
-  color: #FFFFFF !important;
-  border: 1px solid rgba(255, 255, 255, 0.24) !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  background: #F8FAFC !important;
+  color: #334155 !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .ons-topbar .ons-btn-ghost:hover,
 .ons-topbar button.ons-btn-ghost:hover,
 .ons-topbar a.ons-btn-ghost:hover {
-  background: rgba(255, 255, 255, 0.26) !important;
-  color: #FFFFFF !important;
-  border-color: rgba(255, 255, 255, 0.42) !important;
+  background: #EFF6FF !important;
+  color: #1D4ED8 !important;
+  border-color: #BFDBFE !important;
 }
 
 .ons-topbar .ons-btn-ghost:active,
 .ons-topbar button.ons-btn-ghost:active,
 .ons-topbar a.ons-btn-ghost:active {
-  background: rgba(255, 255, 255, 0.35) !important;
+  background: #DBEAFE !important;
 }
 
-/* Ensure all SVG icons in topbar buttons are always crisp white */
 .ons-topbar .ons-btn-ghost svg,
 .ons-topbar button.ons-btn-ghost svg,
-.ons-topbar a.ons-btn-ghost svg,
-.ons-topbar .ons-nav-svg {
-  color: #FFFFFF !important;
-  stroke: #FFFFFF !important;
+.ons-topbar a.ons-btn-ghost svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
 }
 
-.ons-topbar svg[fill="currentColor"],
-.ons-topbar a.ons-btn-ghost svg[fill="currentColor"],
-.ons-topbar svg.fill-current {
-  fill: #FFFFFF !important;
-}
-
-/* Install PWA Button in Topbar: Distinct High-Contrast Solid White Badge with Bold Royal Blue Text */
 .ons-topbar #pwaInstallBtn,
 .ons-topbar .ons-btn-primary#pwaInstallBtn {
-  background: #FFFFFF !important;
-  color: #1E3A8A !important;
-  border: 1px solid rgba(255, 255, 255, 0.9) !important;
-  font-weight: 800 !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2) !important;
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid #1D4ED8 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25) !important;
 }
 
 .ons-topbar #pwaInstallBtn:hover,
 .ons-topbar .ons-btn-primary#pwaInstallBtn:hover {
-  background: #F1F5F9 !important;
+  background: #1D4ED8 !important;
   color: #1D4ED8 !important;
 }
 
@@ -4497,153 +4487,105 @@ html.dark .ons-pos-bar-tool:hover {
   min-height: 36px;
   padding: 0.28rem 0.55rem 0.28rem 0.65rem;
   border-radius: 0.65rem;
-  color: #FFFFFF !important;
+  color: var(--ons-nav-text);
   background: transparent;
   border: 1px solid transparent;
   transition: all 0.15s ease;
 }
 .ons-nav-row:hover {
-  background: rgba(255, 255, 255, 0.10) !important;
-  color: #FFFFFF !important;
+  background: var(--ons-nav-hover-bg);
+  color: var(--ons-nav-hover-text);
 }
 .ons-nav-row-btn {
-  color: #FFFFFF !important;
+  color: var(--ons-nav-text);
   font-weight: 600;
   font-size: 0.8rem;
 }
 .ons-nav-caret {
-  color: rgba(255, 255, 255, 0.8) !important;
+  color: var(--ons-nav-muted);
 }
 
-/* THE SIGNATURE ONS FARMA FROSTED OCEAN GLASS (Eye-Comfort Calm Contrast) */
+/* Open/Active Sidebar Group: Clean Ice-Blue Island on Light, Deep Slate Island on Dark */
 .ons-nav-group.is-open,
 .ons-nav-group.has-active {
-  background: rgba(255, 255, 255, 0.11) !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
-  color: #FFFFFF !important;
-  border-radius: 0.9rem !important;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.22) !important;
-  margin: 0.35rem 0.15rem !important;
-  padding: 0.3rem 0.4rem 0.5rem 0.4rem !important;
-  border: 1px solid rgba(255, 255, 255, 0.18) !important;
-  border-left: 3.5px solid #38BDF8 !important;
-}
-
-html.dark .ons-nav-group.is-open,
-html.dark .ons-nav-group.has-active {
-  background: rgba(15, 23, 42, 0.68) !important;
-  color: #F8FAFC !important;
-  border-color: rgba(56, 189, 248, 0.25) !important;
-  border-left: 3.5px solid #38BDF8 !important;
-  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.45) !important;
+  background: var(--ons-nav-active-bg);
+  color: var(--ons-nav-active-text);
+  border-radius: 0.85rem;
+  box-shadow: 0 2px 10px -2px rgba(37, 99, 235, 0.08);
+  margin: 0.3rem 0.12rem;
+  padding: 0.28rem 0.35rem 0.45rem 0.35rem;
+  border: 1px solid var(--ons-nav-active-border);
+  border-left: 3px solid var(--ons-nav-accent);
 }
 
 .ons-nav-group.is-open .ons-nav-row,
 .ons-nav-group.has-active .ons-nav-row {
-  color: #FFFFFF !important;
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-html.dark .ons-nav-group.is-open .ons-nav-row,
-html.dark .ons-nav-group.has-active .ons-nav-row {
-  color: #F8FAFC !important;
+  color: var(--ons-nav-active-text);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .ons-nav-group.is-open .ons-nav-row-btn,
 .ons-nav-group.has-active .ons-nav-row-btn {
-  color: #FFFFFF !important;
-  font-weight: 750 !important;
-}
-
-html.dark .ons-nav-group.is-open .ons-nav-row-btn,
-html.dark .ons-nav-group.has-active .ons-nav-row-btn {
-  color: #F8FAFC !important;
+  color: var(--ons-nav-active-text);
+  font-weight: 750;
 }
 
 .ons-nav-group.is-open .ons-nav-row-btn .ons-nav-svg,
 .ons-nav-group.has-active .ons-nav-row-btn .ons-nav-svg {
-  color: #38BDF8 !important;
-}
-
-html.dark .ons-nav-group.is-open .ons-nav-row-btn .ons-nav-svg,
-html.dark .ons-nav-group.has-active .ons-nav-row-btn .ons-nav-svg {
-  color: #38BDF8 !important;
+  color: var(--ons-nav-accent);
 }
 
 .ons-nav-group.is-open .ons-nav-caret,
 .ons-nav-group.has-active .ons-nav-caret {
-  color: rgba(255, 255, 255, 0.75) !important;
+  color: var(--ons-nav-muted);
 }
 .ons-nav-group.is-open .ons-nav-caret[aria-expanded="true"],
 .ons-nav-group.has-active .ons-nav-caret[aria-expanded="true"] {
-  color: #38BDF8 !important;
-}
-html.dark .ons-nav-group.is-open .ons-nav-caret[aria-expanded="true"],
-html.dark .ons-nav-group.has-active .ons-nav-caret[aria-expanded="true"] {
-  color: #38BDF8 !important;
+  color: var(--ons-nav-accent);
 }
 
-/* Submenu List inside Frosted Island Card */
+/* Submenu List inside Active Group Card */
 .ons-nav-group.is-open .ons-nav-subinner {
   padding-left: 0.15rem;
 }
 .ons-nav-group.is-open .ons-submenu-list {
-  border-left: none !important;
+  border-left: none;
   padding-left: 0.35rem;
-  margin-top: 0.2rem;
-  gap: 0.12rem;
+  margin-top: 0.18rem;
+  gap: 0.1rem;
 }
 
 .ons-nav-group.is-open .ons-submenu-btn {
-  color: rgba(255, 255, 255, 0.85) !important;
-  font-size: 0.76rem !important;
-  font-weight: 500 !important;
-  padding: 0.36rem 0.68rem !important;
-  border-radius: 0.55rem !important;
-  margin: 1.5px 0 !important;
-  transition: all 0.15s ease;
-}
-
-html.dark .ons-nav-group.is-open .ons-submenu-btn {
-  color: #CBD5E1 !important;
+  color: var(--ons-nav-text);
+  font-size: 0.76rem;
+  font-weight: 500;
+  padding: 0.36rem 0.68rem;
+  border-radius: 0.55rem;
+  margin: 1px 0;
+  transition: all 0.14s ease;
 }
 
 .ons-nav-group.is-open .ons-submenu-btn:hover:not(.active):not([data-active="true"]) {
-  background: rgba(56, 189, 248, 0.16) !important;
-  color: #FFFFFF !important;
-}
-
-html.dark .ons-nav-group.is-open .ons-submenu-btn:hover:not(.active):not([data-active="true"]) {
-  background: rgba(56, 189, 248, 0.18) !important;
-  color: #E0F2FE !important;
+  background: var(--ons-nav-hover-bg);
+  color: var(--ons-nav-active-text);
 }
 
 .ons-nav-group.is-open .ons-submenu-btn.active,
 .ons-nav-group.is-open .ons-submenu-btn[data-active="true"] {
-  background: linear-gradient(90deg, #0066FE 0%, #0284C7 100%) !important;
-  color: #FFFFFF !important;
-  font-weight: 750 !important;
-  border: 1px solid rgba(125, 211, 252, 0.55) !important;
-  box-shadow: 0 4px 14px -2px rgba(0, 128, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
-  text-shadow: 0 1px 1px rgba(0, 32, 96, 0.18);
-}
-
-html.dark .ons-nav-group.is-open .ons-submenu-btn.active,
-html.dark .ons-nav-group.is-open .ons-submenu-btn[data-active="true"] {
-  background: linear-gradient(90deg, #0066FE 0%, #0284C7 100%) !important;
-  color: #FFFFFF !important;
-  border: 1px solid rgba(125, 211, 252, 0.55) !important;
-  box-shadow: 0 4px 16px -2px rgba(14, 165, 233, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+  color: #FFFFFF;
+  font-weight: 700;
+  border: 1px solid rgba(37, 99, 235, 0.35);
+  box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.3);
 }
 
 .ons-nav-group.is-open .ons-submenu-btn.active .ons-submenu-dot,
 .ons-nav-group.is-open .ons-submenu-btn[data-active="true"] .ons-submenu-dot {
-  background: #FFFFFF !important;
-  opacity: 1 !important;
-  box-shadow: 0 0 0 2.5px rgba(125, 211, 252, 0.55) !important;
+  background: #FFFFFF;
+  opacity: 1;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.38);
 }
 
 /* === SIGNATURE ONS FARMA HEALTHTECH ACCENTS & DIFFERENTIATION === */
@@ -6098,22 +6040,22 @@ html.dark .ons-subhero-banner {
   height: 100%;
   background: var(--subhero-accent, #2563EB);
 }
-.ons-subhero-banner.is-penjualan { --subhero-accent: linear-gradient(180deg, #2563EB, #0284C7); }
-.ons-subhero-banner.is-pembelian { --subhero-accent: linear-gradient(180deg, #0284C7, #D97706); }
+.ons-subhero-banner.is-penjualan { --subhero-accent: linear-gradient(180deg, #2563EB, #3B82F6); }
+.ons-subhero-banner.is-pembelian { --subhero-accent: linear-gradient(180deg, #2563EB, #D97706); }
 .ons-subhero-banner.is-persediaan { --subhero-accent: linear-gradient(180deg, #059669, #10B981); }
 .ons-subhero-banner.is-retur { --subhero-accent: linear-gradient(180deg, #E11D48, #F43F5E); }
 .ons-subhero-banner.is-tertolak { --subhero-accent: linear-gradient(180deg, #D97706, #F59E0B); }
-.ons-subhero-banner.is-klinis { --subhero-accent: linear-gradient(180deg, #0284C7, #0D9488); }
-.ons-subhero-banner.is-pemeriksaan { --subhero-accent: linear-gradient(180deg, #0284C7, #06B6D4); }
-.ons-subhero-banner.is-konsinyasi { --subhero-accent: linear-gradient(180deg, #0284C7, #0D9488); }
-.ons-subhero-banner.is-master { --subhero-accent: linear-gradient(180deg, #0D9488, #14B8A6); }
-.ons-subhero-banner.is-kontak { --subhero-accent: linear-gradient(180deg, #0284C7, #3B82F6); }
-.ons-subhero-banner.is-keuangan { --subhero-accent: linear-gradient(180deg, #059669, #0284C7); }
-.ons-subhero-banner.is-laporan { --subhero-accent: linear-gradient(180deg, #0284C7, #0D9488); }
+.ons-subhero-banner.is-klinis { --subhero-accent: linear-gradient(180deg, #2563EB, #0284C7); }
+.ons-subhero-banner.is-pemeriksaan { --subhero-accent: linear-gradient(180deg, #2563EB, #0EA5E9); }
+.ons-subhero-banner.is-konsinyasi { --subhero-accent: linear-gradient(180deg, #2563EB, #3B82F6); }
+.ons-subhero-banner.is-master { --subhero-accent: linear-gradient(180deg, #2563EB, #0284C7); }
+.ons-subhero-banner.is-kontak { --subhero-accent: linear-gradient(180deg, #2563EB, #3B82F6); }
+.ons-subhero-banner.is-keuangan { --subhero-accent: linear-gradient(180deg, #059669, #2563EB); }
+.ons-subhero-banner.is-laporan { --subhero-accent: linear-gradient(180deg, #2563EB, #0284C7); }
 .ons-subhero-banner.is-crm { --subhero-accent: linear-gradient(180deg, #059669, #10B981); }
-.ons-subhero-banner.is-analisis { --subhero-accent: linear-gradient(180deg, #0057E7, #0D9488); }
-.ons-subhero-banner.is-users { --subhero-accent: linear-gradient(180deg, #0284C7, #0D9488); }
-.ons-subhero-banner.is-settings { --subhero-accent: linear-gradient(180deg, #475569, #0284C7); }
+.ons-subhero-banner.is-analisis { --subhero-accent: linear-gradient(180deg, #1D4ED8, #3B82F6); }
+.ons-subhero-banner.is-users { --subhero-accent: linear-gradient(180deg, #2563EB, #1D4ED8); }
+.ons-subhero-banner.is-settings { --subhero-accent: linear-gradient(180deg, #475569, #2563EB); }
 
 /* Executive Subhero Layout & Typography Helpers */
 .ons-subhero-inner {
@@ -7620,45 +7562,72 @@ html.dark .ons-quick-pill-badge {
 .ons-input.pr-8, .ons-select.pr-8 { padding-right: 2rem !important; }
 .ons-input.pr-16, .ons-select.pr-16 { padding-right: 4rem !important; }
 
-/* 2. Kolom "Cari fitur" di sidebar laptop & drawer HP — gaya kaca di atas latar navy */
+/* 2. Kolom "Cari fitur" di sidebar laptop & drawer HP — bersih di atas permukaan putih/slate */
 #desktopSidebar .ons-sb-search-pill.ons-input,
 #mobileNavDrawer .ons-sb-search-pill.ons-input {
-  background: rgba(255, 255, 255, 0.10) !important;
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-  color: #FFFFFF !important;
+  background: #F8FAFC !important;
+  border: 1px solid #E2E8F0 !important;
+  color: #0F172A !important;
   border-radius: 9999px !important;
-  min-height: 38px !important;
-  font-size: 0.8rem !important;
-  padding-top: 0.45rem !important;
-  padding-bottom: 0.45rem !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  min-height: 36px !important;
+  font-size: 0.79rem !important;
+  padding-top: 0.42rem !important;
+  padding-bottom: 0.42rem !important;
+  box-shadow: none !important;
 }
 #desktopSidebar .ons-sb-search-pill.ons-input:focus,
 #mobileNavDrawer .ons-sb-search-pill.ons-input:focus {
-  background: rgba(255, 255, 255, 0.16) !important;
-  border-color: #38BDF8 !important;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.28) !important;
+  background: #FFFFFF !important;
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
 }
 #desktopSidebar .ons-sb-search-pill.ons-input::placeholder,
 #mobileNavDrawer .ons-sb-search-pill.ons-input::placeholder {
-  color: rgba(255, 255, 255, 0.72) !important;
+  color: #94A3B8 !important;
   opacity: 1;
 }
-.ons-sb-search-ico { color: rgba(255, 255, 255, 0.72); }
+.ons-sb-search-ico { color: #94A3B8; }
+html.dark #desktopSidebar .ons-sb-search-pill.ons-input,
+html.dark #mobileNavDrawer .ons-sb-search-pill.ons-input {
+  background: #1E293B !important;
+  border-color: #334155 !important;
+  color: #F8FAFC !important;
+}
+html.dark #desktopSidebar .ons-sb-search-pill.ons-input:focus,
+html.dark #mobileNavDrawer .ons-sb-search-pill.ons-input:focus {
+  background: #0F172A !important;
+  border-color: #3B82F6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.24) !important;
+}
+html.dark #desktopSidebar .ons-sb-search-pill.ons-input::placeholder,
+html.dark #mobileNavDrawer .ons-sb-search-pill.ons-input::placeholder {
+  color: #94A3B8 !important;
+}
 @media (max-width: 768px) {
   #mobileNavDrawer .ons-sb-search-pill.ons-input { font-size: 16px !important; min-height: 44px !important; }
 }
 
-/* 3. Tombol utilitas di drawer HP (Mode Malam, Segarkan) selaras dengan latar navy */
+/* 3. Tombol utilitas di drawer HP (Mode Malam, Segarkan) */
 #mobileNavDrawer .ons-btn.ons-btn-ghost {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: #E2E8F0 !important;
+  background: #F8FAFC !important;
+  border: 1px solid #E2E8F0 !important;
+  color: #334155 !important;
   box-shadow: none !important;
 }
 #mobileNavDrawer .ons-btn.ons-btn-ghost:hover,
 #mobileNavDrawer .ons-btn.ons-btn-ghost:active {
-  background: rgba(255, 255, 255, 0.16) !important;
+  background: #EFF6FF !important;
+  border-color: #BFDBFE !important;
+  color: #1D4ED8 !important;
+}
+html.dark #mobileNavDrawer .ons-btn.ons-btn-ghost {
+  background: #1E293B !important;
+  border-color: #334155 !important;
+  color: #E2E8F0 !important;
+}
+html.dark #mobileNavDrawer .ons-btn.ons-btn-ghost:hover,
+html.dark #mobileNavDrawer .ons-btn.ons-btn-ghost:active {
+  background: #334155 !important;
   color: #FFFFFF !important;
 }
 /* Pintasan keyboard tidak relevan di layar sentuh kecil */
@@ -8353,136 +8322,336 @@ html.dark .ons-subhero-banner .w-12.h-12.rounded-2xl {
 }
 
 /* ==========================================================================
-   21. Unified Biru Medis & Toska Segar Inner Theme (v18.93.0)
-       Selaras dengan Halaman Login — Light & Dark Mode, Desktop & Mobile
+   21. Clean White & Medical Sapphire Enterprise Theme (v18.97.0)
+       Sidebar & Header Atas Putih Bersih • Latar Lembut • Aksen Medical Sapphire
    ========================================================================== */
 
-/* Sidebar & Mobile Drawer: Biru Laut Medis -> Toska Dalam */
+/* Sidebar & Mobile Drawer: Putih Bersih dengan Garis Batas Halus */
 .ons-sidebar,
 .ons-drawer-panel {
-  background: linear-gradient(180deg, #07203B 0%, #09304E 54%, #0A3E4E 100%) !important;
-  border-right-color: rgba(94, 234, 212, 0.14) !important;
-  box-shadow: 2px 0 20px rgba(7, 32, 59, 0.16);
+  background: #FFFFFF !important;
+  border-right: 1px solid #E2E8F0 !important;
+  box-shadow: 1px 0 14px -4px rgba(15, 23, 42, 0.05) !important;
 }
 html.dark .ons-sidebar,
 html.dark .ons-drawer-panel {
-  background: linear-gradient(180deg, #051120 0%, #071D32 54%, #062734 100%) !important;
-  border-right-color: rgba(56, 189, 248, 0.14) !important;
+  background: #0F172A !important;
+  border-right: 1px solid rgba(51, 65, 85, 0.85) !important;
+  box-shadow: 2px 0 20px rgba(0, 0, 0, 0.35) !important;
+}
+.ons-sb-logo-wrap {
+  background: #F8FAFC !important;
+  border: 1px solid #E2E8F0 !important;
+}
+html.dark .ons-sb-logo-wrap {
+  background: #1E293B !important;
+  border-color: #334155 !important;
+}
+.ons-nav-brand-title {
+  color: #0F172A !important;
+}
+html.dark .ons-nav-brand-title {
+  color: #F8FAFC !important;
+}
+.ons-sb-collapse-btn,
+.ons-sb-clear-btn {
+  color: #64748B !important;
+  background: transparent;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.ons-sb-collapse-btn:hover,
+.ons-sb-clear-btn:hover {
+  background: #F1F5F9 !important;
+  color: #0F172A !important;
+}
+html.dark .ons-sb-collapse-btn,
+html.dark .ons-sb-clear-btn {
+  color: #94A3B8 !important;
+}
+html.dark .ons-sb-collapse-btn:hover,
+html.dark .ons-sb-clear-btn:hover {
+  background: #1E293B !important;
+  color: #FFFFFF !important;
 }
 
 .ons-nav-group.is-open,
 .ons-nav-group.has-active {
-  background: rgba(255, 255, 255, 0.09) !important;
-  border-color: rgba(125, 211, 252, 0.2) !important;
-  border-left: 3.5px solid #2DD4BF !important;
+  background: rgba(37, 99, 235, 0.05) !important;
+  border-color: #DBEAFE !important;
+  border-left: 3px solid #2563EB !important;
 }
 html.dark .ons-nav-group.is-open,
 html.dark .ons-nav-group.has-active {
-  background: rgba(6, 25, 44, 0.72) !important;
-  border-color: rgba(56, 189, 248, 0.22) !important;
-  border-left: 3.5px solid #2DD4BF !important;
+  background: rgba(30, 41, 59, 0.72) !important;
+  border-color: rgba(59, 130, 246, 0.25) !important;
+  border-left: 3px solid #3B82F6 !important;
+}
+.ons-nav-group.is-open .ons-nav-row-btn,
+.ons-nav-group.has-active .ons-nav-row-btn {
+  color: #1D4ED8 !important;
+  font-weight: 700 !important;
+}
+html.dark .ons-nav-group.is-open .ons-nav-row-btn,
+html.dark .ons-nav-group.has-active .ons-nav-row-btn {
+  color: #93C5FD !important;
 }
 .ons-nav-group.is-open .ons-nav-row-btn .ons-nav-svg,
 .ons-nav-group.has-active .ons-nav-row-btn .ons-nav-svg,
 .ons-nav-group.is-open .ons-nav-caret[aria-expanded="true"],
 .ons-nav-group.has-active .ons-nav-caret[aria-expanded="true"] {
-  color: #5EEAD4 !important;
+  color: #2563EB !important;
 }
+html.dark .ons-nav-group.is-open .ons-nav-row-btn .ons-nav-svg,
+html.dark .ons-nav-group.has-active .ons-nav-row-btn .ons-nav-svg,
+html.dark .ons-nav-group.is-open .ons-nav-caret[aria-expanded="true"],
+html.dark .ons-nav-group.has-active .ons-nav-caret[aria-expanded="true"] {
+  color: #60A5FA !important;
+}
+/* Pastikan warna teks tombol & ikon di sidebar selalu mengikuti token Clean White / Dark Slate */
+#desktopSidebar .ons-nav-row,
+#mobileNavDrawer .ons-nav-row {
+  color: var(--ons-nav-text) !important;
+}
+#desktopSidebar .ons-nav-row:hover,
+#mobileNavDrawer .ons-nav-row:hover {
+  background: var(--ons-nav-hover-bg) !important;
+  color: var(--ons-nav-hover-text) !important;
+}
+#desktopSidebar .ons-nav-row-btn,
+#mobileNavDrawer .ons-nav-row-btn {
+  color: var(--ons-nav-text) !important;
+}
+#desktopSidebar .ons-nav-caret,
+#mobileNavDrawer .ons-nav-caret {
+  color: var(--ons-nav-muted) !important;
+}
+#desktopSidebar .ons-nav-group.is-open .ons-nav-row,
+#desktopSidebar .ons-nav-group.has-active .ons-nav-row,
+#mobileNavDrawer .ons-nav-group.is-open .ons-nav-row,
+#mobileNavDrawer .ons-nav-group.has-active .ons-nav-row {
+  color: var(--ons-nav-active-text) !important;
+}
+#desktopSidebar .ons-nav-group.is-open .ons-nav-row-btn,
+#desktopSidebar .ons-nav-group.has-active .ons-nav-row-btn,
+#mobileNavDrawer .ons-nav-group.is-open .ons-nav-row-btn,
+#mobileNavDrawer .ons-nav-group.has-active .ons-nav-row-btn {
+  color: var(--ons-nav-active-text) !important;
+  font-weight: 700 !important;
+}
+#desktopSidebar .ons-nav-group.is-open .ons-submenu-btn,
+#mobileNavDrawer .ons-nav-group.is-open .ons-submenu-btn {
+  color: var(--ons-nav-text) !important;
+}
+#desktopSidebar .ons-nav-group.is-open .ons-submenu-btn.active,
+#desktopSidebar .ons-nav-group.is-open .ons-submenu-btn[data-active="true"],
+#mobileNavDrawer .ons-nav-group.is-open .ons-submenu-btn.active,
+#mobileNavDrawer .ons-nav-group.is-open .ons-submenu-btn[data-active="true"] {
+  color: #FFFFFF !important;
+}
+
 .ons-nav-btn.active,
 .ons-submenu-btn.active,
 .ons-nav-group.is-open .ons-submenu-btn.active,
 .ons-nav-group.is-open .ons-submenu-btn[data-active="true"],
 html.dark .ons-nav-group.is-open .ons-submenu-btn.active,
 html.dark .ons-nav-group.is-open .ons-submenu-btn[data-active="true"] {
-  background: linear-gradient(125deg, #0057E7 0%, #0284C7 56%, #0D9488 100%) !important;
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
   color: #FFFFFF !important;
-  border: 1px solid rgba(153, 246, 228, 0.36) !important;
-  box-shadow: 0 4px 14px -2px rgba(2, 132, 199, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  border: 1px solid rgba(37, 99, 235, 0.35) !important;
+  box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 .ons-nav-group.is-open .ons-submenu-btn:hover:not(.active):not([data-active="true"]) {
-  background: rgba(45, 212, 191, 0.14) !important;
+  background: rgba(37, 99, 235, 0.08) !important;
+  color: #1D4ED8 !important;
+}
+html.dark .ons-nav-group.is-open .ons-submenu-btn:hover:not(.active):not([data-active="true"]) {
+  background: rgba(59, 130, 246, 0.14) !important;
+  color: #93C5FD !important;
 }
 .ons-sb-search-pill:focus {
-  border-color: #2DD4BF !important;
-  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.22) !important;
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
 }
 
-/* Topbar & Subnav Ribbon */
+/* Header Atas Putih Halus, Pil Koneksi & Tombol Utilitas */
 .ons-topbar {
-  background: var(--ons-topbar-bg) !important;
-  border-bottom: 1px solid rgba(94, 234, 212, 0.18) !important;
-  box-shadow: 0 4px 22px -4px rgba(7, 37, 71, 0.26) !important;
+  background: rgba(255, 255, 255, 0.92) !important;
+  color: #0F172A !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+  box-shadow: 0 1px 10px -2px rgba(15, 23, 42, 0.04) !important;
 }
+html.dark .ons-topbar {
+  background: rgba(15, 23, 42, 0.90) !important;
+  color: #F8FAFC !important;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.85) !important;
+  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.45) !important;
+}
+.ons-topbar .ons-topbar-crest {
+  color: #0F172A !important;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+}
+html.dark .ons-topbar .ons-topbar-crest {
+  color: #F8FAFC !important;
+  background: #1E293B;
+  border-color: #334155;
+}
+.ons-topbar-icon-btn {
+  background: #F8FAFC !important;
+  color: #334155 !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+}
+.ons-topbar-icon-btn:hover {
+  background: #EFF6FF !important;
+  color: #1D4ED8 !important;
+  border-color: #BFDBFE !important;
+}
+.ons-topbar-icon-btn svg {
+  color: currentColor !important;
+  stroke: currentColor !important;
+}
+.ons-topbar-kbd {
+  background: #FFFFFF !important;
+  color: #64748B !important;
+  border: 1px solid #E2E8F0 !important;
+}
+html.dark .ons-topbar-icon-btn {
+  background: #1E293B !important;
+  color: #E2E8F0 !important;
+  border-color: #334155 !important;
+}
+html.dark .ons-topbar-icon-btn:hover {
+  background: #334155 !important;
+  color: #93C5FD !important;
+  border-color: #475569 !important;
+}
+html.dark .ons-topbar-kbd {
+  background: #0F172A !important;
+  color: #94A3B8 !important;
+  border-color: #334155 !important;
+}
+.ons-topbar-avatar {
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+  color: #FFFFFF !important;
+  border: 2px solid #DBEAFE !important;
+}
+html.dark .ons-topbar-avatar {
+  border-color: #3B82F6 !important;
+}
+.ons-conn-pill {
+  background: #F8FAFC !important;
+  border: 1px solid #E2E8F0 !important;
+  color: #334155 !important;
+}
+.ons-conn-pill:hover {
+  background: #F1F5F9 !important;
+}
+.ons-conn-pill.is-cloud {
+  background: #ECFDF5 !important;
+  border-color: #A7F3D0 !important;
+  color: #047857 !important;
+}
+.ons-conn-pill.is-local {
+  background: #FFFBEB !important;
+  border-color: #FDE68A !important;
+  color: #B45309 !important;
+}
+.ons-conn-pill.is-offline {
+  background: #FEF2F2 !important;
+  border-color: #FECACA !important;
+  color: #B91C1C !important;
+}
+html.dark .ons-conn-pill.is-cloud {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(52, 211, 153, 0.35) !important;
+  color: #A7F3D0 !important;
+}
+html.dark .ons-conn-pill.is-local {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border-color: rgba(251, 191, 36, 0.38) !important;
+  color: #FDE68A !important;
+}
+html.dark .ons-conn-pill.is-offline {
+  background: rgba(239, 68, 68, 0.2) !important;
+  border-color: rgba(248, 113, 113, 0.4) !important;
+  color: #FECACA !important;
+}
+
 .ons-topbar #pwaInstallBtn,
 .ons-topbar .ons-btn-primary#pwaInstallBtn {
-  color: #0369A1 !important;
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+  color: #FFFFFF !important;
+  border-color: #1D4ED8 !important;
 }
 .ons-topbar #pwaInstallBtn:hover,
 .ons-topbar .ons-btn-primary#pwaInstallBtn:hover {
-  background: #F0F9FF !important;
-  color: #0284C7 !important;
+  background: #1D4ED8 !important;
+  color: #FFFFFF !important;
 }
 .ons-subnav-bar {
-  background: rgba(255, 255, 255, 0.9) !important;
-  border-bottom-color: rgba(217, 230, 240, 0.92) !important;
+  background: rgba(248, 250, 252, 0.92) !important;
+  border-bottom-color: #E2E8F0 !important;
 }
 html.dark .ons-subnav-bar {
-  background: rgba(13, 27, 46, 0.9) !important;
-  border-bottom-color: rgba(26, 49, 77, 0.92) !important;
+  background: rgba(15, 23, 42, 0.92) !important;
+  border-bottom-color: #1E293B !important;
 }
 
-/* Hero Banner, Identity Hero & POS Total Box */
+/* Hero Banner Eksekutif, Identity Hero & POS Total Box */
 .ons-dash-hero,
 .ons-identity-hero,
 .ons-pos-total-box {
-  background: linear-gradient(125deg, #072B54 0%, #0270B5 54%, #0D9488 100%) !important;
-  border-color: rgba(153, 246, 228, 0.22) !important;
-  box-shadow: 0 12px 30px -10px rgba(2, 112, 181, 0.34), 0 4px 12px -4px rgba(13, 148, 136, 0.2) !important;
+  background: linear-gradient(130deg, #1E3A8A 0%, #1D4ED8 54%, #2563EB 100%) !important;
+  border-color: rgba(147, 197, 253, 0.26) !important;
+  box-shadow: 0 12px 30px -10px rgba(30, 58, 138, 0.30), 0 4px 12px -4px rgba(37, 99, 235, 0.20) !important;
 }
 html.dark .ons-dash-hero,
 html.dark .ons-identity-hero,
 html.dark .ons-pos-total-box {
-  background: linear-gradient(125deg, #051D3B 0%, #084B7D 54%, #0A6C68 100%) !important;
-  border-color: rgba(94, 234, 212, 0.22) !important;
+  background: linear-gradient(130deg, #0F2357 0%, #1E3A8A 56%, #1D4ED8 100%) !important;
+  border-color: rgba(96, 165, 250, 0.22) !important;
 }
 .ons-dash-hero::after {
-  background: radial-gradient(circle, rgba(94, 234, 212, 0.26) 0%, transparent 70%) !important;
+  background: radial-gradient(circle, rgba(147, 197, 253, 0.22) 0%, transparent 70%) !important;
 }
 .ons-dash-hero-btn-primary {
-  color: #072B54 !important;
+  color: #1E3A8A !important;
 }
 
-/* Tombol Utama & Toska-Emerald */
+/* Tombol Utama & Emerald */
 .ons-btn-primary {
-  background: linear-gradient(125deg, #0057E7 0%, #0284C7 58%, #0D9488 100%) !important;
-  border: 1px solid rgba(2, 132, 199, 0.4) !important;
-  box-shadow: 0 4px 12px -2px rgba(2, 132, 199, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
+  border: 1px solid rgba(29, 78, 216, 0.4) !important;
+  box-shadow: 0 3px 10px -2px rgba(37, 99, 235, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 .ons-btn-primary:hover:not(:disabled) {
   filter: brightness(1.06);
-  box-shadow: 0 6px 18px -2px rgba(2, 132, 199, 0.45), 0 2px 8px -2px rgba(13, 148, 136, 0.28) !important;
+  box-shadow: 0 6px 16px -2px rgba(37, 99, 235, 0.42) !important;
 }
 .ons-btn-emerald {
-  background: linear-gradient(135deg, #0D9488 0%, #10B981 100%) !important;
-  border: 1px solid rgba(13, 148, 136, 0.5) !important;
-  box-shadow: 0 4px 12px -2px rgba(13, 148, 136, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  background: linear-gradient(135deg, #059669 0%, #10B981 100%) !important;
+  border: 1px solid rgba(5, 150, 105, 0.45) !important;
+  box-shadow: 0 3px 10px -2px rgba(5, 150, 105, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 .ons-btn-emerald:hover:not(:disabled) {
   filter: brightness(1.06);
-  box-shadow: 0 6px 16px -2px rgba(13, 148, 136, 0.44) !important;
+  box-shadow: 0 6px 16px -2px rgba(5, 150, 105, 0.40) !important;
 }
 .ons-btn-ghost:hover:not(:disabled) {
-  background: var(--ons-primary-tint) !important;
-  border-color: rgba(2, 132, 199, 0.42) !important;
-  color: var(--ons-primary) !important;
+  background: #EFF6FF !important;
+  border-color: #BFDBFE !important;
+  color: #1D4ED8 !important;
 }
 html.dark .ons-btn-ghost:hover:not(:disabled) {
-  background: rgba(14, 165, 233, 0.16) !important;
-  border-color: rgba(56, 189, 248, 0.45) !important;
-  color: #7DD3FC !important;
+  background: rgba(59, 130, 246, 0.14) !important;
+  border-color: rgba(96, 165, 250, 0.38) !important;
+  color: #93C5FD !important;
 }
 
-/* Tab, Sub-Tab & Chip Aktif: Gradasi Biru Medis -> Toska Segar */
+/* Tab, Sub-Tab & Chip Aktif: Medical Sapphire Clean */
 .ons-tab-btn.active,
 .ons-dash-tab-btn.active,
 .ons-dash-tab-btn.is-active,
@@ -8491,10 +8660,10 @@ html.dark .ons-btn-ghost:hover:not(:disabled) {
 .ons-pos-chip.is-active,
 .ons-cmdk-chip.active,
 .ons-wiz-chip.is-selected {
-  background: linear-gradient(125deg, #0057E7 0%, #0284C7 56%, #0D9488 100%) !important;
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
   color: #FFFFFF !important;
   border-color: transparent !important;
-  box-shadow: 0 4px 14px -2px rgba(2, 132, 199, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
 }
 html.dark .ons-tab-btn.active,
 html.dark .ons-dash-tab-btn.active,
@@ -8502,19 +8671,19 @@ html.dark .ons-dash-tab-btn.is-active,
 html.dark .ons-subnav-chip.active,
 html.dark .ons-md-tab.active,
 html.dark .ons-pos-chip.is-active {
-  background: linear-gradient(125deg, #0057E7 0%, #0284C7 56%, #0D9488 100%) !important;
+  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;
   color: #FFFFFF !important;
-  box-shadow: 0 4px 16px -2px rgba(14, 165, 233, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+  box-shadow: 0 4px 14px -2px rgba(37, 99, 235, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 .ons-tab-btn:hover:not(.active),
 .ons-dash-tab-btn:hover:not(.active):not(.is-active) {
-  color: #0284C7 !important;
-  background: rgba(2, 132, 199, 0.08) !important;
+  color: #1D4ED8 !important;
+  background: rgba(37, 99, 235, 0.07) !important;
 }
 html.dark .ons-tab-btn:hover:not(.active),
 html.dark .ons-dash-tab-btn:hover:not(.active):not(.is-active) {
-  color: #38BDF8 !important;
-  background: rgba(56, 189, 248, 0.14) !important;
+  color: #93C5FD !important;
+  background: rgba(59, 130, 246, 0.14) !important;
 }
 
 /* Kartu, Sub-Hero, Dropdown Sub-Menu, Tabel & Input */
@@ -8528,118 +8697,116 @@ html.dark .ons-card,
 html.dark .ons-glance-tile,
 html.dark .ons-chart-box,
 html.dark .ons-dash-tab-nav {
-  background: linear-gradient(180deg, #0F1F35 0%, #0C182A 100%) !important;
-  border-color: rgba(56, 189, 248, 0.14) !important;
+  background: linear-gradient(180deg, #111827 0%, #0F172A 100%) !important;
+  border-color: rgba(51, 65, 85, 0.85) !important;
 }
 .ons-card[onclick]:hover,
 .ons-kpi-card:hover,
 .ons-glance-tile:hover,
 .ons-pos-card:hover,
 .ons-product-card:hover {
-  border-color: rgba(2, 132, 199, 0.42) !important;
-  box-shadow: 0 12px 28px -6px rgba(2, 132, 199, 0.14), 0 4px 12px -4px rgba(13, 148, 136, 0.08) !important;
+  border-color: rgba(37, 99, 235, 0.35) !important;
+  box-shadow: 0 10px 24px -6px rgba(37, 99, 235, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.04) !important;
 }
 html.dark .ons-card[onclick]:hover,
 html.dark .ons-kpi-card:hover,
 html.dark .ons-glance-tile:hover,
 html.dark .ons-pos-card:hover,
 html.dark .ons-product-card:hover {
-  border-color: rgba(56, 189, 248, 0.42) !important;
-  box-shadow: 0 12px 30px -6px rgba(2, 132, 199, 0.25), 0 0 0 1px rgba(45, 212, 191, 0.22) !important;
+  border-color: rgba(59, 130, 246, 0.42) !important;
+  box-shadow: 0 10px 26px -6px rgba(37, 99, 235, 0.25), 0 0 0 1px rgba(59, 130, 246, 0.22) !important;
 }
 
 .ons-subhero-banner,
 .ons-view-enter > .ons-card:first-child,
 .ons-view-enter > .space-y-4 > .ons-card:first-child {
-  background: linear-gradient(130deg, rgba(2, 132, 199, 0.055) 0%, rgba(20, 184, 166, 0.048) 52%, rgba(255, 255, 255, 0.98) 100%) !important;
-  border-color: rgba(2, 132, 199, 0.14) !important;
+  background: linear-gradient(130deg, #FFFFFF 0%, #F8FAFC 58%, #EFF6FF 100%) !important;
+  border-color: #DBEAFE !important;
 }
 html.dark .ons-subhero-banner,
 html.dark .ons-view-enter > .ons-card:first-child,
 html.dark .ons-view-enter > .space-y-4 > .ons-card:first-child {
-  background: linear-gradient(130deg, rgba(2, 132, 199, 0.16) 0%, rgba(13, 148, 136, 0.13) 52%, rgba(13, 27, 46, 0.96) 100%) !important;
-  border-color: rgba(56, 189, 248, 0.18) !important;
+  background: linear-gradient(130deg, rgba(30, 58, 138, 0.20) 0%, rgba(15, 23, 42, 0.96) 65%) !important;
+  border-color: rgba(59, 130, 246, 0.24) !important;
 }
 .ons-hero-welcome {
-  border-top: 3px solid #0284C7 !important;
-  background: radial-gradient(circle at 94% 14%, rgba(20, 184, 166, 0.16), transparent 44%),
-              radial-gradient(circle at 8% 88%, rgba(2, 132, 199, 0.14), transparent 48%),
-              linear-gradient(135deg, rgba(232, 244, 252, 0.72) 0%, var(--ons-bg-card) 58%) !important;
+  border-top: 3px solid #2563EB !important;
+  background: radial-gradient(circle at 94% 14%, rgba(37, 99, 235, 0.08), transparent 44%),
+              linear-gradient(135deg, #EFF6FF 0%, var(--ons-bg-card) 58%) !important;
 }
 html.dark .ons-hero-welcome {
-  border-top-color: #2DD4BF !important;
-  background: radial-gradient(circle at 94% 14%, rgba(20, 184, 166, 0.2), transparent 45%),
-              radial-gradient(circle at 8% 88%, rgba(14, 165, 233, 0.22), transparent 50%),
-              linear-gradient(135deg, rgba(7, 43, 84, 0.34) 0%, var(--ons-bg-card) 60%) !important;
+  border-top-color: #3B82F6 !important;
+  background: radial-gradient(circle at 94% 14%, rgba(59, 130, 246, 0.16), transparent 45%),
+              linear-gradient(135deg, rgba(30, 58, 138, 0.30) 0%, var(--ons-bg-card) 60%) !important;
 }
 
 .ons-subtab-dd-bar {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(238, 246, 252, 0.94) 100%) !important;
-  border-color: rgba(2, 132, 199, 0.16) !important;
+  background: #FFFFFF !important;
+  border-color: #E2E8F0 !important;
 }
 html.dark .ons-subtab-dd-bar {
-  background: linear-gradient(135deg, rgba(13, 27, 46, 0.96) 0%, rgba(8, 26, 40, 0.96) 100%) !important;
-  border-color: rgba(56, 189, 248, 0.2) !important;
+  background: #111827 !important;
+  border-color: #334155 !important;
 }
 .ons-subtab-dd-lbl {
-  color: #0369A1 !important;
-  background: rgba(2, 132, 199, 0.1) !important;
-  border-color: rgba(2, 132, 199, 0.22) !important;
+  color: #1D4ED8 !important;
+  background: #EFF6FF !important;
+  border-color: #BFDBFE !important;
 }
 html.dark .ons-subtab-dd-lbl {
-  color: #5EEAD4 !important;
-  background: rgba(20, 184, 166, 0.14) !important;
-  border-color: rgba(45, 212, 191, 0.28) !important;
+  color: #93C5FD !important;
+  background: rgba(37, 99, 235, 0.18) !important;
+  border-color: rgba(59, 130, 246, 0.35) !important;
 }
 .ons-subtab-dd-select:hover,
 .ons-subtab-dd-select:focus {
-  border-color: #0284C7 !important;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16) !important;
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
 }
 
 .ons-input:focus,
 .ons-select:focus,
 .ons-textarea:focus {
-  border-color: #0284C7 !important;
-  box-shadow: 0 0 0 3.5px rgba(2, 132, 199, 0.16) !important;
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
 }
 html.dark .ons-input:focus,
 html.dark .ons-select:focus,
 html.dark .ons-textarea:focus {
-  border-color: #38BDF8 !important;
-  box-shadow: 0 0 0 3.5px rgba(56, 189, 248, 0.2) !important;
+  border-color: #3B82F6 !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22) !important;
 }
 .ons-table thead th,
 .ons-table th {
-  background: #EAF3FA;
-  color: #25415E;
+  background: #F1F5F9;
+  color: #334155;
 }
 html.dark .ons-table thead th,
 html.dark .ons-table th {
-  background: #112238;
-  color: #B4CFE6;
+  background: #1E293B;
+  color: #CBD5E1;
 }
 .ons-table tbody tr:hover {
-  background-color: rgba(2, 132, 199, 0.055) !important;
+  background-color: rgba(37, 99, 235, 0.04) !important;
 }
 html.dark .ons-table tbody tr:hover {
-  background-color: rgba(56, 189, 248, 0.09) !important;
+  background-color: rgba(59, 130, 246, 0.08) !important;
 }
 
 /* POS Active Cart & Ticket Accents */
 .ons-pos-card.is-incart,
 .ons-pos-listrow.is-incart {
-  border-color: #0284C7 !important;
-  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.16), var(--ons-shadow-card) !important;
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15), var(--ons-shadow-card) !important;
 }
 .ons-pos-ticket {
-  border-top: 3px solid #0D9488 !important;
+  border-top: 3px solid #2563EB !important;
 }
 .ons-pos-ledger {
-  background: linear-gradient(180deg, var(--ons-bg-subtle) 0%, rgba(230, 248, 245, 0.55) 100%) !important;
+  background: linear-gradient(180deg, #F8FAFC 0%, #EFF6FF 100%) !important;
 }
 html.dark .ons-pos-ledger {
-  background: linear-gradient(180deg, var(--ons-bg-subtle) 0%, rgba(13, 148, 136, 0.14) 100%) !important;
+  background: linear-gradient(180deg, #111827 0%, #1E293B 100%) !important;
 }
 
 /* Mobile Bottom Nav & Auto-Lock PIN Screen */
@@ -8654,44 +8821,44 @@ html.dark .ons-mobile-bottom {
   box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.45) !important;
 }
 .ons-mobile-nav-btn.is-active {
-  color: #0284C7 !important;
+  color: #2563EB !important;
 }
 html.dark .ons-mobile-nav-btn.is-active {
-  color: #38BDF8 !important;
+  color: #60A5FA !important;
 }
 .ons-mobile-nav-btn.is-active::before {
-  background: linear-gradient(90deg, #0284C7, #14B8A6) !important;
+  background: linear-gradient(90deg, #2563EB, #1D4ED8) !important;
 }
 .ons-pinlock-overlay {
-  background: rgba(4, 15, 30, 0.8) !important;
+  background: rgba(15, 23, 42, 0.72) !important;
 }
 .ons-pinlock-card {
-  border-top: 3.5px solid #0284C7 !important;
+  border-top: 3.5px solid #2563EB !important;
 }
 .ons-skip-link {
-  background: linear-gradient(125deg, #0057E7, #0D9488) !important;
+  background: linear-gradient(135deg, #2563EB, #1D4ED8) !important;
 }
 .ons-wiz-progress-fill,
 .ons-scan-progress-fill {
-  background: linear-gradient(90deg, #0284C7 0%, #14B8A6 100%) !important;
+  background: linear-gradient(90deg, #2563EB 0%, #3B82F6 100%) !important;
 }
 .ons-kpi-card.is-blue,
 .ons-cockpit-card.is-blue {
-  --kpi-accent: linear-gradient(90deg, #0284C7, #2DD4BF);
+  --kpi-accent: linear-gradient(90deg, #2563EB, #3B82F6);
 }
 .ons-pos-filter-select {
   width: auto !important;
   min-height: 36px !important;
 }
 .ons-cockpit-card.is-blue::before {
-  background: linear-gradient(90deg, #0284C7, #2DD4BF) !important;
+  background: linear-gradient(90deg, #2563EB, #3B82F6) !important;
 }
 .ons-cockpit-card.is-emerald::before {
-  background: linear-gradient(90deg, #0D9488, #34D399) !important;
+  background: linear-gradient(90deg, #059669, #10B981) !important;
 }
 
 /* ==========================================================================
-   22. Shell Polish, Sidebar Sections, .hidden Guard & Inline Filters (v18.96.0)
+   22. Shell Polish, Sidebar Sections, .hidden Guard & Inline Filters (v18.97.0)
    ========================================================================== */
 .hidden,
 .ons-btn.hidden,
@@ -8704,7 +8871,10 @@ html.dark .ons-mobile-nav-btn.is-active {
 .ons-sidebar-sect {
   padding-top: 0.55rem;
   margin-top: 0.45rem;
-  border-top: 1px solid rgba(148, 197, 240, 0.12);
+  border-top: 1px solid #F1F5F9;
+}
+html.dark .ons-sidebar-sect {
+  border-top-color: rgba(51, 65, 85, 0.65);
 }
 .ons-sidebar-sect.is-first {
   padding-top: 0.15rem;
@@ -8716,9 +8886,12 @@ html.dark .ons-mobile-nav-btn.is-active {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.09em;
-  color: rgba(148, 210, 240, 0.68);
+  color: #94A3B8;
   padding: 0.18rem 0.68rem 0.34rem;
   user-select: none;
+}
+html.dark .ons-sidebar-sect-label {
+  color: #64748B;
 }
 
 /* Otomatis rapikan select filter di dalam baris toolbar horizontal agar tidak membentang 100% */
@@ -8734,7 +8907,7 @@ div.flex:not(.flex-col) > select.ons-input:not(.w-full):not(.flex-1) {
   transition: transform 0.15s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 .ons-cockpit-card.is-purple::before {
-  background: linear-gradient(90deg, #0284C7, #0D9488) !important;
+  background: linear-gradient(90deg, #2563EB, #3B82F6) !important;
 }
 
 /* Mencegah overflow horizontal pada viewport desktop & mobile (<640px) */

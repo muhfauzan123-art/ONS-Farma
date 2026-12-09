@@ -15769,16 +15769,16 @@ S. prn 3 dd 1 tab</textarea>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div class="ons-card p-5 lg:col-span-8 overflow-auto flex items-center justify-center" style="background:radial-gradient(circle at 18% 20%,rgba(2,132,199,0.06),transparent 50%),radial-gradient(circle at 82% 85%,rgba(20,184,166,0.07),transparent 50%),var(--ons-bg-subtle)">
-          <div class="w-full mx-auto transition-all duration-200 border-2 rounded-[1.65rem] overflow-hidden shadow-2xl" style="max-width:${mobilePreviewBp};border-color:rgba(2,132,199,0.28);background:var(--ons-bg)">
-            <div class="px-4 py-2.5 flex items-center justify-between text-white text-xs font-bold" style="background:linear-gradient(125deg,#072B54 0%,#0263A8 60%,#0D9488 100%)">
+          <div class="w-full mx-auto transition-all duration-200 border-2 rounded-[1.65rem] overflow-hidden shadow-2xl" style="max-width:${mobilePreviewBp};border-color:rgba(37,99,235,0.25);background:var(--ons-bg)">
+            <div class="px-4 py-2.5 flex items-center justify-between text-xs font-bold border-b" style="background:var(--ons-bg-card);color:var(--ons-text-main);border-color:var(--ons-border)">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                 <span class="truncate">${S().esc((S().getStoreProfile && S().getStoreProfile().nama_usaha) || 'Apotek ONS Farma')}</span>
               </div>
-              <span class="px-2 py-0.5 rounded-full bg-white/15 text-teal-100 border border-white/25 text-[10px] font-mono-num shrink-0">${mobilePreviewBp}</span>
+              <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-mono-num shrink-0">${mobilePreviewBp}</span>
             </div>
             <div class="p-3.5 space-y-3 text-xs">
-              <div class="p-4 rounded-2xl text-white space-y-2 shadow-sm" style="background:linear-gradient(125deg,#072B54 0%,#0270B5 54%,#0D9488 100%)">
+              <div class="p-4 rounded-2xl text-white space-y-2 shadow-sm" style="background:linear-gradient(130deg,#1E3A8A 0%,#1D4ED8 55%,#2563EB 100%)">
                 <div class="flex items-center justify-between gap-2">
                   <span class="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold">Ringkasan Operasional</span>
                   <span class="text-[10px] text-teal-100 font-mono-num">v${S().esc(appVer)}</span>
