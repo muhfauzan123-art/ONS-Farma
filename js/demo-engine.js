@@ -569,6 +569,85 @@
     return { items };
   }
 
+  function _resolveDemoCashAccountTag(metodeStr) {
+    const m = String(metodeStr || 'TUNAI').toUpperCase();
+    if (/BRANKAS|KAS_UTAMA|KAS-02/.test(m)) return 'KAS-02';
+    if (/QRIS|WALLET|GOPAY|OVO|DANA|SHOPEE|WALLET-01/.test(m)) return 'WALLET-01';
+    if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT|BANK-01/.test(m)) return 'BANK-01';
+    return 'KAS-01';
+  }
+
+  function _parseDemoSplitParts(detailSplit, totalAmt) {
+    const g = Math.max(0, Number(totalAmt || 0));
+    const raw = String(detailSplit || '').trim();
+    let cashPart = -1;
+    let nonCashPart = -1;
+    let nonCashLabel = 'QRIS';
+    if (raw && raw[0] === '{') {
+      try {
+        const p = JSON.parse(raw);
+        if (p && p.tunai !== undefined) cashPart = Number(p.tunai || 0);
+        if (p && (p.non_tunai !== undefined || p.qris !== undefined || p.transfer !== undefined)) {
+          nonCashPart = Number(p.non_tunai !== undefined ? p.non_tunai : (p.qris !== undefined ? p.qris : p.transfer));
+          if (p.transfer > 0 || /TRANSFER|EDC|BANK/i.test(String(p.metode_non_tunai || ''))) nonCashLabel = 'TRANSFER';
+        }
+      } catch (_) {}
+    }
+    if (cashPart < 0) {
+      const mCash = raw.match(/Tunai\s*[:=]?\s*(?:Rp\.?\s*)?([\d.,]+)/i);
+      if (mCash) cashPart = Number(String(mCash[1]).replace(/[^0-9]/g, '')) || 0;
+    }
+    if (nonCashPart < 0) {
+      const mNon = raw.match(/(?:QRIS\/EDC|QRIS|EDC|Transfer|Bank)\s*[:=]?\s*(?:Rp\.?\s*)?([\d.,]+)/i);
+      if (mNon) nonCashPart = Number(String(mNon[1]).replace(/[^0-9]/g, '')) || 0;
+    }
+    if (/EDC|TRANSFER|BANK/i.test(raw) && !/QRIS/i.test(raw)) nonCashLabel = 'TRANSFER';
+    if (cashPart < 0 && nonCashPart < 0) {
+      cashPart = Math.round(g / 2);
+      nonCashPart = Math.max(0, g - cashPart);
+    } else if (cashPart < 0) {
+      nonCashPart = Math.min(g, Math.max(0, nonCashPart));
+      cashPart = Math.max(0, g - nonCashPart);
+    } else {
+      cashPart = Math.min(g, Math.max(0, cashPart));
+      nonCashPart = nonCashPart >= 0 ? Math.min(Math.max(0, g - cashPart), Math.max(0, nonCashPart)) : Math.max(0, g - cashPart);
+    }
+    return { cashPart, nonCashPart, nonCashLabel };
+  }
+
+  function _syncDemoMasterStockAndEd(db, obatIds, branchId) {
+    const idSet = new Set((Array.isArray(obatIds) ? obatIds : []).map((x) => String(x || '').trim()).filter(Boolean));
+    if (!idSet.size) return;
+    const nowStr = new Date().toISOString();
+    idSet.forEach((id) => {
+      const ob = (db.master_obat || []).find((o) => String(o.id_obat || '').trim() === id);
+      if (!ob) return;
+      const list = (db.stok_batch || []).filter((b) =>
+        String(b.id_obat || '').trim() === id &&
+        (!branchId || !b.cabang_id || b.cabang_id === branchId) &&
+        String(b.status_batch || 'AKTIF').toUpperCase() === 'AKTIF' &&
+        Number(b.qty_sisa || 0) > 0
+      ).sort((a, b) => (_normalizeDateIsoDemo(a.tgl_kadaluarsa) || '9999-12-31').localeCompare(_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31'));
+      const totQty = list.reduce((s, b) => s + Math.max(0, Number(b.qty_sisa || 0)), 0);
+      const sellable = list.filter((b) => {
+        const ed = _normalizeDateIsoDemo(b.tgl_kadaluarsa);
+        return !ed || ed >= isoToday;
+      });
+      const near = sellable[0] || list[0] || null;
+      ob.stok = totQty;
+      if (ob.stok_akhir !== undefined) ob.stok_akhir = totQty;
+      if (ob.stok_total !== undefined) ob.stok_total = totQty;
+      if (near) {
+        const edIso = _normalizeDateIsoDemo(near.tgl_kadaluarsa);
+        if (edIso) ob.tgl_kadaluarsa = edIso;
+        if (near.no_batch) ob.no_batch = near.no_batch;
+      } else if (totQty === 0) {
+        ob.tgl_kadaluarsa = '';
+      }
+      ob.updated_at = nowStr;
+    });
+  }
+
   function handleAction(action, d, tokenPayload) {
     const db = loadDb();
     const role = (tokenPayload && tokenPayload.role) || 'Pemilik';
@@ -1123,6 +1202,19 @@
     if (action === 'pos.checkout') {
       const itemsReq = Array.isArray(d.items) ? d.items : [];
       if (!itemsReq.length) throw new Error('Keranjang POS masih kosong.');
+      const syncKey = String(d.offline_sync_id || d.request_id || d.client_tx_id || '').trim();
+      if (syncKey) {
+        const existingTrx = (db.penjualan || []).find((p) => String(p.offline_sync_id || '') === syncKey || String(p.id_transaksi || '') === syncKey);
+        if (existingTrx) {
+          return {
+            deduplicated: true,
+            penjualan: maskRow(existingTrx, role),
+            detail: (db.detail_penjualan || []).filter((dt) => dt.id_transaksi === existingTrx.id_transaksi).map((dr) => maskRow(dr, role)),
+            no_invoice: existingTrx.no_invoice,
+            struk_sig: 'DEMOSIG_' + String(existingTrx.no_invoice).slice(-6)
+          };
+        }
+      }
       const hppEstCheck = _estimateCheckoutHppDemo(db, itemsReq, cabang);
       const preNetRev = (d.grand_total !== undefined && d.grand_total !== null) ? Number(d.grand_total) : Math.max(0, hppEstCheck.estBruto - Number(d.diskon_total || 0));
       const isSupv = role === 'Pemilik' || role === 'APJ';
@@ -1245,41 +1337,67 @@
       });
       const subCalc = d.subtotal !== undefined ? Number(d.subtotal) : totalBrutoItems;
       const diskonTotal = Number(d.diskon_total || 0);
-      const pajakPpn = Number(d.pajak_ppn || 0);
-      const grandTotal = d.grand_total !== undefined ? Math.max(0, Number(d.grand_total)) : Math.max(0, subCalc - diskonTotal + pajakPpn);
+      const biayaServis = Math.max(0, Number(d.biaya_servis || 0));
+      const biayaEmbalase = Math.max(0, Number(d.biaya_embalase || 0));
+      const ongkosKirim = Math.max(0, Number(d.ongkos_kirim || 0));
+      const biayaLainnya = Math.max(0, Number(d.biaya_lainnya || 0));
+      const pajakPpn = Math.max(0, Number(d.pajak_ppn || 0));
+      const pembulatan = Number(d.pembulatan || 0);
+      const grandTotal = d.grand_total !== undefined
+        ? Math.max(0, Number(d.grand_total))
+        : Math.max(0, Math.round(subCalc - diskonTotal + biayaServis + biayaEmbalase + ongkosKirim + biayaLainnya + pajakPpn + pembulatan));
+      const poinDidapat = Math.floor(grandTotal / 10000);
+      const tunaiDiterima = isPiutang
+        ? Math.min(grandTotal, Math.max(0, Number(d.dp_bayar || 0)))
+        : Math.max(grandTotal, Number(d.tunai_diterima !== undefined ? d.tunai_diterima : grandTotal));
+      const kembalianRp = metodeBayar === 'TUNAI' ? Math.max(0, tunaiDiterima - grandTotal) : 0;
       const detailSplit = typeof d.detail_split === 'object' && d.detail_split !== null ? JSON.stringify(d.detail_split) : (d.detail_split || '');
       let activeShiftId = String(d.shift_id || '').trim();
       if (!activeShiftId || activeShiftId === 'SHF-AKTIF') {
         const openSh = (db.shift_history || []).find((s) => String(s.status_shift || '').toUpperCase() === 'TERBUKA');
         activeShiftId = openSh ? openSh.id_shift : 'SHF-AKTIF';
       }
+      _syncDemoMasterStockAndEd(db, itemsReq.map((it) => it.id_obat), cabang);
       const trx = {
         id_transaksi: trxId,
         no_invoice: noInv,
         tanggal: nowIso,
-        cabang_id: d.cabang_id || 'ONS-01',
+        cabang_id: d.cabang_id || cabang || 'ONS-01',
         shift_id: activeShiftId,
         kasir_id: userId,
         channel: d.channel || 'Toko Fisik',
         id_member: d.id_member || 'UMUM',
+        pelanggan_nama: String(d.pelanggan_nama || 'Pasien Umum').trim(),
+        dokter_nama: String(d.dokter_nama || '').trim(),
         metode_bayar: d.metode_bayar || 'TUNAI',
         detail_split: detailSplit,
         subtotal: subCalc,
         diskon_total: diskonTotal,
+        biaya_servis: biayaServis,
+        biaya_embalase: biayaEmbalase,
+        ongkos_kirim: ongkosKirim,
+        biaya_lainnya: biayaLainnya,
+        pembulatan: pembulatan,
         pajak_ppn: pajakPpn,
         grand_total: grandTotal,
+        tunai_diterima: tunaiDiterima,
+        kembalian: kembalianRp,
         total_hpp: totalHpp,
         estimasi_margin: grandTotal - totalHpp,
-        poin_didapat: 0,
-        status_trx: isPiutang ? 'BELUM_LUNAS' : 'LUNAS'
+        poin_didapat: poinDidapat,
+        status_trx: isPiutang ? 'BELUM_LUNAS' : 'LUNAS',
+        offline_sync_id: syncKey,
+        catatan: String(d.catatan || '').trim()
       };
       db.penjualan.unshift(trx);
+      const createdJournals = [];
+      let createdPiutang = null;
       if (isPiutang) {
         if (!Array.isArray(db.piutang_pelanggan)) db.piutang_pelanggan = [];
         const dp = Math.min(grandTotal, Math.max(0, Number(d.dp_bayar || 0)));
         const sisa = Math.max(0, grandTotal - dp);
         const jtDefault = new Date(Date.now() + (Number(d.tempo_hari || 14) * 86400000)).toISOString().slice(0, 10);
-        db.piutang_pelanggan.unshift({
+        createdPiutang = {
           id_piutang: 'PTG-' + Date.now().toString().slice(-6),
           no_invoice: noInv,
           tanggal_trx: nowIso,
@@ -1296,17 +1414,44 @@
           dibuat_oleh: userNama,
           catatan: d.catatan_piutang || ('Tempo POS ' + noInv),
           updated_at: nowIso
-        });
+        };
+        db.piutang_pelanggan.unshift(createdPiutang);
         if (dp > 0) {
-          db.jurnal_keuangan.push({
-            id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: trx.cabang_id,
-            jenis_trx: 'MASUK_PIUTANG', kategori: 'DP Piutang POS', nominal: dp,
-            metode: 'TUNAI', referensi_id: noInv, periode_bulan: nowIso.slice(0, 7),
+          const jDp = {
+            id_jurnal: 'JRN-' + Date.now() + '-DP', tanggal: nowIso, cabang_id: trx.cabang_id,
+            jenis_trx: 'MASUK_PIUTANG', kategori: 'DP Piutang POS (' + noInv + ')', nominal: dp,
+            metode: 'TUNAI', referensi_id: noInv + ' [AKUN:KAS-01]', periode_bulan: isoToday.slice(0, 7),
             status_lock: 'TERBUKA', user_id: userId
-          });
+          };
+          db.jurnal_keuangan.push(jDp);
+          createdJournals.push(jDp);
         }
-      } else {
-        db.jurnal_keuangan.push({
+      } else if (metodeBayar === 'SPLIT' && grandTotal > 0) {
+        const parts = _parseDemoSplitParts(detailSplit, grandTotal);
+        if (parts.cashPart > 0) {
+          const jCash = {
+            id_jurnal: 'JRN-' + Date.now() + '-C', tanggal: nowIso, cabang_id: trx.cabang_id,
+            jenis_trx: 'MASUK_PENJUALAN', kategori: trx.channel + ' (Split Tunai)', nominal: parts.cashPart,
+            metode: 'TUNAI', referensi_id: noInv + ' [AKUN:KAS-01]', periode_bulan: isoToday.slice(0, 7),
+            status_lock: 'TERBUKA', user_id: userId
+          };
+          db.jurnal_keuangan.push(jCash);
+          createdJournals.push(jCash);
+        }
+        if (parts.nonCashPart > 0) {
+          const ncTag = _resolveDemoCashAccountTag(parts.nonCashLabel);
+          const jNon = {
+            id_jurnal: 'JRN-' + Date.now() + '-NC', tanggal: nowIso, cabang_id: trx.cabang_id,
+            jenis_trx: 'MASUK_PENJUALAN', kategori: trx.channel + ' (Split ' + parts.nonCashLabel + ')', nominal: parts.nonCashPart,
+            metode: parts.nonCashLabel, referensi_id: noInv + ' [AKUN:' + ncTag + ']', periode_bulan: isoToday.slice(0, 7),
+            status_lock: 'TERBUKA', user_id: userId
+          };
+          db.jurnal_keuangan.push(jNon);
+          createdJournals.push(jNon);
+        }
+      } else if (grandTotal > 0) {
+        const akunTag = _resolveDemoCashAccountTag(metodeBayar);
+        const jRow = {
           id_jurnal: 'JRN-' + Date.now(),
           tanggal: nowIso,
           cabang_id: trx.cabang_id,
@@ -1314,11 +1459,13 @@
           kategori: trx.channel,
           nominal: trx.grand_total,
           metode: trx.metode_bayar,
-          referensi_id: noInv,
-          periode_bulan: nowIso.slice(0, 7),
+          referensi_id: noInv + ' [AKUN:' + akunTag + ']',
+          periode_bulan: isoToday.slice(0, 7),
           status_lock: 'TERBUKA',
           user_id: userId
-        });
+        };
+        db.jurnal_keuangan.push(jRow);
+        createdJournals.push(jRow);
       }
       if (trx.id_member !== 'UMUM') {
         const mem = db.members.find((m) => m.id_member === trx.id_member);
@@ -1343,12 +1490,16 @@
       saveDb(db);
       const demoSig = 'DEMOSIG_' + String(noInv).slice(-6);
       const maskedDemoTrx = Object.assign(maskRow(trx, role), { struk_sig: demoSig });
-      return { penjualan: maskedDemoTrx, detail: outDetails.map((dr) => maskRow(dr, role)), no_invoice: noInv, struk_sig: demoSig };
+      return { penjualan: maskedDemoTrx, detail: outDetails.map((dr) => maskRow(dr, role)), jurnal_entries: createdJournals, piutang_entry: createdPiutang, no_invoice: noInv, struk_sig: demoSig };
     }
 
     if (action === 'stok.addBatch') {
       if (!d.id_obat || !d.no_batch || Number(d.qty_sisa || 0) <= 0 || !d.tgl_kadaluarsa) {
         throw new Error('Obat, No. Batch, Tanggal Kadaluarsa, dan Qty Awal (> 0) wajib diisi.');
+      }
+      const normEd = _normalizeDateIsoDemo(d.tgl_kadaluarsa);
+      if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) {
+        throw new Error('Format Tanggal Kadaluarsa tidak valid.');
       }
       const obat = db.master_obat.find((o) => o.id_obat === d.id_obat) || {};
       const qtyAdd = Number(d.qty_sisa || 0);
@@ -1356,8 +1507,8 @@
         id_batch: d.id_batch || ('BTH-' + Date.now().toString().slice(-6)),
         cabang_id: d.cabang_id || 'ONS-01',
         id_obat: d.id_obat,
-        no_batch: String(d.no_batch).trim(),
-        tgl_kadaluarsa: String(d.tgl_kadaluarsa).slice(0, 10),
+        no_batch: String(d.no_batch).trim().toUpperCase(),
+        tgl_kadaluarsa: normEd,
         qty_sisa: qtyAdd,
         qty_karantina: 0,
         hpp_beli: Number(d.hpp_beli || obat.hpp_terakhir || obat.hpp_avg || 0),
@@ -1374,6 +1525,7 @@
         jenis_mutasi: d.jenis_mutasi || 'PEMBELIAN_PBF', qty_ubah: qtyAdd, stok_akhir: qtyAdd,
         referensi_id: b.no_faktur_pbf, user_id: userId, catatan: d.catatan || 'Input Batch Gudang Manual'
       });
+      _syncDemoMasterStockAndEd(db, [b.id_obat], b.cabang_id);
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: 'STOK_BATCH_MANUAL', entitas: 'STOK_BATCH', entitas_id: b.id_batch, diff_sesudah_json: JSON.stringify({ no_batch: b.no_batch, qty: qtyAdd }) });
       db.epoch++;
       saveDb(db);
@@ -1386,7 +1538,7 @@
       const qtyQ = Number(b.qty_sisa || 0);
       b.qty_karantina = Number(b.qty_karantina || 0) + qtyQ;
       b.qty_sisa = 0;
-      b.status_batch = 'KARANTINA_RECALL';
+      b.status_batch = String(d.status_target || (d.is_expired ? 'KARANTINA_ED' : 'KARANTINA_RECALL')).toUpperCase();
       b.updated_at = nowIso;
       const obat = db.master_obat.find((o) => o.id_obat === b.id_obat) || {};
       if (qtyQ > 0) {
@@ -1398,6 +1550,7 @@
           referensi_id: b.no_batch, user_id: userId, catatan: d.alasan || 'Recall Darurat & Karantina BPOM'
         });
       }
+      _syncDemoMasterStockAndEd(db, [b.id_obat], b.cabang_id || cabang);
       const salesIds = new Set(db.detail_penjualan.filter((dt) => dt.id_batch === b.id_batch).map((dt) => dt.id_transaksi));
       const affected = db.penjualan.filter((p) => salesIds.has(p.id_transaksi)).map((p) => {
         const mem = db.members.find((m) => m.id_member === p.id_member);
@@ -1450,9 +1603,11 @@
       let sumPos = 0;
       let sumNeg = 0;
       let sumVal = 0;
+      const opTouched = [];
       (d.entries || []).forEach((ent) => {
         const b = db.stok_batch.find((x) => x.id_batch === ent.id_batch);
         if (b) {
+          opTouched.push(b.id_obat);
           const lama = Number(b.qty_sisa || 0);
           const baru = Math.max(0, Number(ent.qty_fisik));
           const selisih = baru - lama;
@@ -1481,6 +1636,7 @@
           }
         }
       });
+      _syncDemoMasterStockAndEd(db, opTouched, cabang);
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: 'CYCLE_COUNT_OPNAME', entitas: 'STOK_BATCH', entitas_id: refCode, diff_sebelum_json: '{}', diff_sesudah_json: JSON.stringify({ jumlah: adj, gudang: gudangName, pos: sumPos, neg: sumNeg, nilai: sumVal }) });
       db.epoch++;
       saveDb(db);
@@ -1698,6 +1854,8 @@
       db.faktur_pbf.unshift(f);
       const items = Array.isArray(d.items) ? d.items : [];
       const hppAlerts = [];
+      const newBatches = [];
+      const touchedObat = [];
       if (items.length) {
         // Hitung weighted average HPP & update MASTER_OBAT + Deteksi Kenaikan HPP
         const stokSebelum = {};
@@ -1709,6 +1867,7 @@
         items.forEach((it, i) => {
           const qtyBase = Number(it.qty_dasar || it.qty || 0);
           if (qtyBase <= 0) return;
+          touchedObat.push(it.id_obat);
           const hppUnit = Number(it.hpp_unit || 0);
           const obat = db.master_obat.find((o) => o.id_obat === it.id_obat);
           if (obat && hppUnit > 0) {
@@ -1733,14 +1892,16 @@
             stokSebelum[it.id_obat] = oldQ + qtyBase;
           }
           const batchId = 'BTH-' + Date.now() + i;
+          const normEd = _normalizeDateIsoDemo(it.tgl_kadaluarsa || '2028-12-31') || String(it.tgl_kadaluarsa || '2028-12-31').slice(0, 10);
           const bNew = {
             id_batch: batchId, cabang_id: d.cabang_id || cabang || 'ONS-01', id_obat: it.id_obat,
-            no_batch: it.no_batch || ('NEW-' + i), tgl_kadaluarsa: it.tgl_kadaluarsa || '2028-12-31',
+            no_batch: String(it.no_batch || ('NEW-' + i)).trim().toUpperCase(), tgl_kadaluarsa: normEd,
             qty_sisa: qtyBase, qty_karantina: 0, hpp_beli: hppUnit,
             no_faktur_pbf: d.no_faktur_pbf, status_batch: 'AKTIF', no_sp: noSp, updated_at: nowIso,
             is_konsinyasi: isKonsinyasi ? 'YA' : 'TIDAK', id_pbf: d.id_pbf || ''
           };
           db.stok_batch.push(bNew);
+          newBatches.push(bNew);
           db.mutasi_stok.unshift({
             id_mutasi: 'MSK-' + Date.now() + i,
             timestamp: nowIso, cabang_id: d.cabang_id || cabang || 'ONS-01', id_obat: it.id_obat, nama_dagang: (obat && obat.nama_dagang) || it.id_obat,
@@ -1749,6 +1910,7 @@
             referensi_id: d.no_faktur_pbf, user_id: userId, catatan: (isKonsinyasi ? 'Terima Titip Jual Konsinyasi ' : 'Terima Faktur PBF ') + (d.id_pbf || '') + (noSp !== '-' ? ' (SP: ' + noSp + ')' : '')
           });
         });
+        _syncDemoMasterStockAndEd(db, touchedObat, d.cabang_id || cabang || 'ONS-01');
       }
       if (d.id_sp || (noSp && noSp !== '-')) {
         const nextSpStatus = String(d.sp_status || '').toUpperCase() === 'DITERIMA_SEBAGIAN'
@@ -1762,18 +1924,22 @@
           }
         });
       }
+      let jrnFak = null;
       if (!isKonsinyasi && f.status_bayar === 'LUNAS' && netto > 0) {
-        db.jurnal_keuangan.push({
+        const metBeli = d.metode_bayar || 'TRANSFER_BANK';
+        const akTag = String(d.id_akun || '').trim() || _resolveDemoCashAccountTag(metBeli);
+        jrnFak = {
           id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: 'ONS-01',
           jenis_trx: 'KELUAR_PEMBELIAN_PBF', kategori: 'Pembayaran Faktur PBF Tunai/Lunas',
-          nominal: netto, metode: d.metode_bayar || 'TRANSFER', referensi_id: d.no_faktur_pbf,
+          nominal: netto, metode: metBeli, referensi_id: d.no_faktur_pbf + ' [AKUN:' + akTag + ']',
           periode_bulan: String(f.tgl_faktur || isoToday).slice(0, 7), status_lock: 'TERBUKA', user_id: userId
-        });
+        };
+        db.jurnal_keuangan.push(jrnFak);
       }
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: d.cabang_id || cabang || 'ONS-01', aksi: 'FAKTUR_PBF_CREATE', entitas: 'PEMBELIAN_PBF', entitas_id: f.id_beli, diff_sesudah_json: JSON.stringify({ no_faktur: d.no_faktur_pbf, no_sp: noSp, netto, hpp_naik: hppAlerts.length }) });
       db.epoch++;
       saveDb(db);
-      return { item: f, hpp_alerts: hppAlerts };
+      return { item: f, hpp_alerts: hppAlerts, new_batches: newBatches, jurnal_entry: jrnFak };
     }
 
     if (action === 'pengadaan.returBar') {
@@ -1794,6 +1960,7 @@
         jenis_mutasi: 'RETUR_PBF', qty_ubah: -cut, stok_akhir: b.qty_sisa,
         referensi_id: noBar, user_id: userId, catatan: d.alasan || 'Retur ED/Rusak ke PBF'
       });
+      _syncDemoMasterStockAndEd(db, [b.id_obat], b.cabang_id || cabang);
       if (d.id_beli || b.no_faktur_pbf) {
         const fTarget = db.faktur_pbf.find((f) => (d.id_beli && f.id_beli === d.id_beli) || (!d.id_beli && b.no_faktur_pbf && f.no_faktur_pbf === b.no_faktur_pbf));
         if (fTarget) {
@@ -1956,7 +2123,15 @@
           const m = String(t.metode_bayar || '').toUpperCase();
           const g = Number(t.grand_total || 0);
           if (m === 'TUNAI') calcTunai += g;
-          else if (m === 'QRIS') calcQris += g;
+          else if (m === 'SPLIT') {
+            const sp = _parseDemoSplitParts(t.detail_split, g);
+            calcTunai += sp.cashPart;
+            if (sp.nonCashLabel === 'TRANSFER') calcTransfer += sp.nonCashPart;
+            else calcQris += sp.nonCashPart;
+          } else if (m === 'PIUTANG') {
+            const dpTunai = Math.min(g, Math.max(0, Number(t.tunai_diterima || 0)));
+            if (dpTunai > 0) calcTunai += dpTunai;
+          } else if (m === 'QRIS') calcQris += g;
           else if (m === 'TRANSFER' || m === 'EDC' || m === 'TRANSFER_BANK') calcTransfer += g;
         });
       }
@@ -1996,6 +2171,8 @@
           sistem_tunai: sisTunai,
           sistem_qris: sisQris,
           sistem_transfer: sisTransfer,
+          kas_masuk: kasMasuk,
+          kas_keluar: kasKeluar,
           aktual_tunai: aktTunai,
           selisih_kas: selisih,
           catatan_handover: d.catatan_handover || '',
@@ -2027,12 +2204,15 @@
       target.status_piutang = target.sisa_piutang <= 0 ? 'LUNAS' : 'SEBAGIAN';
       target.updated_at = nowIso;
       if (d.catatan) target.catatan = (target.catatan ? target.catatan + ' | ' : '') + d.catatan;
-      db.jurnal_keuangan.push({
+      const metPiutang = d.metode || 'TRANSFER_BANK';
+      const akTagPiutang = String(d.id_akun || '').trim() || _resolveDemoCashAccountTag(metPiutang);
+      const jrnPiutang = {
         id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: target.cabang_id || 'ONS-01',
         jenis_trx: 'MASUK_PIUTANG', kategori: 'Pelunasan Piutang ' + (target.nama_pelanggan || ''),
-        nominal: nom, metode: d.metode || 'TRANSFER_BANK', referensi_id: target.no_invoice || target.id_piutang,
-        periode_bulan: nowIso.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
-      });
+        nominal: nom, metode: metPiutang, referensi_id: (target.no_invoice || target.id_piutang) + ' [AKUN:' + akTagPiutang + ']',
+        periode_bulan: isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
+      };
+      db.jurnal_keuangan.push(jrnPiutang);
       if (target.status_piutang === 'LUNAS' && target.no_invoice) {
         const inv = db.penjualan.find((p) => p.no_invoice === target.no_invoice);
         if (inv) inv.status_trx = 'LUNAS';
@@ -2040,7 +2220,7 @@
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: 'PIUTANG_PAYMENT', entitas: 'PIUTANG_PELANGGAN', entitas_id: target.id_piutang, diff_sesudah_json: JSON.stringify({ nominal: nom, sisa: target.sisa_piutang, status: target.status_piutang }) });
       db.epoch++;
       saveDb(db);
-      return { item: target, nominal_bayar: nom };
+      return { item: target, nominal_bayar: nom, jurnal_entry: jrnPiutang };
     }
 
     if (action === 'resep.copyList') {
@@ -2373,9 +2553,12 @@
       if (pay > oldSisa) throw new Error('Nominal bayar melebihi sisa hutang (' + oldSisa + ').');
       f.sisa_hutang = Math.max(0, oldSisa - pay);
       f.status_bayar = f.sisa_hutang === 0 ? 'LUNAS' : 'SEBAGIAN';
-      db.jurnal_keuangan.push({ id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: 'ONS-01', jenis_trx: 'KELUAR_PEMBAYARAN_PBF', kategori: 'Bayar Faktur ' + f.no_faktur_pbf, nominal: pay, metode: d.metode || 'TRANSFER_BANK', referensi_id: f.no_faktur_pbf, periode_bulan: nowIso.slice(0, 7), status_lock: 'TERBUKA', user_id: userId });
+      const metPbf = d.metode || 'TRANSFER_BANK';
+      const akTagPbf = String(d.id_akun || '').trim() || _resolveDemoCashAccountTag(metPbf);
+      const jrnPbf = { id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: 'ONS-01', jenis_trx: 'KELUAR_PEMBAYARAN_PBF', kategori: 'Bayar Faktur ' + f.no_faktur_pbf, nominal: pay, metode: metPbf, referensi_id: f.no_faktur_pbf + ' [AKUN:' + akTagPbf + ']', periode_bulan: isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId };
+      db.jurnal_keuangan.push(jrnPbf);
       saveDb(db);
-      return { faktur: f };
+      return { faktur: f, jurnal_entry: jrnPbf };
     }
     if (action === 'billing.list') return { items: db.tagihan };
     if (action === 'billing.pending') return { items: db.pembayaran.filter((p) => p.Status === 'MENUNGGU_VERIFIKASI') };
@@ -2654,10 +2837,12 @@
       const subRed = isFull ? oldSub : Math.min(oldSub, Math.round(retLineSubSum));
 
       let restoredLines = 0;
+      const retObatIds = [];
       dets.forEach((dt) => {
         const addR = Math.max(0, Number(reqByDet[dt.id_detail] || 0));
         if (addR <= 0) return;
         restoredLines++;
+        retObatIds.push(dt.id_obat);
         dt.qty_retur = Math.max(0, Number(dt.qty_retur || 0)) + addR;
         const b = db.stok_batch.find((x) => x.id_batch === dt.id_batch);
         if (b) {
@@ -2673,6 +2858,7 @@
           });
         }
       });
+      _syncDemoMasterStockAndEd(db, retObatIds, trx.cabang_id || cabang);
 
       const nextGrand = isFull ? oldGrand : Math.max(0, oldGrand - refundGross);
       const nextSub = isFull ? oldSub : Math.max(0, oldSub - subRed);
@@ -2727,17 +2913,22 @@
           if (String(o.no_invoice_pos || '') === String(trx.no_invoice)) o.status_order = 'DIBATALKAN';
         });
       }
+      const retJournals = [];
       if (nominalReversal > 0) {
-        db.jurnal_keuangan.push({
-          id_jurnal: 'JRN-RTR-' + Date.now(), tanggal: nowIso, cabang_id: 'ONS-01', jenis_trx: 'KELUAR_OPERASIONAL',
+        const retMet = isPiutangTrx ? 'TUNAI' : (String(trx.metode_bayar || '').toUpperCase() === 'SPLIT' ? 'TUNAI' : (trx.metode_bayar || 'TUNAI'));
+        const akRetTag = _resolveDemoCashAccountTag(retMet);
+        const jRet = {
+          id_jurnal: 'JRN-RTR-' + Date.now(), tanggal: nowIso, cabang_id: 'ONS-01', jenis_trx: 'KELUAR_RETUR_POS',
           kategori: (isFull ? 'Retur / Void POS (' : 'Retur Sebagian POS (') + trx.no_invoice + ')', nominal: nominalReversal,
-          metode: isPiutangTrx ? 'TUNAI' : (trx.metode_bayar || 'TUNAI'), referensi_id: trx.no_invoice, periode_bulan: nowIso.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
-        });
+          metode: retMet, referensi_id: trx.no_invoice + ' [AKUN:' + akRetTag + ']', periode_bulan: isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
+        };
+        db.jurnal_keuangan.push(jRet);
+        retJournals.push(jRet);
       }
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: isFull ? 'POS_VOID_RETURN' : 'POS_PARTIAL_RETURN', entitas: 'PENJUALAN', entitas_id: trx.no_invoice, diff_sesudah_json: JSON.stringify({ alasan: d.alasan || '-', status_trx: nextStatus, restored_qty: totalQtyRun, nominal_kas_dikembalikan: nominalReversal }) });
       db.epoch++;
       saveDb(db);
-      return { ok: true, no_invoice: trx.no_invoice, status_trx: nextStatus, is_partial: !isFull, restored_items: restoredLines, restored_qty: totalQtyRun, authorized_by: 'Apoteker Penanggung Jawab', nominal_kas_dikembalikan: nominalReversal, grand_total_baru: nextGrand };
+      return { ok: true, no_invoice: trx.no_invoice, status_trx: nextStatus, is_partial: !isFull, restored_items: restoredLines, restored_qty: totalQtyRun, authorized_by: 'Apoteker Penanggung Jawab', nominal_kas_dikembalikan: nominalReversal, grand_total_baru: nextGrand, jurnal_entries: retJournals };
     }
     if (action === 'konsinyasi.summary') {
       return _computeDemoKonsinyasiSummary(db, d && d.id_pbf);
@@ -2763,16 +2954,19 @@
         dibuat_oleh: userId, updated_at: nowIso
       };
       db.konsinyasi_settlement.push(row);
+      let jrnKns = null;
       if (totalHpp > 0) {
-        db.jurnal_keuangan.push({
+        const akKnsTag = _resolveDemoCashAccountTag(row.metode_bayar);
+        jrnKns = {
           id_jurnal: 'JRN-KNS-' + Date.now(), tanggal: nowIso, cabang_id: cabang || 'ONS-01', jenis_trx: 'KELUAR_KONSINYASI',
           kategori: 'Settlement Konsinyasi Laku: ' + supplierLabel + ' (' + noSet + ')', nominal: totalHpp,
-          metode: row.metode_bayar, referensi_id: noSet, periode_bulan: isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
-        });
+          metode: row.metode_bayar, referensi_id: noSet + ' [AKUN:' + akKnsTag + ']', periode_bulan: isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
+        };
+        db.jurnal_keuangan.push(jrnKns);
       }
       db.epoch++;
       saveDb(db);
-      return { settlement: row, total_qty: totalQty, total_nilai_hpp: totalHpp };
+      return { settlement: row, total_qty: totalQty, total_nilai_hpp: totalHpp, jurnal_entry: jrnKns };
     }
     if (action === 'konsinyasi.returnUnsold') {
       const idBatch = String((d && d.id_batch) || '');
@@ -2788,6 +2982,7 @@
         qty_ubah: -qtyReq, stok_akhir: b.qty_sisa, referensi_id: b.no_faktur_pbf || b.id_batch,
         user_id: userId, catatan: (d && d.alasan) || 'Retur Konsinyasi Tak Laku ke Supplier'
       });
+      _syncDemoMasterStockAndEd(db, [b.id_obat], b.cabang_id || cabang);
       db.epoch++;
       saveDb(db);
       return { ok: true, id_batch: idBatch, qty_retur: qtyReq, sisa_stok: b.qty_sisa };
@@ -3405,6 +3600,7 @@
         }
       });
       if (!dryRun) {
+        _syncDemoMasterStockAndEd(db, (db.master_obat || []).map((o) => o.id_obat), cabang);
         if (Array.isArray(db.mutasi_cabang) && db.mutasi_cabang.length === 0) db.mutasi_cabang = [];
         db.epoch++;
         saveDb(db);

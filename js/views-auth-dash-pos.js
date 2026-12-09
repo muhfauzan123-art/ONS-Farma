@@ -4489,16 +4489,29 @@
   }
 
   function buildPosDailySummaryStats(penjualan, seeCost) {
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const activeRows = (penjualan || []).filter((p) => String(p.status_trx || '').toUpperCase() !== 'RETUR');
-    const todayRows = activeRows.filter((p) => String(p.tanggal || '').slice(0, 10) === todayKey);
-    const todayReturRows = (penjualan || []).filter((p) => String(p.status_trx || '').toUpperCase() === 'RETUR' && String(p.tanggal || '').slice(0, 10) === todayKey);
+    const todayKey = toLocalYmd_(new Date());
+    const activeRows = (penjualan || []).filter((p) => !['RETUR', 'BATAL_RETUR'].includes(String(p.status_trx || '').toUpperCase()));
+    const todayRows = activeRows.filter((p) => toLocalYmd_(p.tanggal || p.created_at) === todayKey);
+    const todayReturRows = (penjualan || []).filter((p) => ['RETUR', 'BATAL_RETUR'].includes(String(p.status_trx || '').toUpperCase()) && toLocalYmd_(p.tanggal || p.created_at) === todayKey);
     const omzetToday = todayRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const returNominalToday = todayReturRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
-    const tunaiToday = todayRows.filter((p) => String(p.metode_bayar || '').toUpperCase() === 'TUNAI').reduce((s, p) => s + Number(p.grand_total || 0), 0);
+    let tunaiToday = 0;
+    todayRows.forEach((p) => {
+      const m = String(p.metode_bayar || 'TUNAI').toUpperCase();
+      const gt = Number(p.grand_total || 0);
+      if (m === 'TUNAI') {
+        tunaiToday += gt;
+      } else if (m === 'SPLIT') {
+        const mt = String(p.detail_split || '').match(/Tunai\s*[:=]?\s*(?:Rp\.?\s*)?([0-9.,]+)/i);
+        const splitCash = mt ? Number(mt[1].replace(/[^0-9]/g, '')) : 0;
+        tunaiToday += Math.min(gt, Math.max(0, splitCash));
+      } else if (m === 'PIUTANG') {
+        tunaiToday += Math.min(gt, Math.max(0, Number(p.dp_bayar || p.tunai_diterima || 0)));
+      }
+    });
     const nonTunaiToday = Math.max(0, omzetToday - tunaiToday);
     const labaToday = seeCost ? todayRows.reduce((s, p) => s + _calcPosTrxLaba(S().AppState, p), 0) : 0;
-    const poinToday = 0;
+    const poinToday = todayRows.reduce((s, p) => s + Number(p.poin_didapat || 0), 0);
     return {
       countToday: todayRows.length,
       todayRetur: todayReturRows.length,
@@ -8174,6 +8187,7 @@
       ongkos_kirim: tots.ongkosKirim,
       biaya_lainnya: tots.biayaLainnya,
       pembulatan: tots.pembulatan || 0,
+      pajak_ppn: Number(tots.pajakPpn || cart.pajak_ppn || 0),
       id_order: cart.id_order || '',
       metode_bayar: metode,
       detail_split: detailSplit,
@@ -8240,11 +8254,11 @@
         SUBTOTAL: payload.subtotal,
         DISKON: payload.diskon_total,
         PEMBULATAN: tots.pembulatan,
-        PPN: 0,
+        PPN: Number((res && res.penjualan && res.penjualan.pajak_ppn) || payload.pajak_ppn || 0),
         TOTAL: grandTotal,
         DIBAYAR: metode === 'PIUTANG' ? piutangDp : tunaiBayar,
         KEMBALI: kembaliRp,
-        POIN: 0,
+        POIN: Number((res && res.penjualan && res.penjualan.poin_didapat) || 0),
         CATATAN: [apjOverride ? ('Diverifikasi APJ: ' + apjOverride) : '', catatanGabung || 'Konsultasi obat GRATIS bersama Apoteker kami.'].filter(Boolean).join(' • '),
         STRUK_SIG: (res && (res.struk_sig || (res.penjualan && res.penjualan.struk_sig))) || '',
         QR_URL: global.location.origin + global.location.pathname + '?nota=' + encodeURIComponent(notaNo) + ((res && (res.struk_sig || (res.penjualan && res.penjualan.struk_sig))) ? ('&sig=' + encodeURIComponent(res.struk_sig || res.penjualan.struk_sig)) : '') + '&tot=' + encodeURIComponent(String(grandTotal || 0))

@@ -10824,11 +10824,24 @@
   };
   global.submitAddManualBatch = async () => {
     try {
+      const rawEd = document.getElementById('mbEdInp').value;
+      const normEd = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso(rawEd) : String(rawEd || '').trim().slice(0, 10);
+      if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) {
+        throw new Error('Format Tanggal Kadaluarsa (ED) tidak valid (gunakan YYYY-MM-DD).');
+      }
+      const edDays = typeof S().daysUntil === 'function' ? S().daysUntil(normEd) : 999;
+      if (edDays < 0) {
+        if (typeof global.confirm !== 'function' || !global.confirm(`PERINGATAN ED: Tanggal kadaluarsa ${normEd} sudah terlewat (EXPIRED).\nApakah Anda yakin tetap ingin mencatat batch ini?`)) {
+          return;
+        }
+      }
+      const qtyIn = Number(document.getElementById('mbQtyInp').value || 0);
+      if (qtyIn <= 0) throw new Error('Qty Masuk harus lebih dari 0.');
       const payload = {
         id_obat: document.getElementById('mbObatInp').value,
         no_batch: document.getElementById('mbNoBatchInp').value,
-        tgl_kadaluarsa: document.getElementById('mbEdInp').value,
-        qty_sisa: Number(document.getElementById('mbQtyInp').value || 0),
+        tgl_kadaluarsa: normEd,
+        qty_sisa: qtyIn,
         hpp_beli: Number(document.getElementById('mbHppInp').value || 0),
         no_faktur_pbf: document.getElementById('mbRefInp').value,
         catatan: document.getElementById('mbCatInp').value
@@ -14803,10 +14816,16 @@
       ensureGrnInitialized();
       if (!grnHeader.no_faktur_pbf.trim()) throw new Error('No. Faktur PBF wajib diisi.');
       if (!grnItems.length) throw new Error('Minimal harus ada 1 baris item obat.');
+      const normIso = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso : ((v) => String(v || '').trim().slice(0, 10));
       for (let i = 0; i < grnItems.length; i++) {
         const it = grnItems[i];
         if (!String(it.no_batch || '').trim()) throw new Error('No. Batch pada baris #' + (i + 1) + ' wajib diisi (aturan CDOB).');
-        if (!String(it.tgl_kadaluarsa || '').trim()) throw new Error('Tanggal Kadaluarsa (ED) pada baris #' + (i + 1) + ' wajib diisi.');
+        const normEd = normIso(it.tgl_kadaluarsa);
+        if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) throw new Error('Tanggal Kadaluarsa (ED) pada baris #' + (i + 1) + ' wajib diisi dengan format tanggal valid.');
+        if (typeof S().daysUntil === 'function' && S().daysUntil(normEd) < 0) {
+          throw new Error(`Baris #${i + 1} (${it.no_batch}) memiliki ED terlewat (${normEd}). Obat kadaluarsa tidak boleh masuk stok aktif!`);
+        }
+        it.tgl_kadaluarsa = normEd;
         if (Number(it.qty_dasar || 0) <= 0) throw new Error('Qty Dasar pada baris #' + (i + 1) + ' harus lebih dari 0.');
         if (Number(it.hpp_unit || 0) < 0) throw new Error('HPP / Unit pada baris #' + (i + 1) + ' tidak valid.');
       }
