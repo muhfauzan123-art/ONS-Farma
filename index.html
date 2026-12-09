@@ -1,13 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.97.0"/>
+  <meta name="application-version" content="v18.98.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.97.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.98.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.97.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.97.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.98.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.98.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,13 +31,13 @@
 
   <!-- Core Bundle Ringan (<1MB) untuk Login, Katalog Publik, Struk QR, Dashboard & Kasir POS Instan -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.97.0"></script>
-  <script src="./js/config.js?v=18.97.0"></script>
-  <script src="./js/struk-engine.js?v=18.97.0"></script>
-  <script src="./js/demo-engine.js?v=18.97.0"></script>
-  <script src="./js/api-turbo.js?v=18.97.0"></script>
-  <script src="./js/store.js?v=18.97.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.97.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.98.0"></script>
+  <script src="./js/config.js?v=18.98.0"></script>
+  <script src="./js/struk-engine.js?v=18.98.0"></script>
+  <script src="./js/demo-engine.js?v=18.98.0"></script>
+  <script src="./js/api-turbo.js?v=18.98.0"></script>
+  <script src="./js/store.js?v=18.98.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.98.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1986,10 +1986,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.97.0):
+       * Lazy Module Loader ERP (v18.98.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.97.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.98.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;

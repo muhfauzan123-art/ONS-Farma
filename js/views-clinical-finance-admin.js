@@ -12651,7 +12651,7 @@ S. prn 3 dd 1 tab</textarea>
 
     return `<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
       <span class="font-semibold text-slate-700 dark:text-slate-200">${S().esc(labelText)}</span>
-      <div id="profDocStatus_${docKey}" class="flex items-center gap-2">
+      <div id="profDocStatus_${docKey}" class="flex flex-wrap items-center gap-2">
         <input type="file" id="profDocInput_${docKey}" accept="${acceptTypes || '.pdf,image/*'}" class="hidden" onchange="window.handleProfileDocUpload('${docKey}', this)"/>
         <input type="hidden" id="profDocUrl_${docKey}" value="${S().esc(fileUrl || '')}"/>
         <input type="hidden" id="profDocName_${docKey}" value="${S().esc(fileName || '')}"/>
@@ -12666,11 +12666,12 @@ S. prn 3 dd 1 tab</textarea>
           <button type="button" onclick="window.removeProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
-          <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm" style="background:#0D9488">Ganti File</button>
+          <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">Ganti File</button>
         ` : `
-          <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn text-white text-xs font-semibold px-4 py-1.5 rounded-lg shadow-sm" style="background:#0D9488">Upload File</button>
+          <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-4 py-1.5 rounded-lg shadow-sm">Upload File</button>
         `}
       </div>
+      <div id="profDocSyncMeta_${docKey}" class="w-full hidden"></div>
     </div>`;
   }
 
@@ -13183,13 +13184,13 @@ S. prn 3 dd 1 tab</textarea>
                     <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-sky-300 font-semibold">Shift Pagi</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input ${ro} class="ons-input text-xs w-full font-semibold" value="Apoteker Penanggung Jawab" placeholder="Nama Apoteker Pendamping"/>
-                    <input ${ro} class="ons-input font-mono-num text-xs w-full" value="0812-3456-7890" placeholder="08xxxxxxxxxx"/>
+                    <input id="profAping1Nama" ${ro} class="ons-input text-xs w-full font-semibold" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].nama) || 'apt. Siti Rahma, S.Farm')}" placeholder="Nama Apoteker Pendamping"/>
+                    <input id="profAping1Telp" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].telp) || '0812-3456-7890')}" placeholder="08xxxxxxxxxx"/>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input ${ro} class="ons-input text-xs w-full sm:col-span-2" value="siti.rahma@onsfarma.id" placeholder="Email"/>
-                    <input ${ro} class="ons-input font-mono-num text-xs w-full" value="19950817/STRA-010203/2024" placeholder="No. STRA"/>
-                    <input ${ro} class="ons-input font-mono-num text-xs w-full" value="19950817/SIPA_35.78/2025/1043" placeholder="No. SIPA"/>
+                    <input id="profAping1Email" ${ro} class="ons-input text-xs w-full sm:col-span-2" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].email) || 'siti.rahma@onsfarma.id')}" placeholder="Email"/>
+                    <input id="profAping1Stra" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].no_stra) || '19950817/STRA-010203/2024')}" placeholder="No. STRA"/>
+                    <input id="profAping1Sipa" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].no_sipa) || '19950817/SIPA_35.78/2025/1043')}" placeholder="No. SIPA"/>
                   </div>
                   ${renderDocUploadRow('sipa_pendamping_1', 'File SIPA Pendamping #1 :', '.pdf,image/*', (merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].file_sipa) || merged.file_sipa_pendamping_1_url || '', merged.file_sipa_pendamping_1_name || 'SIPA_Pendamping_1.pdf')}
                 </div>
@@ -13201,13 +13202,13 @@ S. prn 3 dd 1 tab</textarea>
                     <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-sky-300 font-semibold">Shift Malam</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input ${ro} class="ons-input text-xs w-full font-semibold" value="apt. Dewi Kartika, S.Farm" placeholder="Nama Apoteker Pendamping"/>
-                    <input ${ro} class="ons-input font-mono-num text-xs w-full" value="0813-9876-5432" placeholder="08xxxxxxxxxx"/>
+                    <input id="profAping2Nama" ${ro} class="ons-input text-xs w-full font-semibold" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].nama) || 'apt. Dewi Kartika, S.Farm')}" placeholder="Nama Apoteker Pendamping"/>
+                    <input id="profAping2Telp" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].telp) || '0813-9876-5432')}" placeholder="08xxxxxxxxxx"/>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input ${ro} class="ons-input text-xs w-full sm:col-span-2" value="dewi.kartika@onsfarma.id" placeholder="Email"/>
-                    <input ${ro} class="ons-input font-mono-num text-xs w-full" value="19961120/STRA-040506/2025" placeholder="No. STRA"/>
-                    <input ${ro} class="ons-input font-mono-num text-xs w-full" value="19961120/SIPA_35.78/2026/1044" placeholder="No. SIPA"/>
+                    <input id="profAping2Email" ${ro} class="ons-input text-xs w-full sm:col-span-2" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].email) || 'dewi.kartika@onsfarma.id')}" placeholder="Email"/>
+                    <input id="profAping2Stra" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].no_stra) || '19961120/STRA-040506/2025')}" placeholder="No. STRA"/>
+                    <input id="profAping2Sipa" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].no_sipa) || '19961120/SIPA_35.78/2026/1044')}" placeholder="No. SIPA"/>
                   </div>
                   ${renderDocUploadRow('sipa_pendamping_2', 'File SIPA Pendamping #2 :', '.pdf,image/*', (merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].file_sipa) || merged.file_sipa_pendamping_2_url || '', merged.file_sipa_pendamping_2_name || 'SIPA_Pendamping_2.pdf')}
                 </div>
@@ -14748,187 +14749,401 @@ S. prn 3 dd 1 tab</textarea>
     }
   };
 
-  global.handleProfileImageUpload = async (kind, inputEl) => {
-    const file = inputEl && inputEl.files && inputEl.files[0];
-    if (!file) return;
-    try {
-      let dataUrl;
-      if (file.type && file.type.startsWith('image/')) {
-        try {
-          dataUrl = await S().compressImageFile(file, 240, 0.85);
-        } catch (_) {
-          dataUrl = await new Promise((res, rej) => {
-            const r = new FileReader();
-            r.onload = () => res(r.result);
-            r.onerror = rej;
-            r.readAsDataURL(file);
-          });
-        }
-      } else {
-        dataUrl = await new Promise((res, rej) => {
-          const r = new FileReader();
-          r.onload = () => res(r.result);
-          r.onerror = rej;
-          r.readAsDataURL(file);
-        });
-      }
-      const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
-      if (urlInput) urlInput.value = dataUrl;
-      global.refreshProfileLivePreview(kind, dataUrl);
-      global.toast((kind === 'foto' ? 'Foto profil' : 'Logo usaha') + ' berhasil dipilih! Klik Simpan di sudut kanan atas untuk menyimpan permanen.', 'ok');
-    } catch (e) {
-      global.toast(e.message || 'Gagal memproses gambar.', 'err');
-    }
+  const _DOC_INDO_MONTHS = {
+    januari: 1, jan: 1, februari: 2, pebruari: 2, feb: 2, maret: 3, mar: 3,
+    april: 4, apr: 4, mei: 5, may: 5, juni: 6, jun: 6, juli: 7, jul: 7,
+    agustus: 8, agust: 8, agu: 8, agt: 8, august: 8, aug: 8,
+    september: 9, sep: 9, sept: 9, oktober: 10, okt: 10, oct: 10,
+    november: 11, nopember: 11, nov: 11, desember: 12, des: 12, dec: 12
   };
 
-  global.resetProfileMedia = (kind) => {
-    const val = kind === 'logo' ? './icons/ons-farma-app-icon.png' : '';
-    const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
-    if (urlInput) urlInput.value = val;
-    global.refreshProfileLivePreview(kind, val);
-    if (kind === 'foto') {
-      const fileInp = document.getElementById('profFotoUploadInput');
-      if (fileInp) fileInp.value = '';
-    }
-    global.toast((kind === 'foto' ? 'Foto profil' : 'Logo usaha') + ' dihapus. Klik Simpan untuk memperbarui profil.', 'ok');
-  };
-
-  global.handleProfileDocUpload = (docKey, inputEl) => {
-    const file = inputEl && inputEl.files && inputEl.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target.result;
-      const fileName = file.name;
-      profileDocsDraft[docKey] = { dataUrl, name: fileName, size: file.size, type: file.type };
-      const urlEl = document.getElementById('profDocUrl_' + docKey);
-      const nameEl = document.getElementById('profDocName_' + docKey);
-      if (urlEl) urlEl.value = dataUrl;
-      if (nameEl) nameEl.value = fileName;
-      global.refreshProfileDocStatus(docKey, dataUrl, fileName);
-      ONSStore.toast(`Berkas "${fileName}" siap disimpan! Klik Simpan di sudut kanan atas.`, 'ok');
-    };
-    reader.onerror = () => {
-      ONSStore.toast('Gagal membaca berkas.', 'err');
-    };
-    reader.readAsDataURL(file);
-  };
-
-  global.viewOrDownloadProfileDoc = (docKey) => {
-    const urlEl = document.getElementById('profDocUrl_' + docKey);
-    const nameEl = document.getElementById('profDocName_' + docKey);
-    let url = (urlEl && urlEl.value) || (profileDocsDraft[docKey] && profileDocsDraft[docKey].dataUrl) || '';
-    const name = (nameEl && nameEl.value) || (profileDocsDraft[docKey] && profileDocsDraft[docKey].name) || `${docKey}.pdf`;
-
-    if (!url) {
-      url = 'data:text/plain;charset=utf-8,' + encodeURIComponent('Dokumen Resmi ' + name + '\nApotek ONS Farma\nTerverifikasi Sistem Digital.');
-    }
-
-    try {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      a.target = '_blank';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      ONSStore.toast(`Mengunduh berkas "${name}"...`, 'info');
-    } catch (err) {
-      window.open(url, '_blank');
-    }
-  };
-
-  global.removeProfileDoc = (docKey) => {
-    delete profileDocsDraft[docKey];
-    const urlEl = document.getElementById('profDocUrl_' + docKey);
-    const nameEl = document.getElementById('profDocName_' + docKey);
-    if (urlEl) urlEl.value = '';
-    if (nameEl) nameEl.value = '';
-    const fileInp = document.getElementById('profDocInput_' + docKey);
-    if (fileInp) fileInp.value = '';
-    global.refreshProfileDocStatus(docKey, '', '');
-    ONSStore.toast('Berkas berhasil dihapus. Klik Simpan untuk memperbarui profil.', 'ok');
-  };
-
-  global.refreshProfileDocStatus = (docKey, dataUrl, fileName) => {
-    const container = document.getElementById('profDocStatus_' + docKey);
-    if (!container) return;
-    const hasFile = !!(fileName || dataUrl);
-    if (hasFile) {
-      container.innerHTML = `
-        <input type="file" id="profDocInput_${docKey}" accept=".pdf,image/*" class="hidden" onchange="window.handleProfileDocUpload('${docKey}', this)"/>
-        <input type="hidden" id="profDocUrl_${docKey}" value="${S().esc(dataUrl || '')}"/>
-        <input type="hidden" id="profDocName_${docKey}" value="${S().esc(fileName || '')}"/>
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" title="${S().esc(fileName || 'Berkas Terlampir')}">
-          <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-          <span class="max-w-[130px] sm:max-w-[180px] truncate">${S().esc(fileName || 'Berkas Terlampir')}</span>
-        </span>
-        <button type="button" onclick="window.viewOrDownloadProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        </button>
-        <button type="button" onclick="window.removeProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-        <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm" style="background:#0D9488">Ganti File</button>
-      `;
+  function _fmtDocDateDmy(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    let dd = 0, mm = 0, yyyy = 0;
+    let m = s.match(/\b((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+    if (m) {
+      yyyy = Number(m[1]); mm = Number(m[2]); dd = Number(m[3]);
     } else {
-      container.innerHTML = `
-        <input type="file" id="profDocInput_${docKey}" accept=".pdf,image/*" class="hidden" onchange="window.handleProfileDocUpload('${docKey}', this)"/>
-        <input type="hidden" id="profDocUrl_${docKey}" value=""/>
-        <input type="hidden" id="profDocName_${docKey}" value=""/>
-        <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn text-white text-xs font-semibold px-4 py-1.5 rounded-lg shadow-sm" style="background:#0D9488">Upload File</button>
-      `;
+      m = s.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.]((?:19|20)\d{2})\b/);
+      if (m) {
+        dd = Number(m[1]); mm = Number(m[2]); yyyy = Number(m[3]);
+      } else {
+        m = s.match(/\b(\d{1,2})\s+([A-Za-z]+)\s+((?:19|20)\d{2})\b/);
+        if (m) {
+          dd = Number(m[1]);
+          mm = _DOC_INDO_MONTHS[String(m[2] || '').toLowerCase()] || 0;
+          yyyy = Number(m[3]);
+        }
+      }
     }
-  };
+    if (!yyyy || mm < 1 || mm > 12 || dd < 1 || dd > 31) return '';
+    return String(dd).padStart(2, '0') + '/' + String(mm).padStart(2, '0') + '/' + String(yyyy);
+  }
 
-  global.submitStoreProfileForm = async () => {
-    const chk = document.getElementById('profConfirmChk');
-    if (chk && !chk.checked) {
-      ONSStore.toast('Centang pernyataan konfirmasi keabsahan data terlebih dahulu.', 'err');
+  function _fmtDocNpwp(raw) {
+    const digits = String(raw || '').replace(/\D+/g, '');
+    if (digits.length === 15) {
+      return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}.${digits[8]}-${digits.slice(9, 12)}.${digits.slice(12, 15)}`;
+    }
+    if (digits.length === 16) return digits;
+    return '';
+  }
+
+  function _cleanDocFieldVal(raw, maxLen) {
+    let s = String(raw || '').replace(/\r/g, ' ').replace(/\t+/g, '  ').trim();
+    s = s.replace(/^[:.\-\s]+/, '');
+    s = s.split(/\s{2,}(?=(?:No(?:mor)?\.?|NIK|NPWP|NIB|NITKU|SIA|SIPA|STRA|Masa|Berlaku|Alamat|Telp|Telepon|Email|Cabang|Atas\s+Nama|A\.?\s*N\.?)\b)/i)[0];
+    s = s.replace(/\s+/g, ' ').replace(/[:;,]+$/, '').trim();
+    if (maxLen && s.length > maxLen) s = s.slice(0, maxLen).trim();
+    return s;
+  }
+
+  function _extractDocLine(text, labelRegex, maxLen) {
+    if (!text) return '';
+    const m = String(text).match(labelRegex);
+    if (!m || !m[1]) return '';
+    return _cleanDocFieldVal(m[1], maxLen || 90);
+  }
+
+  function _readFileAsDataUrlPromise(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Gagal membaca berkas.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function _extractLightweightPdfText(dataUrl) {
+    try {
+      const b64 = String(dataUrl || '').split(',')[1] || '';
+      if (!b64 || typeof atob !== 'function') return '';
+      const rawBin = atob(b64.slice(0, 240000));
+      const chunks = [];
+      const litRe = /\(([^()]{3,160})\)/g;
+      let m;
+      while ((m = litRe.exec(rawBin)) !== null) {
+        const cleaned = m[1].replace(/\\([()\\])/g, '$1').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (cleaned.length >= 3 && /[A-Za-z0-9]/.test(cleaned)) {
+          const printableRatio = cleaned.replace(/[^A-Za-z0-9 .,:;/\-@()]/g, '').length / cleaned.length;
+          if (printableRatio >= 0.72) chunks.push(cleaned);
+        }
+        if (chunks.length >= 160) break;
+      }
+      if (chunks.length) return chunks.join('\n');
+      const plain = rawBin.replace(/[^\x20-\x7E\r\n]/g, ' ');
+      return plain.split(/\r?\n/).filter((ln) => /(SIA|NIB|NPWP|NIK|NITKU|SIPA|STRA|APOTEK|REKENING|BANK|BERLAKU|NAMA|ALAMAT)/i.test(ln)).slice(0, 60).join('\n');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function _detectBankNameFromText(str) {
+    const s = String(str || '');
+    const bankRules = [
+      [/\b(?:BANK\s+SYARIAH\s+INDONESIA|BSI)\b/i, 'Bank BSI'],
+      [/\b(?:BANK\s+RAKYAT\s+INDONESIA|BRI)\b/i, 'Bank BRI'],
+      [/\b(?:BANK\s+CENTRAL\s+ASIA|BCA)\b/i, 'Bank BCA'],
+      [/\b(?:BANK\s+NEGARA\s+INDONESIA|BNI)\b/i, 'Bank BNI'],
+      [/\b(?:BANK\s+)?MANDIRI\b/i, 'Bank Mandiri'],
+      [/\b(?:BANK\s+TABUNGAN\s+NEGARA|BTN)\b/i, 'Bank BTN'],
+      [/\b(?:CIMB(?:\s+NIAGA)?)\b/i, 'Bank CIMB Niaga'],
+      [/\bPERMATA\b/i, 'Bank Permata'],
+      [/\bDANAMON\b/i, 'Bank Danamon'],
+      [/\bMUAMALAT\b/i, 'Bank Muamalat'],
+      [/\bSULSELBAR\b/i, 'Bank Sulselbar'],
+      [/\bOCBC\b/i, 'Bank OCBC'],
+      [/\bBJB\b/i, 'Bank BJB'],
+      [/\bMAYBANK\b/i, 'Maybank'],
+      [/\bMEGA\b/i, 'Bank Mega']
+    ];
+    for (let i = 0; i < bankRules.length; i++) {
+      if (bankRules[i][0].test(s)) return bankRules[i][1];
+    }
+    return '';
+  }
+
+  function _detectBadanUsaha(str) {
+    const s = String(str || '');
+    if (/\b(?:PERSEROAN\s+TERBATAS|PT\.?)\b/i.test(s)) return 'Perseroan Terbatas (PT)';
+    if (/\b(?:COMMANDITAIRE|CV\.?)\b/i.test(s)) return 'Commanditaire Vennootschap (CV)';
+    if (/\bKOPERASI\b/i.test(s)) return 'Koperasi';
+    if (/\bYAYASAN\b/i.test(s)) return 'Yayasan';
+    if (/\b(?:PERORANGAN|PERSEORANGAN)\b/i.test(s)) return 'Perorangan';
+    return '';
+  }
+
+  function parseProfileDocumentFields(docKey, rawText, fileName) {
+    const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
+    const fname = String(fileName || '').trim();
+    const fnameNoExt = fname.replace(/\.[a-z0-9]+$/i, '');
+    const fnameSpaced = fnameNoExt.replace(/[_]+/g, ' ');
+    const updates = [];
+    const seen = Object.create(null);
+
+    const add = (id, storeKey, label, val) => {
+      const v = _cleanDocFieldVal(val, 140);
+      if (!v) return;
+      if (seen[storeKey]) return;
+      seen[storeKey] = v;
+      updates.push({ id, storeKey, label, value: v });
+    };
+
+    const fnDate = _fmtDocDateDmy(fnameSpaced);
+
+    if (docKey === 'sia') {
+      const noSiaTxt = _extractDocLine(text, /\b(?:Nomor|No\.?)\s*(?:SIA|Surat\s+Izin\s+Apotek|SK(?:\s+SIA)?)\s*[:.]?\s*([^\n]{5,65})/i, 65)
+        || ((text.match(/\b(\d{2,4}[./-][A-Z0-9./-]*SIA[A-Z0-9./-]*)\b/i) || [])[1] || '');
+      let noSiaFn = '';
+      const fnSiaM = fnameNoExt.match(/(?:SIA)[_\-\s]+([A-Z0-9][A-Z0-9.\-_\/]{3,45})/i);
+      if (fnSiaM && /\d/.test(fnSiaM[1])) {
+        noSiaFn = fnSiaM[1].replace(/\s+/g, '').replace(/(?:19|20)\d{2}[-_]\d{2}[-_]\d{2}|\d{2}[-_]\d{2}[-_](?:19|20)\d{2}/g, '').replace(/[_\-]+$/, '');
+      }
+      add('profNoSia', 'no_sia', 'No. SIA', (/\d/.test(noSiaTxt) ? noSiaTxt : '') || noSiaFn);
+
+      const tglRaw = _extractDocLine(text, /\b(?:Masa\s+Berlaku|Berlaku\s*(?:s\.?\/?\.?d\.?|sampai(?:\s+dengan)?|hingga)?|Tgl\.?\s*Berakhir|Berakhir(?:\s+pada)?)\s*[:.]?\s*([^\n]{6,35})/i, 35);
+      add('profTglSia', 'tgl_berlaku_sia', 'Berlaku SIA', _fmtDocDateDmy(tglRaw) || fnDate);
+
+      const namaApotek = _extractDocLine(text, /\b(?:Nama\s+(?:Apotek|Sarana)|Memberikan\s+Izin\s+Kepada)\s*[:.]?\s*([^\n]{3,80})/i, 70)
+        || ((text.match(/\b(APOTEK\s+[A-Z0-9][A-Za-z0-9 .,'-]{2,45})/i) || [])[1] || '');
+      if (namaApotek && !/^(?:Dinas|Pemerintah|DPMPTSP|Kabupaten|Kota)/i.test(namaApotek)) {
+        add('profNamaUsaha', 'nama_usaha', 'Nama Usaha', namaApotek);
+      }
+      const alamat = _extractDocLine(text, /\b(?:Alamat(?:\s+Apotek|\s+Sarana|\s+Usaha)?|Lokasi)\s*[:.]?\s*([^\n]{8,140})/i, 130);
+      add('profAlamatUsaha', 'alamat_usaha', 'Alamat', alamat);
+    } else if (docKey === 'nib') {
+      const nibNum = (text.match(/\b(?:NIB|Nomor\s+Induk\s+Berusaha)\s*[:.]?\s*(\d{13})\b/i) || [])[1]
+        || (text.match(/\b(\d{13})\b/) || [])[1]
+        || (fnameNoExt.match(/(\d{13})/) || [])[1] || '';
+      add('profNibOss', 'nib_oss', 'NIB OSS', nibNum);
+
+      const jbu = _detectBadanUsaha(text) || _detectBadanUsaha(fnameSpaced);
+      add('profJenisBadanUsaha', 'jenis_badan_usaha', 'Badan Usaha', jbu);
+
+      const npwpRaw = _extractDocLine(text, /\b(?:NPWP(?:\s+Badan|\s+Perusahaan|\s+Usaha)?)\s*[:.]?\s*([0-9.\-\s]{15,24})/i, 24)
+        || ((text.match(/\b(\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3})\b/) || [])[1] || '');
+      add('profNpwpUsaha', 'npwp_usaha', 'NPWP Usaha', _fmtDocNpwp(npwpRaw));
+
+      const namaPelaku = _extractDocLine(text, /\b(?:Nama\s+(?:Pelaku\s+Usaha|Perusahaan|Usaha|Badan\s+Usaha))\s*[:.]?\s*([^\n]{3,80})/i, 70);
+      add('profNamaUsaha', 'nama_usaha', 'Nama Usaha', namaPelaku);
+
+      const emailM = (text.match(/\b(?:Email|Surel)\s*[:.]?\s*([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/i) || [])[1]
+        || ((text.match(/\b([a-zA-Z0-9._%+-]+@(?!oss\.go\.id|bkpm\.go\.id)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\b/i) || [])[1] || '');
+      add('profEmailUsaha', 'email_usaha', 'Email Usaha', emailM);
+
+      const telpM = (text.match(/\b(?:No\.?\s*Telp|Telepon|Nomor\s+Telepon|Telp|HP)\s*[:.]?\s*((?:\+62|62|0)\d[\d\s\-]{7,15})/i) || [])[1] || '';
+      add('profTelpUsaha', 'telepon_usaha', 'Telepon', telpM);
+
+      const alamat = _extractDocLine(text, /\b(?:Alamat(?:\s+Kantor|\s+Usaha)?)\s*[:.]?\s*([^\n]{8,140})/i, 130);
+      add('profAlamatUsaha', 'alamat_usaha', 'Alamat', alamat);
+    } else if (docKey === 'npwp_usaha') {
+      const npwpRaw = _extractDocLine(text, /\b(?:NPWP)\s*[:.]?\s*([0-9.\-\s]{15,24})/i, 24)
+        || ((text.match(/\b(\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3})\b/) || [])[1] || '')
+        || ((text.match(/\b(\d{15,16})\b/) || [])[1] || '')
+        || ((fnameNoExt.match(/(\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}|\d{15,16})/) || [])[1] || '');
+      add('profNpwpUsaha', 'npwp_usaha', 'NPWP Usaha', _fmtDocNpwp(npwpRaw));
+
+      const nitkuRaw = (text.match(/\bNITKU\s*[:.]?\s*(\d{16,22})\b/i) || [])[1]
+        || (text.match(/\b(\d{22})\b/) || [])[1]
+        || (fnameSpaced.match(/\b(\d{22})\b/) || [])[1] || '';
+      add('profNitku', 'nitku', 'NITKU', nitkuRaw);
+
+      const namaWp = _extractDocLine(text, /\b(?:Nama(?:\s+Wajib\s+Pajak|\s+Perusahaan|\s+Usaha)?)\s*[:.]?\s*([^\n]{3,80})/i, 70)
+        || ((text.match(/\b((?:APOTEK|PT\.?|CV\.?)\s+[A-Z0-9][A-Za-z0-9 .,'-]{2,50})/i) || [])[1] || '');
+      if (namaWp && !/^(?:Kementerian|Direktorat|KPP|Pajak)/i.test(namaWp)) {
+        add('profNamaUsaha', 'nama_usaha', 'Nama Usaha', namaWp);
+      }
+      const alamat = _extractDocLine(text, /\b(?:Alamat)\s*[:.]?\s*([^\n]{8,140})/i, 130);
+      add('profAlamatUsaha', 'alamat_usaha', 'Alamat', alamat);
+    } else if (docKey === 'ktp_pemilik') {
+      const nik = (text.match(/\b(?:NIK)\s*[:.]?\s*(\d{16})\b/i) || [])[1]
+        || (text.match(/\b(\d{16})\b/) || [])[1]
+        || (fnameNoExt.match(/(\d{16})/) || [])[1] || '';
+      add('profKtpPemilik', 'ktp_pemilik', 'NIK KTP', nik);
+
+      const namaKtp = _extractDocLine(text, /\b(?:Nama(?:\s+Lengkap)?)\s*[:.]?\s*([A-Za-z][A-Za-z .,'-]{2,60})/i, 60);
+      if (namaKtp && !/^(?:Tempat|Jenis|Alamat|Agama|Status|Pekerjaan|Provinsi|Kabupaten|Kota)/i.test(namaKtp)) {
+        add('profNamaPemilik', 'nama_pemilik', 'Nama Pemilik', namaKtp);
+      }
+    } else if (docKey === 'npwp_pemilik') {
+      const npwpRaw = _extractDocLine(text, /\b(?:NPWP)\s*[:.]?\s*([0-9.\-\s]{15,24})/i, 24)
+        || ((text.match(/\b(\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3})\b/) || [])[1] || '')
+        || ((fnameNoExt.match(/(\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3}|\d{15,16})/) || [])[1] || '');
+      add('profNpwpPemilik', 'npwp_pemilik', 'NPWP Pemilik', _fmtDocNpwp(npwpRaw));
+
+      const nik = (text.match(/\b(?:NIK)\s*[:.]?\s*(\d{16})\b/i) || [])[1] || '';
+      add('profKtpPemilik', 'ktp_pemilik', 'NIK KTP', nik);
+
+      const nama = _extractDocLine(text, /\b(?:Nama(?:\s+Wajib\s+Pajak)?)\s*[:.]?\s*([A-Za-z][A-Za-z .,'-]{2,60})/i, 60);
+      if (nama && !/^(?:Kementerian|Direktorat|KPP|Pajak)/i.test(nama)) {
+        add('profNamaPemilik', 'nama_pemilik', 'Nama Pemilik', nama);
+      }
+    } else if (docKey === 'sipa_pemilik' || docKey === 'sipa_pendamping_1' || docKey === 'sipa_pendamping_2') {
+      const isP1 = docKey === 'sipa_pendamping_1';
+      const isP2 = docKey === 'sipa_pendamping_2';
+      const noSipa = _extractDocLine(text, /\b(?:No(?:mor)?\.?\s*SIPA)\s*[:.]?\s*([^\n]{5,60})/i, 60)
+        || ((text.match(/\b(\d{4,}[./-]SIPA[A-Z0-9./\-_]{3,})\b/i) || [])[1] || '')
+        || (function () {
+          const mFn = fnameNoExt.match(/SIPA[_\-\s]+([A-Z0-9][A-Z0-9.\-_\/]{4,40})/i);
+          return (mFn && /\d/.test(mFn[1]) && !/^Pendamping/i.test(mFn[1])) ? mFn[1] : '';
+        })();
+      const noStra = _extractDocLine(text, /\b(?:No(?:mor)?\.?\s*STRA)\s*[:.]?\s*([^\n]{5,60})/i, 60)
+        || ((text.match(/\b(\d{4,}[./-]STRA[A-Z0-9./\-_]{3,})\b/i) || [])[1] || '')
+        || (function () {
+          const mFn = fnameNoExt.match(/STRA[_\-\s]+([A-Z0-9][A-Z0-9.\-_\/]{4,40})/i);
+          return (mFn && /\d/.test(mFn[1])) ? mFn[1] : '';
+        })();
+      const namaAp = _extractDocLine(text, /\b(?:Nama(?:\s+Apoteker)?|Kepada)\s*[:.]?\s*([^\n]{3,70})/i, 65)
+        || ((text.match(/\b(apt\.?\s+[A-Za-z][A-Za-z .,'-]{2,55})/i) || [])[1] || '');
+
+      if (isP1 || isP2) {
+        const pfx = isP1 ? 'profAping1' : 'profAping2';
+        const tag = isP1 ? 'ap1' : 'ap2';
+        add(pfx + 'Sipa', tag + '_no_sipa', 'No. SIPA', noSipa);
+        add(pfx + 'Stra', tag + '_no_stra', 'No. STRA', noStra);
+        if (namaAp && !/^(?:Dinas|Kepala|Pemerintah)/i.test(namaAp)) {
+          add(pfx + 'Nama', tag + '_nama', 'Nama Apoteker', namaAp);
+        }
+        const emailAp = (text.match(/\b([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\b/i) || [])[1] || '';
+        const telpAp = (text.match(/\b(?:No\.?\s*Telp|Telp|HP|WA|Telepon)\s*[:.]?\s*((?:\+62|62|0)\d[\d\s\-]{7,15})/i) || [])[1] || '';
+        add(pfx + 'Email', tag + '_email', 'Email', emailAp);
+        add(pfx + 'Telp', tag + '_telp', 'Telepon', telpAp);
+      } else {
+        add('profSipaPemilik', 'sipa_pemilik', 'No. SIPA', noSipa);
+        add('profStraPemilik', 'stra_pemilik', 'No. STRA', noStra);
+        const tglRaw = _extractDocLine(text, /\b(?:Masa\s+Berlaku|Berlaku\s*(?:s\.?\/?\.?d\.?|sampai(?:\s+dengan)?|hingga)?|Berakhir)\s*[:.]?\s*([^\n]{6,35})/i, 35);
+        add('profMasaSipa', 'tgl_berlaku_sipa', 'Masa SIPA', _fmtDocDateDmy(tglRaw) || fnDate);
+        if (namaAp && !/^(?:Dinas|Kepala|Pemerintah)/i.test(namaAp)) {
+          add('profNamaPemilik', 'nama_pemilik', 'Nama APJ', namaAp);
+        }
+      }
+    } else if (docKey === 'buku_rekening') {
+      const bankNama = _detectBankNameFromText(text) || _detectBankNameFromText(fnameSpaced);
+      add('profBankNama', 'bank_nama', 'Nama Bank', bankNama);
+
+      let rekNo = _extractDocLine(text, /\b(?:No(?:mor)?\.?\s*(?:Rekening|Rek\.?|Account))\s*[:.]?\s*([0-9][0-9\-\s]{7,24})/i, 26);
+      if (!rekNo) {
+        const mTxtRek = text.match(/\b(\d{9,18})\b/);
+        const mFnRek = fnameSpaced.match(/\b(\d{9,18})\b/);
+        rekNo = (mTxtRek && mTxtRek[1]) || (mFnRek && mFnRek[1]) || '';
+      }
+      add('profBankNo', 'bank_nomor_rekening', 'No. Rekening', rekNo ? rekNo.replace(/\s+/g, '') : '');
+
+      const atasNama = _extractDocLine(text, /\b(?:Atas\s+Nama|A\s*\/\s*N|A\.N\.|Nama\s+(?:Pemilik|Nasabah|Rekening))\s*[:.]?\s*([^\n]{3,70})/i, 70);
+      add('profBankAkun', 'bank_akun_nama', 'Atas Nama', atasNama);
+
+      const cabang = _extractDocLine(text, /\b(?:Kantor\s+Cabang|Cabang|KCP|KC)\s*[:.]?\s*([^\n]{2,60})/i, 60);
+      add('profBankCabang', 'bank_cabang', 'Cabang Bank', cabang);
+    } else if (docKey === 'foto_outlet') {
+      const namaUsahaEl = document.getElementById('profNamaUsaha');
+      const curNama = namaUsahaEl ? String(namaUsahaEl.value || '').trim() : '';
+      const detectedUsaha = (text.match(/\b(APOTEK\s+[A-Z0-9][A-Za-z0-9 .,'-]{2,45})/i) || [])[1] || '';
+      if (!curNama && detectedUsaha) {
+        add('profNamaUsaha', 'nama_usaha', 'Nama Usaha', detectedUsaha);
+      }
+    }
+
+    return { docKey, fileName: fname, values: seen, updates };
+  }
+
+  global.parseProfileDocumentFields = parseProfileDocumentFields;
+
+  function _setDocSyncMetaUi(docKey, html, cls) {
+    const metaEl = document.getElementById('profDocSyncMeta_' + docKey);
+    if (!metaEl) return;
+    if (!html) {
+      metaEl.className = 'w-full hidden';
+      metaEl.innerHTML = '';
       return;
     }
+    metaEl.className = 'w-full ons-doc-sync-pill ' + (cls || '');
+    metaEl.innerHTML = html;
+  }
+
+  function _applyParsedProfileFieldsToForm(parsed) {
+    if (!parsed || !Array.isArray(parsed.updates)) return [];
+    const applied = [];
+    parsed.updates.forEach((u) => {
+      const el = document.getElementById(u.id);
+      if (!el || el.disabled || el.readOnly) return;
+      if (String(el.value || '').trim() === String(u.value || '').trim()) {
+        applied.push(u);
+        return;
+      }
+      el.value = u.value;
+      try {
+        el.classList.remove('ons-field-autosynced');
+        void el.offsetWidth;
+        el.classList.add('ons-field-autosynced');
+      } catch (_) {}
+      applied.push(u);
+    });
+    if (applied.length) {
+      if (typeof global.refreshProfileKopPreview === 'function') global.refreshProfileKopPreview();
+      if (typeof global.refreshBankCardMockup === 'function') global.refreshBankCardMockup();
+      if (typeof global.updateGmapsLinkFromInputs === 'function') global.updateGmapsLinkFromInputs();
+      const namaUsahaEl = document.getElementById('profNamaUsaha');
+      const noSiaEl = document.getElementById('profNoSia');
+      const heroNamaEl = document.getElementById('profHeroNamaUsaha');
+      const heroSiaTxtEl = document.getElementById('profHeroSiaText');
+      if (heroNamaEl && namaUsahaEl && namaUsahaEl.value) heroNamaEl.textContent = namaUsahaEl.value;
+      if (heroSiaTxtEl && noSiaEl && noSiaEl.value) heroSiaTxtEl.textContent = 'SIA: ' + noSiaEl.value;
+    }
+    return applied;
+  }
+
+  function _buildStoreProfilePayloadFromForm() {
     const cur = S().getStoreProfile();
     const getFieldVal = (id, fallback) => {
       const el = document.getElementById(id);
       if (el) return String(el.value || '').trim();
       return fallback !== undefined ? fallback : '';
     };
-    const v = (id) => getFieldVal(id, '');
+    const resolveDocVal = (domId, draftObj, draftProp, storeFallback) => {
+      const el = document.getElementById(domId);
+      if (el) return String(el.value || '').trim();
+      if (draftObj && draftObj[draftProp]) return String(draftObj[draftProp] || '').trim();
+      return String(storeFallback || '').trim();
+    };
 
-    const docFotoOutlet = v('profDocUrl_foto_outlet') || (profileDocsDraft.foto_outlet && profileDocsDraft.foto_outlet.dataUrl) || cur.foto_outlet_url || '';
-    const docFotoOutletName = v('profDocName_foto_outlet') || (profileDocsDraft.foto_outlet && profileDocsDraft.foto_outlet.name) || cur.file_foto_outlet_name || '';
+    const docFotoOutlet = resolveDocVal('profDocUrl_foto_outlet', profileDocsDraft.foto_outlet, 'dataUrl', cur.foto_outlet_url);
+    const docFotoOutletName = resolveDocVal('profDocName_foto_outlet', profileDocsDraft.foto_outlet, 'name', cur.file_foto_outlet_name);
 
-    const docNpwpUsaha = v('profDocUrl_npwp_usaha') || (profileDocsDraft.npwp_usaha && profileDocsDraft.npwp_usaha.dataUrl) || cur.file_npwp_usaha_url || '';
-    const docNpwpUsahaName = v('profDocName_npwp_usaha') || (profileDocsDraft.npwp_usaha && profileDocsDraft.npwp_usaha.name) || cur.file_npwp_usaha_name || '';
+    const docNpwpUsaha = resolveDocVal('profDocUrl_npwp_usaha', profileDocsDraft.npwp_usaha, 'dataUrl', cur.file_npwp_usaha_url);
+    const docNpwpUsahaName = resolveDocVal('profDocName_npwp_usaha', profileDocsDraft.npwp_usaha, 'name', cur.file_npwp_usaha_name);
 
-    const docNib = v('profDocUrl_nib') || (profileDocsDraft.nib && profileDocsDraft.nib.dataUrl) || cur.file_nib_url || '';
-    const docNibName = v('profDocName_nib') || (profileDocsDraft.nib && profileDocsDraft.nib.name) || cur.file_nib_name || '';
+    const docNib = resolveDocVal('profDocUrl_nib', profileDocsDraft.nib, 'dataUrl', cur.file_nib_url);
+    const docNibName = resolveDocVal('profDocName_nib', profileDocsDraft.nib, 'name', cur.file_nib_name);
 
-    const docSia = v('profDocUrl_sia') || (profileDocsDraft.sia && profileDocsDraft.sia.dataUrl) || cur.file_sia_url || '';
-    const docSiaName = v('profDocName_sia') || (profileDocsDraft.sia && profileDocsDraft.sia.name) || cur.file_sia_name || '';
+    const docSia = resolveDocVal('profDocUrl_sia', profileDocsDraft.sia, 'dataUrl', cur.file_sia_url);
+    const docSiaName = resolveDocVal('profDocName_sia', profileDocsDraft.sia, 'name', cur.file_sia_name);
 
-    const docKtpPemilik = v('profDocUrl_ktp_pemilik') || (profileDocsDraft.ktp_pemilik && profileDocsDraft.ktp_pemilik.dataUrl) || cur.file_ktp_url || '';
-    const docKtpPemilikName = v('profDocName_ktp_pemilik') || (profileDocsDraft.ktp_pemilik && profileDocsDraft.ktp_pemilik.name) || cur.file_ktp_name || '';
+    const docKtpPemilik = resolveDocVal('profDocUrl_ktp_pemilik', profileDocsDraft.ktp_pemilik, 'dataUrl', cur.file_ktp_url);
+    const docKtpPemilikName = resolveDocVal('profDocName_ktp_pemilik', profileDocsDraft.ktp_pemilik, 'name', cur.file_ktp_name);
 
-    const docNpwpPemilik = v('profDocUrl_npwp_pemilik') || (profileDocsDraft.npwp_pemilik && profileDocsDraft.npwp_pemilik.dataUrl) || cur.file_npwp_pemilik_url || '';
-    const docNpwpPemilikName = v('profDocName_npwp_pemilik') || (profileDocsDraft.npwp_pemilik && profileDocsDraft.npwp_pemilik.name) || cur.file_npwp_pemilik_name || '';
+    const docNpwpPemilik = resolveDocVal('profDocUrl_npwp_pemilik', profileDocsDraft.npwp_pemilik, 'dataUrl', cur.file_npwp_pemilik_url);
+    const docNpwpPemilikName = resolveDocVal('profDocName_npwp_pemilik', profileDocsDraft.npwp_pemilik, 'name', cur.file_npwp_pemilik_name);
 
-    const docSipaPemilik = v('profDocUrl_sipa_pemilik') || (profileDocsDraft.sipa_pemilik && profileDocsDraft.sipa_pemilik.dataUrl) || cur.file_sipa_url || '';
-    const docSipaPemilikName = v('profDocName_sipa_pemilik') || (profileDocsDraft.sipa_pemilik && profileDocsDraft.sipa_pemilik.name) || cur.file_sipa_name || '';
+    const docSipaPemilik = resolveDocVal('profDocUrl_sipa_pemilik', profileDocsDraft.sipa_pemilik, 'dataUrl', cur.file_sipa_url);
+    const docSipaPemilikName = resolveDocVal('profDocName_sipa_pemilik', profileDocsDraft.sipa_pemilik, 'name', cur.file_sipa_name);
 
-    const docSipaP1 = v('profDocUrl_sipa_pendamping_1') || (profileDocsDraft.sipa_pendamping_1 && profileDocsDraft.sipa_pendamping_1.dataUrl) || (cur.apoteker_pendamping && cur.apoteker_pendamping[0] && cur.apoteker_pendamping[0].file_sipa) || cur.file_sipa_pendamping_1_url || '';
-    const docSipaP1Name = v('profDocName_sipa_pendamping_1') || (profileDocsDraft.sipa_pendamping_1 && profileDocsDraft.sipa_pendamping_1.name) || cur.file_sipa_pendamping_1_name || '';
+    const docSipaP1 = resolveDocVal('profDocUrl_sipa_pendamping_1', profileDocsDraft.sipa_pendamping_1, 'dataUrl', (cur.apoteker_pendamping && cur.apoteker_pendamping[0] && cur.apoteker_pendamping[0].file_sipa) || cur.file_sipa_pendamping_1_url);
+    const docSipaP1Name = resolveDocVal('profDocName_sipa_pendamping_1', profileDocsDraft.sipa_pendamping_1, 'name', cur.file_sipa_pendamping_1_name);
 
-    const docSipaP2 = v('profDocUrl_sipa_pendamping_2') || (profileDocsDraft.sipa_pendamping_2 && profileDocsDraft.sipa_pendamping_2.dataUrl) || (cur.apoteker_pendamping && cur.apoteker_pendamping[1] && cur.apoteker_pendamping[1].file_sipa) || cur.file_sipa_pendamping_2_url || '';
-    const docSipaP2Name = v('profDocName_sipa_pendamping_2') || (profileDocsDraft.sipa_pendamping_2 && profileDocsDraft.sipa_pendamping_2.name) || cur.file_sipa_pendamping_2_name || '';
+    const docSipaP2 = resolveDocVal('profDocUrl_sipa_pendamping_2', profileDocsDraft.sipa_pendamping_2, 'dataUrl', (cur.apoteker_pendamping && cur.apoteker_pendamping[1] && cur.apoteker_pendamping[1].file_sipa) || cur.file_sipa_pendamping_2_url);
+    const docSipaP2Name = resolveDocVal('profDocName_sipa_pendamping_2', profileDocsDraft.sipa_pendamping_2, 'name', cur.file_sipa_pendamping_2_name);
 
-    const docBukuRekening = v('profDocUrl_buku_rekening') || (profileDocsDraft.buku_rekening && profileDocsDraft.buku_rekening.dataUrl) || cur.file_buku_rekening_url || '';
-    const docBukuRekeningName = v('profDocName_buku_rekening') || (profileDocsDraft.buku_rekening && profileDocsDraft.buku_rekening.name) || cur.file_buku_rekening_name || '';
+    const docBukuRekening = resolveDocVal('profDocUrl_buku_rekening', profileDocsDraft.buku_rekening, 'dataUrl', cur.file_buku_rekening_url);
+    const docBukuRekeningName = resolveDocVal('profDocName_buku_rekening', profileDocsDraft.buku_rekening, 'name', cur.file_buku_rekening_name);
 
     const pubAccEl = document.getElementById('profPublicAccess');
     const pubAccVal = pubAccEl ? (pubAccEl.type === 'checkbox' ? pubAccEl.checked : (pubAccEl.value === 'true' || pubAccEl.value === '1')) : true;
 
-    const payload = {
+    const ap1Base = (cur.apoteker_pendamping && cur.apoteker_pendamping[0]) || {};
+    const ap2Base = (cur.apoteker_pendamping && cur.apoteker_pendamping[1]) || {};
+
+    return {
       nama_pemilik: getFieldVal('profNamaPemilik', cur.nama_pemilik),
       jabatan_pemilik: getFieldVal('profJabatanPemilik', cur.jabatan_pemilik || 'Pemilik Sarana Apotek & Apoteker'),
       sipa_pemilik: getFieldVal('profSipaPemilik', cur.sipa_pemilik),
@@ -14988,12 +15203,294 @@ S. prn 3 dd 1 tab</textarea>
       file_buku_rekening_url: docBukuRekening,
       file_buku_rekening_name: docBukuRekeningName,
       apoteker_pendamping: [
-        Object.assign({}, (cur.apoteker_pendamping && cur.apoteker_pendamping[0]) || {}, { file_sipa: docSipaP1 }),
-        Object.assign({}, (cur.apoteker_pendamping && cur.apoteker_pendamping[1]) || {}, { file_sipa: docSipaP2 })
+        Object.assign({}, ap1Base, {
+          nama: getFieldVal('profAping1Nama', ap1Base.nama || ''),
+          telp: getFieldVal('profAping1Telp', ap1Base.telp || ''),
+          email: getFieldVal('profAping1Email', ap1Base.email || ''),
+          no_stra: getFieldVal('profAping1Stra', ap1Base.no_stra || ''),
+          no_sipa: getFieldVal('profAping1Sipa', ap1Base.no_sipa || ''),
+          file_sipa: docSipaP1
+        }),
+        Object.assign({}, ap2Base, {
+          nama: getFieldVal('profAping2Nama', ap2Base.nama || ''),
+          telp: getFieldVal('profAping2Telp', ap2Base.telp || ''),
+          email: getFieldVal('profAping2Email', ap2Base.email || ''),
+          no_stra: getFieldVal('profAping2Stra', ap2Base.no_stra || ''),
+          no_sipa: getFieldVal('profAping2Sipa', ap2Base.no_sipa || ''),
+          file_sipa: docSipaP2
+        })
       ],
       terkonfirmasi: 'YA',
-      dikonfirmasi_oleh: (document.getElementById('profNamaPemilik') || {}).value || (cur.nama_pemilik || 'Apoteker Penanggung Jawab')
+      dikonfirmasi_oleh: getFieldVal('profNamaPemilik', cur.nama_pemilik || 'Apoteker Penanggung Jawab')
     };
+  }
+
+  function _syncOwnerSessionSnapshot(saved) {
+    if (!saved || !S().AppState || !S().AppState.user || S().AppState.user.role !== 'Pemilik') return;
+    S().AppState.user.nama_lengkap = saved.nama_pemilik;
+    S().AppState.user.no_sipa = saved.sipa_pemilik;
+    const ses = API() && API().getSession && API().getSession();
+    if (ses && ses.user && typeof API().setSession === 'function') {
+      ses.user = Object.assign({}, ses.user, {
+        nama_lengkap: saved.nama_pemilik,
+        no_sipa: saved.sipa_pemilik || ses.user.no_sipa
+      });
+      API().setSession(ses);
+    }
+  }
+
+  async function _syncProfileChangesSilently(docKey) {
+    const cur = S().getStoreProfile();
+    const payload = _buildStoreProfilePayloadFromForm();
+    const localSaved = S().setStoreProfile(Object.assign({}, cur, payload));
+    _syncOwnerSessionSnapshot(localSaved);
+
+    if (!API() || typeof API().callApi !== 'function') {
+      return { cloudSynced: false, saved: localSaved };
+    }
+    try {
+      const res = await API().callApi('profil.save', payload, { isWrite: true, silent: true });
+      const rawProf = (res && (res.profile || res.item)) || (res && res.nama_usaha ? res : null);
+      const mergedSaved = S().setStoreProfile(Object.assign({}, cur, payload, rawProf || {}));
+      _syncOwnerSessionSnapshot(mergedSaved);
+
+      if (docKey && rawProf) {
+        const urlMap = {
+          foto_outlet: rawProf.foto_outlet_url,
+          npwp_usaha: rawProf.file_npwp_usaha_url,
+          nib: rawProf.file_nib_url,
+          sia: rawProf.file_sia_url,
+          ktp_pemilik: rawProf.file_ktp_url,
+          npwp_pemilik: rawProf.file_npwp_pemilik_url,
+          sipa_pemilik: rawProf.file_sipa_url,
+          sipa_pendamping_1: (rawProf.apoteker_pendamping && rawProf.apoteker_pendamping[0] && rawProf.apoteker_pendamping[0].file_sipa) || rawProf.file_sipa_pendamping_1_url,
+          sipa_pendamping_2: (rawProf.apoteker_pendamping && rawProf.apoteker_pendamping[1] && rawProf.apoteker_pendamping[1].file_sipa) || rawProf.file_sipa_pendamping_2_url,
+          buku_rekening: rawProf.file_buku_rekening_url
+        };
+        const cloudUrl = urlMap[docKey];
+        if (cloudUrl) {
+          const urlEl = document.getElementById('profDocUrl_' + docKey);
+          if (urlEl) urlEl.value = cloudUrl;
+          if (profileDocsDraft[docKey]) profileDocsDraft[docKey].dataUrl = cloudUrl;
+        }
+      }
+      return { cloudSynced: true, saved: mergedSaved };
+    } catch (_) {
+      return { cloudSynced: false, saved: localSaved };
+    }
+  }
+
+  async function _extractTextFromProfileUpload(file, rawDataUrl) {
+    let text = '';
+    const isPdf = (file.type === 'application/pdf') || /\.pdf$/i.test(file.name || '') || /^data:application\/pdf/i.test(rawDataUrl || '');
+    const isImage = /^image\//i.test(file.type || '') || /^data:image\//i.test(rawDataUrl || '');
+
+    if ((isPdf || isImage) && !global.ONSInvoiceScanner && typeof global.ensureErpGroup === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      try {
+        await Promise.race([
+          global.ensureErpGroup('scanners'),
+          new Promise((r) => setTimeout(r, 3500))
+        ]);
+      } catch (_) {}
+    }
+
+    const scanner = global.ONSInvoiceScanner;
+    if (isPdf) {
+      if (scanner && typeof scanner.extractFromPdfFile === 'function') {
+        try {
+          const res = await scanner.extractFromPdfFile(file);
+          if (res && res.text && String(res.text).trim().length >= 8) {
+            text = String(res.text);
+          } else if (res && Array.isArray(res.pageImages) && res.pageImages.length && typeof scanner.recognizeImageText === 'function') {
+            text = String(await scanner.recognizeImageText(res.pageImages[0]) || '');
+          }
+        } catch (_) {}
+      }
+      if (!text || text.trim().length < 6) {
+        const fallbackTxt = _extractLightweightPdfText(rawDataUrl);
+        if (fallbackTxt) text = fallbackTxt;
+      }
+    } else if (isImage && scanner && typeof scanner.recognizeImageText === 'function') {
+      try {
+        let ocrInput = rawDataUrl;
+        if (typeof scanner.preprocessInvoiceImage === 'function') {
+          try {
+            ocrInput = await scanner.preprocessInvoiceImage(rawDataUrl, 'gray');
+          } catch (_) {
+            ocrInput = rawDataUrl;
+          }
+        }
+        text = String(await scanner.recognizeImageText(ocrInput) || '');
+      } catch (_) {}
+    }
+    return text;
+  }
+
+  global.handleProfileImageUpload = async (kind, inputEl) => {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    try {
+      let dataUrl;
+      if (file.type && file.type.startsWith('image/')) {
+        try {
+          dataUrl = await S().compressImageFile(file, 240, 0.85);
+        } catch (_) {
+          dataUrl = await _readFileAsDataUrlPromise(file);
+        }
+      } else {
+        dataUrl = await _readFileAsDataUrlPromise(file);
+      }
+      const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
+      if (urlInput) urlInput.value = dataUrl;
+      global.refreshProfileLivePreview(kind, dataUrl);
+      const syncRes = await _syncProfileChangesSilently(null);
+      global.toast((kind === 'foto' ? 'Foto profil' : 'Logo usaha') + (syncRes.cloudSynced ? ' diunggah & langsung tersinkron ke profil!' : ' dipilih & tersimpan ke penyimpanan lokal!'), 'ok');
+    } catch (e) {
+      global.toast(e.message || 'Gagal memproses gambar.', 'err');
+    }
+  };
+
+  global.resetProfileMedia = async (kind) => {
+    const val = kind === 'logo' ? './icons/ons-farma-app-icon.png' : '';
+    const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
+    if (urlInput) urlInput.value = val;
+    global.refreshProfileLivePreview(kind, val);
+    if (kind === 'foto') {
+      const fileInp = document.getElementById('profFotoUploadInput');
+      if (fileInp) fileInp.value = '';
+    }
+    await _syncProfileChangesSilently(null);
+    global.toast((kind === 'foto' ? 'Foto profil' : 'Logo usaha') + ' dihapus & disinkronkan.', 'ok');
+  };
+
+  global.handleProfileDocUpload = async (docKey, inputEl) => {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    _setDocSyncMetaUi(docKey, '<span>Membaca berkas &amp; menyinkronkan data ke formulir...</span>');
+    try {
+      const rawDataUrl = await _readFileAsDataUrlPromise(file);
+      let storedDataUrl = rawDataUrl;
+      if (file.type && file.type.startsWith('image/') && rawDataUrl.length > 40000) {
+        try {
+          const compressed = await S().compressImageFile(file, 960, 0.78);
+          if (compressed && compressed.length < storedDataUrl.length) storedDataUrl = compressed;
+        } catch (_) {}
+      }
+
+      const fileName = file.name;
+      profileDocsDraft[docKey] = { dataUrl: storedDataUrl, name: fileName, size: file.size, type: file.type };
+      const urlEl = document.getElementById('profDocUrl_' + docKey);
+      const nameEl = document.getElementById('profDocName_' + docKey);
+      if (urlEl) urlEl.value = storedDataUrl;
+      if (nameEl) nameEl.value = fileName;
+      global.refreshProfileDocStatus(docKey, storedDataUrl, fileName);
+
+      const extractedText = await _extractTextFromProfileUpload(file, rawDataUrl);
+      const parsed = parseProfileDocumentFields(docKey, extractedText, fileName);
+      const applied = _applyParsedProfileFieldsToForm(parsed);
+
+      const syncRes = await _syncProfileChangesSilently(docKey);
+      const syncTag = syncRes.cloudSynced ? 'Tersimpan otomatis ke Cloud' : 'Tersimpan lokal';
+
+      if (applied.length > 0) {
+        const summary = applied.slice(0, 4).map((u) => `<strong>${S().esc(u.label)}:</strong> ${S().esc(u.value)}`).join(' · ');
+        const extra = applied.length > 4 ? ` (+${applied.length - 4} lainnya)` : '';
+        _setDocSyncMetaUi(
+          docKey,
+          `<span>✓ <strong>Tersinkron ${applied.length} kolom</strong> ke formulir: ${summary}${extra} &bull; ${syncTag}</span>`
+        );
+        global.toast(`Berkas "${fileName}" disinkronkan (${applied.length} kolom terisi otomatis) & ${syncTag.toLowerCase()}!`, 'ok');
+      } else {
+        _setDocSyncMetaUi(
+          docKey,
+          `<span>✓ Berkas terlampir &amp; ${syncTag.toLowerCase()} (tidak ada teks otomatis terdeteksi di berkas — isi kolom secara manual bila diperlukan).</span>`,
+          'is-warn'
+        );
+        global.toast(`Berkas "${fileName}" terpasang & ${syncTag.toLowerCase()}!`, 'ok');
+      }
+    } catch (e) {
+      _setDocSyncMetaUi(docKey, `<span>Gagal membaca atau menyinkronkan berkas: ${S().esc((e && e.message) || 'Error')}</span>`, 'is-warn');
+      ONSStore.toast((e && e.message) || 'Gagal membaca berkas.', 'err');
+    }
+  };
+
+  global.viewOrDownloadProfileDoc = (docKey) => {
+    const urlEl = document.getElementById('profDocUrl_' + docKey);
+    const nameEl = document.getElementById('profDocName_' + docKey);
+    let url = (urlEl && urlEl.value) || (profileDocsDraft[docKey] && profileDocsDraft[docKey].dataUrl) || '';
+    const name = (nameEl && nameEl.value) || (profileDocsDraft[docKey] && profileDocsDraft[docKey].name) || `${docKey}.pdf`;
+
+    if (!url) {
+      url = 'data:text/plain;charset=utf-8,' + encodeURIComponent('Dokumen Resmi ' + name + '\nApotek ONS Farma\nTerverifikasi Sistem Digital.');
+    }
+
+    try {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.target = '_blank';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      ONSStore.toast(`Mengunduh berkas "${name}"...`, 'info');
+    } catch (err) {
+      window.open(url, '_blank');
+    }
+  };
+
+  global.removeProfileDoc = async (docKey) => {
+    delete profileDocsDraft[docKey];
+    const urlEl = document.getElementById('profDocUrl_' + docKey);
+    const nameEl = document.getElementById('profDocName_' + docKey);
+    if (urlEl) urlEl.value = '';
+    if (nameEl) nameEl.value = '';
+    const fileInp = document.getElementById('profDocInput_' + docKey);
+    if (fileInp) fileInp.value = '';
+    global.refreshProfileDocStatus(docKey, '', '');
+    _setDocSyncMetaUi(docKey, '');
+    await _syncProfileChangesSilently(null);
+    ONSStore.toast('Berkas berhasil dihapus & disinkronkan.', 'ok');
+  };
+
+  global.refreshProfileDocStatus = (docKey, dataUrl, fileName) => {
+    const container = document.getElementById('profDocStatus_' + docKey);
+    if (!container) return;
+    const hasFile = !!(fileName || dataUrl);
+    if (hasFile) {
+      container.innerHTML = `
+        <input type="file" id="profDocInput_${docKey}" accept=".pdf,image/*" class="hidden" onchange="window.handleProfileDocUpload('${docKey}', this)"/>
+        <input type="hidden" id="profDocUrl_${docKey}" value="${S().esc(dataUrl || '')}"/>
+        <input type="hidden" id="profDocName_${docKey}" value="${S().esc(fileName || '')}"/>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" title="${S().esc(fileName || 'Berkas Terlampir')}">
+          <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+          <span class="max-w-[130px] sm:max-w-[180px] truncate">${S().esc(fileName || 'Berkas Terlampir')}</span>
+        </span>
+        <button type="button" onclick="window.viewOrDownloadProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        </button>
+        <button type="button" onclick="window.removeProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">Ganti File</button>
+      `;
+    } else {
+      container.innerHTML = `
+        <input type="file" id="profDocInput_${docKey}" accept=".pdf,image/*" class="hidden" onchange="window.handleProfileDocUpload('${docKey}', this)"/>
+        <input type="hidden" id="profDocUrl_${docKey}" value=""/>
+        <input type="hidden" id="profDocName_${docKey}" value=""/>
+        <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-4 py-1.5 rounded-lg shadow-sm">Upload File</button>
+      `;
+    }
+  };
+
+  global.submitStoreProfileForm = async () => {
+    const chk = document.getElementById('profConfirmChk');
+    if (chk && !chk.checked) {
+      ONSStore.toast('Centang pernyataan konfirmasi keabsahan data terlebih dahulu.', 'err');
+      return;
+    }
+    const cur = S().getStoreProfile();
+    const payload = _buildStoreProfilePayloadFromForm();
     if (!payload.nama_pemilik || !payload.nama_usaha) {
       ONSStore.toast('Nama Pemilik dan Nama Tempat Usaha wajib diisi.', 'err');
       return;
@@ -15003,18 +15500,7 @@ S. prn 3 dd 1 tab</textarea>
       const res = await API().callApi('profil.save', payload, { isWrite: true });
       const rawProf = (res && (res.profile || res.item)) || (res && res.nama_usaha ? res : null);
       const saved = S().setStoreProfile(Object.assign({}, cur, payload, rawProf || {}));
-      if (S().AppState.user && S().AppState.user.role === 'Pemilik') {
-        S().AppState.user.nama_lengkap = saved.nama_pemilik;
-        S().AppState.user.no_sipa = saved.sipa_pemilik;
-        const ses = API().getSession && API().getSession();
-        if (ses && ses.user) {
-          ses.user = Object.assign({}, ses.user, {
-            nama_lengkap: saved.nama_pemilik,
-            no_sipa: saved.sipa_pemilik || ses.user.no_sipa
-          });
-          API().setSession(ses);
-        }
-      }
+      _syncOwnerSessionSnapshot(saved);
       profileMediaDraft = { foto: null, logo: null };
       profileDocsDraft = {};
       settingsCache.users = [];

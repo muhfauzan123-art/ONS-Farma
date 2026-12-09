@@ -184,6 +184,20 @@
     if (_isLegacySensitive(merged.nama_pemilik)) merged.nama_pemilik = 'Apoteker Penanggung Jawab';
     if (_isLegacySensitive(merged.dikonfirmasi_oleh)) merged.dikonfirmasi_oleh = merged.nama_pemilik;
     if (_isLegacySensitive(merged.email_pemilik)) merged.email_pemilik = 'admin@onsfarma.id';
+    if ((!Array.isArray(merged.apoteker_pendamping) || !merged.apoteker_pendamping.length) && merged.apoteker_pendamping_json) {
+      try {
+        const parsedAp = typeof merged.apoteker_pendamping_json === 'string' ? JSON.parse(merged.apoteker_pendamping_json) : merged.apoteker_pendamping_json;
+        if (Array.isArray(parsedAp)) merged.apoteker_pendamping = parsedAp;
+      } catch (e) {}
+    }
+    if (Array.isArray(merged.apoteker_pendamping)) {
+      if (merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].file_sipa && !merged.file_sipa_pendamping_1_url) {
+        merged.file_sipa_pendamping_1_url = merged.apoteker_pendamping[0].file_sipa;
+      }
+      if (merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].file_sipa && !merged.file_sipa_pendamping_2_url) {
+        merged.file_sipa_pendamping_2_url = merged.apoteker_pendamping[1].file_sipa;
+      }
+    }
     return merged;
   }
 
