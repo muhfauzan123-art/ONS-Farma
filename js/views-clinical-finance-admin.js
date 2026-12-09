@@ -10020,8 +10020,14 @@ S. prn 3 dd 1 tab</textarea>
 
   function renderUsersView() {
     const st = S().AppState;
+    const isTabAllowed = (tid) => !S().canAccessSubTab || S().canAccessSubTab('users', tid);
+    const allTabIds = ['daftar', 'peran', 'jadwal', 'presensi', 'shift', 'log'];
     usersTab = (st.subTabs && st.subTabs.users) || usersTab || 'daftar';
-    if (!['daftar', 'peran', 'jadwal', 'presensi', 'shift', 'log'].includes(usersTab)) usersTab = 'daftar';
+    if (!allTabIds.includes(usersTab)) usersTab = 'daftar';
+    if (!isTabAllowed(usersTab)) {
+      usersTab = allTabIds.find((t) => isTabAllowed(t)) || 'jadwal';
+      if (st.subTabs) st.subTabs.users = usersTab;
+    }
 
     const staffList = (settingsCache.users && settingsCache.users.length)
       ? settingsCache.users
@@ -10047,36 +10053,36 @@ S. prn 3 dd 1 tab</textarea>
       <div class="space-y-4 ons-view-enter">
         <!-- TOP EXECUTIVE TAB BAR NAVIGATION -->
         <div class="ons-dash-tab-nav mb-4">
-          <button type="button" onclick="window.navigateView('users','daftar')" class="ons-dash-tab-btn ${usersTab === 'daftar' ? 'is-active' : ''}">
+          ${isTabAllowed('daftar') ? `<button type="button" onclick="window.navigateView('users','daftar')" class="ons-dash-tab-btn ${usersTab === 'daftar' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Daftar Pengguna</span>
             <span class="ons-dash-tab-badge font-mono-num">${staffList.length}</span>
-          </button>
-          <button type="button" onclick="window.navigateView('users','peran')" class="ons-dash-tab-btn ${usersTab === 'peran' ? 'is-active' : ''}">
+          </button>` : ''}
+          ${isTabAllowed('peran') ? `<button type="button" onclick="window.navigateView('users','peran')" class="ons-dash-tab-btn ${usersTab === 'peran' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             <span>Peran &amp; Hak Akses</span>
             <span class="ons-dash-tab-badge font-mono-num">${allRolesCount}</span>
-          </button>
-          <button type="button" onclick="window.navigateView('users','jadwal')" class="ons-dash-tab-btn ${usersTab === 'jadwal' ? 'is-active' : ''}">
+          </button>` : ''}
+          ${isTabAllowed('jadwal') ? `<button type="button" onclick="window.navigateView('users','jadwal')" class="ons-dash-tab-btn ${usersTab === 'jadwal' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span>Jadwal Kerja (2 Shift)</span>
-            <span class="ons-dash-tab-badge font-mono-num">${jadwalList.length || staffList.length}</span>
-          </button>
-          <button type="button" onclick="window.navigateView('users','presensi')" class="ons-dash-tab-btn ${usersTab === 'presensi' ? 'is-active' : ''}">
+            <span class="ons-dash-tab-badge font-mono-num">${jadwalList.filter((j) => j.roster_active !== false).length}</span>
+          </button>` : ''}
+          ${isTabAllowed('presensi') ? `<button type="button" onclick="window.navigateView('users','presensi')" class="ons-dash-tab-btn ${usersTab === 'presensi' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
             <span>Riwayat Presensi</span>
             <span class="ons-dash-tab-badge font-mono-num">${allLogs.length}</span>
-          </button>
-          <button type="button" onclick="window.navigateView('users','shift')" class="ons-dash-tab-btn ${usersTab === 'shift' ? 'is-active' : ''}">
+          </button>` : ''}
+          ${isTabAllowed('shift') ? `<button type="button" onclick="window.navigateView('users','shift')" class="ons-dash-tab-btn ${usersTab === 'shift' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
             <span>Riwayat Shift/Sesi</span>
             <span class="ons-dash-tab-badge font-mono-num">${pastShifts.length + 1}</span>
-          </button>
-          <button type="button" onclick="window.navigateView('users','log')" class="ons-dash-tab-btn ${usersTab === 'log' ? 'is-active' : ''}">
+          </button>` : ''}
+          ${isTabAllowed('log') ? `<button type="button" onclick="window.navigateView('users','log')" class="ons-dash-tab-btn ${usersTab === 'log' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
             <span>Log Aktivitas</span>
             <span class="ons-dash-tab-badge font-mono-num">${auditLogs.length || 3}</span>
-          </button>
+          </button>` : ''}
         </div>
 
         ${contentHtml}
@@ -10459,17 +10465,93 @@ S. prn 3 dd 1 tab</textarea>
     });
   }
 
+  const JADWAL_PERIOD_KEY = 'ONS_JADWAL_PERIODE_V1';
+
+  function _getDefaultJadwalPeriodeLabel(offsetWeeks) {
+    const off = Number(offsetWeeks || 0);
+    const now = new Date();
+    const day = now.getDay();
+    const diffToMon = (day === 0 ? -6 : 1 - day) + (off * 7);
+    const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+    const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const fmt = (d) => `${String(d.getDate()).padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    return `${fmt(mon)} - ${fmt(sun)}`;
+  }
+
+  function _calcJadwalRowHours(harian) {
+    return DAYS_OF_WEEK.reduce((s, d) => s + (SHIFT_DEFS[(harian || {})[d]] ? SHIFT_DEFS[harian[d]].hours : 0), 0);
+  }
+
   function _getJadwalKerjaList() {
+    const curRole = S().getRole ? S().getRole() : 'Pemilik';
+    const isSupervisor = curRole === 'Pemilik' || curRole === 'APJ';
+    let parsed = null;
     try {
       const raw = localStorage.getItem(JADWAL_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length) return parsed;
+        const p = JSON.parse(raw);
+        if (Array.isArray(p) && p.length) parsed = p;
       }
     } catch (_) {}
 
-    const staff = _getStaffList();
-    const seeded = staff.map((u, i) => {
+    const staff = isSupervisor ? _getStaffList() : [];
+    const curPeriode = (() => {
+      try { return localStorage.getItem(JADWAL_PERIOD_KEY) || ''; } catch (_) { return ''; }
+    })() || _getDefaultJadwalPeriodeLabel(0);
+
+    if (parsed) {
+      let dirty = false;
+      const normalized = parsed.map((item, idx) => {
+        const ref = staff.find((u) => String(u.id_user) === String(item.id_user));
+        const copy = Object.assign({}, item);
+        if (ref) {
+          if (copy.nama_staf !== ref.nama_lengkap) { copy.nama_staf = ref.nama_lengkap; dirty = true; }
+          if (copy.role !== ref.role) { copy.role = ref.role; dirty = true; }
+        }
+        if (copy.roster_active === undefined) copy.roster_active = true;
+        if (!copy.periode) copy.periode = curPeriode;
+        if (!copy.jadwal || typeof copy.jadwal !== 'object') copy.jadwal = {};
+        if (!Array.isArray(copy.off_days)) {
+          copy.off_days = DAYS_OF_WEEK.filter((d) => copy.jadwal[d] === 'OFF');
+        }
+        copy.total_jam = _calcJadwalRowHours(copy.jadwal);
+        if (!copy.id_jadwal) copy.id_jadwal = 'JDW-' + (copy.id_user || ('STF-' + (idx + 1)));
+        return copy;
+      });
+      if (isSupervisor && staff.length) {
+        const hasAnyKasirOnlyMode = normalized.some((x) => {
+          const r = String(x.role || '').toUpperCase();
+          return (r === 'PEMILIK' || r === 'ADMIN' || r === 'APJ') && x.roster_active === false;
+        });
+        staff.forEach((u, si) => {
+          if (!normalized.some((x) => String(x.id_user) === String(u.id_user))) {
+            const ur = String(u.role || '').toUpperCase();
+            const isExec = ur === 'PEMILIK' || ur === 'ADMIN' || ur === 'APJ';
+            const harian = {};
+            DAYS_OF_WEEK.forEach((d, di) => { harian[d] = di === 6 ? 'OFF' : ((di % 2 === 0) ? 'PAGI' : 'SORE'); });
+            normalized.push({
+              id_jadwal: 'JDW-' + (u.id_user || ('USR-' + (si + 1))),
+              id_user: u.id_user,
+              nama_staf: u.nama_lengkap,
+              role: u.role,
+              periode: curPeriode,
+              jadwal: harian,
+              off_days: ['Minggu'],
+              roster_active: !(hasAnyKasirOnlyMode && isExec),
+              total_jam: _calcJadwalRowHours(harian),
+              updated_at: new Date().toISOString()
+            });
+            dirty = true;
+          }
+        });
+      }
+      if (dirty) _saveJadwalKerjaList(normalized, true);
+      return normalized;
+    }
+
+    const baseStaff = staff.length ? staff : _getStaffList();
+    const seeded = baseStaff.map((u, i) => {
       const role = String(u.role || '').toUpperCase();
       let harian = {};
       if (role === 'PEMILIK' || role === 'ADMIN') {
@@ -10482,15 +10564,16 @@ S. prn 3 dd 1 tab</textarea>
           else harian[d] = (di % 2 === 0) ? 'PAGI' : 'SORE';
         });
       }
-      const totalJam = Object.keys(harian).reduce((s, d) => s + (SHIFT_DEFS[harian[d]] ? SHIFT_DEFS[harian[d]].hours : 0), 0);
       return {
         id_jadwal: 'JDW-' + (u.id_user || ('USR-' + (i + 1))),
         id_user: u.id_user,
         nama_staf: u.nama_lengkap,
         role: u.role,
-        periode: 'Pekan Berjalan (Senin - Minggu)',
+        periode: curPeriode,
         jadwal: harian,
-        total_jam: totalJam,
+        off_days: ['Minggu'],
+        roster_active: true,
+        total_jam: _calcJadwalRowHours(harian),
         updated_at: new Date().toISOString()
       };
     });
@@ -10765,47 +10848,82 @@ S. prn 3 dd 1 tab</textarea>
 
   function _renderUsersJadwalSubTab() {
     const st = S().AppState;
-    const prof = S().getStoreProfile ? S().getStoreProfile() : {};
-    const jadwalList = typeof _getJadwalKerjaList === 'function' ? _getJadwalKerjaList() : [];
+    const allJadwal = typeof _getJadwalKerjaList === 'function' ? _getJadwalKerjaList() : [];
+    const activeRoster = allJadwal.filter((x) => x.roster_active !== false);
+    const excludedRoster = allJadwal.filter((x) => x.roster_active === false);
+    const curRole = S().getRole ? S().getRole() : 'Pemilik';
+    const isOwner = curRole === 'Pemilik';
+    const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const curPerms = S().getUserPermissions ? S().getUserPermissions(st.user) : [];
+    const canEditJadwal = curRole === 'Pemilik' || curRole === 'APJ' || curPerms.includes('users:jadwal') || curPerms.includes('users');
+    const curPeriode = (activeRoster[0] && activeRoster[0].periode) || (allJadwal[0] && allJadwal[0].periode) || _getDefaultJadwalPeriodeLabel(0);
+    const avgJam = activeRoster.length
+      ? Math.round(activeRoster.reduce((s, it) => s + _calcJadwalRowHours(it.jadwal), 0) / activeRoster.length)
+      : 0;
+    const kasirTtkRosterCount = activeRoster.filter((it) => {
+      const r = String(it.role || '').toUpperCase();
+      return r !== 'PEMILIK' && r !== 'ADMIN' && r !== 'APJ';
+    }).length;
 
     return `
       <!-- SUBHERO BANNER: JADWAL KERJA (Unified Standard) -->
       <div class="ons-subhero-banner is-users mb-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-blue-600/10 text-blue-600 border border-blue-600/20 flex items-center justify-center shrink-0 shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-blue-600/10 text-blue-600 dark:text-sky-400 border border-blue-600/20 flex items-center justify-center shrink-0 shadow-sm">
               <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             </div>
             <div>
-              <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">Penjadwalan Shift Operasional Staf Apotek</h2>
+              <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">Penjadwalan Otomatis &amp; Libur Shift Apotek</h2>
+              <p class="text-xs" style="color:var(--ons-text-soft)">Periode Aktif: <b>${S().esc(curPeriode)}</b> &bull; Bisa atur khusus 2 Kasir/TTK, hari libur, serta delegasi tanpa APJ login.</p>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="window.openEditJadwalModal()" class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold" title="Atur Jadwal Staf">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              <span>Atur Jadwal Staf</span>
+            ${canEditJadwal ? `<button type="button" onclick="window.openAutoScheduleModal()" class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold" title="Buka Pengatur Jadwal Otomatis & Libur 2 Kasir/TTK">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span>Jadwal Otomatis &amp; Libur</span>
             </button>
-            <button type="button" onclick="window.setJadwalBatchPattern('bergantian')" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5 shadow-sm" title="Set otomatis rotasi pagi-sore">
-              <svg class="w-3.5 h-3.5 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-              <span>Pola Bergantian</span>
+            <button type="button" onclick="window.openEditJadwalModal()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5 font-semibold" title="Atur Jadwal Harian per Staf">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <span>Edit Manual</span>
             </button>
-            <button type="button" onclick="window.copyJadwalToNextWeek()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5 shadow-sm" title="Salin jadwal ke pekan depan">
-              <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-              <span>Salin ke Pekan Depan</span>
+            <button type="button" onclick="window.copyJadwalToNextWeek()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5 shadow-sm" title="Terapkan rotasi Pagi/Sore untuk pekan depan (libur tetap terjaga)">
+              <svg class="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Rotasi Pekan Depan</span>
+            </button>` : ''}
+            ${isOwner ? `<button type="button" onclick="window.openDelegateJadwalModal()" class="ons-btn ons-btn-emerald text-xs flex items-center gap-1.5 font-bold shadow-sm" title="Tugaskan akun Kasir agar boleh mengisi jadwal tanpa APJ login">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+              <span>Tugaskan Kasir Isi Jadwal</span>
+            </button>` : ''}
+            <button type="button" onclick="window.printJadwalRosterA4()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5" title="Cetak Jadwal Roster A4">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              <span>Cetak A4</span>
             </button>
           </div>
         </div>
       </div>
 
+      ${(canEditJadwal && kasirTtkRosterCount < 2) ? `
+        <div class="ons-card p-3.5 border-l-4 border-l-blue-600 bg-blue-50/70 dark:bg-blue-950/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-900 dark:text-slate-100">Butuh Petugas Kasir / TTK ke-2 pada Jadwal?</div>
+            <div class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Saat ini baru ada <b>${kasirTtkRosterCount}</b> petugas Kasir/TTK di jadwal aktif. Tambahkan petugas #2 (akun login baru atau nama non-login untuk roster shift).</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="window.openAddRosterMemberModal()" class="ons-btn ons-btn-ghost text-xs font-semibold">+ Tambah TTK di Jadwal (Non-Login)</button>
+            ${isOwner ? `<button type="button" onclick="window.openAddUserModal()" class="ons-btn ons-btn-primary text-xs font-bold">+ Buat Akun Login Kasir #2</button>` : ''}
+          </div>
+        </div>
+      ` : ''}
+
       <!-- COCKPIT STRIP: 4 KPI CARDS -->
       <div class="ons-cockpit-strip mb-4">
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
-            <span>Total Staf Terjadwal</span>
-            <span class="ons-cockpit-badge font-mono-num">${jadwalList.length}</span>
+            <span>Petugas di Roster Aktif</span>
+            <span class="ons-cockpit-badge font-mono-num">${activeRoster.length}</span>
           </div>
-          <div class="ons-cockpit-val">${jadwalList.length} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Karyawan</span></div>
-          
+          <div class="ons-cockpit-val">${activeRoster.length} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Petugas</span></div>
         </div>
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
@@ -10813,7 +10931,6 @@ S. prn 3 dd 1 tab</textarea>
             <span class="ons-cockpit-badge text-emerald-600 bg-emerald-500/10">08:00 - 15:00</span>
           </div>
           <div class="ons-cockpit-val text-emerald-600">7 Jam Kerja</div>
-          
         </div>
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
@@ -10821,15 +10938,13 @@ S. prn 3 dd 1 tab</textarea>
             <span class="ons-cockpit-badge text-blue-600 bg-blue-500/10">15:00 - 22:00</span>
           </div>
           <div class="ons-cockpit-val text-blue-600">7 Jam Kerja</div>
-          
         </div>
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
-            <span>Alokasi Jam Kerja Rata-Rata</span>
-            <span class="ons-cockpit-badge text-sky-600 bg-sky-500/10 font-mono-num">~42 Jam</span>
+            <span>Rata-Rata Jam Kerja</span>
+            <span class="ons-cockpit-badge text-sky-600 bg-sky-500/10 font-mono-num">${avgJam} Jam</span>
           </div>
-          <div class="ons-cockpit-val text-sky-600">~42 Jam/Pekan</div>
-          
+          <div class="ons-cockpit-val text-sky-600">${avgJam} Jam/Pekan</div>
         </div>
       </div>
 
@@ -10844,27 +10959,35 @@ S. prn 3 dd 1 tab</textarea>
             <span class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">FULL: 08:00 - 22:00 (14 Jam)</span>
             <span class="px-2 py-0.5 rounded text-[10.5px] font-bold bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300">OFF: Libur (0 Jam)</span>
           </div>
-          <span class="font-mono-num text-[11px] text-slate-500">Cabang: ${S().esc(st.cabangId || 'ONS-01')} &bull; Klik badge shift untuk rotasi cepat!</span>
+          <div class="flex flex-wrap items-center gap-2">
+            ${canEditJadwal ? `<button type="button" onclick="window.openAddRosterMemberModal()" class="text-[11px] font-bold text-blue-600 dark:text-sky-400 hover:underline">+ Tambah TTK Non-Login</button>` : ''}
+            <span class="font-mono-num text-[11px] text-slate-500">Cabang: ${S().esc(st.cabangId || 'ONS-01')}${canEditJadwal ? ' &bull; Klik badge untuk ubah shift' : ''}</span>
+          </div>
         </div>
 
         <div class="ons-table-wrap">
           <table class="ons-table">
             <thead>
               <tr>
-                <th style="width:200px">Nama Staf</th>
-                <th style="width:130px">Peran</th>
-                ${DAYS_OF_WEEK.map((d) => `<th style="text-align:center;width:95px">${d}</th>`).join('')}
-                <th style="text-align:right;width:110px">Total Jam/Pekan</th>
-                <th class="text-right" style="width:140px">Aksi</th>
+                <th style="width:190px">Nama Petugas</th>
+                <th style="width:120px">Peran</th>
+                ${DAYS_OF_WEEK.map((d) => `<th style="text-align:center;width:88px">${d}</th>`).join('')}
+                <th style="text-align:right;width:110px">Total Jam &amp; Libur</th>
+                <th class="text-right" style="width:155px">Aksi</th>
               </tr>
             </thead>
             <tbody>
-              ${jadwalList.map((item) => {
+              ${activeRoster.length ? activeRoster.map((item) => {
                 const dRole = typeof formatRoleDisplay === 'function' ? formatRoleDisplay(item.role) : (item.role || 'Staf');
-                const totalJam = Object.keys(item.jadwal || {}).reduce((s, d) => s + (SHIFT_DEFS[item.jadwal[d]] ? SHIFT_DEFS[item.jadwal[d]].hours : 0), 0);
+                const totalJam = _calcJadwalRowHours(item.jadwal);
+                const offCount = DAYS_OF_WEEK.filter((d) => ((item.jadwal && item.jadwal[d]) || 'OFF') === 'OFF').length;
+                const isNonLogin = String(item.id_user || '').startsWith('TTK-');
                 return `<tr>
                   <td class="font-medium text-slate-800 dark:text-slate-100">
-                    <div class="font-bold text-xs">${S().esc(item.nama_staf)}</div>
+                    <div class="font-bold text-xs flex items-center gap-1.5 flex-wrap">
+                      <span>${S().esc(item.nama_staf)}</span>
+                      ${isNonLogin ? `<span class="px-1.5 py-0.2 rounded text-[9.5px] bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold">Non-Login</span>` : ''}
+                    </div>
                     <div class="text-[10px] font-mono-num text-slate-400">${S().esc(item.id_user || '-')}</div>
                   </td>
                   <td><span class="font-mono-num text-xs text-slate-600 dark:text-slate-300">${S().esc(dRole)}</span></td>
@@ -10872,30 +10995,46 @@ S. prn 3 dd 1 tab</textarea>
                     const sCode = (item.jadwal && item.jadwal[d]) || 'OFF';
                     const sDef = SHIFT_DEFS[sCode] || SHIFT_DEFS.OFF;
                     return `<td style="text-align:center">
-                      <button type="button" onclick="window.quickCycleShift('${item.id_user}', '${d}')" class="px-2 py-1 text-[10.5px] font-bold rounded-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer shadow-xs ${sDef.badge}" title="Klik untuk ganti shift cepat (${d}: ${sDef.label})">
-                        ${sCode}
-                      </button>
+                      ${canEditJadwal
+                        ? `<button type="button" onclick="window.quickCycleShift('${S().escJs(item.id_user)}', '${d}')" class="px-2 py-1 text-[10.5px] font-bold rounded-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer shadow-xs ${sDef.badge}" title="Klik untuk ubah cepat (${d}: ${sDef.label})">${sCode}</button>`
+                        : `<span class="px-2 py-1 text-[10.5px] font-bold rounded-lg inline-block ${sDef.badge}">${sCode}</span>`}
                     </td>`;
                   }).join('')}
                   <td class="font-mono-num font-extrabold text-right text-emerald-600 dark:text-emerald-400">
-                    ${totalJam} Jam
-                    <div class="text-[9.5px] text-slate-400 font-normal">~7 Jam/hari</div>
+                    <div>${totalJam} Jam</div>
+                    <div class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">${7 - offCount} Masuk &bull; ${offCount} Libur</div>
                   </td>
                   <td class="text-right">
-                    <div class="inline-flex items-center justify-end gap-1.5">
-                      <button type="button" onclick="window.openEditJadwalModal('${item.id_user}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm inline-flex items-center gap-1" title="Edit Jadwal Mingguan"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>Edit</span></button>
-                      <button type="button" onclick="window.openPayrollCalculatorModal('${item.id_user}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-emerald-600 inline-flex items-center gap-1" title="Kalkulasi Gaji Berdasarkan Jam Kerja"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg><span>Gaji</span></button>
+                    <div class="inline-flex items-center justify-end gap-1">
+                      ${canEditJadwal ? `<button type="button" onclick="window.openEditJadwalModal('${S().escJs(item.id_user)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 shadow-sm inline-flex items-center gap-1" title="Atur Shift & Libur"><span>Atur</span></button>` : ''}
+                      ${seeCost ? `<button type="button" onclick="window.openPayrollCalculatorModal('${S().escJs(item.id_user)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-emerald-600 dark:text-emerald-400" title="Kalkulasi Gaji">Gaji</button>` : ''}
+                      ${canEditJadwal ? `<button type="button" onclick="window.toggleRosterMemberActive('${S().escJs(item.id_user)}', false)" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5 text-slate-400 hover:text-rose-600" title="${isNonLogin ? 'Hapus dari jadwal' : 'Keluarkan dari jadwal shift kasir (tanpa menghapus akun)'}">&times;</button>` : ''}
                     </div>
                   </td>
                 </tr>`;
-              }).join('')}
+              }).join('') : `<tr><td colspan="11" class="text-center py-8 text-xs text-slate-400">Belum ada petugas aktif pada roster. Klik <b>Jadwal Otomatis &amp; Libur</b> untuk menyusun roster.</td></tr>`}
             </tbody>
           </table>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between text-xs pt-2 border-t" style="border-color:var(--ons-border); color:var(--ons-text-soft)">
-          <div>Klik langsung pada kode shift (PAGI / SORE / FULL / OFF) untuk mengubah shift secara instan.</div>
-          <span>Model Roster 2-Shift &bull; Terintegrasi Mesin Payroll Jam Masuk</span>
+        ${excludedRoster.length ? `
+          <div class="p-3 rounded-xl border bg-slate-50/70 dark:bg-slate-900/30 flex flex-wrap items-center justify-between gap-2 text-[11px]" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-semibold">Tidak ikut shift kasir harian (${excludedRoster.length}):</span>
+              ${excludedRoster.map((ex) => `
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold">
+                  <span>${S().esc(ex.nama_staf)} (${S().esc(ex.role)})</span>
+                  ${canEditJadwal ? `<button type="button" onclick="window.toggleRosterMemberActive('${S().escJs(ex.id_user)}', true)" class="text-blue-600 dark:text-sky-400 hover:underline font-bold" title="Masukkan kembali ke jadwal">+ Masukkan</button>` : ''}
+                </span>
+              `).join('')}
+            </div>
+            <span>Apoteker / Pemilik tidak wajib isi jadwal shift kasir.</span>
+          </div>
+        ` : ''}
+
+        <div class="flex flex-wrap items-center justify-between text-xs pt-2 border-t gap-2" style="border-color:var(--ons-border); color:var(--ons-text-soft)">
+          <div>Klik langsung badge shift (PAGI / SORE / FULL / OFF) untuk ubah cepat atau atur pola &amp; hari libur lewat <b>Jadwal Otomatis &amp; Libur</b>.</div>
+          <span>Roster 2-Shift &bull; Sinkron Otomatis Antar Perangkat</span>
         </div>
       </div>
     `;
@@ -11456,6 +11595,57 @@ S. prn 3 dd 1 tab</textarea>
   };
 
   // ── QUICK CYCLE SHIFT (JADWAL KERJA) ──
+  function _computeBalancedWeekSchedule(opts) {
+    const selectedIds = Array.isArray(opts.selectedIds) ? opts.selectedIds : [];
+    const offMap = opts.offMap || {};
+    const coverMode = opts.coverMode || 'COVER_FULL';
+    const rotMode = opts.rotMode || 'SEIMBANG_BLOK';
+    const weekOffset = Number(opts.weekOffset || 0);
+    const out = {};
+
+    DAYS_OF_WEEK.forEach((day, di) => {
+      const workingIds = selectedIds.filter((uid) => {
+        const offs = Array.isArray(offMap[uid]) ? offMap[uid] : [];
+        return !offs.includes(day);
+      });
+      if (workingIds.length === 0) return;
+
+      if (workingIds.length === 1) {
+        const soloId = workingIds[0];
+        if (!out[soloId]) out[soloId] = {};
+        if (coverMode === 'SATU_SHIFT_PAGI') out[soloId][day] = 'PAGI';
+        else if (coverMode === 'SATU_SHIFT_SORE') out[soloId][day] = 'SORE';
+        else out[soloId][day] = 'FULL';
+        return;
+      }
+
+      let primaryIdx = 0;
+      if (rotMode === 'GANTI_TIAP_HARI') {
+        primaryIdx = (di + weekOffset) % workingIds.length;
+      } else if (rotMode === 'SEIMBANG_BLOK') {
+        primaryIdx = ((di < 3 ? 0 : 1) + weekOffset) % workingIds.length;
+      } else {
+        primaryIdx = weekOffset % workingIds.length;
+      }
+
+      workingIds.forEach((uid, idx) => {
+        if (!out[uid]) out[uid] = {};
+        const pos = (idx - primaryIdx + workingIds.length) % workingIds.length;
+        out[uid][day] = (pos % 2 === 0) ? 'PAGI' : 'SORE';
+      });
+    });
+
+    selectedIds.forEach((uid) => {
+      if (!out[uid]) out[uid] = {};
+      DAYS_OF_WEEK.forEach((day) => {
+        if (!out[uid][day]) out[uid][day] = 'OFF';
+      });
+    });
+    return out;
+  }
+
+  global.buildAutoSchedulePreview = _computeBalancedWeekSchedule;
+
   global.quickCycleShift = (idUser, day) => {
     const list = _getJadwalKerjaList();
     const item = list.find((x) => x.id_user === idUser);
@@ -11466,24 +11656,380 @@ S. prn 3 dd 1 tab</textarea>
     const nextShift = cycle[nextIdx];
     if (!item.jadwal) item.jadwal = {};
     item.jadwal[day] = nextShift;
-    item.total_jam = Object.keys(item.jadwal).reduce((s, d) => s + (SHIFT_DEFS[item.jadwal[d]] ? SHIFT_DEFS[item.jadwal[d]].hours : 0), 0);
+    item.off_days = DAYS_OF_WEEK.filter((d) => item.jadwal[d] === 'OFF');
+    item.total_jam = _calcJadwalRowHours(item.jadwal);
     item.updated_at = new Date().toISOString();
     _saveJadwalKerjaList(list);
     global.toast(`Shift ${item.nama_staf} (${day}) diubah ke ${nextShift} (${SHIFT_DEFS[nextShift].time})`, 'ok');
     global.renderActiveView();
   };
 
+  global.toggleRosterMemberActive = (idUser, makeActive) => {
+    const list = _getJadwalKerjaList();
+    const idx = list.findIndex((x) => String(x.id_user) === String(idUser));
+    if (idx < 0) return;
+    const isNonLogin = String(idUser).startsWith('TTK-');
+    if (!makeActive && isNonLogin) {
+      list.splice(idx, 1);
+      global.toast('Petugas non-login dihapus dari jadwal.', 'info');
+    } else {
+      list[idx].roster_active = !!makeActive;
+      list[idx].updated_at = new Date().toISOString();
+      global.toast((makeActive ? 'Dimasukkan ke jadwal: ' : 'Dikeluarkan dari jadwal shift kasir: ') + list[idx].nama_staf, 'ok');
+    }
+    _saveJadwalKerjaList(list);
+    global.renderActiveView();
+  };
+
+  global.openAddRosterMemberModal = () => {
+    S().openModal(`
+      <div class="rounded-xl overflow-hidden text-xs">
+        <div class="p-4 flex items-center justify-between text-white" style="background:linear-gradient(135deg,#1D4ED8 0%,#0284C7 100%)">
+          <h3 class="font-bold text-sm text-white">Tambah Petugas Roster (Non-Login / TTK)</h3>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup modal" class="text-white hover:opacity-80 text-xl font-bold">&times;</button>
+        </div>
+        <div class="p-5 space-y-3">
+          <p class="text-[11px]" style="color:var(--ons-text-soft)">Tambahkan nama Kasir/TTK ke tabel jadwal &amp; absensi tanpa perlu membuat akun login terpisah (atau gunakan "+ Tambah Akun Staf Baru" bila perlu login sendiri).</p>
+          <div>
+            <label class="block font-semibold mb-1">Nama Kasir / TTK *</label>
+            <input id="rosterNewNama" type="text" class="ons-input text-xs w-full" placeholder="Misal: Siti Rahmawati (TTK Shift Sore)"/>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold mb-1">Peran di Jadwal</label>
+              <select id="rosterNewRole" class="ons-select text-xs w-full">
+                <option value="Kasir">Kasir</option>
+                <option value="TTK / Asisten Apoteker">TTK / Asisten Apoteker</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold mb-1">Hari Libur Default</label>
+              <select id="rosterNewOff" class="ons-select text-xs w-full">
+                ${DAYS_OF_WEEK.map((d) => `<option value="${d}" ${d === 'Rabu' ? 'selected' : ''}>Libur ${d}</option>`).join('')}
+                <option value="NONE">Tanpa Libur</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900/60 border-t flex justify-end gap-2" style="border-color:var(--ons-border)">
+          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
+          <button type="button" onclick="window.saveAddRosterMember()" class="ons-btn ons-btn-primary text-xs font-bold px-5">Masukkan ke Jadwal</button>
+        </div>
+      </div>
+    `, '480px');
+  };
+
+  global.saveAddRosterMember = () => {
+    const nama = ((document.getElementById('rosterNewNama') || {}).value || '').trim();
+    const role = ((document.getElementById('rosterNewRole') || {}).value || 'Kasir').trim();
+    const offDay = (document.getElementById('rosterNewOff') || {}).value || 'Rabu';
+    if (!nama) return global.toast('Nama petugas wajib diisi.', 'err');
+    const list = _getJadwalKerjaList();
+    const newId = 'TTK-' + String(Date.now()).slice(-4);
+    const curPeriode = (list[0] && list[0].periode) || _getDefaultJadwalPeriodeLabel(0);
+    const harian = {};
+    DAYS_OF_WEEK.forEach((d, di) => {
+      harian[d] = (offDay !== 'NONE' && d === offDay) ? 'OFF' : (di % 2 === 0 ? 'SORE' : 'PAGI');
+    });
+    list.push({
+      id_jadwal: 'JDW-' + newId,
+      id_user: newId,
+      nama_staf: nama,
+      role,
+      periode: curPeriode,
+      jadwal: harian,
+      off_days: offDay !== 'NONE' ? [offDay] : [],
+      roster_active: true,
+      total_jam: _calcJadwalRowHours(harian),
+      updated_at: new Date().toISOString()
+    });
+    _saveJadwalKerjaList(list);
+    S().closeModal();
+    global.toast(nama + ' berhasil dimasukkan ke Jadwal Kerja.', 'ok');
+    global.renderActiveView();
+  };
+
+  global.openDelegateJadwalModal = () => {
+    const users = _getStaffList().filter((u) => {
+      const r = String(u.role || '').toUpperCase();
+      return r !== 'PEMILIK' && r !== 'ADMIN';
+    });
+    const kasirUsers = users.filter((u) => String(u.role || '').toUpperCase() === 'KASIR');
+
+    S().openModal(`
+      <div class="rounded-xl overflow-hidden text-xs">
+        <div class="p-4 flex items-center justify-between text-white" style="background:linear-gradient(135deg,#059669 0%,#0284C7 100%)">
+          <h3 class="font-bold text-sm text-white">Tugaskan Akun Kasir Isi &amp; Atur Jadwal Kerja</h3>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup modal" class="text-white hover:opacity-80 text-xl font-bold">&times;</button>
+        </div>
+        <div class="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto">
+          <div class="p-3 rounded-lg border bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-200">
+            Aktifkan wewenang di bawah untuk akun Kasir yang ditunjuk (maks/minimal 2 Kasir atau sesuai tim). Akun yang diizinkan bisa membuka menu <b>Jadwal Kerja</b> dan mengatur rotasi/libur langsung dari akunnya <b>tanpa Apoteker / Pemilik harus login</b>.
+          </div>
+          ${kasirUsers.length === 0 ? `<div class="p-4 text-center text-slate-500">Belum ada akun Kasir. Buat akun Kasir di Daftar Pengguna terlebih dahulu.</div>` : `
+            <div class="space-y-2">
+              ${kasirUsers.map((u) => {
+                const uPerms = S().getUserPermissions ? S().getUserPermissions(u) : [];
+                const isAllowed = Array.isArray(uPerms) && (uPerms.includes('users:jadwal') || uPerms.includes('users'));
+                return `<div class="p-3 rounded-xl border flex items-center justify-between gap-3" style="border-color:var(--ons-border);background:var(--ons-bg-card)">
+                  <div class="min-w-0">
+                    <div class="font-bold text-xs text-slate-900 dark:text-slate-100">${S().esc(u.nama_lengkap)}</div>
+                    <div class="text-[10.5px] font-mono-num text-slate-500">Username: ${S().esc(u.username)} &bull; ${S().esc(u.jabatan || 'Kasir')}</div>
+                  </div>
+                  <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
+                    <input type="checkbox" ${isAllowed ? 'checked' : ''} onchange="window.toggleKasirJadwalDelegation('${S().escJs(u.id_user)}', this.checked)" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"/>
+                    <span class="font-semibold text-[11px] ${isAllowed ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}">${isAllowed ? 'Diizinkan Isi Jadwal' : 'Hanya Lihat'}</span>
+                  </label>
+                </div>`;
+              }).join('')}
+            </div>
+          `}
+        </div>
+        <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900/60 border-t flex items-center justify-between gap-2" style="border-color:var(--ons-border)">
+          <button type="button" onclick="ONSStore.closeModal();window.openAddUserModal()" class="ons-btn ons-btn-ghost text-xs font-semibold">+ Tambah Akun Kasir Baru</button>
+          <button type="button" onclick="ONSStore.closeModal();window.renderActiveView()" class="ons-btn ons-btn-primary text-xs font-bold px-5">Selesai</button>
+        </div>
+      </div>
+    `, '540px');
+  };
+
+  global.toggleKasirJadwalDelegation = async (idUser, allow) => {
+    try {
+      const list = _getStaffList();
+      const target = list.find((u) => String(u.id_user) === String(idUser));
+      if (!target) throw new Error('Akun kasir tidak ditemukan.');
+      const curPerms = S().getUserPermissions ? S().getUserPermissions(target).slice() : ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'billing', 'tutup-shift', 'mobile-preview', 'kontak'];
+      let nextPerms = curPerms.filter((p) => p !== 'users:jadwal');
+      if (allow) nextPerms.push('users:jadwal');
+      else nextPerms = nextPerms.filter((p) => p !== 'users');
+
+      const res = await API().callApi('users.save', {
+        id_user: target.id_user,
+        username: target.username,
+        nama_lengkap: target.nama_lengkap,
+        role: target.role || 'Kasir',
+        hak_akses: nextPerms,
+        status_aktif: target.status_aktif || 'AKTIF'
+      }, { isWrite: true });
+
+      const allDir = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
+      const di = allDir.findIndex((u) => String(u.id_user) === String(idUser));
+      if (di >= 0) allDir[di].hak_akses = nextPerms;
+      if (settingsCache.users) {
+        const si = settingsCache.users.findIndex((u) => String(u.id_user) === String(idUser));
+        if (si >= 0) settingsCache.users[si].hak_akses = nextPerms;
+      }
+      if (res && res.rbac_permissions) S().AppState.rbacPermissions = res.rbac_permissions;
+      global.toast(`${target.nama_lengkap} ${allow ? 'kini diizinkan mengisi Jadwal Kerja!' : 'izin ubah jadwal dicabut.'}`, 'ok');
+      window.openDelegateJadwalModal();
+    } catch (e) {
+      global.toast(e.message || 'Gagal memperbarui wewenang.', 'err');
+    }
+  };
+
+  global.openAutoScheduleModal = () => {
+    const list = _getJadwalKerjaList();
+    const defaultOffCycle = ['Minggu', 'Rabu', 'Jumat', 'Senin', 'Selasa', 'Kamis', 'Sabtu'];
+
+    const nonExecCount = list.filter((it) => {
+      const r = String(it.role || '').toUpperCase();
+      return r !== 'PEMILIK' && r !== 'ADMIN' && r !== 'APJ';
+    }).length;
+
+    const rowsHtml = list.map((it, i) => {
+      const rUp = String(it.role || '').toUpperCase();
+      const isExec = rUp === 'PEMILIK' || rUp === 'ADMIN' || rUp === 'APJ';
+      const defaultChecked = nonExecCount >= 2 ? !isExec : (it.roster_active !== false);
+      const curOff = Array.isArray(it.off_days) && it.off_days.length
+        ? it.off_days[0]
+        : (DAYS_OF_WEEK.find((d) => it.jadwal && it.jadwal[d] === 'OFF') || defaultOffCycle[i % defaultOffCycle.length]);
+      return `
+        <div class="p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-slate-900" style="border-color:var(--ons-border)">
+          <label class="flex items-center gap-2.5 cursor-pointer min-w-[180px] flex-1">
+            <input type="checkbox" class="auto-sched-chk w-4 h-4 rounded text-blue-600" data-uid="${S().esc(it.id_user)}" data-role="${S().esc(it.role)}" ${defaultChecked ? 'checked' : ''} onchange="window.refreshAutoSchedulePreview()"/>
+            <div>
+              <div class="font-bold text-xs text-slate-900 dark:text-slate-100">${S().esc(it.nama_staf)}</div>
+              <div class="text-[10px] font-mono-num text-slate-500">${S().esc(it.role)} ${isExec ? '&bull; Opsional' : ''}</div>
+            </div>
+          </label>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10.5px] font-semibold text-slate-500">Hari Libur:</span>
+            <select class="ons-select text-xs py-1 px-2 min-h-[34px] auto-sched-off" data-uid="${S().esc(it.id_user)}" onchange="window.refreshAutoSchedulePreview()">
+              ${DAYS_OF_WEEK.map((d) => `<option value="${d}" ${curOff === d ? 'selected' : ''}>Libur ${d}</option>`).join('')}
+              <option value="NONE" ${curOff === 'NONE' ? 'selected' : ''}>Tanpa Libur</option>
+            </select>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    S().openModal(`
+      <div class="rounded-xl overflow-hidden text-xs">
+        <div class="p-4 flex items-center justify-between text-white" style="background:linear-gradient(135deg,#1D4ED8 0%,#0284C7 100%)">
+          <div>
+            <h3 class="font-bold text-sm text-white">Penjadwalan Otomatis 2-Shift &amp; Hari Libur</h3>
+            <p class="text-[11px] text-sky-100">Susun jadwal otomatis untuk 2 Kasir/TTK, atur libur bergiliran atau bersamaan, tanpa APJ harus login.</p>
+          </div>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup modal" class="text-white hover:opacity-80 text-xl font-bold">&times;</button>
+        </div>
+
+        <div class="p-5 space-y-4 max-h-[78vh] overflow-y-auto">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-extrabold text-xs">1. Pilih Petugas yang Masuk Jadwal</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="window.applyAutoSchedPreset('KASIR_ONLY')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Fokus Kasir/TTK (Kecualikan APJ &amp; Pemilik)</button>
+              <button type="button" onclick="window.applyAutoSchedPreset('LIBUR_GILIR')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Libur Bergiliran (Buka 7 Hari)</button>
+              <button type="button" onclick="window.applyAutoSchedPreset('LIBUR_MINGGU')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Semua Libur Minggu</button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            ${rowsHtml}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block font-bold mb-1">2. Pola Pembagian Pagi / Sore</label>
+              <select id="autoSchedRotMode" class="ons-select text-xs w-full" onchange="window.refreshAutoSchedulePreview()">
+                <option value="SEIMBANG_BLOK">Blok Seimbang (Sen-Rab &amp; Kam-Min bergantian)</option>
+                <option value="GANTI_TIAP_HARI">Tukar Tiap Hari (Selang-seling Pagi / Sore)</option>
+                <option value="TETAP_PEKAN">Tetap per Pekan (Rotasi saat pekan berikutnya)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold mb-1">3. Saat Rekan Sedang Libur (OFF)</label>
+              <select id="autoSchedCoverMode" class="ons-select text-xs w-full" onchange="window.refreshAutoSchedulePreview()">
+                <option value="COVER_FULL">Cover FULL Day (08:00 - 22:00 &bull; Tetap buka 2 shift)</option>
+                <option value="SATU_SHIFT_PAGI">Masuk Shift PAGI Saja (08:00 - 15:00)</option>
+                <option value="SATU_SHIFT_SORE">Masuk Shift SORE Saja (15:00 - 22:00)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="font-extrabold text-xs">4. Pratinjau Jadwal Otomatis Mingguan</div>
+            <div id="autoSchedPreviewBox" class="p-3 rounded-xl border bg-slate-50 dark:bg-slate-900/50 overflow-x-auto" style="border-color:var(--ons-border)"></div>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900/60 border-t flex flex-wrap items-center justify-between gap-2" style="border-color:var(--ons-border)">
+          <button type="button" onclick="ONSStore.closeModal();window.openAddRosterMemberModal()" class="ons-btn ons-btn-ghost text-xs">+ Tambah TTK Non-Login</button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
+            <button type="button" onclick="window.runAutoScheduleGenerator()" class="ons-btn ons-btn-primary text-xs font-bold px-5">Terapkan &amp; Simpan Jadwal</button>
+          </div>
+        </div>
+      </div>
+    `, '740px');
+    window.refreshAutoSchedulePreview();
+  };
+
+  function _readAutoSchedModalInputs() {
+    const chks = Array.from(document.querySelectorAll('.auto-sched-chk'));
+    const selectedIds = chks.filter((el) => el.checked).map((el) => el.getAttribute('data-uid'));
+    const offMap = {};
+    document.querySelectorAll('.auto-sched-off').forEach((sel) => {
+      const uid = sel.getAttribute('data-uid');
+      const v = sel.value;
+      offMap[uid] = (v && v !== 'NONE') ? [v] : [];
+    });
+    const rotMode = (document.getElementById('autoSchedRotMode') || {}).value || 'SEIMBANG_BLOK';
+    const coverMode = (document.getElementById('autoSchedCoverMode') || {}).value || 'COVER_FULL';
+    return { selectedIds, offMap, rotMode, coverMode };
+  }
+
+  global.applyAutoSchedPreset = (preset) => {
+    const chks = Array.from(document.querySelectorAll('.auto-sched-chk'));
+    const offs = Array.from(document.querySelectorAll('.auto-sched-off'));
+    if (preset === 'KASIR_ONLY') {
+      chks.forEach((c) => {
+        const r = String(c.getAttribute('data-role') || '').toUpperCase();
+        c.checked = (r !== 'PEMILIK' && r !== 'ADMIN' && r !== 'APJ');
+      });
+    } else if (preset === 'LIBUR_MINGGU') {
+      offs.forEach((s) => { s.value = 'Minggu'; });
+    } else if (preset === 'LIBUR_GILIR') {
+      const gilir = ['Minggu', 'Rabu', 'Jumat', 'Senin', 'Selasa', 'Kamis', 'Sabtu'];
+      let k = 0;
+      offs.forEach((s) => {
+        const uid = s.getAttribute('data-uid');
+        const chk = chks.find((c) => c.getAttribute('data-uid') === uid);
+        if (!chk || chk.checked) {
+          s.value = gilir[k % gilir.length];
+          k++;
+        }
+      });
+    }
+    window.refreshAutoSchedulePreview();
+  };
+
+  global.refreshAutoSchedulePreview = () => {
+    const box = document.getElementById('autoSchedPreviewBox');
+    if (!box) return;
+    const { selectedIds, offMap, rotMode, coverMode } = _readAutoSchedModalInputs();
+    if (!selectedIds.length) {
+      box.innerHTML = '<div class="text-center py-3 text-rose-600 dark:text-rose-400 font-semibold">Centang minimal 1 petugas untuk disusun jadwalnya.</div>';
+      return;
+    }
+    const list = _getJadwalKerjaList();
+    const schedMap = _computeBalancedWeekSchedule({ selectedIds, offMap, rotMode, coverMode, weekOffset: 0 });
+    box.innerHTML = `<table class="w-full text-[11px] border-collapse">
+      <thead>
+        <tr class="border-b" style="border-color:var(--ons-border)">
+          <th class="text-left py-1.5 pr-2">Petugas</th>
+          ${DAYS_OF_WEEK.map((d) => `<th class="text-center py-1.5 px-1">${d.slice(0, 3)}</th>`).join('')}
+          <th class="text-right py-1.5 pl-2">Jam</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${selectedIds.map((uid) => {
+          const stItem = list.find((x) => String(x.id_user) === String(uid)) || { nama_staf: uid };
+          const h = schedMap[uid] || {};
+          const hrs = _calcJadwalRowHours(h);
+          return `<tr class="border-b last:border-0" style="border-color:var(--ons-border)">
+            <td class="py-1.5 pr-2 font-bold">${S().esc(stItem.nama_staf)}</td>
+            ${DAYS_OF_WEEK.map((d) => {
+              const code = h[d] || 'OFF';
+              const sDef = SHIFT_DEFS[code] || SHIFT_DEFS.OFF;
+              return `<td class="text-center py-1 px-0.5"><span class="px-1.5 py-0.5 rounded font-bold text-[10px] ${sDef.badge}">${code}</span></td>`;
+            }).join('')}
+            <td class="text-right py-1.5 pl-2 font-mono-num font-bold text-emerald-600 dark:text-emerald-400">${hrs}j</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+  };
+
+  global.runAutoScheduleGenerator = () => {
+    const { selectedIds, offMap, rotMode, coverMode } = _readAutoSchedModalInputs();
+    if (!selectedIds.length) return global.toast('Pilih minimal 1 petugas terlebih dahulu.', 'err');
+    const list = _getJadwalKerjaList();
+    const schedMap = _computeBalancedWeekSchedule({ selectedIds, offMap, rotMode, coverMode, weekOffset: 0 });
+    const nowIso = new Date().toISOString();
+    list.forEach((item) => {
+      const uid = String(item.id_user);
+      if (selectedIds.includes(uid)) {
+        item.roster_active = true;
+        item.jadwal = schedMap[uid] || item.jadwal;
+        item.off_days = offMap[uid] || [];
+        item.total_jam = _calcJadwalRowHours(item.jadwal);
+        item.updated_at = nowIso;
+      } else {
+        item.roster_active = false;
+        item.updated_at = nowIso;
+      }
+    });
+    _saveJadwalKerjaList(list);
+    S().closeModal();
+    global.toast(`Jadwal otomatis untuk ${selectedIds.length} petugas & hari libur berhasil diterapkan!`, 'ok');
+    global.renderActiveView();
+  };
+
   // ── MODAL EDIT JADWAL STAF ──
   global.openEditJadwalModal = (idUser) => {
     const list = _getJadwalKerjaList();
-    const staffList = _getStaffList();
-    const selectedUser = staffList.find((u) => u.id_user === idUser) || staffList[0];
-    const targetItem = list.find((x) => x.id_user === selectedUser.id_user) || {
-      id_user: selectedUser.id_user,
-      nama_staf: selectedUser.nama_lengkap,
-      role: selectedUser.role,
-      jadwal: { 'Senin': 'PAGI', 'Selasa': 'PAGI', 'Rabu': 'PAGI', 'Kamis': 'PAGI', 'Jumat': 'PAGI', 'Sabtu': 'PAGI', 'Minggu': 'OFF' }
-    };
+    const rosterChoices = list.length ? list : _getStaffList().map((u) => ({ id_user: u.id_user, nama_staf: u.nama_lengkap, role: u.role, jadwal: {} }));
+    const targetItem = rosterChoices.find((x) => x.id_user === idUser) || rosterChoices[0];
 
     const daysHtml = DAYS_OF_WEEK.map((d) => {
       const cur = (targetItem.jadwal && targetItem.jadwal[d]) || 'OFF';
@@ -11504,16 +12050,16 @@ S. prn 3 dd 1 tab</textarea>
       <div class="p-6 space-y-4 text-xs">
         <div class="flex justify-between items-center border-b pb-3" style="border-color:var(--ons-border)">
           <div>
-            <h3 class="font-bold text-base text-slate-900 dark:text-white">Atur Jadwal Shift Mingguan Staf</h3>
-            <p class="text-xs text-slate-500">Sesuaikan jadwal jaga apotek untuk model operasional 2 shift.</p>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">Atur Jadwal Shift &amp; Libur Mingguan</h3>
+            <p class="text-xs text-slate-500">Pilih hari libur (OFF) atau shift Pagi/Sore/Full untuk petugas apotek.</p>
           </div>
           <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl text-slate-400 hover:text-slate-600">&times;</button>
         </div>
 
         <div>
-          <label class="font-semibold block mb-1">Pilih Staf Apotek</label>
+          <label class="font-semibold block mb-1">Pilih Petugas Roster</label>
           <select id="editJadwalStaffSelect" class="ons-select w-full" onchange="window.openEditJadwalModal(this.value)">
-            ${staffList.map((u) => `<option value="${u.id_user}" ${u.id_user === selectedUser.id_user ? 'selected' : ''}>${S().esc(u.nama_lengkap)} (${S().esc(u.role)})</option>`).join('')}
+            ${rosterChoices.map((u) => `<option value="${S().esc(u.id_user)}" ${u.id_user === targetItem.id_user ? 'selected' : ''}>${S().esc(u.nama_staf)} (${S().esc(u.role)})</option>`).join('')}
           </select>
         </div>
 
@@ -11521,12 +12067,12 @@ S. prn 3 dd 1 tab</textarea>
           ${daysHtml}
         </div>
 
-        <div class="flex justify-between items-center pt-2 border-t" style="border-color:var(--ons-border)">
+        <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
           <div class="flex gap-2">
             <button type="button" onclick="window.applyPresetToJadwalModal('pagi')" class="ons-btn ons-btn-ghost text-xs">Semua Pagi</button>
             <button type="button" onclick="window.applyPresetToJadwalModal('sore')" class="ons-btn ons-btn-ghost text-xs">Semua Sore</button>
           </div>
-          <button type="button" onclick="window.saveJadwalStaf('${selectedUser.id_user}')" class="ons-btn ons-btn-primary text-xs px-5">Simpan Jadwal Staf</button>
+          <button type="button" onclick="window.saveJadwalStaf('${S().escJs(targetItem.id_user)}')" class="ons-btn ons-btn-primary text-xs px-5">Simpan Jadwal Staf</button>
         </div>
       </div>
     `, '540px');
@@ -11545,11 +12091,11 @@ S. prn 3 dd 1 tab</textarea>
 
   global.saveJadwalStaf = (idUser) => {
     const list = _getJadwalKerjaList();
-    const staffList = _getStaffList();
-    const user = staffList.find((u) => u.id_user === idUser) || staffList[0];
     let item = list.find((x) => x.id_user === idUser);
     if (!item) {
-      item = { id_jadwal: 'JDW-' + idUser, id_user: idUser, nama_staf: user.nama_lengkap, role: user.role, jadwal: {} };
+      const staffList = _getStaffList();
+      const user = staffList.find((u) => u.id_user === idUser) || { id_user: idUser, nama_lengkap: 'Petugas', role: 'Kasir' };
+      item = { id_jadwal: 'JDW-' + idUser, id_user: idUser, nama_staf: user.nama_lengkap, role: user.role, roster_active: true, jadwal: {} };
       list.push(item);
     }
     const harian = {};
@@ -11557,38 +12103,66 @@ S. prn 3 dd 1 tab</textarea>
       const el = document.getElementById('jdw_' + d);
       harian[d] = el ? el.value : 'OFF';
     });
+    item.roster_active = true;
     item.jadwal = harian;
-    item.total_jam = Object.keys(harian).reduce((s, d) => s + (SHIFT_DEFS[harian[d]] ? SHIFT_DEFS[harian[d]].hours : 0), 0);
+    item.off_days = DAYS_OF_WEEK.filter((d) => harian[d] === 'OFF');
+    item.total_jam = _calcJadwalRowHours(harian);
     item.updated_at = new Date().toISOString();
     _saveJadwalKerjaList(list);
     S().closeModal();
-    global.toast('Jadwal kerja ' + user.nama_lengkap + ' berhasil disimpan (' + item.total_jam + ' Jam/Pekan).', 'ok');
+    global.toast('Jadwal kerja ' + item.nama_staf + ' berhasil disimpan (' + item.total_jam + ' Jam/Pekan).', 'ok');
     global.renderActiveView();
   };
 
   global.setJadwalBatchPattern = (pattern) => {
     const list = _getJadwalKerjaList();
-    list.forEach((item, idx) => {
-      DAYS_OF_WEEK.forEach((d, di) => {
-        if (di === 6) item.jadwal[d] = 'OFF';
-        else if (pattern === 'bergantian') {
-          item.jadwal[d] = ((di + idx) % 2 === 0) ? 'PAGI' : 'SORE';
-        }
-      });
-      item.total_jam = Object.keys(item.jadwal).reduce((s, d) => s + (SHIFT_DEFS[item.jadwal[d]] ? SHIFT_DEFS[item.jadwal[d]].hours : 0), 0);
+    const active = list.filter((x) => x.roster_active !== false);
+    const targets = active.length ? active : list;
+    const ids = targets.map((x) => x.id_user);
+    const offMap = {};
+    targets.forEach((x) => { offMap[x.id_user] = Array.isArray(x.off_days) && x.off_days.length ? x.off_days : ['Minggu']; });
+    const schedMap = _computeBalancedWeekSchedule({
+      selectedIds: ids,
+      offMap,
+      rotMode: pattern === 'bergantian' ? 'GANTI_TIAP_HARI' : 'SEIMBANG_BLOK',
+      coverMode: 'COVER_FULL',
+      weekOffset: 0
+    });
+    targets.forEach((item) => {
+      item.jadwal = schedMap[item.id_user] || item.jadwal;
+      item.total_jam = _calcJadwalRowHours(item.jadwal);
+      item.updated_at = new Date().toISOString();
     });
     _saveJadwalKerjaList(list);
-    global.toast('Pola rotasi shift bergantian diterapkan ke seluruh staf!', 'ok');
+    global.toast('Pola rotasi shift bergantian otomatis diterapkan (hari libur tetap terjaga)!', 'ok');
     global.renderActiveView();
   };
 
   global.copyJadwalToNextWeek = () => {
-    global.toast('Jadwal pekan berjalan berhasil disalin untuk pekan depan.', 'ok');
+    const list = _getJadwalKerjaList();
+    const nextPeriode = _getDefaultJadwalPeriodeLabel(1);
+    try { localStorage.setItem(JADWAL_PERIOD_KEY, nextPeriode); } catch (_) {}
+    list.forEach((item) => {
+      item.periode = nextPeriode;
+      if (item.roster_active !== false && item.jadwal) {
+        DAYS_OF_WEEK.forEach((d) => {
+          if (item.jadwal[d] === 'PAGI') item.jadwal[d] = 'SORE';
+          else if (item.jadwal[d] === 'SORE') item.jadwal[d] = 'PAGI';
+        });
+        item.total_jam = _calcJadwalRowHours(item.jadwal);
+      }
+      item.updated_at = new Date().toISOString();
+    });
+    _saveJadwalKerjaList(list);
+    global.toast(`Rotasi jadwal pekan depan (${nextPeriode}) berhasil disimpan! Shift Pagi & Sore bertukar adil dan hari libur tetap terjaga.`, 'ok');
+    global.renderActiveView();
   };
 
   global.printJadwalRosterA4 = () => {
-    const list = _getJadwalKerjaList();
+    const allList = _getJadwalKerjaList();
+    const list = allList.filter((x) => x.roster_active !== false);
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
+    const curPeriode = (list[0] && list[0].periode) || _getDefaultJadwalPeriodeLabel(0);
     const html = `
       <div style="font-family:Arial,sans-serif;padding:24px;max-width:850px;margin:auto;font-size:12px;">
         <div style="border-bottom:2px solid #0050CA;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
@@ -11598,7 +12172,7 @@ S. prn 3 dd 1 tab</textarea>
             <b>JADWAL KERJA STAF &amp; ROSTER SHIFT MINGGUAN</b>
           </div>
           <div style="text-align:right;font-size:11px;">
-            Periode: 10 Nov 2026 - 16 Nov 2026<br/>
+            Periode: ${S().esc(curPeriode)}<br/>
             Shift Pagi: 08:00 - 15:00<br/>
             Shift Sore: 15:00 - 22:00
           </div>
@@ -11618,14 +12192,14 @@ S. prn 3 dd 1 tab</textarea>
                 <td><b>${S().esc(it.nama_staf)}</b></td>
                 <td>${S().esc(it.role)}</td>
                 ${DAYS_OF_WEEK.map((d) => `<td style="text-align:center;font-weight:bold;">${S().esc(it.jadwal[d] || 'OFF')}</td>`).join('')}
-                <td style="text-align:right;font-weight:bold;">${it.total_jam} Jam</td>
+                <td style="text-align:right;font-weight:bold;">${_calcJadwalRowHours(it.jadwal)} Jam</td>
               </tr>
             `).join('')}
           </tbody>
         </table>
         <div style="margin-top:32px;display:flex;justify-content:space-between;font-size:11px;">
-          <div>Disetujui Oleh,<br/><br/><br/><br/><b>Apoteker Penanggung Jawab</b></div>
-          <div>Mengetahui,<br/><br/><br/><br/><b>Pemilik Sarana Apotek</b></div>
+          <div>Disetujui Oleh,<br/><br/><br/><br/><b>${S().esc(prof.nama_apj || 'Apoteker Penanggung Jawab')}</b></div>
+          <div>Mengetahui,<br/><br/><br/><br/><b>${S().esc(prof.nama_pemilik || 'Pemilik Sarana Apotek')}</b></div>
         </div>
       </div>
     `;
@@ -11633,7 +12207,7 @@ S. prn 3 dd 1 tab</textarea>
   };
 
   global.exportJadwalRoster = (fmt) => {
-    const list = _getJadwalKerjaList();
+    const list = _getJadwalKerjaList().filter((x) => x.roster_active !== false);
     const rows = list.map((it, i) => {
       const r = {
         no: i + 1,
@@ -12470,51 +13044,57 @@ S. prn 3 dd 1 tab</textarea>
       ? allUsers.find((u) => u.id_user === targetIdOrUsername || String(u.username).toLowerCase() === String(targetIdOrUsername).toLowerCase())
       : null;
     const isEdit = !!target;
-    const curRoleDisplay = target ? formatRoleDisplay(target.role) : 'cashier';
+    const curRoleDisplay = target ? (typeof formatRoleDisplay === 'function' ? (String(target.role) === 'Pemilik' ? 'admin' : (String(target.role) === 'APJ' ? 'apoteker penanggung jawab' : 'cashier')) : target.role) : 'cashier';
     const customRoles = getCustomRoles();
+    const targetPerms = target && S().getUserPermissions ? S().getUserPermissions(target) : (S().DEFAULT_ROLE_PERMS ? S().DEFAULT_ROLE_PERMS.Kasir : []);
+    const hasJadwalDelegated = !target || String(target.role) !== 'Kasir' ? true : (Array.isArray(targetPerms) && (targetPerms.includes('users:jadwal') || targetPerms.includes('users')));
 
     S().openModal(`
       <div class="rounded-xl overflow-hidden text-xs">
         <!-- Header Biru Apotek Digital -->
-        <div class="p-4 flex items-center justify-between text-white" style="background:#0284c7">
+        <div class="p-4 flex items-center justify-between text-white" style="background:linear-gradient(135deg,#1D4ED8 0%,#0284C7 100%)">
           <h3 class="font-bold text-sm text-white">${isEdit ? 'Edit Data User' : 'Tambah Data User'}</h3>
           <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-white hover:opacity-80 text-xl font-bold">&times;</button>
         </div>
 
         <div class="p-6 space-y-3.5 text-xs max-h-[80vh] overflow-y-auto">
           <input type="hidden" id="modalUsrId" value="${isEdit ? S().esc(target.id_user || target.username || '') : ''}">
-          
+          ${!isEdit ? `<div class="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-[11px] text-blue-800 dark:text-sky-200">
+            Tidak ada batas jumlah akun &mdash; buat akun baru (Kasir #2, TTK, atau Apoteker Pendamping) untuk login dengan username masing-masing.
+          </div>` : ''}
+
           <div>
             <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Peran *</label>
-            <select id="modalUsrRole" class="ons-select text-xs w-full">
-              <option value="admin" ${curRoleDisplay === 'admin' ? 'selected' : ''}>admin</option>
-              <option value="apoteker penanggung jawab" ${curRoleDisplay === 'apoteker penanggung jawab' ? 'selected' : ''}>apoteker penanggung jawab</option>
-              <option value="cashier" ${curRoleDisplay === 'cashier' ? 'selected' : ''}>cashier</option>
-              ${customRoles.map((r) => `<option value="${S().esc(r.name)}" ${curRoleDisplay === r.name ? 'selected' : ''}>${S().esc(r.name)}</option>`).join('')}
+            <select id="modalUsrRole" class="ons-select text-xs w-full" onchange="const row=document.getElementById('modalUsrPinRow'); if(row) row.classList.toggle('opacity-75', this.value === 'cashier');">
+              <option value="cashier" ${curRoleDisplay === 'cashier' ? 'selected' : ''}>cashier (Kasir / TTK)</option>
+              <option value="apoteker penanggung jawab" ${curRoleDisplay === 'apoteker penanggung jawab' ? 'selected' : ''}>apoteker penanggung jawab (APJ)</option>
+              <option value="admin" ${curRoleDisplay === 'admin' ? 'selected' : ''}>admin (Pemilik)</option>
+              ${customRoles.map((r) => `<option value="${S().esc(r.name)}" ${target && target.jabatan === r.name ? 'selected' : ''}>${S().esc(r.name)}</option>`).join('')}
             </select>
             <div class="mt-1">
-              <button type="button" onclick="window.openAddRoleModal(document.getElementById('modalUsrRole').value, true)" class="text-[11px] text-blue-600 hover:underline bg-transparent border-0 p-0 cursor-pointer">Lihat Hak Akses (Matriks Hak Akses)</button>
+              <button type="button" onclick="window.openAddRoleModal(document.getElementById('modalUsrRole').value, true)" class="text-[11px] text-blue-600 dark:text-sky-400 hover:underline bg-transparent border-0 p-0 cursor-pointer">Lihat Hak Akses (Matriks Hak Akses)</button>
             </div>
           </div>
 
           <div>
             <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Nama Lengkap *</label>
-            <input type="text" id="modalUsrNama" value="${isEdit ? S().esc(target.nama_lengkap || '') : ''}" placeholder="Masukkan nama lengkap" class="ons-input text-xs w-full"/>
+            <input type="text" id="modalUsrNama" value="${isEdit ? S().esc(target.nama_lengkap || '') : ''}" placeholder="Masukkan nama lengkap staf" class="ons-input text-xs w-full"/>
           </div>
 
           <div>
             <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Username *</label>
-            <input type="text" id="modalUsrUsername" value="${isEdit ? S().esc(target.username || '') : ''}" placeholder="Username" class="ons-input font-mono-num text-xs w-full"/>
+            <input type="text" id="modalUsrUsername" value="${isEdit ? S().esc(target.username || '') : ''}" placeholder="Misal: kasir2 / ttk_sore / apj2" class="ons-input font-mono-num text-xs w-full"/>
           </div>
 
-          <div>
-            <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Jabatan</label>
-            <input type="text" id="modalUsrJabatan" value="${isEdit ? S().esc(target.jabatan || '') : ''}" placeholder="Contoh: Apoteker Pendamping / Staf Kasir" class="ons-input text-xs w-full"/>
-          </div>
-
-          <div>
-            <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">No.SIP</label>
-            <input type="text" id="modalUsrSip" value="${isEdit ? S().esc(target.no_sipa || target.no_sip || '') : ''}" placeholder="Nomor SIP / SIPA (jika ada)" class="ons-input font-mono-num text-xs w-full"/>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Jabatan</label>
+              <input type="text" id="modalUsrJabatan" value="${isEdit ? S().esc(target.jabatan || '') : ''}" placeholder="Contoh: Kasir Shift Sore / TTK" class="ons-input text-xs w-full"/>
+            </div>
+            <div>
+              <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">No.SIP</label>
+              <input type="text" id="modalUsrSip" value="${isEdit ? S().esc(target.no_sipa || target.no_sip || '') : ''}" placeholder="Nomor SIP / SIPA / STRTTK" class="ons-input font-mono-num text-xs w-full"/>
+            </div>
           </div>
 
           <div>
@@ -12522,30 +13102,40 @@ S. prn 3 dd 1 tab</textarea>
             <input type="text" id="modalUsrHp" value="${isEdit ? S().esc(target.no_hp || '') : ''}" placeholder="08xxxxxxxxxx" class="ons-input font-mono-num text-xs w-full"/>
           </div>
 
-          <div>
-            <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">${isEdit ? 'Password (Kosongkan jika tetap)' : 'Password *'}</label>
-            <input type="password" id="modalUsrPassword" placeholder="${isEdit ? 'Biarkan kosong bila tidak ingin mengganti' : 'Minimal 8 karakter'}" class="ons-input text-xs w-full"/>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">${isEdit ? 'Password (Kosongkan jika tetap)' : 'Password *'}</label>
+              <input type="password" id="modalUsrPassword" placeholder="${isEdit ? 'Biarkan kosong bila tetap' : 'Min. 8 huruf & angka'}" class="ons-input text-xs w-full"/>
+            </div>
+            <div>
+              <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Ulangi Password Baru*</label>
+              <input type="password" id="modalUsrPasswordConfirm" placeholder="Ulangi kata sandi" class="ons-input text-xs w-full"/>
+            </div>
           </div>
 
-          <div>
-            <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Ulangi Password Baru*</label>
-            <input type="password" id="modalUsrPasswordConfirm" placeholder="Ulangi kata sandi" class="ons-input text-xs w-full"/>
+          <div id="modalUsrPinRow">
+            <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">PIN Otorisasi 6 Digit <span class="text-[10px] font-normal text-slate-500">(Wajib untuk akun baru APJ / Pemilik, opsional untuk Kasir)</span></label>
+            <input type="password" inputmode="numeric" maxlength="6" id="modalUsrPin" placeholder="${isEdit ? 'Kosongkan jika PIN tidak diubah' : 'Contoh: 248619 (6 digit angka)'}" class="ons-input font-mono-num text-xs w-full"/>
           </div>
 
-          <div class="pt-1">
-            <label class="flex items-center gap-2.5 cursor-pointer text-xs select-none">
+          <div class="pt-1 space-y-2 border-t" style="border-color:var(--ons-border)">
+            <label class="flex items-center gap-2.5 cursor-pointer text-xs select-none pt-1">
               <input type="checkbox" id="modalUsrBuyerPo" ${isEdit && target.is_buyer_po ? 'checked' : ''} class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"/>
               <span class="text-slate-700 dark:text-slate-200">Tampilkan sebagai pemesan di pesanan pembelian</span>
+            </label>
+            <label class="flex items-center gap-2.5 cursor-pointer text-xs select-none">
+              <input type="checkbox" id="modalUsrAllowJadwal" ${isEdit ? (hasJadwalDelegated ? 'checked' : '') : ''} class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"/>
+              <span class="text-slate-700 dark:text-slate-200 font-semibold">Izinkan akun ini mengisi &amp; mengatur Jadwal Kerja (tanpa APJ login)</span>
             </label>
           </div>
         </div>
 
         <div class="px-6 py-3.5 bg-slate-50 dark:bg-slate-900/60 border-t flex justify-end items-center gap-3" style="border-color:var(--ons-border)">
           <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Kembali</button>
-          <button type="button" onclick="window.saveUserDataFromModal()" class="ons-btn text-white text-xs font-bold px-6 py-2 rounded-lg shadow-sm" style="background:#0D9488">Simpan</button>
+          <button type="button" onclick="window.saveUserDataFromModal()" class="ons-btn ons-btn-emerald text-xs font-bold px-6 py-2 rounded-lg shadow-sm">Simpan</button>
         </div>
       </div>
-    `, '550px');
+    `, '560px');
   };
 
   global.saveUserDataFromModal = async () => {
@@ -12554,24 +13144,58 @@ S. prn 3 dd 1 tab</textarea>
       const nama = (document.getElementById('modalUsrNama') || {}).value.trim();
       const username = (document.getElementById('modalUsrUsername') || {}).value.trim();
       const roleSelected = (document.getElementById('modalUsrRole') || {}).value || 'cashier';
-      const jabatan = (document.getElementById('modalUsrJabatan') || {}).value.trim();
+      const jabatanInput = (document.getElementById('modalUsrJabatan') || {}).value.trim();
       const noSip = (document.getElementById('modalUsrSip') || {}).value.trim();
       const noHp = (document.getElementById('modalUsrHp') || {}).value.trim();
       const pw = (document.getElementById('modalUsrPassword') || {}).value || '';
       const pwConfirm = (document.getElementById('modalUsrPasswordConfirm') || {}).value || '';
+      const pinBaru = ((document.getElementById('modalUsrPin') || {}).value || '').trim();
       const isBuyerPo = !!((document.getElementById('modalUsrBuyerPo') || {}).checked);
+      const allowJadwal = !!((document.getElementById('modalUsrAllowJadwal') || {}).checked);
 
       if (!nama) throw new Error('Nama lengkap wajib diisi.');
       if (!username) throw new Error('Username wajib diisi.');
       if (!idUser && !pw) throw new Error('Password wajib diisi untuk pengguna baru.');
       if (pw && pw !== pwConfirm) throw new Error('Konfirmasi password tidak cocok dengan password baru.');
-      if (pw && pw.length < 6) throw new Error('Password minimal 6 karakter.');
+      if (pw && (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw))) {
+        throw new Error('Password minimal 8 karakter dengan kombinasi huruf dan angka.');
+      }
 
+      const customRoles = getCustomRoles();
+      const matchedCustom = customRoles.find((r) => r.name === roleSelected);
       let internalRole = 'Kasir';
+      let jabatan = jabatanInput;
       if (roleSelected === 'admin') internalRole = 'Pemilik';
       else if (roleSelected === 'apoteker penanggung jawab') internalRole = 'APJ';
       else if (roleSelected === 'cashier') internalRole = 'Kasir';
-      else internalRole = roleSelected;
+      else {
+        internalRole = 'Kasir';
+        if (!jabatan) jabatan = roleSelected;
+      }
+
+      if (!idUser && (internalRole === 'APJ' || internalRole === 'Pemilik')) {
+        if (!/^\d{6}$/.test(pinBaru)) {
+          throw new Error('Akun baru peran APJ / Pemilik wajib menyertakan PIN Otorisasi 6 digit angka.');
+        }
+      } else if (pinBaru && !/^\d{6}$/.test(pinBaru)) {
+        throw new Error('PIN Otorisasi harus tepat 6 digit angka.');
+      }
+
+      const allUsersCur = (settingsCache.users && settingsCache.users.length) ? settingsCache.users : (Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : []);
+      const existingTarget = idUser ? allUsersCur.find((u) => u.id_user === idUser) : null;
+      const basePerms = (matchedCustom && Array.isArray(matchedCustom.perms) && matchedCustom.perms.length)
+        ? matchedCustom.perms.slice()
+        : ((existingTarget && Array.isArray(existingTarget.hak_akses) && existingTarget.hak_akses.length)
+          ? existingTarget.hak_akses.slice()
+          : ((S().DEFAULT_ROLE_PERMS && S().DEFAULT_ROLE_PERMS[internalRole]) ? S().DEFAULT_ROLE_PERMS[internalRole].slice() : []));
+
+      if (allowJadwal) {
+        if (!basePerms.includes('users:jadwal')) basePerms.push('users:jadwal');
+      } else if (internalRole === 'Kasir') {
+        const cleanPerms = basePerms.filter((p) => p !== 'users:jadwal' && p !== 'users');
+        basePerms.length = 0;
+        cleanPerms.forEach((p) => basePerms.push(p));
+      }
 
       const payload = {
         id_user: idUser || undefined,
@@ -12583,7 +13207,9 @@ S. prn 3 dd 1 tab</textarea>
         no_hp: noHp,
         is_buyer_po: isBuyerPo,
         password_baru: pw || undefined,
-        status_aktif: 'AKTIF'
+        pin_baru: pinBaru || undefined,
+        hak_akses: basePerms,
+        status_aktif: (existingTarget && existingTarget.status_aktif) || 'AKTIF'
       };
 
       const res = await API().callApi('users.save', payload, { isWrite: true });
@@ -12599,7 +13225,8 @@ S. prn 3 dd 1 tab</textarea>
         no_sipa: noSip,
         no_hp: noHp,
         is_buyer_po: isBuyerPo,
-        status_aktif: 'AKTIF'
+        hak_akses: basePerms,
+        status_aktif: payload.status_aktif
       };
 
       if (existIdx >= 0) {
@@ -12609,6 +13236,9 @@ S. prn 3 dd 1 tab</textarea>
       }
       S().AppState.staffDirectory = allUsers;
       if (settingsCache.users) settingsCache.users = allUsers.slice();
+      if (res && res.rbac_permissions) {
+        S().AppState.rbacPermissions = res.rbac_permissions;
+      }
 
       S().closeModal();
       global.toast('Data pengguna "' + nama + '" berhasil disimpan!', 'ok');

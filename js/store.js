@@ -38,6 +38,8 @@
     { key: 'sipnap', label: 'Laporan & SIPNAP Kemenkes', group: 'Keuangan & Laporan' },
     { key: 'analisis', label: 'Analisis (Pareto, Pembelian & Harga)', group: 'Keuangan & Laporan' },
     { key: 'users', label: 'Manajemen Pengguna (User, Peran, Presensi, Shift)', group: 'Sistem' },
+    { key: 'users:jadwal', label: 'Isi & Atur Jadwal Kerja 2-Shift Staf (Delegasi)', group: 'Sistem' },
+    { key: 'users:presensi', label: 'Riwayat Presensi & Jam Masuk', group: 'Sistem' },
     { key: 'settings', label: 'Pengaturan Apotek & Akun', group: 'Sistem' },
     { key: 'settings:audit', label: 'Edit Sistem Audit & Log Audit', group: 'Sistem' },
     { key: 'mobile-preview', label: 'Tampilan Mode HP', group: 'Sistem' }
@@ -640,6 +642,7 @@
     if (viewId === 'defecta' && perms.includes('faktur')) return true;
     if (viewId === 'eresep-prb') return perms.includes('klinis') || perms.includes('obat');
     if (viewId === 'kontak') return perms.includes('kontak') || perms.includes('obat') || perms.includes('pos');
+    if (viewId === 'users') return perms.includes('users') || perms.some((p) => String(p).startsWith('users:'));
     return perms.includes(viewId);
   }
 
@@ -653,6 +656,9 @@
     }
     if (compound === 'gudang:opname' || compound === 'gudang:penyesuaian' || compound === 'gudang:transfer' || compound === 'settings:audit') {
       return perms.includes(compound);
+    }
+    if (viewId === 'users') {
+      return perms.includes('users') || perms.includes(compound);
     }
     if (compound === 'kontak:supplier' || compound === 'obat:supplier') {
       return canSeeFinancialCost() && (perms.includes('kontak') || perms.includes('obat'));

@@ -656,7 +656,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.102.1') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.103.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -3811,7 +3811,14 @@
       const kvKey = String((d && d.kv_key) || '').trim();
       const pol = policy[kvKey];
       if (!pol) throw new Error('Kunci sinkronisasi tidak dikenal: ' + kvKey);
-      if (!pol.write.includes(role)) throw new Error('AKSES DITOLAK: Role ' + role + ' tidak berhak mengubah ' + kvKey);
+      let canWriteKv = pol.write.includes(role);
+      if (!canWriteKv && kvKey === 'jadwal_kerja' && userId) {
+        const uPerms = (db.rbac_permissions && db.rbac_permissions[userId]) || [];
+        if (Array.isArray(uPerms) && (uPerms.includes('users:jadwal') || uPerms.includes('users'))) {
+          canWriteKv = true;
+        }
+      }
+      if (!canWriteKv) throw new Error('AKSES DITOLAK: Role ' + role + ' tidak berhak mengubah ' + kvKey);
       if (!db.shared_sync || typeof db.shared_sync !== 'object') db.shared_sync = {};
       if (pol.isObject) {
         const curObj = (db.shared_sync[kvKey] && typeof db.shared_sync[kvKey] === 'object' && !Array.isArray(db.shared_sync[kvKey]))
