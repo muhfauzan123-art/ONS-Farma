@@ -104,7 +104,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-sm">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Catat Pesanan Masuk (Ambil di Apotek)</h3>
-        <button onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div><label class="text-xs font-bold block mb-1">Nama Pelanggan *</label><input id="omNama" class="ons-input" placeholder="Ny. Rina Marlina"/></div>
@@ -112,7 +112,7 @@
       </div>
       <div>
         <label class="text-xs font-bold block mb-1">Kanal Pesanan</label>
-        <select id="omChannel" class="ons-select">
+        <select id="omChannel" class="ons-select w-full">
           <option value="WhatsApp Apotek">WhatsApp Apotek</option>
           <option value="E-Apotek Web">E-Apotek Web (Ambil di Apotek)</option>
           <option value="Telepon Apotek">Telepon Apotek</option>
@@ -176,7 +176,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-sm">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Perbarui Status Pesanan — ${S().esc(ord.no_order)}</h3>
-        <button onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
       </div>
       <div class="p-3 rounded-lg text-xs" style="background:var(--ons-bg-subtle)">
         Pelanggan: <strong>${S().esc(ord.nama_pelanggan)}</strong> (${S().esc(ord.no_wa)})<br/>
@@ -184,7 +184,7 @@
       </div>
       <div>
         <label class="text-xs font-bold block mb-1">Status Baru</label>
-        <select id="updOmStatus" class="ons-select">
+        <select id="updOmStatus" class="ons-select w-full">
           ${flowOrder.map((st) => `<option value="${st}" ${st === nextSuggested ? 'selected' : ''}>${st.replace('_', ' ')}</option>`).join('')}
         </select>
       </div>
@@ -344,11 +344,11 @@
     S().openModal(`<div class="p-6 space-y-4 text-sm">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Tambah Kontak CRM Pasien</h3>
-        <button onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
       </div>
       <div><label class="text-xs font-bold block mb-1">Nama Lengkap *</label><input id="crmAddNama" class="ons-input"/></div>
       <div><label class="text-xs font-bold block mb-1">Nomor WA (08xx / 628xx) *</label><input id="crmAddWa" class="ons-input font-mono-num" placeholder="081234567890"/></div>
-      <div><label class="text-xs font-bold block mb-1">Segmen</label><select id="crmAddSeg" class="ons-select"><option value="UMUM">UMUM</option><option value="TERAPI_RUTIN">TERAPI_RUTIN</option><option value="ONLINE">ONLINE</option></select></div>
+      <div><label class="text-xs font-bold block mb-1">Segmen</label><select id="crmAddSeg" class="ons-select w-full"><option value="UMUM">UMUM</option><option value="TERAPI_RUTIN">TERAPI_RUTIN</option><option value="ONLINE">ONLINE</option></select></div>
       <div><label class="text-xs font-bold block mb-1">Catatan Medis / Alergi</label><input id="crmAddCat" class="ons-input"/></div>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
@@ -540,12 +540,16 @@
                       <div class="text-[10px] font-mono-num text-slate-400">Format Intl: ${S().esc(c.no_wa_62 || '-')}</div>
                     </td>
                     <td>
-                      <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full inline-block ${
+                      <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
                         normSeg(c.segmen) === 'TERAPI_RUTIN' ? 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20' :
                         normSeg(c.segmen) === 'ONLINE' ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20' :
                         'bg-slate-500/10 text-slate-600 dark:text-slate-400'
                       }">
-                        ${normSeg(c.segmen) === 'TERAPI_RUTIN' ? '💊 ' : normSeg(c.segmen) === 'ONLINE' ? '🌐 ' : '🛍️ '}${S().esc(normSeg(c.segmen))}
+                        ${normSeg(c.segmen) === 'TERAPI_RUTIN'
+                          ? '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/></svg>'
+                          : normSeg(c.segmen) === 'ONLINE'
+                            ? '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>'
+                            : '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>'}${S().esc(normSeg(c.segmen))}
                       </span>
                     </td>
                     <td>
@@ -674,7 +678,7 @@
 
             <div>
               <label class="text-xs font-bold block mb-1">Target Segmen Pasien *</label>
-              <select id="blastSegmen" onchange="ONSViewsOmniCrm.setCrmSeg(this.value)" class="ons-select text-xs font-semibold">
+              <select id="blastSegmen" onchange="ONSViewsOmniCrm.setCrmSeg(this.value)" class="ons-select w-full text-xs font-semibold">
                 <option value="SEMUA" ${crmFilterSeg === 'SEMUA' ? 'selected' : ''}>SEMUA PASIEN AKTIF (${contacts.filter(c => c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
                 <option value="TERAPI_RUTIN" ${crmFilterSeg === 'TERAPI_RUTIN' ? 'selected' : ''}>PASIEN TERAPI RUTIN / KRONIS (${contacts.filter(c => normSeg(c.segmen) === 'TERAPI_RUTIN' && c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
                 <option value="ONLINE" ${crmFilterSeg === 'ONLINE' ? 'selected' : ''}>PELANGGAN RESEP WA / KONSULTASI (${contacts.filter(c => normSeg(c.segmen) === 'ONLINE' && c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
@@ -1111,16 +1115,20 @@
                 </tr>
               ` : filtered.map((p) => {
                 let badgeCls = 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700/50';
-                let badgeText = '🟢 Aman (' + p.sisaHari + ' hari)';
+                let dotCls = 'bg-emerald-500';
+                let badgeText = 'Aman (' + p.sisaHari + ' hari)';
                 if (p.statusGroup === 'H3') {
                   badgeCls = 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700/50 animate-pulse font-bold';
-                  badgeText = '⚠️ Sisa ' + p.sisaHari + ' hari (Segera Habis)';
+                  dotCls = 'bg-amber-500';
+                  badgeText = 'Sisa ' + p.sisaHari + ' hari (Segera Habis)';
                 } else if (p.statusGroup === 'H0') {
                   badgeCls = 'bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-700/50 font-extrabold';
-                  badgeText = '🔴 HABIS HARI INI';
+                  dotCls = 'bg-rose-500';
+                  badgeText = 'HABIS HARI INI';
                 } else if (p.statusGroup === 'OVERDUE') {
                   badgeCls = 'bg-red-100 text-red-900 border-red-300 dark:bg-red-950/40 dark:text-red-300 dark:border-red-700/50 font-bold';
-                  badgeText = '⛔ Terlewat ' + Math.abs(p.sisaHari) + ' hari';
+                  dotCls = 'bg-red-600';
+                  badgeText = 'Terlewat ' + Math.abs(p.sisaHari) + ' hari';
                 }
 
                 const reminderMsg = 'Halo Ibu/Bpk ' + p.nama_pasien + ', salam sehat dari ' + usahaNama + '. Berdasarkan pemantauan apotek kami, persediaan obat rutin Anda (' + p.nama_obat + ' - ' + p.aturan_pakai + ') diperkirakan habis ' + (p.sisaHari === 0 ? 'hari ini' : (p.sisaHari < 0 ? 'beberapa hari lalu' : ('dalam ' + p.sisaHari + ' hari lagi (tgl ' + p.tgl_habis + ')'))) + '. Mohon jangan lewatkan jadwal kontrol dan penyiapan obat kembali agar kondisi kesehatan tetap optimal. Kami siap membantu penyiapan obat Anda langsung di apotek. Terima kasih.';
@@ -1139,15 +1147,16 @@
                     <td class="font-mono-num text-xs whitespace-nowrap text-slate-600 dark:text-slate-400">${S().esc(p.tgl_tebus)}</td>
                     <td class="font-mono-num text-xs font-bold whitespace-nowrap text-blue-700 dark:text-blue-300">${S().esc(p.tgl_habis)}</td>
                     <td>
-                      <span class="px-2.5 py-1 rounded-full text-[11px] border inline-block ${badgeCls}">${badgeText}</span>
+                      <span class="px-2.5 py-1 rounded-full text-[11px] border inline-flex items-center gap-1.5 ${badgeCls}"><span class="w-1.5 h-1.5 rounded-full ${dotCls} shrink-0"></span>${badgeText}</span>
                     </td>
                     <td class="text-right">
                       <div class="flex items-center justify-end gap-1.5">
-                        <a href="${S().esc(waUrl)}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 shadow-sm flex items-center gap-1" title="Kirim Pesan WhatsApp Personal">
-                          <span>📲 Kirim WA H-3</span>
+                        <a href="${S().esc(waUrl)}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 shadow-sm inline-flex items-center gap-1" title="Kirim Pesan WhatsApp Personal">
+                          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                          <span>Kirim WA H-3</span>
                         </a>
                         <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().escJs(p.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Catat Penebusan Baru (+30 Hari)">+30 Hari</button>
-                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus">&times;</button>
+                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" aria-label="Hapus Pasien Terapi Rutin" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus">&times;</button>
                       </div>
                     </td>
                   </tr>
@@ -1306,7 +1315,7 @@
       S().openModal(`<div class="p-6 space-y-3.5 text-xs">
         <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
           <h3 class="font-bold text-base">Tambah Pasien Terapi Rutin (Tele-Refill Tracker)</h3>
-          <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+          <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
         </div>
         <div class="space-y-3">
           <div>
@@ -1345,7 +1354,7 @@
           </div>
           <div>
             <label class="font-semibold block mb-1">Diagnosa / Program Terapi</label>
-            <select id="trfProg" class="ons-select">
+            <select id="trfProg" class="ons-select w-full">
               <option value="Hipertensi">Hipertensi (Tekanan Darah Tinggi)</option>
               <option value="Diabetes Melitus">Diabetes Melitus (Gula Darah)</option>
               <option value="Jantung / Kardiovaskular">Jantung / Kardiovaskular</option>

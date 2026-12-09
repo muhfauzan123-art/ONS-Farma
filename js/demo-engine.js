@@ -658,6 +658,24 @@
 
     if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: '16.0.0-DEMO', epoch: db.epoch };
 
+    if (action === 'batch' && d && Array.isArray(d.calls)) {
+      if (d.calls.length === 0) return { calls: [] };
+      if (d.calls.length > 15) throw new Error('Maksimal 15 panggilan per permintaan batch.');
+      const results = d.calls.map((c) => {
+        const subT0 = Date.now();
+        try {
+          if (!c || String(c.action || '') === 'batch') {
+            throw new Error('Panggilan batch bersarang tidak diizinkan.');
+          }
+          const subOut = handleAction(c.action, c.data || {}, tokenPayload);
+          return { ok: true, action: c.action, data: subOut, ms: Date.now() - subT0 };
+        } catch (subErr) {
+          return { ok: false, action: c && c.action, error: (subErr && subErr.message) || String(subErr), ms: Date.now() - subT0 };
+        }
+      });
+      return { calls: results };
+    }
+
     if (action === 'public.catalog') {
       const prof = db.profil_usaha || defaultProfilUsaha();
       const stockMap = {};
@@ -1018,7 +1036,26 @@
         copy_resep: db.copy_resep || [],
         pemeriksaan_pasien: db.pemeriksaan_pasien || [],
         mutasi_cabang: db.mutasi_cabang || [],
-        branch_stock_compare: _computeBranchCompareDemo(db, '')
+        branch_stock_compare: _computeBranchCompareDemo(db, ''),
+        shared_sync: (() => {
+          const policy = {
+            cash_drawer_tx: ['Pemilik', 'APJ', 'Kasir'],
+            lost_sales: ['Pemilik', 'APJ', 'Kasir'],
+            purchase_plans: ['Pemilik', 'APJ', 'Kasir'],
+            kas_accounts: ['Pemilik', 'APJ'],
+            manual_utang: ['Pemilik', 'APJ'],
+            manual_piutang: ['Pemilik', 'APJ'],
+            ttf_piutang: ['Pemilik', 'APJ']
+          };
+          const src = (db.shared_sync && typeof db.shared_sync === 'object') ? db.shared_sync : {};
+          const out = {};
+          Object.keys(src).forEach((k) => {
+            if (policy[k] && policy[k].includes(role) && Array.isArray(src[k])) {
+              out[k] = src[k].slice();
+            }
+          });
+          return out;
+        })()
       };
     }
 
@@ -3688,13 +3725,16 @@
         })
       });
 
+      db.shared_sync = {};
       db.epoch = Number(db.epoch || 1) + 1;
       saveDb(db);
 
       // Bersihkan juga cache browser & storage transaksi lokal
       try {
         [
+          'ons_cash_drawer_tx_v1', 'ONS_KAS_ACCOUNTS_V1',
           'ons_lost_sales_v10', 'ons_lost_sales_v1', 'ons_pos_lost_sales',
+          'ons_dash_lost_sales_v1',
           'ONS_MANUAL_UTANG_V1', 'ONS_MANUAL_PIUTANG_V1', 'ONS_TTF_PIUTANG_V1',
           'ONS_PURCHASE_PLANS_V1', 'ONS_FAKTUR_DRAFTS_V1', 'ONS_KONSINYASI_DRAFTS_V1',
           'ONS_RETUR_DRAFTS_V1', 'ONS_SP_DRAFTS_V1', 'ons_sp_drafts_v1',
@@ -3716,6 +3756,61 @@
         epoch: db.epoch,
         pesan: 'Reset Data Pabrik selesai! ' + totalCleared + ' data transaksi dibersihkan. Akun login, desain struk & log audit tetap aman.'
       };
+    }
+
+    if (action === 'sync.getSharedState') {
+      const policy = {
+        cash_drawer_tx: ['Pemilik', 'APJ', 'Kasir'],
+        lost_sales: ['Pemilik', 'APJ', 'Kasir'],
+        purchase_plans: ['Pemilik', 'APJ', 'Kasir'],
+        kas_accounts: ['Pemilik', 'APJ'],
+        manual_utang: ['Pemilik', 'APJ'],
+        manual_piutang: ['Pemilik', 'APJ'],
+        ttf_piutang: ['Pemilik', 'APJ']
+      };
+      const src = (db.shared_sync && typeof db.shared_sync === 'object') ? db.shared_sync : {};
+      const out = {};
+      Object.keys(src).forEach((k) => {
+        if (policy[k] && policy[k].includes(role) && Array.isArray(src[k])) out[k] = src[k].slice();
+      });
+      return { shared_sync: out };
+    }
+
+    if (action === 'sync.saveSharedState') {
+      const policy = {
+        cash_drawer_tx: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], limit: 150, idKey: 'id' },
+        lost_sales: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], limit: 100, idKey: '' },
+        purchase_plans: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ'], limit: 200, idKey: 'id_plan' },
+        kas_accounts: { read: ['Pemilik', 'APJ'], write: ['Pemilik'], limit: 30, idKey: 'id_akun' },
+        manual_utang: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 150, idKey: 'id_utang' },
+        manual_piutang: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 150, idKey: 'id_piutang' },
+        ttf_piutang: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 150, idKey: 'id_ttf' }
+      };
+      const kvKey = String((d && d.kv_key) || '').trim();
+      const pol = policy[kvKey];
+      if (!pol) throw new Error('Kunci sinkronisasi tidak dikenal: ' + kvKey);
+      if (!pol.write.includes(role)) throw new Error('AKSES DITOLAK: Role ' + role + ' tidak berhak mengubah ' + kvKey);
+      if (!db.shared_sync || typeof db.shared_sync !== 'object') db.shared_sync = {};
+      const curList = Array.isArray(db.shared_sync[kvKey]) ? db.shared_sync[kvKey].slice() : [];
+      let nextList;
+      if (d && d.mode === 'append' && d.item && typeof d.item === 'object') {
+        nextList = curList;
+        const idK = pol.idKey;
+        const newId = idK && d.item[idK] ? String(d.item[idK]) : '';
+        if (newId) {
+          const idx = nextList.findIndex((x) => x && String(x[idK] || '') === newId);
+          if (idx >= 0) nextList[idx] = d.item;
+          else nextList.push(d.item);
+        } else {
+          nextList.push(d.item);
+        }
+      } else {
+        nextList = Array.isArray(d && d.items) ? d.items.slice() : [];
+      }
+      db.shared_sync[kvKey] = nextList.slice(-pol.limit);
+      db.epoch = Number(db.epoch || 1) + 1;
+      saveDb(db);
+      return { ok: true, kv_key: kvKey, items: db.shared_sync[kvKey], updated_at: nowIso };
     }
 
     return { ok: true };

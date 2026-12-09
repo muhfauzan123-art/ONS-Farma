@@ -1864,7 +1864,7 @@
    */
   const SHORTCUT_REGISTRY = [
     {
-      category: '⚡ Global & Navigasi Cepat',
+      category: 'Global & Navigasi Cepat',
       desc: 'Bisa digunakan dari mana saja di seluruh aplikasi ONS Farma',
       items: [
         { keys: ['Ctrl', 'K'], label: 'Command Palette', desc: 'Buka pusat pencarian cepat, navigasi fitur, dan aksi kilat' },
@@ -1880,7 +1880,7 @@
       ]
     },
     {
-      category: '🛒 Kasir & Transaksi POS',
+      category: 'Kasir & Transaksi POS',
       desc: 'Dioptimalkan untuk kecepatan transaksi kasir dengan keyboard fisik / USB barcode gun',
       items: [
         { keys: ['F2'], label: 'Fokus Cari / Scan Barcode', desc: 'Langsung meletakkan kursor di kotak pencarian obat & scan barcode' },
@@ -1893,7 +1893,7 @@
       ]
     },
     {
-      category: '📋 Formulir & Interaksi Tabel',
+      category: 'Formulir & Interaksi Tabel',
       desc: 'Pintasan navigasi formulir isian obat, faktur, dan data master',
       items: [
         { keys: ['Tab'], label: 'Input Form Berikutnya', desc: 'Pindah fokus kursor ke kolom isian berikutnya secara berurutan' },
@@ -1956,7 +1956,7 @@
     if (!totalMatches) {
       return `
         <div class="py-8 text-center">
-          <div class="text-3xl mb-2">🔍</div>
+          <div class="w-11 h-11 mx-auto mb-2 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></div>
           <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">Tidak ada pintasan yang cocok dengan "${esc(query)}"</p>
           <p class="text-[11px] text-slate-400 mt-1">Coba kata kunci lain seperti: pos, bayar, alt, f2, esc</p>
         </div>
@@ -2030,13 +2030,13 @@
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Navigasi kilat & transaksi kasir apotek dengan keyboard fisik</p>
             </div>
           </div>
-          <button type="button" onclick="ONSStore.closeModal(); if(window.playFeedback) window.playFeedback('key');" class="ons-btn ons-btn-ghost w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-base" title="Tutup (Esc)">&times;</button>
+          <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal(); if(window.playFeedback) window.playFeedback('key');" class="ons-btn ons-btn-ghost w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-base" title="Tutup (Esc)">&times;</button>
         </div>
 
         <!-- Search Bar -->
         <div class="relative">
-          <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 text-xs">
-            🔍
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </span>
           <input
             id="shortcutFilterInp"

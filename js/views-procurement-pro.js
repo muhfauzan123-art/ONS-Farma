@@ -152,11 +152,11 @@
 
   function spGolBadge(gol) {
     const g = String(gol || 'REGULER').toUpperCase();
-    if (g === 'NARKOTIKA') return '<span class="badge-bpom bpom-keras font-extrabold inline-flex items-center gap-1 shadow-xs">🔴 NARKOTIKA</span>';
-    if (g === 'PSIKOTROPIKA') return '<span class="badge-bpom font-extrabold inline-flex items-center gap-1 shadow-xs" style="background:rgba(147,51,234,0.12);color:#9333ea;border-color:rgba(147,51,234,0.35)">🟣 PSIKOTROPIKA</span>';
-    if (g === 'PREKURSOR') return '<span class="badge-bpom bpom-prekursor font-extrabold inline-flex items-center gap-1 shadow-xs">🟡 PREKURSOR</span>';
-    if (g === 'OOT') return '<span class="badge-bpom font-extrabold inline-flex items-center gap-1 shadow-xs" style="background:rgba(234,88,12,0.12);color:#ea580c;border-color:rgba(234,88,12,0.35)">🟠 OOT</span>';
-    return '<span class="badge-bpom bpom-bebas font-extrabold inline-flex items-center gap-1 shadow-xs">🟢 REGULER</span>';
+    if (g === 'NARKOTIKA') return '<span class="badge-bpom bpom-keras font-extrabold inline-flex items-center gap-1 shadow-xs">NARKOTIKA</span>';
+    if (g === 'PSIKOTROPIKA') return '<span class="badge-bpom font-extrabold inline-flex items-center gap-1 shadow-xs bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/35">PSIKOTROPIKA</span>';
+    if (g === 'PREKURSOR') return '<span class="badge-bpom bpom-prekursor font-extrabold inline-flex items-center gap-1 shadow-xs">PREKURSOR</span>';
+    if (g === 'OOT') return '<span class="badge-bpom font-extrabold inline-flex items-center gap-1 shadow-xs bg-orange-500/12 text-orange-700 dark:text-orange-300 border border-orange-500/35">OOT</span>';
+    return '<span class="badge-bpom bpom-bebas font-extrabold inline-flex items-center gap-1 shadow-xs">REGULER</span>';
   }
 
   function spGolTitle(gol) {
@@ -416,14 +416,14 @@
                   <td class="font-mono-num text-xs">
                     <div><b>${S().rp(calc.hargaJual1)}</b> <span class="text-[10px] text-slate-500">/${S().esc(calc.sat1)}</span></div>
                     ${calc.valid2 ? `<div class="text-[10.5px] text-emerald-600">${S().rp(calc.hargaJual2)} <span class="text-[9.5px]">/${S().esc(calc.sat2)}</span></div>` : ''}
-                    ${calc.valid3 ? `<div class="text-[10.5px] text-purple-600">${S().rp(calc.hargaJual3)} <span class="text-[9.5px]">/${S().esc(calc.sat3)}</span></div>` : ''}
+                    ${calc.valid3 ? `<div class="text-[10.5px] text-indigo-600 dark:text-indigo-400">${S().rp(calc.hargaJual3)} <span class="text-[9.5px]">/${S().esc(calc.sat3)}</span></div>` : ''}
                     <div class="text-[10px] ${calc.marginPct < priceTargetMargin ? 'text-red-600 font-bold' : 'text-emerald-600'}">Margin 1: ${calc.marginPct}%</div>
                   </td>
                   <td>
                     <span class="badge-bpom ${calc.tone}">${calc.label}</span>
                     <div class="text-[11px] font-mono-num mt-1" style="color:var(--ons-text-soft)">Saran 1: <b class="text-blue-600">${S().rp(calc.saranHarga1)}</b> / ${S().esc(calc.sat1)} ${calc.deltaNaikRp > 0 ? `(+${S().rp(calc.deltaNaikRp)} / +${calc.deltaNaikPct}%)` : ''}</div>
                     ${calc.valid2 ? `<div class="text-[10px] font-mono-num text-emerald-600">Saran 2: ${S().rp(calc.saranHarga2)} / ${S().esc(calc.sat2)}</div>` : ''}
-                    ${calc.valid3 ? `<div class="text-[10px] font-mono-num text-purple-600">Saran 3: ${S().rp(calc.saranHarga3)} / ${S().esc(calc.sat3)}</div>` : ''}
+                    ${calc.valid3 ? `<div class="text-[10px] font-mono-num text-indigo-600 dark:text-indigo-400">Saran 3: ${S().rp(calc.saranHarga3)} / ${S().esc(calc.sat3)}</div>` : ''}
                   </td>
                   <td>
                     <div class="flex flex-col gap-1 min-w-[210px]">
@@ -438,7 +438,7 @@
                       </label>` : ''}
                       ${calc.valid3 ? `
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
-                        <span class="font-bold text-purple-600">Harga 3 (${S().esc(calc.sat3)}):</span>
+                        <span class="font-bold text-indigo-600 dark:text-indigo-400">Harga 3 (${S().esc(calc.sat3)}):</span>
                         <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_3',this.value)"/>
                       </label>` : ''}
                       ${!calc.valid2 && !calc.valid3 ? `<div class="text-[9.5px] text-slate-400 italic">Satuan 1 Tunggal (${S().esc(calc.sat1)})</div>` : ''}
@@ -834,7 +834,7 @@
             <span class="ons-quick-pill-badge">${ootCnt}</span>
           </button>
           <button type="button" onclick="window.setSpQuickPill('GOL', 'PSIKOTROPIKA')" class="ons-quick-pill tone-danger ${spFilterGol === 'PSIKOTROPIKA' ? 'is-active' : ''}">
-            <span class="w-2 h-2 rounded-full bg-purple-500 shrink-0"></span>
+            <span class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
             <span>Psikotropika</span>
             <span class="ons-quick-pill-badge">${psikotropikaCnt}</span>
           </button>
@@ -884,8 +884,9 @@
 
           <!-- Draft Shortcut (Aksi Excel & Buat SP sudah ada di banner atas) -->
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" onclick="window.openSpDraftModal()" class="ons-btn text-xs py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 transition flex items-center gap-1.5 shadow-xs">
-              <span>📝 Draft</span>
+            <button type="button" onclick="window.openSpDraftModal()" aria-label="Lihat Draft Surat Pesanan" class="ons-btn text-xs py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 transition flex items-center gap-1.5 shadow-xs">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span>Draft</span>
               <span class="px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 font-bold text-[10px] font-mono-num">${drafts.length}</span>
             </button>
           </div>
@@ -997,7 +998,7 @@
                       <td class="text-xs">
                         ${waDigits ? `
                           <a href="https://wa.me/${waDigits}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
-                            <span>💬</span><span>${S().esc(pRef.kontak_wa)}</span>
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>${S().esc(pRef.kontak_wa)}</span>
                           </a>
                         ` : `<span class="text-slate-400">-</span>`}
                       </td>
@@ -1102,7 +1103,7 @@
                     desc: 'Mulai pengadaan apotek dengan menerbitkan Surat Pesanan resmi 5 Golongan BPOM ke distributor PBF, atau konversi otomatis dari usulan Defecta Kritis.',
                     actionLabel: '+ Terbitkan SP Baru (A4)',
                     actionOnClick: 'window.openCreateSpModal()',
-                    secondaryActionLabel: '⚡ Buat dari Defecta Kritis',
+                    secondaryActionLabel: 'Buat dari Defecta Kritis',
                     secondaryActionOnClick: "window.setFakturTab('rencana');window.setRencanaSubMode('DEFECTA');",
                     colspan: 10
                   })}
@@ -1177,7 +1178,7 @@
         <!-- Banner Edukasi Regulasi BPOM CDOB -->
         <div class="p-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-3 ${spDraftGol === 'REGULER' ? 'bg-blue-50/70 border-blue-200 text-blue-900 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-200' : 'bg-amber-50/80 border-amber-300 text-amber-900 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-200'}">
           <div class="flex items-center gap-2">
-            <span class="text-base">${spDraftGol === 'REGULER' ? '📋' : '⚠️'}</span>
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${spDraftGol === 'REGULER' ? '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>' : '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'}</svg>
             <span><b>Regulasi Farmasi BPOM CDOB:</b> Ini formulir <b>SP ${spDraftGol}</b>. Obat Bebas/Reguler, OOT, dan Prekursor WAJIB menggunakan lembar SP terpisah masing-masing dan sistem mencegah pencampuran secara otomatis.</span>
           </div>
           <span class="badge-bpom ${spDraftGol === 'REGULER' ? 'bpom-bebas' : 'bpom-keras'} shrink-0">${spDraftGol}</span>
@@ -1206,14 +1207,14 @@
           </div>
           <div>
             <label class="text-[11px] font-bold block mb-1">Jenis Surat Pesanan</label>
-            <select class="ons-select text-xs" onchange="window.setSpDraftField('gol', this.value)">
+            <select class="ons-select w-full text-xs" onchange="window.setSpDraftField('gol', this.value)">
               ${['REGULER', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].map((g) => `<option value="${g}" ${spDraftGol === g ? 'selected' : ''}>${g === 'REGULER' ? 'Biasa (Reguler)' : g}</option>`).join('')}
             </select>
           </div>
           <div class="grid grid-cols-2 gap-1.5">
             <div>
               <label class="text-[11px] font-bold block mb-1">Metode Bayar</label>
-              <select class="ons-select text-xs" onchange="window.setSpDraftField('pay_method', this.value)">
+              <select class="ons-select w-full text-xs" onchange="window.setSpDraftField('pay_method', this.value)">
                 <option value="KREDIT" ${spDraftPayMethod !== 'TUNAI' ? 'selected' : ''}>Kredit</option>
                 <option value="TUNAI" ${spDraftPayMethod === 'TUNAI' ? 'selected' : ''}>Tunai</option>
               </select>
@@ -1249,7 +1250,7 @@
                   ${isMatch ? `
                     <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 shrink-0">+ Tambah</button>
                   ` : `
-                    <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2 text-rose-600 border border-rose-300 dark:border-rose-800 shrink-0 font-semibold" title="Obat ${oGol} tidak boleh masuk ke SP ${spDraftGol}">⛔ Beda SP</button>
+                    <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" aria-label="Beda Golongan SP" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2 text-rose-600 border border-rose-300 dark:border-rose-800 shrink-0 font-semibold" title="Obat ${oGol} tidak boleh masuk ke SP ${spDraftGol}">Beda SP</button>
                   `}
                 </div>`;
               }).join('')}
@@ -1288,7 +1289,7 @@
                       <td class="font-mono-num text-xs">${idx + 1}.</td>
                       <td>
                         <input class="ons-input text-xs font-bold py-1 min-h-0 min-w-[150px]" value="${S().esc(it.nama_dagang)}" onchange="window.updateSpDraftField(${idx}, 'nama_dagang', this.value)"/>
-                        ${cheap ? `<div class="text-[10px] font-mono-num mt-0.5 ${isOverCheap ? 'text-amber-600 font-bold' : ''}" style="${isOverCheap ? '' : 'color:var(--ons-text-soft)'}">💡 PBF Termurah: <b>${S().esc(cheap.pbf)}</b> @ ${S().rp(cheap.hpp)}${isOverCheap ? ` (+${overPct}% lebih mahal)` : ''}</div>` : ''}
+                        ${cheap ? `<div class="text-[10px] font-mono-num mt-0.5 ${isOverCheap ? 'text-amber-600 font-bold' : ''}" style="${isOverCheap ? '' : 'color:var(--ons-text-soft)'}">PBF Termurah: <b>${S().esc(cheap.pbf)}</b> @ ${S().rp(cheap.hpp)}${isOverCheap ? ` (+${overPct}% lebih mahal)` : ''}</div>` : ''}
                       </td>
                       <td class="text-right font-mono-num text-xs font-semibold">${stokSys}</td>
                       <td class="text-right font-mono-num text-xs">${sedangSys > 0 ? `<span class="badge-bpom bpom-terbatas">${sedangSys}</span>` : '0'}</td>
@@ -1420,7 +1421,7 @@
     S().openModal(`<div class="p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between gap-2 bg-blue-600 text-white -m-5 sm:-m-6 mb-4 px-5 py-3.5 rounded-t-2xl">
         <h3 class="font-extrabold text-base">Draft Pesanan Pembelian (${drafts.length})</h3>
-        <button type="button" onclick="window.ONSStore.closeModal()" class="text-white/90 hover:text-white text-lg px-2">&times;</button>
+        <button type="button" aria-label="Tutup modal" onclick="window.ONSStore.closeModal()" class="text-white/90 hover:text-white text-lg px-2">&times;</button>
       </div>
       <div class="ons-table-wrap max-h-80">
         <table class="ons-table">
@@ -1980,10 +1981,10 @@
           <p class="text-[11px]" style="color:var(--ons-text-soft)">Rincian lengkap data pemesanan obat ke supplier distributor PBF.</p>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">&#128424; Cetak / Preview A4</button>
-          ${!done ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">&#9998; Edit SP</button>` : ''}
-          <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">&#128203; Duplikat</button>
-          ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">🗑 Hapus SP</button>` : ''}
+          <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak / Preview A4</button>
+          ${!done ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">Edit SP</button>` : ''}
+          <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Duplikat</button>
+          ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
       </div>
@@ -2064,20 +2065,20 @@
               <option value="4" ${spPreviewRangkap === 4 ? 'selected' : ''}>Rangkap 4 (Apotek)</option>
             </select>
           ` : ''}
-          <button type="button" onclick="window.printSuratPesananA4('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">&#128424; Cetak Kertas A4</button>
-          <button type="button" onclick="window.downloadSpDocument('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">&#11015; Unduh HTML</button>
-          ${!isBatal ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">&#9998; Edit Isi SP</button>` : ''}
-          <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">&#128203; Duplikat SP</button>
+          <button type="button" onclick="window.printSuratPesananA4('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak Kertas A4</button>
+          <button type="button" onclick="window.downloadSpDocument('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Unduh HTML</button>
+          ${!isBatal ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">Edit Isi SP</button>` : ''}
+          <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Duplikat SP</button>
           <button type="button" onclick="window.sendSpViaWa('${S().escJs(idSp)}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA PBF</button>
           ${!done && !isBatal ? `
             <button type="button" onclick="window.confirmCancelSp('${S().escJs(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Batalkan SP</button>
             <button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>
           ` : ''}
-          ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">🗑 Hapus SP</button>` : ''}
+          ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
       </div>
-      <div class="ons-ws-body" style="background:#cbd5e1;padding:24px 12px">
+      <div class="ons-ws-body bg-slate-200 dark:bg-slate-900" style="padding:24px 12px">
         ${buildSpA4DocumentHtml(sp, spPreviewShowPrice, spPreviewRangkap)}
       </div>
     </div>`;

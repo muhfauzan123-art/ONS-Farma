@@ -179,13 +179,13 @@
           <h3 class="font-bold text-base">${S.esc(cfg.title)}</h3>
           <p class="text-[11px]" style="color:var(--ons-text-soft)">${S.esc(cfg.hint)}</p>
         </div>
-        <button type="button" onclick="window.__closeBarcodeScannerModal()" class="text-xl px-2">&times;</button>
+        <button type="button" onclick="window.__closeBarcodeScannerModal()" aria-label="Tutup Pemindai" class="text-xl px-2">&times;</button>
       </div>
       <div class="relative rounded-xl overflow-hidden bg-slate-950 aspect-[4/3] flex items-center justify-center border" style="border-color:var(--ons-border)">
         <video id="onsBarcodeVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
         <!-- Floating Torch Button in Viewfinder -->
-        <button type="button" id="onsBarcodeTorchFloatingBtn" onclick="window.__toggleScannerTorch()" class="absolute top-2.5 right-2.5 z-20 px-3 py-1.5 rounded-full flex items-center gap-1.5 bg-black/65 hover:bg-black/85 text-white text-xs font-bold border border-white/20 backdrop-blur shadow-md active:scale-95 transition-all" title="Nyalakan / Matikan Senter Flash">
-          <span id="onsTorchIcon">🔦</span>
+        <button type="button" id="onsBarcodeTorchFloatingBtn" onclick="window.__toggleScannerTorch()" aria-label="Nyalakan atau Matikan Senter Kamera" class="absolute top-2.5 right-2.5 z-20 px-3 py-1.5 rounded-full flex items-center gap-1.5 bg-black/65 hover:bg-black/85 text-white text-xs font-bold border border-white/20 backdrop-blur shadow-md active:scale-95 transition-all" title="Nyalakan / Matikan Senter Flash">
+          <svg id="onsTorchIcon" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z"/><line x1="6" y1="6" x2="18" y2="6"/></svg>
           <span id="onsTorchLabel">Senter</span>
         </button>
         <!-- Laser Scan Reticle with Animated Beam -->
@@ -378,7 +378,7 @@
           <h3 class="font-bold text-base">Cetak Stiker Barcode Code128 &amp; Label Rak Obat</h3>
           <p class="text-[11px]" style="color:var(--ons-text-soft)">Cocok untuk obat racikan, strip eceran, konsinyasi tanpa barcode pabrik, maupun label rak penyimpanan.</p>
         </div>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl px-2">&times;</button>
+        <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-xl px-2">&times;</button>
       </div>
       <div class="flex flex-wrap items-center gap-4 p-3 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
         <label class="flex items-center gap-1.5 font-semibold cursor-pointer"><input id="lblShowPrice" type="checkbox" checked onchange="window.__refreshBarcodeLabelsPreview()"/> Tampilkan Harga Jual</label>
@@ -427,8 +427,8 @@
         <!-- Header -->
         <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
           <div class="flex items-center gap-3">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-2xl shrink-0 shadow-2xs">
-              💊
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
@@ -438,7 +438,7 @@
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${S.esc(obat.zat_aktif || 'Zat aktif standar')} &bull; ${S.esc(obat.bentuk_sediaan || 'Sediaan')}</p>
             </div>
           </div>
-          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 text-base">&times;</button>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup Kartu Produk" class="ons-btn ons-btn-ghost w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-600 text-base">&times;</button>
         </div>
 
         <!-- Metric Badges Grid -->
@@ -482,7 +482,7 @@
             onclick="ONSStore.closeModal(); navigateView('pos', 'kasir'); setTimeout(() => { if(window.posAddToCart) window.posAddToCart('${S.escJs(obat.id_obat)}'); }, 80);"
             class="ons-btn ons-btn-primary py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-md"
           >
-            <span>🛒</span>
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
             <span>+ Masuk Kasir POS</span>
           </button>
           <button
@@ -490,7 +490,7 @@
             onclick="ONSStore.closeModal(); navigateView('obat', 'obat'); setTimeout(() => { if(window.onMasterSearch) window.onMasterSearch('${S.escJs(obat.nama_dagang)}'); }, 80);"
             class="ons-btn ons-btn-ghost py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-300 dark:border-slate-700"
           >
-            <span>📋</span>
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
             <span>Lihat di Master Stok</span>
           </button>
         </div>
@@ -498,9 +498,10 @@
         <button
           type="button"
           onclick="ONSStore.closeModal(); setTimeout(() => { window.triggerGlobalMobileScanner && window.triggerGlobalMobileScanner(); }, 80);"
-          class="w-full text-center text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline pt-1"
+          class="w-full inline-flex items-center justify-center gap-1.5 text-center text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline pt-1"
         >
-          🔄 Pindai Barcode Obat Lain
+          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span>Pindai Barcode Obat Lain</span>
         </button>
       </div>
     `;

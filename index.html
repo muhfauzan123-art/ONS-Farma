@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.99.0"/>
+  <meta name="application-version" content="v18.100.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.99.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.100.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.99.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.99.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.100.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.100.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,13 +31,13 @@
 
   <!-- Core Bundle Ringan (<1MB) untuk Login, Katalog Publik, Struk QR, Dashboard & Kasir POS Instan -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.99.0"></script>
-  <script src="./js/config.js?v=18.99.0"></script>
-  <script src="./js/struk-engine.js?v=18.99.0"></script>
-  <script src="./js/demo-engine.js?v=18.99.0"></script>
-  <script src="./js/api-turbo.js?v=18.99.0"></script>
-  <script src="./js/store.js?v=18.99.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.99.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.100.0"></script>
+  <script src="./js/config.js?v=18.100.0"></script>
+  <script src="./js/struk-engine.js?v=18.100.0"></script>
+  <script src="./js/demo-engine.js?v=18.100.0"></script>
+  <script src="./js/api-turbo.js?v=18.100.0"></script>
+  <script src="./js/store.js?v=18.100.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.100.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -962,6 +962,9 @@
         const jurnalSum = Array.isArray(data.jurnal_keuangan)
           ? data.jurnal_keuangan.reduce((s, j) => s + Number((j && j.nominal) || 0), 0)
           : 0;
+        const sharedSyncLen = (data.shared_sync && typeof data.shared_sync === 'object')
+          ? Object.keys(data.shared_sync).reduce((s, k) => s + (Array.isArray(data.shared_sync[k]) ? data.shared_sync[k].length : 0), 0)
+          : 0;
         return [
           data.epoch || '',
           (data.master_obat || []).length,
@@ -978,6 +981,7 @@
           (data.jurnal_keuangan || []).length,
           jurnalSum,
           piutangOpenSum,
+          sharedSyncLen,
           (data.rekam_klinis || []).length,
           (data.pemeriksaan_pasien || []).length,
           (data.shift_history || []).length,
@@ -1113,9 +1117,52 @@
           pemeriksaan_pasien: st.pemeriksaanPasien,
           mutasi_cabang: st.mutasiCabang,
           branch_stock_compare: st.branchStockCompare,
+          shared_sync: st.sharedSync || {},
           vault_links: st.vaultLinks
         };
       }
+
+      const _SHARED_LS_MIRROR = {
+        cash_drawer_tx: 'ons_cash_drawer_tx_v1',
+        kas_accounts: 'ONS_KAS_ACCOUNTS_V1',
+        manual_utang: 'ONS_MANUAL_UTANG_V1',
+        manual_piutang: 'ONS_MANUAL_PIUTANG_V1',
+        ttf_piutang: 'ONS_TTF_PIUTANG_V1',
+        purchase_plans: 'ONS_PURCHASE_PLANS_V1',
+        lost_sales: 'ons_lost_sales_v10'
+      };
+
+      function _applySharedKvToLocal(kvKey, items) {
+        if (!Array.isArray(items)) return;
+        const lsKey = _SHARED_LS_MIRROR[kvKey];
+        if (!lsKey) return;
+        if (kvKey === 'kas_accounts' && items.length === 0) return;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(lsKey, JSON.stringify(items));
+            if (kvKey === 'lost_sales') localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(items));
+          }
+        } catch (_) {}
+      }
+
+      window.onsSyncSharedList = function (kvKey, payloadOrItems, mode) {
+        const st = ONSStore.AppState;
+        if (st) {
+          if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
+          if (mode !== 'append' && Array.isArray(payloadOrItems)) {
+            st.sharedSync[kvKey] = payloadOrItems.slice();
+          }
+        }
+        try {
+          const hasSession = ONSApi && typeof ONSApi.getSession === 'function' && ONSApi.getSession() && ONSApi.getSession().token;
+          if (hasSession && ONSApi && typeof ONSApi.callApi === 'function') {
+            const req = mode === 'append'
+              ? { kv_key: kvKey, mode: 'append', item: payloadOrItems, cabang_id: (st && st.cabangId) || 'ONS-01' }
+              : { kv_key: kvKey, mode: 'replace', items: Array.isArray(payloadOrItems) ? payloadOrItems : [], cabang_id: (st && st.cabangId) || 'ONS-01' };
+            ONSApi.callApi('sync.saveSharedState', req, { isWrite: true }).catch(() => {});
+          }
+        } catch (_) {}
+      };
 
       // Update optimistik ke AppState begitu write GAS sukses (tanpa menunggu boot.getState penuh)
       window._onApiWriteSuccess = function (action, reqData, resData) {
@@ -1546,6 +1593,13 @@
             if (resData.audit_system && ONSStore.setAuditSystem) ONSStore.setAuditSystem(resData.audit_system);
             if (resData.staff_directory) st.staffDirectory = resData.staff_directory;
             break;
+          case 'sync.saveSharedState':
+            if (resData.kv_key && Array.isArray(resData.items)) {
+              if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
+              st.sharedSync[resData.kv_key] = resData.items;
+              _applySharedKvToLocal(resData.kv_key, resData.items);
+            }
+            break;
           default:
             touched = false;
         }
@@ -1795,6 +1849,14 @@
         st.rbacPermissions = data.rbac_permissions || {};
         st.staffDirectory = data.staff_directory || [];
         st.vaultLinks = data.vault_links || st.vaultLinks || null;
+        if (data.shared_sync && typeof data.shared_sync === 'object') {
+          st.sharedSync = data.shared_sync;
+          Object.keys(data.shared_sync).forEach((k) => {
+            if (Array.isArray(data.shared_sync[k])) _applySharedKvToLocal(k, data.shared_sync[k]);
+          });
+        } else {
+          st.sharedSync = st.sharedSync || {};
+        }
         if (data.erx_signed_token) st.erxSignedToken = data.erx_signed_token;
         if (data.audit_system && ONSStore.setAuditSystem) ONSStore.setAuditSystem(data.audit_system);
       };
@@ -1811,6 +1873,7 @@
         st.booted = false;
         st.erxSignedToken = '';
         st.vaultLinks = null;
+        st.sharedSync = {};
         st.needsPasswordUpgrade = false;
         st.penjualan = [];
         st.detailPenjualan = [];
@@ -2081,8 +2144,8 @@
           left.className = 'ons-subtab-dd-left';
 
           const lbl = document.createElement('span');
-          lbl.className = 'ons-subtab-dd-lbl';
-          lbl.innerHTML = '📑 <span>TAMPILAN:</span>';
+          lbl.className = 'ons-subtab-dd-lbl inline-flex items-center gap-1';
+          lbl.innerHTML = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span>TAMPILAN:</span>';
 
           const sel = document.createElement('select');
           sel.className = 'ons-subtab-dd-select';
@@ -2150,10 +2213,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.99.0):
+       * Lazy Module Loader ERP (v18.100.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.99.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.100.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3076,7 +3139,7 @@
                     <div class="text-[10px] ons-nav-profile-status font-medium truncate">${prof.terkonfirmasi === 'YA' ? 'Profil Terkonfirmasi' : 'Lengkapi Profil Usaha'}</div>
                   </div>
                 </button>
-                <button onclick="logoutUser()" title="Keluar Sesi" class="ons-nav-btn ons-nav-logout-btn py-1.5 min-h-[32px]">
+                <button onclick="logoutUser()" aria-label="Keluar Sesi" title="Keluar Sesi" class="ons-nav-btn ons-nav-logout-btn py-1.5 min-h-[32px]">
                   ${svgIcon('logout')}
                   <span class="ons-hide-collapsed">Keluar Sesi</span>
                 </button>
@@ -3116,13 +3179,13 @@
                       ${alertsCount ? `<span class="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-bold absolute -top-1 -right-1 shadow-sm">${alertsCount}</span>` : ''}
                     </button>
                   </div>
-                  <button type="button" onclick="if(typeof window.showViewSkeleton==='function') window.showViewSkeleton(); setTimeout(() => { window.bootLoadState ? window.bootLoadState(true) : window.renderApp(); window.toast && window.toast('Data berhasil disegarkan','ok'); }, 80);" class="ons-topbar-icon-btn hidden sm:flex w-9 h-9 rounded-xl items-center justify-center transition-all" title="Segarkan Data dari Cloud">
+                  <button type="button" onclick="if(typeof window.showViewSkeleton==='function') window.showViewSkeleton(); setTimeout(() => { window.bootLoadState ? window.bootLoadState(true) : window.renderApp(); window.toast && window.toast('Data berhasil disegarkan','ok'); }, 80);" aria-label="Segarkan Data dari Cloud" class="ons-topbar-icon-btn hidden sm:flex w-9 h-9 rounded-xl items-center justify-center transition-all" title="Segarkan Data dari Cloud">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                   </button>
                   <button id="pwaInstallBtn" onclick="window.triggerPwaInstall()" class="ons-btn ons-btn-primary text-xs hidden font-bold">Install</button>
                   <button onclick="window.lockScreenNow()" aria-label="Kunci Layar Segera" title="Kunci Layar Segera" class="ons-topbar-icon-btn hidden sm:flex h-9 px-2 sm:px-2.5 rounded-xl items-center justify-center gap-1 transition-all">${svgIcon('shield', 'w-4 h-4')}<span class="hidden xl:inline font-medium">Kunci</span></button>
                   <button onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="Ganti Tema Terang atau Malam" class="ons-topbar-icon-btn hidden sm:flex w-9 h-9 rounded-xl items-center justify-center transition-all" title="Tema">${st.darkMode ? svgIcon('sun', 'w-4 h-4') : svgIcon('moon', 'w-4 h-4')}</button>
-                  <button type="button" onclick="navigateView('settings','profil')" class="ons-topbar-avatar w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-xs" title="${ONSStore.esc(st.user.nama_lengkap || 'Profil Pengguna')}">
+                  <button type="button" onclick="navigateView('settings','profil')" aria-label="Buka Profil Pengguna" class="ons-topbar-avatar w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-xs" title="${ONSStore.esc(st.user.nama_lengkap || 'Profil Pengguna')}">
                     ${(fotoPem && ONSStore.getRole() === 'Pemilik')
                       ? `<img src="${ONSStore.esc(fotoPem)}" alt="Foto" class="w-full h-full rounded-full object-cover"/>`
                       : ONSStore.esc(initials)}

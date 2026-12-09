@@ -471,7 +471,7 @@
           <span class="text-slate-300 dark:text-slate-600">|</span>
           <label class="flex items-center gap-1.5 text-slate-500">
             <span>Per Hal:</span>
-            <select onchange="window.setMasterPageSize(this.value)" class="ons-select py-1 px-2 text-xs font-mono-num rounded-lg border cursor-pointer" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
+            <select aria-label="Jumlah per halaman" onchange="window.setMasterPageSize(this.value)" class="ons-select w-auto py-1 px-2 text-xs font-mono-num rounded-lg border cursor-pointer" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
               <option value="25" ${masterPageSize === 25 ? 'selected' : ''}>25</option>
               <option value="50" ${masterPageSize === 50 ? 'selected' : ''}>50</option>
               <option value="100" ${masterPageSize === 100 ? 'selected' : ''}>100</option>
@@ -498,17 +498,17 @@
     };
 
     const actionButtons = (o) => `<div class="flex items-center gap-1 justify-end">
-      <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary ons-btn-xs" title="Detail Monograf Klinis &amp; Batch FEFO">👁️ Detail</button>
+      <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary ons-btn-xs inline-flex items-center gap-1" title="Detail Monograf Klinis &amp; Batch FEFO"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>Detail</span></button>
       <div class="ons-dd-wrap inline-block">
         <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost ons-btn-xs font-semibold" title="Pilihan Aksi Produk">&#8942; Aksi &#9662;</button>
         <div class="ons-dd-items hidden">
           <div class="ons-float-hdr">${S().esc(String(o.nama_dagang || 'Produk').slice(0, 26))}</div>
-          ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>✏️</span><span>Edit Data &amp; Harga</span></button>` : ''}
-          ${seeCost ? `<button type="button" onclick="window.openObatRiwayatBeliModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>📈</span><span>Riwayat Beli &amp; PBF</span></button>` : ''}
-          <button type="button" onclick="window.openObatKartuStok('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>📊</span><span>Kartu Stok &amp; Mutasi</span></button>
-          <button type="button" onclick="window.openShelfLabelModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>🏷️</span><span>Cetak Label Rak</span></button>
-          <button type="button" onclick="window.openProductBarcodeModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><span>🔖</span><span>Cetak Barcode</span></button>
-          ${seeCost ? `<div class="ons-float-sep"></div><button type="button" onclick="window.confirmDeleteObat('${S().escJs(o.id_obat)}')" class="ons-float-item is-danger"><span>🗑️</span><span>Hapus dari Katalog</span></button>` : ''}
+          ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit Data &amp; Harga</span></button>` : ''}
+          ${seeCost ? `<button type="button" onclick="window.openObatRiwayatBeliModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg><span>Riwayat Beli &amp; PBF</span></button>` : ''}
+          <button type="button" onclick="window.openObatKartuStok('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Kartu Stok &amp; Mutasi</span></button>
+          <button type="button" onclick="window.openShelfLabelModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Cetak Label Rak</span></button>
+          <button type="button" onclick="window.openProductBarcodeModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/></svg><span>Cetak Barcode</span></button>
+          ${seeCost ? `<div class="ons-float-sep"></div><button type="button" onclick="window.confirmDeleteObat('${S().escJs(o.id_obat)}')" class="ons-float-item is-danger"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Hapus dari Katalog</span></button>` : ''}
         </div>
       </div>
     </div>`;
@@ -595,7 +595,7 @@
               </div>
               ${m.isCritical ? `
               <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="ons-btn ons-btn-emerald ons-btn-xs w-full font-bold flex items-center justify-center gap-1 shadow-xs" title="Masukkan kekurangan stok ke Rencana Pemesanan SP">
-                ⚡ + Defecta (Pesan ke PBF)
+                <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>+ Defecta (Pesan ke PBF)</span>
               </button>` : ''}
               <div class="text-[10.5px] font-mono-num pt-1 border-t border-slate-200 dark:border-slate-700" style="color:var(--ons-text-soft)">
                 ${formatKonversiRasio(s1, s2, r2, s3, r3)}
@@ -613,8 +613,8 @@
               </div>` : ''}
               ${valid3 ? `
               <div>
-                <span class="text-[10px] text-purple-600 block uppercase">Harga Jual 3 (${S().esc(s3)})</span>
-                <span class="font-bold text-purple-600">${S().rp(h3)}</span>
+                <span class="text-[10px] text-indigo-600 dark:text-indigo-400 block uppercase">Harga Jual 3 (${S().esc(s3)})</span>
+                <span class="font-bold text-indigo-600 dark:text-indigo-400">${S().rp(h3)}</span>
               </div>` : ''}
             </div>
           </div>
@@ -699,12 +699,12 @@
                 </td>
                 <td class="font-mono-num text-xs whitespace-nowrap">
                   <div class="flex items-center gap-1">
-                    <span class="font-semibold text-blue-600">${S().esc(o.kode_kfa || o.id_obat || '-')}</span>
-                    ${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn" title="Salin KFA">📋</button>` : ''}
+                    <span class="font-semibold text-blue-600 dark:text-blue-400">${S().esc(o.kode_kfa || o.id_obat || '-')}</span>
+                    ${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn" title="Salin KFA" aria-label="Salin KFA"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}
                   </div>
                   <div class="text-[11px] flex items-center gap-1 mt-0.5" style="color:var(--ons-text-soft)">
                     <span>NIE: ${S().esc(o.nie_bpom || '-')}</span>
-                    ${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn" title="Salin NIE">📋</button>` : ''}
+                    ${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn" title="Salin NIE" aria-label="Salin NIE"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}
                   </div>
                 </td>
                 <td class="text-xs">
@@ -713,7 +713,7 @@
                 </td>
                 <td class="text-xs font-mono-num">
                   <span class="px-2 py-0.5 rounded border font-semibold text-[11px]" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">${S().esc(o.rak_lokasi || 'RAK-UTAMA')}</span>
-                  ${m.isCold ? `<div class="text-[9.5px] text-blue-600 font-bold mt-0.5">❄️ Chiller</div>` : ''}
+                  ${m.isCold ? `<div class="text-[9.5px] text-sky-600 dark:text-sky-400 font-bold mt-0.5">Chiller 2–8&deg;C</div>` : ''}
                 </td>
                 <td class="text-xs min-w-[155px]">
                   <div class="flex items-center justify-between gap-1 text-[11px] font-mono-num">
@@ -731,7 +731,7 @@
                   ${m.nearBatch ? `<div class="text-[10px] font-mono-num mt-0.5 ${m.isNearEd ? 'text-red-600 font-bold' : 'text-slate-400'}">ED: ${S().esc(S().formatEd(m.nearBatch.tgl_kadaluarsa))} (${m.edDays <= 0 ? 'EXPIRED' : m.edDays + 'h'})</div>` : '<div class="text-[10px] text-slate-400 mt-0.5">Belum ada batch</div>'}
                   ${m.isCritical ? `
                   <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="mt-1.5 w-full ons-btn ons-btn-emerald ons-btn-xs font-bold flex items-center justify-center gap-1 shadow-xs" title="1-Klik Masukkan ke Keranjang Defecta / SP">
-                    ⚡ + Defecta
+                    <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>+ Defecta</span>
                   </button>
                   ` : ''}
                 </td>
@@ -752,14 +752,14 @@
                   ${valid3 ? `
                   <div class="flex items-center justify-between gap-1 text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
                     <span class="text-[9.5px] uppercase font-medium text-slate-400">Harga 3 (${S().esc(s3)}):</span>
-                    <span class="font-semibold text-purple-600">${S().rp(h3)} <span class="text-[9px] text-slate-400">(${r3} ${S().esc(s1)})</span></span>
+                    <span class="font-semibold text-indigo-600 dark:text-indigo-400">${S().rp(h3)} <span class="text-[9px] text-slate-400">(${r3} ${S().esc(s1)})</span></span>
                   </div>` : ''}
                   ${seeCost && m.marginPct !== null ? `
                   <div class="flex items-center justify-between gap-1 pt-1 mt-1 border-t border-slate-200 dark:border-slate-700 text-[10.5px]">
                     <span class="text-slate-400">Margin Modal</span>
                     <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-[9.5px]">+${m.marginPct}%</span>
                   </div>` : ''}
-                  ${seeCost && rugiWarn ? '<div class="text-[10px] font-bold text-red-600 mt-0.5">⚠️ Di Bawah HPP</div>' : ''}
+                  ${seeCost && rugiWarn ? '<div class="text-[10px] font-bold text-red-600 dark:text-red-400 mt-0.5">Di Bawah HPP</div>' : ''}
                 </td>
                 <td class="text-center">
                   <button type="button" onclick="window.toggleObatStatusJual('${S().escJs(o.id_obat)}')" class="badge-bpom ${isAktifJual ? 'bpom-bebas' : 'bpom-prekursor'} cursor-pointer hover:opacity-80 transition-opacity" title="Klik untuk ubah status jual">
@@ -804,17 +804,19 @@
       const bgColor = habisItems.length > 0 ? 'linear-gradient(135deg,#fee2e2,#fecaca)' : 'linear-gradient(135deg,#fef3c7,#fde68a)';
       const borderColor = habisItems.length > 0 ? '#fca5a5' : '#f59e0b';
       const textColor = habisItems.length > 0 ? '#991b1b' : '#92400e';
-      const icon = habisItems.length > 0 ? '🚨' : '⚠️';
+      const iconSvg = habisItems.length > 0
+        ? `<svg class="w-6 h-6 shrink-0" style="color:${textColor}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`
+        : `<svg class="w-6 h-6 shrink-0" style="color:${textColor}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
       const title = habisItems.length > 0 ? `${habisItems.length} Obat HABIS + ${meніpisItems.length} Menipis` : `${meніpisItems.length} Obat Stok Menipis`;
       return `<div class="ons-low-stock-banner" style="background:${bgColor};border-color:${borderColor}">
-        <span style="font-size:1.6rem;flex-shrink:0">${icon}</span>
+        ${iconSvg}
         <div style="flex:1;min-width:0">
           <div style="font-weight:800;color:${textColor};font-size:0.95rem">${title}!</div>
           <div style="font-size:0.82rem;color:${textColor};opacity:0.85;margin-top:0.15rem">Perlu segera dipesan: ${names}${more}</div>
         </div>
         <div style="display:flex;gap:0.5rem;flex-shrink:0;align-items:center">
-          <button onclick="window.setMasterStokFilter('KRITIS');window.renderActiveView()" style="background:${textColor};color:#fff;border:none;padding:0.4rem 0.8rem;border-radius:0.5rem;cursor:pointer;font-size:0.8rem;font-weight:700">Lihat Semua</button>
-          <button onclick="this.closest('.ons-low-stock-banner').style.display='none'" style="background:none;border:none;cursor:pointer;color:${textColor};font-size:1.3rem;line-height:1;padding:0 0.2rem;opacity:0.7">×</button>
+          <button type="button" onclick="window.setMasterStokFilter('KRITIS');window.renderActiveView()" style="background:${textColor};color:#fff;border:none;padding:0.4rem 0.8rem;border-radius:0.5rem;cursor:pointer;font-size:0.8rem;font-weight:700">Lihat Semua</button>
+          <button type="button" aria-label="Tutup peringatan stok" onclick="this.closest('.ons-low-stock-banner').style.display='none'" style="background:none;border:none;cursor:pointer;color:${textColor};font-size:1.3rem;line-height:1;padding:0 0.2rem;opacity:0.7">&times;</button>
         </div>
       </div>`;
     })() : '';
@@ -859,13 +861,13 @@
       ${needSyncHint ? `
         <div class="p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 text-xs flex flex-wrap items-center justify-between gap-2 shadow-sm">
           <div class="flex items-center gap-2">
-            <span class="text-amber-600 text-base">⚠️</span>
+            <svg class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             <div>
               <div class="font-bold text-amber-900 dark:text-amber-200">Golongan BPOM Perlu Disinkronkan</div>
               <div class="text-[11px] text-amber-800 dark:text-amber-300">Terdeteksi obat di katalog Anda belum terklasifikasi ke golongan resminya (Obat Keras, OOT, Bebas Terbatas, Alkes, dll.).</div>
             </div>
           </div>
-          <button type="button" onclick="window.syncAutoDetectGolonganBpom()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold shadow-sm">⚡ Sinkronkan Golongan BPOM Otomatis</button>
+          <button type="button" onclick="window.syncAutoDetectGolonganBpom()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold shadow-sm">Sinkronkan Golongan BPOM Otomatis</button>
         </div>
       ` : ''}
 
@@ -939,21 +941,22 @@
               return `<option value="${g.id}" ${masterFilterGol === g.id ? 'selected' : ''}>${g.icon} ${g.label} (${cnt})</option>`;
             }).join('')}
           </select>
-          <select class="ons-select text-xs py-1.5 px-2.5 min-w-[130px] max-w-[165px]" onchange="window.setMasterStokFilter(this.value)" aria-label="Filter Status Stok">
+          <select class="ons-select w-auto text-xs py-1.5 px-2.5 min-w-[130px] max-w-[165px]" onchange="window.setMasterStokFilter(this.value)" aria-label="Filter Status Stok">
             <option value="SEMUA" ${masterFilterStok === 'SEMUA' ? 'selected' : ''}>Semua Stok</option>
             <option value="AMAN" ${masterFilterStok === 'AMAN' ? 'selected' : ''}>Stok Aman</option>
             <option value="KRITIS" ${masterFilterStok === 'KRITIS' ? 'selected' : ''}>Menipis (&le; Min)</option>
             <option value="HABIS" ${masterFilterStok === 'HABIS' ? 'selected' : ''}>Stok Habis / 0</option>
             <option value="NEAR_ED" ${masterFilterStok === 'NEAR_ED' ? 'selected' : ''}>Near ED (&le; 90h)</option>
           </select>
-          <button type="button" onclick="window.toggleMasterAdvFilters()" class="ons-btn ${masterShowAdvFilters || advActiveCount ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-1.5 px-2.5 font-semibold shrink-0" title="Tampilkan atau sembunyikan filter tambahan">
-            🎛️ Filter${advActiveCount ? ` (${advActiveCount})` : ''} ${masterShowAdvFilters ? '&#9652;' : '&#9662;'}
+          <button type="button" onclick="window.toggleMasterAdvFilters()" class="ons-btn ${masterShowAdvFilters || advActiveCount ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-1.5 px-2.5 font-semibold shrink-0 inline-flex items-center gap-1" title="Tampilkan atau sembunyikan filter tambahan">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span>Filter${advActiveCount ? ` (${advActiveCount})` : ''} ${masterShowAdvFilters ? '&#9652;' : '&#9662;'}</span>
           </button>
-          ${hasFilter ? `<button type="button" onclick="window.resetMasterFilter()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2 text-red-600 font-semibold shrink-0" title="Reset semua filter">✕ Reset</button>` : ''}
-          <button type="button" onclick="window.scanMasterObatBarcode()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2 shrink-0" title="Cari Obat Lewat Kamera Barcode">📷</button>
+          ${hasFilter ? `<button type="button" onclick="window.resetMasterFilter()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2 text-red-600 font-semibold shrink-0" title="Reset semua filter">&times; Reset</button>` : ''}
+          <button type="button" onclick="window.scanMasterObatBarcode()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2 shrink-0" title="Cari Obat Lewat Kamera Barcode" aria-label="Scan Barcode Obat"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
           <div class="inline-flex rounded-lg border p-0.5 shrink-0" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
-            <button type="button" onclick="window.setMasterViewMode('TABLE')" class="ons-btn text-[11px] py-1 px-1.5 ${masterViewMode === 'TABLE' ? 'ons-btn-primary' : 'ons-btn-ghost border-0'}" title="Mode Tabel">&#9776;</button>
-            <button type="button" onclick="window.setMasterViewMode('CARD')" class="ons-btn text-[11px] py-1 px-1.5 ${masterViewMode === 'CARD' ? 'ons-btn-primary' : 'ons-btn-ghost border-0'}" title="Mode Kartu">&#9638;</button>
+            <button type="button" onclick="window.setMasterViewMode('TABLE')" class="ons-btn text-[11px] py-1 px-1.5 ${masterViewMode === 'TABLE' ? 'ons-btn-primary' : 'ons-btn-ghost border-0'}" title="Mode Tabel" aria-label="Mode Tabel">&#9776;</button>
+            <button type="button" onclick="window.setMasterViewMode('CARD')" class="ons-btn text-[11px] py-1 px-1.5 ${masterViewMode === 'CARD' ? 'ons-btn-primary' : 'ons-btn-ghost border-0'}" title="Mode Kartu" aria-label="Mode Kartu">&#9638;</button>
           </div>
         </div>
 
@@ -1092,7 +1095,7 @@
                 <td class="text-xs">
                   <div class="flex items-center gap-1.5">
                     <span class="font-mono-num">${S().esc(p.kontak_wa || '-')}</span>
-                    ${waHref ? `<a href="${S().esc(waHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"><span>💬</span><span>WA</span></a>` : ''}
+                    ${waHref ? `<a href="${S().esc(waHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>` : ''}
                   </div>
                   <div class="text-[11px]" style="color:var(--ons-text-soft)">${S().esc(p.email_pbf || '-')}</div>
                 </td>
@@ -1258,7 +1261,7 @@
                 <td class="text-xs">
                   <div class="flex items-center gap-1.5">
                     <span class="font-mono-num">${S().esc(m.no_hp || '-')}</span>
-                    ${waHref ? `<a href="${S().esc(waHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"><span>💬</span><span>WA</span></a>` : ''}
+                    ${waHref ? `<a href="${S().esc(waHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>` : ''}
                   </div>
                 </td>
                 <td class="text-xs">
@@ -1267,7 +1270,7 @@
                 </td>
                 <td class="text-xs">
                   <div class="text-[11px] truncate max-w-[180px]">${S().esc(m.penyakit_kronis || '-')}</div>
-                  ${hasAllergy ? `<span class="inline-block px-1.5 py-0.2 rounded text-[10px] font-bold bg-red-500/15 text-red-700 dark:text-red-300 mt-0.5">⚠️ ${S().esc(m.alergi_list)}</span>` : '<span class="text-[10.5px] text-slate-400">Tidak ada alergi</span>'}
+                  ${hasAllergy ? `<span class="inline-block px-1.5 py-0.2 rounded text-[10px] font-bold bg-red-500/15 text-red-700 dark:text-red-300 mt-0.5">Alergi: ${S().esc(m.alergi_list)}</span>` : '<span class="text-[10.5px] text-slate-400">Tidak ada alergi</span>'}
                 </td>
                 <td class="text-right">${actionHtml(m)}</td>
               </tr>`;
@@ -1298,7 +1301,7 @@
               </div>
               <span class="badge-bpom shrink-0 ${prog === 'MEMBER_RUTIN' ? 'bpom-bebas' : 'bpom-prekursor'}">${S().esc(prog)}</span>
             </div>
-            ${hasAllergy ? `<div class="text-[10.5px] text-red-600 font-semibold">⚠️ Alergi: ${S().esc(m.alergi_list)}</div>` : ''}
+            ${hasAllergy ? `<div class="text-[10.5px] text-red-600 dark:text-red-400 font-semibold">Alergi: ${S().esc(m.alergi_list)}</div>` : ''}
             <div class="flex items-center justify-between gap-2 pt-0.5">
               ${waHref ? `<a href="${S().esc(waHref)}" target="_blank" rel="noopener" class="text-[11px] font-bold text-emerald-600 underline">Chat WA</a>` : '<span></span>'}
               ${actionHtml(m)}
@@ -1417,7 +1420,7 @@
                 <td class="text-xs">
                   <div class="flex items-center gap-1.5">
                     <span class="font-mono-num">${S().esc(d.no_wa || '-')}</span>
-                    ${waHref ? `<a href="${S().esc(waHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"><span>💬</span><span>WA</span></a>` : ''}
+                    ${waHref ? `<a href="${S().esc(waHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>` : ''}
                   </div>
                   <div class="text-[11px]" style="color:var(--ons-text-soft)">${S().esc(d.email || '-')}</div>
                 </td>
@@ -1557,7 +1560,7 @@
                 <td class="text-xs">
                   <div class="flex items-center gap-1.5">
                     <span class="font-mono-num">${S().esc(x.no_hp || '-')}</span>
-                    ${waHref ? `<a href="${S().esc(waHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"><span>💬</span><span>WA</span></a>` : ''}
+                    ${waHref ? `<a href="${S().esc(waHref)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>` : ''}
                   </div>
                 </td>
                 <td class="text-right">${actionHtml(x)}</td>
@@ -1777,7 +1780,9 @@
       <div class="p-4 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/50 dark:bg-blue-950/20 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="text-lg">⚖️</span>
+            <div class="w-7 h-7 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 7l9-4 9 4M5 7l-2 9h6l-2-9ZM19 7l-2 9h6l-2-9Z"/></svg>
+            </div>
             <div>
               <h4 class="font-bold text-xs text-blue-900 dark:text-blue-200">Kalkulator Konversi Multi-Satuan Kemasan Farmasi</h4>
               <p class="text-[11px] text-blue-700 dark:text-blue-300">Simulasikan konversi pecahan kemasan dari Box &rarr; Strip &rarr; Tablet secara instan.</p>
@@ -1794,7 +1799,7 @@
             <label class="font-semibold block mb-1">Jumlah Kemasan Beli</label>
             <div class="flex gap-1.5 items-center">
               <input id="calcBoxQty" type="number" min="1" value="1" oninput="window.runUnitConvertCalc()" class="ons-input font-mono-num font-bold w-20"/>
-              <select id="calcSatBesar" onchange="window.runUnitConvertCalc()" class="ons-select">
+              <select id="calcSatBesar" onchange="window.runUnitConvertCalc()" class="ons-select flex-1 w-auto">
                 <option value="Box">Box / Dus</option>
                 <option value="Karton">Karton</option>
                 <option value="Kaleng">Kaleng</option>
@@ -1806,7 +1811,7 @@
             <div class="flex gap-1.5 items-center">
               <span class="text-[11px]">Isi:</span>
               <input id="calcRasioSedang" type="number" min="1" value="10" oninput="window.runUnitConvertCalc()" class="ons-input font-mono-num w-16"/>
-              <select id="calcSatSedang" onchange="window.runUnitConvertCalc()" class="ons-select">
+              <select id="calcSatSedang" onchange="window.runUnitConvertCalc()" class="ons-select flex-1 w-auto">
                 <option value="Strip">Strip</option>
                 <option value="Blister">Blister</option>
                 <option value="Folio">Folio</option>
@@ -1819,7 +1824,7 @@
             <div class="flex gap-1.5 items-center">
               <span class="text-[11px]">Total:</span>
               <input id="calcRasioDasar" type="number" min="1" value="100" oninput="window.runUnitConvertCalc()" class="ons-input font-mono-num w-20 font-bold"/>
-              <select id="calcSatDasar" onchange="window.runUnitConvertCalc()" class="ons-select">
+              <select id="calcSatDasar" onchange="window.runUnitConvertCalc()" class="ons-select flex-1 w-auto">
                 <option value="Tablet">Tablet</option>
                 <option value="Kapsul">Kapsul</option>
                 <option value="Botol">Botol</option>
@@ -1855,8 +1860,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddKategoriModal('${S().escJs(k.id_kategori)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteKategoriConfirm('${S().escJs(k.id_kategori)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddKategoriModal('${S().escJs(k.id_kategori)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteKategoriConfirm('${S().escJs(k.id_kategori)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus kategori"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -1929,8 +1934,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddSatuanModal('${S().escJs(s.id_satuan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteSatuanConfirm('${S().escJs(s.id_satuan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddSatuanModal('${S().escJs(s.id_satuan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteSatuanConfirm('${S().escJs(s.id_satuan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus satuan"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2003,8 +2008,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddRakModal('${S().escJs(r.id_rak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteRakConfirm('${S().escJs(r.id_rak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddRakModal('${S().escJs(r.id_rak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteRakConfirm('${S().escJs(r.id_rak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus rak"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2072,8 +2077,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddGudangModal('${S().escJs(g.id_gudang)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteGudangConfirm('${S().escJs(g.id_gudang)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddGudangModal('${S().escJs(g.id_gudang)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteGudangConfirm('${S().escJs(g.id_gudang)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus gudang"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2143,8 +2148,8 @@
               </td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddKatPelangganModal('${S().escJs(kp.id_kat_pelanggan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deleteKatPelangganConfirm('${S().escJs(kp.id_kat_pelanggan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddKatPelangganModal('${S().escJs(kp.id_kat_pelanggan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deleteKatPelangganConfirm('${S().escJs(kp.id_kat_pelanggan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus kategori pelanggan"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="5" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2208,8 +2213,8 @@
               <td class="text-right font-mono-num font-semibold text-slate-700 dark:text-slate-200">${Number(p.nilai_pajak || 0)}%</td>
               <td style="text-align:center">
                 <div class="inline-flex items-center justify-center gap-2">
-                  <button type="button" onclick="window.openAddPajakModal('${S().escJs(p.id_pajak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
-                  <button type="button" onclick="window.deletePajakConfirm('${S().escJs(p.id_pajak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+                  <button type="button" onclick="window.openAddPajakModal('${S().escJs(p.id_pajak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
+                  <button type="button" onclick="window.deletePajakConfirm('${S().escJs(p.id_pajak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus pajak"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                 </div>
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
@@ -2615,7 +2620,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base text-slate-800 dark:text-slate-100">${existing ? 'Edit Kategori' : 'Tambah Kategori'}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="space-y-3">
         <div>
@@ -2624,7 +2629,7 @@
         </div>
         <div>
           <label class="font-semibold block mb-1">Status</label>
-          <select id="kategoriStatusInp" class="ons-select">
+          <select id="kategoriStatusInp" class="ons-select w-full">
             <option value="Aktif" ${!existing || existing.status === 'Aktif' ? 'selected' : ''}>Aktif</option>
             <option value="Nonaktif" ${existing && existing.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option>
           </select>
@@ -2693,7 +2698,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base text-slate-800 dark:text-slate-100">${existing ? 'Edit Satuan Kemasan' : 'Tambah Satuan Kemasan'}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="space-y-3">
         <div>
@@ -2702,7 +2707,7 @@
         </div>
         <div>
           <label class="font-semibold block mb-1">Status</label>
-          <select id="satuanStatusInp" class="ons-select">
+          <select id="satuanStatusInp" class="ons-select w-full">
             <option value="Aktif" ${!existing || existing.status === 'Aktif' ? 'selected' : ''}>Aktif</option>
             <option value="Nonaktif" ${existing && existing.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option>
           </select>
@@ -2771,7 +2776,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base text-slate-800 dark:text-slate-100">${existing ? 'Edit Rak' : 'Tambah Rak'}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="space-y-3">
         <div>
@@ -2780,7 +2785,7 @@
         </div>
         <div>
           <label class="font-semibold block mb-1">Status</label>
-          <select id="rakStatusInp" class="ons-select">
+          <select id="rakStatusInp" class="ons-select w-full">
             <option value="Aktif" ${!existing || existing.status === 'Aktif' ? 'selected' : ''}>Aktif</option>
             <option value="Nonaktif" ${existing && existing.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option>
           </select>
@@ -2849,7 +2854,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base text-slate-800 dark:text-slate-100">${existing ? 'Edit Gudang' : 'Tambah Gudang'}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="space-y-3">
         <div>
@@ -2858,7 +2863,7 @@
         </div>
         <div>
           <label class="font-semibold block mb-1">Status</label>
-          <select id="gudangStatusInp" class="ons-select">
+          <select id="gudangStatusInp" class="ons-select w-full">
             <option value="Aktif" ${!existing || existing.status === 'Aktif' ? 'selected' : ''}>Aktif</option>
             <option value="Nonaktif" ${existing && existing.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option>
           </select>
@@ -2927,7 +2932,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base text-slate-800 dark:text-slate-100">${existing ? 'Edit Kategori Pelanggan' : 'Tambah Kategori Pelanggan'}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="space-y-3">
         <div>
@@ -2940,7 +2945,7 @@
         </div>
         <div>
           <label class="font-semibold block mb-1">Status</label>
-          <select id="katPelangganStatusInp" class="ons-select">
+          <select id="katPelangganStatusInp" class="ons-select w-full">
             <option value="Aktif" ${!existing || existing.status === 'Aktif' ? 'selected' : ''}>Aktif</option>
             <option value="Nonaktif" ${existing && existing.status === 'Nonaktif' ? 'selected' : ''}>Nonaktif</option>
           </select>
@@ -3011,7 +3016,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base text-slate-800 dark:text-slate-100">${existing ? 'Edit Pajak' : 'Tambah Pajak'}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="space-y-3">
         <div>
@@ -3152,7 +3157,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base">${existing ? ('Edit Sales/Pelayan: ' + S().esc(existing.nama_sales)) : 'Tambah Sales'}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="space-y-3">
         <div><label class="font-semibold block mb-1">Nama Sales *</label><input id="mdSalesNama" class="ons-input" value="${S().esc(existing ? existing.nama_sales : '')}" placeholder="Nama petugas kasir / pelayan / sales"/></div>
@@ -3223,7 +3228,7 @@
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base">${existing ? ('Edit Pelanggan: ' + S().esc(existing.nama_pasien)) : 'Tambah Pelanggan'}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="max-h-[68vh] overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2"><label class="font-semibold block mb-1">Member ID khusus member grup apotek</label><input id="mdPelCardId" class="ons-input font-mono-num" value="${S().esc(ex.member_id || '')}" placeholder="gunakan member ID pada kartu member"/></div>
@@ -3236,13 +3241,13 @@
         <div><label class="font-semibold block mb-1">Tempat Lahir</label><input id="mdPelTempatLahir" class="ons-input" value="${S().esc(ex.tempat_lahir || '')}" placeholder="Kota kelahiran"/></div>
         <div><label class="font-semibold block mb-1">Tanggal Lahir</label><input id="mdPelLahir" type="date" class="ons-input font-mono-num" value="${S().esc(existing && existing.tgl_lahir ? String(existing.tgl_lahir).slice(0, 10) : '')}"/></div>
         <div><label class="font-semibold block mb-1">Provinsi</label>
-          <select id="mdPelProvinsi" class="ons-select">
+          <select id="mdPelProvinsi" class="ons-select w-full">
             <option value="">Pilih Provinsi</option>
             ${_ID_PROVINCES.map((pv) => `<option value="${S().esc(pv)}" ${ex.provinsi === pv ? 'selected' : ''}>${S().esc(pv)}</option>`).join('')}
           </select>
         </div>
         <div><label class="font-semibold block mb-1">Jenis Kelamin</label>
-          <select id="mdPelGender" class="ons-select">
+          <select id="mdPelGender" class="ons-select w-full">
             <option value="">Pilih jenis kelamin</option>
             <option value="L" ${ex.gender === 'L' ? 'selected' : ''}>Laki-laki</option>
             <option value="P" ${ex.gender === 'P' ? 'selected' : ''}>Perempuan</option>
@@ -3252,14 +3257,14 @@
         <div><label class="font-semibold block mb-1">Pekerjaan</label><input id="mdPelPekerjaan" class="ons-input" value="${S().esc(ex.pekerjaan || '')}" placeholder="Wiraswasta / ASN / Pelajar"/></div>
         <div><label class="font-semibold block mb-1">Asal Instansi</label><input id="mdPelInstansi" class="ons-input" value="${S().esc(ex.instansi || '')}" placeholder="Perusahaan / Sekolah / Klinik"/></div>
         <div><label class="font-semibold block mb-1">Segmen Pelanggan</label>
-          <select id="mdPelProg" class="ons-select">
+          <select id="mdPelProg" class="ons-select w-full">
             <option value="UMUM" ${prog === 'UMUM' ? 'selected' : ''}>UMUM (Reguler)</option>
             <option value="MEMBER_RUTIN" ${prog === 'MEMBER_RUTIN' ? 'selected' : ''}>MEMBER_RUTIN (Terapi Rutin / Kronis)</option>
             <option value="MITRA_KLINIK" ${prog === 'MITRA_KLINIK' ? 'selected' : ''}>MITRA_KLINIK / Faskes</option>
           </select>
         </div>
         <div><label class="font-semibold block mb-1">Kategori Harga Alternatif</label>
-          <select id="mdPelKatHarga" class="ons-select">
+          <select id="mdPelKatHarga" class="ons-select w-full">
             ${['Tidak Terkategori', 'Reguler', 'Member Khusus', 'Reseller / Grosir', 'Karyawan / Faskes'].map((kh) => `<option value="${kh}" ${(ex.kategori_harga || 'Tidak Terkategori') === kh ? 'selected' : ''}>${kh}</option>`).join('')}
           </select>
         </div>
@@ -3355,7 +3360,7 @@
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base">${existing ? ('Edit Dokter: ' + S().esc(existing.nama_dokter)) : 'Tambah Dokter'}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="font-semibold block mb-1">Nama Dokter &amp; Gelar *</label><input id="mdDokNama" class="ons-input" value="${S().esc(existing ? existing.nama_dokter : '')}" placeholder="Cth: dr. Siti Aminah, Sp.PD"/></div>
@@ -3367,7 +3372,7 @@
         <div><label class="font-semibold block mb-1">No. Telepon / WhatsApp</label><input id="mdDokWa" class="ons-input font-mono-num" value="${S().esc(existing ? (existing.no_wa || '628') : '628')}" placeholder="62812xxxx"/></div>
         <div><label class="font-semibold block mb-1">E-mail</label><input id="mdDokEmail" class="ons-input" value="${S().esc(existing ? (existing.email || '') : '')}" placeholder="dokter@klinik.id"/></div>
         <div><label class="font-semibold block mb-1">Status Kemitraan</label>
-          <select id="mdDokStatus" class="ons-select">
+          <select id="mdDokStatus" class="ons-select w-full">
             <option value="AKTIF" ${status === 'AKTIF' ? 'selected' : ''}>AKTIF</option>
             <option value="NONAKTIF" ${status === 'NONAKTIF' ? 'selected' : ''}>NONAKTIF</option>
           </select>
@@ -3604,7 +3609,7 @@
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base">${cfg.title}</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-[11px]">
         <div class="font-bold text-blue-600 dark:text-blue-400">Petunjuk Import</div>
@@ -4029,7 +4034,7 @@
             <h3 class="font-extrabold text-base">Cetak Label Stiker Barcode Produk</h3>
             <p style="color:var(--ons-text-soft)">Pratinjau label stiker rak &amp; kemasan farmasi standar 58mm / 80mm.</p>
           </div>
-          <button type="button" onclick="ONSStore.closeModal()" class="text-2xl px-1 leading-none">&times;</button>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 leading-none">&times;</button>
         </div>
 
         <div class="py-2">
@@ -4050,7 +4055,7 @@
 
         <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
           <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
-          <button type="button" onclick="window.printProductBarcodeDirect('${S().escJs(idObat)}')" class="ons-btn ons-btn-emerald text-xs font-bold px-4 py-2">🖨️ Cetak ke Thermal Printer</button>
+          <button type="button" onclick="window.printProductBarcodeDirect('${S().escJs(idObat)}')" class="ons-btn ons-btn-emerald text-xs font-bold px-4 py-2 inline-flex items-center gap-1.5"><svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak ke Thermal Printer</span></button>
         </div>
       </div>
     `, '440px');
@@ -4103,8 +4108,8 @@
           </div>` : ''}
           ${valid3 ? `
           <div>
-            <div class="text-[9.5px] font-bold text-purple-700 uppercase">Harga Jual 3 / ${S().esc(s3)}</div>
-            <div class="text-sm font-black text-purple-600 font-mono-num">${S().rp(h3)}</div>
+            <div class="text-[9.5px] font-bold text-indigo-700 uppercase">Harga Jual 3 / ${S().esc(s3)}</div>
+            <div class="text-sm font-black text-indigo-600 font-mono-num">${S().rp(h3)}</div>
             <div class="text-[9px] text-slate-500 font-medium">Isi ${r3} ${S().esc(s1)}</div>
           </div>` : ''}
           ${!valid2 && !valid3 ? `
@@ -4129,7 +4134,7 @@
             <h3 class="font-extrabold text-base">Cetak Label Harga Rak Display (Shelf Talker)</h3>
             <p style="color:var(--ons-text-soft)">Etiket rak apotek standar dengan multi-satuan konversi (Satuan 1 / 2 / 3).</p>
           </div>
-          <button type="button" onclick="ONSStore.closeModal()" class="text-2xl px-1 leading-none">&times;</button>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 leading-none">&times;</button>
         </div>
 
         <div class="py-2 flex justify-center">
@@ -4140,7 +4145,7 @@
           <div class="text-[11px] text-slate-500">Ukuran Display: 70 &times; 45 mm</div>
           <div class="flex gap-2">
             <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
-            <button type="button" onclick="window.printShelfTalker('${S().escJs(idObat)}')" class="ons-btn ons-btn-primary text-xs font-bold px-4 py-2">🖨️ Cetak ke Printer</button>
+            <button type="button" onclick="window.printShelfTalker('${S().escJs(idObat)}')" class="ons-btn ons-btn-primary text-xs font-bold px-4 py-2 inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak ke Printer</span></button>
           </div>
         </div>
       </div>
@@ -4189,7 +4194,7 @@
             <span style="font-weight:bold;">${S().rp(h2)}</span>
           </div>` : ''}
           ${valid3 ? `
-          <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:7pt;color:#7C3AED;margin-bottom:1mm;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:7pt;color:#4F46E5;margin-bottom:1mm;">
             <span style="font-weight:bold;text-transform:uppercase;">Harga Jual 3 / ${S().esc(s3)} (${r3} ${S().esc(s1)}):</span>
             <span style="font-weight:bold;">${S().rp(h3)}</span>
           </div>` : ''}
@@ -4223,7 +4228,7 @@
             <h3 class="font-extrabold text-base">Kalkulator &amp; Evaluasi Margin Massal</h3>
             <p style="color:var(--ons-text-soft)">Sesuaikan persentase markup keuntungan obat secara serentak.</p>
           </div>
-          <button type="button" onclick="ONSStore.closeModal()" class="text-2xl px-1 leading-none">&times;</button>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 leading-none">&times;</button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -4233,7 +4238,7 @@
           </div>
           <div>
             <label class="font-semibold block mb-1">Pembulatan Harga Jual</label>
-            <select id="bulkMarginRound" class="ons-select text-xs">
+            <select id="bulkMarginRound" class="ons-select w-full text-xs">
               <option value="100">Bulatkan ke Rp 100 terdekat</option>
               <option value="500">Bulatkan ke Rp 500 terdekat</option>
               <option value="1000">Bulatkan ke Rp 1.000 terdekat</option>
@@ -4318,10 +4323,10 @@
       <div class="flex items-start justify-between gap-2 pb-2 border-b" style="border-color:var(--ons-border)">
         <div>
           <span class="badge-bpom bpom-bebas">SHELF TALKER MASSAL (70 &times; 45 mm)</span>
-          <h3 class="font-extrabold text-base mt-1">🏷️ Cetak Label Harga Rak — Perubahan Hari Ini (${todayStr})</h3>
+          <h3 class="font-extrabold text-base mt-1">Cetak Label Harga Rak — Perubahan Hari Ini (${todayStr})</h3>
           <p class="text-[11px]" style="color:var(--ons-text-soft)">Otomatis mendeteksi produk yang harga jualnya baru diperbarui hari ini (via Edit Obat, Evaluasi Margin, atau Penyesuaian Harga dari Faktur PBF).</p>
         </div>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl px-1">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4356,7 +4361,7 @@
           </label>`;
         }).join('')}
       </div>` : `<div class="p-6 rounded-xl border text-center space-y-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-        <div class="text-2xl">🏷️</div>
+        <div class="inline-flex w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 items-center justify-center mx-auto"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg></div>
         <div class="font-bold">Belum ada obat yang harga jualnya diubah hari ini (${todayStr}).</div>
         <p class="text-[11px]" style="color:var(--ons-text-soft)">Begitu Anda mengubah harga obat di Master Obat atau menyesuaikan harga saat input Faktur PBF, produk otomatis muncul di sini siap cetak.</p>
         <button type="button" onclick="window.openChangedPriceLabelsModal(true)" class="ons-btn ons-btn-ghost text-xs mt-1">Lihat Semua Master Obat</button>
@@ -4366,7 +4371,7 @@
         <span class="text-[11px]" style="color:var(--ons-text-soft)">Format cetak A4 siap gunting (3 kolom &times; 70&times;45 mm)</span>
         <div class="flex gap-2">
           <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
-          ${list.length ? `<button type="button" onclick="window.printBatchShelfTalkers()" class="ons-btn ons-btn-primary text-xs font-bold px-4">🖨️ Cetak Label Rak Terpilih</button>` : ''}
+          ${list.length ? `<button type="button" onclick="window.printBatchShelfTalkers()" class="ons-btn ons-btn-primary text-xs font-bold px-4 inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak Label Rak Terpilih</span></button>` : ''}
         </div>
       </div>
     </div>`, '620px');
@@ -4569,7 +4574,9 @@
     if (!seeCost) {
       return `
         <div class="p-6 rounded-2xl border text-center space-y-3 bg-amber-500/10 border-amber-300 dark:border-amber-700/50">
-          <div class="text-3xl">🔒</div>
+          <div class="inline-flex w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400 items-center justify-center mx-auto">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
           <div class="font-extrabold text-sm text-amber-800 dark:text-amber-200">Akses Terbatas: Laporan Finansial &amp; HPP</div>
           <p class="text-xs text-amber-700 dark:text-amber-300 max-w-md mx-auto">
             Riwayat faktur pembelian, harga beli distributor PBF, dan simulator margin harga jual hanya dapat diakses oleh Owner dan Apoteker Penanggung Jawab (APJ).
@@ -4602,23 +4609,23 @@
 
     let trendBadgeHtml = '';
     if (!last || totalPurchases <= 1) {
-      trendBadgeHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">➖ Perdana / Stabil</span>';
+      trendBadgeHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">Perdana / Stabil</span>';
     } else if (last.trend === 'NAIK') {
-      trendBadgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">🔺 +${last.diff_pct}% (Naik ${S().rp(last.diff_rp)})</span>`;
+      trendBadgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">&uarr; +${last.diff_pct}% (Naik ${S().rp(last.diff_rp)})</span>`;
     } else if (last.trend === 'TURUN') {
-      trendBadgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">🔻 ${last.diff_pct}% (Turun ${S().rp(Math.abs(last.diff_rp))})</span>`;
+      trendBadgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">&darr; ${last.diff_pct}% (Turun ${S().rp(Math.abs(last.diff_rp))})</span>`;
     } else {
-      trendBadgeHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">➖ 0% (Stabil)</span>';
+      trendBadgeHtml = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">0% (Stabil)</span>';
     }
 
-    let marginBadgeClass = 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800';
+    let marginBadgeClass = 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800';
     let marginLabel = 'Optimal &amp; Sehat';
     if (isLoss) {
-      marginBadgeClass = 'text-red-600 bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 animate-pulse';
-      marginLabel = '⚠️ RUGI (Harga &le; Modal)';
+      marginBadgeClass = 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 animate-pulse';
+      marginLabel = 'RUGI (Harga &le; Modal)';
     } else if (isThin) {
-      marginBadgeClass = 'text-amber-600 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800';
-      marginLabel = '⚠️ Tipis (&lt;15%)';
+      marginBadgeClass = 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800';
+      marginLabel = 'Tipis (&lt;15%)';
     }
 
     const calcPriceForMargin = (targetMarginPct) => {
@@ -4682,7 +4689,7 @@
         <div class="p-4 rounded-2xl border space-y-3.5 bg-gradient-to-br from-blue-50/70 via-indigo-50/40 to-white dark:from-slate-800/80 dark:via-slate-800/50 dark:to-slate-900" style="border-color:var(--ons-border)">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <span class="text-lg">💡</span>
+              <svg class="w-4 h-4 text-amber-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
               <div>
                 <h4 class="font-extrabold text-sm text-slate-900 dark:text-white">Simulator Keputusan Harga Jual Cerdas</h4>
                 <p class="text-[11px] text-slate-500">Tentukan harga jual baru berdasarkan HPP beli terakhir dari distributor PBF agar laba tetap terjaga.</p>
@@ -4755,8 +4762,8 @@
                   Proyeksi Harga Satuan Konversi:
                 </label>
                 <div class="p-2 rounded-lg border bg-slate-50 dark:bg-slate-800 text-[11px] font-mono-num text-slate-700 dark:text-slate-300 leading-tight">
-                  ${rasioBesar > 1 ? `<div>${satBesar}: <b class="text-purple-600">${S().rp(currentHargaUmum * rasioBesar)}</b></div>` : ''}
-                  ${rasioSedang > 1 ? `<div>${satSedang}: <b class="text-emerald-600">${S().rp(currentHargaUmum * rasioSedang)}</b></div>` : ''}
+                  ${rasioBesar > 1 ? `<div>${satBesar}: <b class="text-indigo-600 dark:text-indigo-400">${S().rp(currentHargaUmum * rasioBesar)}</b></div>` : ''}
+                  ${rasioSedang > 1 ? `<div>${satSedang}: <b class="text-emerald-600 dark:text-emerald-400">${S().rp(currentHargaUmum * rasioSedang)}</b></div>` : ''}
                   ${rasioBesar <= 1 && rasioSedang <= 1 ? `<div class="italic text-slate-400">Kemasan Tunggal (${satDasar})</div>` : ''}
                 </div>
               </div>
@@ -4770,9 +4777,9 @@
               </div>
             </div>
 
-            <div id="simFeedbackBox_${o.id_obat}" class="p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 ${isLoss ? 'bg-red-50 text-red-700 border-red-200' : (isThin ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700')}">
+            <div id="simFeedbackBox_${o.id_obat}" class="p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 ${isLoss ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800' : (isThin ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700')}">
               <div class="flex items-center gap-2">
-                <span id="simStatusIcon_${o.id_obat}">${isLoss ? '❌' : (isThin ? '⚠️' : '✅')}</span>
+                <span id="simStatusIcon_${o.id_obat}" class="font-bold text-[10px] px-1.5 py-0.5 rounded ${isLoss ? 'bg-red-500/15 text-red-700 dark:text-red-300' : (isThin ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300')}">${isLoss ? 'RUGI' : (isThin ? 'TIPIS' : 'SEHAT')}</span>
                 <span id="simStatusMsg_${o.id_obat}" class="font-medium">
                   ${isLoss ? `Harga jual rugi! HPP modal ${S().rp(activeHpp)} lebih tinggi dari harga jual saat ini ${S().rp(currentHargaUmum)}.` : `Margin aktif: <b class="font-mono-num">${marginPct}%</b> &bull; Laba kotor: <b class="font-mono-num">${S().rp(marginRp)}</b>/${satDasar}`}
                 </span>
@@ -4789,7 +4796,8 @@
         <div class="p-3.5 rounded-xl border space-y-2 bg-slate-50/70 dark:bg-slate-800/40" style="border-color:var(--ons-border)">
           <div class="flex items-center justify-between">
             <div class="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <span>⚖️ Komparasi Distributor PBF</span>
+              <svg class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 7l9-4 9 4M5 7l-2 9h6l-2-9ZM19 7l-2 9h6l-2-9Z"/></svg>
+              <span>Komparasi Distributor PBF</span>
               <span class="text-[10px] font-normal text-slate-500">(${totalPurchases} transaksi faktur)</span>
             </div>
             <span class="text-[10.5px] font-semibold text-slate-500">
@@ -4827,7 +4835,7 @@
 
           ${priceSpreadRp > 0 && rasioBesar > 1 ? `
           <div class="text-[11px] p-2 rounded-lg bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1.5">
-            <span>💡</span>
+            <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
             <span>Potensi hemat hingga <b class="font-mono-num font-bold">${S().rp(priceSpreadRp * rasioBesar)}</b> per ${satBesar} jika memesan ke <b>${S().esc(minHppItem.pbf)}</b>.</span>
           </div>` : ''}
         </div>` : ''}
@@ -4836,7 +4844,7 @@
         <div class="space-y-1.5">
           <div class="flex items-center justify-between">
             <div class="font-bold text-xs text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-              <span>📑 Riwayat Faktur Pembelian PBF (${totalPurchases} Catatan)</span>
+              <span class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>Riwayat Faktur Pembelian PBF (${totalPurchases} Catatan)</span>
             </div>
             <span class="text-[10px] text-slate-400">Urutan faktur terbaru ke terlama</span>
           </div>
@@ -4860,11 +4868,11 @@
                 ${purchasesDesc.length ? purchasesDesc.map((p, idx) => {
                   let deltaBadge = '';
                   if (p.trend === 'NAIK') {
-                    deltaBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">🔺 +${p.diff_pct}%</span>`;
+                    deltaBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">&uarr; +${p.diff_pct}%</span>`;
                   } else if (p.trend === 'TURUN') {
-                    deltaBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">🔻 ${p.diff_pct}%</span>`;
+                    deltaBadge = `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">&darr; ${p.diff_pct}%</span>`;
                   } else {
-                    deltaBadge = `<span class="text-slate-400 text-[10px]">➖ 0%</span>`;
+                    deltaBadge = `<span class="text-slate-400 text-[10px]">0%</span>`;
                   }
                   const isLatest = idx === 0;
 
@@ -4925,13 +4933,15 @@
     const last = data.lastPurchase;
     const prev = data.prevPurchase;
     let trendText = 'Harga beli stabil';
-    if (last.trend === 'NAIK') trendText = `🔺 Naik +${last.diff_pct}% (${S().rp(last.diff_rp)}) dibanding faktur sebelumnya`;
-    else if (last.trend === 'TURUN') trendText = `🔻 Turun ${last.diff_pct}% (${S().rp(Math.abs(last.diff_rp))}) dibanding faktur sebelumnya`;
+    if (last.trend === 'NAIK') trendText = `Naik +${last.diff_pct}% (${S().rp(last.diff_rp)}) dibanding faktur sebelumnya`;
+    else if (last.trend === 'TURUN') trendText = `Turun ${last.diff_pct}% (${S().rp(Math.abs(last.diff_rp))}) dibanding faktur sebelumnya`;
 
     return `
       <div class="p-3 rounded-xl border border-blue-200 bg-blue-50/70 dark:bg-blue-950/30 dark:border-blue-800/60 flex flex-wrap items-center justify-between gap-2 text-xs mb-3">
         <div class="flex items-center gap-2">
-          <span class="text-base">📈</span>
+          <div class="w-7 h-7 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+          </div>
           <div>
             <div class="font-bold text-slate-800 dark:text-slate-100">
               Faktur Terakhir: ${S().esc(last.pbf)} &bull; ${last.tanggal} @ <span class="font-mono-num text-blue-700 dark:text-blue-300 font-extrabold">${S().rp(last.hpp_unit)}</span> / ${S().esc(data.satDasar)}
@@ -4987,17 +4997,17 @@
     fbBox.className = 'p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2';
 
     if (newPrice <= activeHpp) {
-      fbBox.classList.add('bg-red-50', 'text-red-700', 'border-red-200');
-      if (statusIcon) statusIcon.textContent = '❌';
-      statusMsg.innerHTML = `⚠️ <b class="font-bold">Harga jual rugi!</b> HPP modal ${S().rp(activeHpp)} lebih tinggi dari harga jual ${S().rp(newPrice)}. Apotek akan rugi <b class="font-mono-num">${S().rp(Math.abs(marginRp))}</b> per ${satDasar}.`;
+      fbBox.classList.add('bg-red-50', 'dark:bg-red-950/40', 'text-red-700', 'dark:text-red-300', 'border-red-200', 'dark:border-red-800');
+      if (statusIcon) statusIcon.textContent = 'RUGI';
+      statusMsg.innerHTML = `<b class="font-bold">Harga jual rugi!</b> HPP modal ${S().rp(activeHpp)} lebih tinggi dari harga jual ${S().rp(newPrice)}. Apotek akan rugi <b class="font-mono-num">${S().rp(Math.abs(marginRp))}</b> per ${satDasar}.`;
     } else if (marginPct < 15) {
-      fbBox.classList.add('bg-amber-50', 'text-amber-700', 'border-amber-200');
-      if (statusIcon) statusIcon.textContent = '⚠️';
-      statusMsg.innerHTML = `⚠️ <b class="font-bold">Margin tipis (${marginPct}%)!</b> Laba: <b class="font-mono-num">${S().rp(marginRp)}</b>/${satDasar}. Di bawah rekomendasi standar apotek (15-30%).`;
+      fbBox.classList.add('bg-amber-50', 'dark:bg-amber-950/40', 'text-amber-700', 'dark:text-amber-300', 'border-amber-200', 'dark:border-amber-800');
+      if (statusIcon) statusIcon.textContent = 'TIPIS';
+      statusMsg.innerHTML = `<b class="font-bold">Margin tipis (${marginPct}%)!</b> Laba: <b class="font-mono-num">${S().rp(marginRp)}</b>/${satDasar}. Di bawah rekomendasi standar apotek (15-30%).`;
     } else {
       fbBox.classList.add('bg-slate-50', 'dark:bg-slate-800/60', 'text-slate-700', 'dark:text-slate-200', 'border-slate-200', 'dark:border-slate-700');
-      if (statusIcon) statusIcon.textContent = '✅';
-      statusMsg.innerHTML = `Margin aktif: <b class="font-mono-num font-bold text-emerald-600">${marginPct}%</b> &bull; Laba kotor: <b class="font-mono-num text-emerald-600">${S().rp(marginRp)}</b>/${satDasar}`;
+      if (statusIcon) statusIcon.textContent = 'SEHAT';
+      statusMsg.innerHTML = `Margin aktif: <b class="font-mono-num font-bold text-emerald-600 dark:text-emerald-400">${marginPct}%</b> &bull; Laba kotor: <b class="font-mono-num text-emerald-600 dark:text-emerald-400">${S().rp(marginRp)}</b>/${satDasar}`;
     }
   };
 
@@ -5109,21 +5119,21 @@
           <h3 class="font-extrabold text-lg leading-snug text-slate-900 dark:text-white">${S().esc(o.nama_dagang)}</h3>
           <p class="text-slate-600 dark:text-slate-300 text-xs mt-0.5">${S().esc(o.zat_aktif || '-')} ${o.kekuatan ? ('&bull; ' + S().esc(o.kekuatan)) : ''} &bull; <span class="font-semibold text-blue-600">${S().esc(o.bentuk_sediaan || s1)}</span></p>
         </div>
-        <button type="button" onclick="ONSStore.closeDrawer()" class="text-2xl px-1 leading-none text-slate-400 hover:text-slate-700 dark:hover:text-white">&times;</button>
+        <button type="button" onclick="ONSStore.closeDrawer()" aria-label="Tutup panel" class="text-2xl px-1 leading-none text-slate-400 hover:text-slate-700 dark:hover:text-white">&times;</button>
       </div>
 
       <div class="flex items-center gap-2 border-b overflow-x-auto" style="border-color:var(--ons-border)" role="tablist">
-        <button id="btnDetailTabMonograf" type="button" role="tab" aria-selected="${isMono ? 'true' : 'false'}" onclick="window.setObatDetailTab('monograf')" class="pb-2 text-xs font-bold border-b-2 ${isMono ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'} transition-colors whitespace-nowrap">
-          📋 Monograf &amp; Info Produk
+        <button id="btnDetailTabMonograf" type="button" role="tab" aria-selected="${isMono ? 'true' : 'false'}" onclick="window.setObatDetailTab('monograf')" class="pb-2 text-xs font-bold border-b-2 ${isMono ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'} transition-colors whitespace-nowrap">
+          Monograf &amp; Info Produk
         </button>
-        <button id="btnDetailTabMultiSatuan" type="button" role="tab" aria-selected="${isHarga ? 'true' : 'false'}" onclick="window.setObatDetailTab('multi-satuan')" class="pb-2 text-xs font-bold border-b-2 ${isHarga ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'} transition-colors whitespace-nowrap">
-          🏷️ Multi-Kemasan &amp; Skema Harga
+        <button id="btnDetailTabMultiSatuan" type="button" role="tab" aria-selected="${isHarga ? 'true' : 'false'}" onclick="window.setObatDetailTab('multi-satuan')" class="pb-2 text-xs font-bold border-b-2 ${isHarga ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'} transition-colors whitespace-nowrap">
+          Multi-Kemasan &amp; Skema Harga
         </button>
-        <button id="btnDetailTabRiwayatBeli" type="button" role="tab" aria-selected="${isRiw ? 'true' : 'false'}" onclick="window.setObatDetailTab('riwayat-beli')" class="pb-2 text-xs font-bold border-b-2 ${isRiw ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'} transition-colors whitespace-nowrap">
-          📈 Riwayat Beli &amp; Tren HPP
+        <button id="btnDetailTabRiwayatBeli" type="button" role="tab" aria-selected="${isRiw ? 'true' : 'false'}" onclick="window.setObatDetailTab('riwayat-beli')" class="pb-2 text-xs font-bold border-b-2 ${isRiw ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'} transition-colors whitespace-nowrap">
+          Riwayat Beli &amp; Tren HPP
         </button>
-        <button id="btnDetailTabBatch" type="button" role="tab" aria-selected="${isBatch ? 'true' : 'false'}" onclick="window.setObatDetailTab('batch')" class="pb-2 text-xs font-semibold border-b-2 ${isBatch ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'} transition-colors whitespace-nowrap">
-          📦 Batch FEFO &amp; Stok (${batches.length})
+        <button id="btnDetailTabBatch" type="button" role="tab" aria-selected="${isBatch ? 'true' : 'false'}" onclick="window.setObatDetailTab('batch')" class="pb-2 text-xs font-semibold border-b-2 ${isBatch ? 'border-blue-600 text-blue-600 dark:text-blue-400' : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'} transition-colors whitespace-nowrap">
+          Batch FEFO &amp; Stok (${batches.length})
         </button>
       </div>
 
@@ -5146,7 +5156,7 @@
           </div>
           <div class="p-2.5 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div style="color:var(--ons-text-soft)">Harga Jual 3 (Satuan 3)</div>
-            <div class="text-base font-extrabold font-mono-num ${valid3 ? 'text-purple-600' : 'text-slate-400'}">${valid3 ? S().rp(h3) : '-'}</div>
+            <div class="text-base font-extrabold font-mono-num ${valid3 ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}">${valid3 ? S().rp(h3) : '-'}</div>
             <div class="text-[10px] text-slate-400">${valid3 ? ('Per ' + S().esc(s3) + ' (' + r3 + ' ' + S().esc(s1) + ')') : 'Tidak ada satuan 3'}</div>
           </div>
           <div class="p-2.5 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
@@ -5167,14 +5177,14 @@
               <span style="color:var(--ons-text-soft)">Nomor Izin Edar (NIE BPOM):</span>
               <div class="flex items-center gap-1 font-mono-num font-semibold">
                 <span>${S().esc(o.nie_bpom || '-')}</span>
-                ${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn">📋</button>` : ''}
+                ${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn" title="Salin NIE BPOM" aria-label="Salin NIE BPOM"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}
               </div>
             </div>
             <div class="flex justify-between items-center py-1 border-b border-slate-200 dark:border-slate-700">
               <span style="color:var(--ons-text-soft)">Kode KFA Kemenkes:</span>
               <div class="flex items-center gap-1 font-mono-num font-semibold">
-                <span class="text-blue-600">${S().esc(o.kode_kfa || o.id_obat)}</span>
-                ${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn">📋</button>` : ''}
+                <span class="text-blue-600 dark:text-blue-400">${S().esc(o.kode_kfa || o.id_obat)}</span>
+                ${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn" title="Salin Kode KFA" aria-label="Salin Kode KFA"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}
               </div>
             </div>
             <div class="flex justify-between items-center py-1 border-b border-slate-200 dark:border-slate-700">
@@ -5252,7 +5262,7 @@
                   <td class="font-bold text-xs">Satuan 3: ${S().esc(s3)}</td>
                   <td class="font-mono-num text-xs">${r3} ${S().esc(s1)}</td>
                   <td class="font-mono-num text-xs">${seeCost ? S().rp(Number(o.hpp_avg || 0) * r3) : '-'}</td>
-                  <td class="font-mono-num font-bold text-purple-600 text-xs">${S().rp(h3)}</td>
+                  <td class="font-mono-num font-bold text-indigo-600 dark:text-indigo-400 text-xs">${S().rp(h3)}</td>
                   <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
                 </tr>` : ''}
               </tbody>
@@ -5274,7 +5284,7 @@
           <div class="ons-stock-track"><div class="ons-stock-fill ${m.stokTone.fillCls || ''}" style="width:${Math.max(m.isZero ? 0 : 4, Math.min(100, m.pct))}%;background:${m.stokTone.bar}"></div></div>
           <div class="flex justify-between text-[10.5px] text-slate-400 font-mono-num">
             <span>Status: <b style="color:${m.stokTone.color}">${m.stokTone.label}</b></span>
-            <span>${m.isCritical ? '⚠️ Perlu pemesanan ke distributor PBF' : '✓ Stok memenuhi cadangan aman'}</span>
+            <span>${m.isCritical ? 'Perlu pemesanan ke distributor PBF' : '✓ Stok memenuhi cadangan aman'}</span>
           </div>
         </div>
 
@@ -5330,15 +5340,15 @@
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="ONSStore.closeDrawer();window.openObatKartuStok('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Lihat Kartu Stok Lengkap">📊 Kartu Stok</button>
-          <button type="button" onclick="window.openShelfLabelModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 text-teal-700 font-semibold" title="Cetak Label Harga Rak Apotek (Shelf Talker)">🏷️ Label Rak</button>
-          <button type="button" onclick="window.openProductBarcodeModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Barcode Label Stiker 58/80mm">🏷️ Cetak Barcode</button>
-          ${seeCost ? `<button type="button" onclick="window.setObatDetailTab('riwayat-beli')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 text-blue-700 font-semibold" title="Buka Riwayat Pembelian PBF &amp; Hitung Margin">📈 Riwayat Beli</button>` : ''}
+          <button type="button" onclick="ONSStore.closeDrawer();window.openObatKartuStok('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Lihat Kartu Stok Lengkap">Kartu Stok</button>
+          <button type="button" onclick="window.openShelfLabelModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 text-teal-700 dark:text-teal-300 font-semibold" title="Cetak Label Harga Rak Apotek (Shelf Talker)">Label Rak</button>
+          <button type="button" onclick="window.openProductBarcodeModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Barcode Label Stiker 58/80mm">Cetak Barcode</button>
+          ${seeCost ? `<button type="button" onclick="window.setObatDetailTab('riwayat-beli')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 text-blue-700 dark:text-blue-300 font-semibold" title="Buka Riwayat Pembelian PBF &amp; Hitung Margin">Riwayat Beli</button>` : ''}
         </div>
         <div class="flex gap-2">
-          ${m.isCritical ? `<button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Detail Master');" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5 font-bold flex items-center gap-1 shadow-xs" title="1-Klik Masukkan ke Defecta">⚡ + Defecta</button>` : ''}
-          <button type="button" onclick="ONSStore.closeDrawer();navigateView('defecta','sp')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Buka Form Pemesanan SP Defecta">🛒 Buat SP</button>
-          ${seeCost ? `<button type="button" onclick="ONSStore.closeDrawer();window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold">✏️ Edit Produk</button>` : ''}
+          ${m.isCritical ? `<button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Detail Master');" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5 font-bold flex items-center gap-1 shadow-xs" title="1-Klik Masukkan ke Defecta">+ Defecta</button>` : ''}
+          <button type="button" onclick="ONSStore.closeDrawer();navigateView('defecta','sp')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Buka Form Pemesanan SP Defecta">Buat SP</button>
+          ${seeCost ? `<button type="button" onclick="ONSStore.closeDrawer();window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold">Edit Produk</button>` : ''}
         </div>
       </div>
     </div>`, '680px');
@@ -5612,16 +5622,16 @@
     const suhuPresets = ['Suhu Ruang (15-25°C)', 'Sejuk (8-15°C)', 'Cold Chain (2-8°C)'];
     const rakPresets = ['RAK-A1', 'RAK-B2', 'RAK-OTC', 'LEMARI-OKT', 'CHILLER-01'];
     const unitPresets = [
-      { label: '🧴 Sirup Botol (Tunggal)', d: 'Botol', s: '', rs: 1, b: '', rb: 1 },
-      { label: '🧪 Salep / Gel (Tube)', d: 'Tube', s: '', rs: 1, b: '', rb: 1 },
-      { label: '🌿 Sachet ➔ Box (12)', d: 'Sachet', s: 'Box', rs: 12, b: '', rb: 1 },
-      { label: '🩹 Hanya Jual Strip (Tanpa Ecer)', d: 'Strip', s: '', rs: 1, b: '', rb: 1 },
-      { label: '📦 Strip ➔ Box (10)', d: 'Strip', s: 'Box', rs: 10, b: '', rb: 1 },
-      { label: '💊 Tablet ➔ Strip (10) ➔ Box (100)', d: 'Tablet', s: 'Strip', rs: 10, b: 'Box', rb: 100 },
-      { label: '💊 Tablet ➔ Strip (10) ➔ Box (50)', d: 'Tablet', s: 'Strip', rs: 10, b: 'Box', rb: 50 },
-      { label: '💊 Kapsul ➔ Blister (10) ➔ Box (30)', d: 'Kapsul', s: 'Blister', rs: 10, b: 'Box', rb: 30 },
-      { label: '🩺 Alkes Satuan Pcs (Tunggal)', d: 'Pcs', s: '', rs: 1, b: '', rb: 1 },
-      { label: '💉 Ampul ➔ Box (5)', d: 'Ampul', s: 'Box', rs: 5, b: '', rb: 1 }
+      { label: 'Sirup Botol (Tunggal)', d: 'Botol', s: '', rs: 1, b: '', rb: 1 },
+      { label: 'Salep / Gel (Tube)', d: 'Tube', s: '', rs: 1, b: '', rb: 1 },
+      { label: 'Sachet -> Box (12)', d: 'Sachet', s: 'Box', rs: 12, b: '', rb: 1 },
+      { label: 'Hanya Jual Strip (Tanpa Ecer)', d: 'Strip', s: '', rs: 1, b: '', rb: 1 },
+      { label: 'Strip -> Box (10)', d: 'Strip', s: 'Box', rs: 10, b: '', rb: 1 },
+      { label: 'Tablet -> Strip (10) -> Box (100)', d: 'Tablet', s: 'Strip', rs: 10, b: 'Box', rb: 100 },
+      { label: 'Tablet -> Strip (10) -> Box (50)', d: 'Tablet', s: 'Strip', rs: 10, b: 'Box', rb: 50 },
+      { label: 'Kapsul -> Blister (10) -> Box (30)', d: 'Kapsul', s: 'Blister', rs: 10, b: 'Box', rb: 30 },
+      { label: 'Alkes Satuan Pcs (Tunggal)', d: 'Pcs', s: '', rs: 1, b: '', rb: 1 },
+      { label: 'Ampul -> Box (5)', d: 'Ampul', s: 'Box', rs: 5, b: '', rb: 1 }
     ];
     const otherMeds = (S().AppState.masterObat || []).filter((m) => m.id_obat !== o.id_obat).slice(0, 10);
     const curSubs = String(o.substitusi_ids || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -5695,27 +5705,27 @@
                   </div>
                   <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5" id="wizQuickShapeStrip">
                     <button type="button" data-shape="tablet" onclick="window.applyObatQuickShape('tablet', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">💊 Tablet / Kapsul</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Tablet • Strip • Box</span>
+                      <span class="text-xs font-bold">Tablet / Kapsul</span>
+                      <span class="text-[10.5px] opacity-75 font-normal">Tablet &bull; Strip &bull; Box</span>
                     </button>
                     <button type="button" data-shape="sirup" onclick="window.applyObatQuickShape('sirup', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">🧴 Sirup / Cair</span>
+                      <span class="text-xs font-bold">Sirup / Cair</span>
                       <span class="text-[10.5px] opacity-75 font-normal">Botol tunggal</span>
                     </button>
                     <button type="button" data-shape="salep" onclick="window.applyObatQuickShape('salep', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">🧪 Salep / Krim</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Tube • Box</span>
+                      <span class="text-xs font-bold">Salep / Krim</span>
+                      <span class="text-[10.5px] opacity-75 font-normal">Tube &bull; Box</span>
                     </button>
                     <button type="button" data-shape="sachet" onclick="window.applyObatQuickShape('sachet', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">✉️ Sachet / Puyer</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Sachet • Box 12</span>
+                      <span class="text-xs font-bold">Sachet / Puyer</span>
+                      <span class="text-[10.5px] opacity-75 font-normal">Sachet &bull; Box 12</span>
                     </button>
                     <button type="button" data-shape="alkes" onclick="window.applyObatQuickShape('alkes', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">🩹 Alat Kesehatan</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Pcs • Box alat</span>
+                      <span class="text-xs font-bold">Alat Kesehatan</span>
+                      <span class="text-[10.5px] opacity-75 font-normal">Pcs &bull; Box alat</span>
                     </button>
                     <button type="button" data-shape="chiller" onclick="window.applyObatQuickShape('chiller', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">❄️ Chiller 2–8°C</span>
+                      <span class="text-xs font-bold">Chiller 2–8°C</span>
                       <span class="text-[10.5px] opacity-75 font-normal">Insulin / Vaksin</span>
                     </button>
                   </div>
@@ -5744,7 +5754,7 @@
                   <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/35 p-4 md:p-5 space-y-3.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <div class="flex items-center gap-2">
-                        <span class="text-sm">📋</span>
+                        <svg class="w-4 h-4 text-slate-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
                         <span class="font-bold text-xs text-slate-700 dark:text-slate-200">Info Tambahan &amp; Legalitas Produk</span>
                       </div>
                       <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Semua kolom di bawah opsional (boleh diisi nanti)</span>
@@ -5867,7 +5877,7 @@
                       </div>
                     </div>
                     <button type="button" onclick="window.openSatuanGuidanceModal()" class="ons-btn ons-btn-ghost text-xs text-blue-600 dark:text-blue-400 font-bold border border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 py-1 px-2.5 rounded-lg flex items-center gap-1.5 shadow-xs" title="Buka Contoh Nyata Pengisian Obat">
-                      <span>💡</span>
+                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
                       <span>Panduan &amp; Contoh Nyata</span>
                     </button>
                   </div>
@@ -5877,7 +5887,7 @@
                   <div>
                     <div class="flex items-center justify-between mb-1.5">
                       <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                        <span>⚡</span>
+                        <svg class="w-3.5 h-3.5 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                         <span>Preset Cepat (1-Klik Isi Semua):</span>
                       </span>
                       <span class="text-[10px] text-slate-400">Klik tombol untuk mengisi pola otomatis</span>
@@ -5892,8 +5902,8 @@
                     <!-- Satuan 1: Satuan Dasar Penjualan Terkecil -->
                     <div id="satuanCard1" onclick="window.setSatuanActiveHelp(1)" class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 transition-all cursor-pointer hover:border-blue-300">
                       <div class="flex items-center justify-between">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-600 flex items-center gap-1">
-                          <span>1️⃣ Satuan 1 (Dasar Terkecil)</span>
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                          <span>1. Satuan 1 (Dasar Terkecil)</span>
                         </div>
                         <span class="text-red-500 font-bold text-[10px] bg-red-50 dark:bg-red-950/40 px-1.5 py-0.5 rounded border border-red-200 dark:border-red-800">* Wajib</span>
                       </div>
@@ -5918,8 +5928,8 @@
                     <!-- Satuan 2: Kemasan Bertingkat / Sedang -->
                     <div id="satuanCard2" onclick="window.setSatuanActiveHelp(2)" class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 transition-all cursor-pointer hover:border-emerald-300">
                       <div class="flex items-center justify-between">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 flex items-center gap-1">
-                          <span>2️⃣ Satuan 2 (Kemasan Bertingkat)</span>
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                          <span>2. Satuan 2 (Kemasan Bertingkat)</span>
                         </div>
                         <span class="text-emerald-700 dark:text-emerald-400 font-semibold text-[10px] bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">Opsional</span>
                       </div>
@@ -5945,19 +5955,19 @@
                           <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','Box','wRasioSed',10)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 font-medium text-slate-600 dark:text-slate-300">Box (10)</button>
                           <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','Pack','wRasioSed',10)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 font-medium text-slate-600 dark:text-slate-300">Pack (10)</button>
                           <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','Blister','wRasioSed',10)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 font-medium text-slate-600 dark:text-slate-300">Blister (10)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','','wRasioSed',1)" class="text-[10px] py-0.5 px-2 rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold" title="Kosongkan jika produk tunggal">✕ Kosongkan</button>
+                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','','wRasioSed',1)" class="text-[10px] py-0.5 px-2 rounded-md border border-red-200 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold" title="Kosongkan jika produk tunggal">&times; Kosongkan</button>
                         </div>
                       </div>
                       <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">Isi berapa Satuan 1 (cth: 1 Strip = 10 Tablet, 1 Box = 12 Sachet).</div>
                     </div>
 
                     <!-- Satuan 3: Kemasan Terbesar / Dus Pabrik -->
-                    <div id="satuanCard3" onclick="window.setSatuanActiveHelp(3)" class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 transition-all cursor-pointer hover:border-purple-300">
+                    <div id="satuanCard3" onclick="window.setSatuanActiveHelp(3)" class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 transition-all cursor-pointer hover:border-indigo-300">
                       <div class="flex items-center justify-between">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-purple-600 flex items-center gap-1">
-                          <span>3️⃣ Satuan 3 (Kemasan Terbesar / Dus)</span>
+                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                          <span>3. Satuan 3 (Kemasan Terbesar / Dus)</span>
                         </div>
-                        <span class="text-purple-700 dark:text-purple-400 font-semibold text-[10px] bg-purple-50 dark:bg-purple-950/40 px-1.5 py-0.5 rounded border border-purple-200 dark:border-purple-800">Opsional</span>
+                        <span class="text-indigo-700 dark:text-indigo-400 font-semibold text-[10px] bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">Opsional</span>
                       </div>
                       <div>
                         <label class="font-semibold block text-slate-700 dark:text-slate-300">Nama Kemasan &amp; TOTAL Isi Satuan 1</label>
@@ -5976,11 +5986,11 @@
                       <div>
                         <span class="text-[10px] text-slate-400 block mb-1">Pilihan Cepat:</span>
                         <div class="flex flex-wrap gap-1">
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Box','wRasioBes',100)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-purple-50 dark:hover:bg-purple-900/30 font-medium text-slate-600 dark:text-slate-300">Box (100)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Box','wRasioBes',50)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-purple-50 dark:hover:bg-purple-900/30 font-medium text-slate-600 dark:text-slate-300">Box (50)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Karton','wRasioBes',24)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-purple-50 dark:hover:bg-purple-900/30 font-medium text-slate-600 dark:text-slate-300">Karton (24)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Dus','wRasioBes',50)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-purple-50 dark:hover:bg-purple-900/30 font-medium text-slate-600 dark:text-slate-300">Dus (50)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','','wRasioBes',1)" class="text-[10px] py-0.5 px-2 rounded-md border border-red-200 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold" title="Kosongkan jika tidak ada">✕ Kosongkan</button>
+                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Box','wRasioBes',100)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 font-medium text-slate-600 dark:text-slate-300">Box (100)</button>
+                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Box','wRasioBes',50)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 font-medium text-slate-600 dark:text-slate-300">Box (50)</button>
+                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Karton','wRasioBes',24)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 font-medium text-slate-600 dark:text-slate-300">Karton (24)</button>
+                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Dus','wRasioBes',50)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 font-medium text-slate-600 dark:text-slate-300">Dus (50)</button>
+                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','','wRasioBes',1)" class="text-[10px] py-0.5 px-2 rounded-md border border-red-200 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold" title="Kosongkan jika tidak ada">&times; Kosongkan</button>
                         </div>
                       </div>
                       <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">Total Satuan 1 dalam kemasan ini (cth: 5 Strip × 10 = 50 Tablet).</div>
@@ -5994,19 +6004,19 @@
                     <!-- Tab Pemilih Petunjuk Interaktif -->
                     <div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-blue-200/60 dark:border-blue-800/60 flex-wrap">
                       <span class="text-[10px] font-bold text-slate-500 uppercase mr-1">Petunjuk Aktif:</span>
-                      <button type="button" onclick="window.setSatuanActiveHelp(1)" id="tabHelpSat1" class="text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-blue-600 text-white shadow-2xs">1️⃣ Satuan 1 (Dasar Terkecil)</button>
-                      <button type="button" onclick="window.setSatuanActiveHelp(2)" id="tabHelpSat2" class="text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-emerald-50">2️⃣ Satuan 2 (Kemasan Bertingkat)</button>
-                      <button type="button" onclick="window.setSatuanActiveHelp(3)" id="tabHelpSat3" class="text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-purple-50">3️⃣ Satuan 3 (Kemasan Terbesar / Dus)</button>
+                      <button type="button" onclick="window.setSatuanActiveHelp(1)" id="tabHelpSat1" class="text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-blue-600 text-white shadow-2xs">1. Satuan 1 (Dasar Terkecil)</button>
+                      <button type="button" onclick="window.setSatuanActiveHelp(2)" id="tabHelpSat2" class="text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-emerald-50">2. Satuan 2 (Kemasan Bertingkat)</button>
+                      <button type="button" onclick="window.setSatuanActiveHelp(3)" id="tabHelpSat3" class="text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50">3. Satuan 3 (Kemasan Terbesar / Dus)</button>
                     </div>
                     <div class="flex items-start gap-2.5">
-                      <span class="text-xl shrink-0 mt-0.5">💡</span>
+                      <div class="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></div>
                       <div class="space-y-1">
-                        <div id="satuanHelpTitle" class="font-extrabold text-xs text-blue-950 dark:text-blue-200">1️⃣ Petunjuk Satuan 1: Eceran Terkecil (*Wajib Diisi)</div>
+                        <div id="satuanHelpTitle" class="font-extrabold text-xs text-blue-950 dark:text-blue-200">1. Petunjuk Satuan 1: Eceran Terkecil (*Wajib Diisi)</div>
                         <div id="satuanHelpDesc" class="text-[11.5px] text-blue-900/90 dark:text-blue-300 leading-relaxed">
                           Satuan 1 adalah unit fisik paling kecil saat pasien membeli obat per butir/satuan di apotek (contoh: <code>Tablet</code>, <code>Kaplet</code>, <code>Kapsul</code>, <code>Botol</code>, <code>Tube</code>, <code>Sachet</code>, <code>Pcs</code>). Semua pencatatan sisa stok di apotek dan HPP modal dasar dihitung berdasarkan satuan ini.
                         </div>
                         <div id="satuanHelpExample" class="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold mt-1">
-                          💡 <b>Aturan Praktis:</b> Jika obat sirup/salep/tetes, isi <code>Botol</code> atau <code>Tube</code>. Jika tablet/kapsul, isi <code>Tablet</code>.
+                          <b>Aturan Praktis:</b> Jika obat sirup/salep/tetes, isi <code>Botol</code> atau <code>Tube</code>. Jika tablet/kapsul, isi <code>Tablet</code>.
                         </div>
                       </div>
                     </div>
@@ -6068,8 +6078,8 @@
                           <span id="wizLblHrgSed">Harga Jual 2 (Satuan 2)</span>
                         </label>
                         <div class="flex items-center gap-1" id="wizHrgSedQuickBar">
-                          <button type="button" onclick="window.setObatHargaKemasan(2, 'normal')" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium text-slate-600 dark:text-slate-300" title="Samakan total dengan beli eceran">⚡ = Eceran</button>
-                          <button type="button" onclick="window.setObatHargaKemasan(2, 'diskon5')" class="text-[10px] py-0.5 px-2 rounded-md border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-semibold" title="Beri diskon grosir 5%">⚡ Diskon 5%</button>
+                          <button type="button" onclick="window.setObatHargaKemasan(2, 'normal')" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium text-slate-600 dark:text-slate-300" title="Samakan total dengan beli eceran">= Eceran</button>
+                          <button type="button" onclick="window.setObatHargaKemasan(2, 'diskon5')" class="text-[10px] py-0.5 px-2 rounded-md border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-semibold" title="Beri diskon grosir 5%">Diskon 5%</button>
                         </div>
                       </div>
                       <input id="wHrgSed" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-emerald-600 dark:text-emerald-400" value="${S().formatDots(o.harga_jual_2 !== undefined && o.harga_jual_2 !== '' ? o.harga_jual_2 : (o.harga_sedang || o.harga_strip || ''))}" oninput="window.maskNumberInput(this); window.updateObatWizardPreview();" placeholder="Otomatis (Harga 1 × Rasio 2)"/>
@@ -6082,11 +6092,11 @@
                           <span id="wizLblHrgBes">Harga Jual 3 (Satuan 3)</span>
                         </label>
                         <div class="flex items-center gap-1" id="wizHrgBesQuickBar">
-                          <button type="button" onclick="window.setObatHargaKemasan(3, 'normal')" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium text-slate-600 dark:text-slate-300" title="Samakan total dengan beli eceran">⚡ = Eceran</button>
-                          <button type="button" onclick="window.setObatHargaKemasan(3, 'diskon5')" class="text-[10px] py-0.5 px-2 rounded-md border border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/30 font-semibold" title="Beri diskon dus 5%">⚡ Diskon 5%</button>
+                          <button type="button" onclick="window.setObatHargaKemasan(3, 'normal')" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium text-slate-600 dark:text-slate-300" title="Samakan total dengan beli eceran">= Eceran</button>
+                          <button type="button" onclick="window.setObatHargaKemasan(3, 'diskon5')" class="text-[10px] py-0.5 px-2 rounded-md border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 font-semibold" title="Beri diskon dus 5%">Diskon 5%</button>
                         </div>
                       </div>
-                      <input id="wHrgBes" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-purple-600 dark:text-purple-400" value="${S().formatDots(o.harga_jual_3 !== undefined && o.harga_jual_3 !== '' ? o.harga_jual_3 : (o.harga_besar || o.harga_box || ''))}" oninput="window.maskNumberInput(this); window.updateObatWizardPreview();" placeholder="Otomatis (Harga 1 × Rasio 3)"/>
+                      <input id="wHrgBes" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-indigo-600 dark:text-indigo-400" value="${S().formatDots(o.harga_jual_3 !== undefined && o.harga_jual_3 !== '' ? o.harga_jual_3 : (o.harga_besar || o.harga_box || ''))}" oninput="window.maskNumberInput(this); window.updateObatWizardPreview();" placeholder="Otomatis (Harga 1 × Rasio 3)"/>
                       <div id="wizSubHrgBes" class="text-[11px] text-slate-400 mt-1">Kosongkan jika otomatis = Harga 1 &times; Rasio 3.</div>
                     </div>
                   </div>
@@ -6123,8 +6133,8 @@
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <!-- Box 1: Identitas & Regulasi -->
                     <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
-                      <div class="font-extrabold text-xs uppercase tracking-wide text-blue-600 flex items-center gap-1.5">
-                        <span>💊</span><span>Identitas &amp; Regulasi</span>
+                      <div class="font-extrabold text-xs uppercase tracking-wide text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span>Identitas &amp; Regulasi</span>
                       </div>
                       <div class="space-y-1.5">
                         <div class="flex justify-between items-center"><span class="text-slate-500">Nama Dagang:</span><b id="wSumNama" class="truncate max-w-[180px] text-right">-</b></div>
@@ -6139,20 +6149,20 @@
 
                     <!-- Box 2: Satuan 1, 2, 3 & Harga -->
                     <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
-                      <div class="font-extrabold text-xs uppercase tracking-wide text-emerald-600 flex items-center gap-1.5">
-                        <span>💰</span><span>Satuan &amp; Harga Jual</span>
+                      <div class="font-extrabold text-xs uppercase tracking-wide text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Satuan &amp; Harga Jual</span>
                       </div>
                       <div id="wSumHierarchyBadge"></div>
                       <div class="space-y-1.5">
                         <div class="flex justify-between items-center"><span class="text-slate-500">Satuan 1 (Eceran):</span><b id="wSumSatD">-</b></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Konversi Kemasan:</span><span id="wSumRasio" class="font-mono-num font-bold text-blue-600">-</span></div>
+                        <div class="flex justify-between items-center"><span class="text-slate-500">Konversi Kemasan:</span><span id="wSumRasio" class="font-mono-num font-bold text-blue-600 dark:text-blue-400">-</span></div>
                         <div class="flex justify-between items-center"><span class="text-slate-500">HPP Modal:</span><b id="wSumHpp" class="font-mono-num">Rp 0</b></div>
                         <div class="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-800">
-                          <span class="font-bold text-blue-600">Harga Jual 1:</span>
-                          <b id="wSumHrgUmum" class="font-mono-num text-blue-600 text-sm">Rp 0</b>
+                          <span class="font-bold text-blue-600 dark:text-blue-400">Harga Jual 1:</span>
+                          <b id="wSumHrgUmum" class="font-mono-num text-blue-600 dark:text-blue-400 text-sm">Rp 0</b>
                         </div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Harga Jual 2:</span><span id="wSumHrgSed" class="font-mono-num font-bold text-emerald-600">-</span></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Harga Jual 3:</span><span id="wSumHrgBes" class="font-mono-num font-bold text-purple-600">-</span></div>
+                        <div class="flex justify-between items-center"><span class="text-slate-500">Harga Jual 2:</span><span id="wSumHrgSed" class="font-mono-num font-bold text-emerald-600 dark:text-emerald-400">-</span></div>
+                        <div class="flex justify-between items-center"><span class="text-slate-500">Harga Jual 3:</span><span id="wSumHrgBes" class="font-mono-num font-bold text-indigo-600 dark:text-indigo-400">-</span></div>
                         <div class="flex justify-between items-center"><span class="text-slate-500">Alert Defecta:</span><span id="wSumDefecta" class="font-mono-num">Min: -, Max: -</span></div>
                       </div>
                     </div>
@@ -6333,9 +6343,9 @@
         if (hSed > 0 && hSed < normalSed) {
           const hemat = normalSed - hSed;
           const pct = Math.round((hemat / normalSed) * 100);
-          subHrg2.innerHTML = `<span class="text-emerald-600 font-bold">🎉 Diskon Grosir: Hemat ${S().rp(hemat)} (-${pct}%) dibanding eceran.</span>`;
+          subHrg2.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">Diskon Grosir: Hemat ${S().rp(hemat)} (-${pct}%) dibanding eceran.</span>`;
         } else if (hSed > 0 && hSed > normalSed) {
-          subHrg2.innerHTML = `<span class="text-red-500 font-semibold">⚠️ Harga ${S().rp(hSed)} lebih mahal dari eceran (${S().rp(normalSed)}).</span>`;
+          subHrg2.innerHTML = `<span class="text-red-500 font-semibold">Harga ${S().rp(hSed)} lebih mahal dari eceran (${S().rp(normalSed)}).</span>`;
         } else {
           subHrg2.innerHTML = `<span class="text-slate-500">Otomatis setara eceran: ${S().rp(umum)} &times; ${rasS} = <b>${S().rp(normalSed)}</b></span>`;
         }
@@ -6354,9 +6364,9 @@
         if (hBes > 0 && hBes < normalBes) {
           const hemat = normalBes - hBes;
           const pct = Math.round((hemat / normalBes) * 100);
-          subHrg3.innerHTML = `<span class="text-purple-600 font-bold">🎉 Diskon Box/Dus: Hemat ${S().rp(hemat)} (-${pct}%) dibanding eceran.</span>`;
+          subHrg3.innerHTML = `<span class="text-indigo-600 dark:text-indigo-400 font-bold">Diskon Box/Dus: Hemat ${S().rp(hemat)} (-${pct}%) dibanding eceran.</span>`;
         } else if (hBes > 0 && hBes > normalBes) {
-          subHrg3.innerHTML = `<span class="text-red-500 font-semibold">⚠️ Harga ${S().rp(hBes)} lebih mahal dari eceran (${S().rp(normalBes)}).</span>`;
+          subHrg3.innerHTML = `<span class="text-red-500 font-semibold">Harga ${S().rp(hBes)} lebih mahal dari eceran (${S().rp(normalBes)}).</span>`;
         } else {
           subHrg3.innerHTML = `<span class="text-slate-500">Otomatis setara eceran: ${S().rp(umum)} &times; ${rasB} = <b>${S().rp(normalBes)}</b></span>`;
         }
@@ -6370,23 +6380,23 @@
         const stripInBox = (rasS > 1 && rasB >= rasS && rasB % rasS === 0) ? (rasB / rasS) : null;
         sumHBadge.innerHTML = `
           <div class="p-2 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 text-[11px] font-semibold text-blue-900 dark:text-blue-200 flex items-center justify-between flex-wrap gap-1">
-            <span>📦 1 ${S().esc(satB)} = ${rasB} ${S().esc(satD || 'Unit')} ${stripInBox ? `(${stripInBox} ${S().esc(satS)})` : ''}</span>
-            <span>➔</span>
-            <span>🏷️ 1 ${S().esc(satS)} = ${rasS} ${S().esc(satD || 'Unit')}</span>
-            <span>➔</span>
-            <span>💊 1 ${S().esc(satD || 'Unit')}</span>
+            <span>1 ${S().esc(satB)} = ${rasB} ${S().esc(satD || 'Unit')} ${stripInBox ? `(${stripInBox} ${S().esc(satS)})` : ''}</span>
+            <span>&rarr;</span>
+            <span>1 ${S().esc(satS)} = ${rasS} ${S().esc(satD || 'Unit')}</span>
+            <span>&rarr;</span>
+            <span>1 ${S().esc(satD || 'Unit')}</span>
           </div>`;
       } else if (valid2) {
         sumHBadge.innerHTML = `
           <div class="p-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 flex items-center justify-between flex-wrap gap-1">
-            <span>🏷️ 1 ${S().esc(satS)} = ${rasS} ${S().esc(satD || 'Unit')}</span>
-            <span>➔</span>
-            <span>💊 1 ${S().esc(satD || 'Unit')}</span>
+            <span>1 ${S().esc(satS)} = ${rasS} ${S().esc(satD || 'Unit')}</span>
+            <span>&rarr;</span>
+            <span>1 ${S().esc(satD || 'Unit')}</span>
           </div>`;
       } else {
         sumHBadge.innerHTML = `
           <div class="p-2 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 text-[11px] font-semibold text-blue-900 dark:text-blue-200">
-            <span>🧴 Satuan Tunggal: 1 ${S().esc(satD || 'Unit')}</span>
+            <span>Satuan Tunggal: 1 ${S().esc(satD || 'Unit')}</span>
           </div>`;
       }
     }
@@ -6456,7 +6466,7 @@
     if (antiRugiEl) {
       if (isUnderHpp) {
         antiRugiEl.classList.remove('hidden');
-        antiRugiEl.textContent = `⚠️ Peringatan Anti-Rugi: Harga Jual 1 (${S().rp(umum)}) lebih rendah dari HPP modal (${S().rp(hpp)}).`;
+        antiRugiEl.textContent = `Peringatan Anti-Rugi: Harga Jual 1 (${S().rp(umum)}) lebih rendah dari HPP modal (${S().rp(hpp)}).`;
       } else {
         antiRugiEl.classList.add('hidden');
       }
@@ -6482,7 +6492,7 @@
         tierGrid.innerHTML = `
           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold font-mono-num">${S().rp(umum)} <span class="font-normal opacity-80">/${S().esc(satD)}</span></span>
           ${valid2 ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-bold font-mono-num">${S().rp(hSed)} <span class="font-normal opacity-80">/${S().esc(satS)}</span></span>` : ''}
-          ${valid3 ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 font-bold font-mono-num">${S().rp(hBes)} <span class="font-normal opacity-80">/${S().esc(satB)}</span></span>` : ''}`;
+          ${valid3 ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold font-mono-num">${S().rp(hBes)} <span class="font-normal opacity-80">/${S().esc(satB)}</span></span>` : ''}`;
       }
     }
 
@@ -6491,24 +6501,23 @@
     if (ratioWarnBox) {
       let warnHtml = '';
       if (satD && satS && satD.toLowerCase() === satS.toLowerCase()) {
-        warnHtml = `<div class="p-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"><span>⚠️</span><span>Nama Satuan 1 ("${S().esc(satD)}") dan Satuan 2 ("${S().esc(satS)}") tidak boleh sama.</span></div>`;
+        warnHtml = `<div class="p-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"><span>Nama Satuan 1 ("${S().esc(satD)}") dan Satuan 2 ("${S().esc(satS)}") tidak boleh sama.</span></div>`;
       } else if (satD && satB && satD.toLowerCase() === satB.toLowerCase()) {
-        warnHtml = `<div class="p-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"><span>⚠️</span><span>Nama Satuan 1 ("${S().esc(satD)}") dan Satuan 3 ("${S().esc(satB)}") tidak boleh sama.</span></div>`;
+        warnHtml = `<div class="p-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"><span>Nama Satuan 1 ("${S().esc(satD)}") dan Satuan 3 ("${S().esc(satB)}") tidak boleh sama.</span></div>`;
       } else if (satS && satB && satS.toLowerCase() === satB.toLowerCase()) {
-        warnHtml = `<div class="p-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"><span>⚠️</span><span>Nama Satuan 2 ("${S().esc(satS)}") dan Satuan 3 ("${S().esc(satB)}") tidak boleh sama.</span></div>`;
+        warnHtml = `<div class="p-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"><span>Nama Satuan 2 ("${S().esc(satS)}") dan Satuan 3 ("${S().esc(satB)}") tidak boleh sama.</span></div>`;
       } else if (satS && satB && rasS > 1 && rasB > 1 && rasB < rasS) {
         const suggestedTotal = rasB * rasS;
         warnHtml = `
           <div class="p-3 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-3 shadow-xs">
             <div class="flex items-start gap-2">
-              <span class="text-base shrink-0">⚠️</span>
-              <div>
+              <div class="space-y-0.5">
                 <div class="font-bold">Tips Koreksi Rasio Box (Satuan 3):</div>
                 <div>Rasio ${S().esc(satB)} (${rasB}) lebih kecil dari ${S().esc(satS)} (${rasS}). Biasanya 1 ${S().esc(satB)} berisi ${rasB} ${S().esc(satS)} &times; ${rasS} = <b>${suggestedTotal} ${S().esc(satD || 'Tablet')}</b>.</div>
               </div>
             </div>
             <button type="button" onclick="window.fixSatuanRasioBox(${suggestedTotal})" class="ons-btn ons-btn-warning ons-btn-xs shrink-0 font-bold py-1.5 px-3">
-              ⚡ Ubah jadi ${suggestedTotal} ${S().esc(satD || 'Tablet')}
+              Ubah jadi ${suggestedTotal} ${S().esc(satD || 'Tablet')}
             </button>
           </div>`;
       }
@@ -6523,10 +6532,10 @@
       if (!valid2 && !valid3) {
         diagHtml = `
           <div class="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/20 text-center space-y-1">
-            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">📊 Diagram Alur Kemasan (Satuan Tunggal):</div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Diagram Alur Kemasan (Satuan Tunggal):</div>
             <div class="inline-flex items-center gap-2 p-2 px-4 rounded-xl bg-blue-500/10 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-extrabold text-xs">
-              <span>🧴 1 ${S().esc(s1)}</span>
-              <span class="text-[10px] font-normal text-blue-600 dark:text-blue-400">• Unit Tunggal (Tanpa Pecahan Eceran)</span>
+              <span>1 ${S().esc(s1)}</span>
+              <span class="text-[10px] font-normal text-blue-600 dark:text-blue-400">&bull; Unit Tunggal (Tanpa Pecahan Eceran)</span>
             </div>
           </div>`;
       } else if (valid2 && !valid3) {
@@ -6534,7 +6543,7 @@
           <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/20 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <span>📊</span><span>Bagan Alur Kemasan (2 Tingkat):</span>
+                <span>Bagan Alur Kemasan (2 Tingkat):</span>
               </span>
               <span class="text-[11px] font-mono-num font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                 1 ${S().esc(satS)} = ${rasS} ${S().esc(s1)}
@@ -6542,16 +6551,16 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 items-center gap-2 text-center max-w-lg mx-auto">
               <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-emerald-600 uppercase">🏷️ Kemasan Sedang</div>
+                <div class="text-[10px] font-bold text-emerald-600 uppercase">Kemasan Sedang</div>
                 <div class="font-extrabold text-xs text-emerald-900 dark:text-emerald-200">1 ${S().esc(satS)}</div>
                 <div class="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono-num font-semibold">Isi ${rasS} ${S().esc(s1)}</div>
               </div>
               <div class="flex flex-col items-center justify-center text-slate-400 py-1 sm:py-0">
                 <span class="text-[10px] font-bold text-emerald-600 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-900/40">isi ${rasS} ${S().esc(s1)}</span>
-                <span class="text-base leading-none text-emerald-500">➔</span>
+                <span class="text-base leading-none text-emerald-500">&rarr;</span>
               </div>
               <div class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-blue-600 uppercase">💊 Eceran Terkecil</div>
+                <div class="text-[10px] font-bold text-blue-600 uppercase">Eceran Terkecil</div>
                 <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">1 ${S().esc(s1)}</div>
                 <div class="text-[10px] text-blue-700 dark:text-blue-400 font-semibold">Unit Dasar Kasir</div>
               </div>
@@ -6559,27 +6568,27 @@
           </div>`;
       } else if (!valid2 && valid3) {
         diagHtml = `
-          <div class="p-3.5 rounded-xl border border-purple-200 dark:border-purple-900/50 bg-purple-50/20 space-y-2">
+          <div class="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/20 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <span>📊</span><span>Bagan Alur Kemasan (2 Tingkat):</span>
+                <span>Bagan Alur Kemasan (2 Tingkat):</span>
               </span>
-              <span class="text-[11px] font-mono-num font-bold text-purple-600 bg-purple-50 dark:bg-purple-950/50 px-2 py-0.5 rounded border border-purple-200 dark:border-purple-800">
+              <span class="text-[11px] font-mono-num font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
                 1 ${S().esc(satB)} = ${rasB} ${S().esc(s1)}
               </span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 items-center gap-2 text-center max-w-lg mx-auto">
-              <div class="p-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-purple-600 uppercase">📦 Kemasan Besar</div>
-                <div class="font-extrabold text-xs text-purple-900 dark:text-purple-200">1 ${S().esc(satB)}</div>
-                <div class="text-[10px] text-purple-700 dark:text-purple-400 font-mono-num font-semibold">Isi ${rasB} ${S().esc(s1)}</div>
+              <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-0.5">
+                <div class="text-[10px] font-bold text-indigo-600 uppercase">Kemasan Besar</div>
+                <div class="font-extrabold text-xs text-indigo-900 dark:text-indigo-200">1 ${S().esc(satB)}</div>
+                <div class="text-[10px] text-indigo-700 dark:text-indigo-400 font-mono-num font-semibold">Isi ${rasB} ${S().esc(s1)}</div>
               </div>
               <div class="flex flex-col items-center justify-center text-slate-400 py-1 sm:py-0">
-                <span class="text-[10px] font-bold text-purple-600 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-purple-100 dark:border-purple-900/40">isi ${rasB} ${S().esc(s1)}</span>
-                <span class="text-base leading-none text-purple-500">➔</span>
+                <span class="text-[10px] font-bold text-indigo-600 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-indigo-100 dark:border-indigo-900/40">isi ${rasB} ${S().esc(s1)}</span>
+                <span class="text-base leading-none text-indigo-500">&rarr;</span>
               </div>
               <div class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-blue-600 uppercase">💊 Eceran Terkecil</div>
+                <div class="text-[10px] font-bold text-blue-600 uppercase">Eceran Terkecil</div>
                 <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">1 ${S().esc(s1)}</div>
                 <div class="text-[10px] text-blue-700 dark:text-blue-400 font-semibold">Unit Dasar Kasir</div>
               </div>
@@ -6593,10 +6602,10 @@
           : `1 ${S().esc(satB)} = ${rasB} ${S().esc(s1)} | 1 ${S().esc(satS)} = ${rasS} ${S().esc(s1)}`;
 
         diagHtml = `
-          <div class="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-gradient-to-r from-purple-500/5 via-emerald-500/5 to-blue-500/5 space-y-2">
+          <div class="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-gradient-to-r from-indigo-500/5 via-emerald-500/5 to-blue-500/5 space-y-2">
             <div class="flex items-center justify-between flex-wrap gap-2">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <span>📊</span><span>Bagan Alur Kemasan (3 Tingkat Bertingkat):</span>
+                <span>Bagan Alur Kemasan (3 Tingkat Bertingkat):</span>
               </span>
               <span class="text-[11px] font-mono-num font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">
                 ${headerFormula}
@@ -6604,30 +6613,30 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-5 items-center gap-2 text-center">
               <!-- Kemasan 3 -->
-              <div class="p-2.5 rounded-xl bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-purple-600 uppercase">📦 Kemasan Besar</div>
-                <div class="font-extrabold text-xs text-purple-900 dark:text-purple-200">1 ${S().esc(satB)}</div>
-                <div class="text-[10px] text-purple-700 dark:text-purple-400 font-mono-num font-semibold">${rasB} ${S().esc(s1)} ${stripInBox ? `(${stripInBox} ${S().esc(satS)})` : ''}</div>
+              <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-0.5">
+                <div class="text-[10px] font-bold text-indigo-600 uppercase">Kemasan Besar</div>
+                <div class="font-extrabold text-xs text-indigo-900 dark:text-indigo-200">1 ${S().esc(satB)}</div>
+                <div class="text-[10px] text-indigo-700 dark:text-indigo-400 font-mono-num font-semibold">${rasB} ${S().esc(s1)} ${stripInBox ? `(${stripInBox} ${S().esc(satS)})` : ''}</div>
               </div>
               <!-- Arrow 3 to 2 -->
               <div class="flex flex-col items-center justify-center text-slate-400 py-1 sm:py-0">
                 <span class="text-[10px] font-bold text-emerald-600 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-900/40 shadow-2xs">${stripLabel}</span>
-                <span class="text-base leading-none text-emerald-500">➔</span>
+                <span class="text-base leading-none text-emerald-500">&rarr;</span>
               </div>
               <!-- Kemasan 2 -->
               <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-emerald-600 uppercase">🏷️ Kemasan Sedang</div>
+                <div class="text-[10px] font-bold text-emerald-600 uppercase">Kemasan Sedang</div>
                 <div class="font-extrabold text-xs text-emerald-900 dark:text-emerald-200">1 ${S().esc(satS)}</div>
                 <div class="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono-num font-semibold">Isi ${rasS} ${S().esc(s1)}</div>
               </div>
               <!-- Arrow 2 to 1 -->
               <div class="flex flex-col items-center justify-center text-slate-400 py-1 sm:py-0">
                 <span class="text-[10px] font-bold text-blue-600 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-blue-100 dark:border-blue-900/40 shadow-2xs">isi ${rasS} ${S().esc(s1)}</span>
-                <span class="text-base leading-none text-blue-500">➔</span>
+                <span class="text-base leading-none text-blue-500">&rarr;</span>
               </div>
               <!-- Kemasan 1 -->
               <div class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-blue-600 uppercase">💊 Eceran Terkecil</div>
+                <div class="text-[10px] font-bold text-blue-600 uppercase">Eceran Terkecil</div>
                 <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">1 ${S().esc(s1)}</div>
                 <div class="text-[10px] text-blue-700 dark:text-blue-400 font-semibold">Unit Dasar Kasir</div>
               </div>
@@ -6655,7 +6664,7 @@
       if (!s1) {
         simHtml = `
           <div class="flex items-start gap-2.5">
-            <span class="text-xl shrink-0 mt-0.5">💡</span>
+            <svg class="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
             <div>
               <div class="font-extrabold text-xs text-slate-800 dark:text-slate-200">Satuan 1 (Eceran Terkecil) Belum Dipilih</div>
               <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
@@ -6667,7 +6676,7 @@
       } else if (!valid2 && !valid3) {
         simHtml = `
           <div class="flex items-start gap-2.5">
-            <span class="text-xl shrink-0 mt-0.5">📦</span>
+            <div class="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
             <div>
               <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">Mode Penjualan Kasir: Satuan Tunggal (${S().esc(s1)})</div>
               <p class="text-[11px] text-blue-800 dark:text-blue-300 mt-0.5 leading-relaxed">
@@ -6679,12 +6688,12 @@
       } else if (valid2 && !valid3) {
         simHtml = `
           <div class="flex items-start gap-2.5">
-            <span class="text-xl shrink-0 mt-0.5">📦</span>
+            <div class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
             <div>
               <div class="font-extrabold text-xs text-emerald-900 dark:text-emerald-200">Mode Penjualan Kasir: 2 Tingkat Kemasan (${S().esc(s1)} &amp; ${S().esc(satS)})</div>
               <div class="space-y-1 text-[11px] text-emerald-900/90 dark:text-emerald-300 mt-1">
-                <div>🔹 Pasien beli <b>1 ${S().esc(s1)}</b> &rarr; Kasir memotong stok <b>1 ${S().esc(s1)}</b>.</div>
-                <div>🔹 Pasien beli <b>1 ${S().esc(satS)}</b> &rarr; Kasir memotong stok <b>${rasS} ${S().esc(s1)}</b>.</div>
+                <div>&bull; Pasien beli <b>1 ${S().esc(s1)}</b> &rarr; Kasir memotong stok <b>1 ${S().esc(s1)}</b>.</div>
+                <div>&bull; Pasien beli <b>1 ${S().esc(satS)}</b> &rarr; Kasir memotong stok <b>${rasS} ${S().esc(s1)}</b>.</div>
               </div>
               <p class="text-[10.5px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
                 ✓ Pasien bebas memilih beli butiran eceran atau strip utuh.
@@ -6695,12 +6704,12 @@
       } else if (!valid2 && valid3) {
         simHtml = `
           <div class="flex items-start gap-2.5">
-            <span class="text-xl shrink-0 mt-0.5">📦</span>
+            <div class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
             <div>
-              <div class="font-extrabold text-xs text-purple-900 dark:text-purple-200">Mode Penjualan Kasir: 2 Tingkat Kemasan (${S().esc(s1)} &amp; ${S().esc(satB)})</div>
-              <div class="space-y-1 text-[11px] text-purple-900/90 dark:text-purple-300 mt-1">
-                <div>🔹 Pasien beli <b>1 ${S().esc(s1)}</b> &rarr; Kasir memotong stok <b>1 ${S().esc(s1)}</b>.</div>
-                <div>🔹 Pasien beli <b>1 ${S().esc(satB)}</b> &rarr; Kasir memotong stok <b>${rasB} ${S().esc(s1)}</b>.</div>
+              <div class="font-extrabold text-xs text-indigo-900 dark:text-indigo-200">Mode Penjualan Kasir: 2 Tingkat Kemasan (${S().esc(s1)} &amp; ${S().esc(satB)})</div>
+              <div class="space-y-1 text-[11px] text-indigo-900/90 dark:text-indigo-300 mt-1">
+                <div>&bull; Pasien beli <b>1 ${S().esc(s1)}</b> &rarr; Kasir memotong stok <b>1 ${S().esc(s1)}</b>.</div>
+                <div>&bull; Pasien beli <b>1 ${S().esc(satB)}</b> &rarr; Kasir memotong stok <b>${rasB} ${S().esc(s1)}</b>.</div>
               </div>
             </div>
           </div>
@@ -6709,13 +6718,13 @@
         const stripInBox = (rasS > 1 && rasB >= rasS && rasB % rasS === 0) ? `(setara ${rasB / rasS} ${S().esc(satS)})` : '';
         simHtml = `
           <div class="flex items-start gap-2.5">
-            <span class="text-xl shrink-0 mt-0.5">📦</span>
+            <div class="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
             <div>
               <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">Mode Penjualan Kasir: 3 Tingkat Kemasan Lengkap (${S().esc(s1)} &rarr; ${S().esc(satS)} &rarr; ${S().esc(satB)})</div>
               <div class="space-y-1 text-[11.5px] text-blue-950 dark:text-blue-200 mt-1 leading-snug">
-                <div>🔹 Pasien beli eceran <b>1 ${S().esc(s1)}</b> &rarr; Kasir memotong stok <b>1 ${S().esc(s1)}</b>.</div>
-                <div>🔹 Pasien beli <b>1 ${S().esc(satS)}</b> &rarr; Kasir memotong stok <b>${rasS} ${S().esc(s1)}</b>.</div>
-                <div>🔹 Pasien beli <b>1 ${S().esc(satB)}</b> &rarr; Kasir memotong stok <b>${rasB} ${S().esc(s1)}</b> ${stripInBox}.</div>
+                <div>&bull; Pasien beli eceran <b>1 ${S().esc(s1)}</b> &rarr; Kasir memotong stok <b>1 ${S().esc(s1)}</b>.</div>
+                <div>&bull; Pasien beli <b>1 ${S().esc(satS)}</b> &rarr; Kasir memotong stok <b>${rasS} ${S().esc(s1)}</b>.</div>
+                <div>&bull; Pasien beli <b>1 ${S().esc(satB)}</b> &rarr; Kasir memotong stok <b>${rasB} ${S().esc(s1)}</b> ${stripInBox}.</div>
               </div>
               <p class="text-[10.5px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1.5 flex items-center gap-1">
                 <span>✓</span>
@@ -6765,7 +6774,7 @@
     if (alertBox) {
       if (isUnderHpp) {
         alertBox.className = 'px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-[11px] flex items-center justify-between gap-2';
-        alertBox.innerHTML = `<span class="font-bold">⚠️ Harga Jual di bawah HPP (${S().rp(hpp)})</span>`;
+        alertBox.innerHTML = `<span class="font-bold">Harga Jual di bawah HPP (${S().rp(hpp)})</span>`;
       } else if (filledWajibCount === 5) {
         alertBox.className = 'px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200 text-[11px] flex items-center justify-between gap-2';
         alertBox.innerHTML = `<span class="font-bold">✓ Semua data wajib lengkap &bull; Siap disimpan</span>`;
@@ -6787,7 +6796,7 @@
           const isWarn = item.key === 'umum' && isUnderHpp;
           return `<div title="${S().esc(item.label + ': ' + item.detail)}" class="${spanCls} flex items-center justify-between gap-1 py-1 px-2 rounded-md ${isWarn ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'}">
             <span class="flex items-center gap-1 text-[10.5px] font-semibold truncate">
-              <span class="${isWarn ? 'text-red-600' : 'text-emerald-600'} font-bold">${isWarn ? '⚠️' : '✓'}</span>
+              <span class="${isWarn ? 'text-red-600' : 'text-emerald-600'} font-bold">${isWarn ? '!' : '✓'}</span>
               <span class="truncate">${lbl}</span>
             </span>
             <span class="font-bold truncate max-w-[78px] font-mono-num text-[10px]">${S().esc(item.detail)}</span>
@@ -6819,7 +6828,7 @@
         sec5Banner.innerHTML = `<div class="font-extrabold text-sm text-emerald-700 dark:text-emerald-300 flex items-center gap-2"><span>&#9989;</span><span>Seluruh Data Wajib Telah Lengkap!</span></div><p class="text-slate-500 dark:text-slate-400">Produk akan langsung tersinkron ke Kasir POS FEFO, Pembelian Faktur PBF, dan Stok Gudang Apotek.</p>`;
       } else {
         sec5Banner.className = 'p-3.5 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-800 dark:text-blue-200 text-xs space-y-1';
-        sec5Banner.innerHTML = `<div class="font-extrabold text-sm text-blue-700 dark:text-blue-300 flex items-center gap-2"><span>ℹ️</span><span>Ada ${5 - filledWajibCount} Kolom Wajib Yang Belum Terisi</span></div><p class="text-slate-500 dark:text-slate-400">Silakan lengkapi kolom bertanda bintang sebelum menerbitkan produk.</p>`;
+        sec5Banner.innerHTML = `<div class="font-extrabold text-sm text-blue-700 dark:text-blue-300 flex items-center gap-2"><svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span>Ada ${5 - filledWajibCount} Kolom Wajib Yang Belum Terisi</span></div><p class="text-slate-500 dark:text-slate-400">Silakan lengkapi kolom bertanda bintang sebelum menerbitkan produk.</p>`;
       }
     }
 
@@ -7025,7 +7034,7 @@
     const cards = [
       { id: 'satuanCard1', ring: 'ring-blue-500', border: 'border-blue-500' },
       { id: 'satuanCard2', ring: 'ring-emerald-500', border: 'border-emerald-500' },
-      { id: 'satuanCard3', ring: 'ring-purple-500', border: 'border-purple-500' }
+      { id: 'satuanCard3', ring: 'ring-indigo-500', border: 'border-indigo-500' }
     ];
 
     cards.forEach((c, idx) => {
@@ -7034,7 +7043,7 @@
         if (idx + 1 === level) {
           el.classList.add('ring-2', c.ring, c.border, 'shadow-md');
         } else {
-          el.classList.remove('ring-2', 'ring-blue-500', 'border-blue-500', 'ring-emerald-500', 'border-emerald-500', 'ring-purple-500', 'border-purple-500', 'shadow-md', 'shadow-xs');
+          el.classList.remove('ring-2', 'ring-blue-500', 'border-blue-500', 'ring-emerald-500', 'border-emerald-500', 'ring-indigo-500', 'border-indigo-500', 'shadow-md', 'shadow-xs');
         }
       }
     });
@@ -7043,7 +7052,7 @@
     const tabs = [
       { id: 'tabHelpSat1', activeCls: 'bg-blue-600 text-white shadow-2xs' },
       { id: 'tabHelpSat2', activeCls: 'bg-emerald-600 text-white shadow-2xs' },
-      { id: 'tabHelpSat3', activeCls: 'bg-purple-600 text-white shadow-2xs' }
+      { id: 'tabHelpSat3', activeCls: 'bg-indigo-600 text-white shadow-2xs' }
     ];
     tabs.forEach((t, idx) => {
       const btn = document.getElementById(t.id);
@@ -7060,13 +7069,13 @@
       helpCard.className = 'p-3.5 rounded-xl border transition-all ' + (
         level === 1 ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/20' :
         level === 2 ? 'border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/20' :
-        'border-purple-200 dark:border-purple-900/50 bg-purple-50/70 dark:bg-purple-950/20'
+        'border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/70 dark:bg-indigo-950/20'
       );
     }
 
     if (level === 1) {
-      title.innerHTML = '1️⃣ Petunjuk Satuan 1: Satuan Dasar Penjualan Terkecil (*Wajib Diisi)';
-      desc.innerHTML = '<b class="text-blue-700 dark:text-blue-300">🌟 PENTING: Satuan 1 TIDAK SELALU TABLET!</b> Satuan 1 adalah unit fisik terkecil yang <b>Anda jual</b> di kasir apotek untuk produk ini (menyesuaikan jenis barangnya):<br>' +
+      title.innerHTML = '1. Petunjuk Satuan 1: Satuan Dasar Penjualan Terkecil (*Wajib Diisi)';
+      desc.innerHTML = '<b class="text-blue-700 dark:text-blue-300">PENTING: Satuan 1 TIDAK SELALU TABLET!</b> Satuan 1 adalah unit fisik terkecil yang <b>Anda jual</b> di kasir apotek untuk produk ini (menyesuaikan jenis barangnya):<br>' +
         '• <b>Sirup / Tetes:</b> <code>Botol</code> (cth: Panadol Sirup, Sanmol Sirup, Insto)<br>' +
         '• <b>Salep / Krim / Gel:</b> <code>Tube</code> (cth: Bioplacenton, Salep 2-4)<br>' +
         '• <b>Serbuk / Jamu / Sachet:</b> <code>Sachet</code> (cth: Tolak Angin, Adem Sari, Diapet)<br>' +
@@ -7075,9 +7084,9 @@
         '• <b>Injeksi / Infus:</b> <code>Ampul</code>, <code>Vial</code>, atau <code>Kolf</code><br>' +
         '• <b>Tablet / Kapsul Ecer:</b> <code>Tablet</code>, <code>Kaplet</code>, atau <code>Kapsul</code> (jika memang Anda jual per butir).<br>' +
         '<i>Seluruh kartu stok kasir, ambang restok, dan HPP modal dasar dihitung mengacu pada Satuan 1 ini.</i>';
-      if (cth) cth.innerHTML = '💡 <b>Prinsip Praktis:</b> Apa kemasan terkecil saat pasien membeli barang ini dari apotek Anda? Tulis nama kemasan tersebut di sini!';
+      if (cth) cth.innerHTML = '<b>Prinsip Praktis:</b> Apa kemasan terkecil saat pasien membeli barang ini dari apotek Anda? Tulis nama kemasan tersebut di sini!';
     } else if (level === 2) {
-      title.innerHTML = '2️⃣ Petunjuk Satuan 2: Kemasan Bertingkat / Sedang (Opsional)';
+      title.innerHTML = '2. Petunjuk Satuan 2: Kemasan Bertingkat / Sedang (Opsional)';
       desc.innerHTML = 'Gunakan jika produk memiliki kemasan bertingkat yang membungkus kumpulan Satuan 1.<br>' +
         '• <b>Kolom Kiri (Nama Kemasan):</b> Tulis jenis kemasannya (cth: <code>Strip</code>, <code>Box</code>, <code>Pack</code>, <code>Blister</code>).<br>' +
         '• <b>Kolom Kanan (Angka Rasio):</b> Isi ada berapa unit Satuan 1 di dalam 1 kemasan tersebut.<br>' +
@@ -7085,9 +7094,9 @@
         '  &bull; <i>Jika Satuan 1 = Sachet:</i> <code>Box</code> isi <code>12</code> (1 Box = 12 Sachet).<br>' +
         '  &bull; <i>Jika Satuan 1 = Strip:</i> <code>Box</code> isi <code>10</code> (1 Box = 10 Strip).<br>' +
         '• <b>Kapan dikosongkan?</b> Jika produk hanya dijual 1 satuan utuh (seperti Sirup Botol atau Salep Tube), <b>kosongkan saja</b>.';
-      if (cth) cth.innerHTML = '💡 <b>Prinsip Praktis:</b> Cukup kosongkan jika produk tidak memiliki kemasan bertingkat.';
+      if (cth) cth.innerHTML = '<b>Prinsip Praktis:</b> Cukup kosongkan jika produk tidak memiliki kemasan bertingkat.';
     } else if (level === 3) {
-      title.innerHTML = '3️⃣ Petunjuk Satuan 3: Kemasan Terbesar / Dus Pabrik (Opsional)';
+      title.innerHTML = '3. Petunjuk Satuan 3: Kemasan Terbesar / Dus Pabrik (Opsional)';
       desc.innerHTML = 'Kemasan dus terluar/terbesar dari pabrik farmasi atau distributor PBF (cth: <code>Box</code>, <code>Dus</code>, <code>Karton</code>).<br>' +
         '• <b>Kolom Kiri (Nama):</b> Tulis <code>Box</code>, <code>Dus</code>, atau <code>Karton</code>.<br>' +
         '• <b>Kolom Kanan (Angka TOTAL):</b> Isi <b>TOTAL UNIT FISIK SATUAN 1</b> di dalam 1 kemasan terbesar ini.<br>' +
@@ -7095,7 +7104,7 @@
         '  &bull; <i>Cth Sirup (2/3 tingkat):</i> Jika 1 Karton berisi 24 Botol, isi totalnya <b>24</b>.<br>' +
         '  &bull; <i>Cth Sachet:</i> Jika 1 Dus besar berisi 50 Sachet, isi totalnya <b>50</b>.<br>' +
         '• <b>Kapan dikosongkan?</b> Jika Anda tidak melayani penjualan grosir/karton, kosongkan saja.';
-      if (cth) cth.innerHTML = '💡 <b>Prinsip Praktis:</b> Selalu isi total unit Satuan 1 di dalam 1 kemasan terbesar ini.';
+      if (cth) cth.innerHTML = '<b>Prinsip Praktis:</b> Selalu isi total unit Satuan 1 di dalam 1 kemasan terbesar ini.';
     }
   };
 
@@ -7105,19 +7114,19 @@
         <div class="flex items-start justify-between pb-3 border-b" style="border-color:var(--ons-border)">
           <div>
             <h3 class="font-extrabold text-base flex items-center gap-2">
-              <span>💡</span>
+              <svg class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
               <span>Panduan Fleksibel Pengisian Satuan Obat (Menyesuaikan Produk)</span>
             </h3>
             <p style="color:var(--ons-text-soft)" class="mt-0.5">
               Satuan 1 menyesuaikan apa yang Anda jual di kasir. Pilih pola di bawah atau klik <b>"Gunakan Pola Ini"</b>.
             </p>
           </div>
-          <button type="button" onclick="ONSStore.closeModal()" class="text-2xl px-1 leading-none">&times;</button>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 leading-none">&times;</button>
         </div>
 
         <!-- Banner Prinsip Utama Satuan 1 -->
         <div class="p-3.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5 shadow-2xs">
-          <span class="text-2xl shrink-0 mt-0.5">🌟</span>
+          <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg></div>
           <div class="space-y-1">
             <div class="font-extrabold text-sm">Prinsip Emas: Satuan 1 Menyesuaikan Bentuk Produk yang Dijual!</div>
             <div class="text-[11.5px] leading-relaxed">
@@ -7130,7 +7139,7 @@
           <!-- Kasus 1: Sirup / Salep / Tetes (Tunggal) -->
           <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="font-extrabold text-sm text-blue-600">Pola A: Obat Sirup / Salep / Tetes / Alkes (Satuan Tunggal)</span>
+              <span class="font-extrabold text-sm text-blue-600 dark:text-blue-400">Pola A: Obat Sirup / Salep / Tetes / Alkes (Satuan Tunggal)</span>
               <button type="button" onclick="window.applyObatUnitPreset('Botol','',1,'',1);ONSStore.closeModal();global.toast('Pola Sirup Botol diterapkan!','ok');" class="ons-btn ons-btn-primary ons-btn-xs">Gunakan Pola Ini</button>
             </div>
             <div class="text-slate-600 dark:text-slate-300">
@@ -7142,14 +7151,14 @@
               <div><b>Satuan 3:</b> <i>(Kosongkan)</i></div>
             </div>
             <p class="text-[11px] text-slate-500">
-              💡 <b>Aturan:</b> Karena obat ini hanya dijual 1 wadah utuh dan tidak punya strip atau dus ecer, <b>cukup isi Satuan 1 saja!</b> Satuan 2 dan 3 biarkan kosong.
+              <b>Aturan:</b> Karena obat ini hanya dijual 1 wadah utuh dan tidak punya strip atau dus ecer, <b>cukup isi Satuan 1 saja!</b> Satuan 2 dan 3 biarkan kosong.
             </p>
           </div>
 
           <!-- Kasus 2: Tablet 3 Tingkat Lengkap -->
           <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="font-extrabold text-sm text-emerald-600">Pola B: Obat Tablet 3 Tingkat (Tablet ➔ Strip ➔ Box)</span>
+              <span class="font-extrabold text-sm text-emerald-600 dark:text-emerald-400">Pola B: Obat Tablet 3 Tingkat (Tablet &rarr; Strip &rarr; Box)</span>
               <button type="button" onclick="window.applyObatUnitPreset('Tablet','Strip',10,'Box',100);ONSStore.closeModal();global.toast('Pola Tablet 10/100 diterapkan!','ok');" class="ons-btn ons-btn-primary ons-btn-xs">Gunakan Pola Ini</button>
             </div>
             <div class="text-slate-600 dark:text-slate-300">
@@ -7161,14 +7170,14 @@
               <div><b>Satuan 3:</b> Box (100 Tablet)</div>
             </div>
             <p class="text-[11px] text-slate-500">
-              💡 <b>Aturan:</b> Pasien bisa beli per butir tablet, per strip, maupun per box utuh. Kasir otomatis memotong stok sesuai pilihan pasien.
+              <b>Aturan:</b> Pasien bisa beli per butir tablet, per strip, maupun per box utuh. Kasir otomatis memotong stok sesuai pilihan pasien.
             </p>
           </div>
 
           <!-- Kasus 3: Tablet Box Sedang (50 Tablet) -->
           <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="font-extrabold text-sm text-purple-600">Pola C: Obat Tablet Box Sedang (Contoh: Cataflam 50 Mg)</span>
+              <span class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400">Pola C: Obat Tablet Box Sedang (Contoh: Cataflam 50 Mg)</span>
               <button type="button" onclick="window.applyObatUnitPreset('Tablet','Strip',10,'Box',50);ONSStore.closeModal();global.toast('Pola Cataflam 10/50 diterapkan!','ok');" class="ons-btn ons-btn-primary ons-btn-xs">Gunakan Pola Ini</button>
             </div>
             <div class="text-slate-600 dark:text-slate-300">
@@ -7179,8 +7188,8 @@
               <div><b>Satuan 2:</b> Strip (10 Tablet)</div>
               <div><b>Satuan 3:</b> Box (50 Tablet)</div>
             </div>
-            <p class="text-[11px] text-slate-500">
-              💡 <b>PENTING:</b> Pada Satuan 3 (Box), tulis total butir dalam 1 box yaitu <b>50</b> (bukan 5 strip).
+            <p class="text-[11px] text-slate-500 flex items-start gap-1.5">
+              <svg class="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg><span><b>PENTING:</b> Pada Satuan 3 (Box), tulis total butir dalam 1 box yaitu <b>50</b> (bukan 5 strip).</span>
             </p>
           </div>
 
@@ -7198,8 +7207,8 @@
               <div><b>Satuan 2:</b> Box (25 Strip)</div>
               <div><b>Satuan 3:</b> <i>(Kosongkan)</i></div>
             </div>
-            <p class="text-[11px] text-slate-500">
-              💡 <b>Aturan:</b> Karena satuan terkecil yang dijual adalah strip, maka <b>Satuan 1 diisi Strip</b>, dan Satuan 2 diisi Box (isi 25 strip).
+            <p class="text-[11px] text-slate-500 flex items-start gap-1.5">
+              <svg class="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg><span><b>Aturan:</b> Karena satuan terkecil yang dijual adalah strip, maka <b>Satuan 1 diisi Strip</b>, dan Satuan 2 diisi Box (isi 25 strip).</span>
             </p>
           </div>
         </div>
@@ -7668,12 +7677,12 @@
       <div class="flex justify-between items-start gap-3">
         <div>
           <h3 class="font-bold text-base flex items-center gap-2">
-            <span>&#128229; Import Massal Data Obat (.xlsx / .csv)</span>
-            <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/30">⚡ Turbo Chunking (Anti-Timeout)</span>
+            <span>Import Massal Data Obat (.xlsx / .csv)</span>
+            <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/30">Turbo Chunking (Anti-Timeout)</span>
           </h3>
           <p class="mt-0.5" style="color:var(--ons-text-soft)">Unggah file template resmi ONS Farma atau file Excel/CSV apotek Anda. Dilengkapi sistem batching otomatis (25 item/batch) dengan live progress bar &amp; auto-retry anti-server-sibuk.</p>
         </div>
-        <button onclick="ONSStore.closeModal()" class="text-xl leading-none">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl leading-none">&times;</button>
       </div>
 
       <!-- Step 1: Download Template -->
@@ -8087,7 +8096,7 @@
 
           <!-- Live Activity Log -->
           <div id="impProgLog" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 font-mono text-[10.5px] text-slate-600 dark:text-slate-300 max-h-28 overflow-y-auto space-y-1">
-            <div>🚀 Menggunakan sistem batch turbo (${CHUNK_SIZE} item/batch) anti-timeout &amp; anti-server-sibuk.</div>
+            <div>Menggunakan sistem batch turbo (${CHUNK_SIZE} item/batch) anti-timeout &amp; anti-server-sibuk.</div>
           </div>
         </div>
       `;
@@ -8123,7 +8132,7 @@
 
       if (sBat) sBat.textContent = `${chunkNumber} / ${totalChunks}`;
       if (pTitle) pTitle.textContent = `Memproses Batch ${chunkNumber} dari ${totalChunks} (${chunkItems.length} produk)...`;
-      addLog(`⏳ Mengirim Batch ${chunkNumber}/${totalChunks} (Item ${startIdx + 1}–${endIdx})...`);
+      addLog(`Mengirim Batch ${chunkNumber}/${totalChunks} (Item ${startIdx + 1}–${endIdx})...`);
 
       let chunkSuccess = false;
       let lastErr = null;
@@ -8147,14 +8156,14 @@
           if (sProc) sProc.textContent = `${totalProcessed} / ${totalItems}`;
           if (sStk) sStk.textContent = `${totalStockBatches} Batch`;
 
-          addLog(`✅ Batch ${chunkNumber} selesai! (${ins} baru, ${upd} update, ${stk} batch stok)`);
+          addLog(`Batch ${chunkNumber} selesai! (${ins} baru, ${upd} update, ${stk} batch stok)`);
           chunkSuccess = true;
           break;
         } catch (e) {
           lastErr = e;
           const isBusy = (e.message && /sibuk|busy|lock|timeout|melebihi/i.test(e.message)) || e.code === 503 || e.code === 504;
           if (isBusy && attempt < 3) {
-            addLog(`⚠️ <span class="text-amber-500 font-bold">Server sedang padat. Menunggu 2 detik lalu mencoba ulang batch ${chunkNumber} (Percobaan ${attempt + 1}/3)...</span>`);
+            addLog(`<span class="text-amber-600 dark:text-amber-400 font-bold">Server sedang padat. Menunggu 2 detik lalu mencoba ulang batch ${chunkNumber} (Percobaan ${attempt + 1}/3)...</span>`);
             await new Promise((res) => setTimeout(res, 2000));
           } else {
             break;
@@ -8163,7 +8172,7 @@
       }
 
       if (!chunkSuccess) {
-        addLog(`❌ <span class="text-red-500 font-bold">Batch ${chunkNumber} gagal: ${lastErr ? lastErr.message : 'Kesalahan jaringan'}</span>`);
+        addLog(`<span class="text-red-500 font-bold">Batch ${chunkNumber} gagal: ${lastErr ? lastErr.message : 'Kesalahan jaringan'}</span>`);
         if (btnSubmit) {
           btnSubmit.disabled = false;
           btnSubmit.textContent = 'Coba Lanjutkan Import';
@@ -8187,8 +8196,8 @@
     // Selesai 100%!
     if (pBar) pBar.style.width = '100%';
     if (pPct) pPct.textContent = '100%';
-    if (pTitle) pTitle.innerHTML = '🎉 <span class="text-emerald-600 dark:text-emerald-400 font-black">Import Selesai 100%!</span>';
-    addLog(`🎉 <b>Semua ${totalItems} produk berhasil diproses! Memperbarui data lokal...</b>`);
+    if (pTitle) pTitle.innerHTML = '<span class="text-emerald-600 dark:text-emerald-400 font-black">Import Selesai 100%!</span>';
+    addLog(`<b>Semua ${totalItems} produk berhasil diproses! Memperbarui data lokal...</b>`);
 
     if (btnSubmit) {
       btnSubmit.disabled = false;
@@ -10117,13 +10126,13 @@
           <p class="text-xs" style="color:var(--ons-text-soft)">Format formulir audit resmi BPOM RI &amp; Dinas Kesehatan untuk pelaporan bulanan.</p>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" onclick="window.printTemperatureReport('${cat}','${my}')" class="ons-btn ons-btn-primary text-xs font-bold py-1.5 px-3">
-            🖨️ Cetak Formulir (Print / PDF)
+          <button type="button" onclick="window.printTemperatureReport('${cat}','${my}')" class="ons-btn ons-btn-primary text-xs font-bold py-1.5 px-3 inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak Formulir (Print / PDF)</span>
           </button>
-          <button type="button" onclick="window.exportTemperatureLogs('xlsx','${cat}')" class="ons-btn ons-btn-emerald text-xs font-bold py-1.5 px-3">
-            📊 Unduh Excel
+          <button type="button" onclick="window.exportTemperatureLogs('xlsx','${cat}')" class="ons-btn ons-btn-emerald text-xs font-bold py-1.5 px-3 inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Unduh Excel</span>
           </button>
-          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">&times; Tutup</button>
+          <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">&times; Tutup</button>
         </div>
       </div>
 
@@ -10357,8 +10366,8 @@
 
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center">
-        <h3 class="font-extrabold text-base text-blue-600">Riwayat Opname</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <h3 class="font-extrabold text-base text-blue-600 dark:text-blue-400">Riwayat Opname</h3>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <select id="roStatusFilter" class="ons-select text-xs w-36" onchange="window.filterRiwayatOpnameModal()">
@@ -10413,12 +10422,12 @@
           <h3 class="font-bold text-base mt-1">+ Sesuaikan Stok Produk</h3>
           <p class="text-[11px]" style="color:var(--ons-text-soft)">Penyesuaian stok batch langsung dalam <b>Satuan 1 (Unit Dasar)</b>.</p>
         </div>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2">
           <label class="font-semibold block mb-1">Pilih Produk &amp; Batch FEFO *</label>
-          <select id="adjBatchInp" class="ons-select text-xs font-semibold" onchange="window.onQuickAdjBatchChange()">
+          <select id="adjBatchInp" class="ons-select w-full text-xs font-semibold" onchange="window.onQuickAdjBatchChange()">
             ${batches.map((b) => {
               const ob = (st.masterObat || []).find((o) => o.id_obat === b.id_obat) || {};
               const s1 = String(ob.satuan_1 || ob.satuan_dasar || 'Unit').trim();
@@ -10443,7 +10452,7 @@
         </div>
         <div>
           <label class="font-semibold block mb-1">Penyebab Selisih *</label>
-          <select id="adjPenyebabInp" class="ons-select text-xs">
+          <select id="adjPenyebabInp" class="ons-select w-full text-xs">
             <option value="Stok Opname">Stok Opname</option>
             <option value="Barang Rusak / Pecah">Barang Rusak / Pecah</option>
             <option value="Kadaluarsa / Musnah">Kadaluarsa / Musnah</option>
@@ -10557,12 +10566,12 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">+ Pindahkan Stok</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2">
           <label class="font-semibold block mb-1">Mode Perpindahan</label>
-          <select id="mvModeInp" class="ons-select text-xs" onchange="window.togglePindahStokMode(this.value)">
+          <select id="mvModeInp" class="ons-select w-full text-xs" onchange="window.togglePindahStokMode(this.value)">
             <option value="INTERNAL" ${(pf.mode || 'INTERNAL') === 'INTERNAL' ? 'selected' : ''}>Perpindahan Gudang / Rak Internal (1 Outlet)</option>
             ${multiOn ? `<option value="CABANG" ${pf.mode === 'CABANG' ? 'selected' : ''}>Mutasi Antar-Cabang (Surat Jalan FEFO)</option>` : ''}
           </select>
@@ -10570,7 +10579,7 @@
         <div id="mvInternalFields" class="sm:col-span-2 grid grid-cols-2 gap-3 ${(pf.mode === 'CABANG' && multiOn) ? 'hidden' : ''}">
           <div>
             <label class="font-semibold block mb-1">Lokasi Asal</label>
-            <select id="mvAsalInt" class="ons-select text-xs">
+            <select id="mvAsalInt" class="ons-select w-full text-xs">
               <option value="Gudang Utama">Gudang Utama</option>
               <option value="Etalase Depan">Etalase Depan</option>
               <option value="Chiller 2–8°C">Chiller 2&ndash;8&deg;C</option>
@@ -10579,7 +10588,7 @@
           </div>
           <div>
             <label class="font-semibold block mb-1">Lokasi Tujuan</label>
-            <select id="mvTujuanInt" class="ons-select text-xs">
+            <select id="mvTujuanInt" class="ons-select w-full text-xs">
               <option value="Etalase Depan" ${(pf.tujuan || '') === 'Etalase Depan' ? 'selected' : ''}>Etalase Depan</option>
               <option value="Gudang Utama" ${(pf.tujuan || '') === 'Gudang Utama' ? 'selected' : ''}>Gudang Utama</option>
               <option value="Chiller 2–8°C" ${(pf.tujuan || '') === 'Chiller 2–8°C' ? 'selected' : ''}>Chiller 2&ndash;8&deg;C</option>
@@ -10590,16 +10599,16 @@
         <div id="mvCabangFields" class="sm:col-span-2 grid grid-cols-2 gap-3 ${(pf.mode === 'CABANG' && multiOn) ? '' : 'hidden'}">
           <div>
             <label class="font-semibold block mb-1">Cabang Asal</label>
-            <select id="mvAsalCab" class="ons-select text-xs">${branchIds.map((b) => `<option value="${S().esc(b)}">${S().esc(b)}</option>`).join('')}</select>
+            <select id="mvAsalCab" class="ons-select w-full text-xs">${branchIds.map((b) => `<option value="${S().esc(b)}">${S().esc(b)}</option>`).join('')}</select>
           </div>
           <div>
             <label class="font-semibold block mb-1">Cabang Tujuan</label>
-            <select id="mvTujuanCab" class="ons-select text-xs">${branchIds.map((b, i) => `<option value="${S().esc(b)}" ${i === 1 ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}</select>
+            <select id="mvTujuanCab" class="ons-select w-full text-xs">${branchIds.map((b, i) => `<option value="${S().esc(b)}" ${i === 1 ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}</select>
           </div>
         </div>
         <div>
           <label class="font-semibold block mb-1">Produk Obat *</label>
-          <select id="mvObatInp" class="ons-select text-xs">${obts.map((o) => `<option value="${S().esc(o.id_obat)}" ${pf.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)} (Stok ${S().getSellableStok(o.id_obat)})</option>`).join('')}</select>
+          <select id="mvObatInp" class="ons-select w-full text-xs">${obts.map((o) => `<option value="${S().esc(o.id_obat)}" ${pf.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)} (Stok ${S().getSellableStok(o.id_obat)})</option>`).join('')}</select>
         </div>
         <div>
           <label class="font-semibold block mb-1">Kuantitas *</label>
@@ -10683,7 +10692,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Draft Perpindahan Stok (${drafts.length})</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="ons-table-wrap max-h-72 overflow-y-auto">
         <table class="ons-table is-compact">
@@ -10720,7 +10729,7 @@
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Import Batch Perpindahan Stok (CSV)</h3>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <p style="color:var(--ons-text-soft)">Tempel baris CSV dengan format: <code>kode_kfa_atau_id,qty,asal,tujuan,catatan</code></p>
       <textarea id="impTrfCsv" rows="5" class="ons-input font-mono-num text-xs" placeholder="OBT-001,10,Gudang Utama,Etalase Depan,Isi rak harian"></textarea>
@@ -10806,11 +10815,11 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Tambah Batch Stok Gudang Manual</h3>
-        <button onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2"><label class="font-semibold block mb-1">Produk Obat *</label>
-          <select id="mbObatInp" class="ons-select">${obts.map((o) => `<option value="${S().esc(o.id_obat)}">${S().esc(o.nama_dagang)} (${S().esc(o.satuan_dasar)})</option>`).join('')}</select>
+          <select id="mbObatInp" class="ons-select w-full">${obts.map((o) => `<option value="${S().esc(o.id_obat)}">${S().esc(o.nama_dagang)} (${S().esc(o.satuan_dasar)})</option>`).join('')}</select>
         </div>
         <div><label class="font-semibold block mb-1">Nomor Batch *</label><input id="mbNoBatchInp" class="ons-input font-mono-num" value="B-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}"/></div>
         <div><label class="font-semibold block mb-1">Tanggal Kadaluarsa *</label><input id="mbEdInp" type="date" class="ons-input font-mono-num" value="2028-12-31"/></div>
@@ -10979,7 +10988,7 @@
   global.openBlindOpnameModal = () => {
     const activeBatches = S().AppState.stokBatch.filter((b) => b.status_batch === 'AKTIF').slice(0, 8);
     S().openModal(`<div class="p-6 space-y-4">
-      <div class="flex justify-between items-center"><h3 class="font-bold text-base">Cycle Count Blind Stock Opname</h3><button onclick="ONSStore.closeModal()" class="text-xl">&times;</button></div>
+      <div class="flex justify-between items-center"><h3 class="font-bold text-base">Cycle Count Blind Stock Opname</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button></div>
       <p class="text-xs" style="color:var(--ons-text-soft)">Stok sistem sengaja disembunyikan (Blind Count). Masukkan jumlah fisik riil di rak:</p>
       <div class="space-y-2 max-h-72 overflow-y-auto text-xs">
         ${activeBatches.map((b) => {
@@ -11165,7 +11174,7 @@
       <div class="p-3.5 rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="text-base">⚠️</span>
+            <svg class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             <div>
               <span class="text-xs font-extrabold text-amber-900 dark:text-amber-200">Permintaan Obat Pasien Kosong / Lost Sales (${lostSalesList.length} Item Ditanyakan Pasien):</span>
               <span class="text-[11px] text-amber-800/80 dark:text-amber-300/80 ml-1">Pasien pernah menanyakan produk ini di kasir saat stok habis. Masukkan ke rencana SP PBF untuk mencegah omzet hilang.</span>
@@ -11247,7 +11256,7 @@
         <div class="flex items-center gap-2">
           <button type="button" onclick="window.clearDefectaSelected()" class="text-xs text-blue-100 hover:text-white underline font-semibold px-2 py-1">Batal Pilih</button>
           <button type="button" onclick="window.createSpFromSelectedDefecta()" class="ons-btn bg-white hover:bg-amber-300 text-blue-900 font-extrabold text-xs py-1.5 px-3.5 rounded-xl shadow-md transition-all flex items-center gap-1.5">
-            <span>⚡ Terbitkan SP untuk Produk Terpilih (${defectaSelectedIds.size}) &rarr;</span>
+            <span>Terbitkan SP untuk Produk Terpilih (${defectaSelectedIds.size}) &rarr;</span>
           </button>
         </div>
       </div>` : ''}
@@ -11368,8 +11377,8 @@
                   <td class="text-right whitespace-nowrap">
                     <div class="flex items-center justify-end gap-1">
                       <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', ${qtyOrder}, 'Dari Defecta Stok Tipis')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2 font-bold" title="Masukkan ke Rencana Pembelian">+ Rencana</button>
-                      <button type="button" onclick="window.openSpModalForSingleObat('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold shadow-sm flex items-center gap-1" title="1-Klik Buat Surat Pesanan (SP) untuk Obat Ini">⚡ + SP</button>
-                      <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5" title="Buka Detail Monograf &amp; Riwayat Beli">👁️</button>
+                      <button type="button" onclick="window.openSpModalForSingleObat('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold shadow-sm flex items-center gap-1" title="1-Klik Buat Surat Pesanan (SP) untuk Obat Ini">+ SP</button>
+                      <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5" title="Buka Detail Monograf &amp; Riwayat Beli" aria-label="Detail produk"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                     </div>
                   </td>
                 </tr>`;
@@ -11489,7 +11498,7 @@
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base">${existing ? 'Edit Supplier PBF: ' + S().esc(existing.nama_pbf) : 'Tambah Supplier'}</h3>
-        <button onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="font-semibold block mb-1">Nama Supplier PBF *</label><input id="pbfNamaInp" class="ons-input" value="${S().esc(existing ? existing.nama_pbf : '')}" placeholder="Contoh: PT Enseval Putera Megatrading"/></div>
@@ -11498,7 +11507,7 @@
         <div><label class="font-semibold block mb-1">Kontak WhatsApp Sales PBF</label><input id="pbfWaInp" class="ons-input font-mono-num" value="${S().esc(existing ? existing.kontak_wa : '62811')}"/></div>
         <div><label class="font-semibold block mb-1">Email Order PBF</label><input id="pbfEmailInp" class="ons-input" value="${S().esc(existing ? existing.email_pbf : '')}" placeholder="order@pbf.co.id"/></div>
         <div><label class="font-semibold block mb-1">Status Kemitraan</label>
-          <select id="pbfStatusInp" class="ons-select">
+          <select id="pbfStatusInp" class="ons-select w-full">
             <option value="AKTIF" ${!existing || existing.status_pbf === 'AKTIF' ? 'selected' : ''}>AKTIF</option>
             <option value="NONAKTIF" ${existing && existing.status_pbf === 'NONAKTIF' ? 'selected' : ''}>NONAKTIF</option>
           </select>
@@ -11771,7 +11780,9 @@
     } else {
       S().openModal(`<div class="p-5 space-y-4">
         <div class="flex items-center gap-2">
-          <span class="text-xl">⚡</span>
+          <div class="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
           <div>
             <h3 class="font-extrabold text-base">Terbitkan SP untuk ${pickedObat.length} Produk Terpilih</h3>
             <p class="text-xs text-slate-500">Produk yang Anda centang berasal dari ${pbfNames.length} Distributor PBF berbeda:</p>
@@ -11782,7 +11793,7 @@
             const list = grouped[pbf];
             return `<div class="p-3 rounded-xl border flex items-center justify-between gap-3 bg-slate-50/80 dark:bg-slate-800/50" style="border-color:var(--ons-border)">
               <div>
-                <div class="font-bold text-xs">🏢 ${S().esc(pbf)}</div>
+                <div class="font-bold text-xs inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>${S().esc(pbf)}</div>
                 <div class="text-[11px] text-slate-500">${list.length} produk (${list.map((x) => S().esc(x.nama_dagang)).slice(0, 3).join(', ')}${list.length > 3 ? '...' : ''})</div>
               </div>
               <button type="button" onclick="ONSStore.closeModal();window.openSpForSpecificPbfGroup('${S().escJs(pbf)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold whitespace-nowrap shadow-sm">Buka SP ${S().esc(pbf)} &rarr;</button>
@@ -11869,7 +11880,11 @@
 
   function _writeLocalList(key, arr) {
     try {
-      if (global.localStorage) global.localStorage.setItem(key, JSON.stringify(Array.isArray(arr) ? arr : []));
+      const cleanArr = Array.isArray(arr) ? arr : [];
+      if (global.localStorage) global.localStorage.setItem(key, JSON.stringify(cleanArr));
+      if (key === PLANS_KEY && typeof global.onsSyncSharedList === 'function') {
+        global.onsSyncSharedList('purchase_plans', cleanArr, 'replace');
+      }
     } catch (e) {}
   }
 
@@ -12067,8 +12082,8 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
             <span class="text-xs font-bold text-slate-500 uppercase mr-1">Pilihan Tampilan:</span>
-            <button type="button" onclick="window.setHutangProcView('TAGIHAN')" class="ons-btn text-xs py-1 px-3 ${hutangProcView === 'TAGIHAN' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">📋 Tagihan Utang Usaha (${combinedOpenUtang.length})</button>
-            <button type="button" onclick="window.setHutangProcView('RIWAYAT')" class="ons-btn text-xs py-1 px-3 ${hutangProcView === 'RIWAYAT' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">📜 Riwayat Pembayaran</button>
+            <button type="button" onclick="window.setHutangProcView('TAGIHAN')" class="ons-btn text-xs py-1 px-3 ${hutangProcView === 'TAGIHAN' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Tagihan Utang Usaha (${combinedOpenUtang.length})</button>
+            <button type="button" onclick="window.setHutangProcView('RIWAYAT')" class="ons-btn text-xs py-1 px-3 ${hutangProcView === 'RIWAYAT' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Riwayat Pembayaran</button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="if(window.exportUtangUsahaExcel) window.exportUtangUsahaExcel('list')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
@@ -12192,7 +12207,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3" style="border-color:var(--ons-border)">
           <div>
             <div class="text-sm font-bold flex items-center gap-2">
-              <span>📄 Surat Pesanan (SP) Pembelian</span>
+              <span class="inline-flex items-center gap-1.5"><svg class="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>Surat Pesanan (SP) Pembelian</span>
               <span class="ons-badge ons-badge-blue text-xs">${list.length} SP</span>
             </div>
             <div class="text-xs" style="color:var(--ons-text-soft)">Pengelolaan Surat Pesanan sesuai regulasi BPOM dan pemesanan ke distributor/PBF.</div>
@@ -12510,7 +12525,7 @@
                   <button type="button" onclick="window.pullLowStockToPlans()" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">+ Tarik Item Defecta ke Rencana</button>
                 </div>
               </div>
-              <button type="button" onclick="window.dismissPlanBanner()" class="text-emerald-700 dark:text-emerald-300 font-bold text-base px-2">&times;</button>
+              <button type="button" onclick="window.dismissPlanBanner()" aria-label="Tutup banner rencana" class="text-emerald-700 dark:text-emerald-300 font-bold text-base px-2">&times;</button>
             </div>
           ` : ''}
 
@@ -12578,7 +12593,7 @@
                       <td>
                         <div class="flex gap-1.5">
                           <button type="button" onclick="window.convertSinglePlanToSp('${S().escJs(p.id_plan)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2">Buat SP</button>
-                          <button type="button" onclick="window.removePurchasePlan('${S().escJs(p.id_plan)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">&times;</button>
+                          <button type="button" onclick="window.removePurchasePlan('${S().escJs(p.id_plan)}')" aria-label="Hapus rencana pembelian" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">&times;</button>
                         </div>
                       </td>
                     </tr>`;
@@ -12762,12 +12777,12 @@
               <div><label class="font-semibold block mb-1">No. Faktur PBF *</label><input class="ons-input font-mono-num" value="${S().esc(grnHeader.no_faktur_pbf)}" oninput="window.setGrnField('no_faktur_pbf', this.value)"/></div>
               <div><label class="font-semibold block mb-1">No. Surat Pesanan (Opsional)</label><input class="ons-input font-mono-num" placeholder="Kosongkan jika beli langsung" value="${S().esc(grnHeader.no_sp)}" oninput="window.setGrnField('no_sp', this.value)"/></div>
               <div><label class="font-semibold block mb-1">Supplier PBF Resmi *</label>
-                <select class="ons-select" onchange="window.setGrnField('id_pbf', this.value, true)">
+                <select class="ons-select w-full" onchange="window.setGrnField('id_pbf', this.value, true)">
                   ${st.supplierPbf.map((p) => `<option value="${S().esc(p.nama_pbf)}" ${grnHeader.id_pbf === p.nama_pbf ? 'selected' : ''}>${S().esc(p.nama_pbf)} (${Number(p.termin_hari || 30)}h)</option>`).join('')}
                 </select>
               </div>
               <div><label class="font-semibold block mb-1">Gudang Penerima *</label>
-                <select class="ons-select" onchange="window.setGrnField('gudang', this.value)">
+                <select class="ons-select w-full" onchange="window.setGrnField('gudang', this.value)">
                   ${['Gudang Utama', 'Etalase Depan', 'Gudang Karantina'].map((g) => `<option value="${g}" ${grnHeader.gudang === g ? 'selected' : ''}>${g}</option>`).join('')}
                 </select>
               </div>
@@ -12776,13 +12791,13 @@
               <div><label class="font-semibold block mb-1">Tempo Pembayaran (Hari)</label><input type="number" min="0" class="ons-input font-mono-num" value="${Number(grnHeader.tempo_hari !== undefined ? grnHeader.tempo_hari : currentPbfTermin)}" onchange="window.setGrnTempoDays(Number(this.value||0))"/></div>
               <div><label class="font-semibold block mb-1">Jatuh Tempo Pembayaran</label><input type="date" class="ons-input" value="${S().esc(grnHeader.tgl_jatuh_tempo)}" onchange="window.setGrnField('tgl_jatuh_tempo', this.value)"/></div>
               <div><label class="font-semibold block mb-1">Jenis Faktur Pajak</label>
-                <select class="ons-select" onchange="window.setGrnField('jenis_faktur', this.value, true)">
+                <select class="ons-select w-full" onchange="window.setGrnField('jenis_faktur', this.value, true)">
                   <option value="BELUM_PAJAK" ${grnHeader.jenis_faktur !== 'SUDAH_PAJAK' ? 'selected' : ''}>Harga Belum Termasuk Pajak</option>
                   <option value="SUDAH_PAJAK" ${grnHeader.jenis_faktur === 'SUDAH_PAJAK' ? 'selected' : ''}>Harga Sudah Termasuk Pajak</option>
                 </select>
               </div>
               <div><label class="font-semibold block mb-1">Jenis Penerimaan</label>
-                <select class="ons-select" onchange="window.setGrnJenisPenerimaan(this.value)">
+                <select class="ons-select w-full" onchange="window.setGrnJenisPenerimaan(this.value)">
                   <option value="BELI_PUTUS" ${grnHeader.jenis_penerimaan !== 'KONSINYASI' ? 'selected' : ''}>BELI PUTUS (Reguler PBF)</option>
                   <option value="KONSINYASI" ${grnHeader.jenis_penerimaan === 'KONSINYASI' ? 'selected' : ''}>KONSINYASI (Titip Jual Distributor)</option>
                 </select>
@@ -12813,7 +12828,7 @@
                 <div class="ons-input text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-500/10 border-blue-500/30">Rp 0 Hutang Awal (Settlement saat Laku)</div>
               </div>` : `
               <div class="sm:col-span-2"><label class="font-semibold block mb-1">Jenis &amp; Status Pembayaran Awal</label>
-                <select class="ons-select" onchange="window.setGrnField('status_bayar', this.value, true)">
+                <select class="ons-select w-full" onchange="window.setGrnField('status_bayar', this.value, true)">
                   <option value="BELUM_LUNAS" ${grnHeader.status_bayar !== 'LUNAS' ? 'selected' : ''}>KREDIT / BELUM LUNAS (Catat ke Hutang Dagang PBF)</option>
                   <option value="LUNAS" ${grnHeader.status_bayar === 'LUNAS' ? 'selected' : ''}>TUNAI / LUNAS (Bayar Langsung Kas/Transfer)</option>
                 </select>
@@ -12854,15 +12869,15 @@
                         <select class="ons-select text-xs flex-1 min-w-[170px]" onchange="window.updateGrnItem(${idx}, 'id_obat', this.value)">
                         ${st.masterObat.map((o) => `<option value="${o.id_obat}" ${it.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)}</option>`).join('')}
                       </select>
-                        <button type="button" onclick="window.toggleGrnItemBonus(${idx})" class="ons-btn text-[10px] py-0.5 px-2 rounded-lg border min-h-0 h-6 font-bold ${it.is_bonus ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 border-slate-300'}" title="Tandai barang bonus / promo ekstra cuma-cuma">${it.is_bonus ? '&#127873; BONUS (Rp 0)' : '+ Bonus'}</button>
+                        <button type="button" onclick="window.toggleGrnItemBonus(${idx})" class="ons-btn text-[10px] py-0.5 px-2 rounded-lg border min-h-0 h-6 font-bold ${it.is_bonus ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 border-slate-300'}" title="Tandai barang bonus / promo ekstra cuma-cuma">${it.is_bonus ? 'BONUS (Rp 0)' : '+ Bonus'}</button>
                       </div>
                       ${it.is_bonus ? '<span class="badge-bpom bpom-bebas text-[9px] font-bold">BARANG BONUS PBF &bull; HPP Rp 0</span>' : `
                       <div class="space-y-0.5 mt-0.5 text-[10px] font-mono-num">
-                        ${oldHpp > 0 ? `<div style="color:var(--ons-text-soft)">Beli Terakhir: <b>${S().rp(oldHpp)}</b>${lastBuy && lastBuy.pbf ? ` (${S().esc(lastBuy.pbf)})` : ''}${hppDiffPct > 0 ? ` &bull; <span class="text-red-600 font-bold">&#9888;&#65039; Naik +${hppDiffPct}%</span>` : ''}</div>` : ''}
-                        ${showCheaperPbf ? `<div class="text-amber-700 dark:text-amber-300 font-semibold">💡 PBF Termurah: <b>${S().esc(cheapBuy.pbf)}</b> @ ${S().rp(cheapBuy.hpp)}</div>` : ''}
+                        ${oldHpp > 0 ? `<div style="color:var(--ons-text-soft)">Beli Terakhir: <b>${S().rp(oldHpp)}</b>${lastBuy && lastBuy.pbf ? ` (${S().esc(lastBuy.pbf)})` : ''}${hppDiffPct > 0 ? ` &bull; <span class="text-red-600 dark:text-red-400 font-bold">Naik +${hppDiffPct}%</span>` : ''}</div>` : ''}
+                        ${showCheaperPbf ? `<div class="text-amber-700 dark:text-amber-300 font-semibold">PBF Termurah: <b>${S().esc(cheapBuy.pbf)}</b> @ ${S().rp(cheapBuy.hpp)}</div>` : ''}
                         ${isThinMargin ? `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          <span class="text-red-600 font-bold">${hppBelowJual ? '&#9888;&#65039; RUGI (Modal >= Harga Jual ' + S().rp(curSell) + ')' : '&#9888;&#65039; Margin tipis ' + newMarginPct + '% (Jual ' + S().rp(curSell) + ')'}</span>
-                          <button type="button" onclick="window.quickAdjustHargaFromGrn('${S().escJs(it.id_obat)}', ${hargaPokokPreview}, 25)" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[9.5px] hover:bg-emerald-700">⚡ Naikkan Jual (+25%)</button>
+                          <span class="text-red-600 dark:text-red-400 font-bold">${hppBelowJual ? 'RUGI (Modal >= Harga Jual ' + S().rp(curSell) + ')' : 'Margin tipis ' + newMarginPct + '% (Jual ' + S().rp(curSell) + ')'}</span>
+                          <button type="button" onclick="window.quickAdjustHargaFromGrn('${S().escJs(it.id_obat)}', ${hargaPokokPreview}, 25)" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[9.5px] hover:bg-emerald-700">Naikkan Jual (+25%)</button>
                         </div>` : ''}
                       </div>`}
                     </td>
@@ -12876,7 +12891,7 @@
                     <td><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xs w-20 text-right" value="${S().formatDots(dItem)}" oninput="window.maskNumberInput(this)" onchange="window.updateGrnItem(${idx}, 'diskon_item', window.parseNumber(this.value))"/></td>
                     <td class="font-mono-num text-xs font-semibold">${S().rp(hargaPokokPreview)}</td>
                     <td class="font-mono-num font-bold text-xs">${S().rp(rowNet)}</td>
-                    <td><button type="button" onclick="window.removeGrnItemRow(${idx})" ${grnItems.length <= 1 ? 'disabled' : ''} class="ons-btn ons-btn-danger text-xs px-2 py-1">&times;</button></td>
+                    <td><button type="button" onclick="window.removeGrnItemRow(${idx})" ${grnItems.length <= 1 ? 'disabled' : ''} aria-label="Hapus baris obat" class="ons-btn ons-btn-danger text-xs px-2 py-1">&times;</button></td>
                   </tr>`;
                   }).join('')}
                 </tbody>
@@ -13199,7 +13214,7 @@
                         <button type="button" onclick="window.printFakturPembelianA4('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Cetak Bukti Penerimaan Barang Resmi (GRN A4)">Cetak GRN</button>
                         <button type="button" onclick="window.duplicateFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Duplikasi Faktur ke Form Input">Duplikat</button>
                         ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (Number(f.sisa_hutang || 0) > 0 ? `<button type="button" onclick="window.openPayHutangModal('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '')}
-                        ${f.status_bayar !== 'DIBATALKAN' ? `<button type="button" onclick="window.cancelFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-1.5 text-red-500 hover:text-red-700" title="Batalkan Faktur Pembelian">&times;</button>` : ''}
+                        ${f.status_bayar !== 'DIBATALKAN' ? `<button type="button" onclick="window.cancelFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-1.5 text-red-500 hover:text-red-700" title="Batalkan Faktur Pembelian" aria-label="Batalkan faktur pembelian">&times;</button>` : ''}
                       </div>
                     </td>
                   </tr>`;
@@ -13571,11 +13586,11 @@
     S().openModal(`<div class="p-5 sm:p-6 space-y-3.5 text-xs">
       <div class="flex items-center justify-between gap-2 bg-emerald-600 text-white -m-5 sm:-m-6 mb-4 px-5 py-3.5 rounded-t-2xl">
         <h3 class="font-extrabold text-base">Tambah dari Penawaran Sales PBF</h3>
-        <button type="button" onclick="window.ONSStore.closeModal()" class="text-white/90 text-lg px-2">&times;</button>
+        <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="text-white/90 text-lg px-2">&times;</button>
       </div>
       <div>
         <label class="font-semibold block mb-1">Pilih Produk Katalog (atau kosongkan untuk input bebas)</label>
-        <select id="psObatSel" class="ons-select text-xs" onchange="const opt=this.options[this.selectedIndex];if(opt&&opt.dataset.nama){document.getElementById('psNamaInp').value=opt.dataset.nama;document.getElementById('psHargaInp').value=opt.dataset.hpp||'0';document.getElementById('psSatuanInp').value=opt.dataset.satuan||'Unit';if(opt.dataset.pbf)document.getElementById('psPbfSel').value=opt.dataset.pbf;}">
+        <select id="psObatSel" class="ons-select w-full text-xs" onchange="const opt=this.options[this.selectedIndex];if(opt&&opt.dataset.nama){document.getElementById('psNamaInp').value=opt.dataset.nama;document.getElementById('psHargaInp').value=opt.dataset.hpp||'0';document.getElementById('psSatuanInp').value=opt.dataset.satuan||'Unit';if(opt.dataset.pbf)document.getElementById('psPbfSel').value=opt.dataset.pbf;}">
           <option value="">-- Pilih Obat Katalog --</option>
           ${obats.map((o) => `<option value="${S().esc(o.id_obat)}" data-nama="${S().esc(o.nama_dagang)}" data-hpp="${Number(o.hpp_terakhir || o.hpp_avg || 0)}" data-satuan="${S().esc(o.satuan_dasar || 'Unit')}" data-pbf="${S().esc(o.pbf_utama || '')}">${S().esc(o.nama_dagang)} (Stok ${S().getSellableStok(o.id_obat)})</option>`).join('')}
         </select>
@@ -13583,12 +13598,12 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="font-semibold block mb-1">Nama Produk *</label><input id="psNamaInp" class="ons-input text-xs" placeholder="Nama obat / produk penawaran"/></div>
         <div><label class="font-semibold block mb-1">Nama Supplier PBF *</label>
-          <select id="psPbfSel" class="ons-select text-xs">
+          <select id="psPbfSel" class="ons-select w-full text-xs">
             ${pbfs.map((p) => `<option value="${S().esc(p.nama_pbf)}">${S().esc(p.nama_pbf)}</option>`).join('')}
           </select>
         </div>
         <div><label class="font-semibold block mb-1">Jenis SP</label>
-          <select id="psJenisSel" class="ons-select text-xs">
+          <select id="psJenisSel" class="ons-select w-full text-xs">
             ${['REGULER', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].map((g) => `<option value="${g}">${g}</option>`).join('')}
           </select>
         </div>
@@ -13778,13 +13793,15 @@
     S().openModal(`<div class="p-5 sm:p-6 space-y-4 text-xs">
       <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-blue-700 via-indigo-700 to-emerald-600 text-white -m-5 sm:-m-6 mb-4 px-5 py-4 rounded-t-2xl shadow-md">
         <div class="flex items-center gap-2.5">
-          <span class="text-2xl">🧮</span>
+          <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg>
+          </div>
           <div>
             <h3 class="font-black text-base tracking-tight">Kalkulator Pintar ROP &amp; Usulan Restok Otomatis</h3>
             <p class="text-[11px] text-white/80">Reorder Point = (Lead Time &times; Rata-rata Harian) + Safety Stock &bull; Standar Manajemen Farmasi</p>
           </div>
         </div>
-        <button type="button" onclick="window.ONSStore.closeModal()" class="text-white/80 hover:text-white text-xl px-2 font-bold">&times;</button>
+        <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="text-white/80 hover:text-white text-xl px-2 font-bold">&times;</button>
       </div>
 
       <div class="p-3.5 rounded-xl border space-y-2.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
@@ -13792,7 +13809,7 @@
           <div class="flex flex-wrap items-center gap-3">
             <div>
               <label class="font-bold block mb-1">Target Proteksi Stok</label>
-              <select id="ropTargetDaysSel" class="ons-select text-xs py-1" onchange="window.openRopCalculatorModal(this.value, document.getElementById('ropBufferDaysSel')?.value)">
+              <select id="ropTargetDaysSel" class="ons-select w-auto text-xs py-1" onchange="window.openRopCalculatorModal(this.value, document.getElementById('ropBufferDaysSel')?.value)">
                 <option value="7" ${targetDays === 7 ? 'selected' : ''}>7 Hari (Turnover Cepat)</option>
                 <option value="14" ${targetDays === 14 ? 'selected' : ''}>14 Hari (Standar Apotek)</option>
                 <option value="21" ${targetDays === 21 ? 'selected' : ''}>21 Hari (Proteksi Sedang)</option>
@@ -13801,7 +13818,7 @@
             </div>
             <div>
               <label class="font-bold block mb-1">Safety Buffer Cadangan</label>
-              <select id="ropBufferDaysSel" class="ons-select text-xs py-1" onchange="window.openRopCalculatorModal(document.getElementById('ropTargetDaysSel')?.value, this.value)">
+              <select id="ropBufferDaysSel" class="ons-select w-auto text-xs py-1" onchange="window.openRopCalculatorModal(document.getElementById('ropTargetDaysSel')?.value, this.value)">
                 <option value="3" ${bufferDays === 3 ? 'selected' : ''}>3 Hari</option>
                 <option value="5" ${bufferDays === 5 ? 'selected' : ''}>5 Hari (Rekomendasi)</option>
                 <option value="7" ${bufferDays === 7 ? 'selected' : ''}>7 Hari (Ekstra Aman)</option>
@@ -13989,7 +14006,7 @@
     S().openModal(`<div class="p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between gap-2 bg-blue-600 text-white -m-5 sm:-m-6 mb-4 px-5 py-3.5 rounded-t-2xl">
         <h3 class="font-extrabold text-base">Draft Faktur Pembelian (${drafts.length})</h3>
-        <button type="button" onclick="window.ONSStore.closeModal()" class="text-white/90 text-lg px-2">&times;</button>
+        <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="text-white/90 text-lg px-2">&times;</button>
       </div>
       <div class="ons-table-wrap max-h-80">
         <table class="ons-table">
@@ -14618,7 +14635,7 @@
             <span class="font-bold text-emerald-700 dark:text-emerald-300">&#10003; Lakukan Retur Produk Konsinyasi di halaman Status Konsinyasi</span>
             <button type="button" onclick="window.setKonsSubTab('status')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Status Konsinyasi</button>
           </div>
-          <button type="button" onclick="window.dismissKonsReturBanner()" class="text-sm px-1.5 opacity-70 hover:opacity-100">&times;</button>
+          <button type="button" onclick="window.dismissKonsReturBanner()" aria-label="Tutup banner retur" class="text-sm px-1.5 opacity-70 hover:opacity-100">&times;</button>
         </div>` : ''}
         <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm border" style="border-color:var(--ons-border)">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -14968,7 +14985,7 @@
             <h3 class="text-lg font-extrabold font-mono-num mt-0.5">${S().esc(f.no_faktur_pbf)}</h3>
             <div class="text-xs mt-0.5" style="color:var(--ons-text-soft)">${S().esc(f.id_pbf)} &bull; SP: <span class="font-mono-num font-semibold">${S().esc(f.no_sp || 'Pembelian Langsung (Tanpa SP)')}</span></div>
           </div>
-          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-sm px-2.5 py-1">&times;</button>
+          <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="ons-btn ons-btn-ghost text-sm px-2.5 py-1">&times;</button>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
@@ -15002,7 +15019,7 @@
 
         <div class="flex flex-wrap justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
           ${linkedSp ? `<button type="button" onclick="window.ONSStore.closeModal();window.openSpA4PreviewModal('${S().escJs(linkedSp.id_sp)}')" class="ons-btn ons-btn-ghost text-xs">Lihat SP A4</button>` : ''}
-          <button type="button" onclick="window.ONSStore.closeModal();window.printFakturPembelianA4('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs font-bold text-blue-600">🖨️ Cetak Bukti Terima (GRN A4)</button>
+          <button type="button" onclick="window.ONSStore.closeModal();window.printFakturPembelianA4('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs font-bold text-blue-600 dark:text-blue-400 inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak Bukti Terima (GRN A4)</span></button>
           ${isKons ? `<button type="button" onclick="window.ONSStore.closeModal();window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs">Kelola Settlement Konsinyasi</button>` : (sisa > 0 ? `<button type="button" onclick="window.ONSStore.closeModal();window.navigateView('finance','hutang')" class="ons-btn ons-btn-emerald text-xs">Bayar / Cicil di Hutang PBF</button>` : '')}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
@@ -15027,7 +15044,7 @@
             <h3 class="text-base font-extrabold mt-0.5">${S().esc(ob ? ob.nama_dagang : b.id_obat)}</h3>
             <div class="text-xs font-mono-num" style="color:var(--ons-text-soft)">Batch ${S().esc(b.no_batch)} &bull; ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))} (${dLeft}h) &bull; ${S().esc(b.id_pbf || '-')}</div>
           </div>
-          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-sm px-2.5 py-1">&times;</button>
+          <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="ons-btn ons-btn-ghost text-sm px-2.5 py-1">&times;</button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -15037,7 +15054,7 @@
           </div>
           <div>
             <label class="font-semibold block mb-1">Alasan Retur CDOB</label>
-            <select id="returModalReasonSel" class="ons-select">
+            <select id="returModalReasonSel" class="ons-select w-full">
               <option value="Retur Batch ED Dekat" ${defaultReason === 'Retur Batch ED Dekat' ? 'selected' : ''}>Near-ED (&le;180 Hari) / Kadaluarsa</option>
               <option value="Kemasan Rusak / Pecah" ${defaultReason === 'Kemasan Rusak / Pecah' ? 'selected' : ''}>Kemasan Rusak / Pecah / Segel Cacat</option>
               <option value="Salah Kirim PBF">Salah Kirim Item / Varian PBF</option>
@@ -15119,13 +15136,13 @@
         <div class="ons-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
           <div class="lg:col-span-2">
             <label class="text-[11px] font-bold block mb-1">Supplier *</label>
-            <select class="ons-select text-xs" onchange="window.setReturFormField('supplier', this.value)">
+            <select class="ons-select w-full text-xs" onchange="window.setReturFormField('supplier', this.value)">
               ${pbfs.map((p) => `<option value="${S().esc(p.nama_pbf)}" ${returFormState.supplier === p.nama_pbf ? 'selected' : ''}>${S().esc(p.nama_pbf)}</option>`).join('')}
             </select>
           </div>
           <div>
             <label class="text-[11px] font-bold block mb-1">Gudang Asal *</label>
-            <select class="ons-select text-xs" onchange="window.setReturFormField('gudang', this.value)">
+            <select class="ons-select w-full text-xs" onchange="window.setReturFormField('gudang', this.value)">
               ${['Gudang Utama', 'Etalase Depan', 'Gudang Karantina'].map((g) => `<option value="${g}" ${returFormState.gudang === g ? 'selected' : ''}>${g}</option>`).join('')}
             </select>
           </div>
@@ -15139,7 +15156,7 @@
           </div>
           <div>
             <label class="text-[11px] font-bold block mb-1">Metode Pengembalian *</label>
-            <select class="ons-select text-xs" onchange="window.setReturFormField('metode', this.value)">
+            <select class="ons-select w-full text-xs" onchange="window.setReturFormField('metode', this.value)">
               <option value="POTONG_HUTANG" ${returFormState.metode === 'POTONG_HUTANG' ? 'selected' : ''}>Potong Hutang PBF</option>
               <option value="AKUN_KAS" ${returFormState.metode === 'AKUN_KAS' ? 'selected' : ''}>Akun Kas / Tunai</option>
               <option value="TUKAR_BARANG" ${returFormState.metode === 'TUKAR_BARANG' ? 'selected' : ''}>Tukar Barang</option>
@@ -15147,7 +15164,7 @@
           </div>
           <div class="lg:col-span-3">
             <label class="text-[11px] font-bold block mb-1">Alasan Retur CDOB *</label>
-            <select class="ons-select text-xs" onchange="window.setReturFormField('alasan', this.value)">
+            <select class="ons-select w-full text-xs" onchange="window.setReturFormField('alasan', this.value)">
               ${['Retur Batch ED Dekat', 'Kemasan Rusak / Pecah', 'Salah Kirim PBF', 'Recall BPOM / Prinsipal'].map((al) => `<option value="${al}" ${returFormState.alasan === al ? 'selected' : ''}>${al}</option>`).join('')}
             </select>
           </div>
@@ -15186,7 +15203,7 @@
                   <td><input type="number" min="0" class="ons-input text-xs font-mono-num text-right w-24 py-1 min-h-0" value="${it.harga_retur}" onchange="window.updateReturFormItem(${idx}, 'harga_retur', Number(this.value||0))"/></td>
                   <td class="text-right font-mono-num text-xs font-bold">${it.stok_gudang}</td>
                   <td class="text-right font-mono-num text-xs font-bold">${S().rp(Number(it.qty_retur || 0) * Number(it.harga_retur || 0))}</td>
-                  <td><button type="button" onclick="window.removeReturFormItem(${idx})" class="text-xs text-red-600 font-bold px-1.5">&times;</button></td>
+                  <td><button type="button" onclick="window.removeReturFormItem(${idx})" aria-label="Hapus item retur" class="text-xs text-red-600 font-bold px-1.5">&times;</button></td>
                 </tr>`).join('') : '<tr><td colspan="11" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Pilih batch stok di atas lalu klik <b>+ Tambah Produk</b>.</td></tr>'}
               </tbody>
             </table>
@@ -15290,7 +15307,7 @@
     S().openModal(`<div class="p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between gap-2 bg-blue-600 text-white -m-5 sm:-m-6 mb-4 px-5 py-3.5 rounded-t-2xl">
         <h3 class="font-extrabold text-base">Draft Retur Pembelian (${drafts.length})</h3>
-        <button type="button" onclick="window.ONSStore.closeModal()" class="text-white/90 text-lg px-2">&times;</button>
+        <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="text-white/90 text-lg px-2">&times;</button>
       </div>
       <div class="ons-table-wrap max-h-80">
         <table class="ons-table">
@@ -15511,13 +15528,13 @@
     const pbfName = idPbf || targets[0].id_pbf || 'Supplier Konsinyasi';
     const batchCsv = targets.map((t) => t.id_batch).join(',');
     S().openModal(`<div class="p-6 space-y-3.5 text-xs">
-      <div class="flex justify-between items-center"><h3 class="font-bold text-base">Settlement Konsinyasi (${S().esc(pbfName)})</h3><button onclick="ONSStore.closeModal()" class="text-xl px-1">&times;</button></div>
+      <div class="flex justify-between items-center"><h3 class="font-bold text-base">Settlement Konsinyasi (${S().esc(pbfName)})</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button></div>
       <div class="p-3.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 space-y-1">
         <div>Total Unit Terjual Belum Bayar: <b class="font-mono-num">${totalQty} unit (${targets.length} batch)</b></div>
         <div>Total Tagihan HPP Disettle: <b class="font-mono-num text-sm text-emerald-700 dark:text-emerald-300">${S().rp(totalNominal)}</b></div>
       </div>
       <div><label class="font-semibold block mb-1">Metode Pembayaran</label>
-        <select id="knsMetodeInp" class="ons-select">
+        <select id="knsMetodeInp" class="ons-select w-full">
           <option value="TRANSFER_BANK">TRANSFER_BANK</option>
           <option value="TUNAI">TUNAI (Kas Toko)</option>
           <option value="QRIS">QRIS / Virtual Account</option>
@@ -15543,7 +15560,7 @@
   };
   global.openReturnKonsinyasiModal = (idBatch, namaObat, maxQty) => {
     S().openModal(`<div class="p-6 space-y-3.5 text-xs">
-      <div class="flex justify-between items-center"><h3 class="font-bold text-base text-amber-600">Tarik / Retur Konsinyasi Tak Laku</h3><button onclick="ONSStore.closeModal()" class="text-xl px-1">&times;</button></div>
+      <div class="flex justify-between items-center"><h3 class="font-bold text-base text-amber-600">Tarik / Retur Konsinyasi Tak Laku</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button></div>
       <div class="p-3 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
         Obat: <b>${S().esc(namaObat)}</b> &bull; Sisa Stok Titipan: <b class="font-mono-num">${maxQty}</b>
       </div>
@@ -15621,8 +15638,8 @@
     const drafts = _readLocalList(KONSINYASI_DRAFTS_KEY);
     S().openModal(`<div class="p-6 space-y-4">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
-        <h3 class="font-bold text-base text-blue-600">Draft Konsinyasi Masuk</h3>
-        <button type="button" onclick="window.ONSStore.closeModal()" class="text-xl px-1">&times;</button>
+        <h3 class="font-bold text-base text-blue-600 dark:text-blue-400">Draft Konsinyasi Masuk</h3>
+        <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button>
       </div>
       <div class="ons-table-wrap max-h-96 overflow-y-auto">
         <table class="ons-table">
@@ -15683,7 +15700,7 @@
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base">Detail Konsinyasi Masuk &bull; ${S().esc(row.no_faktur_pbf)}</h3>
-        <button type="button" onclick="window.ONSStore.closeModal()" class="text-xl px-1">&times;</button>
+        <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button>
       </div>
       <div class="grid grid-cols-2 gap-2 p-3 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
         <div>Supplier: <b>${S().esc(row.id_pbf)}</b></div>
@@ -15878,7 +15895,7 @@
               Zat Aktif: <b>${S().esc(ob.zat_aktif || '-')}</b> &bull; Pabrik/PBF: <b>${S().esc(ob.produsen || ob.supplier_utama || '-')}</b> &bull; Satuan: <b>${S().esc(ob.satuan_dasar || 'Unit')}</b>
             </div>
           </div>
-          <button type="button" onclick="ONSStore.closeModal()" class="text-2xl px-1 text-slate-400 hover:text-slate-700">&times;</button>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 text-slate-400 hover:text-slate-700">&times;</button>
         </div>
 
         <!-- KPI Ringkasan Kartu Stok -->
@@ -15917,14 +15934,14 @@
           </div>
           <div>
             <label class="font-bold text-[10px] text-slate-500 block mb-0.5">Filter Batch</label>
-            <select class="ons-select text-xs py-1" onchange="modalKartuStokState.batchFilter=this.value;renderObatKartuStokModalDialog();">
+            <select class="ons-select w-full text-xs py-1" onchange="modalKartuStokState.batchFilter=this.value;renderObatKartuStokModalDialog();">
               <option value="">-- Semua Batch (${availableBatches.length}) --</option>
               ${availableBatches.map((b) => `<option value="${S().esc(b)}" ${s.batchFilter === b ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}
             </select>
           </div>
           <div>
             <label class="font-bold text-[10px] text-slate-500 block mb-0.5">Gudang / Lokasi</label>
-            <select class="ons-select text-xs py-1" onchange="modalKartuStokState.gudangFilter=this.value;renderObatKartuStokModalDialog();">
+            <select class="ons-select w-full text-xs py-1" onchange="modalKartuStokState.gudangFilter=this.value;renderObatKartuStokModalDialog();">
               <option value="">-- Semua Lokasi --</option>
               <option value="Gudang Utama" ${s.gudangFilter === 'Gudang Utama' ? 'selected' : ''}>Gudang Utama</option>
               <option value="Etalase Depan" ${s.gudangFilter === 'Etalase Depan' ? 'selected' : ''}>Etalase Depan</option>
@@ -16086,7 +16103,7 @@
             <h3 class="text-base font-extrabold mt-1 text-slate-800 dark:text-slate-100">+ Tambah Batch Baru Fisik ke Sesi Opname</h3>
             <p class="text-[11px]" style="color:var(--ons-text-soft)">Gunakan form ini jika di rak fisik ditemukan nomor batch obat yang belum terdaftar di sistem.</p>
           </div>
-          <button type="button" onclick="ONSStore.closeModal()" class="text-2xl px-1 text-slate-400 hover:text-slate-700">&times;</button>
+          <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 text-slate-400 hover:text-slate-700">&times;</button>
         </div>
 
         <div class="space-y-3">
@@ -16345,11 +16362,11 @@
           <h3 class="text-base font-extrabold mt-1 text-slate-800 dark:text-slate-100">${S().esc(o.nama_dagang)}</h3>
           <p class="text-[11px]" style="color:var(--ons-text-soft)">Batch: <b>${S().esc(b.no_batch)}</b> &bull; ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))} &bull; Stok Sistem: <b>${b.qty_sisa} ${S().esc(sat1)}</b></p>
         </div>
-        <button type="button" onclick="ONSStore.closeModal()" class="text-2xl px-1 text-slate-400 hover:text-slate-700">&times;</button>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 text-slate-400 hover:text-slate-700">&times;</button>
       </div>
 
       <div class="p-3 rounded-xl border border-blue-200 bg-blue-50/70 dark:bg-blue-950/20 text-blue-800 dark:text-blue-200 text-xs space-y-1">
-        <div class="font-bold flex items-center gap-1.5">&#128161; Rumus Konversi Satuan:</div>
+        <div class="font-bold flex items-center gap-1.5">Rumus Konversi Satuan:</div>
         <div>
           ${valid3 ? `&bull; 1 ${S().esc(sat3)} = <b>${ras3} ${S().esc(sat1)}</b><br/>` : ''}
           ${valid2 ? `&bull; 1 ${S().esc(sat2)} = <b>${ras2} ${S().esc(sat1)}</b><br/>` : ''}
@@ -16360,7 +16377,7 @@
       <div class="space-y-3">
         ${valid3 ? `<div class="p-3 rounded-xl border flex items-center justify-between gap-3" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
           <div class="flex-1">
-            <label class="font-bold block text-purple-700 dark:text-purple-300">Satuan 3: ${S().esc(sat3)}</label>
+            <label class="font-bold block text-indigo-700 dark:text-indigo-300">Satuan 3: ${S().esc(sat3)}</label>
             <span class="text-[10px]" style="color:var(--ons-text-soft)">1 ${S().esc(sat3)} = ${ras3} ${S().esc(sat1)}</span>
           </div>
           <div class="flex items-center gap-2">
@@ -16775,7 +16792,7 @@
           </div>
           <div>
             <label class="font-bold block mb-1">Penitip / Supplier PBF *</label>
-            <select id="knsInpSupplier" class="ons-select text-xs">
+            <select id="knsInpSupplier" class="ons-select w-full text-xs">
               <option value="">-- Pilih Supplier Penitip --</option>
               ${suppliers.map((s) => `<option value="${S().esc(s.nama_pbf || s.id_pbf)}" ${grnHeader.id_pbf === (s.nama_pbf || s.id_pbf) ? 'selected' : ''}>${S().esc(s.nama_pbf || s.id_pbf)}</option>`).join('')}
             </select>
@@ -16797,7 +16814,7 @@
           </div>
           <div>
             <label class="font-bold block mb-1">Gudang Penyimpanan</label>
-            <select id="knsInpGudang" class="ons-select text-xs">
+            <select id="knsInpGudang" class="ons-select w-full text-xs">
               <option value="Gudang Utama">Gudang Utama (Etalase Apotek)</option>
               <option value="Gudang Transit">Gudang Transit Konsinyasi</option>
               <option value="Chiller">Chiller / Kulkas 2-8°C</option>
@@ -16861,7 +16878,7 @@
                         ${S().rp(subTot)}
                       </td>
                       <td class="text-center">
-                        <button type="button" onclick="window.removeGrnItemRow(${idx})" class="text-red-500 hover:text-red-700 text-base font-bold">&times;</button>
+                        <button type="button" onclick="window.removeGrnItemRow(${idx})" aria-label="Hapus baris konsinyasi" class="text-red-500 hover:text-red-700 text-base font-bold">&times;</button>
                       </td>
                     </tr>
                   `;
@@ -16888,10 +16905,10 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="window.saveKonsinyasiDraftToLocal()" class="ons-btn ons-btn-ghost text-xs font-bold py-2 px-3.5">
-              💾 Simpan Draft
+              Simpan Draft
             </button>
             <button type="button" onclick="window.submitDedicatedKonsinyasiMasuk()" class="ons-btn ons-btn-emerald text-xs font-bold py-2 px-5 shadow-md">
-              ✅ Simpan &amp; Masukkan ke Stok Konsinyasi
+              Simpan &amp; Masukkan ke Stok Konsinyasi
             </button>
           </div>
         </div>
@@ -17281,10 +17298,10 @@
     }
     const opts = allItems.map((it) => `<option value="${S().esc(it.id_batch || it.id_konsinyasi)}">${S().esc(it.nama_dagang)} (Batch: ${S().esc(it.no_batch || '-')}) - Sisa: ${it.qty_sisa}</option>`).join('');
     S().openModal(`<div class="p-6 space-y-3.5 text-xs">
-      <div class="flex justify-between items-center"><h3 class="font-bold text-base text-amber-600">+ Buat Retur Konsinyasi</h3><button onclick="ONSStore.closeModal()" class="text-xl px-1">&times;</button></div>
+      <div class="flex justify-between items-center"><h3 class="font-bold text-base text-amber-600">+ Buat Retur Konsinyasi</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button></div>
       <div>
         <label class="font-semibold block mb-1">Pilih Produk Konsinyasi *</label>
-        <select id="knsPickBatch" class="ons-select" onchange="window._onPickReturKonsinyasiChange(this.value)">${opts}</select>
+        <select id="knsPickBatch" class="ons-select w-full" onchange="window._onPickReturKonsinyasiChange(this.value)">${opts}</select>
       </div>
       <div><label class="font-semibold block mb-1">Qty Ditarik / Diretur *</label><input id="knsReturQty" type="number" min="1" value="${allItems[0].qty_sisa}" max="${allItems[0].qty_sisa}" class="ons-input font-mono-num"/></div>
       <div><label class="font-semibold block mb-1">Alasan Penarikan</label><input id="knsReturAlasan" class="ons-input" value="Penarikan barang konsinyasi tak laku / selesai periode"/></div>
@@ -17488,17 +17505,17 @@
 <body>
 <div class="print-header">
   <div>
-    <div class="print-logo">🏥 ONS Farma</div>
+    <div class="print-logo">ONS Farma</div>
     <h1>${printTitle}</h1>
     ${safeSubtitle ? `<div class="meta">${safeSubtitle}</div>` : ''}
     <div class="meta">Dicetak: ${now}</div>
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v18.89.0 — Rahasia & Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.100.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
-  <button class="btn-print" onclick="window.print()">🖨️ Cetak / Simpan PDF</button>
-  <button class="btn-close" onclick="window.close()">✕ Tutup</button>
+  <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
+  <button class="btn-close" onclick="window.close()">&times; Tutup</button>
 </div>
 </body>
 </html>`);
@@ -17548,7 +17565,7 @@ ${el.outerHTML}
     a.click();
     document.body.removeChild(a);
     setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-    if (window.onsShowSuccess) window.onsShowSuccess('✅ File CSV berhasil diunduh: ' + a.download);
+    if (window.onsShowSuccess) window.onsShowSuccess('File CSV berhasil diunduh: ' + a.download);
   };
 
   /**

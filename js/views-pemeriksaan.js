@@ -1075,7 +1075,7 @@
                       <button onclick="window.kirimWaLangsungPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2" ${!hasWa ? 'title="Lengkapi No. WA di Pratinjau"' : 'title="Kirim laporan langsung ke WhatsApp pasien"'}>Kirim WA</button>
                       <button onclick="window.openWaPemeriksaanModal('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pratinjau</button>
                       <button onclick="window.printPemeriksaanCard('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Kartu Hasil Pasien">Cetak</button>
-                      ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" class="ons-btn text-[11px] py-1 px-2 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">🚨 Rujukan</button>` : `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
+                      ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Rujukan Dokter IGD" class="ons-btn text-[11px] py-1 px-2 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">Rujukan!</button>` : `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Pengantar Rujukan Dokter" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
                       <button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>
                       <button onclick="window.openPemeriksaanModal('${S().escJs(r.id_periksa)}','${S().escJs(subTab)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Ubah</button>
                       ${isSupv ? `<button onclick="window.deletePemeriksaanRecord('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>` : ''}
@@ -1696,7 +1696,7 @@
         </div>
         <div id="chkGaugeTensi"></div>
         <div id="chkTensiCalcInfo" class="text-[11px]" style="color:var(--ons-text-soft)">Normal L &amp; P sama: &lt;120/80 mmHg &bull; Nadi: 60–100 bpm.</div>
-        <div class="text-[10.5px] p-1.5 rounded bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-500/20">📋 <b>SOP Tensi (Permenkes):</b> Pasien istirahat duduk rileks min. 5 menit, manset sejajar jantung, tanpa bicara/gerak.</div>
+        <div class="text-[10.5px] p-1.5 rounded bg-blue-500/10 text-blue-800 dark:text-blue-300 border border-blue-500/20"><b>SOP Tensi (Permenkes):</b> Pasien istirahat duduk rileks min. 5 menit, manset sejajar jantung, tanpa bicara/gerak.</div>
       </div>`;
     }
     if (key === 'gula') {
@@ -1708,7 +1708,7 @@
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="font-semibold block mb-1 text-[11px]">Metode / Waktu Cek</label>
-            <select id="chkGulaJenis" onchange="window.updatePemeriksaanPreview()" class="ons-select">
+            <select id="chkGulaJenis" onchange="window.updatePemeriksaanPreview()" class="ons-select w-full">
               <option value="GDS" ${(!rec || rec.gula_jenis === 'GDS') ? 'selected' : ''}>Gula Sewaktu (GDS)</option>
               <option value="GDP" ${(rec && rec.gula_jenis === 'GDP') ? 'selected' : ''}>Gula Puasa (GDP)</option>
               <option value="GD2PP" ${(rec && rec.gula_jenis === 'GD2PP') ? 'selected' : ''}>Gula 2 Jam PP</option>
@@ -1721,7 +1721,7 @@
         </div>
         <div id="chkGaugeGula"></div>
         <div id="chkGulaRefInfo" class="text-[11px]" style="color:var(--ons-text-soft)">Normal L/P: GDS &amp; 2JPP &lt;140 &bull; GDP Puasa 70–99 &bull; Hipo &lt;70 mg/dL.</div>
-        <div class="text-[10.5px] p-1.5 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20">📋 <b>SOP POCT Gula:</b> Alkohol swab 70% kering, lancet steril 1x pakai, seka tetes darah ke-1, gunakan tetes ke-2.</div>
+        <div class="text-[10.5px] p-1.5 rounded bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-500/20"><b>SOP POCT Gula:</b> Alkohol swab 70% kering, lancet steril 1x pakai, seka tetes darah ke-1, gunakan tetes ke-2.</div>
       </div>`;
     }
     if (key === 'kolesterol') {
@@ -1736,7 +1736,7 @@
         </div>
         <div id="chkGaugeKol"></div>
         <div id="chkKolRefInfo" class="text-[11px]" style="color:var(--ons-text-soft)">Dewasa L/P: Optimal &lt;200 &bull; Waspada 200–239 &bull; Tinggi ≥240 mg/dL.</div>
-        <div class="text-[10.5px] p-1.5 rounded bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20">📋 <b>SOP Kolesterol:</b> Disarankan puasa 9–12 jam (hanya air putih). Pastikan volume tetes darah memenuhi strip POCT.</div>
+        <div class="text-[10.5px] p-1.5 rounded bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20"><b>SOP Kolesterol:</b> Disarankan puasa 9–12 jam (hanya air putih). Pastikan volume tetes darah memenuhi strip POCT.</div>
       </div>`;
     }
     return `<div id="chkCard_asam_urat" class="ons-card p-3.5 space-y-2 ${ringCls('asam_urat')}">
@@ -1750,7 +1750,7 @@
       </div>
       <div id="chkGaugeAu"></div>
       <div id="chkAuRefInfo" class="text-[11px]" style="color:var(--ons-text-soft)">Normal menyesuaikan gender: L 3.4–7.0 &bull; P 2.4–6.0 mg/dL.</div>
-      <div class="text-[10.5px] p-1.5 rounded bg-purple-500/10 text-purple-800 dark:text-purple-300 border border-purple-500/20">📋 <b>SOP Asam Urat:</b> Cocokkan chip kode kalibrasi POCT. Hindari asupan tinggi purin mendadak sebelum pemeriksaan.</div>
+      <div class="text-[10.5px] p-1.5 rounded bg-indigo-500/10 text-indigo-800 dark:text-indigo-300 border border-indigo-500/20"><b>SOP Asam Urat:</b> Cocokkan chip kode kalibrasi POCT. Hindari asupan tinggi purin mendadak sebelum pemeriksaan.</div>
     </div>`;
   }
 
@@ -1837,7 +1837,7 @@
               </div>
               <div class="md:col-span-2">
                 <label class="font-semibold block mb-1">Gender</label>
-                <select id="chkJk" onchange="window.updatePemeriksaanPreview()" class="ons-select">
+                <select id="chkJk" onchange="window.updatePemeriksaanPreview()" class="ons-select w-full">
                   <option value="L" ${(!seedIdentity || seedIdentity.jenis_kelamin !== 'P') ? 'selected' : ''}>Laki-laki (L)</option>
                   <option value="P" ${(seedIdentity && seedIdentity.jenis_kelamin === 'P') ? 'selected' : ''}>Perempuan (P)</option>
                 </select>
@@ -2170,7 +2170,7 @@
           <h3 class="font-extrabold text-base">Kirim Hasil &amp; Pengingat ke WhatsApp Pasien</h3>
           <p class="text-xs" style="color:var(--ons-text-soft)">${S().esc(rec.nama_pasien)} &bull; ${S().formatTgl(rec.tanggal)}${rec.tgl_kontrol ? (' &bull; Kontrol: ' + S().esc(rec.tgl_kontrol)) : ''}</p>
         </div>
-        <button onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup &times;</button>
+        <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup &times;</button>
       </div>
       <div class="ons-ws-pane space-y-3 text-xs">
         <div class="flex flex-wrap gap-2 items-center justify-between">
@@ -2490,7 +2490,7 @@
 
       <!-- INDIKASI RUJUKAN -->
       <div style="background:#FEF2F2;border:1px solid #F87171;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:11.5px;">
-        <div style="font-weight:700;color:#991B1B;margin-bottom:2px;">🚨 Temuan Klinis Kritis / Indikasi Rujukan:</div>
+        <div style="font-weight:700;color:#991B1B;margin-bottom:2px;">Temuan Klinis Kritis / Indikasi Rujukan:</div>
         <ul style="margin:0;padding-left:18px;color:#7F1D1D;">
           ${redReasons.map((r) => `<li>${S().esc(r)}</li>`).join('')}
         </ul>
