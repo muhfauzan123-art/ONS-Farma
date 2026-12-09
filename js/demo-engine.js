@@ -118,8 +118,96 @@
     };
   }
 
+  function _getStarterCatalogPayload(nowIsoStr) {
+    const now = nowIsoStr || new Date().toISOString();
+    const addDays = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+    return {
+      master_obat: [
+        { id_obat: 'OBT-001', kode_kfa: '93001024', nama_dagang: 'Amoxicillin Trihydrate 500mg', zat_aktif: 'Amoxicillin', kekuatan: '500 mg', golongan_bpom: 'KERAS', bentuk_sediaan: 'Kaplet', nie_bpom: 'GKL9805024104A1', suhu_simpan: 'Suhu Ruang (15-25°C)', rak_lokasi: 'RAK-K1', satuan_1: 'Kaplet', satuan_dasar: 'Kaplet', satuan_2: 'Strip', satuan_sedang: 'Strip', rasio_2: 10, rasio_sedang: 10, satuan_3: 'Box', satuan_besar: 'Box', rasio_3: 100, rasio_besar: 100, stok_min: 50, stok_max: 500, hpp_avg: 480, hpp_terakhir: 500, harga_jual_1: 900, harga_umum: 900, harga_jual_2: 9000, harga_jual_3: 85000, harga_member: 800, harga_grosir: 700, min_qty_grosir: 20, harga_faskes: 650, pbf_utama: 'PT Bina San Prima', status_aktif: 'AKTIF', substitusi_ids: 'OBT-005', updated_at: now },
+        { id_obat: 'OBT-002', kode_kfa: '93002110', nama_dagang: 'Paracetamol Sanmol 500mg', zat_aktif: 'Paracetamol', kekuatan: '500 mg', golongan_bpom: 'BEBAS', bentuk_sediaan: 'Tablet', nie_bpom: 'DBL7622235610A1', suhu_simpan: 'Suhu Ruang (15-25°C)', rak_lokasi: 'RAK-B1', satuan_1: 'Tablet', satuan_dasar: 'Tablet', satuan_2: 'Strip', satuan_sedang: 'Strip', rasio_2: 4, rasio_sedang: 4, satuan_3: 'Box', satuan_besar: 'Box', rasio_3: 100, rasio_besar: 100, stok_min: 80, stok_max: 600, hpp_avg: 320, hpp_terakhir: 340, harga_jual_1: 650, harga_umum: 650, harga_jual_2: 2600, harga_jual_3: 60000, harga_member: 600, harga_grosir: 520, min_qty_grosir: 20, harga_faskes: 480, pbf_utama: 'PT Enseval Putera Megatrading', status_aktif: 'AKTIF', substitusi_ids: 'OBT-006', updated_at: now },
+        { id_obat: 'OBT-003', kode_kfa: '93004409', nama_dagang: 'Lantus SoloStar Insulin Pen', zat_aktif: 'Insulin Glargine', kekuatan: '100 IU/mL', golongan_bpom: 'KERAS', bentuk_sediaan: 'Injeksi Pen', nie_bpom: 'DKI0185200243A1', suhu_simpan: 'Cold Chain (2-8°C)', rak_lokasi: 'CHILLER-01', satuan_1: 'Pen', satuan_dasar: 'Pen', satuan_2: 'Box Isi 5', satuan_sedang: 'Box Isi 5', rasio_2: 5, rasio_sedang: 5, satuan_3: 'Karton', satuan_besar: 'Karton', rasio_3: 25, rasio_besar: 25, stok_min: 10, stok_max: 40, hpp_avg: 118000, hpp_terakhir: 120000, harga_jual_1: 148000, harga_umum: 148000, harga_jual_2: 730000, harga_jual_3: 3600000, harga_member: 142000, harga_grosir: 136000, min_qty_grosir: 5, harga_faskes: 132000, pbf_utama: 'PT Bina San Prima', status_aktif: 'AKTIF', substitusi_ids: '', updated_at: now },
+        { id_obat: 'OBT-004', kode_kfa: '93007721', nama_dagang: 'Rhinos SR Kapsul Lepas Lambat', zat_aktif: 'Loratadine + Pseudoephedrine', kekuatan: '5mg/120mg', golongan_bpom: 'PREKURSOR', bentuk_sediaan: 'Kapsul SR', nie_bpom: 'DKL9905028403A1', suhu_simpan: 'Suhu Ruang (15-25°C)', rak_lokasi: 'LEMARI-PRE', satuan_1: 'Kapsul', satuan_dasar: 'Kapsul', satuan_2: 'Strip', satuan_sedang: 'Strip', rasio_2: 10, rasio_sedang: 10, satuan_3: 'Box', satuan_besar: 'Box', rasio_3: 50, rasio_besar: 50, stok_min: 20, stok_max: 150, hpp_avg: 7800, hpp_terakhir: 8000, harga_jual_1: 11500, harga_umum: 11500, harga_jual_2: 112000, harga_jual_3: 550000, harga_member: 10800, harga_grosir: 9800, min_qty_grosir: 10, harga_faskes: 9200, pbf_utama: 'PT Enseval Putera Megatrading', status_aktif: 'AKTIF', substitusi_ids: '', updated_at: now },
+        { id_obat: 'OBT-005', kode_kfa: '93001089', nama_dagang: 'Cefadroxil Monohydrate 500mg', zat_aktif: 'Cefadroxil', kekuatan: '500 mg', golongan_bpom: 'KERAS', bentuk_sediaan: 'Kapsul', nie_bpom: 'GKL0105031101A1', suhu_simpan: 'Suhu Ruang (15-25°C)', rak_lokasi: 'RAK-K2', satuan_1: 'Kapsul', satuan_dasar: 'Kapsul', satuan_2: 'Strip', satuan_sedang: 'Strip', rasio_2: 10, rasio_sedang: 10, satuan_3: 'Box', satuan_besar: 'Box', rasio_3: 100, rasio_besar: 100, stok_min: 40, stok_max: 300, hpp_avg: 1150, hpp_terakhir: 1200, harga_jual_1: 1950, harga_umum: 1950, harga_jual_2: 19000, harga_jual_3: 185000, harga_member: 1800, harga_grosir: 1650, min_qty_grosir: 20, harga_faskes: 1550, pbf_utama: 'PT Bina San Prima', status_aktif: 'AKTIF', substitusi_ids: 'OBT-001', updated_at: now },
+        { id_obat: 'OBT-006', kode_kfa: '93009901', nama_dagang: 'Codeine Phosphate 10mg', zat_aktif: 'Codeine', kekuatan: '10 mg', golongan_bpom: 'NARKOTIKA', bentuk_sediaan: 'Tablet', nie_bpom: 'GNL7212401810A1', suhu_simpan: 'Suhu Ruang (15-25°C)', rak_lokasi: 'LEMARI-NARKO', satuan_1: 'Tablet', satuan_dasar: 'Tablet', satuan_2: 'Botol 100', satuan_sedang: 'Botol 100', rasio_2: 100, rasio_sedang: 100, satuan_3: 'Botol 100', satuan_besar: 'Botol 100', rasio_3: 100, rasio_besar: 100, stok_min: 15, stok_max: 100, hpp_avg: 2300, hpp_terakhir: 2350, harga_jual_1: 4200, harga_umum: 4200, harga_jual_2: 410000, harga_jual_3: 410000, harga_member: 4000, harga_grosir: 3800, min_qty_grosir: 20, harga_faskes: 3500, pbf_utama: 'PT Kimia Farma Trading & Dist', status_aktif: 'AKTIF', substitusi_ids: '', updated_at: now }
+      ],
+      stok_batch: [
+        { id_batch: 'BTH-101', cabang_id: 'ONS-01', id_obat: 'OBT-001', no_batch: 'AMX-2601A', tgl_kadaluarsa: addDays(55), qty_sisa: 140, qty_karantina: 0, hpp_beli: 480, no_faktur_pbf: 'FK-BSP-8821', status_batch: 'AKTIF' },
+        { id_batch: 'BTH-102', cabang_id: 'ONS-01', id_obat: 'OBT-002', no_batch: 'PCM-2605X', tgl_kadaluarsa: addDays(365), qty_sisa: 300, qty_karantina: 0, hpp_beli: 320, no_faktur_pbf: 'FK-ENS-5501', status_batch: 'AKTIF' },
+        { id_batch: 'BTH-103', cabang_id: 'ONS-01', id_obat: 'OBT-003', no_batch: 'INS-2604C', tgl_kadaluarsa: addDays(160), qty_sisa: 18, qty_karantina: 0, hpp_beli: 118000, no_faktur_pbf: 'FK-AAM-7710', status_batch: 'AKTIF' },
+        { id_batch: 'BTH-104', cabang_id: 'ONS-01', id_obat: 'OBT-004', no_batch: 'RHN-2602P', tgl_kadaluarsa: addDays(190), qty_sisa: 14, qty_karantina: 0, hpp_beli: 7800, no_faktur_pbf: 'FK-DXA-3302', status_batch: 'AKTIF' },
+        { id_batch: 'BTH-105', cabang_id: 'ONS-01', id_obat: 'OBT-005', no_batch: 'CFD-2611Z', tgl_kadaluarsa: addDays(340), qty_sisa: 150, qty_karantina: 0, hpp_beli: 1150, no_faktur_pbf: 'FK-BSP-9104', status_batch: 'AKTIF' },
+        { id_batch: 'BTH-106', cabang_id: 'ONS-01', id_obat: 'OBT-006', no_batch: 'COD-2608K', tgl_kadaluarsa: addDays(290), qty_sisa: 40, qty_karantina: 0, hpp_beli: 2300, no_faktur_pbf: 'FK-KFT-1904', status_batch: 'AKTIF' }
+      ],
+      supplier_pbf: [
+        { id_pbf: 'PBF-01', nama_pbf: 'PT Bina San Prima', kode_cdob: 'CDOB-3578-011', npwp_pbf: '01.302.441.2-091.000', kontak_wa: '628113400111', email_pbf: 'order@bsp.co.id', lead_time_hari: 1, termin_hari: 30, skor_sla: 96, status_pbf: 'AKTIF' },
+        { id_pbf: 'PBF-02', nama_pbf: 'PT Enseval Putera Megatrading', kode_cdob: 'CDOB-3578-002', npwp_pbf: '01.300.119.8-054.000', kontak_wa: '628113400222', email_pbf: 'cs@enseval.com', lead_time_hari: 2, termin_hari: 45, skor_sla: 94, status_pbf: 'AKTIF' },
+        { id_pbf: 'PBF-03', nama_pbf: 'PT Kimia Farma Trading & Dist', kode_cdob: 'CDOB-0001-KFTD', npwp_pbf: '01.001.662.1-093.000', kontak_wa: '628113400333', email_pbf: 'order@kftd.co.id', lead_time_hari: 2, termin_hari: 30, skor_sla: 98, status_pbf: 'AKTIF' }
+      ],
+      members: [
+        { id_member: 'MBR-001', nama_pasien: 'Tn. Bambang Suryono', no_hp: '6281234567801', tgl_lahir: '1965-04-19', alergi_list: 'Penisilin', penyakit_kronis: 'Hipertensi + Jantung', program_prb: 'MEMBER_RUTIN', obat_rutin_ids: 'OBT-005', tgl_habis_obat: addDays(3), tgl_reminder_berikut: now.slice(0, 10), poin_loyalitas: 245, riwayat_skrining_json: '[]' },
+        { id_member: 'MBR-002', nama_pasien: 'Ny. Hj. Aminah Kusuma', no_hp: '6281234567802', tgl_lahir: '1969-11-02', alergi_list: 'Sulfa', penyakit_kronis: 'Diabetes Melitus Tipe 2', program_prb: 'MEMBER_RUTIN', obat_rutin_ids: 'OBT-003', tgl_habis_obat: addDays(5), tgl_reminder_berikut: addDays(2), poin_loyalitas: 410, riwayat_skrining_json: '[]' }
+      ],
+      master_dokter: [
+        { id_dokter: 'DOK-001', nama_dokter: 'dr. Andi Pratama, Sp.PD', spesialisasi: 'Penyakit Dalam', no_sip: '446/109/SIP-DOK/2024', no_str: '3111100220145120', faskes_klinik: 'Klinik Pratama Sehat Sentosa', no_wa: '628119900101', email: 'andi.pratama@kliniksehat.id', alamat: 'Jl. Diponegoro No. 45', catatan: 'Dokter mitra utama pasien hipertensi & dislipidemia', status_dokter: 'AKTIF', updated_at: now },
+        { id_dokter: 'DOK-002', nama_dokter: 'dr. Rina Wijaya, Sp.PD-KEMD', spesialisasi: 'Endokrin & Diabetes', no_sip: '446/218/SIP-DOK/2025', no_str: '3121100320168891', faskes_klinik: 'RSU Harapan Medika', no_wa: '628119900102', email: 'rina.wijaya@harapanmedika.id', alamat: 'Jl. Ahmad Yani No. 88', catatan: 'Peresep utama insulin cold-chain & DM Tipe 2', status_dokter: 'AKTIF', updated_at: now },
+        { id_dokter: 'DOK-003', nama_dokter: 'dr. Hendri Saputra', spesialisasi: 'Dokter Umum', no_sip: '446/312/SIP-DOK/2025', no_str: '3111100119077312', faskes_klinik: 'Praktek Mandiri dr. Hendri', no_wa: '628119900103', email: 'hendri.saputra@dokter.id', alamat: 'Jl. Sudirman No. 12', catatan: 'Layanan resep umum & anak', status_dokter: 'AKTIF', updated_at: now }
+      ],
+      cold_chain: [
+        { id_log_suhu: 'CC-INIT', timestamp: now, cabang_id: 'ONS-01', id_kulkas: 'CHILLER-VAKSIN-01', suhu_celcius: 4.5, kelembapan: 54, status_alarm: 'NORMAL', petugas_id: 'Apoteker Penanggung Jawab', tindakan_korektif: 'Baseline awal CDOB' }
+      ]
+    };
+  }
+
   function buildDemoSampleData() {
-    return buildSeedDb();
+    const db = buildSeedDb();
+    const now = new Date().toISOString();
+    const todayStr = now.slice(0, 10);
+    const yesterdayStr = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const dueStr = new Date(Date.now() + 25 * 86400000).toISOString().slice(0, 10);
+    const starter = _getStarterCatalogPayload(now);
+    db._sanitized_clean_slate_v2 = true;
+    db._factory_reset_clean = false;
+    db.master_obat = starter.master_obat;
+    db.stok_batch = starter.stok_batch;
+    db.supplier_pbf = starter.supplier_pbf;
+    db.members = starter.members;
+    db.master_dokter = starter.master_dokter;
+    db.cold_chain = starter.cold_chain;
+    db.faktur_pbf = [
+      { id_beli: 'BLI-DEMO-01', no_sp: 'SP/ONS-01/REG/001', jenis_sp: 'REGULER', no_faktur_pbf: 'FK-BSP-9104', tgl_faktur: yesterdayStr, tgl_jatuh_tempo: dueStr, id_pbf: 'PBF-01', cabang_id: 'ONS-01', total_bruto: 220500, diskon_pbf: 0, ppn_masukan: 24255, netto_hutang: 244755, sisa_hutang: 0, status_bayar: 'LUNAS', status_bar: 'TIDAK', catatan: 'Penerimaan faktur lengkap', jenis_penerimaan: 'REGULER' },
+      { id_beli: 'BLI-DEMO-02', no_sp: 'SP/ONS-01/REG/002', jenis_sp: 'REGULER', no_faktur_pbf: 'FK-ENS-5501', tgl_faktur: todayStr, tgl_jatuh_tempo: dueStr, id_pbf: 'PBF-02', cabang_id: 'ONS-01', total_bruto: 96000, diskon_pbf: 0, ppn_masukan: 10560, netto_hutang: 106560, sisa_hutang: 106560, status_bayar: 'BELUM_LUNAS', status_bar: 'TIDAK', catatan: 'Kredit 30 hari PBF Enseval', jenis_penerimaan: 'REGULER' }
+    ];
+    db.surat_pesanan = [
+      { id_sp: 'SP-DEMO-01', no_sp: 'SP/ONS-01/REG/001', tanggal: yesterdayStr, cabang_id: 'ONS-01', id_pbf: 'PBF-01', nama_pbf: 'PT Bina San Prima', golongan_sp: 'REGULER', metode_pembayaran: 'TRANSFER', tgl_jatuh_tempo: dueStr, items_json: JSON.stringify([{ id_obat: 'OBT-001', nama_dagang: 'Amoxicillin Trihydrate 500mg', qty: 1, satuan: 'Box', hpp_estimasi: 48000 }]), estimasi_total: 244755, status_sp: 'DITERIMA', no_faktur_pbf: 'FK-BSP-9104', tgl_diterima: yesterdayStr, dibuat_oleh: 'Apoteker Penanggung Jawab', catatan: 'Pengadaan rutin antibiotik', updated_at: now },
+      { id_sp: 'SP-DEMO-02', no_sp: 'SP/ONS-01/NAR/001', tanggal: todayStr, cabang_id: 'ONS-01', id_pbf: 'PBF-03', nama_pbf: 'PT Kimia Farma Trading & Dist', golongan_sp: 'NARKOTIKA', metode_pembayaran: 'TEMPO', tgl_jatuh_tempo: dueStr, items_json: JSON.stringify([{ id_obat: 'OBT-006', nama_dagang: 'Codeine Phosphate 10mg', qty: 40, satuan: 'Tablet', hpp_estimasi: 2300 }]), estimasi_total: 92000, status_sp: 'TERBIT', dibuat_oleh: 'Apoteker Penanggung Jawab', catatan: 'Khusus sediaan narkotika CDOB', updated_at: now }
+    ];
+    db.penjualan = [
+      { id_transaksi: 'TRX-DEMO-01', no_invoice: 'INV-DEMO-001', tanggal: yesterdayStr + 'T10:15:00Z', cabang_id: 'ONS-01', shift_id: 'SHF-DEMO-01', kasir_id: 'USR-003', channel: 'KASIR_OFFLINE', id_member: 'MBR-001', pelanggan_nama: 'Tn. Bambang Suryono', metode_bayar: 'TUNAI', subtotal: 26700, diskon_total: 0, pajak_ppn: 0, grand_total: 26700, tunai_diterima: 30000, kembalian: 3300, total_hpp: 15800, estimasi_margin: 10900, poin_didapat: 26, status_trx: 'LUNAS', catatan: 'Penjualan reguler resep' },
+      { id_transaksi: 'TRX-DEMO-02', no_invoice: 'INV-DEMO-002', tanggal: todayStr + 'T09:05:00Z', cabang_id: 'ONS-01', shift_id: 'SHF-DEMO-02', kasir_id: 'USR-003', channel: 'KASIR_OFFLINE', id_member: 'UMUM', pelanggan_nama: 'Umum / Tunai', metode_bayar: 'QRIS', subtotal: 154000, diskon_total: 0, pajak_ppn: 0, grand_total: 154000, tunai_diterima: 0, kembalian: 0, total_hpp: 121200, estimasi_margin: 32800, poin_didapat: 0, status_trx: 'LUNAS', catatan: 'Penjualan QRIS non-tunai' }
+    ];
+    db.detail_penjualan = [
+      { id_detail: 'DTL-DEMO-01', id_transaksi: 'TRX-DEMO-01', no_invoice: 'INV-DEMO-001', id_obat: 'OBT-005', id_batch: 'BTH-105', no_batch: 'CFD-2611Z', qty: 10, satuan: 'Strip', harga_jual: 1800, hpp_unit: 1150, diskon_item: 0, subtotal_item: 18000, qty_retur: 0 },
+      { id_detail: 'DTL-DEMO-02', id_transaksi: 'TRX-DEMO-01', no_invoice: 'INV-DEMO-001', id_obat: 'OBT-001', id_batch: 'BTH-101', no_batch: 'AMX-2601A', qty: 10, satuan: 'Strip', harga_jual: 870, hpp_unit: 430, diskon_item: 0, subtotal_item: 8700, qty_retur: 0 },
+      { id_detail: 'DTL-DEMO-03', id_transaksi: 'TRX-DEMO-02', no_invoice: 'INV-DEMO-002', id_obat: 'OBT-003', id_batch: 'BTH-103', no_batch: 'INS-2604C', qty: 1, satuan: 'Pen', harga_jual: 148000, hpp_unit: 118000, diskon_item: 0, subtotal_item: 148000, qty_retur: 0 },
+      { id_detail: 'DTL-DEMO-04', id_transaksi: 'TRX-DEMO-02', no_invoice: 'INV-DEMO-002', id_obat: 'OBT-002', id_batch: 'BTH-102', no_batch: 'PCM-2605X', qty: 8, satuan: 'Strip', harga_jual: 750, hpp_unit: 400, diskon_item: 0, subtotal_item: 6000, qty_retur: 0 }
+    ];
+    db.jurnal_keuangan = [
+      { id_jurnal: 'JRN-DEMO-01', tanggal: yesterdayStr + 'T10:15:00Z', cabang_id: 'ONS-01', jenis_trx: 'PENJUALAN_POS', kategori: 'Omzet Penjualan', nominal: 26700, metode: 'TUNAI', referensi_id: 'INV-DEMO-001', periode_bulan: todayStr.slice(0, 7), status_lock: 'OPEN', user_id: 'USR-003' },
+      { id_jurnal: 'JRN-DEMO-02', tanggal: yesterdayStr + 'T16:00:00Z', cabang_id: 'ONS-01', jenis_trx: 'BAYAR_HUTANG_PBF', kategori: 'Pembayaran Faktur PBF', nominal: 244755, metode: 'TRANSFER', referensi_id: 'FK-BSP-9104', periode_bulan: todayStr.slice(0, 7), status_lock: 'OPEN', user_id: 'USR-001' },
+      { id_jurnal: 'JRN-DEMO-03', tanggal: todayStr + 'T09:05:00Z', cabang_id: 'ONS-01', jenis_trx: 'PENJUALAN_POS', kategori: 'Omzet Penjualan', nominal: 154000, metode: 'QRIS', referensi_id: 'INV-DEMO-002', periode_bulan: todayStr.slice(0, 7), status_lock: 'OPEN', user_id: 'USR-003' }
+    ];
+    db.shift_history = [
+      { id_shift: 'SHF-DEMO-02', cabang_id: 'ONS-01', tgl_buka: todayStr + 'T07:00:00Z', tgl_tutup: '', kasir_id: 'USR-003', supervisor_id: '-', modal_awal: 300000, sistem_tunai: 0, sistem_qris: 154000, sistem_transfer: 0, kas_masuk: 0, kas_keluar: 0, aktual_tunai: 0, selisih_kas: 0, catatan_handover: 'Shift Pagi Berjalan', status_shift: 'TERBUKA' },
+      { id_shift: 'SHF-DEMO-01', cabang_id: 'ONS-01', tgl_buka: yesterdayStr + 'T07:00:00Z', tgl_tutup: yesterdayStr + 'T15:00:00Z', kasir_id: 'USR-003', supervisor_id: 'Apoteker Penanggung Jawab', modal_awal: 300000, sistem_tunai: 26700, sistem_qris: 0, sistem_transfer: 0, kas_masuk: 0, kas_keluar: 0, aktual_tunai: 326700, selisih_kas: 0, catatan_handover: 'Tutup shift seimbang', status_shift: 'DITUTUP' }
+    ];
+    db.mutasi_stok = [
+      { id_mutasi: 'MTS-DEMO-01', timestamp: yesterdayStr + 'T08:30:00Z', cabang_id: 'ONS-01', id_obat: 'OBT-005', id_batch: 'BTH-105', jenis_mutasi: 'MASUK_PBF', qty_ubah: 150, stok_akhir: 150, referensi_id: 'FK-BSP-9104', user_id: 'USR-002', catatan: 'Penerimaan faktur PBF' },
+      { id_mutasi: 'MTS-DEMO-02', timestamp: yesterdayStr + 'T10:15:00Z', cabang_id: 'ONS-01', id_obat: 'OBT-005', id_batch: 'BTH-105', jenis_mutasi: 'KELUAR_POS', qty_ubah: -10, stok_akhir: 140, referensi_id: 'INV-DEMO-001', user_id: 'USR-003', catatan: 'Penjualan POS' }
+    ];
+    db.pemeriksaan_pasien = [
+      { id_periksa: 'POCT-DEMO-01', tanggal: todayStr + 'T08:40:00Z', id_member: 'MBR-001', nama_pasien: 'Tn. Bambang Suryono', tekanan_darah: '130/80', gula_darah: 118, kolesterol: 192, asam_urat: 6.2, berat_badan: 68.5, petugas_nama: 'Apoteker Penanggung Jawab', catatan_apoteker: 'Stabil, edukasi kepatuhan minum obat.' }
+    ];
+    return db;
   }
 
   function buildCopyResepSeed(isoToday) {
@@ -656,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.1') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2454,7 +2542,27 @@
         needs_initial_rotation: false
       };
     }
-    if (action === 'system.seedStarterCatalog') return { ok: true, pesan: 'Data katalog awal sudah tersedia!' };
+    if (action === 'system.seedStarterCatalog') {
+      const existingObat = Array.isArray(db.master_obat) ? db.master_obat : [];
+      if (existingObat.length > 0) {
+        return { skipped: true, ok: true, pesan: 'MASTER_OBAT sudah berisi ' + existingObat.length + ' produk. Data eksisting aman & tidak ditimpa.' };
+      }
+      const starter = _getStarterCatalogPayload(nowIso);
+      db.master_obat = starter.master_obat;
+      db.stok_batch = starter.stok_batch;
+      if (!Array.isArray(db.supplier_pbf) || !db.supplier_pbf.length) db.supplier_pbf = starter.supplier_pbf;
+      if (!Array.isArray(db.members) || !db.members.length) db.members = starter.members;
+      if (!Array.isArray(db.master_dokter) || !db.master_dokter.length) db.master_dokter = starter.master_dokter;
+      if (!Array.isArray(db.cold_chain) || !db.cold_chain.length) db.cold_chain = starter.cold_chain;
+      db.epoch = (db.epoch || 1) + 1;
+      if (!Array.isArray(db.audit_log)) db.audit_log = [];
+      db.audit_log.unshift({
+        id_audit: 'AUD-SEED-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: cabang,
+        aksi: 'SEED_STARTER_CATALOG', entitas: 'SYSTEM', entitas_id: 'STARTER'
+      });
+      saveDb(db);
+      return { ok: true, pesan: 'Katalog Starter Apotek (6 Produk KFA, Batch FEFO, PBF, Pelanggan, Dokter & Cold-Chain) berhasil dimuat!' };
+    }
     if (action === 'obat.bulkImport') {
       const list = Array.isArray(d.items) ? d.items : [];
       const now = new Date().toISOString();
@@ -3704,6 +3812,9 @@
       if (d && d.demo_mode === 'restore_demo') {
         const fresh = buildDemoSampleData();
         fresh.profil_usaha = db.profil_usaha || defaultProfilUsaha();
+        if (Array.isArray(db.users) && db.users.length) fresh.users = db.users;
+        if (db.rbac_permissions && typeof db.rbac_permissions === 'object') fresh.rbac_permissions = db.rbac_permissions;
+        if (db.shared_sync && typeof db.shared_sync === 'object') fresh.shared_sync = db.shared_sync;
         ensureV11Seed(fresh);
         fresh.audit_log.unshift({
           id_audit: 'AUD-DEMO-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: cabang,

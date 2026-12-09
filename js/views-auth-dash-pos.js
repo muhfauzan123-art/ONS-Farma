@@ -2198,7 +2198,7 @@
     const activeShift = st.activeShift || null;
     const totalPoinMember = validSales.reduce((a, b) => a + Number(b.poin_didapat || 0), 0);
 
-    const auditSys = S().getAuditSystem ? S().getAuditSystem() : { apj_nama: 'apt. Siti Rahma, S.Farm', kasir_nama: 'Budi Santoso (Kasir)', items: [] };
+    const auditSys = S().getAuditSystem ? S().getAuditSystem() : { apj_nama: 'Apoteker Penanggung Jawab', kasir_nama: 'Kasir Operasional', items: [] };
     const auditItems = Array.isArray(auditSys.items) ? auditSys.items : [];
     const auditChecked = auditItems.filter((it) => it.checked).length;
     const auditPct = auditItems.length ? Math.round((auditChecked / auditItems.length) * 100) : 100;
@@ -4892,6 +4892,7 @@
               <div class="ons-dd-items hidden">
                 <div class="ons-float-hdr">Unduh Riwayat Penjualan</div>
                 <button type="button" onclick="window.exportPosHistoryExcel('xlsx')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h8"/></svg><span>Export Excel (.xlsx)</span></button>
+                <button type="button" onclick="window.exportPosHistoryExcel('doc')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 13h6M9 17h4"/></svg><span>Export Word (.doc)</span></button>
                 <button type="button" onclick="window.exportPosHistoryExcel('csv')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Export CSV</span></button>
                 <button type="button" onclick="window.exportPosHistoryExcel('pdf')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg><span>Export PDF</span></button>
               </div>

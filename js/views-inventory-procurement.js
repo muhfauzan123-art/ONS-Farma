@@ -2299,6 +2299,7 @@
         <div class="ons-dd-items hidden">
           <div class="ons-float-hdr">Format Unduhan</div>
           <button type="button" onclick="window.${fnName}('xlsx')" class="ons-float-item"><span>Export Excel (.xlsx)</span></button>
+          <button type="button" onclick="window.${fnName}('doc')" class="ons-float-item"><span>Export Word (.doc)</span></button>
           <button type="button" onclick="window.${fnName}('csv')" class="ons-float-item"><span>Export CSV</span></button>
           <button type="button" onclick="window.${fnName}('pdf')" class="ons-float-item"><span>Export PDF</span></button>
         </div>
@@ -2501,6 +2502,7 @@
         <div class="ons-dd-items hidden">
           <div class="ons-float-hdr">Format Unduhan</div>
           <button type="button" onclick="window.${fnName}('xlsx')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg><span>Export Excel (.xlsx)</span></button>
+          <button type="button" onclick="window.${fnName}('doc')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 13h6M9 17h4"/></svg><span>Export Word (.doc)</span></button>
           <button type="button" onclick="window.${fnName}('csv')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Export CSV</span></button>
           <button type="button" onclick="window.${fnName}('pdf')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg><span>Export PDF</span></button>
         </div>
@@ -17526,7 +17528,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.105.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.105.1')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

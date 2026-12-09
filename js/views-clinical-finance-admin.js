@@ -6896,7 +6896,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
         <div>
           <label class="font-semibold block mb-1">Nama Pasien *</label>
-          <input id="crPasien" list="crMemberList" class="ons-input text-xs font-semibold" value="Budi Santoso" placeholder="Pilih atau ketik nama pasien"/>
+          <input id="crPasien" list="crMemberList" class="ons-input text-xs font-semibold" value="" placeholder="Pilih atau ketik nama pasien"/>
           <datalist id="crMemberList">
             ${members.map(m => `<option value="${S().esc(m.nama_pasien)}">`).join('')}
           </datalist>
@@ -11329,41 +11329,47 @@ S. prn 3 dd 1 tab</textarea>
     const adminUser = staffList.find((u) => u.role === 'Pemilik' || u.role === 'admin') || { nama_lengkap: prof.nama_pemilik || 'Administrator' };
     const adminName = (S().sanitizeLegacyOwnerName) ? S().sanitizeLegacyOwnerName(adminUser.nama_lengkap, prof.nama_pemilik) : adminUser.nama_lengkap;
 
-    const currentShift = {
-      kode: 'B261112-01 (-)',
-      jenis: 'Sesi Biasa',
-      buka_waktu: '12-11-2026 23:38',
-      buka_oleh: adminName,
-      tutup: '-',
-      selisih: '-',
-      anggota: adminName,
-      status: 'Open'
-    };
+    const rawCandidates = [];
+    if (st.activeShift && typeof st.activeShift === 'object') rawCandidates.push(st.activeShift);
+    if (Array.isArray(st.shiftHistory)) rawCandidates.push(...st.shiftHistory);
+    if (Array.isArray(st.shiftArchive)) rawCandidates.push(...st.shiftArchive);
 
-    const pastShifts = Array.isArray(st.shiftArchive) && st.shiftArchive.length ? st.shiftArchive : [
-      {
-        kode: 'B261111-02',
-        jenis: 'Sesi Biasa',
-        buka_waktu: '11-11-2026 14:00',
-        buka_oleh: 'Budi Santoso (Kasir)',
-        tutup: '11-11-2026 22:15',
-        selisih: 'Rp 0',
-        anggota: 'Budi Santoso (Kasir)',
-        status: 'Closed'
-      },
-      {
-        kode: 'B261111-01',
-        jenis: 'Sesi Biasa',
-        buka_waktu: '11-11-2026 07:00',
-        buka_oleh: adminName,
-        tutup: '11-11-2026 14:10',
-        selisih: 'Rp 0',
-        anggota: adminName,
-        status: 'Closed'
-      }
-    ];
-
-    const allSessions = [currentShift, ...pastShifts];
+    const seenShiftIds = new Set();
+    const allSessions = [];
+    rawCandidates.forEach((s) => {
+      if (!s || typeof s !== 'object') return;
+      const kode = String(s.id_shift || s.kode || '').trim();
+      if (!kode || seenShiftIds.has(kode)) return;
+      seenShiftIds.add(kode);
+      const rawStatus = String(s.status_shift || s.status || '').trim().toUpperCase();
+      const isOpen = rawStatus === 'TERBUKA' || rawStatus === 'OPEN' || (!s.tgl_tutup && !s.tutup && rawStatus !== 'DITUTUP' && rawStatus !== 'CLOSED');
+      const rawSelisih = s.selisih_kas !== undefined ? Number(s.selisih_kas || 0)
+        : (typeof s.selisih === 'number' ? s.selisih : Number(String(s.selisih || '0').replace(/[^\d-]/g, '') || 0));
+      const rawOperator = s.kasir_id || s.kasir_nama || s.anggota || s.buka_oleh || adminName;
+      const resolvedOp = (typeof _resolveStaffNameExp === 'function')
+        ? _resolveStaffNameExp(st, rawOperator)
+        : ((S().sanitizeLegacyOwnerName) ? S().sanitizeLegacyOwnerName(rawOperator, prof.nama_pemilik) : String(rawOperator || '-'));
+      allSessions.push({
+        kode,
+        jenis: s.jenis || 'Shift Kasir',
+        buka_waktu: (S().formatTgl && (s.tgl_buka || s.buka_waktu)) ? S().formatTgl(s.tgl_buka || s.buka_waktu, true) : (s.buka_waktu || '-'),
+        tutup: (s.tgl_tutup || s.tutup) ? ((S().formatTgl) ? S().formatTgl(s.tgl_tutup || s.tutup, true) : (s.tgl_tutup || s.tutup)) : '-',
+        selisih_num: rawSelisih,
+        selisih: isOpen ? '-' : S().rp(rawSelisih),
+        anggota: resolvedOp || '-',
+        status: isOpen ? 'Open' : 'Closed',
+        _sortTs: new Date(s.tgl_buka || s.tgl_tutup || 0).getTime() || 0
+      });
+    });
+    allSessions.sort((a, b) => {
+      if (a.status === 'Open' && b.status !== 'Open') return -1;
+      if (b.status === 'Open' && a.status !== 'Open') return 1;
+      return (b._sortTs || 0) - (a._sortTs || 0);
+    });
+    const currentShift = allSessions.find((s) => s.status === 'Open') || null;
+    const closedSessions = allSessions.filter((s) => s.status !== 'Open');
+    const hasVariance = closedSessions.some((s) => Math.abs(Number(s.selisih_num || 0)) > 0);
+    const totalVariance = closedSessions.reduce((acc, s) => acc + Number(s.selisih_num || 0), 0);
 
     return `
       <!-- SUBHERO BANNER: RIWAYAT SHIFT (Unified Standard) -->
@@ -11382,6 +11388,8 @@ S. prn 3 dd 1 tab</textarea>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               <span>Ekspor Excel</span>
             </button>
+            <button type="button" onclick="window.exportShiftHistory('csv')" class="ons-btn ons-btn-ghost text-xs shadow-sm">CSV</button>
+            <button type="button" onclick="window.exportShiftHistory('pdf')" class="ons-btn ons-btn-ghost text-xs shadow-sm">Cetak / PDF</button>
             <button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-ghost text-xs p-2" title="Segarkan">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
             </button>
@@ -11394,9 +11402,9 @@ S. prn 3 dd 1 tab</textarea>
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
             <span>Status Sesi Kasir Saat Ini</span>
-            <span class="ons-cockpit-badge ${currentShift.status === 'Open' ? 'bg-emerald-500/10 text-emerald-600 font-bold' : ''}">${currentShift.status}</span>
+            <span class="ons-cockpit-badge ${currentShift ? 'bg-emerald-500/10 text-emerald-600 font-bold' : ''}">${currentShift ? 'Open' : 'Tutup'}</span>
           </div>
-          <div class="ons-cockpit-val ${currentShift.status === 'Open' ? 'text-emerald-600' : ''}">${currentShift.status === 'Open' ? '<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>Aktif (Open)</span>' : 'Tutup'}</div>
+          <div class="ons-cockpit-val ${currentShift ? 'text-emerald-600' : ''}">${currentShift ? `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse inline-block"></span>Aktif (${S().esc(currentShift.kode)})</span>` : 'Belum Ada Shift Aktif'}</div>
           
         </div>
         <div class="ons-cockpit-card">
@@ -11410,9 +11418,9 @@ S. prn 3 dd 1 tab</textarea>
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
             <span>Integritas Rekonsiliasi Kas</span>
-            <span class="ons-cockpit-badge text-teal-600 bg-teal-500/10">Seimbang</span>
+            <span class="ons-cockpit-badge ${hasVariance ? 'text-amber-600 bg-amber-500/10' : 'text-teal-600 bg-teal-500/10'}">${closedSessions.length ? (hasVariance ? S().rp(totalVariance) : 'Seimbang') : 'Siap Audit'}</span>
           </div>
-          <div class="ons-cockpit-val text-teal-600">Terkontrol</div>
+          <div class="ons-cockpit-val ${hasVariance ? 'text-amber-600' : 'text-teal-600'}">${hasVariance ? 'Perlu Cek Selisih' : 'Terkontrol'}</div>
           
         </div>
         <div class="ons-cockpit-card">
@@ -11454,17 +11462,17 @@ S. prn 3 dd 1 tab</textarea>
               </tr>
             </thead>
             <tbody>
-              ${allSessions.map((s, i) => `
+              ${allSessions.length ? allSessions.map((s, i) => `
                 <tr>
                   <td class="font-mono-num text-xs">${i + 1}</td>
                   <td class="font-mono-num font-bold text-xs text-slate-900 dark:text-slate-100">${S().esc(s.kode || '-')}</td>
-                  <td class="text-xs text-slate-600 dark:text-slate-400">${S().esc(s.jenis || 'Sesi Biasa')}</td>
+                  <td class="text-xs text-slate-600 dark:text-slate-400">${S().esc(s.jenis || 'Shift Kasir')}</td>
                   <td class="font-mono-num text-xs text-slate-700 dark:text-slate-300">${S().esc(s.buka_waktu || '-')}</td>
                   <td class="font-mono-num text-xs text-slate-700 dark:text-slate-300">${S().esc(s.tutup || '-')}</td>
-                  <td class="font-mono-num font-bold text-xs text-right ${s.selisih && s.selisih !== 'Rp 0' && s.selisih !== '-' ? 'text-red-600' : 'text-emerald-600 dark:text-emerald-400'}">
-                    ${S().esc(s.selisih || 'Rp 0')}
+                  <td class="font-mono-num font-bold text-xs text-right ${s.status === 'Closed' && Math.abs(Number(s.selisih_num || 0)) > 0 ? 'text-red-600' : 'text-emerald-600 dark:text-emerald-400'}">
+                    ${S().esc(s.selisih || '-')}
                   </td>
-                  <td class="text-xs font-semibold text-slate-800 dark:text-slate-200">${S().esc(s.anggota || s.buka_oleh || '-')}</td>
+                  <td class="text-xs font-semibold text-slate-800 dark:text-slate-200">${S().esc(s.anggota || '-')}</td>
                   <td>
                     <span class="badge-bpom ${s.status === 'Open' ? 'bpom-terbatas' : 'bpom-bebas'} inline-flex items-center gap-1">
                       <span class="w-1.5 h-1.5 rounded-full ${s.status === 'Open' ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}"></span>
@@ -11472,10 +11480,19 @@ S. prn 3 dd 1 tab</textarea>
                     </span>
                   </td>
                   <td class="text-right">
-                    <button type="button" onclick="navigateView('tutup-shift')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm" title="Lihat Rekonsiliasi Tutup Shift">Rekap Shift</button>
+                    <div class="inline-flex items-center gap-1.5">
+                      <button type="button" onclick="window.viewShiftDetail('${S().escJs(s.kode)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm">Detail</button>
+                      <button type="button" onclick="navigateView('pos','tutup-shift')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm" title="Lihat Rekonsiliasi Tutup Shift">Rekap</button>
+                    </div>
                   </td>
                 </tr>
-              `).join('')}
+              `).join('') : `
+                <tr>
+                  <td colspan="9" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">
+                    Belum ada histori shift kasir tercatat. Buka shift melalui menu <b>Kasir POS &rarr; Buka / Tutup Shift</b>.
+                  </td>
+                </tr>
+              `}
             </tbody>
           </table>
         </div>
@@ -11490,11 +11507,9 @@ S. prn 3 dd 1 tab</textarea>
 
   function _renderUsersLogSubTab() {
     const st = S().AppState;
-    const auditLogs = (settingsCache.audit && settingsCache.audit.length) ? settingsCache.audit : [
-      { timestamp: new Date().toISOString(), aksi: 'LOGIN_SUCCESS', user_id: 'USR-001', role: 'admin', entitas: 'SESI', keterangan: 'Sesi dibuka di workstation kasir utama' },
-      { timestamp: new Date(Date.now() - 3600000).toISOString(), aksi: 'POS_CHECKOUT', user_id: 'USR-003', role: 'cashier', entitas: 'PENJUALAN', keterangan: 'Transaksi POS selesai: INV-20261113-001' },
-      { timestamp: new Date(Date.now() - 7200000).toISOString(), aksi: 'STOCK_GRN', user_id: 'USR-002', role: 'apoteker penanggung jawab', entitas: 'FAKTUR_PBF', keterangan: 'Penerimaan faktur PBF FK-BSP-9104' }
-    ];
+    const auditLogs = (settingsCache.audit && settingsCache.audit.length)
+      ? settingsCache.audit
+      : (Array.isArray(st.auditLogs) && st.auditLogs.length ? st.auditLogs : []);
 
     return `
       <!-- SUBHERO BANNER: LOG AKTIVITAS (Unified Standard) -->
@@ -13148,32 +13163,51 @@ S. prn 3 dd 1 tab</textarea>
   global.viewShiftDetail = (kode) => {
     const st = S().AppState;
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
-    const adminUser = (st.staffDirectory || []).find((u) => u.role === 'Pemilik' || u.role === 'admin') || { nama_lengkap: prof.nama_pemilik || 'Administrator' };
-    const adminName = (S().sanitizeLegacyOwnerName) ? S().sanitizeLegacyOwnerName(adminUser.nama_lengkap, prof.nama_pemilik) : adminUser.nama_lengkap;
+    const candidates = [st.activeShift, ...(Array.isArray(st.shiftHistory) ? st.shiftHistory : []), ...(Array.isArray(st.shiftArchive) ? st.shiftArchive : [])].filter(Boolean);
+    const sh = candidates.find((s) => String(s.id_shift || s.kode || '') === String(kode || '')) || candidates[0] || null;
+    if (!sh) {
+      global.toast('Data rincian shift tidak ditemukan pada riwayat saat ini.', 'warn');
+      return;
+    }
+    const shiftCode = String(sh.id_shift || sh.kode || '-');
+    const rawOp = sh.kasir_id || sh.kasir_nama || sh.anggota || sh.buka_oleh || '-';
+    const cashierName = (typeof _resolveStaffNameExp === 'function')
+      ? _resolveStaffNameExp(st, rawOp)
+      : ((S().sanitizeLegacyOwnerName) ? S().sanitizeLegacyOwnerName(rawOp, prof.nama_pemilik) : rawOp);
+    const modalAwal = Number(sh.modal_awal || 0);
+    const tunaiSistem = Number(sh.sistem_tunai || 0);
+    const nonTunaiSistem = Number(sh.sistem_qris || 0) + Number(sh.sistem_transfer || 0);
+    const kasMasuk = Number(sh.kas_masuk || 0);
+    const kasKeluar = Number(sh.kas_keluar || 0);
+    const isClosed = String(sh.status_shift || sh.status || '').toUpperCase() === 'DITUTUP' || String(sh.status || '').toLowerCase() === 'closed';
+    const aktualLaci = isClosed ? Number(sh.aktual_tunai || 0) : (modalAwal + tunaiSistem + kasMasuk - kasKeluar);
+    const selisih = isClosed ? Number(sh.selisih_kas !== undefined ? sh.selisih_kas : 0) : 0;
+    const bukaStr = (S().formatTgl && (sh.tgl_buka || sh.buka_waktu)) ? S().formatTgl(sh.tgl_buka || sh.buka_waktu, true) : (sh.buka_waktu || '-');
+    const tutupStr = (sh.tgl_tutup || sh.tutup) ? ((S().formatTgl) ? S().formatTgl(sh.tgl_tutup || sh.tutup, true) : (sh.tgl_tutup || sh.tutup)) : 'Masih Terbuka';
 
     S().openModal(`
       <div class="rounded-xl overflow-hidden text-xs">
         <div class="p-4 flex items-center justify-between text-white" style="background:#0284c7">
           <div class="flex items-center gap-2">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            <h3 class="font-bold text-sm">Rincian Shift Kasir &bull; ${S().esc(kode || 'B261112-01')}</h3>
+            <h3 class="font-bold text-sm">Rincian Shift Kasir &bull; ${S().esc(shiftCode)}</h3>
           </div>
           <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-white hover:opacity-80 text-lg font-bold">&times;</button>
         </div>
         <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
           <div class="grid grid-cols-2 gap-3 p-3.5 rounded-lg border bg-slate-50 dark:bg-slate-900/40" style="border-color:var(--ons-border)">
-            <div><span class="text-slate-500 block text-[11px]">Kode Sesi</span><b class="font-mono-num text-xs">${S().esc(kode || 'B261112-01')}</b></div>
-            <div><span class="text-slate-500 block text-[11px]">Jenis Shift</span><b>Sesi Biasa (Shift Pagi)</b></div>
-            <div><span class="text-slate-500 block text-[11px]">Waktu Buka</span><span class="font-mono-num">12-11-2026 23:38</span></div>
-            <div><span class="text-slate-500 block text-[11px]">Petugas Kasir</span><b>${S().esc(adminName)}</b></div>
+            <div><span class="text-slate-500 block text-[11px]">Kode Sesi</span><b class="font-mono-num text-xs">${S().esc(shiftCode)}</b></div>
+            <div><span class="text-slate-500 block text-[11px]">Jenis Shift</span><b>${S().esc(sh.jenis || 'Shift Kasir')} (${isClosed ? 'Ditutup' : 'Aktif'})</b></div>
+            <div><span class="text-slate-500 block text-[11px]">Waktu Buka / Tutup</span><span class="font-mono-num">${S().esc(bukaStr)} &bull; ${S().esc(tutupStr)}</span></div>
+            <div><span class="text-slate-500 block text-[11px]">Petugas Kasir</span><b>${S().esc(cashierName)}</b></div>
           </div>
           <div class="p-3.5 rounded-lg border space-y-2" style="border-color:var(--ons-border)">
             <h4 class="font-bold text-xs uppercase text-slate-600 dark:text-slate-300">Ringkasan Rekonsiliasi Kas</h4>
-            <div class="flex justify-between py-1 border-b" style="border-color:var(--ons-border)"><span>Modal Awal Kasir:</span><b class="font-mono-num">Rp 200.000</b></div>
-            <div class="flex justify-between py-1 border-b" style="border-color:var(--ons-border)"><span>Penjualan Tunai POS:</span><b class="font-mono-num">Rp 450.000</b></div>
-            <div class="flex justify-between py-1 border-b" style="border-color:var(--ons-border)"><span>Penjualan QRIS / Transfer:</span><b class="font-mono-num">Rp 320.000</b></div>
-            <div class="flex justify-between py-1 border-b" style="border-color:var(--ons-border)"><span>Total Kas Fisik di Laci:</span><b class="font-mono-num text-emerald-600">Rp 650.000</b></div>
-            <div class="flex justify-between py-1 text-xs font-bold"><span>Selisih Rekonsiliasi:</span><b class="font-mono-num text-emerald-600">Rp 0 (Sesuai)</b></div>
+            <div class="flex justify-between py-1 border-b" style="border-color:var(--ons-border)"><span>Modal Awal Kasir:</span><b class="font-mono-num">${S().rp(modalAwal)}</b></div>
+            <div class="flex justify-between py-1 border-b" style="border-color:var(--ons-border)"><span>Penjualan Tunai POS:</span><b class="font-mono-num">${S().rp(tunaiSistem)}</b></div>
+            <div class="flex justify-between py-1 border-b" style="border-color:var(--ons-border)"><span>Penjualan QRIS / Transfer:</span><b class="font-mono-num">${S().rp(nonTunaiSistem)}</b></div>
+            <div class="flex justify-between py-1 border-b" style="border-color:var(--ons-border)"><span>${isClosed ? 'Total Kas Fisik di Laci:' : 'Estimasi Kas Laci Berjalan:'}</span><b class="font-mono-num text-emerald-600">${S().rp(aktualLaci)}</b></div>
+            <div class="flex justify-between py-1 text-xs font-bold"><span>Selisih Rekonsiliasi:</span><b class="font-mono-num ${Math.abs(selisih) > 0 ? 'text-red-600' : 'text-emerald-600'}">${S().rp(selisih)} (${selisih === 0 ? 'Sesuai' : (selisih > 0 ? 'Lebih' : 'Kurang')})</b></div>
           </div>
         </div>
         <div class="p-3.5 bg-slate-50 dark:bg-slate-900/60 border-t flex justify-end" style="border-color:var(--ons-border)">
@@ -14429,7 +14463,7 @@ S. prn 3 dd 1 tab</textarea>
               <div class="text-center text-[10px] text-slate-500 dark:text-slate-400">Telp: ${S().esc(merged.wa_usaha || merged.telepon_usaha || '0411-458-990')}</div>
               <div class="border-b border-dashed border-slate-300 dark:border-slate-700 my-1"></div>
               <div class="flex justify-between"><span>No. Nota:</span><span>POS-20261119-001</span></div>
-              <div class="flex justify-between"><span>Kasir:</span><span>Budi Santoso</span></div>
+              <div class="flex justify-between"><span>Kasir:</span><span>${S().esc((S().AppState && S().AppState.user && S().AppState.user.nama_lengkap) || 'Kasir Operasional')}</span></div>
               <div class="border-b border-dashed border-slate-300 dark:border-slate-700 my-1"></div>
               <div class="text-center text-[10px] text-slate-500 dark:text-slate-400 pt-1">*** TERIMA KASIH ATAS KUNJUNGAN ANDA ***</div>
               <div class="text-center text-[9px] text-blue-600 dark:text-sky-400 font-semibold">Semoga Lekas Sembuh &bull; Apotek ONS Farma</div>
@@ -14856,7 +14890,7 @@ S. prn 3 dd 1 tab</textarea>
       { id_user: 'USR-001', username: 'admin', nama_lengkap: 'Administrator', role: 'admin', status_aktif: 'AKTIF' }
     ]);
     const apjAcc = staffList.find((u) => u.role === 'APJ' && String(u.status_aktif || 'AKTIF') === 'AKTIF') || staffList.find((u) => u.role === 'APJ') || { id_user: 'USR-002', username: 'apj', nama_lengkap: prof.nama_apj || 'apt. Dewi Kartika, S.Farm', role: 'APJ', no_sipa: prof.sipa_apj || '-' };
-    const kasirAcc = staffList.find((u) => u.role === 'Kasir' && String(u.status_aktif || 'AKTIF') === 'AKTIF') || staffList.find((u) => u.role === 'Kasir') || { id_user: 'USR-003', username: 'kasir', nama_lengkap: 'Budi Santoso (Kasir)', role: 'Kasir', status_aktif: 'AKTIF' };
+    const kasirAcc = staffList.find((u) => u.role === 'Kasir' && String(u.status_aktif || 'AKTIF') === 'AKTIF') || staffList.find((u) => u.role === 'Kasir') || { id_user: 'USR-003', username: 'kasir', nama_lengkap: 'Kasir Operasional', role: 'Kasir', status_aktif: 'AKTIF' };
 
     // Struk references for struk tab
     const tpls = (st && st.strukTemplates) || [];
