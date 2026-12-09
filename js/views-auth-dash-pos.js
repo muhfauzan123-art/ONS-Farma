@@ -6167,7 +6167,8 @@
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const rawList = (typeof _getFilteredPosHistoryRows === 'function' ? _getFilteredPosHistoryRows(st).filtered : (st.penjualan || [])).slice();
     const rows = rawList.map((p, idx) => {
-      const mem = (st.members || []).find((m) => m.id_member === p.id_member);
+      const mem = (st.members || []).find((m) => String(m.id_member) === String(p.id_member));
+      const staff = (st.staffDirectory || []).find((u) => String(u.id_user) === String(p.kasir_id) || String(u.username || '').toLowerCase() === String(p.kasir_id || '').toLowerCase());
       const ret = _extractPosReturInfo(p, st.mutasiStok);
       const returKet = ret.isRetur
         ? `RETUR (${ret.authorizer || 'APJ'}${ret.restoredQty > 0 ? ', +' + ret.restoredQty + ' stok pulih' : ''}): ${ret.alasan || '-'}`
@@ -6176,8 +6177,8 @@
         no: idx + 1,
         no_invoice: p.no_invoice || '-',
         tanggal: S().formatTgl(p.tanggal, true),
-        kasir: p.kasir_id || '-',
-        pasien: mem ? mem.nama_pasien : (p.id_member || 'UMUM'),
+        kasir: (staff && staff.nama_lengkap) ? staff.nama_lengkap : (p.kasir_id || '-'),
+        pasien: p.pelanggan_nama || (mem ? mem.nama_pasien : (p.id_member || 'UMUM')),
         channel: p.channel || 'Toko Fisik',
         metode_bayar: p.metode_bayar || 'TUNAI',
         subtotal: Number(p.subtotal || 0),

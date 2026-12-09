@@ -2225,23 +2225,58 @@
   }
 
   function _inferColType(h) {
-    if (h && h.type) return h.type;
+    if (h && h.type) {
+      const t = String(h.type).toLowerCase();
+      if (t === 'num' || t === 'float' || t === 'decimal') return 'decimal';
+      if (t === 'str' || t === 'string') return 'text';
+      return t;
+    }
     const bag = (String((h && h.key) || '') + ' ' + String((h && h.label) || '')).toLowerCase();
     if (/\(rp\)|\bhpp\b|\bharga|\bomzet\b|\bmargin\b|subtotal|grand_total|diskon|biaya|nominal|hutang|piutang|valuasi/.test(bag)) return 'currency';
     if (/\(%\)|margin_pct|persen/.test(bag)) return 'percent';
     if (/^(qty|stok|awal|masuk|keluar|musnah|akhir|rasio|min_qty|poin)/.test(String((h && h.key) || '').toLowerCase()) || /\b(qty|stok|awal|masuk|keluar|musnah|akhir|rasio)\b/.test(String((h && h.label) || '').toLowerCase())) return 'int';
-    if (/tgl|tanggal|ed_terdekat|timestamp|jatuh_tempo/.test(String((h && h.key) || '').toLowerCase())) return 'date';
+    if (/^(tgl|tanggal|ed_|tempo|jatuh_tempo|timestamp|waktu|batas_retur)/.test(String((h && h.key) || '').toLowerCase())) return 'date';
     if (/status|golongan|risiko|triage/.test(String((h && h.key) || '').toLowerCase())) return 'status';
-    if (/zat_aktif|catatan|saran|keterangan|alamat|komposisi/.test(String((h && h.key) || '').toLowerCase())) return 'wrap';
+    if (/zat_aktif|catatan|saran|keterangan|alamat|komposisi|deskripsi|aktivitas/.test(String((h && h.key) || '').toLowerCase())) return 'wrap';
     return 'text';
   }
 
   function _resolveSemanticStyle(S, val) {
     const up = String(val || '').trim().toUpperCase();
     if (!up) return null;
-    if (/^(AMAN|LUNAS|AKTIF|NORMAL|BEBAS|SELESAI|TERBIT|TERVERIFIKASI)$/.test(up)) return S.GOOD;
-    if (/^(MENIPIS|TERBATAS|PREKURSOR|OOT|SEBAGIAN|WASPADA|MENUNGGU|SEDANG|MENUNGGU_VERIFIKASI)$/.test(up) || up.includes('NEAR')) return S.WARN;
-    if (/^(HABIS|KRITIS|KADALUARSA|KERAS|NARKOTIKA|PSIKOTROPIKA|VOID|RETUR|BATAL|BELUM_LUNAS|BELUM_BAYAR|TINGGI|DANGER|BAHAYA)$/.test(up) || up.startsWith('RETUR')) return S.DANGER;
+    if (/^(AMAN|LUNAS|AKTIF|NORMAL|BEBAS|SELESAI|SELESAI_DITERIMA|TERBIT|TERVERIFIKASI|TEPAT_WAKTU|HADIR|MASUK)$/.test(up)) return S.GOOD;
+    if (/^(MENIPIS|TERBATAS|PREKURSOR|OOT|SEBAGIAN|DITERIMA_SEBAGIAN|WASPADA|MENUNGGU|MENUNGGU_BARANG|SEDANG|MENUNGGU_VERIFIKASI|TERLAMBAT|UNDERSTOCK|PERLU_PENYESUAIAN)$/.test(up) || up.includes('NEAR')) return S.WARN;
+    if (/^(HABIS|KRITIS|KADALUARSA|KERAS|NARKOTIKA|PSIKOTROPIKA|VOID|RETUR|BATAL|DIBATALKAN|BELUM_LUNAS|BELUM_BAYAR|TINGGI|DANGER|BAHAYA|KELUAR|TIDAK_HADIR)$/.test(up) || up.startsWith('RETUR')) return S.DANGER;
+    return null;
+  }
+
+  function _cleanExportDateStr(raw) {
+    if (raw === null || raw === undefined || raw === '') return '';
+    const s = String(raw).trim();
+    if (!s || s === '-') return s;
+    const isoDateTime = s.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (isoDateTime) {
+      const base = `${isoDateTime[3]}/${isoDateTime[2]}/${isoDateTime[1]}`;
+      if (isoDateTime[4] === '00' && isoDateTime[5] === '00' && (!isoDateTime[6] || isoDateTime[6] === '00')) return base;
+      return `${base} ${isoDateTime[4]}:${isoDateTime[5]}`;
+    }
+    const isoDateOnly = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoDateOnly) return `${isoDateOnly[3]}/${isoDateOnly[2]}/${isoDateOnly[1]}`;
+    const dmyDash = s.match(/^(\d{2})-(\d{2})-(\d{4})(.*)$/);
+    if (dmyDash) return `${dmyDash[1]}/${dmyDash[2]}/${dmyDash[3]}${dmyDash[4] ? ' ' + dmyDash[4].trim() : ''}`;
+    return s;
+  }
+
+  function _coerceNumericExportVal(raw, colType) {
+    if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+    if (typeof raw !== 'string') return null;
+    const s = raw.trim();
+    if (!s || s === '-') return null;
+    if (!['currency', 'int', 'percent', 'decimal'].includes(colType)) return null;
+    if (/^-?\d+(\.\d+)?$/.test(s)) {
+      const n = Number(s);
+      return Number.isFinite(n) ? n : null;
+    }
     return null;
   }
 
@@ -2260,6 +2295,10 @@
     return (clean || 'Laporan').slice(0, 31);
   }
 
+  function _safeExportFilename(base) {
+    return String(base || 'Export_ONS_Farma').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, '_').replace(/^_+|_+$/g, '') || 'Export_ONS_Farma';
+  }
+
   function exportDataset(format, title, filenameBase, headers, rows, options) {
     const opts = options || {};
     const cfgExp = getStoreSettings ? getStoreSettings() : {};
@@ -2267,7 +2306,23 @@
       showToast('Akses Export Database dibatasi khusus Pemilik / APJ.', 'warn');
       return false;
     }
-    const fmt = String(format || 'xlsx').toLowerCase() === 'excel' ? 'xlsx' : String(format || 'xlsx').toLowerCase();
+    const fmtRaw = String(format || 'xlsx').toLowerCase();
+    const fmt = (fmtRaw === 'excel' || fmtRaw === 'xls') ? 'xlsx' : (fmtRaw === 'word' ? 'doc' : fmtRaw);
+    const safeFileBase = _safeExportFilename(filenameBase);
+
+    if (fmt === 'xlsx' && !global.ONSXlsxExport) {
+      if (typeof global.ensureErpGroup === 'function' && !opts._retryXlsxLoad) {
+        showToast('Menyiapkan modul Excel (.xlsx)...', 'info');
+        global.ensureErpGroup('xlsx').then(() => {
+          if (global.ONSXlsxExport) exportDataset(fmt, title, filenameBase, headers, rows, Object.assign({}, opts, { _retryXlsxLoad: true }));
+          else showToast('Modul Excel (.xlsx) gagal dimuat. Coba format CSV atau Print/PDF.', 'err');
+        }).catch(() => showToast('Modul Excel (.xlsx) gagal dimuat.', 'err'));
+        return false;
+      }
+      showToast('Modul Excel (.xlsx) belum tersedia.', 'warn');
+      return false;
+    }
+
     const normHeaders = (Array.isArray(headers) ? headers : []).map((h, i) => {
       if (typeof h === 'string') return { key: '__col_' + i, label: h, _rawIdx: i };
       return Object.assign({}, h);
@@ -2276,11 +2331,18 @@
 
     const srcRows = Array.isArray(rows) ? rows : [];
     const cleanRows = srcRows.map((r) => normHeaders.map((h) => {
+      let val;
       if (Array.isArray(r) && typeof h._rawIdx === 'number') {
-        return r[h._rawIdx] !== undefined && r[h._rawIdx] !== null ? r[h._rawIdx] : '';
+        val = r[h._rawIdx] !== undefined && r[h._rawIdx] !== null ? r[h._rawIdx] : '';
+      } else {
+        val = r && h.key ? r[h.key] : '';
+        val = val !== undefined && val !== null ? val : '';
       }
-      const v = r && h.key ? r[h.key] : '';
-      return v !== undefined && v !== null ? v : '';
+      const numCoerced = _coerceNumericExportVal(val, h._type);
+      if (numCoerced !== null) return numCoerced;
+      if (h._type === 'date' && typeof val === 'string') return _cleanExportDateStr(val);
+      if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(val.trim())) return _cleanExportDateStr(val);
+      return val;
     }));
 
     const prof = getStoreProfile();
@@ -2296,22 +2358,32 @@
     if (fmt === 'xlsx' && global.ONSXlsxExport) {
       const S = global.ONSXlsxExport.STYLE;
       const colWidths = normHeaders.map((h, cIdx) => {
-        if (h.width) return Number(h.width);
-        let maxLen = String(h.label || '').length + 3;
-        const limitSample = Math.min(cleanRows.length, 150);
+        const lbl = String(h.label || '');
+        const minHeaderW = lbl.length <= 16 ? (lbl.length + 3) : Math.max(16, Math.ceil(lbl.length / 2) + 4);
+        let maxDataW = 0;
+        const limitSample = Math.min(cleanRows.length, 250);
         for (let r = 0; r < limitSample; r++) {
           const val = cleanRows[r][cIdx];
           let strLen = String(val === null || val === undefined ? '' : val).length;
           if (h._type === 'currency' && typeof val === 'number') {
-            strLen = ('Rp ' + Math.round(val).toLocaleString('id-ID')).length + 2;
+            strLen = ('Rp ' + (val < 0 ? '-' : '') + Math.round(Math.abs(val)).toLocaleString('id-ID')).length + 2;
+          } else if ((h._type === 'int' || h._type === 'decimal') && typeof val === 'number') {
+            strLen = val.toLocaleString('id-ID').length + 2;
           }
-          if (strLen > maxLen) maxLen = strLen;
+          if (strLen > maxDataW) maxDataW = strLen;
         }
-        const floor = h._type === 'currency' ? 16 : (h._type === 'date' ? 13 : 11);
-        const ceil = (h._type === 'wrap' || h.wrap) ? 38 : 42;
-        return Math.max(floor, Math.min(ceil, maxLen + 2));
+        if (h.sum && h._type === 'currency') {
+          const sumVal = cleanRows.reduce((acc, r) => acc + (Number(r[cIdx]) || 0), 0);
+          const sumLen = ('Rp ' + (sumVal < 0 ? '-' : '') + Math.round(Math.abs(sumVal)).toLocaleString('id-ID')).length + 3;
+          if (sumLen > maxDataW) maxDataW = sumLen;
+        }
+        const typeFloor = h._type === 'currency' ? 17 : (h._type === 'date' ? 13 : (h._type === 'int' ? 8 : 10));
+        const reqMin = Math.max(Number(h.width || 0), minHeaderW, typeFloor);
+        const target = (h._type === 'wrap' || h.wrap) ? Math.max(reqMin, Math.min(44, maxDataW + 2)) : Math.max(reqMin, maxDataW + 2);
+        return Math.min(46, Math.max(6, target));
       });
 
+      const totalColWidths = colWidths.reduce((s, w) => s + w, 0);
       const titleFull = String(title || 'Laporan').toLowerCase().includes(usahaNama.toLowerCase())
         ? String(title || 'Laporan')
         : `${title} - ${usahaNama}`;
@@ -2325,7 +2397,20 @@
         subRow.push(global.ONSXlsxExport.cell('', S.SUBTITLE));
       }
 
-      const rowHeights = { 1: 30, 2: 22, 3: 28 };
+      const maxHdrLines = normHeaders.reduce((mx, h, i) => {
+        const w = Math.max(6, (colWidths[i] || 14) - 2);
+        const lines = Math.max(1, Math.ceil(String(h.label || '').length / w));
+        return Math.max(mx, lines);
+      }, 1);
+      const subLines = Math.max(1, Math.ceil(subText.length / Math.max(45, totalColWidths - 4)));
+      const titleLines = Math.max(1, Math.ceil(titleFull.length / Math.max(35, totalColWidths * 0.72)));
+      const rowHeights = {
+        1: Math.min(54, 24 + (titleLines - 1) * 18),
+        2: Math.min(54, 16 + subLines * 11),
+        3: Math.min(48, 20 + (maxHdrLines - 1) * 13)
+      };
+
+      const wrapStyleAlt = S.WRAP_ALT || S.TEXT_ALT;
       const dataRows = cleanRows.length ? cleanRows.map((row, rIdx) => {
         const alt = rIdx % 2 === 1;
         let maxLines = 1;
@@ -2342,6 +2427,9 @@
           if (h._type === 'int' && isNumericVal) {
             return global.ONSXlsxExport.cell(val, alt ? S.INT_ALT : S.INT, 'n');
           }
+          if (h._type === 'decimal' && isNumericVal) {
+            return global.ONSXlsxExport.cell(val, alt ? S.INT_ALT : S.INT, 'n');
+          }
           if (isNumericVal) {
             return global.ONSXlsxExport.cell(val, alt ? S.INT_ALT : S.INT, 'n');
           }
@@ -2349,19 +2437,21 @@
             const sem = _resolveSemanticStyle(S, val);
             if (sem !== null) return global.ONSXlsxExport.cell(val, sem);
           }
-          if (h._type === 'date' && (/^\d{4}-\d{2}-\d{2}$/.test(String(val || '')) || /^\d{2}-\d{2}-\d{4}$/.test(String(val || '')))) {
-            const dispDate = /^\d{4}-\d{2}-\d{2}$/.test(String(val || '')) ? formatEd(val) : String(val);
-            return global.ONSXlsxExport.cell(dispDate, alt ? S.DATE_ALT : S.DATE);
+          if (h._type === 'date' && /^\d{2}\/\d{2}\/\d{4}(\s+\d{2}:\d{2})?$/.test(String(val || ''))) {
+            return global.ONSXlsxExport.cell(String(val), alt ? S.DATE_ALT : S.DATE);
           }
           const txt = String(val === null || val === undefined ? '' : val);
-          if (h._type === 'wrap' || h.wrap || txt.length > w - 2) {
-            const lines = Math.max(1, Math.ceil(txt.length / Math.max(10, w - 3)));
-            if (lines > maxLines) maxLines = Math.min(lines, 5);
-            return global.ONSXlsxExport.cell(txt, alt ? S.TEXT_ALT : S.WRAP);
+          const charsPerLine = Math.max(8, w - 2);
+          const explicitNewlines = txt.split(/\r?\n/);
+          let lines = 0;
+          explicitNewlines.forEach((seg) => { lines += Math.max(1, Math.ceil(seg.length / charsPerLine)); });
+          if (lines > maxLines) maxLines = Math.min(lines, 6);
+          if (h._type === 'wrap' || h.wrap || lines > 1) {
+            return global.ONSXlsxExport.cell(txt, alt ? wrapStyleAlt : S.WRAP);
           }
           return global.ONSXlsxExport.cell(txt, alt ? S.TEXT_ALT : S.TEXT);
         });
-        if (maxLines > 1) rowHeights[4 + rIdx] = Math.min(90, 15 + (maxLines - 1) * 14);
+        rowHeights[4 + rIdx] = Math.min(108, Math.max(20, 15 + (maxLines - 1) * 14));
         return built;
       }) : [[global.ONSXlsxExport.cell(opts.emptyMessage || 'Belum ada data tersedia untuk diekspor pada tampilan ini.', S.INFO)]];
 
@@ -2405,7 +2495,7 @@
         rows: sheetRows
       };
       const allSheets = [primarySheet].concat(Array.isArray(opts.extraSheets) ? opts.extraSheets : []);
-      global.ONSXlsxExport.download(allSheets, filenameBase + '.xlsx', { title, creator: usahaNama });
+      global.ONSXlsxExport.download(allSheets, safeFileBase + '.xlsx', { title, creator: usahaNama });
       showToast('File Excel (.xlsx) rapi berhasil diunduh.', 'ok');
       return;
     }
@@ -2413,13 +2503,13 @@
     if (fmt === 'csv') {
       const lines = [normHeaders.map((h) => _csvSafeCell(h.label)).join(',')];
       cleanRows.forEach((r) => lines.push(r.map((v) => _csvSafeCell(v)).join(',')));
-      _triggerDownload(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), filenameBase + '.csv');
+      _triggerDownload(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), safeFileBase + '.csv');
       showToast('File CSV (UTF-8 BOM) berhasil diunduh.', 'ok');
       return;
     }
 
     if (fmt === 'json') {
-      _triggerDownload(new Blob([JSON.stringify(srcRows, null, 2)], { type: 'application/json;charset=utf-8' }), filenameBase + '.json');
+      _triggerDownload(new Blob([JSON.stringify(srcRows, null, 2)], { type: 'application/json;charset=utf-8' }), safeFileBase + '.json');
       showToast('File JSON berhasil diunduh.', 'ok');
       return;
     }
@@ -2428,9 +2518,10 @@
       if (val === null || val === undefined || val === '') return '-';
       if (typeof val === 'number' && Number.isFinite(val)) {
         if (h._type === 'currency') return rp(val);
-        if (h._type === 'percent') return (Math.abs(val) > 0 && Math.abs(val) <= 2 ? (val * 100) : val).toFixed(1) + '%';
+        if (h._type === 'percent') return val.toFixed(1) + '%';
         return val.toLocaleString('id-ID');
       }
+      if (h._type === 'date') return esc(_cleanExportDateStr(val));
       return esc(val);
     };
 
@@ -2439,32 +2530,34 @@
         if (cIdx === 0 && !h.sum) return `<td style="padding:7px;border:1px solid #CBD5E1;">TOTAL (${cleanRows.length} BARIS)</td>`;
         if (h.sum) {
           const sumVal = cleanRows.reduce((acc, r) => acc + (Number(r[cIdx]) || 0), 0);
-          return `<td style="padding:7px;border:1px solid #CBD5E1;text-align:right;font-family:monospace;">${h._type === 'currency' ? rp(sumVal) : sumVal.toLocaleString('id-ID')}</td>`;
+          return `<td style="padding:7px;border:1px solid #CBD5E1;text-align:right;font-family:monospace;white-space:nowrap;">${h._type === 'currency' ? rp(sumVal) : sumVal.toLocaleString('id-ID')}</td>`;
         }
         return `<td style="padding:7px;border:1px solid #CBD5E1;"></td>`;
       }).join('')}
     </tr></tfoot>` : '';
 
-    const htmlDoc = `<style>@page{size:A4 landscape;margin:12mm;}body{font-family:Arial,Helvetica,sans-serif;color:#0F172A;}</style>
-      <div style="font-family:Arial,Helvetica,sans-serif;color:#0F172A;max-width:100%;">
-        <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #09202A;padding-bottom:8px;margin-bottom:10px;">
-          <div>
-            <div style="font-size:15px;font-weight:800;letter-spacing:0.2px;color:#09202A;">${esc(title)}</div>
-            <div style="font-size:11px;font-weight:700;color:#0050CA;margin-top:2px;">${esc(usahaNama.toUpperCase())}${alamatLine ? (' &bull; ' + esc(alamatLine)) : ''}</div>
-            <div style="font-size:10px;color:#475569;">No. SIA: ${esc(siaNo)} &bull; APJ: ${esc(prof.nama_pemilik || '-')} (SIPA: ${esc(prof.sipa_pemilik || '-')})</div>
-          </div>
-          <div style="text-align:right;font-size:10px;color:#475569;">
-            <div>Dicetak: <b>${esc(stampText)}</b></div>
-            <div>Oleh: <b>${esc(userName)}</b></div>
-            <div>Jumlah Data: <b>${cleanRows.length} baris</b></div>
-          </div>
-        </div>
-        <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:10.5px;">
+    const htmlDoc = `<style>@page{size:A4 landscape;margin:12mm;}body{font-family:Arial,Helvetica,sans-serif;color:#0F172A;}thead{display:table-header-group;}tfoot{display:table-row-group;}tr{page-break-inside:avoid;break-inside:avoid;}</style>
+      <div class="ons-export-doc" style="font-family:Arial,Helvetica,sans-serif;color:#0F172A;max-width:100%;">
+        <table style="width:100%;border:0;border-bottom:2px solid #09202A;border-collapse:collapse;margin-bottom:10px;">
+          <tr>
+            <td style="width:68%;vertical-align:bottom;padding:0 0 8px 0;border:0;">
+              <div style="font-size:15px;font-weight:800;letter-spacing:0.2px;color:#09202A;">${esc(title)}</div>
+              <div style="font-size:11px;font-weight:700;color:#0050CA;margin-top:2px;">${esc(usahaNama.toUpperCase())}${alamatLine ? (' &bull; ' + esc(alamatLine)) : ''}</div>
+              <div style="font-size:10px;color:#475569;">No. SIA: ${esc(siaNo)} &bull; APJ: ${esc(prof.nama_pemilik || '-')} (SIPA: ${esc(prof.sipa_pemilik || '-')})</div>
+            </td>
+            <td style="width:32%;text-align:right;vertical-align:bottom;padding:0 0 8px 0;border:0;font-size:10px;color:#475569;">
+              <div>Dicetak: <b>${esc(stampText)}</b></div>
+              <div>Oleh: <b>${esc(userName)}</b></div>
+              <div>Jumlah Data: <b>${cleanRows.length} baris</b></div>
+            </td>
+          </tr>
+        </table>
+        <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:10px;table-layout:auto;">
           <thead>
             <tr style="background:#09202A;color:#FFFFFF;">
               ${normHeaders.map((h) => {
-                const isNum = h._type === 'currency' || h._type === 'int' || h._type === 'percent';
-                return `<th style="padding:7px 6px;border:1px solid #334155;text-align:${isNum ? 'right' : 'left'};white-space:nowrap;">${esc(h.label)}</th>`;
+                const isNum = h._type === 'currency' || h._type === 'int' || h._type === 'percent' || h._type === 'decimal';
+                return `<th style="padding:6px 5px;border:1px solid #334155;text-align:${isNum ? 'right' : 'left'};vertical-align:middle;">${esc(h.label)}</th>`;
               }).join('')}
             </tr>
           </thead>
@@ -2472,27 +2565,30 @@
             ${cleanRows.length ? cleanRows.map((r, rIdx) => `<tr style="background:${rIdx % 2 ? '#F8FAFC' : '#FFFFFF'};">
               ${r.map((v, cIdx) => {
                 const h = normHeaders[cIdx];
-                const isNum = (h._type === 'currency' || h._type === 'int' || h._type === 'percent') && typeof v === 'number';
-                return `<td style="padding:6px;border:1px solid #CBD5E1;text-align:${isNum ? 'right' : 'left'};${isNum ? 'font-family:monospace;white-space:nowrap;' : ''}">${formatHtmlVal(v, h)}</td>`;
+                const isNum = (h._type === 'currency' || h._type === 'int' || h._type === 'percent' || h._type === 'decimal') && typeof v === 'number';
+                return `<td style="padding:5px;border:1px solid #CBD5E1;vertical-align:top;text-align:${isNum ? 'right' : 'left'};${isNum ? 'font-family:monospace;white-space:nowrap;' : 'word-break:break-word;'}">${formatHtmlVal(v, h)}</td>`;
               }).join('')}
             </tr>`).join('') : `<tr><td colspan="${colCount}" style="padding:14px;text-align:center;color:#64748B;">${esc(opts.emptyMessage || 'Belum ada data tersedia untuk ditampilkan.')}</td></tr>`}
           </tbody>
           ${totalFooterHtml}
         </table>
-        <div style="margin-top:18px;display:flex;justify-content:space-between;align-items:flex-end;font-size:10px;color:#475569;">
-          <div>Dokumen dihasilkan secara otomatis oleh Sistem ${esc(usahaNama)}.</div>
-          <div style="text-align:center;">
-            <div>${esc(prof.kota || 'Lokasi Apotek')}, ${esc(new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))}</div>
-            <div style="height:28px;"></div>
-            <div style="font-weight:700;color:#0F172A;text-decoration:underline;">${esc(prof.nama_pemilik || 'Apoteker Penanggung Jawab')}</div>
-            <div>SIPA: ${esc(prof.sipa_pemilik || '-')}</div>
-          </div>
-        </div>
+        <table style="width:100%;border:0;border-collapse:collapse;margin-top:16px;font-size:10px;color:#475569;">
+          <tr>
+            <td style="width:65%;vertical-align:bottom;border:0;padding:0;">Dokumen dihasilkan secara otomatis oleh Sistem ${esc(usahaNama)}.</td>
+            <td style="width:35%;text-align:center;vertical-align:bottom;border:0;padding:0;">
+              <div>${esc(prof.kota || 'Lokasi Apotek')}, ${esc(new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))}</div>
+              <div style="height:28px;"></div>
+              <div style="font-weight:700;color:#0F172A;text-decoration:underline;">${esc(prof.nama_pemilik || 'Apoteker Penanggung Jawab')}</div>
+              <div>SIPA: ${esc(prof.sipa_pemilik || '-')}</div>
+            </td>
+          </tr>
+        </table>
       </div>`;
 
     if (fmt === 'doc') {
-      _triggerDownload(new Blob([`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title></head><body>${htmlDoc}</body></html>`], { type: 'application/msword' }), filenameBase + '.doc');
-      showToast('Dokumen Word (.doc) berhasil diunduh.', 'ok');
+      const wordHtml = `\ufeff<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(title)}</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>@page WordSection1{size:29.7cm 21.0cm;mso-page-orientation:landscape;margin:1.2cm;}div.ons-export-doc{page:WordSection1;}</style></head><body>${htmlDoc}</body></html>`;
+      _triggerDownload(new Blob([wordHtml], { type: 'application/msword;charset=utf-8' }), safeFileBase + '.doc');
+      showToast('Dokumen Word (.doc) rapi berhasil diunduh.', 'ok');
       return;
     }
 

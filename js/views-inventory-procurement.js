@@ -13980,14 +13980,22 @@
     ], rows, { sheetName: 'RencanaPembelian' });
   };
 
+  const _resolvePbfNameInv = (st, idOrName) => {
+    const raw = String(idOrName || '').trim();
+    if (!raw || raw === '-') return '-';
+    const p = (st && Array.isArray(st.supplierPbf) ? st.supplierPbf : []).find((x) => String(x.id_pbf) === raw || String(x.nama_pbf || '').toLowerCase() === raw.toLowerCase());
+    return (p && p.nama_pbf) ? p.nama_pbf : raw;
+  };
+
   global.exportFakturList = (fmt) => {
-    const allFaktur = S().AppState.fakturPbf || [];
+    const st = S().AppState;
+    const allFaktur = st.fakturPbf || [];
     const rows = allFaktur.map((f, i) => ({
       no: i + 1,
       tgl_terima: String(f.tgl_terima || f.tgl_faktur || f.created_at || '').slice(0, 10),
       no_faktur: f.no_faktur_pbf || '',
       no_sp: f.no_sp || '-',
-      supplier: f.id_pbf || '',
+      supplier: _resolvePbfNameInv(st, f.id_pbf || f.nama_pbf),
       tempo: f.tgl_jatuh_tempo || '',
       netto: Number(f.netto_hutang || 0),
       sisa_hutang: Number(f.sisa_hutang || 0),
@@ -13995,14 +14003,14 @@
     }));
     S().exportDataset(fmt || 'xlsx', 'Daftar Faktur Pembelian PBF', `faktur-pembelian-${new Date().toISOString().slice(0, 10)}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'tgl_terima', label: 'Tgl Terima', type: 'str', width: 13 },
-      { key: 'no_faktur', label: 'No. Faktur', type: 'str', width: 20 },
-      { key: 'no_sp', label: 'No. SP', type: 'str', width: 20 },
-      { key: 'supplier', label: 'Supplier', type: 'wrap', width: 24 },
-      { key: 'tempo', label: 'Jatuh Tempo', type: 'str', width: 13 },
+      { key: 'tgl_terima', label: 'Tgl Terima', type: 'date', width: 14 },
+      { key: 'no_faktur', label: 'No. Faktur', type: 'text', width: 20 },
+      { key: 'no_sp', label: 'No. SP', type: 'text', width: 20 },
+      { key: 'supplier', label: 'Supplier PBF', type: 'wrap', width: 28 },
+      { key: 'tempo', label: 'Jatuh Tempo', type: 'date', width: 14 },
       { key: 'netto', label: 'Total Pembelian', type: 'currency', sum: true, width: 18 },
       { key: 'sisa_hutang', label: 'Sisa Hutang', type: 'currency', sum: true, width: 18 },
-      { key: 'status', label: 'Status', type: 'str', width: 14 }
+      { key: 'status', label: 'Status', type: 'status', width: 14 }
     ], rows, { sheetName: 'FakturPembelian' });
   };
 
@@ -15446,7 +15454,7 @@
         tanggal: String(m.timestamp || '').slice(0, 10),
         no_bar: m.referensi_id || m.id_mutasi,
         no_faktur_asal: b.no_faktur_pbf || '-',
-        supplier: b.id_pbf || '-',
+        supplier: _resolvePbfNameInv(st, b.id_pbf),
         produk: m.nama_dagang || m.id_obat,
         qty,
         total_retur: qty * hpp
@@ -15454,11 +15462,11 @@
     });
     S().exportDataset(fmt || 'xlsx', 'Riwayat Retur Pembelian BAR-PBF', `retur-pembelian-${new Date().toISOString().slice(0, 10)}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'tanggal', label: 'Tanggal', type: 'str', width: 13 },
-      { key: 'no_bar', label: 'No. Faktur Retur', type: 'str', width: 18 },
-      { key: 'no_faktur_asal', label: 'No. Faktur Asal', type: 'str', width: 18 },
-      { key: 'supplier', label: 'Supplier', type: 'wrap', width: 22 },
-      { key: 'produk', label: 'Produk', type: 'wrap', width: 26 },
+      { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
+      { key: 'no_bar', label: 'No. Faktur Retur', type: 'text', width: 18 },
+      { key: 'no_faktur_asal', label: 'No. Faktur Asal', type: 'text', width: 18 },
+      { key: 'supplier', label: 'Supplier PBF', type: 'wrap', width: 26 },
+      { key: 'produk', label: 'Produk', type: 'wrap', width: 28 },
       { key: 'qty', label: 'Qty', type: 'int', sum: true, width: 10 },
       { key: 'total_retur', label: 'Total Retur', type: 'currency', sum: true, width: 18 }
     ], rows, { sheetName: 'ReturPembelian' });
@@ -15764,57 +15772,57 @@
     const allItems = ((st.konsinyasiSummary || {}).items || []);
     const dt = new Date().toISOString().slice(0, 10);
     if (mode === 'masuk') {
-      const rows = _getKonsinyasiMasukRows(st, allItems).map((r, i) => ({ no: i + 1, tanggal: r.tanggal, no_faktur: r.no_faktur_pbf, supplier: r.id_pbf, produk: r.produk_label, qty: r.qty_total, total: r.total_masuk }));
+      const rows = _getKonsinyasiMasukRows(st, allItems).map((r, i) => ({ no: i + 1, tanggal: r.tanggal, no_faktur: r.no_faktur_pbf, supplier: _resolvePbfNameInv(st, r.id_pbf), produk: r.produk_label, qty: r.qty_total, total: r.total_masuk }));
       if (!rows.length) return global.toast('Belum ada data konsinyasi masuk.', 'warn');
       return S().exportDataset('xlsx', 'Daftar Konsinyasi Masuk', `konsinyasi-masuk-${dt}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
-        { key: 'tanggal', label: 'Tanggal', type: 'str', width: 13 },
-        { key: 'no_faktur', label: 'No. Faktur', type: 'str', width: 20 },
-        { key: 'supplier', label: 'Supplier', type: 'wrap', width: 24 },
+        { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
+        { key: 'no_faktur', label: 'No. Faktur', type: 'text', width: 20 },
+        { key: 'supplier', label: 'Supplier', type: 'wrap', width: 26 },
         { key: 'produk', label: 'Produk', type: 'wrap', width: 28 },
-        { key: 'qty', label: 'Qty', type: 'int', width: 10 },
+        { key: 'qty', label: 'Qty', type: 'int', sum: true, width: 10 },
         { key: 'total', label: 'Total Konsinyasi Masuk', type: 'currency', sum: true, width: 20 }
       ], rows, { sheetName: 'KonsinyasiMasuk' });
     }
     if (mode === 'retur') {
-      const rows = _getKonsinyasiReturRows(st, allItems).map((r, i) => ({ no: i + 1, tanggal: r.tanggal, no_faktur: r.no_faktur_pbf, supplier: r.id_pbf, produk: r.nama_dagang, batch: r.no_batch, qty_retur: r.qty_retur, total_retur: r.total_retur }));
+      const rows = _getKonsinyasiReturRows(st, allItems).map((r, i) => ({ no: i + 1, tanggal: r.tanggal, no_faktur: r.no_faktur_pbf, supplier: _resolvePbfNameInv(st, r.id_pbf), produk: r.nama_dagang, batch: r.no_batch, qty_retur: r.qty_retur, total_retur: r.total_retur }));
       if (!rows.length) return global.toast('Belum ada data retur konsinyasi.', 'warn');
       return S().exportDataset('xlsx', 'Retur Konsinyasi', `retur-konsinyasi-${dt}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
-        { key: 'tanggal', label: 'Tanggal', type: 'str', width: 13 },
-        { key: 'no_faktur', label: 'No. Faktur', type: 'str', width: 20 },
-        { key: 'supplier', label: 'Supplier', type: 'wrap', width: 24 },
+        { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
+        { key: 'no_faktur', label: 'No. Faktur', type: 'text', width: 20 },
+        { key: 'supplier', label: 'Supplier', type: 'wrap', width: 26 },
         { key: 'produk', label: 'Produk', type: 'wrap', width: 26 },
-        { key: 'batch', label: 'Batch', type: 'str', width: 16 },
-        { key: 'qty_retur', label: 'Qty Retur', type: 'int', width: 10 },
+        { key: 'batch', label: 'Batch', type: 'text', width: 16 },
+        { key: 'qty_retur', label: 'Qty Retur', type: 'int', sum: true, width: 10 },
         { key: 'total_retur', label: 'Total Retur', type: 'currency', sum: true, width: 18 }
       ], rows, { sheetName: 'ReturKonsinyasi' });
     }
     if (mode === 'stok') {
-      const rows = allItems.filter((it) => Number(it.qty_sisa || 0) > 0).map((it, i) => ({ no: i + 1, produk: it.nama_dagang, batch: it.no_batch, ed: S().formatEd(it.tgl_kadaluarsa), faktur: it.no_faktur_pbf || '-', supplier: it.id_pbf, kuantitas: Number(it.qty_sisa || 0), satuan: it.satuan_dasar || 'unit' }));
+      const rows = allItems.filter((it) => Number(it.qty_sisa || 0) > 0).map((it, i) => ({ no: i + 1, produk: it.nama_dagang, batch: it.no_batch, ed: S().formatEd(it.tgl_kadaluarsa), faktur: it.no_faktur_pbf || '-', supplier: _resolvePbfNameInv(st, it.id_pbf), kuantitas: Number(it.qty_sisa || 0), satuan: it.satuan_dasar || 'unit' }));
       if (!rows.length) return global.toast('Belum ada stok konsinyasi aktif.', 'warn');
       return S().exportDataset('xlsx', 'Stok Konsinyasi', `stok-konsinyasi-${dt}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
         { key: 'produk', label: 'Nama Produk', type: 'wrap', width: 28 },
-        { key: 'batch', label: 'Batch', type: 'str', width: 16 },
-        { key: 'ed', label: 'ED', type: 'str', width: 13 },
-        { key: 'faktur', label: 'No. Faktur', type: 'str', width: 18 },
-        { key: 'supplier', label: 'Supplier', type: 'wrap', width: 24 },
-        { key: 'kuantitas', label: 'Kuantitas', type: 'int', width: 12 },
-        { key: 'satuan', label: 'Satuan', type: 'str', width: 12 }
+        { key: 'batch', label: 'Batch', type: 'text', width: 16 },
+        { key: 'ed', label: 'ED', type: 'date', width: 13 },
+        { key: 'faktur', label: 'No. Faktur', type: 'text', width: 18 },
+        { key: 'supplier', label: 'Supplier', type: 'wrap', width: 26 },
+        { key: 'kuantitas', label: 'Kuantitas', type: 'int', sum: true, width: 12 },
+        { key: 'satuan', label: 'Satuan', type: 'text', width: 12 }
       ], rows, { sheetName: 'StokKonsinyasi' });
     }
-    const rows = allItems.map((it, i) => ({ no: i + 1, penitip: it.id_pbf, produk: it.nama_dagang, batch: it.no_batch, masuk: Number(it.qty_awal || 0), laku: Number(it.qty_terjual || 0), retur: Number(it.qty_retur_supplier || 0), sisa: Number(it.qty_sisa || 0), belum_disetor: Number(it.tagihan_belum_bayar || 0) }));
+    const rows = allItems.map((it, i) => ({ no: i + 1, penitip: _resolvePbfNameInv(st, it.id_pbf), produk: it.nama_dagang, batch: it.no_batch, masuk: Number(it.qty_awal || 0), laku: Number(it.qty_terjual || 0), retur: Number(it.qty_retur_supplier || 0), sisa: Number(it.qty_sisa || 0), belum_disetor: Number(it.tagihan_belum_bayar || 0) }));
     if (!rows.length) return global.toast('Belum ada data status konsinyasi.', 'warn');
     return S().exportDataset('xlsx', 'Status Konsinyasi', `status-konsinyasi-${dt}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'penitip', label: 'Penitip / Supplier', type: 'wrap', width: 24 },
+      { key: 'penitip', label: 'Penitip / Supplier', type: 'wrap', width: 26 },
       { key: 'produk', label: 'Nama Produk', type: 'wrap', width: 26 },
-      { key: 'batch', label: 'Batch', type: 'str', width: 16 },
-      { key: 'masuk', label: 'Masuk', type: 'int', width: 8 },
-      { key: 'laku', label: 'Laku', type: 'int', width: 8 },
-      { key: 'retur', label: 'Retur', type: 'int', width: 8 },
-      { key: 'sisa', label: 'Sisa', type: 'int', width: 8 },
+      { key: 'batch', label: 'Batch', type: 'text', width: 16 },
+      { key: 'masuk', label: 'Masuk', type: 'int', sum: true, width: 8 },
+      { key: 'laku', label: 'Laku', type: 'int', sum: true, width: 8 },
+      { key: 'retur', label: 'Retur', type: 'int', sum: true, width: 8 },
+      { key: 'sisa', label: 'Sisa', type: 'int', sum: true, width: 8 },
       { key: 'belum_disetor', label: 'Belum Disetor', type: 'currency', sum: true, width: 18 }
     ], rows, { sheetName: 'StatusKonsinyasi' });
   };
@@ -17518,7 +17526,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.104.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.105.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

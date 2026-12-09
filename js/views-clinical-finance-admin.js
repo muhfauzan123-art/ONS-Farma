@@ -4803,23 +4803,36 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       </div>
     </div>`, '440px');
   };
+  const _resolvePbfNameExp = (st, idOrName) => {
+    const raw = String(idOrName || '').trim();
+    if (!raw || raw === '-') return '-';
+    const p = (st && Array.isArray(st.supplierPbf) ? st.supplierPbf : []).find((x) => String(x.id_pbf) === raw || String(x.nama_pbf || '').toLowerCase() === raw.toLowerCase());
+    return (p && p.nama_pbf) ? p.nama_pbf : raw;
+  };
+  const _resolveStaffNameExp = (st, idOrUser) => {
+    const raw = String(idOrUser || '').trim();
+    if (!raw || raw === '-') return '-';
+    const u = (st && Array.isArray(st.staffDirectory) ? st.staffDirectory : []).find((x) => String(x.id_user) === raw || String(x.username || '').toLowerCase() === raw.toLowerCase());
+    return (u && u.nama_lengkap) ? u.nama_lengkap : raw;
+  };
+
   global.exportBukuKasExcel = () => {
     const rows = (S().AppState.jurnalKeuangan || []).map((j, i) => ({
-      no: i + 1, tanggal: String(j.tanggal || '').slice(0, 10), jenis: j.jenis_trx, aktivitas: j.kategori,
+      no: i + 1, tanggal: S().formatTgl(j.tanggal, true), jenis: j.jenis_trx || '-', aktivitas: j.kategori || '-',
       masuk: String(j.jenis_trx || '').includes('MASUK') ? Number(j.nominal || 0) : 0,
       keluar: String(j.jenis_trx || '').includes('MASUK') ? 0 : Number(j.nominal || 0),
-      akun: j.metode || 'Kas Utama', ref: j.referensi_id || '-'
+      akun: j.metode || 'Kas Utama', ref: String(j.referensi_id || '-').replace(/\s*\[AKUN:[^\]]+\]/g, '')
     }));
     if (!rows.length) return global.toast('Belum ada data Buku Kas.', 'warn');
     S().exportDataset('xlsx', 'Buku Kas Apotek', `buku-kas-${new Date().toISOString().slice(0, 10)}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'tanggal', label: 'Tanggal', type: 'str', width: 13 },
-      { key: 'jenis', label: 'Jenis', type: 'str', width: 20 },
-      { key: 'aktivitas', label: 'Aktivitas', type: 'wrap', width: 32 },
-      { key: 'masuk', label: 'Masuk (Rp)', type: 'currency', sum: true, width: 16 },
-      { key: 'keluar', label: 'Keluar (Rp)', type: 'currency', sum: true, width: 16 },
-      { key: 'akun', label: 'Akun Kas', type: 'str', width: 16 },
-      { key: 'ref', label: 'Referensi', type: 'str', width: 20 }
+      { key: 'tanggal', label: 'Tanggal & Waktu', type: 'date', width: 19 },
+      { key: 'jenis', label: 'Jenis Transaksi', type: 'status', width: 22 },
+      { key: 'aktivitas', label: 'Aktivitas / Keterangan', type: 'wrap', width: 32 },
+      { key: 'masuk', label: 'Masuk (Rp)', type: 'currency', sum: true, width: 18 },
+      { key: 'keluar', label: 'Keluar (Rp)', type: 'currency', sum: true, width: 18 },
+      { key: 'akun', label: 'Akun Kas', type: 'text', width: 18 },
+      { key: 'ref', label: 'Referensi', type: 'text', width: 20 }
     ], rows, { sheetName: 'BukuKas' });
   };
 
@@ -4935,25 +4948,26 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.exportUtangUsahaExcel = (mode) => {
     const st = S().AppState;
     if (mode === 'riwayat') {
-      const rows = (st.jurnalKeuangan || []).filter((j) => String(j.jenis_trx || '').includes('PEMBAYARAN_PBF') || String(j.jenis_trx || '').includes('PEMBAYARAN_UTANG')).map((r, i) => ({ no: i + 1, tanggal: String(r.tanggal || '').slice(0, 10), faktur: r.referensi_id || '-', keterangan: r.kategori, metode: r.metode, nominal: Number(r.nominal || 0) }));
+      const rows = (st.jurnalKeuangan || []).filter((j) => String(j.jenis_trx || '').includes('PEMBAYARAN_PBF') || String(j.jenis_trx || '').includes('PEMBAYARAN_UTANG')).map((r, i) => ({ no: i + 1, tanggal: S().formatTgl(r.tanggal, false), faktur: String(r.referensi_id || '-').replace(/\s*\[AKUN:[^\]]+\]/g, ''), keterangan: r.kategori, metode: r.metode, nominal: Number(r.nominal || 0) }));
       if (!rows.length) return global.toast('Belum ada riwayat pembayaran utang.', 'warn');
       return S().exportDataset('xlsx', 'Riwayat Pembayaran Utang', `riwayat-utang-${new Date().toISOString().slice(0, 10)}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
-        { key: 'tanggal', label: 'Tanggal', type: 'str', width: 13 },
-        { key: 'faktur', label: 'No. Faktur', type: 'str', width: 18 },
-        { key: 'keterangan', label: 'Keterangan', type: 'wrap', width: 28 },
-        { key: 'metode', label: 'Akun Kas', type: 'str', width: 16 },
+        { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
+        { key: 'faktur', label: 'No. Faktur', type: 'text', width: 20 },
+        { key: 'keterangan', label: 'Keterangan', type: 'wrap', width: 30 },
+        { key: 'metode', label: 'Akun Kas', type: 'text', width: 18 },
         { key: 'nominal', label: 'Nominal Bayar', type: 'currency', sum: true, width: 18 }
       ], rows, { sheetName: 'RiwayatUtang' });
     }
-    const rows = (st.fakturPbf || []).filter((f) => Number(f.sisa_hutang || 0) > 0).map((f, i) => ({ no: i + 1, faktur: f.no_faktur_pbf, supplier: f.id_pbf, tempo: f.tgl_jatuh_tempo, sisa: Number(f.sisa_hutang || 0) }));
+    const rows = (st.fakturPbf || []).filter((f) => Number(f.sisa_hutang || 0) > 0).map((f, i) => ({ no: i + 1, faktur: f.no_faktur_pbf || f.id_beli || '-', supplier: _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf), tempo: f.tgl_jatuh_tempo || '-', sisa: Number(f.sisa_hutang || 0), status: f.status_bayar || 'BELUM_LUNAS' }));
     if (!rows.length) return global.toast('Tidak ada utang aktif.', 'warn');
     S().exportDataset('xlsx', 'Daftar Utang Usaha PBF', `utang-usaha-${new Date().toISOString().slice(0, 10)}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'faktur', label: 'No. Faktur', type: 'str', width: 20 },
-      { key: 'supplier', label: 'Kreditur', type: 'wrap', width: 24 },
-      { key: 'tempo', label: 'Jatuh Tempo', type: 'str', width: 14 },
-      { key: 'sisa', label: 'Nominal Sisa', type: 'currency', sum: true, width: 18 }
+      { key: 'faktur', label: 'No. Faktur', type: 'text', width: 20 },
+      { key: 'supplier', label: 'Supplier PBF', type: 'wrap', width: 28 },
+      { key: 'tempo', label: 'Jatuh Tempo', type: 'date', width: 14 },
+      { key: 'sisa', label: 'Nominal Sisa', type: 'currency', sum: true, width: 18 },
+      { key: 'status', label: 'Status', type: 'status', width: 14 }
     ], rows, { sheetName: 'UtangUsaha' });
   };
 
@@ -5102,28 +5116,28 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.exportPiutangUsahaExcel = (mode) => {
     const st = S().AppState;
     if (mode === 'riwayat') {
-      const rows = (st.jurnalKeuangan || []).filter((j) => String(j.jenis_trx || '').startsWith('MASUK_PIUTANG')).map((r, i) => ({ no: i + 1, tanggal: String(r.tanggal || '').slice(0, 10), no_trx: r.id_jurnal, ref: r.referensi_id, keterangan: r.kategori, akun: r.metode, nominal: Number(r.nominal || 0) }));
+      const rows = (st.jurnalKeuangan || []).filter((j) => String(j.jenis_trx || '').startsWith('MASUK_PIUTANG')).map((r, i) => ({ no: i + 1, tanggal: S().formatTgl(r.tanggal, false), no_trx: r.id_jurnal, ref: String(r.referensi_id || '-').replace(/\s*\[AKUN:[^\]]+\]/g, ''), keterangan: r.kategori, akun: r.metode, nominal: Number(r.nominal || 0) }));
       if (!rows.length) return global.toast('Belum ada riwayat pembayaran piutang.', 'warn');
       return S().exportDataset('xlsx', 'Riwayat Pembayaran Piutang', `riwayat-piutang-${new Date().toISOString().slice(0, 10)}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
-        { key: 'tanggal', label: 'Tanggal', type: 'str', width: 13 },
-        { key: 'no_trx', label: 'No. Transaksi', type: 'str', width: 16 },
-        { key: 'ref', label: 'Asal Faktur', type: 'str', width: 18 },
-        { key: 'keterangan', label: 'Keterangan', type: 'wrap', width: 28 },
-        { key: 'akun', label: 'Akun Kas', type: 'str', width: 16 },
+        { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
+        { key: 'no_trx', label: 'No. Transaksi', type: 'text', width: 18 },
+        { key: 'ref', label: 'Asal Faktur', type: 'text', width: 20 },
+        { key: 'keterangan', label: 'Keterangan', type: 'wrap', width: 30 },
+        { key: 'akun', label: 'Akun Kas', type: 'text', width: 18 },
         { key: 'nominal', label: 'Nominal Bayar', type: 'currency', sum: true, width: 18 }
       ], rows, { sheetName: 'PembayaranPiutang' });
     }
-    const rows = (st.piutangPelanggan || []).map((pt, i) => ({ no: i + 1, invoice: pt.no_invoice || pt.id_piutang, debitur: pt.nama_pelanggan, tempo: pt.tgl_jatuh_tempo || '-', tagihan: Number(pt.total_tagihan || 0), sisa: Number(pt.sisa_piutang || 0), status: pt.status_piutang }));
+    const rows = (st.piutangPelanggan || []).map((pt, i) => ({ no: i + 1, invoice: pt.no_invoice || pt.id_piutang, debitur: pt.nama_pelanggan || '-', tempo: pt.tgl_jatuh_tempo || '-', tagihan: Number(pt.total_tagihan || 0), sisa: Number(pt.sisa_piutang || 0), status: pt.status_piutang || 'BELUM_LUNAS' }));
     if (!rows.length) return global.toast('Belum ada data piutang.', 'warn');
     S().exportDataset('xlsx', 'Daftar Piutang Usaha', `piutang-usaha-${new Date().toISOString().slice(0, 10)}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'invoice', label: 'No. Invoice', type: 'str', width: 20 },
-      { key: 'debitur', label: 'Debitur', type: 'wrap', width: 24 },
-      { key: 'tempo', label: 'Jatuh Tempo', type: 'str', width: 13 },
+      { key: 'invoice', label: 'No. Invoice', type: 'text', width: 20 },
+      { key: 'debitur', label: 'Debitur', type: 'wrap', width: 26 },
+      { key: 'tempo', label: 'Jatuh Tempo', type: 'date', width: 14 },
       { key: 'tagihan', label: 'Nominal Awal', type: 'currency', sum: true, width: 18 },
       { key: 'sisa', label: 'Nominal Sisa', type: 'currency', sum: true, width: 18 },
-      { key: 'status', label: 'Status', type: 'str', width: 14 }
+      { key: 'status', label: 'Status', type: 'status', width: 14 }
     ], rows, { sheetName: 'PiutangUsaha' });
   };
 
@@ -8519,27 +8533,30 @@ S. prn 3 dd 1 tab</textarea>
 
   global.exportLapJual = (fmt) => {
     const st = S().AppState;
-    const allPenjualan = (st.penjualan || []).filter((p) => !['RETUR', 'BATAL_RETUR'].includes(String(p.status_trx || 'LUNAS').toUpperCase()));
+    const allPenjualan = (st.penjualan || []).filter((p) => !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase()));
     const dTag = _localYmdFin();
-    const rows = allPenjualan.map((p, idx) => ({
-      no: idx + 1,
-      no_faktur: p.no_invoice || p.kode_penjualan || p.id_transaksi || p.id_penjualan || '-',
-      tanggal: String(p.tanggal || '').slice(0, 16),
-      pelanggan: p.pelanggan_nama || p.nama_pasien || 'Pasien Umum',
-      sales: p.kasir_id || p.sales_nama || '-',
-      total: Number(p.grand_total || 0),
-      keuntungan: Number(p.grand_total || 0) - Number(p.total_hpp || 0),
-      metode: p.metode_bayar || 'TUNAI'
-    }));
+    const rows = allPenjualan.map((p, idx) => {
+      const mem = (st.members || []).find((m) => String(m.id_member) === String(p.id_member));
+      return {
+        no: idx + 1,
+        no_faktur: p.no_invoice || p.kode_penjualan || p.id_transaksi || p.id_penjualan || '-',
+        tanggal: S().formatTgl(p.tanggal, true),
+        pelanggan: p.pelanggan_nama || p.nama_pasien || (mem && mem.nama_pasien) || 'Pasien Umum',
+        sales: _resolveStaffNameExp(st, p.kasir_id || p.sales_nama),
+        total: Number(p.grand_total || 0),
+        keuntungan: Number(p.estimasi_margin !== undefined ? p.estimasi_margin : (Number(p.grand_total || 0) - Number(p.total_hpp || 0))),
+        metode: p.metode_bayar || 'TUNAI'
+      };
+    });
     return S().exportDataset(fmt || 'xlsx', 'Laporan Penjualan Apotek', `Laporan_Penjualan_${dTag}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'no_faktur', label: 'No. Faktur', width: 18 },
-      { key: 'tanggal', label: 'Tanggal', width: 16 },
-      { key: 'pelanggan', label: 'Pelanggan', width: 22 },
-      { key: 'sales', label: 'Sales / Kasir', width: 18 },
-      { key: 'total', label: 'Total Penjualan', type: 'currency', sum: true, width: 18 },
-      { key: 'keuntungan', label: 'Keuntungan', type: 'currency', sum: true, width: 18 },
-      { key: 'metode', label: 'Metode Bayar', width: 14 }
+      { key: 'no_faktur', label: 'No. Faktur', type: 'text', width: 20 },
+      { key: 'tanggal', label: 'Tanggal & Waktu', type: 'date', width: 18 },
+      { key: 'pelanggan', label: 'Pelanggan', type: 'wrap', width: 22 },
+      { key: 'sales', label: 'Kasir / Petugas', type: 'text', width: 20 },
+      { key: 'total', label: 'Total Penjualan (Rp)', type: 'currency', sum: true, width: 18 },
+      { key: 'keuntungan', label: 'Keuntungan (Rp)', type: 'currency', sum: true, width: 18 },
+      { key: 'metode', label: 'Metode Bayar', type: 'text', width: 15 }
     ], rows, { sheetName: 'Penjualan' });
   };
 
@@ -8549,20 +8566,22 @@ S. prn 3 dd 1 tab</textarea>
     const rows = (st.fakturPbf || []).map((f, idx) => ({
       no: idx + 1,
       no_faktur: f.no_faktur_pbf || f.id_beli || '-',
-      tanggal: String(f.tgl_terima || f.tgl_faktur || '').slice(0, 10),
-      supplier: f.id_pbf || '-',
-      jatuh_tempo: f.tgl_jatuh_tempo || '-',
+      tanggal: S().formatTgl(f.tgl_terima || f.tgl_faktur, false),
+      supplier: _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf),
+      jatuh_tempo: f.tgl_jatuh_tempo ? S().formatTgl(f.tgl_jatuh_tempo, false) : '-',
       total: Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0),
-      sisa: Number(f.sisa_hutang || 0)
+      sisa: Number(f.sisa_hutang || 0),
+      status: f.status_bayar || 'BELUM_LUNAS'
     }));
     return S().exportDataset(fmt || 'xlsx', 'Laporan Pembelian PBF', `Laporan_Pembelian_${dTag}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'no_faktur', label: 'No. Faktur PBF', width: 18 },
-      { key: 'tanggal', label: 'Tanggal', width: 14 },
-      { key: 'supplier', label: 'Supplier PBF', width: 24 },
-      { key: 'jatuh_tempo', label: 'Jatuh Tempo', width: 14 },
-      { key: 'total', label: 'Nilai Pembelian', type: 'currency', sum: true, width: 18 },
-      { key: 'sisa', label: 'Sisa Hutang', type: 'currency', sum: true, width: 16 }
+      { key: 'no_faktur', label: 'No. Faktur PBF', type: 'text', width: 20 },
+      { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
+      { key: 'supplier', label: 'Supplier PBF', type: 'wrap', width: 28 },
+      { key: 'jatuh_tempo', label: 'Jatuh Tempo', type: 'date', width: 14 },
+      { key: 'total', label: 'Nilai Pembelian (Rp)', type: 'currency', sum: true, width: 18 },
+      { key: 'sisa', label: 'Sisa Hutang (Rp)', type: 'currency', sum: true, width: 18 },
+      { key: 'status', label: 'Status Bayar', type: 'status', width: 15 }
     ], rows, { sheetName: 'Pembelian' });
   };
 
@@ -9745,27 +9764,41 @@ S. prn 3 dd 1 tab</textarea>
   global.exportAnlPareto = (fmt) => {
     const st = S().AppState;
     const dTag = new Date().toISOString().slice(0, 10);
-    const rows = (st.masterObat || []).map((o, idx) => {
+    const validSales = (st.penjualan || []).filter((p) => !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase()));
+    const validSaleIds = new Set(validSales.map((p) => p.id_transaksi || p.id_penjualan || p.kode_penjualan));
+    const salesMap = {};
+    (st.detailPenjualan || []).forEach((d) => {
+      const pid = d.id_transaksi || d.id_penjualan;
+      if (pid && validSaleIds.size && !validSaleIds.has(pid)) return;
+      const id = String(d.id_obat || '');
+      if (!id) return;
+      if (!salesMap[id]) salesMap[id] = { qty: 0, omzet: 0, hpp: 0 };
+      const q = Number(d.qty || 0);
+      salesMap[id].qty += q;
+      salesMap[id].omzet += Number(d.subtotal_item || (q * Number(d.harga_jual || 0)));
+      salesMap[id].hpp += Number(d.hpp_unit || 0) * q;
+    });
+    const rows = (st.masterObat || []).map((o) => {
+      const s = salesMap[String(o.id_obat)] || { qty: 0, omzet: 0, hpp: 0 };
       const stok = S().getTotalStok(o.id_obat);
       const hpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
       return {
-        no: idx + 1,
         nama: o.nama_dagang || o.id_obat,
-        terjual: 0,
-        omzet: Number(o.harga_umum || 0) * stok,
-        keuntungan: (Number(o.harga_umum || 0) - hpp) * stok,
+        terjual: s.qty,
+        omzet: s.omzet,
+        keuntungan: s.omzet - s.hpp,
         stok,
         nilai_stok: stok * hpp
       };
-    });
+    }).sort((a, b) => b.omzet - a.omzet || b.terjual - a.terjual).map((r, idx) => Object.assign({ no: idx + 1 }, r));
     return S().exportDataset(fmt || 'xlsx', 'Analisis Pareto ABC Apotek', `Analisis_Pareto_${dTag}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'nama', label: 'Nama Produk', width: 28 },
-      { key: 'terjual', label: 'Terjual', type: 'int', width: 12 },
-      { key: 'omzet', label: 'Nilai Penjualan', type: 'currency', sum: true, width: 18 },
-      { key: 'keuntungan', label: 'Keuntungan', type: 'currency', sum: true, width: 18 },
-      { key: 'stok', label: 'Stok Saat Ini', type: 'int', width: 14 },
-      { key: 'nilai_stok', label: 'Nilai Stok', type: 'currency', sum: true, width: 18 }
+      { key: 'nama', label: 'Nama Produk', type: 'wrap', width: 30 },
+      { key: 'terjual', label: 'Terjual', type: 'int', sum: true, width: 12 },
+      { key: 'omzet', label: 'Nilai Penjualan (Rp)', type: 'currency', sum: true, width: 18 },
+      { key: 'keuntungan', label: 'Keuntungan (Rp)', type: 'currency', sum: true, width: 18 },
+      { key: 'stok', label: 'Stok Saat Ini', type: 'int', sum: true, width: 14 },
+      { key: 'nilai_stok', label: 'Nilai Stok (Rp)', type: 'currency', sum: true, width: 18 }
     ], rows, { sheetName: 'Pareto' });
   };
 
@@ -11606,43 +11639,36 @@ S. prn 3 dd 1 tab</textarea>
 
   global.exportShiftHistory = (fmt) => {
     const st = S().AppState;
-    const prof = S().getStoreProfile ? S().getStoreProfile() : {};
-    const adminUser = (st.staffDirectory || []).find((u) => u.role === 'Pemilik' || u.role === 'admin') || { nama_lengkap: prof.nama_pemilik || 'Administrator' };
-    const adminName = (S().sanitizeLegacyOwnerName) ? S().sanitizeLegacyOwnerName(adminUser.nama_lengkap, prof.nama_pemilik) : adminUser.nama_lengkap;
-    const currentShift = {
-      kode: 'B261112-01 (-)',
-      jenis: 'Sesi Biasa',
-      buka_waktu: '12-11-2026 23:38',
-      tutup: '-',
-      selisih: '-',
-      anggota: adminName,
-      status: 'Open'
-    };
-    const pastShifts = Array.isArray(st.shiftArchive) && st.shiftArchive.length ? st.shiftArchive : [
-      { kode: 'B261111-02', jenis: 'Sesi Biasa', buka_waktu: '11-11-2026 14:00', tutup: '11-11-2026 22:15', selisih: 'Rp 0', anggota: 'Budi Santoso (Kasir)', status: 'Closed' }
-    ];
-    const all = [currentShift, ...pastShifts];
+    const list = (Array.isArray(st.shiftHistory) && st.shiftHistory.length)
+      ? st.shiftHistory
+      : (Array.isArray(st.shiftArchive) && st.shiftArchive.length ? st.shiftArchive : []);
     const dTag = new Date().toISOString().slice(0, 10);
-    const rows = all.map((s, i) => ({
+    const rows = list.map((s, i) => ({
       no: i + 1,
-      kode: s.kode || '',
-      jenis: s.jenis || 'Sesi Biasa',
-      buka: s.buka_waktu || '',
-      tutup: s.tutup || '-',
-      selisih: s.selisih || '-',
-      anggota: s.anggota || '',
-      status: s.status || 'Open'
+      kode: s.id_shift || s.kode || '-',
+      jenis: s.jenis || 'Shift Kasir',
+      buka: S().formatTgl(s.tgl_buka || s.buka_waktu, true),
+      tutup: (s.tgl_tutup || s.tutup) ? S().formatTgl(s.tgl_tutup || s.tutup, true) : 'Masih Terbuka',
+      modal_awal: Number(s.modal_awal || 0),
+      sistem_tunai: Number(s.sistem_tunai || 0),
+      aktual_tunai: Number(s.aktual_tunai || 0),
+      selisih: Number(s.selisih_kas !== undefined ? s.selisih_kas : (s.selisih || 0)),
+      anggota: _resolveStaffNameExp(st, s.kasir_id || s.anggota),
+      status: s.status_shift || s.status || 'TERBUKA'
     }));
     return S().exportDataset(fmt || 'xlsx', 'Daftar Shift dan Sesi Kasir Apotek', `Riwayat_Shift_${dTag}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'kode', label: 'Kode Shift/Sesi', width: 18 },
-      { key: 'jenis', label: 'Jenis', width: 16 },
-      { key: 'buka', label: 'Waktu Buka', width: 20 },
-      { key: 'tutup', label: 'Waktu Tutup', width: 20 },
-      { key: 'selisih', label: 'Selisih Kasir', width: 16 },
-      { key: 'anggota', label: 'Anggota Shift', width: 24 },
-      { key: 'status', label: 'Status', width: 12 }
-    ], rows, { sheetName: 'Shift' });
+      { key: 'kode', label: 'Kode Shift', type: 'text', width: 18 },
+      { key: 'jenis', label: 'Jenis', type: 'text', width: 14 },
+      { key: 'buka', label: 'Waktu Buka', type: 'date', width: 18 },
+      { key: 'tutup', label: 'Waktu Tutup', type: 'date', width: 18 },
+      { key: 'modal_awal', label: 'Modal Awal (Rp)', type: 'currency', sum: true, width: 16 },
+      { key: 'sistem_tunai', label: 'Tunai Sistem (Rp)', type: 'currency', sum: true, width: 17 },
+      { key: 'aktual_tunai', label: 'Tunai Aktual (Rp)', type: 'currency', sum: true, width: 17 },
+      { key: 'selisih', label: 'Selisih Kas (Rp)', type: 'currency', sum: true, width: 16 },
+      { key: 'anggota', label: 'Kasir / Petugas', type: 'wrap', width: 22 },
+      { key: 'status', label: 'Status', type: 'status', width: 13 }
+    ], rows, { sheetName: 'Shift', emptyMessage: 'Belum ada histori sesi shift kasir tercatat.' });
   };
 
     // ── FILTER HANDLERS PRESENSI ──
@@ -12636,17 +12662,17 @@ S. prn 3 dd 1 tab</textarea>
 
     return S().exportDataset(fmt || 'xlsx', 'Riwayat Presensi Staf Apotek', `Presensi_Staf_${dTag}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
-      { key: 'tgl', label: 'Tanggal', width: 14 },
-      { key: 'nama', label: 'Nama Staf', width: 28 },
-      { key: 'role', label: 'Peran', width: 22 },
-      { key: 'shift', label: 'Shift', width: 12 },
-      { key: 'masuk', label: 'Jam Masuk', width: 14 },
-      { key: 'pulang', label: 'Jam Pulang', width: 14 },
-      { key: 'jam_kerja', label: 'Jam Kerja', type: 'int', width: 14 },
-      { key: 'terlambat', label: 'Keterlambatan', width: 14 },
-      { key: 'lembur', label: 'Lembur', width: 14 },
-      { key: 'status', label: 'Status', width: 18 },
-      { key: 'catatan', label: 'Catatan', width: 28 }
+      { key: 'tgl', label: 'Tanggal', type: 'date', width: 14 },
+      { key: 'nama', label: 'Nama Staf', type: 'wrap', width: 26 },
+      { key: 'role', label: 'Peran', type: 'text', width: 20 },
+      { key: 'shift', label: 'Shift', type: 'text', width: 11 },
+      { key: 'masuk', label: 'Jam Masuk', type: 'text', width: 12 },
+      { key: 'pulang', label: 'Jam Pulang', type: 'text', width: 12 },
+      { key: 'jam_kerja', label: 'Jam Kerja', type: 'num', sum: true, width: 12 },
+      { key: 'terlambat', label: 'Keterlambatan', type: 'text', width: 15 },
+      { key: 'lembur', label: 'Lembur', type: 'text', width: 12 },
+      { key: 'status', label: 'Status', type: 'status', width: 16 },
+      { key: 'catatan', label: 'Catatan', type: 'wrap', width: 28 }
     ], rows, { sheetName: 'Presensi' });
   };
 
