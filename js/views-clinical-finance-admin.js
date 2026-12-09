@@ -1591,24 +1591,24 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Berat Badan (kg) *</label>
                 <div class="relative">
-                  <input type="number" step="0.1" min="0.5" class="ons-input font-mono-num text-xs font-black text-blue-600 bg-white dark:bg-slate-900 border-blue-300 pr-7" value="${dosageState.beratKg}" oninput="window.handleDosageLiveInput(this, 'beratKg', ${isModal ? 'true' : 'false'})"/>
+                  <input type="number" step="0.1" min="0.5" class="ons-input font-mono-num text-xs font-black text-blue-600 dark:text-sky-400 bg-white dark:bg-slate-900 border-blue-300 dark:border-blue-800 pr-7" value="${dosageState.beratKg}" oninput="window.handleDosageLiveInput(this, 'beratKg', ${isModal ? 'true' : 'false'})"/>
                   <span class="absolute right-2 top-2 text-[10px] text-slate-400 font-bold">kg</span>
                 </div>
               </div>
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Tinggi Badan (cm)</label>
                 <div class="relative">
-                  <input type="number" min="20" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 pr-7" value="${dosageState.tinggiCm}" oninput="window.handleDosageLiveInput(this, 'tinggiCm', ${isModal ? 'true' : 'false'})"/>
+                  <input type="number" min="20" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100 pr-7" value="${dosageState.tinggiCm}" oninput="window.handleDosageLiveInput(this, 'tinggiCm', ${isModal ? 'true' : 'false'})"/>
                   <span class="absolute right-2 top-2 text-[10px] text-slate-400 font-bold">cm</span>
                 </div>
               </div>
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Usia (Tahun)</label>
-                <input type="number" min="0" max="120" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${dosageState.usiaTahun}" oninput="window.handleDosageLiveInput(this, 'usiaTahun', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" min="0" max="120" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.usiaTahun}" oninput="window.handleDosageLiveInput(this, 'usiaTahun', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Usia (Bulan)</label>
-                <input type="number" min="0" max="11" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${dosageState.usiaBulan}" oninput="window.handleDosageLiveInput(this, 'usiaBulan', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" min="0" max="11" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.usiaBulan}" oninput="window.handleDosageLiveInput(this, 'usiaBulan', ${isModal ? 'true' : 'false'})"/>
               </div>
             </div>
           </div>
@@ -1617,44 +1617,44 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <div class="p-3.5 rounded-2xl border space-y-2.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div class="font-extrabold text-xs flex items-center justify-between">
               <span>Konsentrasi Sediaan Farmasi:</span>
-              <span class="text-blue-700 dark:text-blue-300 font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 border border-blue-200">${S().esc(dosageState.namaObat)}</span>
+              <span class="text-blue-700 dark:text-blue-300 font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800">${S().esc(dosageState.namaObat)}</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Kekuatan Bahan (mg)</label>
-                <input type="number" min="0.01" step="0.01" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${dosageState.kekuatanMg}" oninput="window.handleDosageLiveInput(this, 'kekuatanMg', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" min="0.01" step="0.01" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.kekuatanMg}" oninput="window.handleDosageLiveInput(this, 'kekuatanMg', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Dalam Volume (mL)</label>
-                <input type="number" min="0.1" step="0.1" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${dosageState.volumeSediaanMl}" oninput="window.handleDosageLiveInput(this, 'volumeSediaanMl', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" min="0.1" step="0.1" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.volumeSediaanMl}" oninput="window.handleDosageLiveInput(this, 'volumeSediaanMl', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Ukuran Botol (mL)</label>
-                <input type="number" min="5" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${dosageState.volumeBotolMl}" oninput="window.handleDosageLiveInput(this, 'volumeBotolMl', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" min="5" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.volumeBotolMl}" oninput="window.handleDosageLiveInput(this, 'volumeBotolMl', ${isModal ? 'true' : 'false'})"/>
               </div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Dosis Min (mg/kg)</label>
-                <input type="number" step="0.01" min="0.01" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${dosageState.dosisMinMgPerKg}" oninput="window.handleDosageLiveInput(this, 'dosisMinMgPerKg', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" step="0.01" min="0.01" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.dosisMinMgPerKg}" oninput="window.handleDosageLiveInput(this, 'dosisMinMgPerKg', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Dosis Max (mg/kg)</label>
-                <input type="number" step="0.01" min="0.01" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${dosageState.dosisMaxMgPerKg}" oninput="window.handleDosageLiveInput(this, 'dosisMaxMgPerKg', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" step="0.01" min="0.01" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.dosisMaxMgPerKg}" oninput="window.handleDosageLiveInput(this, 'dosisMaxMgPerKg', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Frekuensi (x/hari)</label>
-                <input type="number" min="1" max="6" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${dosageState.frekuensiHari}" oninput="window.handleDosageLiveInput(this, 'frekuensiHari', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" min="1" max="6" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.frekuensiHari}" oninput="window.handleDosageLiveInput(this, 'frekuensiHari', ${isModal ? 'true' : 'false'})"/>
               </div>
             </div>
             <div class="grid grid-cols-2 gap-2 pt-1">
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">Durasi Pengobatan (hari)</label>
-                <input type="number" min="1" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${dosageState.durasiHari}" oninput="window.handleDosageLiveInput(this, 'durasiHari', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" min="1" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.durasiHari}" oninput="window.handleDosageLiveInput(this, 'durasiHari', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-[10px] font-bold block mb-0.5">No. WhatsApp Pasien / Wali</label>
-                <input class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900" value="${S().esc(dosageState.noWa)}" oninput="window.handleDosageLiveInput(this, 'noWa', ${isModal ? 'true' : 'false'})" placeholder="08xxxxxxxxxx"/>
+                <input class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${S().esc(dosageState.noWa)}" oninput="window.handleDosageLiveInput(this, 'noWa', ${isModal ? 'true' : 'false'})" placeholder="08xxxxxxxxxx"/>
               </div>
             </div>
           </div>
@@ -1746,7 +1746,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
             <!-- Mode Spesifik (Usia, BSA, Infus, Ginjal) -->
             ${dosageState.modeHitung === 'USIA' ? `
-              <div class="p-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 dark:bg-indigo-950/30 text-[11px] space-y-1.5 shadow-sm">
+              <div class="p-3 rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/60 dark:bg-indigo-950/30 text-[11px] space-y-1.5 shadow-sm">
                 <div class="font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-1">Rumus Usia Klasik Farmasi (Ref Dewasa: ${res.dDewasa} mg):</div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono-num text-[10px]">
                   <div class="p-1.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900/50">Young (1-12 th): <b class="calc-young block text-indigo-700 dark:text-indigo-300">${res.dosisYoung !== null ? res.dosisYoung + ' mg' : '-'}</b></div>
@@ -1785,7 +1785,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                   <span class="text-xs font-semibold">eGFR / CrCl:</span>
                   <b class="calc-gfr font-mono-num text-lg font-black text-amber-900 dark:text-amber-300">${res.crCl} mL/min</b>
                 </div>
-                <div class="calc-gfr-advice text-[10px] text-amber-900 dark:text-amber-200 font-medium p-1.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-amber-200">${res.gfrAdvice}</div>
+                <div class="calc-gfr-advice text-[10px] text-amber-900 dark:text-amber-200 font-medium p-1.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-amber-200 dark:border-amber-800">${res.gfrAdvice}</div>
               </div>
             ` : ''}
 
@@ -1804,7 +1804,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             </div>
 
             <!-- Peringatan Keamanan & Interaksi Farmakologis -->
-            <div class="p-3 rounded-2xl border border-rose-200 bg-rose-50/70 dark:bg-rose-950/30 text-[11px] text-rose-900 dark:text-rose-200 space-y-1 shadow-sm">
+            <div class="p-3 rounded-2xl border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 text-[11px] text-rose-900 dark:text-rose-200 space-y-1 shadow-sm">
               <div class="font-extrabold flex items-center gap-1.5 text-rose-800 dark:text-rose-300">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
                 <span>Peringatan Keamanan &amp; Edukasi Farmasi:</span>
@@ -1827,7 +1827,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
               <span>Cetak Etiket</span>
             </button>
-            <button type="button" onclick="window.addDosageToPosCart('${dosageState.presetId}', ${isModal ? 'true' : 'false'})" class="ons-btn ons-btn-ghost text-xs min-h-[40px] font-extrabold border-blue-400 text-blue-700 dark:text-blue-300 hover:bg-blue-50 flex items-center justify-center gap-1.5 shadow-sm">
+            <button type="button" onclick="window.addDosageToPosCart('${dosageState.presetId}', ${isModal ? 'true' : 'false'})" class="ons-btn ons-btn-ghost text-xs min-h-[40px] font-extrabold border-blue-400 dark:border-blue-700 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/50 flex items-center justify-center gap-1.5 shadow-sm">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
               <span>Masukkan POS</span>
             </button>
@@ -3407,7 +3407,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="window.openCreateKasTransaksiModal('KELUAR')" class="ons-btn ons-btn-primary text-xs font-bold">+ Transaksi Baru</button>
-          <button type="button" onclick="window.lockCurrentFinancePeriod()" class="ons-btn ons-btn-ghost text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Kunci Periode Bulan Ini</span></button>
+          <button type="button" onclick="window.lockCurrentFinancePeriod()" class="ons-btn ons-btn-ghost text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Kunci Periode Bulan Ini</span></button>
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
@@ -6143,10 +6143,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       ${(opts && opts.subTabHeader) ? opts.subTabHeader : ''}
 
       <!-- 1. Header Identitas Sesi Kasir & Status Workstation (Apotek Digital Style) -->
-      <div class="ons-card p-4 sm:p-5 border-l-4 ${actShift ? 'border-l-emerald-500' : 'border-l-amber-500'} bg-gradient-to-r from-blue-500/5 via-emerald-500/5 to-transparent shadow-sm space-y-3">
+      <div class="ons-subhero-banner is-penjualan ons-card p-4 sm:p-5 border-l-4 ${actShift ? 'border-l-emerald-500' : 'border-l-amber-500'} shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-start gap-3.5 min-w-0">
-            <div class="w-12 h-12 rounded-2xl ${actShift ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 border border-amber-500/20'} flex items-center justify-center shrink-0 shadow-sm">
+            <div class="w-12 h-12 rounded-2xl ${actShift ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'} flex items-center justify-center shrink-0 shadow-sm">
               <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h8M6 12h12M6 16h6"/></svg>
             </div>
             <div class="min-w-0 space-y-1">
@@ -6171,7 +6171,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                   <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span>Durasi:</span> ${actShift ? _shiftDurationText(actShift.tgl_buka) : '-'}
                 </span>
                 <span aria-hidden="true">&bull;</span>
-                <span>Modal Awal: <b class="font-mono-num text-emerald-600">${S().rp(modalDefault)}</b></span>
+                <span>Modal Awal: <b class="font-mono-num text-emerald-600 dark:text-emerald-400">${S().rp(modalDefault)}</b></span>
               </div>
             </div>
           </div>
@@ -10363,8 +10363,9 @@ S. prn 3 dd 1 tab</textarea>
                     ${S().esc(r.desc || 'Kewenangan hak akses staf apotek.')}
                   </td>
                   <td>
-                    <span class="badge-bpom bpom-bebas">
-                      🟢 ${S().esc(r.status || 'Aktif')}
+                    <span class="badge-bpom bpom-bebas inline-flex items-center gap-1.5">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block shrink-0"></span>
+                      <span>${S().esc(r.status || 'Aktif')}</span>
                     </span>
                   </td>
                   <td class="text-right">
@@ -11813,7 +11814,7 @@ S. prn 3 dd 1 tab</textarea>
         </div>
 
         <div class="flex justify-between items-center pt-3 border-t" style="border-color:var(--ons-border)">
-          <button type="button" onclick="window.deletePresensi('${l.id_presensi}')" class="ons-btn text-xs text-red-600 hover:bg-red-50 py-1.5 px-3 rounded">Hapus Log Ini</button>
+          <button type="button" onclick="window.deletePresensi('${l.id_presensi}')" class="ons-btn text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 py-1.5 px-3 rounded">Hapus Log Ini</button>
           <div class="flex gap-2">
             <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
             <button type="button" onclick="window.saveEditPresensi('${l.id_presensi}')" class="ons-btn ons-btn-primary text-xs px-5">Simpan Perubahan</button>
@@ -12858,7 +12859,7 @@ S. prn 3 dd 1 tab</textarea>
             <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
             <span class="break-all">${S().esc(fileName || 'Berkas Terlampir')}</span>
           </span>
-          <button type="button" onclick="window.viewOrDownloadProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
+          <button type="button" onclick="window.viewOrDownloadProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           </button>
           <button type="button" onclick="window.removeProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
@@ -13728,8 +13729,8 @@ S. prn 3 dd 1 tab</textarea>
           <div>
             <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Tipe Pembayaran</label>
             <div class="grid grid-cols-2 gap-0 border rounded-lg overflow-hidden" style="border-color:#0284c7">
-              <button type="button" id="btnPayNonAsuransi" onclick="window.togglePayAsuransi(false)" class="py-2 text-xs font-semibold ${!activePayTypeIsAsuransi ? 'text-white' : 'text-sky-600 bg-white'}" style="${!activePayTypeIsAsuransi ? 'background:#0284c7' : ''}">Bukan Asuransi</button>
-              <button type="button" id="btnPayAsuransi" onclick="window.togglePayAsuransi(true)" class="py-2 text-xs font-semibold ${activePayTypeIsAsuransi ? 'text-white' : 'text-sky-600 bg-white'}" style="${activePayTypeIsAsuransi ? 'background:#0284c7' : ''}">Asuransi</button>
+              <button type="button" id="btnPayNonAsuransi" onclick="window.togglePayAsuransi(false)" class="py-2 text-xs font-semibold ${!activePayTypeIsAsuransi ? 'text-white' : 'text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900'}" style="${!activePayTypeIsAsuransi ? 'background:#0284c7' : ''}">Bukan Asuransi</button>
+              <button type="button" id="btnPayAsuransi" onclick="window.togglePayAsuransi(true)" class="py-2 text-xs font-semibold ${activePayTypeIsAsuransi ? 'text-white' : 'text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900'}" style="${activePayTypeIsAsuransi ? 'background:#0284c7' : ''}">Asuransi</button>
             </div>
           </div>
 
@@ -13750,8 +13751,8 @@ S. prn 3 dd 1 tab</textarea>
             </label>
             <div class="flex items-center gap-2">
               <div class="inline-flex rounded-lg border overflow-hidden shrink-0" style="border-color:#0284c7">
-                <button type="button" id="btnPayMdrPct" onclick="window.togglePayMdrType('%')" class="px-3 py-1.5 text-xs font-bold ${activePayMdrType === '%' ? 'text-white' : 'text-sky-600 bg-white'}" style="${activePayMdrType === '%' ? 'background:#0284c7' : ''}">%</button>
-                <button type="button" id="btnPayMdrRp" onclick="window.togglePayMdrType('Rp')" class="px-3 py-1.5 text-xs font-bold ${activePayMdrType === 'Rp' ? 'text-white' : 'text-sky-600 bg-white'}" style="${activePayMdrType === 'Rp' ? 'background:#0284c7' : ''}">Rp</button>
+                <button type="button" id="btnPayMdrPct" onclick="window.togglePayMdrType('%')" class="px-3 py-1.5 text-xs font-bold ${activePayMdrType === '%' ? 'text-white' : 'text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900'}" style="${activePayMdrType === '%' ? 'background:#0284c7' : ''}">%</button>
+                <button type="button" id="btnPayMdrRp" onclick="window.togglePayMdrType('Rp')" class="px-3 py-1.5 text-xs font-bold ${activePayMdrType === 'Rp' ? 'text-white' : 'text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900'}" style="${activePayMdrType === 'Rp' ? 'background:#0284c7' : ''}">Rp</button>
               </div>
               <input type="number" step="0.01" id="modalPayMdr" value="${isEdit ? Number(target.mdr_val || 0) : 0}" class="ons-input font-mono-num text-xs w-full" placeholder="0"/>
               <span class="text-xs font-semibold text-slate-500 w-8" id="lblPayMdrUnit">${activePayMdrType === '%' ? '%' : 'Rp'}</span>
@@ -13784,12 +13785,12 @@ S. prn 3 dd 1 tab</textarea>
         b1.style.background = '#0284c7';
         b1.className = 'py-2 text-xs font-semibold text-white';
         b2.style.background = '';
-        b2.className = 'py-2 text-xs font-semibold text-sky-600 bg-white';
+        b2.className = 'py-2 text-xs font-semibold text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900';
       } else {
         b2.style.background = '#0284c7';
         b2.className = 'py-2 text-xs font-semibold text-white';
         b1.style.background = '';
-        b1.className = 'py-2 text-xs font-semibold text-sky-600 bg-white';
+        b1.className = 'py-2 text-xs font-semibold text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900';
       }
     }
   };
@@ -13805,12 +13806,12 @@ S. prn 3 dd 1 tab</textarea>
         b1.style.background = '#0284c7';
         b1.className = 'px-3 py-1.5 text-xs font-bold text-white';
         b2.style.background = '';
-        b2.className = 'px-3 py-1.5 text-xs font-bold text-sky-600 bg-white';
+        b2.className = 'px-3 py-1.5 text-xs font-bold text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900';
       } else {
         b2.style.background = '#0284c7';
         b2.className = 'px-3 py-1.5 text-xs font-bold text-white';
         b1.style.background = '';
-        b1.className = 'px-3 py-1.5 text-xs font-bold text-sky-600 bg-white';
+        b1.className = 'px-3 py-1.5 text-xs font-bold text-sky-600 dark:text-sky-400 bg-white dark:bg-slate-900';
       }
     }
   };
@@ -17661,7 +17662,7 @@ S. prn 3 dd 1 tab</textarea>
     }
 
     if (stBox) {
-      stBox.className = 'text-[11px] p-2.5 rounded-lg border text-teal-700 bg-teal-50 border-teal-300';
+      stBox.className = 'text-[11px] p-2.5 rounded-lg border text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border-teal-300 dark:border-teal-800';
       stBox.textContent = 'Ditemukan ' + items.length + ' hasil lokasi. Klik salah satu untuk memilih:';
     }
     if (resWrap) {

@@ -6531,7 +6531,7 @@
       let diagHtml = '';
       if (!valid2 && !valid3) {
         diagHtml = `
-          <div class="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/20 text-center space-y-1">
+          <div class="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/20 dark:bg-blue-950/20 text-center space-y-1">
             <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Diagram Alur Kemasan (Satuan Tunggal):</div>
             <div class="inline-flex items-center gap-2 p-2 px-4 rounded-xl bg-blue-500/10 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-extrabold text-xs">
               <span>1 ${S().esc(s1)}</span>
@@ -6540,27 +6540,27 @@
           </div>`;
       } else if (valid2 && !valid3) {
         diagHtml = `
-          <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/20 space-y-2">
+          <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/20 dark:bg-emerald-950/20 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
                 <span>Bagan Alur Kemasan (2 Tingkat):</span>
               </span>
-              <span class="text-[11px] font-mono-num font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+              <span class="text-[11px] font-mono-num font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                 1 ${S().esc(satS)} = ${rasS} ${S().esc(s1)}
               </span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 items-center gap-2 text-center max-w-lg mx-auto">
               <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-emerald-600 uppercase">Kemasan Sedang</div>
+                <div class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">Kemasan Sedang</div>
                 <div class="font-extrabold text-xs text-emerald-900 dark:text-emerald-200">1 ${S().esc(satS)}</div>
                 <div class="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono-num font-semibold">Isi ${rasS} ${S().esc(s1)}</div>
               </div>
               <div class="flex flex-col items-center justify-center text-slate-400 py-1 sm:py-0">
-                <span class="text-[10px] font-bold text-emerald-600 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-900/40">isi ${rasS} ${S().esc(s1)}</span>
+                <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-900/40">isi ${rasS} ${S().esc(s1)}</span>
                 <span class="text-base leading-none text-emerald-500">&rarr;</span>
               </div>
               <div class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-blue-600 uppercase">Eceran Terkecil</div>
+                <div class="text-[10px] font-bold text-blue-600 dark:text-sky-400 uppercase">Eceran Terkecil</div>
                 <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">1 ${S().esc(s1)}</div>
                 <div class="text-[10px] text-blue-700 dark:text-blue-400 font-semibold">Unit Dasar Kasir</div>
               </div>
@@ -6568,12 +6568,12 @@
           </div>`;
       } else if (!valid2 && valid3) {
         diagHtml = `
-          <div class="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/20 space-y-2">
+          <div class="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/20 dark:bg-indigo-950/20 space-y-2">
             <div class="flex items-center justify-between">
               <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
                 <span>Bagan Alur Kemasan (2 Tingkat):</span>
               </span>
-              <span class="text-[11px] font-mono-num font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
+              <span class="text-[11px] font-mono-num font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
                 1 ${S().esc(satB)} = ${rasB} ${S().esc(s1)}
               </span>
             </div>
@@ -11260,7 +11260,7 @@
         </div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="window.clearDefectaSelected()" class="text-xs text-blue-100 hover:text-white underline font-semibold px-2 py-1">Batal Pilih</button>
-          <button type="button" onclick="window.createSpFromSelectedDefecta()" class="ons-btn bg-white hover:bg-amber-300 text-blue-900 font-extrabold text-xs py-1.5 px-3.5 rounded-xl shadow-md transition-all flex items-center gap-1.5">
+          <button type="button" onclick="window.createSpFromSelectedDefecta()" class="ons-btn bg-white hover:bg-amber-100 text-blue-900 font-extrabold text-xs py-1.5 px-3.5 rounded-xl shadow-md transition-all flex items-center gap-1.5">
             <span>Terbitkan SP untuk Produk Terpilih (${defectaSelectedIds.size}) &rarr;</span>
           </button>
         </div>
@@ -12247,7 +12247,7 @@
                     <div class="flex items-center justify-end gap-1.5">
                       <button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openSpDetailModal === 'function' ? window.openSpDetailModal('${S().escJs(sp.id_sp)}') : null">Detail</button>
                       <button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openEditSpModal === 'function' ? window.openEditSpModal('${S().escJs(sp.id_sp)}') : null">Edit SP</button>
-                      <button type="button" class="ons-btn text-xs py-1 px-2 text-rose-600 hover:bg-rose-50 font-bold border border-rose-200" onclick="event.stopPropagation(); typeof window.deleteSp === 'function' ? window.deleteSp('${S().escJs(sp.id_sp)}') : null">Hapus</button>
+                      <button type="button" class="ons-btn text-xs py-1 px-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold border border-rose-200 dark:border-rose-800" onclick="event.stopPropagation(); typeof window.deleteSp === 'function' ? window.deleteSp('${S().escJs(sp.id_sp)}') : null">Hapus</button>
                     </div>
                   </td>
                 </tr>
@@ -17518,7 +17518,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.101.1')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.102.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

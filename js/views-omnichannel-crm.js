@@ -558,8 +558,9 @@
                       </div>
                     </td>
                     <td>
-                      <span class="badge-bpom ${isOptOut ? 'bpom-keras' : 'bpom-bebas'}">
-                        ${isOptOut ? '⛔ OPT-OUT' : '🟢 AKTIF WA'}
+                      <span class="badge-bpom ${isOptOut ? 'bpom-keras' : 'bpom-bebas'} inline-flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full ${isOptOut ? 'bg-red-500' : 'bg-emerald-500'} inline-block shrink-0"></span>
+                        <span>${isOptOut ? 'OPT-OUT' : 'AKTIF WA'}</span>
                       </span>
                     </td>
                     <td class="text-right">
@@ -898,8 +899,9 @@
                       </span>
                     </td>
                     <td>
-                      <span class="badge-bpom ${isSent ? 'bpom-bebas' : (isFailed ? 'bpom-keras' : 'bpom-terbatas')}">
-                        ${isSent ? '🟢 TERKIRIM' : (isFailed ? '⛔ GAGAL' : '⏳ ANTRI')}
+                      <span class="badge-bpom ${isSent ? 'bpom-bebas' : (isFailed ? 'bpom-keras' : 'bpom-terbatas')} inline-flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full ${isSent ? 'bg-emerald-500' : (isFailed ? 'bg-red-500' : 'bg-amber-500')} inline-block shrink-0"></span>
+                        <span>${isSent ? 'TERKIRIM' : (isFailed ? 'GAGAL' : 'ANTRI')}</span>
                       </span>
                     </td>
                     <td class="text-xs max-w-xs truncate text-slate-600 dark:text-slate-400" title="${S().esc(q.pesan || q.catatan_error || '')}">
