@@ -717,8 +717,10 @@
       : '';
 
     const isBatal = String(sp.status_sp || '').toUpperCase() === 'DIBATALKAN';
-    const qrData = encodeURIComponent('ONS-FARMA|SP|' + (sp.no_sp || '-') + '|' + spTanggalFormatted + '|' + apjName + '|VALID-BPOM');
-    const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=84x84&data=' + qrData;
+    const qrPayload = 'ONS-FARMA|SP|' + (sp.no_sp || '-') + '|' + spTanggalFormatted + '|' + apjName + '|VALID-BPOM';
+    const qrVisualHtml = (typeof S().renderSvgQr === 'function')
+      ? S().renderSvgQr(qrPayload, 64)
+      : '';
 
     const maxWidth = isA5 ? '560px' : '794px';
     const scaleKey = cfg.font_scale || 'normal';
@@ -841,7 +843,7 @@
       <div style="display:flex;justify-content:${showQr ? 'space-between' : 'flex-end'};align-items:flex-end;margin-top:14px;gap:14px">
         ${showQr ? `
           <div style="display:flex;align-items:center;gap:10px;border:1px dashed #94a3b8;padding:6px 10px;border-radius:4px;background:#f8fafc;max-width:300px">
-            <img src="${qrUrl}" alt="QR Verifikasi Dokumen" style="width:64px;height:64px;border-radius:3px;border:1px solid #cbd5e1"/>
+            <div style="flex-shrink:0;line-height:0">${qrVisualHtml}</div>
             <div style="font-size:9.5px;color:#475569;line-height:1.35">
               <div><b>Verifikasi Digital BPOM</b></div>
               <div style="font-family:monospace;font-size:9px">${S().esc(sp.no_sp || '-')}</div>
@@ -2546,7 +2548,7 @@
   function buildSpPreviewEditorPanelHtml(idSp, cfg, hasSpOverride, globalCfg) {
     const safeIdJs = S().escJs(idSp);
     const inpCls = 'ons-input text-xs py-1.5 px-2.5 w-full rounded-lg';
-    return `<div id="spPreviewEditorPanel" class="ons-card p-3.5 sm:p-4 space-y-3 h-fit lg:sticky lg:top-16 border-2 border-blue-500/30 shadow-lg" style="max-height:80vh;overflow-y:auto">
+    return `<div id="spPreviewEditorPanel" class="ons-card p-3.5 sm:p-4 space-y-3 h-fit border-2 border-blue-500/30 shadow-lg">
       <div class="flex items-start justify-between gap-2 border-b pb-2.5" style="border-color:var(--ons-border)">
         <div>
           <div class="text-xs font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
@@ -2751,7 +2753,7 @@
     const safeIdJs = S().escJs(idSp);
 
     const modalHtml = `<div id="spPreviewModalRoot" class="ons-ws-modal" data-ws-custom="1">
-      <div class="ons-ws-header">
+      <div class="ons-ws-header ons-sp-preview-header">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Preview Cetak Kertas ${S().esc(cfg.paper_size)} &mdash; ${S().esc(sp.no_sp)}</h2>
@@ -2807,16 +2809,16 @@
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
       </div>
-      <div class="ons-ws-body bg-slate-200 dark:bg-slate-900" style="padding:20px 12px">
+      <div class="ons-ws-body bg-slate-200 dark:bg-slate-900" style="padding:16px 12px">
         ${spPreviewEditOpen ? `
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mx-auto items-start" style="max-width:1260px">
-            <div class="lg:col-span-4">${buildSpPreviewEditorPanelHtml(idSp, cfg, hasSpOverride, globalCfg)}</div>
-            <div id="spA4PreviewPaperHost" class="lg:col-span-8">
+          <div id="spPreviewStudioGrid" class="ons-sp-preview-grid">
+            ${buildSpPreviewEditorPanelHtml(idSp, cfg, hasSpOverride, globalCfg)}
+            <div id="spA4PreviewPaperHost" class="ons-sp-preview-paper-wrap">
               ${buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: true }))}
             </div>
           </div>
         ` : `
-          <div id="spA4PreviewPaperHost">
+          <div id="spA4PreviewPaperHost" class="ons-sp-preview-paper-wrap">
             ${buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: false }))}
           </div>
         `}

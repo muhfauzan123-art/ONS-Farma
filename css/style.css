@@ -9218,3 +9218,33 @@ html.dark .ons-input::placeholder,
 html.dark .ons-textarea::placeholder {
   color: #64748B !important;
 }
+
+/* Studio Side-by-Side Preview & Editor Surat Pesanan (v18.104.0) */
+.ons-sp-preview-header {
+  padding: 0.65rem clamp(0.85rem, 2vw, 1.35rem) !important;
+  gap: 0.55rem !important;
+}
+.ons-sp-preview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 1320px;
+  margin: 0 auto;
+  align-items: start;
+}
+.ons-sp-preview-paper-wrap {
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+@media (min-width: 820px) {
+  .ons-sp-preview-grid {
+    grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+  }
+  .ons-sp-preview-grid > #spPreviewEditorPanel {
+    position: sticky;
+    top: 0.5rem;
+    max-height: calc(100vh - 150px);
+    overflow-y: auto;
+  }
+}
