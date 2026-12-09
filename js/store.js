@@ -3846,7 +3846,7 @@ window.onsAnimateTab = function(containerEl) {
             || document.querySelector('[placeholder*="Cari"]')
             || document.querySelector('[placeholder*="cari"]')
             || document.querySelector('[placeholder*="Search"]');
-      if (el) { el.focus(); el.select(); window.onsShowInfo && window.onsShowInfo('🔍 Mode pencarian aktif (Esc untuk keluar)', 1500); }
+      if (el) { el.focus(); el.select(); window.onsShowInfo && window.onsShowInfo('Mode pencarian aktif (Esc untuk keluar)', 1500); }
     }
 
     // Escape — Tutup modal/dialog
@@ -3864,7 +3864,8 @@ window.onsAnimateTab = function(containerEl) {
 
     // ? — Tampilkan bantuan shortcut (hanya setelah masuk aplikasi)
     if (key === '?' && !e.ctrlKey && !e.altKey) {
-      if (!AppState || !AppState.user) return;
+      var stKey = window.ONSStore && window.ONSStore.AppState;
+      if (!stKey || !stKey.user) return;
       e.preventDefault();
       window.onsShowInfo && window.onsShowInfo(
         'Shortcut Keyboard: F2 fokus pencarian cepat • Esc tutup dialog • ? bantuan shortcut',
@@ -3878,7 +3879,8 @@ window.onsAnimateTab = function(containerEl) {
     var shown = sessionStorage.getItem('ons-shortcut-hint');
     if (!shown) {
       setTimeout(function() {
-        if (!AppState || !AppState.user) return;
+        var stHint = window.ONSStore && window.ONSStore.AppState;
+        if (!stHint || !stHint.user) return;
         window.onsShowInfo && window.onsShowInfo('Tips: Tekan F2 untuk pencarian cepat atau ? untuk daftar shortcut.', 'info', 4500);
         sessionStorage.setItem('ons-shortcut-hint', '1');
       }, 2500);
