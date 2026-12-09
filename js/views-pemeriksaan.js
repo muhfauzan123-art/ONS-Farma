@@ -644,12 +644,12 @@
           <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${tensiHigh} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Pra-HT / HT (&ge;130/80 mmHg)</div>
         </div>
-        <div class="ons-glance-tile cursor-pointer hover:border-purple-400" onclick="window.setPemeriksaanTab('gula')" title="Buka sub-tab Cek Gula Darah">
+        <div class="ons-glance-tile cursor-pointer hover:border-cyan-400" onclick="window.setPemeriksaanTab('gula')" title="Buka sub-tab Cek Gula Darah">
           <div class="flex items-center justify-between gap-1.5">
             <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Metabolik Pantau</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-purple-500/10 text-purple-700 dark:text-purple-300">GDS/Lipid</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300">GDS/Lipid</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-purple-600">${gulaHigh} <span class="text-xs font-normal opacity-75">/ ${lipidAuHigh} AU</span></div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-cyan-600">${gulaHigh} <span class="text-xs font-normal opacity-75">/ ${lipidAuHigh} AU</span></div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Gula darah, kolesterol &amp; AU</div>
         </div>
         <div class="ons-glance-tile cursor-pointer hover:border-sky-400" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter pasien jadwal kontrol dekat">

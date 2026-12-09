@@ -702,7 +702,7 @@
         <div onclick="window.setSpQuickPill('STATUS','SEMUA')" class="ons-cockpit-card is-blue cursor-pointer transition-all hover:scale-[1.01] ${(spFilterStatus === 'SEMUA' && spFilterGol === 'SEMUA') ? 'ring-2 ring-blue-500 shadow-md' : ''}">
           <div class="flex items-center justify-between mb-2">
             <span class="font-extrabold text-xs uppercase tracking-wider text-blue-700 dark:text-blue-400">Total Pesanan (SP)</span>
-            <div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center font-bold text-sm">📋</div>
+            <div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg></div>
           </div>
           <div class="flex items-baseline gap-2">
             <span class="ons-cockpit-val font-mono-num text-slate-900 dark:text-white">${allSp.length}</span>
@@ -718,7 +718,7 @@
         <div onclick="window.setSpQuickPill('STATUS','MENUNGGU')" class="ons-cockpit-card is-amber cursor-pointer transition-all hover:scale-[1.01] ${spFilterStatus === 'MENUNGGU' ? 'ring-2 ring-amber-500 shadow-md' : ''}">
           <div class="flex items-center justify-between mb-2">
             <span class="font-extrabold text-xs uppercase tracking-wider text-amber-700 dark:text-amber-400">Menunggu Pengiriman</span>
-            <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold text-sm">⏳</div>
+            <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
           </div>
           <div class="flex items-baseline gap-2">
             <span class="ons-cockpit-val font-mono-num text-amber-600">${waitingCnt}</span>
@@ -734,7 +734,7 @@
         <div onclick="window.setSpQuickPill('STATUS','SEBAGIAN')" class="ons-cockpit-card is-blue cursor-pointer transition-all hover:scale-[1.01] ${spFilterStatus === 'SEBAGIAN' ? 'ring-2 ring-sky-500 shadow-md' : ''}">
           <div class="flex items-center justify-between mb-2">
             <span class="font-extrabold text-xs uppercase tracking-wider text-sky-700 dark:text-sky-400">Diterima Sebagian</span>
-            <div class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center font-bold text-sm">📦</div>
+            <div class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg></div>
           </div>
           <div class="flex items-baseline gap-2">
             <span class="ons-cockpit-val font-mono-num text-sky-600">${partialCnt}</span>
@@ -750,7 +750,7 @@
         <div onclick="window.setSpQuickPill('STATUS','SELESAI')" class="ons-cockpit-card is-emerald cursor-pointer transition-all hover:scale-[1.01] ${spFilterStatus === 'SELESAI' ? 'ring-2 ring-emerald-500 shadow-md' : ''}">
           <div class="flex items-center justify-between mb-2">
             <span class="font-extrabold text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Selesai Diterima</span>
-            <div class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-sm">✅</div>
+            <div class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
           </div>
           <div class="flex items-baseline gap-2">
             <span class="ons-cockpit-val font-mono-num text-emerald-600">${doneCnt}</span>
@@ -1042,8 +1042,8 @@
                     <td class="font-mono-num text-xs text-slate-400">${idx + 1}.</td>
                     <td class="text-xs font-mono-num whitespace-nowrap">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')}</td>
                     <td class="text-xs font-mono-num font-bold whitespace-nowrap">
-                      <button type="button" onclick="event.stopPropagation();window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline font-extrabold text-left font-mono-num" title="Klik untuk Pratinjau &amp; Cetak A4 Resmi">
-                        <span>📄</span>
+                      <button type="button" onclick="event.stopPropagation();window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline font-extrabold text-left font-mono-num" title="Klik untuk Pratinjau &amp; Cetak A4 Resmi">
+                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                         <span>${S().esc(sp.no_sp)}</span>
                       </button>
                     </td>
@@ -1052,7 +1052,7 @@
                       <div class="flex items-center gap-1.5 mt-0.5">
                         ${pbfWaDigits ? `
                           <a href="https://wa.me/${pbfWaDigits}?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition shadow-xs" title="Chat Sales PBF via WhatsApp">
-                            <span>💬</span><span>WA Sales</span>
+                            <svg class="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>WA Sales</span>
                           </a>
                         ` : ''}
                         ${pRef.kode_cdob ? `<span class="text-[10px] font-mono-num text-slate-400">CDOB: ${S().esc(pRef.kode_cdob)}</span>` : ''}
@@ -1075,23 +1075,23 @@
                     <td class="text-right font-mono-num text-xs font-extrabold text-blue-600 dark:text-blue-400 whitespace-nowrap">${S().rp(sp.estimasi_total || 0)}</td>
                     <td onclick="event.stopPropagation()" class="text-right">
                       <div class="flex flex-wrap items-center justify-end gap-1.5">
-                        <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 rounded-lg shadow-sm font-bold flex items-center gap-1" title="Cetak / Pratinjau Dokumen Format A4 Resmi BPOM">
-                          <span>🖨️</span><span>Cetak A4</span>
+                        <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 rounded-lg shadow-sm font-bold inline-flex items-center gap-1" title="Cetak / Pratinjau Dokumen Format A4 Resmi BPOM">
+                          <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak A4</span>
                         </button>
                         <button type="button" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Lihat detail pesanan">Detail</button>
                         ${!done && !isBatal ? `
-                          <button type="button" onclick="window.loadSpIntoGrn('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 rounded-lg font-bold flex items-center gap-1 shadow-xs" title="Barang Tiba &rarr; Input Faktur Pembelian (GRN)">
-                            <span>📥 &rarr; Faktur</span>
+                          <button type="button" onclick="window.loadSpIntoGrn('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 rounded-lg font-bold inline-flex items-center gap-1 shadow-xs" title="Barang Tiba &rarr; Input Faktur Pembelian (GRN)">
+                            <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>&rarr; Faktur</span>
                           </button>
-                          <button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Edit isi atau supplier SP">✏️</button>
+                          <button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Edit isi atau supplier SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
                         ` : ''}
-                        <button type="button" onclick="window.sendSpViaWa('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 hover:bg-emerald-50 font-semibold" title="Kirim Surat Pesanan via WhatsApp PBF">💬</button>
-                        <button type="button" onclick="window.duplicateSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg" title="Duplikat SP">&#128203;</button>
+                        <button type="button" onclick="window.sendSpViaWa('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 hover:bg-emerald-50 font-semibold" title="Kirim Surat Pesanan via WhatsApp PBF"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
+                        <button type="button" onclick="window.duplicateSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg" title="Duplikat SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
                         ${!done && !isBatal ? `
                           <button type="button" onclick="window.markSpClosed('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 font-semibold" title="Tandai Selesai">&#10003;</button>
                           <button type="button" onclick="window.confirmCancelSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-amber-600 hover:bg-amber-50" title="Batalkan SP">&times;</button>
                         ` : ''}
-                        ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-300 dark:border-rose-800 font-bold" title="Hapus SP">🗑</button>` : ''}
+                        ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-300 dark:border-rose-800 font-bold" title="Hapus SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>` : ''}
                       </div>
                     </td>
                   </tr>`;

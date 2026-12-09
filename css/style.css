@@ -204,8 +204,11 @@ html.dark .ons-card:hover {
   border-color: rgba(71, 85, 105, 0.75);
 }
 
-.ons-input, .ons-select, .ons-textarea {
+:where(.ons-input, .ons-select, .ons-textarea) {
   width: 100%;
+}
+
+.ons-input, .ons-select, .ons-textarea {
   background-color: var(--ons-bg-card);
   color: var(--ons-text-main);
   border: 1px solid var(--ons-border-strong);
@@ -1227,11 +1230,19 @@ html.dark .ons-wiz-chip:hover {
   :where(.lg\:grid-cols-2) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :where(.lg\:grid-cols-5) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   :where(.lg\:grid-cols-12) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  :where(.lg\:col-span-2) { grid-column: span 2 / span 2; }
   :where(.lg\:col-span-3) { grid-column: span 3 / span 3; }
   :where(.lg\:col-span-4) { grid-column: span 4 / span 4; }
   :where(.lg\:col-span-5) { grid-column: span 5 / span 5; }
   :where(.lg\:col-span-6) { grid-column: span 6 / span 6; }
   :where(.lg\:col-span-7) { grid-column: span 7 / span 7; }
+  :where(.lg\:col-span-8) { grid-column: span 8 / span 8; }
+  :where(.lg\:col-span-9) { grid-column: span 9 / span 9; }
+}
+@media (min-width: 1280px) {
+  :where(.xl\:grid-cols-12) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  :where(.xl\:col-span-4) { grid-column: span 4 / span 4; }
+  :where(.xl\:col-span-8) { grid-column: span 8 / span 8; }
 }
 
 
@@ -2019,11 +2030,11 @@ html.dark .ons-mobile-nav-btn.is-active {
    v12.0 PRO UTILITIES: FADE, FOCUS, ETIKET PREVIEW, NARANJO
    ========================================================= */
 @keyframes onsFadeSlideIn {
-  from { opacity: 0.82; }
-  to   { opacity: 1; }
+  from { opacity: 0.94; transform: translateY(3px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 .ons-view-enter {
-  animation: onsFadeSlideIn 0.065s ease-out both;
+  animation: onsFadeSlideIn 0.11s ease-out both;
 }
 .ons-quick-denom {
   padding: 0.32rem 0.6rem;
@@ -2287,7 +2298,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .ons-chevron-sub {
   width: 13px;
   height: 13px;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .ons-nav-caret[aria-expanded="true"] {
   color: var(--ons-nav-active-text);
@@ -2301,7 +2312,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   grid-template-rows: 0fr;
   opacity: 0;
   margin-top: 0;
-  transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, margin 0.2s ease;
+  transition: grid-template-rows 0.15s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.12s ease, margin 0.12s ease;
 }
 .ons-nav-subwrap.is-open {
   grid-template-rows: 1fr;
@@ -5222,20 +5233,20 @@ html.dark .ons-alert-warning {
   animation: ons-fade-slide-out 0.15s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 @keyframes ons-fade-slide-in {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0.94; transform: translateY(3px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 @keyframes ons-fade-slide-out {
   from { opacity: 1; transform: translateY(0); }
-  to   { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 0; transform: translateY(-4px); }
 }
 
 /* Sub-tab content transition */
 .ons-tab-content-enter {
-  animation: ons-tab-in 0.18s ease both;
+  animation: ons-tab-in 0.12s ease both;
 }
 @keyframes ons-tab-in {
-  from { opacity: 0; transform: translateX(6px); }
+  from { opacity: 0.95; transform: translateX(3px); }
   to   { opacity: 1; transform: translateX(0); }
 }
 
@@ -5860,8 +5871,8 @@ html.dark .ons-subnav-chip:hover {
 /* 9. VIEW TRANSITION ANIMATIONS */
 @keyframes onsViewSlideUpFade {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: 0.94;
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -5869,7 +5880,7 @@ html.dark .ons-subnav-chip:hover {
   }
 }
 .ons-view-enter {
-  animation: onsViewSlideUpFade 0.22s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+  animation: onsViewSlideUpFade 0.11s cubic-bezier(0.2, 0.8, 0.2, 1) both !important;
 }
 
 /* 10. MODAL & WORKSPACE DIALOGS POLISH */
@@ -6094,13 +6105,13 @@ html.dark .ons-subhero-banner {
 .ons-subhero-banner.is-tertolak { --subhero-accent: linear-gradient(180deg, #D97706, #F59E0B); }
 .ons-subhero-banner.is-klinis { --subhero-accent: linear-gradient(180deg, #0284C7, #0D9488); }
 .ons-subhero-banner.is-pemeriksaan { --subhero-accent: linear-gradient(180deg, #0284C7, #06B6D4); }
-.ons-subhero-banner.is-konsinyasi { --subhero-accent: linear-gradient(180deg, #6366F1, #8B5CF6); }
+.ons-subhero-banner.is-konsinyasi { --subhero-accent: linear-gradient(180deg, #0284C7, #0D9488); }
 .ons-subhero-banner.is-master { --subhero-accent: linear-gradient(180deg, #0D9488, #14B8A6); }
 .ons-subhero-banner.is-kontak { --subhero-accent: linear-gradient(180deg, #0284C7, #3B82F6); }
 .ons-subhero-banner.is-keuangan { --subhero-accent: linear-gradient(180deg, #059669, #0284C7); }
-.ons-subhero-banner.is-laporan { --subhero-accent: linear-gradient(180deg, #0284C7, #6366F1); }
+.ons-subhero-banner.is-laporan { --subhero-accent: linear-gradient(180deg, #0284C7, #0D9488); }
 .ons-subhero-banner.is-crm { --subhero-accent: linear-gradient(180deg, #059669, #10B981); }
-.ons-subhero-banner.is-analisis { --subhero-accent: linear-gradient(180deg, #4F46E5, #8B5CF6); }
+.ons-subhero-banner.is-analisis { --subhero-accent: linear-gradient(180deg, #0057E7, #0D9488); }
 .ons-subhero-banner.is-users { --subhero-accent: linear-gradient(180deg, #0284C7, #0D9488); }
 .ons-subhero-banner.is-settings { --subhero-accent: linear-gradient(180deg, #475569, #0284C7); }
 
@@ -6205,12 +6216,12 @@ html.dark .ons-chart-box {
 
 /* 1. Global View Entrance & Smooth Physics */
 .ons-view-enter {
-  animation: onsViewSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: onsViewSlideUp 0.11s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 @keyframes onsViewSlideUp {
   0% {
-    opacity: 0;
-    transform: translateY(8px);
+    opacity: 0.94;
+    transform: translateY(3px);
   }
   100% {
     opacity: 1;
@@ -7787,7 +7798,7 @@ html.dark .ons-cockpit-badge {
 #mainViewSlot input[type="date"].ons-input,
 #mainViewSlot input[type="date"].w-28,
 #mainViewSlot input[type="date"].w-32 {
-  min-width: 146px;
+  min-width: 136px;
 }
 
 /* 15. Wizard Tambah / Edit Produk Obat v18.75.0: lebih nyaman, lega, dan bebas terpotong */
@@ -8677,4 +8688,118 @@ html.dark .ons-mobile-nav-btn.is-active {
 }
 .ons-cockpit-card.is-emerald::before {
   background: linear-gradient(90deg, #0D9488, #34D399) !important;
+}
+
+/* ==========================================================================
+   22. Shell Polish, Sidebar Sections, .hidden Guard & Inline Filters (v18.96.0)
+   ========================================================================== */
+.hidden,
+.ons-btn.hidden,
+.ons-card.hidden,
+.ons-badge.hidden,
+.ons-dash-tab-nav.hidden {
+  display: none !important;
+}
+
+.ons-sidebar-sect {
+  padding-top: 0.55rem;
+  margin-top: 0.45rem;
+  border-top: 1px solid rgba(148, 197, 240, 0.12);
+}
+.ons-sidebar-sect.is-first {
+  padding-top: 0.15rem;
+  margin-top: 0;
+  border-top: 0;
+}
+.ons-sidebar-sect-label {
+  font-size: 0.625rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: rgba(148, 210, 240, 0.68);
+  padding: 0.18rem 0.68rem 0.34rem;
+  user-select: none;
+}
+
+/* Otomatis rapikan select filter di dalam baris toolbar horizontal agar tidak membentang 100% */
+div.flex:not(.flex-col) > select.ons-select:not(.w-full):not(.flex-1),
+div.flex:not(.flex-col) > select.ons-input:not(.w-full):not(.flex-1) {
+  width: auto;
+  max-width: 100%;
+  min-width: 145px;
+}
+
+/* Rapikan kartu kokpit agar spasi dan kontras nyaman di mata */
+.ons-cockpit-card {
+  transition: transform 0.15s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+.ons-cockpit-card.is-purple::before {
+  background: linear-gradient(90deg, #0284C7, #0D9488) !important;
+}
+
+/* Mencegah overflow horizontal pada viewport desktop & mobile (<640px) */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+#appRoot,
+#mainViewSlot,
+.ons-view-enter,
+.ons-card,
+.ons-dash-tab-nav,
+.ons-subhero-banner,
+.ons-table-wrap,
+.ons-glance-tile,
+.ons-cockpit-card {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 639px) {
+  .min-h-screen.flex.flex-col.md\:flex-row {
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+  }
+  .ons-topbar {
+    padding: 0 0.55rem !important;
+    max-width: 100vw !important;
+  }
+  .ons-topbar .ons-topbar-crest {
+    max-width: calc(100vw - 175px) !important;
+  }
+  .ons-dash-tab-nav {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.45rem !important;
+    max-width: 100% !important;
+  }
+  .ons-dash-tab-nav > * {
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  .ons-dash-tab-nav > div:first-child {
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .ons-dash-tab-nav > div:first-child::-webkit-scrollbar {
+    display: none !important;
+  }
+  .ons-subhero-banner h2 {
+    font-size: 1rem !important;
+    overflow-wrap: anywhere !important;
+  }
+  input[type="date"].ons-input,
+  .ons-input[type="date"] {
+    min-width: 0 !important;
+    width: auto !important;
+    flex: 1 1 115px !important;
+  }
+  .ons-mobile-bottom {
+    left: 0 !important;
+    right: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
 }

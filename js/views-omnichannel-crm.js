@@ -616,7 +616,8 @@
               <span>Antrean Notif (${pendingQ.length})</span>
             </button>
             <button type="button" onclick="ONSViewsOmniCrm.setCrmTab('tele-refill')" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5">
-              <span>💊 Pantau Tele-Refill</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              <span>Pantau Tele-Refill</span>
             </button>
           </div>
         </div>
@@ -651,9 +652,9 @@
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
             <span>Personalisasi Nama</span>
-            <span class="ons-cockpit-badge text-purple-600 bg-purple-500/10">Aktif</span>
+            <span class="ons-cockpit-badge text-teal-600 bg-teal-500/10">Aktif</span>
           </div>
-          <div class="ons-cockpit-val text-purple-600 font-mono text-base">{nama}</div>
+          <div class="ons-cockpit-val text-teal-600 font-mono text-base">{nama}</div>
           
         </div>
       </div>
@@ -684,14 +685,14 @@
             <div>
               <label class="text-xs font-bold block mb-1.5" style="color:var(--ons-text-soft)">Template Cepat Siaran (1-Klik Isi):</label>
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, salam sehat dari ${namaUsaha}! Apotek mengingatkan jadwal kontrol dan tebus ulang obat rutin Anda agar kondisi kesehatan tetap terjaga. Silakan balas pesan ini atau kunjungi apotek kami ya!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">
-                  💊 Reminder Kontrol Rutin
+                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, salam sehat dari ${namaUsaha}! Apotek mengingatkan jadwal kontrol dan tebus ulang obat rutin Anda agar kondisi kesehatan tetap terjaga. Silakan balas pesan ini atau kunjungi apotek kami ya!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Reminder Kontrol Rutin</span>
                 </button>
-                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Salam sehat Kak {nama}! Apoteker ${namaUsaha} siap melayani konsultasi penggunaan obat dan penyiapan resep dokter Anda secara langsung maupun via WhatsApp. Jangan ragu hubungi kami jika ada pertanyaan seputar obat.')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">
-                  🩺 Info Konsultasi Apoteker
+                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Salam sehat Kak {nama}! Apoteker ${namaUsaha} siap melayani konsultasi penggunaan obat dan penyiapan resep dokter Anda secara langsung maupun via WhatsApp. Jangan ragu hubungi kami jika ada pertanyaan seputar obat.')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span><span>Info Konsultasi Apoteker</span>
                 </button>
-                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, tips sehat hari ini dari ${namaUsaha}: Pastikan meminum obat hipertensi &amp; gula darah secara teratur di jam yang sama setiap hari untuk hasil terapi optimal. Salam sehat selalu!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">
-                  🌿 Edukasi Kepatuhan Obat
+                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, tips sehat hari ini dari ${namaUsaha}: Pastikan meminum obat hipertensi &amp; gula darah secara teratur di jam yang sama setiap hari untuk hasil terapi optimal. Salam sehat selalu!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span><span>Edukasi Kepatuhan Obat</span>
                 </button>
               </div>
             </div>
@@ -1008,15 +1009,14 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            Tele-Refill Guardian Aktif
-            </span>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">Tele-Refill Guardian Aktif</span>
             <button type="button" onclick="ONSViewsOmniCrm.openAddTeleRefillModal()" class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold" title="Daftarkan Pasien Terapi Rutin">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <span>Pasien Terapi Rutin</span>
             </button>
             <button type="button" onclick="ONSViewsOmniCrm.printTeleRefillReportA4()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5" title="Cetak Rekap A4">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              <span>🖨️ Cetak Rekap A4</span>
+              <span>Cetak Rekap A4</span>
             </button>
             <button type="button" onclick="ONSViewsOmniCrm.setCrmTab('blast')" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5">
               <span>Broadcast Pengingat</span>
@@ -1067,14 +1067,15 @@
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-xs font-bold mr-1" style="color:var(--ons-text-soft)">Filter Countdown:</span>
             ${[
-              { id: 'SEMUA', lbl: 'Semua (' + totalCount + ')' },
-              { id: 'H3', lbl: '⚠️ Segera Habis H-3 (' + computed.filter(p => p.statusGroup === 'H3').length + ')' },
-              { id: 'H0', lbl: '🔴 Habis Hari Ini (' + computed.filter(p => p.statusGroup === 'H0').length + ')' },
-              { id: 'OVERDUE', lbl: '⛔ Terlewat (' + overdueCount + ')' },
-              { id: 'AMAN', lbl: '🟢 Aman (' + safeCount + ')' }
+              { id: 'SEMUA', lbl: 'Semua (' + totalCount + ')', dot: 'bg-slate-400' },
+              { id: 'H3', lbl: 'Segera Habis H-3 (' + computed.filter(p => p.statusGroup === 'H3').length + ')', dot: 'bg-amber-500' },
+              { id: 'H0', lbl: 'Habis Hari Ini (' + computed.filter(p => p.statusGroup === 'H0').length + ')', dot: 'bg-rose-500' },
+              { id: 'OVERDUE', lbl: 'Terlewat (' + overdueCount + ')', dot: 'bg-red-600' },
+              { id: 'AMAN', lbl: 'Aman (' + safeCount + ')', dot: 'bg-emerald-500' }
             ].map(f => `
-              <button type="button" onclick="ONSViewsOmniCrm.setTeleRefillFilter('${f.id}')" class="ons-btn ${teleRefillFilterStatus === f.id ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-1.5 px-3">
-                ${f.lbl}
+              <button type="button" onclick="ONSViewsOmniCrm.setTeleRefillFilter('${f.id}')" class="ons-btn ${teleRefillFilterStatus === f.id ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-1.5 px-3 inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${teleRefillFilterStatus === f.id ? 'bg-white' : f.dot} shrink-0"></span>
+                <span>${f.lbl}</span>
               </button>
             `).join('')}
           </div>

@@ -2290,12 +2290,12 @@
 
     const exportBtns = (fnName) => S().canSeeFinancialCost() ? `
       <div class="ons-dd-wrap inline-block">
-        <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold">📤 Ekspor &#9662;</button>
+        <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Ekspor &#9662;</span></button>
         <div class="ons-dd-items hidden">
           <div class="ons-float-hdr">Format Unduhan</div>
-          <button type="button" onclick="window.${fnName}('xlsx')" class="ons-float-item"><span>📗</span><span>Export Excel (.xlsx)</span></button>
-          <button type="button" onclick="window.${fnName}('csv')" class="ons-float-item"><span>📄</span><span>Export CSV</span></button>
-          <button type="button" onclick="window.${fnName}('pdf')" class="ons-float-item"><span>📕</span><span>Export PDF</span></button>
+          <button type="button" onclick="window.${fnName}('xlsx')" class="ons-float-item"><span>Export Excel (.xlsx)</span></button>
+          <button type="button" onclick="window.${fnName}('csv')" class="ons-float-item"><span>Export CSV</span></button>
+          <button type="button" onclick="window.${fnName}('pdf')" class="ons-float-item"><span>Export PDF</span></button>
         </div>
       </div>
     ` : '';
@@ -2317,19 +2317,19 @@
       headerActions = `
         <button type="button" onclick="window.openObatWizardModal()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Obat Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Obat</span></button>
         <div class="ons-dd-wrap inline-block">
-          <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold">⚙️ Alat &amp; Massal &#9662;</button>
+          <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.82.33V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-.33-2.82H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 2.82-.33V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0 .33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Alat &amp; Massal &#9662;</span></button>
           <div class="ons-dd-items hidden">
             <div class="ons-float-hdr">Operasi Massal &amp; Alat</div>
-            <button type="button" onclick="window.openImportObatModal()" class="ons-float-item"><span>📥</span><span>Tambah Sekaligus (Import Excel/CSV)</span></button>
-            <button type="button" onclick="window.openObatBatchEditModal()" class="ons-float-item"><span>✏️</span><span>Ubah Sekaligus</span></button>
-            <button type="button" onclick="window.openBulkMarginWizard()" class="ons-float-item"><span>📊</span><span>Evaluasi Margin Massal</span></button>
-            <button type="button" onclick="window.openPrintMasterLabelsModal()" class="ons-float-item"><span>🔖</span><span>Cetak Barcode Massal</span></button>
+            <button type="button" onclick="window.openImportObatModal()" class="ons-float-item"><span>Tambah Sekaligus (Import Excel/CSV)</span></button>
+            <button type="button" onclick="window.openObatBatchEditModal()" class="ons-float-item"><span>Ubah Sekaligus</span></button>
+            <button type="button" onclick="window.openBulkMarginWizard()" class="ons-float-item"><span>Evaluasi Margin Massal</span></button>
+            <button type="button" onclick="window.openPrintMasterLabelsModal()" class="ons-float-item"><span>Cetak Barcode Massal</span></button>
             ${(() => {
               const chgCount = S().getTodayChangedPriceObatIds ? S().getTodayChangedPriceObatIds().length : 0;
-              return `<button type="button" onclick="window.openChangedPriceLabelsModal()" class="ons-float-item"><span>🏷️</span><span>Label Harga Berubah Hari Ini${chgCount > 0 ? ` <b class="text-emerald-600">(${chgCount})</b>` : ''}</span></button>`;
+              return `<button type="button" onclick="window.openChangedPriceLabelsModal()" class="ons-float-item"><span>Label Harga Berubah Hari Ini${chgCount > 0 ? ` <b class="text-emerald-600">(${chgCount})</b>` : ''}</span></button>`;
             })()}
             <div class="ons-float-sep"></div>
-            <button type="button" onclick="window.syncAutoDetectGolonganBpom()" class="ons-float-item"><span>⚡</span><span>Deteksi Golongan BPOM Otomatis</span></button>
+            <button type="button" onclick="window.syncAutoDetectGolonganBpom()" class="ons-float-item"><span>Deteksi Golongan BPOM Otomatis</span></button>
           </div>
         </div>
         ${exportBtns('exportMasterObat')}
@@ -8919,9 +8919,9 @@
         <div class="ons-glance-tile">
           <div class="flex items-center justify-between gap-1.5">
             <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Mutasi Antar-Cabang</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-purple-500/10 text-purple-700 dark:text-purple-300">Cabang</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500/10 text-sky-700 dark:text-sky-300">Cabang</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-purple-600">${cabangCount} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">mutasi</span></div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-sky-600">${cabangCount} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">mutasi</span></div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Distribusi persediaan antar unit cabang</div>
         </div>
         ${seeCost ? `
@@ -9536,13 +9536,13 @@
         <div class="flex flex-wrap items-center gap-2 text-xs">
           <div class="flex items-center gap-1">
             <span class="font-semibold" style="color:var(--ons-text-soft)">Periode:</span>
-            <select aria-label="Pilih Periode Bulan" class="ons-select text-xs py-1 min-h-0" onchange="window.setSuhuSelectedMonth(this.value)">
+            <select aria-label="Pilih Periode Bulan" class="ons-select text-xs py-1 min-h-0 w-28" onchange="window.setSuhuSelectedMonth(this.value)">
               ${months.map((m) => `<option value="${m}" ${suhuSelectedMonth === m ? 'selected' : ''}>${m}</option>`).join('')}
             </select>
           </div>
           <div class="flex items-center gap-1">
             <span class="font-semibold" style="color:var(--ons-text-soft)">Unit:</span>
-            <select aria-label="Pilih Unit Lokasi" class="ons-select text-xs py-1 min-h-0" onchange="window.setSuhuUnitFilter(this.value)">
+            <select aria-label="Pilih Unit Lokasi" class="ons-select text-xs py-1 min-h-0 w-44" onchange="window.setSuhuUnitFilter(this.value)">
               <option value="">Semua Unit (${currentUnits.length})</option>
               ${currentUnits.map((u) => `<option value="${S().esc(u)}" ${suhuUnitFilter === u ? 'selected' : ''}>${S().esc(u)}</option>`).join('')}
             </select>
@@ -9683,8 +9683,9 @@
       <div class="ons-card p-4 space-y-3 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5" style="border-color:var(--ons-border)">
           <div>
-            <div class="font-extrabold text-sm flex items-center gap-1.5">
-              <span>${suhuActiveKategori === 'ruangan' ? '🌡️ Form Pemantauan Suhu Ruangan & Gudang (CDOB 15–25°C)' : '🧊 Form Pemantauan Suhu Kulkas Cold-Chain (CDOB 2–8°C)'}</span>
+            <div class="font-extrabold text-sm flex items-center gap-2">
+              <svg class="w-4 h-4 text-sky-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+              <span>${suhuActiveKategori === 'ruangan' ? 'Form Pemantauan Suhu Ruangan & Gudang (CDOB 15–25°C)' : 'Form Pemantauan Suhu Kulkas Cold-Chain (CDOB 2–8°C)'}</span>
             </div>
             <p class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">
               ${suhuActiveKategori === 'ruangan'
@@ -9758,8 +9759,9 @@
       <div class="ons-card p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="font-extrabold text-sm flex items-center gap-1.5">
-              <span>📈 Grafik Fluktuasi Suhu &mdash; Periode ${suhuSelectedMonth}</span>
+            <h3 class="font-extrabold text-sm flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              <span>Grafik Fluktuasi Suhu &mdash; Periode ${suhuSelectedMonth}</span>
               <span class="badge-bpom bpom-bebas text-[10px]">VEKTOR SVG PRESISI CDOB</span>
             </h3>
             <p class="text-[11px]" style="color:var(--ons-text-soft)">
@@ -11175,20 +11177,20 @@
       <div class="p-3.5 rounded-2xl border bg-gradient-to-r from-blue-50/70 via-indigo-50/40 to-white dark:from-slate-800/80 dark:via-slate-800/50 dark:to-slate-900 space-y-2.5" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <span class="text-base">🚚</span>
+            <span class="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></span>
             <div>
               <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">Paket Pesanan Otomatis per Supplier PBF (${Object.keys(groupedPbf).length} Distributor):</span>
               <span class="text-[11px] text-slate-500 ml-1">Klik distributor untuk langsung membuat draft SP terkelompok</span>
             </div>
           </div>
-          <button type="button" onclick="window.generateSpFromDefecta()" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 text-blue-700 font-bold border border-blue-300 dark:border-blue-700">⚡ Terbitkan Semua SP Sekaligus</button>
+          <button type="button" onclick="window.generateSpFromDefecta()" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 text-blue-700 font-bold border border-blue-300 dark:border-blue-700">Terbitkan Semua SP Sekaligus</button>
         </div>
         <div class="flex flex-wrap gap-2">
           ${Object.keys(groupedPbf).map((pbfName) => {
             const pbfItems = groupedPbf[pbfName];
             const pbfVal = pbfItems.reduce((sum, o) => sum + getOrderQty(o) * Number(o.hpp_terakhir || o.hpp_avg || 0), 0);
             return `<button type="button" onclick="window.generateSpFromDefecta('${S().escJs(pbfName)}')" class="ons-btn text-xs py-1.5 px-3 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-white dark:bg-slate-900 hover:border-blue-500 hover:shadow-sm font-semibold flex items-center gap-2 group">
-              <span class="group-hover:text-blue-600 transition-colors">🏢 ${S().esc(pbfName)}</span>
+              <span class="group-hover:text-blue-600 transition-colors">${S().esc(pbfName)}</span>
               <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">${pbfItems.length} item</span>
               <span class="font-mono-num text-[11px] text-slate-500 dark:text-slate-400 font-bold">${S().rp(pbfVal)}</span>
             </button>`;
@@ -11200,7 +11202,8 @@
       <details class="ons-card p-3.5 rounded-xl text-xs group cursor-pointer">
         <summary class="font-bold flex items-center justify-between select-none">
           <div class="flex items-center gap-2 text-slate-800 dark:text-slate-200">
-            <span>📋 Direktori SLA &amp; Termin Kredit Distributor PBF Resmi (${st.supplierPbf.length} PBF)</span>
+            <svg class="w-4 h-4 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+            <span>Direktori SLA &amp; Termin Kredit Distributor PBF Resmi (${st.supplierPbf.length} PBF)</span>
             <span class="text-[10px] text-slate-400 font-normal">(Klik untuk melihat SLA, lead time &amp; TOP)</span>
           </div>
           <span class="text-slate-400 group-open:rotate-180 transition-transform">&darr;</span>
@@ -11249,7 +11252,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-mono-num font-bold text-blue-600">Total Est. PO: ${S().rp(estTotalPo)}</span>
-            <button type="button" onclick="window.exportDefectaList('xlsx')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">📊 Unduh Excel</button>
+            <button type="button" onclick="window.exportDefectaList('xlsx')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Unduh Excel</span></button>
           </div>
         </div>
 
@@ -12490,7 +12493,7 @@
                 <div class="flex flex-wrap gap-2">
                   <button type="button" onclick="window.setFakturTab('defecta')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-bold">Defecta</button>
                   <button type="button" onclick="window.setFakturTab('harga')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-bold">Analisis Pembelian &amp; Margin</button>
-                  <button type="button" onclick="window.openRopCalculatorModal()" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold">🧮 Hitung ROP &amp; Usulkan Restok</button>
+                  <button type="button" onclick="window.openRopCalculatorModal()" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold inline-flex items-center gap-1"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg><span>Hitung ROP &amp; Usulkan Restok</span></button>
                   <button type="button" onclick="window.pullLowStockToPlans()" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">+ Tarik Item Defecta ke Rencana</button>
                 </div>
               </div>
@@ -13007,9 +13010,9 @@
               <span class="ons-cockpit-val font-mono-num ${dueSoonCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">${dueSoonCount} <span class="text-xs font-normal">Faktur</span></span>
               
             </div>
-            <div onclick="window.setFakturTab('konsinyasi')" class="ons-cockpit-card is-purple cursor-pointer transition-all hover:scale-[1.01]">
+            <div onclick="window.setFakturTab('konsinyasi')" class="ons-cockpit-card is-sky cursor-pointer transition-all hover:scale-[1.01]">
               <span class="ons-cockpit-label">Konsinyasi Belum Settle</span>
-              <span class="ons-cockpit-val font-mono-num text-indigo-600 dark:text-indigo-400">${S().rp(konsPendingNominal)}</span>
+              <span class="ons-cockpit-val font-mono-num text-sky-600 dark:text-sky-400">${S().rp(konsPendingNominal)}</span>
               
             </div>
           </div>
@@ -13018,11 +13021,11 @@
             <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5" style="border-color:var(--ons-border)">
               <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span class="text-xs font-bold text-slate-500 uppercase mr-1">Pilihan Data:</span>
-                <button type="button" onclick="window.setFakturPilihanData('FAKTUR')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'FAKTUR' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">📄 Faktur (${allFaktur.length})</button>
-                <button type="button" onclick="window.setFakturPilihanData('PRODUK')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'PRODUK' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">📦 Produk</button>
-                <button type="button" onclick="window.setFakturPilihanData('PENERIMA')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'PENERIMA' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">👤 Penerima</button>
-                <button type="button" onclick="window.setFakturPilihanData('SUPPLIER')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'SUPPLIER' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">🏢 Supplier</button>
-                <button type="button" onclick="window.setFakturPilihanData('MARGIN')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'MARGIN' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">📊 Analisa Margin</button>
+                <button type="button" onclick="window.setFakturPilihanData('FAKTUR')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'FAKTUR' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Faktur (${allFaktur.length})</button>
+                <button type="button" onclick="window.setFakturPilihanData('PRODUK')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'PRODUK' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Produk</button>
+                <button type="button" onclick="window.setFakturPilihanData('PENERIMA')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'PENERIMA' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Penerima</button>
+                <button type="button" onclick="window.setFakturPilihanData('SUPPLIER')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'SUPPLIER' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Supplier</button>
+                <button type="button" onclick="window.setFakturPilihanData('MARGIN')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'MARGIN' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Analisa Margin</button>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="window.openFakturDraftModal()" class="ons-btn ons-btn-emerald text-xs font-bold">Draft (${fakturDrafts.length})</button>
@@ -16592,7 +16595,7 @@
       <div class="ons-subhero-banner is-konsinyasi mb-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-indigo-600/10 text-indigo-600 border border-indigo-600/20 flex items-center justify-center shrink-0 shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-sky-600/10 text-sky-600 border border-sky-600/20 flex items-center justify-center shrink-0 shadow-sm">
               ${dynamicKonsIcon}
             </div>
             <div>
@@ -16603,17 +16606,17 @@
             ${konsSubTab === 'masuk' ? `
               <button type="button" onclick="window.openInputKonsinyasi()" class="ons-btn ons-btn-primary text-xs font-bold shadow-sm">+ Input Konsinyasi</button>
               <button type="button" onclick="window.openKonsinyasiDraftModal()" class="ons-btn ons-btn-ghost text-xs">Draft (${knsDrafts.length})</button>
-              <button type="button" onclick="window.bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs" title="Sinkronkan data server">🔄 Sinkron</button>
+              <button type="button" onclick="window.bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs inline-flex items-center gap-1.5" title="Sinkronkan data server"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Sinkron</span></button>
             ` : konsSubTab === 'status' ? `
-              <button type="button" onclick="window.bootLoadState(true)" class="ons-btn ons-btn-primary text-xs font-bold shadow-sm">🔄 Rekonsiliasi Penjualan</button>
-              <button type="button" onclick="window.printKonsinyasiStokA4()" class="ons-btn ons-btn-ghost text-xs font-bold">🖨️ Cetak Rekap</button>
+              <button type="button" onclick="window.bootLoadState(true)" class="ons-btn ons-btn-primary text-xs font-bold shadow-sm inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Rekonsiliasi Penjualan</span></button>
+              <button type="button" onclick="window.printKonsinyasiStokA4()" class="ons-btn ons-btn-ghost text-xs font-bold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak Rekap</span></button>
             ` : konsSubTab === 'retur' ? `
               <button type="button" onclick="window.openCreateReturKonsinyasiModal ? window.openCreateReturKonsinyasiModal() : window.openInputKonsinyasi()" class="ons-btn ons-btn-primary text-xs font-bold shadow-sm">+ Buat Retur Konsinyasi</button>
-              <button type="button" onclick="window.bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs">🔄 Sinkron</button>
+              <button type="button" onclick="window.bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Sinkron</span></button>
             ` : `
-              <button type="button" onclick="window.printKonsinyasiStokA4()" class="ons-btn ons-btn-primary text-xs font-bold shadow-sm">🖨️ Cetak Stok A4</button>
+              <button type="button" onclick="window.printKonsinyasiStokA4()" class="ons-btn ons-btn-primary text-xs font-bold shadow-sm inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak Stok A4</span></button>
               <button type="button" onclick="window.openInputKonsinyasi()" class="ons-btn ons-btn-ghost text-xs font-bold">+ Input Baru</button>
-              <button type="button" onclick="window.bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs">🔄 Sinkron</button>
+              <button type="button" onclick="window.bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Sinkron</span></button>
             `}
           </div>
         </div>
@@ -16628,7 +16631,7 @@
             <span class="ons-cockpit-val font-mono-num">${filteredMasukRows.length} <span class="text-xs font-normal text-slate-500">Faktur</span></span>
             
           </div>
-          <div class="ons-cockpit-card is-purple">
+          <div class="ons-cockpit-card is-blue">
             <span class="ons-cockpit-label">Total Batch Titipan</span>
             <span class="ons-cockpit-val font-mono-num">${allItems.length} <span class="text-xs font-normal text-slate-500">Batch</span></span>
             
@@ -16659,7 +16662,7 @@
             <span class="ons-cockpit-val font-mono-num text-amber-600 dark:text-amber-400">${S().rp(totalNilaiRetur)}</span>
             
           </div>
-          <div class="ons-cockpit-card is-purple">
+          <div class="ons-cockpit-card is-emerald">
             <span class="ons-cockpit-label">Penitip Penerima Retur</span>
             <span class="ons-cockpit-val font-mono-num">${penitipReturCount} <span class="text-xs font-normal text-slate-500">Supplier</span></span>
             
@@ -16670,9 +16673,9 @@
             <span class="ons-cockpit-val font-mono-num">${stokRowsFiltered.length} <span class="text-xs font-normal text-slate-500">Batch</span></span>
             
           </div>
-          <div class="ons-cockpit-card is-purple">
+          <div class="ons-cockpit-card is-blue">
             <span class="ons-cockpit-label">Total Unit Fisik Sisa</span>
-            <span class="ons-cockpit-val font-mono-num text-indigo-600 dark:text-indigo-400">${totalQtyStok} <span class="text-xs font-normal text-slate-500">Unit</span></span>
+            <span class="ons-cockpit-val font-mono-num text-sky-600 dark:text-sky-400">${totalQtyStok} <span class="text-xs font-normal text-slate-500">Unit</span></span>
             
           </div>
           <div class="ons-cockpit-card is-emerald">
@@ -16691,7 +16694,7 @@
             <span class="ons-cockpit-val font-mono-num text-blue-600">${filteredTerjual} <span class="text-xs font-normal text-slate-500">Unit</span></span>
             
           </div>
-          <div class="ons-cockpit-card is-purple">
+          <div class="ons-cockpit-card is-blue">
             <span class="ons-cockpit-label">Unit Sisa Titipan</span>
             <span class="ons-cockpit-val font-mono-num">${filteredSisa} <span class="text-xs font-normal text-slate-500">Unit</span></span>
             

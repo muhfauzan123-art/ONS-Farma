@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.95.0"/>
+  <meta name="application-version" content="v18.96.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.95.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.96.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.95.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.95.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.96.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.96.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,13 +31,13 @@
 
   <!-- Core Bundle Ringan (<1MB) untuk Login, Katalog Publik, Struk QR, Dashboard & Kasir POS Instan -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.95.0"></script>
-  <script src="./js/config.js?v=18.95.0"></script>
-  <script src="./js/struk-engine.js?v=18.95.0"></script>
-  <script src="./js/demo-engine.js?v=18.95.0"></script>
-  <script src="./js/api-turbo.js?v=18.95.0"></script>
-  <script src="./js/store.js?v=18.95.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.95.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.96.0"></script>
+  <script src="./js/config.js?v=18.96.0"></script>
+  <script src="./js/struk-engine.js?v=18.96.0"></script>
+  <script src="./js/demo-engine.js?v=18.96.0"></script>
+  <script src="./js/api-turbo.js?v=18.96.0"></script>
+  <script src="./js/store.js?v=18.96.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.96.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -407,59 +407,61 @@
         const st = ONSStore.AppState;
         const curView = st.activeView;
 
-        const allItems = [];
-        tree.forEach((sect) => {
-          (sect.items || []).forEach((item) => allItems.push(item));
-        });
+        return tree.map((sect, sIdx) => {
+          const itemsHtml = (sect.items || []).map((item) => {
+            const isAct = curView === item.viewId;
+            const bVal = item.badgeKey ? Number(badges[item.badgeKey] || 0) : 0;
+            const tabs = item.tabs || [];
+            const hasTabs = tabs.length > 1;
+            const defSub = tabs.length ? tabs[0].subTab : '';
+            const curSub = (st.subTabs && st.subTabs[item.viewId]) || defSub;
+            const isOpen = hasTabs && openSubmenus.has(item.viewId);
 
-        return allItems.map((item) => {
-          const isAct = curView === item.viewId;
-          const bVal = item.badgeKey ? Number(badges[item.badgeKey] || 0) : 0;
-          const tabs = item.tabs || [];
-          const hasTabs = tabs.length > 1;
-          const defSub = tabs.length ? tabs[0].subTab : '';
-          const curSub = (st.subTabs && st.subTabs[item.viewId]) || defSub;
-          const isOpen = hasTabs && openSubmenus.has(item.viewId);
-
-          return `<div class="ons-nav-group ${isOpen ? 'is-open' : ''} ${isAct ? 'has-active' : ''}" data-nav-group-id="${item.viewId}">
-            <div data-nav-row-id="${item.viewId}" class="ons-nav-row ${isAct ? 'active' : ''}">
-              <button type="button"
-                data-nav-id="${item.viewId}"
-                title="${ONSStore.esc(item.label)}"
-                onclick="window.onSelectMenuItem('${item.viewId}','${defSub}',${hasTabs})"
-                class="ons-nav-row-btn">
-                ${svgIcon(item.icon, 'ons-menu-icon')}
-                <span class="truncate ons-hide-collapsed font-semibold">${ONSStore.esc(item.label)}</span>
-              </button>
-              ${bVal > 0 ? `<span class="ons-nav-badge ons-hide-collapsed ${item.badgeTone || ''}">${bVal}</span>` : ''}
-              ${hasTabs ? `<button type="button"
-                data-subcaret-id="${item.viewId}"
-                aria-label="Buka atau tutup sub-menu ${ONSStore.esc(item.label)}"
-                aria-expanded="${isOpen ? 'true' : 'false'}"
-                onclick="window.toggleMenuSub('${item.viewId}')"
-                class="ons-nav-caret ons-hide-collapsed"
-                title="${isOpen ? 'Tutup sub-menu' : 'Buka sub-menu'} (${tabs.length})">
-                ${svgIcon('chevron', 'ons-chevron-sub')}
-              </button>` : ''}
-            </div>
-            ${hasTabs ? `<div data-subwrap-id="${item.viewId}" class="ons-nav-subwrap ${isOpen ? 'is-open' : ''}">
-              <div class="ons-nav-subinner">
-                <div class="ons-submenu-list">
-                  ${tabs.map((t) => {
-                    const subAct = isAct && curSub === t.subTab;
-                    return `<button type="button"
-                      data-subnav-id="${item.viewId}:${t.subTab}"
-                      onclick="navigateView('${item.viewId}','${t.subTab}')"
-                      class="ons-submenu-btn ${subAct ? 'active' : ''}">
-                      <span class="flex items-center gap-2 min-w-0">
-                        <span class="ons-submenu-dot"></span>
-                        <span class="truncate">${ONSStore.esc(t.label)}</span>
-                      </span>
-                    </button>`;
-                  }).join('')}
-                </div>
+            return `<div class="ons-nav-group ${isOpen ? 'is-open' : ''} ${isAct ? 'has-active' : ''}" data-nav-group-id="${item.viewId}">
+              <div data-nav-row-id="${item.viewId}" class="ons-nav-row ${isAct ? 'active' : ''}">
+                <button type="button"
+                  data-nav-id="${item.viewId}"
+                  title="${ONSStore.esc(item.label)}"
+                  onclick="window.onSelectMenuItem('${item.viewId}','${defSub}',${hasTabs})"
+                  class="ons-nav-row-btn">
+                  ${svgIcon(item.icon, 'ons-menu-icon')}
+                  <span class="truncate ons-hide-collapsed font-semibold">${ONSStore.esc(item.label)}</span>
+                </button>
+                ${bVal > 0 ? `<span class="ons-nav-badge ons-hide-collapsed ${item.badgeTone || ''}">${bVal}</span>` : ''}
+                ${hasTabs ? `<button type="button"
+                  data-subcaret-id="${item.viewId}"
+                  aria-label="Buka atau tutup sub-menu ${ONSStore.esc(item.label)}"
+                  aria-expanded="${isOpen ? 'true' : 'false'}"
+                  onclick="window.toggleMenuSub('${item.viewId}')"
+                  class="ons-nav-caret ons-hide-collapsed"
+                  title="${isOpen ? 'Tutup sub-menu' : 'Buka sub-menu'} (${tabs.length})">
+                  ${svgIcon('chevron', 'ons-chevron-sub')}
+                </button>` : ''}
               </div>
-            </div>` : ''}
+              ${hasTabs ? `<div data-subwrap-id="${item.viewId}" class="ons-nav-subwrap ${isOpen ? 'is-open' : ''}">
+                <div class="ons-nav-subinner">
+                  <div class="ons-submenu-list">
+                    ${tabs.map((t) => {
+                      const subAct = isAct && curSub === t.subTab;
+                      return `<button type="button"
+                        data-subnav-id="${item.viewId}:${t.subTab}"
+                        onclick="navigateView('${item.viewId}','${t.subTab}')"
+                        class="ons-submenu-btn ${subAct ? 'active' : ''}">
+                        <span class="flex items-center gap-2 min-w-0">
+                          <span class="ons-submenu-dot"></span>
+                          <span class="truncate">${ONSStore.esc(t.label)}</span>
+                        </span>
+                      </button>`;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>` : ''}
+            </div>`;
+          }).join('');
+
+          return `<div class="ons-sidebar-sect ${sIdx === 0 ? 'is-first' : ''}">
+            <div class="ons-sidebar-sect-label ons-hide-collapsed">${ONSStore.esc(sect.label)}</div>
+            ${itemsHtml}
           </div>`;
         }).join('');
       }
@@ -853,7 +855,7 @@
             <div class="px-2 ons-nav-profile-name font-medium truncate"><b>${ONSStore.esc((st.user && st.user.nama_lengkap) || '')}</b></div>
             <div class="grid grid-cols-2 gap-2 px-1">
               <button type="button" onclick="ONSStore.toggleDarkMode();window.closeMobileDrawer();renderApp();" class="ons-btn ons-btn-ghost text-xs py-2 justify-center">${st.darkMode ? svgIcon('sun', 'w-4 h-4') : svgIcon('moon', 'w-4 h-4')}<span>${st.darkMode ? 'Mode Terang' : 'Mode Malam'}</span></button>
-              <button type="button" onclick="window.closeMobileDrawer();bootLoadState(true);window.toast && window.toast('Data berhasil disegarkan','ok')" class="ons-btn ons-btn-ghost text-xs py-2 justify-center"><span>↻ Segarkan</span></button>
+              <button type="button" onclick="window.closeMobileDrawer();bootLoadState(true);window.toast && window.toast('Data berhasil disegarkan','ok')" class="ons-btn ons-btn-ghost text-xs py-2 justify-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg><span>Segarkan</span></button>
             </div>
               <button type="button" onclick="window.closeMobileDrawer();window.showShortcutCheatSheet && window.showShortcutCheatSheet();" class="ons-btn ons-btn-ghost ons-drawer-kbd-btn text-xs py-1.5 w-full justify-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M7 16h10"/></svg><span>Pintasan Keyboard [?]</span></button>
             <button onclick="window.closeMobileDrawer();logoutUser();" class="ons-nav-btn ons-nav-logout-btn">${svgIcon('logout')}<span>Keluar Sesi</span></button>
@@ -1984,10 +1986,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.95.0):
+       * Lazy Module Loader ERP (v18.96.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.95.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.96.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -2956,10 +2958,10 @@
                   <button id="pwaInstallBtn" onclick="window.triggerPwaInstall()" class="ons-btn ons-btn-primary text-xs hidden font-bold">Install</button>
                   <button onclick="window.lockScreenNow()" aria-label="Kunci Layar Segera" title="Kunci Layar Segera" class="ons-topbar-icon-btn hidden sm:flex h-9 px-2 sm:px-2.5 rounded-xl text-white hover:bg-white/20 items-center justify-center gap-1 shadow-sm transition-all" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);color:#FFFFFF">${svgIcon('shield', 'w-4 h-4')}<span class="hidden xl:inline text-white font-medium">Kunci</span></button>
                   <button onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="Ganti Tema Terang atau Malam" class="ons-topbar-icon-btn hidden sm:flex w-9 h-9 rounded-xl text-white hover:bg-white/20 items-center justify-center shadow-sm transition-all" style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);color:#FFFFFF" title="Tema">${st.darkMode ? svgIcon('sun', 'w-4 h-4') : svgIcon('moon', 'w-4 h-4')}</button>
-                  <button type="button" onclick="navigateView('settings','profil')" class="w-8 h-8 rounded-full bg-white text-blue-700 font-bold text-xs flex items-center justify-center border border-white/80 shrink-0 shadow-sm" title="Profil Pengguna">
+                  <button type="button" onclick="navigateView('settings','profil')" class="w-8 h-8 rounded-full bg-white text-blue-700 font-bold text-xs flex items-center justify-center border border-white/80 shrink-0 shadow-sm" title="${ONSStore.esc(st.user.nama_lengkap || 'Profil Pengguna')}">
                     ${(fotoPem && ONSStore.getRole() === 'Pemilik')
                       ? `<img src="${ONSStore.esc(fotoPem)}" alt="Foto" class="w-full h-full rounded-full object-cover"/>`
-                      : 'AP'}
+                      : ONSStore.esc(initials)}
                   </button>
                 </div>
               </header>

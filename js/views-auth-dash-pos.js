@@ -2509,10 +2509,10 @@
 
         <div class="ons-glance-tile cursor-pointer" onclick="navigateView('faktur','pbf')">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span class="text-[10.5px] font-bold text-purple-600 dark:text-purple-400 uppercase tracking-wider leading-tight">Distributor &amp; Mitra</span>
-            <span class="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h1"/><path d="M9 13h1"/></svg></span>
+            <span class="text-[10.5px] font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider leading-tight">Distributor &amp; Mitra</span>
+            <span class="w-7 h-7 rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9h1"/><path d="M9 13h1"/></svg></span>
           </div>
-          <div class="text-base sm:text-lg font-extrabold font-mono-num text-purple-600 dark:text-purple-400 leading-tight">${st.supplierPbf.length} PBF &bull; ${(st.masterDokter || st.dokterPerujuk || []).length} Dokter</div>
+          <div class="text-base sm:text-lg font-extrabold font-mono-num text-cyan-600 dark:text-cyan-400 leading-tight">${st.supplierPbf.length} PBF &bull; ${(st.masterDokter || st.dokterPerujuk || []).length} Dokter</div>
           <div class="text-[10.5px] mt-1 leading-snug" style="color:var(--ons-text-soft)">Jaringan pengadaan apotek</div>
         </div>
       </div>
@@ -2660,9 +2660,9 @@
               <div class="text-base font-extrabold font-mono-num mt-0.5 ${c2 > 0 ? 'text-amber-600' : 'text-emerald-600'}">${c2} Nota</div>
               <div class="text-[10px] truncate" style="color:var(--ons-text-soft)">Total ${S().rp(rad.returVoid.reduce((s, x) => s + Number(x.nominal || 0), 0))}</div>
             </button>
-            <button type="button" onclick="window.openAntiKebocoranDetailModal('stokKurangManual')" class="text-left p-2.5 rounded-xl border transition hover:border-purple-400 ${c3 > 0 ? 'bg-purple-500/8 border-purple-500/30' : ''}" style="${c3 > 0 ? '' : 'background:var(--ons-bg-subtle);border-color:var(--ons-border)'}">
-              <div class="text-[10.5px] font-bold uppercase ${c3 > 0 ? 'text-purple-600' : ''}" style="${c3 > 0 ? '' : 'color:var(--ons-text-soft)'}">Stok Kurang Manual</div>
-              <div class="text-base font-extrabold font-mono-num mt-0.5 ${c3 > 0 ? 'text-purple-600' : 'text-emerald-600'}">${c3} Catatan</div>
+            <button type="button" onclick="window.openAntiKebocoranDetailModal('stokKurangManual')" class="text-left p-2.5 rounded-xl border transition hover:border-sky-400 ${c3 > 0 ? 'bg-sky-500/8 border-sky-500/30' : ''}" style="${c3 > 0 ? '' : 'background:var(--ons-bg-subtle);border-color:var(--ons-border)'}">
+              <div class="text-[10.5px] font-bold uppercase ${c3 > 0 ? 'text-sky-600' : ''}" style="${c3 > 0 ? '' : 'color:var(--ons-text-soft)'}">Stok Kurang Manual</div>
+              <div class="text-base font-extrabold font-mono-num mt-0.5 ${c3 > 0 ? 'text-sky-600' : 'text-emerald-600'}">${c3} Catatan</div>
               <div class="text-[10px] truncate" style="color:var(--ons-text-soft)">Penyesuaian / selisih opname (-)</div>
             </button>
             <button type="button" onclick="window.openAntiKebocoranDetailModal('selisihShift')" class="text-left p-2.5 rounded-xl border transition hover:border-rose-400 ${c4 > 0 ? 'bg-rose-500/8 border-rose-500/30' : ''}" style="${c4 > 0 ? '' : 'background:var(--ons-bg-subtle);border-color:var(--ons-border)'}">
@@ -3961,10 +3961,10 @@
             <div class="text-[10.5px]" style="color:var(--ons-text-soft)">${penyesuaianQty >= 0 ? '+' : ''}${penyesuaianQty} unit selisih</div>
           </div>
 
-          <div class="ons-dash-stat-tile ons-dash-flow-card flex-col items-start gap-1 p-3.5 border-t-2 border-t-purple-500">
+          <div class="ons-dash-stat-tile ons-dash-flow-card flex-col items-start gap-1 p-3.5 border-t-2 border-t-cyan-500">
             <div class="flex items-center justify-between w-full gap-1">
-              <span class="text-[10.5px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-400">(&plusmn;) Mutasi Lain</span>
-              <span class="w-6 h-6 rounded-lg bg-purple-500/12 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xs font-bold shrink-0">&sim;</span>
+              <span class="text-[10.5px] font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">(&plusmn;) Mutasi Lain</span>
+              <span class="w-6 h-6 rounded-lg bg-cyan-500/12 text-cyan-600 dark:text-cyan-400 flex items-center justify-center text-xs font-bold shrink-0">&sim;</span>
             </div>
             <div class="text-[15px] font-extrabold font-mono-num mt-1 leading-tight break-words" style="color:var(--ons-text-main)">${fmtCard(mutasiLainRp, mutasiLainQty)}</div>
             <div class="text-[10.5px]" style="color:var(--ons-text-soft)">${mutasiLainQty >= 0 ? '+' : ''}${mutasiLainQty} unit internal</div>
