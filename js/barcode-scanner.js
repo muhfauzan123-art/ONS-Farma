@@ -102,6 +102,8 @@
     let zxingControls = null;
     let zxingReader = null;
     let torchOn = false;
+    let lastKeepCode = '';
+    let lastKeepTs = 0;
 
     const cleanup = () => {
       stopped = true;
@@ -121,9 +123,31 @@
       }
     };
 
+    const closeScanner = () => {
+      cleanup();
+      S.closeModal();
+    };
+
     const handleDetected = (val) => {
       const clean = String(val || '').trim();
       if (!clean || stopped) return;
+      if (cfg.keepOpen) {
+        const nowTick = Date.now();
+        if (clean === lastKeepCode && (nowTick - lastKeepTs) < 1100) return;
+        lastKeepCode = clean;
+        lastKeepTs = nowTick;
+        if (global.playFeedback) {
+          global.playFeedback('scan');
+        } else {
+          playScanBeep();
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            try { navigator.vibrate(70); } catch (e) {}
+          }
+        }
+        if (statusEl()) statusEl().textContent = 'Terbaca: ' + clean + ' (+1 siap scan berikutnya...)';
+        if (typeof cfg.onDetect === 'function') cfg.onDetect(clean, { close: closeScanner });
+        return;
+      }
       cleanup();
       if (global.playFeedback) {
         global.playFeedback('scan');
@@ -250,7 +274,7 @@
                 const hits = await detector.detect(vid);
                 if (hits && hits.length && hits[0].rawValue) {
                   handleDetected(hits[0].rawValue);
-                  return;
+                  if (!cfg.keepOpen) return;
                 }
               } catch (e) {}
             }

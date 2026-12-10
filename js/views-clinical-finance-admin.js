@@ -33,6 +33,8 @@
   let piutangDueFilter = '';
   let piutangStatusFilter = 'SEMUA';
   let sipnapTab = 'penjualan'; // penjualan | pembelian | persediaan | keuangan | narkotika | pareto | deadstock
+  let sipnapMonth = ''; // YYYY-MM (kosong = bulan berjalan)
+  let sipnapGolFilter = 'SEMUA'; // SEMUA | NARKOTIKA | PSIKOTROPIKA | PREKURSOR | OOT
   let lapJualMode = 'hari'; // hari | produk | faktur | pelanggan | sales
   let lapJualSearchQ = '';
   let lapJualDateFrom = '';
@@ -3142,8 +3144,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const curCab = (st && st.cabangId) || '';
     (st.jurnalKeuangan || []).forEach((j) => {
       if (curCab && curCab !== 'ALL' && j.cabang_id && String(j.cabang_id) !== String(curCab)) return;
+      const jtUp = String(j.jenis_trx || '').toUpperCase();
+      const refUp = String(j.referensi_id || '').toUpperCase();
+      if (jtUp.includes('PENYESUAIAN_STOK') || refUp.includes('[AKUN:NON_KAS_STOK]') || String(j.metode || '').toUpperCase() === 'NON_KAS_STOK') return;
       const akId = _resolveJurnalAkunId(j, accounts);
-      const isMasuk = String(j.jenis_trx || '').toUpperCase().includes('MASUK');
+      const isMasuk = jtUp.includes('MASUK');
       const delta = isMasuk ? Number(j.nominal || 0) : -Number(j.nominal || 0);
       balMap.set(akId, (balMap.get(akId) || 0) + delta);
     });
@@ -3668,7 +3673,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             <option value="LUNAS" ${piutangStatusFilter === 'LUNAS' ? 'selected' : ''}>Lunas</option>
           </select>
         </div>
-        <button type="button" onclick="window.exportPiutangUsahaExcel('list')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Export Excel</span></button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="window.runPiutangDueReminders()" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5" title="Kirim Reminder WA Otomatis untuk piutang H-3 / H-0 dan pasien PRB jatuh tempo"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Kirim Reminder H-3 / H-0</span></button>
+          <button type="button" onclick="window.exportPiutangUsahaExcel('list')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Export Excel</span></button>
+        </div>
       </div>
 
       <div class="ons-table-wrap">
@@ -3693,7 +3701,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               const isPaid = String(pt.status_piutang || '').toUpperCase() === 'LUNAS';
               const invNo = pt.no_invoice || pt.kode_faktur || pt.id_piutang;
               const waMsg = 'Yth. ' + (pt.nama_pelanggan || 'Pelanggan') + ', pengingat tagihan tempo Apotek ONS Farma untuk nota ' + invNo + ' jatuh tempo ' + (pt.tgl_jatuh_tempo || '-') + ' sebesar ' + S().rp(pt.sisa_piutang || 0) + '. Terima kasih.';
-              const waUrl = S().buildWaUrl ? S().buildWaUrl(pt.no_wa || '', waMsg) : ('https://wa.me/?text=' + encodeURIComponent(waMsg));
+              const custMbr = (S().AppState.members || []).find((m) => (pt.id_member && String(m.id_member) === String(pt.id_member)) || (pt.nama_pelanggan && String(m.nama_pasien || '').toLowerCase() === String(pt.nama_pelanggan || '').toLowerCase()));
+              const rawWa = String(pt.no_wa || (custMbr && (custMbr.no_hp || custMbr.no_wa)) || '').trim();
+              const hasWaPhone = rawWa.replace(/\D/g, '').length >= 8;
+              const waUrl = hasWaPhone && S().buildWaUrl ? S().buildWaUrl(rawWa, waMsg) : '';
               return `<tr>
                 <td class="font-mono-num text-xs text-slate-400">${idx + 1}</td>
                 <td class="text-xs">
@@ -3716,7 +3727,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                   <div class="inline-flex items-center gap-1">
                     ${!isPaid ? `<button type="button" onclick="window.openPayPiutangModal('${S().escJs(pt.id_piutang)}','${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Cicil / Lunas</button>` : ''}
                     ${!isPaid ? `<button type="button" onclick="window.openBuatTtfModal('${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.total_tagihan || 0)})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">TTF</button>` : ''}
-                    ${!isPaid ? `<a target="_blank" rel="noopener" href="${S().esc(waUrl)}" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-emerald-600 dark:text-emerald-400 font-semibold inline-flex items-center gap-1" title="Kirim Tagihan WA"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>` : ''}
+                    ${!isPaid ? (hasWaPhone && waUrl
+                      ? `<a target="_blank" rel="noopener" href="${S().esc(waUrl)}" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-emerald-600 dark:text-emerald-400 font-semibold inline-flex items-center gap-1" title="Kirim Tagihan WA ke ${S().esc(rawWa)}"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>`
+                      : `<button type="button" onclick="window.toast('Nomor WhatsApp debitur belum diisi. Lengkapi data nomor HP/WA pelanggan terlebih dahulu.','warn')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-slate-400 font-semibold inline-flex items-center gap-1" title="Nomor WA debitur belum terdaftar"><span>WA Kosong</span></button>`) : ''}
                   </div>
                 </td>
               </tr>`;
@@ -5574,13 +5587,17 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             return openBills.map((t) => {
               const sisa = Math.max(0, Number(t.Netto || 0) - Number(t.Terbayar || 0));
               const msg = `Halo Kak ${t.Nama_Pasien}, mengingatkan tagihan ${namaApotek} (${t.Deskripsi || t.ID}) sebesar ${S().rp(sisa)} dengan jatuh tempo ${t.JatuhTempo || '-'}. Terima kasih.`;
-              const href = S().buildWaUrl ? S().buildWaUrl(t.HP_Pasien || '', msg) : ('https://wa.me/?text=' + encodeURIComponent(msg));
+              const rawHp = String(t.HP_Pasien || '').trim();
+              const hasHp = rawHp.replace(/\D/g, '').length >= 8;
+              const href = hasHp && S().buildWaUrl ? S().buildWaUrl(rawHp, msg) : '';
               return `<div class="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
                 <div>
-                  <div class="font-bold">${S().esc(t.Nama_Pasien)} <span class="font-mono-num" style="color:var(--ons-text-soft)">(${S().esc(t.HP_Pasien || 'Pilih kontak di WA')})</span></div>
+                  <div class="font-bold">${S().esc(t.Nama_Pasien)} <span class="font-mono-num" style="color:var(--ons-text-soft)">(${S().esc(hasHp ? rawHp : 'No. WA belum diisi')})</span></div>
                   <div style="color:var(--ons-text-soft)">${S().esc(t.Deskripsi)} &bull; Sisa: <b class="text-red-600 font-mono-num">${S().rp(sisa)}</b> &bull; JT: ${S().esc(t.JatuhTempo || '-')}</div>
                 </div>
-                <a target="_blank" rel="noopener" href="${S().esc(href)}" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold">Kirim WA Manual (Gratis)</a>
+                ${hasHp && href
+                  ? `<a target="_blank" rel="noopener" href="${S().esc(href)}" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold">Kirim WA Manual (Gratis)</a>`
+                  : `<button type="button" onclick="window.toast('Nomor WhatsApp pasien belum terdaftar. Lengkapi nomor WA di profil pasien.','warn')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 text-slate-400 font-semibold">No. WA Kosong</button>`}
               </div>`;
             }).join('');
           })()}
@@ -5719,8 +5736,27 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.runWaReminderNow = async () => {
     try {
       const res = await API().callApi('reminder.run', {}, { isWrite: true });
-      global.toast(res.queued + ' reminder WA pasien berhasil diantrikan di luar lock!', 'ok');
+      const skippedNoHp = Number(res.skipped_no_phone || 0);
+      global.toast(res.queued + ' reminder WA pasien berhasil diantrikan di luar lock!' + (skippedNoHp > 0 ? ' (' + skippedNoHp + ' dilewati: no. WA kosong)' : ''), 'ok');
     } catch (e) { global.toast(e.message, 'err'); }
+  };
+
+  global.runPiutangDueReminders = async () => {
+    try {
+      const prev = await API().callApi('reminder.preview', { scope: 'ALL' });
+      const cands = (prev && prev.candidates) || [];
+      if (!cands.length) {
+        return global.toast('Tidak ada tagihan piutang H-3 / H-0 atau jadwal PRB jatuh tempo saat ini.', 'info');
+      }
+      const res = await API().callApi('reminder.run', { scope: 'ALL' }, { isWrite: true });
+      const queued = Number((res && res.queued) || 0);
+      const dup = Number((res && res.skipped_duplicate) || 0);
+      const noHp = Number((res && res.skipped_no_phone) || 0);
+      const parts = [queued + ' reminder H-3/H-0 diantrikan'];
+      if (dup > 0) parts.push(dup + ' sudah dikirim hari ini');
+      if (noHp > 0) parts.push(noHp + ' dilewati (no. WA kosong)');
+      global.toast(parts.join(' • ') + '.', queued > 0 ? 'ok' : 'info');
+    } catch (e) { global.toast(e.message || 'Gagal menjalankan reminder otomatis.', 'err'); }
   };
 
   /**
@@ -8095,27 +8131,58 @@ S. prn 3 dd 1 tab</textarea>
     return [];
   }
 
-  function _buildSipnapRows(st) {
+  function _isSipnapItemGol(golStr, golFilter) {
+    const g = String(golStr || '').toUpperCase();
+    const isSpec = g.includes('NARKOTIKA') || g.includes('PSIKOTROPIKA') || g.includes('PREKURSOR') || g.includes('OOT') || g.includes('TERTENTU');
+    if (!isSpec) return false;
+    const f = String(golFilter || 'SEMUA').toUpperCase().trim();
+    if (!f || f === 'SEMUA') return true;
+    if (f === 'OOT') return g.includes('OOT') || g.includes('TERTENTU');
+    return g.includes(f);
+  }
+
+  function _buildSipnapRows(st, opts) {
     const muts = st.mutasiStok || [];
+    const activeMonth = (opts && opts.month !== undefined) ? String(opts.month || '').slice(0, 7) : (sipnapMonth || _localYmdFin().slice(0, 7));
+    const golReq = String((opts && opts.gol) || sipnapGolFilter || 'SEMUA').toUpperCase().trim();
+    const cabId = (opts && opts.cabangId) || (st.cabangId && st.cabangId !== 'ALL' ? String(st.cabangId) : '');
+    const allBatches = st.stokBatch || [];
+
     return (st.masterObat || [])
-      .filter((o) => ['NARKOTIKA', 'PSIKOTROPIKA', 'OOT', 'PREKURSOR'].includes(String(o.golongan_bpom).toUpperCase()))
+      .filter((o) => _isSipnapItemGol(o.golongan_bpom, golReq))
       .map((o) => {
-        const sAkhir = S().getTotalStok(o.id_obat);
-        const itemMuts = muts.filter((m) => String(m.id_obat) === String(o.id_obat));
+        const sNow = (cabId && cabId !== String(st.cabangId || ''))
+          ? allBatches.filter((b) => String(b.id_obat) === String(o.id_obat) && (!b.cabang_id || String(b.cabang_id) === cabId) && String(b.status_batch || 'AKTIF').toUpperCase() !== 'KARANTINA_ED').reduce((s, b) => s + Number(b.qty_sisa || 0), 0)
+          : S().getTotalStok(o.id_obat);
+        const itemMuts = muts.filter((m) => String(m.id_obat) === String(o.id_obat) && (!cabId || !m.cabang_id || String(m.cabang_id) === cabId));
+        let deltaAfter = 0;
         let masuk = 0;
         let keluar = 0;
         let musnah = 0;
+        const pbfRefs = new Set();
+        const resepRefs = new Set();
         itemMuts.forEach((m) => {
-          const jm = String(m.jenis_mutasi || '').toUpperCase();
+          const mMonth = String(m.timestamp || '').trim().slice(0, 7);
           const q = Number(m.qty_ubah || 0);
-          if (jm.includes('PEMBELIAN') || jm.includes('RETUR_PENJUALAN') || (jm === 'OPNAME' && q > 0)) {
-            masuk += Math.max(0, q);
-          } else if (jm.includes('PENJUALAN')) {
-            keluar += Math.abs(q);
-          } else if (jm.includes('RECALL') || jm.includes('RETUR_PBF') || (jm === 'OPNAME' && q < 0)) {
-            musnah += Math.abs(q);
+          if (activeMonth && mMonth && mMonth > activeMonth) {
+            deltaAfter += q;
+            return;
+          }
+          if (activeMonth && mMonth && mMonth !== activeMonth) return;
+          const jm = String(m.jenis_mutasi || '').toUpperCase();
+          if (q > 0) {
+            masuk += q;
+            if (m.referensi_id) pbfRefs.add(String(m.referensi_id).split(' ')[0]);
+          } else if (q < 0) {
+            if (jm.includes('RECALL') || jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR') || jm.includes('MUSNAH') || jm.includes('OPNAME')) {
+              musnah += Math.abs(q);
+            } else {
+              keluar += Math.abs(q);
+              if (m.referensi_id && jm.includes('PENJUALAN')) resepRefs.add(String(m.referensi_id).split(' ')[0]);
+            }
           }
         });
+        const sAkhir = Math.max(0, sNow - deltaAfter);
         const sAwal = Math.max(0, sAkhir - masuk + keluar + musnah);
         return {
           kode: o.kode_kfa,
@@ -8126,7 +8193,9 @@ S. prn 3 dd 1 tab</textarea>
           masuk,
           keluar,
           musnah,
-          akhir: sAkhir
+          akhir: sAkhir,
+          sumber_pbf: Array.from(pbfRefs).join(', '),
+          tujuan_resep: Array.from(resepRefs).join(', ')
         };
       });
   }
@@ -8270,6 +8339,7 @@ S. prn 3 dd 1 tab</textarea>
       pageDesc = 'Agregasi kartu stok nyata format 8 kolom resmi Kemenkes: Narkotika, Psikotropika, Prekursor Farmasi, dan Obat-Obat Tertentu (OOT).';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
       headerActions = `
+        <button type="button" onclick="window.exportSipnapXml()" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>XML SIPNAP</span></button>
         <button type="button" onclick="window.exportSipnapExcel()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5">${xlsIco}<span>Excel SIPNAP (.xlsx)</span></button>
         <button type="button" onclick="window.exportSipnapCsv()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>Unduh CSV SIPNAP</span></button>
         ${syncBtn}
@@ -8509,6 +8579,8 @@ S. prn 3 dd 1 tab</textarea>
         </div>
       `;
 
+      const activeSipnapMonth = sipnapMonth || _localYmdFin().slice(0, 7);
+      const activeCabLabel = st.cabangId || 'ONS-01';
       bodyHtml = `
         <div class="space-y-4">
           ${kpiStripNarkotika}
@@ -8516,9 +8588,18 @@ S. prn 3 dd 1 tab</textarea>
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Pelaporan Bulanan SIPNAP Kemenkes (Agregasi Kartu Stok Nyata)</h3>
-                <p class="text-xs text-slate-400">Narkotika &bull; Psikotropika &bull; Prekursor &bull; Obat-Obat Tertentu (OOT)</p>
+                <p class="text-xs text-slate-400">Narkotika &bull; Psikotropika &bull; Prekursor &bull; OOT &bull; Cabang <b class="font-mono-num">${S().esc(activeCabLabel)}</b></p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
+                <input type="month" class="ons-input text-xs w-36 font-mono-num" aria-label="Periode Bulan SIPNAP" value="${S().esc(activeSipnapMonth)}" onchange="window.setSipnapMonth(this.value)"/>
+                <select class="ons-select text-xs w-36" aria-label="Filter Golongan SIPNAP" onchange="window.setSipnapGolFilter(this.value)">
+                  <option value="SEMUA" ${sipnapGolFilter === 'SEMUA' ? 'selected' : ''}>Gol: Semua</option>
+                  <option value="NARKOTIKA" ${sipnapGolFilter === 'NARKOTIKA' ? 'selected' : ''}>Narkotika</option>
+                  <option value="PSIKOTROPIKA" ${sipnapGolFilter === 'PSIKOTROPIKA' ? 'selected' : ''}>Psikotropika</option>
+                  <option value="PREKURSOR" ${sipnapGolFilter === 'PREKURSOR' ? 'selected' : ''}>Prekursor</option>
+                  <option value="OOT" ${sipnapGolFilter === 'OOT' ? 'selected' : ''}>OOT</option>
+                </select>
+                <button type="button" onclick="window.exportSipnapXml()" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>XML SIPNAP</span></button>
                 <button type="button" onclick="window.exportSipnapExcel()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5">${xlsIco}<span>Excel SIPNAP (.xlsx)</span></button>
                 <button type="button" onclick="window.exportSipnapCsv()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>Unduh CSV SIPNAP</span></button>
               </div>
@@ -8529,7 +8610,7 @@ S. prn 3 dd 1 tab</textarea>
                 <thead>
                   <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
                     <th>Kode KFA</th>
-                    <th>Nama Sediaan Obat</th>
+                    <th>Nama Sediaan Obat &amp; Traceability</th>
                     <th>Golongan</th>
                     <th>Stok Awal</th>
                     <th>Masuk PBF</th>
@@ -8541,14 +8622,17 @@ S. prn 3 dd 1 tab</textarea>
                 <tbody>
                   ${sipnapRows.length ? sipnapRows.map((r) => `<tr>
                     <td class="font-mono-num text-xs text-blue-600 dark:text-blue-400 font-bold">${S().esc(r.kode)}</td>
-                    <td class="font-bold text-xs text-slate-800 dark:text-slate-100">${S().esc(r.nama)}</td>
+                    <td class="text-xs">
+                      <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(r.nama)}</div>
+                      ${(r.sumber_pbf || r.tujuan_resep) ? `<div class="text-[10.5px] font-mono-num text-slate-400 mt-0.5">${r.sumber_pbf ? 'PBF: ' + S().esc(r.sumber_pbf) : ''}${r.sumber_pbf && r.tujuan_resep ? ' &bull; ' : ''}${r.tujuan_resep ? 'Resep: ' + S().esc(r.tujuan_resep) : ''}</div>` : ''}
+                    </td>
                     <td>${S().bpomBadge(r.gol)}</td>
                     <td class="font-mono-num text-xs">${r.awal}</td>
                     <td class="font-mono-num text-xs text-emerald-600 dark:text-emerald-400 font-bold">+${r.masuk}</td>
                     <td class="font-mono-num text-xs text-red-600 dark:text-red-400 font-bold">-${r.keluar}</td>
                     <td class="font-mono-num text-xs text-slate-400">${r.musnah}</td>
                     <td class="text-right font-mono-num text-xs font-extrabold text-blue-600 dark:text-blue-400">${r.akhir} ${S().esc(r.satuan)}</td>
-                  </tr>`).join('') : '<tr><td colspan="8" class="text-center py-8 text-xs text-slate-400">Tidak ada item golongan Narkotika/Psikotropika/Prekursor/OOT di Master Obat.</td></tr>'}
+                  </tr>`).join('') : '<tr><td colspan="8" class="text-center py-8 text-xs text-slate-400">Tidak ada item golongan Narkotika/Psikotropika/Prekursor/OOT pada filter ini.</td></tr>'}
                 </tbody>
               </table>
             </div>
@@ -8575,6 +8659,8 @@ S. prn 3 dd 1 tab</textarea>
     global.renderActiveView();
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
   };
+  global.setSipnapMonth = (m) => { sipnapMonth = String(m || '').slice(0, 7); global.renderActiveView(); };
+  global.setSipnapGolFilter = (g) => { sipnapGolFilter = String(g || 'SEMUA').toUpperCase(); global.renderActiveView(); };
 
   global.setLapJualMode = (m) => { lapJualMode = m || 'hari'; global.renderActiveView(); };
   global.setLapJualSearch = (q) => { lapJualSearchQ = q || ''; global.renderActiveView(); };
@@ -8829,11 +8915,13 @@ S. prn 3 dd 1 tab</textarea>
   };
 
   global.exportSipnapExcel = (fmt) => {
-    const rows = _buildSipnapRows(S().AppState).map((r, idx) => Object.assign({ no: idx + 1 }, r));
+    const st = S().AppState;
+    const periode = sipnapMonth || _localYmdFin().slice(0, 7);
+    const rows = _buildSipnapRows(st, { month: periode }).map((r, idx) => Object.assign({ no: idx + 1 }, r));
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
     const dStamp = new Date().toISOString().slice(0, 10);
-    S().exportDataset(fmt || 'xlsx', `Laporan Bulanan SIPNAP Kemenkes - ${apotekName}`, `Laporan_SIPNAP_${dStamp}`, [
+    S().exportDataset(fmt || 'xlsx', `Laporan Bulanan SIPNAP Kemenkes - ${apotekName}`, `Laporan_SIPNAP_${periode}_${dStamp}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'kode', label: 'Kode KFA', type: 'text', width: 16 },
       { key: 'nama', label: 'Nama Obat (Narkotika/Psikotropika)', type: 'wrap', width: 32 },
@@ -8842,12 +8930,67 @@ S. prn 3 dd 1 tab</textarea>
       { key: 'masuk', label: 'Masuk PBF', type: 'int', sum: true, width: 13 },
       { key: 'keluar', label: 'Keluar Resep', type: 'int', sum: true, width: 14 },
       { key: 'musnah', label: 'Pemusnahan', type: 'int', sum: true, width: 14 },
-      { key: 'akhir', label: 'Stok Akhir', type: 'int', sum: true, width: 13 }
+      { key: 'akhir', label: 'Stok Akhir', type: 'int', sum: true, width: 13 },
+      { key: 'sumber_pbf', label: 'Faktur PBF', type: 'text', width: 22 },
+      { key: 'tujuan_resep', label: 'Ref. Resep', type: 'text', width: 22 }
     ], rows, {
       sheetName: 'SIPNAP_Kemenkes',
-      subtitle: `Pelaporan Sediaan Narkotika & Psikotropika • Dicetak ${S().formatTgl(new Date().toISOString(), true)}`,
+      subtitle: `Periode ${periode} • Cabang ${st.cabangId || 'ONS-01'} • Golongan ${sipnapGolFilter} • Dicetak ${S().formatTgl(new Date().toISOString(), true)}`,
       emptyMessage: 'Belum ada item golongan Narkotika/Psikotropika/OOT di Master Obat.'
     });
+  };
+
+  function _escXmlSipnap(val) {
+    return String(val === undefined || val === null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
+
+  global.exportSipnapXml = () => {
+    const st = S().AppState;
+    const periode = sipnapMonth || _localYmdFin().slice(0, 7);
+    const cabang = st.cabangId || 'ONS-01';
+    const rows = _buildSipnapRows(st, { month: periode });
+    const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
+    const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
+    const xmlLines = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      `<sipnap_laporan periode="${_escXmlSipnap(periode)}" cabang="${_escXmlSipnap(cabang)}" golongan="${_escXmlSipnap(sipnapGolFilter)}" apotek="${_escXmlSipnap(apotekName)}" sia="${_escXmlSipnap(prof.no_sia || '')}" apj="${_escXmlSipnap(prof.nama_pemilik || '')}" sipa="${_escXmlSipnap(prof.sipa_pemilik || '')}" generated_at="${_escXmlSipnap(new Date().toISOString())}">`,
+      ...rows.map((r) => `  <sediaan>
+    <kode_kfa>${_escXmlSipnap(r.kode || '')}</kode_kfa>
+    <nama_sediaan>${_escXmlSipnap(r.nama || '')}</nama_sediaan>
+    <golongan>${_escXmlSipnap(r.gol || '')}</golongan>
+    <satuan>${_escXmlSipnap(r.satuan || '')}</satuan>
+    <stok_awal>${Number(r.awal || 0)}</stok_awal>
+    <pemasukan_pbf>${Number(r.masuk || 0)}</pemasukan_pbf>
+    <pengeluaran_resep>${Number(r.keluar || 0)}</pengeluaran_resep>
+    <pemusnahan_retur>${Number(r.musnah || 0)}</pemusnahan_retur>
+    <stok_akhir>${Number(r.akhir || 0)}</stok_akhir>
+    <faktur_pbf>${_escXmlSipnap(r.sumber_pbf || '')}</faktur_pbf>
+    <resep_pos>${_escXmlSipnap(r.tujuan_resep || '')}</resep_pos>
+  </sediaan>`),
+      '</sipnap_laporan>'
+    ];
+    const xml = xmlLines.join('\n');
+    const filename = `Laporan_SIPNAP_${periode}_${cabang}.xml`;
+    try {
+      const blob = typeof Blob === 'function' ? new Blob([xml], { type: 'application/xml;charset=utf-8' }) : null;
+      if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof document !== 'undefined' && document.createElement) {
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = filename;
+        if (document.body && typeof document.body.appendChild === 'function') document.body.appendChild(a);
+        if (typeof a.click === 'function') a.click();
+        if (a.parentNode && typeof a.parentNode.removeChild === 'function') a.parentNode.removeChild(a);
+        if (typeof URL.revokeObjectURL === 'function') setTimeout(() => URL.revokeObjectURL(href), 500);
+      }
+    } catch (e) {}
+    if (global.toast) global.toast(`File XML SIPNAP (${rows.length} sediaan) diunduh: ${filename}`, 'ok');
+    return { filename, xml, count: rows.length, periode };
   };
 
   /**
@@ -15590,7 +15733,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.116.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.117.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -18925,6 +19068,13 @@ S. prn 3 dd 1 tab</textarea>
                 <span class="text-[11px]" style="color:var(--ons-text-soft)">Kasir wajib menghitung uang fisik laci secara jujur tanpa melihat target saldo sistem.</span>
               </div>
             </label>
+            <label class="flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" id="cfg_blind_stock_opname" class="mt-0.5 rounded" ${cfg.blind_stock_opname ? 'checked' : ''} />
+              <div>
+                <span class="font-bold block text-amber-700 dark:text-amber-300">Blind Stock Opname Gudang (Sembunyikan Stok Sistem)</span>
+                <span class="text-[11px]" style="color:var(--ons-text-soft)">Menyembunyikan angka stok komputer &amp; tombol &ldquo;= Sistem&rdquo; saat menghitung fisik batch agar hasil audit objektif.</span>
+              </div>
+            </label>
             <div>
               <label class="font-semibold block mb-1">Maksimal Jumlah Shift Kasir yang Buka Bersamaan</label>
               <input type="number" id="cfg_max_active_shifts" min="1" max="5" class="ons-input font-mono-num text-xs w-28" value="${cfg.max_active_shifts || 2}" />
@@ -19074,6 +19224,7 @@ S. prn 3 dd 1 tab</textarea>
         auto_save_hold_server: getVal('cfg_auto_save_hold_server', false, true),
 
         blind_cash_count: getVal('cfg_blind_cash_count', false, true),
+        blind_stock_opname: getVal('cfg_blind_stock_opname', false, true),
         max_active_shifts: getVal('cfg_max_active_shifts', true, false),
         idle_lock_minutes: getVal('cfg_idle_lock_minutes', true, false),
         max_kasir_discount_pct: getVal('cfg_max_kasir_discount_pct', true, false),

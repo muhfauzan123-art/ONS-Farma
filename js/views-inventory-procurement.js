@@ -70,6 +70,7 @@
   let opnameRakFilter = '';
   let opnameViewMode = 'TABLE'; // TABLE | CARD (Mobile HP)
   let opnameSessionActive = false;
+  let opnameRevealSystem = false;
   let edSelectedIds = new Set();
   let edDateFrom = '';
   let edDateTo = '';
@@ -8059,11 +8060,20 @@
   }
 
   function _renderGudangOpnameTab(st, activeForOpname, rakList, opnameCounted, opnameSelisihUnit, opnameSelisihRp) {
-    const infoBanner = `<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl border text-xs bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200">
+    const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
+    const blindPolicyOn = Boolean(cfg.blind_stock_opname);
+    const canRevealSystem = ['Pemilik', 'APJ'].includes(typeof S().getRole === 'function' ? S().getRole() : '');
+    const isBlindMode = blindPolicyOn && !(canRevealSystem && opnameRevealSystem);
+    const infoBanner = `<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl border text-xs ${isBlindMode ? 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200'}">
       <div>
-        Proses <b>Stock Opname (Stok Opname)</b> dan <b>Penyesuaian Stok</b> tersedia dalam 2 tahap terstruktur agar audit apotek lebih rapi. Jika ingin penyesuaian langsung pada 1–2 item tanpa sesi penuh, gunakan menu <b>Penyesuaian Stok</b>.
+        ${isBlindMode
+          ? '<b>Mode Blind Stock Opname Aktif:</b> Angka stok sistem disembunyikan selama penghitungan fisik agar hasil opname lebih objektif. Scan barcode akan menambah hitungan fisik <b>+1</b> secara cepat.'
+          : 'Proses <b>Stock Opname (Stok Opname)</b> dan <b>Penyesuaian Stok</b> tersedia dalam 2 tahap terstruktur agar audit apotek lebih rapi. Jika ingin penyesuaian langsung pada 1–2 item tanpa sesi penuh, gunakan menu <b>Penyesuaian Stok</b>.'}
       </div>
-      <button type="button" onclick="window.setGudangTab('penyesuaian')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 font-bold shrink-0">Penyesuaian Stok &rarr;</button>
+      <div class="flex items-center gap-2 shrink-0">
+        ${(blindPolicyOn && canRevealSystem) ? `<button type="button" onclick="window.toggleOpnameRevealSystem()" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 font-bold">${opnameRevealSystem ? 'Kembali Blind' : 'Intip Stok Sistem'}</button>` : ''}
+        <button type="button" onclick="window.setGudangTab('penyesuaian')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 font-bold">Penyesuaian Stok &rarr;</button>
+      </div>
     </div>`;
 
     if (!opnameSessionActive) {
@@ -8107,18 +8117,18 @@
         <div class="ons-glance-tile">
           <div class="flex items-center justify-between gap-1.5">
             <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Net Selisih Fisik</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${opnameSelisihUnit === 0 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'}">Varians</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isBlindMode ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : (opnameSelisihUnit === 0 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300')}">${isBlindMode ? 'Blind' : 'Varians'}</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${opnameSelisihUnit === 0 ? 'text-emerald-600' : 'text-amber-600'}">${opnameSelisihUnit > 0 ? '+' : ''}${opnameSelisihUnit} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit dasar</span></div>
-          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Perbedaan total fisik vs catatan sistem</div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${isBlindMode ? 'text-slate-400' : (opnameSelisihUnit === 0 ? 'text-emerald-600' : 'text-amber-600')}">${isBlindMode ? 'Tersembunyi' : `${opnameSelisihUnit > 0 ? '+' : ''}${opnameSelisihUnit} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit dasar</span>`}</div>
+          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${isBlindMode ? 'Terlihat otomatis saat sesi opname disimpan' : 'Perbedaan total fisik vs catatan sistem'}</div>
         </div>
         <div class="ons-glance-tile">
           <div class="flex items-center justify-between gap-1.5">
             <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Dampak Valuasi Selisih</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${opnameSelisihRp >= 0 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-red-500/10 text-red-600'}">Finansial HPP</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${isBlindMode ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : (opnameSelisihRp >= 0 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-red-500/10 text-red-600')}">${isBlindMode ? 'Blind' : 'Finansial HPP'}</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${S().rp(opnameSelisihRp)}</div>
-          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Estimasi nilai rupiah penyesuaian opname</div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${isBlindMode ? 'text-slate-400' : 'text-emerald-600'}">${isBlindMode ? 'Mode Blind' : S().rp(opnameSelisihRp)}</div>
+          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${isBlindMode ? 'Jurnal penyesuaian diposting saat simpan opname' : 'Estimasi nilai rupiah penyesuaian opname'}</div>
         </div>
       </div>
       <div class="ons-card p-4 space-y-3">
@@ -8129,7 +8139,7 @@
               <option value="">-- Semua Rak --</option>
               ${rakList.map((rk) => `<option value="${S().esc(rk)}" ${opnameRakFilter === rk ? 'selected' : ''}>Rak: ${S().esc(rk)}</option>`).join('')}
             </select>
-            <button type="button" onclick="window.scanOpnameBarcodeNow()" class="ons-btn ons-btn-primary text-xs">Scan Barcode</button>
+            <button type="button" onclick="window.scanOpnameBarcodeNow()" class="ons-btn ons-btn-primary text-xs">Scan Cepat (+1)</button>
             <div class="inline-flex rounded-lg border p-0.5" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
               <button type="button" onclick="window.setOpnameViewMode('TABLE')" class="ons-btn text-xs py-1 px-2 ${opnameViewMode === 'TABLE' ? 'ons-btn-primary' : 'ons-btn-ghost border-0'}">Tabel</button>
               <button type="button" onclick="window.setOpnameViewMode('CARD')" class="ons-btn text-xs py-1 px-2 ${opnameViewMode === 'CARD' ? 'ons-btn-primary' : 'ons-btn-ghost border-0'}">Mode HP</button>
@@ -8167,7 +8177,9 @@
                     <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">Rak: <b>${S().esc((o && o.rak_lokasi) || '-')}</b> &bull; Batch <b>${S().esc(b.no_batch)}</b> &bull; ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))}</div>
                   </div>
                   <div class="text-right">
-                    <span class="badge-bpom bpom-terbatas font-mono-num font-bold">Sistem: ${sysQty} ${S().esc(sat1)}</span>
+                    ${isBlindMode
+                      ? `<span class="badge-bpom bpom-prekursor font-mono-num font-bold">Sistem: Blind</span>`
+                      : `<span class="badge-bpom bpom-terbatas font-mono-num font-bold">Sistem: ${sysQty} ${S().esc(sat1)}</span>`}
                     <div class="mt-1">${valid2 || valid3 ? `<span class="badge-bpom bpom-prekursor text-[9.5px]">Multi-Satuan</span>` : `<span class="badge-bpom bpom-bebas text-[9.5px]">Satuan 1: ${S().esc(sat1)}</span>`}</div>
                   </div>
                 </div>
@@ -8178,16 +8190,16 @@
                   <button type="button" onclick="window.openOpnameMultiSatuanCalcModal('${b.id_batch}')" class="ons-btn ons-btn-ghost text-[10px] px-2 py-0.5 text-blue-600 font-bold shrink-0">&#129304; Kalkulator</button>
                 </div>` : ''}
                 <div class="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onclick="window.stepOpnameDraftQty('${b.id_batch}', ${sysQty}, -1)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">-1</button>
+                  <button type="button" onclick="window.stepOpnameDraftQty('${b.id_batch}', ${isBlindMode ? 0 : sysQty}, -1)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">-1</button>
                   <div class="inline-flex items-center gap-1">
-                    <input type="number" min="0" value="${S().esc(val)}" placeholder="${sysQty}" oninput="window.setOpnameDraftQty('${b.id_batch}', this.value)" class="ons-input font-mono-num text-sm font-bold w-24 text-center py-1 min-h-0 h-8"/>
+                    <input type="number" min="0" value="${S().esc(val)}" placeholder="${isBlindMode ? 'Isi...' : sysQty}" oninput="window.setOpnameDraftQty('${b.id_batch}', this.value)" class="ons-input font-mono-num text-sm font-bold w-24 text-center py-1 min-h-0 h-8"/>
                     <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${S().esc(sat1)}</span>
                   </div>
-                  <button type="button" onclick="window.stepOpnameDraftQty('${b.id_batch}', ${sysQty}, 1)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">+1</button>
-                  ${valid2 ? `<button type="button" onclick="window.stepOpnameDraftQty('${b.id_batch}', ${sysQty}, ${ras2})" class="ons-btn ons-btn-ghost text-xs px-2 py-1">+1 ${S().esc(sat2)}</button>` : `<button type="button" onclick="window.stepOpnameDraftQty('${b.id_batch}', ${sysQty}, 10)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">+10</button>`}
-                  <button type="button" onclick="window.setOpnameDraftQty('${b.id_batch}', ${sysQty})" class="ons-btn ons-btn-emerald text-xs px-2.5 py-1 ml-auto">= Sistem</button>
+                  <button type="button" onclick="window.stepOpnameDraftQty('${b.id_batch}', ${isBlindMode ? 0 : sysQty}, 1)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">+1</button>
+                  ${valid2 ? `<button type="button" onclick="window.stepOpnameDraftQty('${b.id_batch}', ${isBlindMode ? 0 : sysQty}, ${ras2})" class="ons-btn ons-btn-ghost text-xs px-2 py-1">+1 ${S().esc(sat2)}</button>` : `<button type="button" onclick="window.stepOpnameDraftQty('${b.id_batch}', ${isBlindMode ? 0 : sysQty}, 10)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">+10</button>`}
+                  ${isBlindMode ? '' : `<button type="button" onclick="window.setOpnameDraftQty('${b.id_batch}', ${sysQty})" class="ons-btn ons-btn-emerald text-xs px-2.5 py-1 ml-auto">= Sistem</button>`}
                 </div>
-                ${diff !== null ? `<div class="text-xs font-mono-num font-bold ${diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600')}">Selisih: ${diff > 0 ? '+' : ''}${diff} ${S().esc(sat1)} (${S().rp(diff * hpp)})</div>` : ''}
+                ${(!isBlindMode && diff !== null) ? `<div class="text-xs font-mono-num font-bold ${diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600')}">Selisih: ${diff > 0 ? '+' : ''}${diff} ${S().esc(sat1)} (${S().rp(diff * hpp)})</div>` : ''}
               </div>`;
             }).join('')}
           </div>
@@ -8240,19 +8252,21 @@
                     `}
                   </td>
                   <td class="font-mono-num font-bold text-xs">
-                    <div>${sysQty} <span class="text-[10px] font-normal" style="color:var(--ons-text-soft)">${S().esc(sat1)}</span></div>
+                    ${isBlindMode
+                      ? `<span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px]">Tersembunyi (Blind)</span>`
+                      : `<div>${sysQty} <span class="text-[10px] font-normal" style="color:var(--ons-text-soft)">${S().esc(sat1)}</span></div>`}
                   </td>
                   <td>
                     <div class="flex items-center gap-1.5">
-                      <input type="number" min="0" value="${S().esc(val)}" placeholder="${sysQty}" oninput="window.setOpnameDraftQty('${b.id_batch}', this.value)" class="ons-input font-mono-num text-xs w-24 py-1 text-right font-bold"/>
+                      <input type="number" min="0" value="${S().esc(val)}" placeholder="${isBlindMode ? 'Isi...' : sysQty}" oninput="window.setOpnameDraftQty('${b.id_batch}', this.value)" class="ons-input font-mono-num text-xs w-24 py-1 text-right font-bold"/>
                       <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${S().esc(sat1)}</span>
                     </div>
                   </td>
-                  <td class="font-mono-num font-bold text-xs ${diff === null ? '' : (diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600'))}">
-                    ${diff === null ? '-' : ((diff > 0 ? '+' : '') + diff + ' ' + S().esc(sat1))}
+                  <td class="font-mono-num font-bold text-xs ${isBlindMode || diff === null ? '' : (diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600'))}">
+                    ${isBlindMode ? 'Blind' : (diff === null ? '-' : ((diff > 0 ? '+' : '') + diff + ' ' + S().esc(sat1)))}
                   </td>
-                  <td class="font-mono-num text-xs ${diffRp < 0 ? 'text-red-600' : 'text-emerald-600'}">
-                    ${diff === null ? '-' : S().rp(diffRp)}
+                  <td class="font-mono-num text-xs ${isBlindMode ? 'text-slate-400' : (diffRp < 0 ? 'text-red-600' : 'text-emerald-600')}">
+                    ${isBlindMode ? 'Blind' : (diff === null ? '-' : S().rp(diffRp))}
                   </td>
                 </tr>`;
               }).join('')}
@@ -14819,6 +14833,9 @@
     tanggal: new Date().toISOString().slice(0, 10),
     no_bar: '',
     metode: 'POTONG_HUTANG',
+    akun_kas: 'KAS-01',
+    no_batch_pengganti: '',
+    ed_pengganti: '',
     alasan: 'Retur Batch ED Dekat',
     catatan: '',
     items: []
@@ -14885,6 +14902,27 @@
             <label class="text-[11px] font-bold block mb-1">Catatan *</label>
             <input id="returCatatanInp" class="ons-input text-xs" value="${S().esc(returFormState.catatan)}" placeholder="Tuliskan keterangan/faktur asal retur..." oninput="window.setReturFormField('catatan', this.value)"/>
           </div>
+          ${returFormState.metode === 'AKUN_KAS' ? `<div class="lg:col-span-6 p-2.5 rounded-xl border bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center gap-3">
+            <div class="font-bold text-emerald-700 dark:text-emerald-300 shrink-0">Pengembalian Dana PBF ke Kas:</div>
+            <select id="returAkunKasSel" class="ons-select text-xs w-64" onchange="window.setReturFormField('akun_kas', this.value)">
+              <option value="KAS-01" ${(returFormState.akun_kas || 'KAS-01') === 'KAS-01' ? 'selected' : ''}>KAS-01 (Kas Laci / Tunai)</option>
+              <option value="KAS-02" ${returFormState.akun_kas === 'KAS-02' ? 'selected' : ''}>KAS-02 (Brankas Pemilik)</option>
+              <option value="BANK-01" ${returFormState.akun_kas === 'BANK-01' ? 'selected' : ''}>BANK-01 (Rekening Transfer Bank)</option>
+              <option value="WALLET-01" ${returFormState.akun_kas === 'WALLET-01' ? 'selected' : ''}>WALLET-01 (Dompet QRIS / E-Wallet)</option>
+            </select>
+            <span class="text-[11px]" style="color:var(--ons-text-soft)">Otomatis mencatat pemasukan kas (<b>MASUK_RETUR_PBF</b>) tanpa memotong hutang.</span>
+          </div>` : ''}
+          ${returFormState.metode === 'TUKAR_BARANG' ? `<div class="lg:col-span-6 p-2.5 rounded-xl border bg-blue-50 dark:bg-blue-950/30 border-blue-300 dark:border-blue-800 grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+            <div>
+              <label class="text-[11px] font-bold block mb-1 text-blue-700 dark:text-blue-300">No. Batch Pengganti (Opsional)</label>
+              <input id="returReplaceBatchInp" class="ons-input font-mono-num text-xs" value="${S().esc(returFormState.no_batch_pengganti || '')}" placeholder="Isi jika barang baru sudah datang" oninput="window.setReturFormField('no_batch_pengganti', this.value)"/>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold block mb-1 text-blue-700 dark:text-blue-300">ED Pengganti (Opsional)</label>
+              <input id="returReplaceEdInp" type="date" class="ons-input text-xs" value="${S().esc(returFormState.ed_pengganti || '')}" onchange="window.setReturFormField('ed_pengganti', this.value)"/>
+            </div>
+            <div class="text-[11px]" style="color:var(--ons-text-soft)">Kosongkan bila masih menunggu barang pengganti PBF; isi batch baru untuk langsung menambah stok pengganti.</div>
+          </div>` : ''}
         </div>
 
         <div class="ons-card p-4 space-y-3">
@@ -14944,6 +14982,9 @@
       tanggal: new Date().toISOString().slice(0, 10),
       no_bar: '',
       metode: 'POTONG_HUTANG',
+      akun_kas: 'KAS-01',
+      no_batch_pengganti: '',
+      ed_pengganti: '',
       alasan: 'Retur Batch ED Dekat',
       catatan: 'Retur barang distributor PBF',
       items: []
@@ -14973,7 +15014,7 @@
 
   global.setReturFormField = (k, v) => {
     returFormState[k] = v;
-    if (!['no_bar', 'catatan'].includes(k)) S().openModal(_renderCreateReturModalHtml(), 'full');
+    if (!['no_bar', 'catatan', 'no_batch_pengganti', 'ed_pengganti', 'akun_kas'].includes(k)) S().openModal(_renderCreateReturModalHtml(), 'full');
   };
 
   global.addBatchToReturForm = () => {
@@ -15085,28 +15126,47 @@
     try {
       const noEl = document.getElementById('returNoBarInp');
       const catEl = document.getElementById('returCatatanInp');
+      const akunEl = document.getElementById('returAkunKasSel');
+      const repBatchEl = document.getElementById('returReplaceBatchInp');
+      const repEdEl = document.getElementById('returReplaceEdInp');
       if (noEl) returFormState.no_bar = String(noEl.value || '').trim();
       if (catEl) returFormState.catatan = String(catEl.value || '').trim();
+      if (akunEl) returFormState.akun_kas = String(akunEl.value || 'KAS-01').trim();
+      if (repBatchEl) returFormState.no_batch_pengganti = String(repBatchEl.value || '').trim();
+      if (repEdEl) returFormState.ed_pengganti = String(repEdEl.value || '').trim();
       if (!returFormState.items.length) throw new Error('Tambahkan minimal 1 batch produk untuk diretur.');
       const noBar = returFormState.no_bar || ('BAR-' + (returFormState.tanggal || new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '-' + String(Date.now()).slice(-3));
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Pembelian ke PBF', plainText: 'Konfirmasi Retur Pembelian ke PBF:\nProses retur ' + returFormState.items.length + ' item produk (No. BAR: ' + noBar + ')?', confirmText: 'Ya, Proses Retur' }))) return;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Pembelian ke PBF', plainText: 'Konfirmasi Retur Pembelian ke PBF (' + returFormState.metode + '):\nProses retur ' + returFormState.items.length + ' item produk (No. BAR: ' + noBar + ')?', confirmText: 'Ya, Proses Retur' }))) return;
       const fullAlasan = `${returFormState.alasan} [${returFormState.metode}] ${returFormState.catatan || ''}`.trim();
-      let totalCut = 0;
+      let totalVal = 0;
       for (let i = 0; i < returFormState.items.length; i++) {
         const it = returFormState.items[i];
         const res = await API().callApi('pengadaan.returBar', {
           id_batch: it.id_batch,
           qty_retur: Number(it.qty_retur || 1),
+          harga_retur: Number(it.harga_retur !== undefined ? it.harga_retur : (it.hpp || 0)),
+          metode_penyelesaian: returFormState.metode || 'POTONG_HUTANG',
+          akun_kas: returFormState.akun_kas || 'KAS-01',
+          tanggal: returFormState.tanggal || new Date().toISOString().slice(0, 10),
+          supplier: returFormState.supplier || '',
+          gudang: returFormState.gudang || 'Gudang Utama',
+          no_batch_pengganti: returFormState.no_batch_pengganti || '',
+          ed_pengganti: returFormState.ed_pengganti || '',
           no_bar: noBar,
           alasan: fullAlasan
         }, { isWrite: true });
-        totalCut += Number(res.nilai_potong_hutang || 0);
+        totalVal += Number(res.nilai_retur !== undefined ? res.nilai_retur : (res.nilai_potong_hutang || 0));
       }
       if (returFormState.id_draft) {
         _writeLocalList(RETUR_DRAFTS_KEY, _readLocalList(RETUR_DRAFTS_KEY).filter((x) => x.id_draft !== returFormState.id_draft));
       }
       S().closeModal();
-      global.toast(`Retur BAR-PBF ${noBar} tercatat! Penyesuaian nilai: ${S().rp(totalCut)}`, 'ok');
+      const modeMsg = returFormState.metode === 'AKUN_KAS'
+        ? `Refund kas (${returFormState.akun_kas || 'KAS-01'}): ${S().rp(totalVal)}`
+        : (returFormState.metode === 'TUKAR_BARANG'
+          ? (returFormState.no_batch_pengganti ? `Stok pengganti ${returFormState.no_batch_pengganti} dicatat masuk` : 'Tercatat menunggu barang pengganti PBF')
+          : `Potong hutang PBF: ${S().rp(totalVal)}`);
+      global.toast(`Retur BAR-PBF ${noBar} tercatat! ${modeMsg}`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       return true;
     } catch (e) {
@@ -15205,23 +15265,51 @@
   };
 
   global.setOpnameRakFilter = (rak) => { opnameRakFilter = rak || ''; global.renderActiveView(); };
+  global.toggleOpnameRevealSystem = () => {
+    const canReveal = ['Pemilik', 'APJ'].includes(typeof S().getRole === 'function' ? S().getRole() : '');
+    if (!canReveal) return global.toast('Hanya Pemilik / APJ yang diizinkan membuka angka sistem pada Mode Blind.', 'warn');
+    opnameRevealSystem = !opnameRevealSystem;
+    global.renderActiveView();
+  };
   global.setOpnameViewMode = (m) => { opnameViewMode = m === 'CARD' ? 'CARD' : 'TABLE'; opnameSessionActive = true; global.renderActiveView(); };
   global.stepOpnameDraftQty = (idBatch, sysQty, delta) => {
     const cur = opnameDraftQty[idBatch] !== undefined && opnameDraftQty[idBatch] !== '' ? Number(opnameDraftQty[idBatch]) : Number(sysQty || 0);
     opnameDraftQty[idBatch] = Math.max(0, cur + Number(delta || 0));
     global.renderActiveView();
   };
+  global.applyOpnameScanCount = (code) => {
+    const st = S().AppState;
+    const hit = (global.ONSBarcode && typeof global.ONSBarcode.matchProductByBarcode === 'function')
+      ? global.ONSBarcode.matchProductByBarcode(code, st.masterObat, st.stokBatch)
+      : { obat: null, batch: null };
+    const obHit = hit && hit.obat;
+    let targetBatch = (hit && hit.batch && hit.batch.status_batch === 'AKTIF') ? hit.batch : null;
+    if (!targetBatch && obHit) {
+      targetBatch = (st.stokBatch || [])
+        .filter((b) => b.id_obat === obHit.id_obat && b.status_batch === 'AKTIF')
+        .sort((a, b) => String(a.tgl_kadaluarsa || '9999').localeCompare(String(b.tgl_kadaluarsa || '9999')))[0] || null;
+    }
+    opnameSessionActive = true;
+    gudangBatchQ = obHit ? obHit.nama_dagang : (targetBatch ? targetBatch.no_batch : code);
+    if (targetBatch) {
+      const prevCnt = opnameDraftQty[targetBatch.id_batch] !== undefined && opnameDraftQty[targetBatch.id_batch] !== '' ? Number(opnameDraftQty[targetBatch.id_batch]) : 0;
+      const nextCnt = Math.max(0, prevCnt + 1);
+      opnameDraftQty[targetBatch.id_batch] = nextCnt;
+      global.toast(`+1 ${(obHit && obHit.nama_dagang) || targetBatch.id_obat} (Batch ${targetBatch.no_batch}) → Hitungan: ${nextCnt}`, 'ok');
+    } else {
+      global.toast('Kode tidak cocok dengan batch aktif: ' + code, 'warn');
+    }
+    global.renderActiveView();
+    return targetBatch ? opnameDraftQty[targetBatch.id_batch] : null;
+  };
   global.scanOpnameBarcodeNow = () => {
     if (global.ONSBarcode && typeof global.ONSBarcode.openScannerModal === 'function') {
       global.ONSBarcode.openScannerModal({
-        title: 'Scan Barcode Stock Opname Rak',
-        hint: 'Scan barcode kemasan obat untuk langsung menyaring batch & menghitung stok fisik.',
+        title: 'Scan Cepat Kontinu Stock Opname (+1)',
+        hint: 'Arahkan kamera ke barcode kemasan berturut-turut untuk otomatis menambah +1 hitungan fisik tanpa menutup kamera.',
+        keepOpen: true,
         onDetect: (code) => {
-          const hit = global.ONSBarcode.matchProductByBarcode(code, S().AppState.masterObat, S().AppState.stokBatch);
-          const obHit = hit && hit.obat;
-          gudangBatchQ = obHit ? obHit.nama_dagang : (hit && hit.batch ? hit.batch.no_batch : code);
-          global.toast(obHit ? ('Opname disaring ke: ' + obHit.nama_dagang) : ('Filter batch: ' + code), obHit ? 'ok' : 'info');
-          global.renderActiveView();
+          global.applyOpnameScanCount(code);
         }
       });
     }
@@ -17269,7 +17357,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.116.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.117.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
