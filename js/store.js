@@ -1850,7 +1850,7 @@
               <div class="flex items-center gap-3 min-w-0 flex-1">
                 <div class="ons-skeleton w-3 h-3 rounded"></div>
                 <div class="space-y-1.5 flex-1 min-w-0">
-                  <div class="ons-skeleton h-4 w-${i % 2 === 0 ? '48' : '56'} max-w-full"></div>
+                  <div class="ons-skeleton h-4 ${i % 2 === 0 ? 'w-48' : 'w-56'} max-w-full"></div>
                   <div class="ons-skeleton h-3 w-32"></div>
                 </div>
               </div>
@@ -1966,13 +1966,14 @@
       category: 'Kasir & Transaksi POS',
       desc: 'Dioptimalkan untuk kecepatan transaksi kasir dengan keyboard fisik / USB barcode gun',
       items: [
-        { keys: ['F2'], label: 'Fokus Cari / Scan Barcode', desc: 'Langsung meletakkan kursor di kotak pencarian obat & scan barcode' },
+        { keys: ['F1'], label: 'Fokus Cari / Scan Barcode', desc: 'Langsung meletakkan kursor di kotak pencarian obat & scan barcode' },
         { keys: ['Enter'], label: 'Tambah Item / Konfirmasi', desc: 'Memasukkan produk terpilih ke keranjang belanja atau konfirmasi input' },
-        { keys: ['F4'], label: 'Bayar Tunai (Cash)', desc: 'Buka dialog pembayaran tunai dengan tombol pecahan cepat & numpad sentuh' },
-        { keys: ['F8'], label: 'Bayar Non-Tunai / QRIS', desc: 'Buka pembayaran dompet digital QRIS dinamis & transfer bank' },
-        { keys: ['F9'], label: 'Tahan / Antrean (Hold Cart)', desc: 'Simpan keranjang pelanggan saat ini ke antrean tertunda atau panggil antrean' },
+        { keys: ['F2'], label: 'Buka Kasir / Bayar Tunai', desc: 'Pindah ke layar Kasir POS atau buka dialog bayar tunai saat di kasir' },
+        { keys: ['F4'], label: 'Tahan / Antrean (Hold Cart)', desc: 'Simpan keranjang pelanggan saat ini ke antrean tertunda atau panggil antrean' },
+        { keys: ['F6'], label: 'Pilih / Tambah Dokter', desc: 'Buka pilihan dokter penulis resep saat transaksi apotek' },
         { keys: ['F7'], label: 'Pelanggan Baru', desc: 'Buka form cepat tambah data pelanggan / pasien apotek' },
-        { keys: ['F1'], label: 'Bantuan Kasir / Fokus Cari', desc: 'Fokus ke kotak pencarian produk atau buka panduan kasir' }
+        { keys: ['F8'], label: 'Bayar Non-Tunai / QRIS', desc: 'Buka pembayaran dompet digital QRIS dinamis & transfer bank' },
+        { keys: ['F9'], label: 'Obat Racikan & Signa', desc: 'Buka kalkulator & komposisi resep racikan langsung di POS' }
       ]
     },
     {
@@ -4028,15 +4029,14 @@ window.onsAnimateTab = function(containerEl) {
 
     var key = e.key;
 
-    // F2 — Fokus ke search bar
-    if (key === 'F2') {
-      e.preventDefault();
+    // F1 (di luar Kasir POS) — Fokus ke kotak pencarian halaman aktif; F2 di-handle terpusat oleh Kasir/Navigasi
+    if (key === 'F1' && (!window.ONSStore || !window.ONSStore.AppState || window.ONSStore.AppState.activeView !== 'pos')) {
       var el = document.getElementById('ons-global-search')
             || document.querySelector('.ons-search-input')
             || document.querySelector('[placeholder*="Cari"]')
             || document.querySelector('[placeholder*="cari"]')
             || document.querySelector('[placeholder*="Search"]');
-      if (el) { el.focus(); el.select(); window.onsShowInfo && window.onsShowInfo('Mode pencarian aktif (Esc untuk keluar)', 1500); }
+      if (el) { e.preventDefault(); el.focus(); el.select && el.select(); }
     }
 
     // Escape — Tutup modal/dialog
@@ -4050,17 +4050,6 @@ window.onsAnimateTab = function(containerEl) {
         var closeBtn = openModal.querySelector('[onclick*="close"], [onclick*="Close"], [onclick*="tutup"], .ons-modal-close, [data-dismiss]');
         if (closeBtn) closeBtn.click();
       }
-    }
-
-    // ? — Tampilkan bantuan shortcut (hanya setelah masuk aplikasi)
-    if (key === '?' && !e.ctrlKey && !e.altKey) {
-      var stKey = window.ONSStore && window.ONSStore.AppState;
-      if (!stKey || !stKey.user) return;
-      e.preventDefault();
-      window.onsShowInfo && window.onsShowInfo(
-        'Shortcut Keyboard: F2 fokus pencarian cepat • Esc tutup dialog • ? bantuan shortcut',
-        'info', 5000
-      );
     }
   });
 

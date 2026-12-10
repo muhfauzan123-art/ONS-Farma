@@ -4295,7 +4295,7 @@
       }
       if (q) {
         if (!o._posHay) {
-          o._posHay = `${o.nama_dagang || ''} ${o.zat_aktif || ''} ${o.golongan_bpom || ''} ${o.kategori || ''} ${o.kode_kfa || ''} ${o.id_obat || ''} ${o.rak_lokasi || ''}`.toLowerCase();
+          o._posHay = `${o.nama_dagang || ''} ${o.zat_aktif || ''} ${o.golongan_bpom || ''} ${o.kategori || ''} ${o.kode_kfa || ''} ${o.barcode_ean || ''} ${o.nie_bpom || ''} ${o.id_obat || ''} ${o.rak_lokasi || ''}`.toLowerCase();
         }
         if (!o._posHay.includes(q) && !batchMatchIds[o.id_obat]) return false;
       }
@@ -4641,7 +4641,7 @@
     const returNominal = returSubset.reduce((s, p) => s + Number(p.grand_total || 0), 0);
 
     const summaryHtml = `<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-[11px]" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-      <div>Menampilkan <b class="font-mono-num">${filteredSales.length}</b> transaksi${filteredSales.length > 80 ? ' (80 terbaru)' : ''}</div>
+      <div>Menampilkan <b class="font-mono-num">${filteredSales.length}</b> transaksi${filteredSales.length > 500 ? ' (500 terbaru)' : ''}</div>
       <div class="flex flex-wrap items-center gap-3 font-mono-num">
         <span>Netto Aktif: <b class="text-emerald-600">${S().rp(activeNominal)}</b> (${activeSubset.length} nota)</span>
         ${seeCost ? `<span>Total Laba: <b class="${activeLaba >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600'}">${S().rp(activeLaba)}</b>${activeNominal > 0 ? ` (${Math.round((activeLaba / activeNominal) * 1000) / 10}%)` : ''}</span>` : ''}
@@ -9152,41 +9152,49 @@
       // Abaikan jika fokus di modal terbuka
       const activeModal = document.querySelector('.ons-modal-box, .ons-ws-modal');
       if (activeModal && e.key !== 'Escape') return;
+      const targetTag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      const targetId = (e.target && e.target.id) || '';
+      const isEditingNonSearch = (targetTag === 'TEXTAREA' || targetTag === 'SELECT' || (e.target && e.target.isContentEditable) || (targetTag === 'INPUT' && targetId !== 'posSearchInput'));
 
-      if (e.key === 'F1' || (e.shiftKey && e.key === 'Enter')) {
+      if (e.key === 'F1') {
         const inp = document.getElementById('posSearchInput');
         if (inp) { e.preventDefault(); inp.focus(); inp.select(); }
+      } else if (e.shiftKey && e.key === 'Enter') {
+        if (!isEditingNonSearch) {
+          const inp = document.getElementById('posSearchInput');
+          if (inp) { e.preventDefault(); inp.focus(); inp.select(); }
+        }
       } else if (e.key === 'F2') {
-        if (S().AppState && S().AppState.activeView === 'pos') {
+        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
           e.preventDefault();
           const bayarBtn = document.getElementById('posBayarPrimaryBtn');
           if (bayarBtn) bayarBtn.click();
           else if (window.posQuickCheckoutShortcut) window.posQuickCheckoutShortcut('TUNAI');
         }
       } else if (e.key === 'F4') {
-        if (S().AppState && S().AppState.activeView === 'pos') {
+        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
           e.preventDefault();
           const tundaBtn = document.getElementById('posTundaPrimaryBtn');
           if (tundaBtn) tundaBtn.click();
           else if (window.openHoldCartModal) window.openHoldCartModal();
         }
       } else if (e.key === 'F6') {
-        if (S().AppState && S().AppState.activeView === 'pos') {
+        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
           e.preventDefault();
           if (window.openPosQuickAddDoctorModal) window.openPosQuickAddDoctorModal();
         }
       } else if (e.key === 'F7') {
-        if (S().AppState && S().AppState.activeView === 'pos') {
+        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
           e.preventDefault();
           if (window.openPosQuickAddCustomerModal) window.openPosQuickAddCustomerModal();
         }
       } else if (e.key === 'F8') {
-        if (S().AppState && S().AppState.activeView === 'pos') {
+        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
           e.preventDefault();
           if (window.posQuickCheckoutShortcut) window.posQuickCheckoutShortcut('QRIS');
         }
       } else if (e.key === 'F9') {
-        if (S().AppState && S().AppState.activeView === 'pos') {
+        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
           e.preventDefault();
           if (window.openRacikanModalFromPos) window.openRacikanModalFromPos();
         }

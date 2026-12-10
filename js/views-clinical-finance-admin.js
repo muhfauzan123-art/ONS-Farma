@@ -2637,13 +2637,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.openInputResepModal = () => {
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center"><h3 class="font-bold text-base">Catat Skrining Resep &amp; SOAP Klinis (PMK 73)</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button></div>
-      <div class="grid grid-cols-2 gap-3">
-        <div><label class="font-semibold block mb-1">Nama Pasien</label><input id="klPasien" class="ons-input" value="Tn. Bambang Suryono"/></div>
-        <div><label class="font-semibold block mb-1">Dokter Penulis Resep</label><input id="klDokter" list="onsDokterDatalist" class="ons-input" value="dr. Andi Pratama, Sp.PD"/></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div><label class="font-semibold block mb-1">Nama Pasien</label><input id="klPasien" class="ons-input" value="" placeholder="Nama lengkap pasien..."/></div>
+        <div><label class="font-semibold block mb-1">Dokter Penulis Resep</label><input id="klDokter" list="onsDokterDatalist" class="ons-input" value="" placeholder="Pilih / ketik nama dokter..."/></div>
       </div>
       ${S().renderDokterDatalistHtml ? S().renderDokterDatalistHtml('onsDokterDatalist') : ''}
       <div><label class="font-semibold block mb-1">Jenis Layanan</label><select id="klJenis" class="ons-select w-full"><option>SKRINING_RESEP</option><option>PIO</option><option>PTO</option><option>MESO</option><option>E_KONSELING</option></select></div>
-      <div><label class="font-semibold block mb-1">Catatan SOAP (S-O-A-P)</label><textarea id="klSoap" rows="3" class="ons-textarea">S: Keluhan batuk 3 hari. O: Suhu normal. A: Tepat dosis/frekuensi. P: Edukasi habiskan antibiotik.</textarea></div>
+      <div><label class="font-semibold block mb-1">Catatan SOAP (S-O-A-P)</label><textarea id="klSoap" rows="3" class="ons-textarea" placeholder="S: Keluhan pasien...&#10;O: Data objektif / tanda vital...&#10;A: Kajian dosis / DRP...&#10;P: Edukasi &amp; rencana konseling..."></textarea></div>
       <button onclick="window.saveKlinisSubmit()" class="ons-btn ons-btn-emerald w-full">Simpan Rekam Klinis</button>
     </div>`, '540px');
   };
@@ -6952,14 +6952,14 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>
         <div>
           <label class="font-semibold block mb-1">Umur Pasien</label>
-          <input id="crUmur" class="ons-input text-xs" value="45 tahun" placeholder="Contoh: 45 tahun"/>
+          <input id="crUmur" class="ons-input text-xs" value="" placeholder="Contoh: 45 tahun"/>
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
         <div>
           <label class="font-semibold block mb-1">Dokter Penulis Resep *</label>
-          <input id="crDokter" list="crDocList" class="ons-input text-xs font-semibold" value="dr. Andi Pratama, Sp.PD"/>
+          <input id="crDokter" list="crDocList" class="ons-input text-xs font-semibold" value="" placeholder="Pilih atau ketik nama dokter..."/>
           <datalist id="crDocList">
             ${doctors.map(d => `<option value="${S().esc(d.nama_dokter)}">`).join('')}
           </datalist>
@@ -15590,7 +15590,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.114.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.115.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -19002,7 +19002,7 @@ S. prn 3 dd 1 tab</textarea>
               { id: 'cfg_pos_show_add_dokter', label: 'Pilihan Dokter Mitra', k: 'pos_show_add_dokter' },
               { id: 'cfg_pos_show_sales', label: 'Pilihan Sales Pelayan', k: 'pos_show_sales' },
               { id: 'cfg_pos_show_kanal_jual', label: 'Opsi Kanal Penjualan', k: 'pos_show_kanal_jual' },
-              { id: 'cfg_pos_show_resep', label: 'Tombol Resep (F8)', k: 'pos_show_resep' },
+              { id: 'cfg_pos_show_resep', label: 'Tombol Resep (F9)', k: 'pos_show_resep' },
               { id: 'cfg_pos_show_piutang', label: 'Metode Tempo / Kredit', k: 'pos_show_piutang' }
             ].map((el) => `
               <label class="flex items-center gap-2.5 p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800/50 cursor-pointer text-xs" style="border-color:var(--ons-border);min-height:44px">

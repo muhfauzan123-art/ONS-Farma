@@ -293,7 +293,7 @@
     const o = opts || {};
     const ses = getSession();
     const token = o.token !== undefined ? o.token : (ses && ses.token ? ses.token : '');
-    const cabang = (ses && ses.user && ses.user.cabang_id) || (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01';
+    const cabang = (ses && (ses.cabang_id || (ses.user && ses.user.cabang_id))) || (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01';
 
     if (isDemoMode()) {
       if (!global.ONSDemoEngine && typeof global._ensureDemoEngineLoaded === 'function') {
