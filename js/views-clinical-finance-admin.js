@@ -13652,9 +13652,10 @@ S. prn 3 dd 1 tab</textarea>
         <div class="font-bold">${S().esc(res.pesan || 'Audit selesai.')}</div>
         <button type="button" aria-label="Tutup laporan" onclick="window.clearDbAuditBox()" class="text-xs font-bold px-1.5 py-0.5 rounded opacity-60 hover:opacity-100" title="Tutup laporan">&times;</button>
       </div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-        <div class="p-2 rounded border" style="border-color:var(--ons-border)">Tab Dihapus: <b>${(res.sheets_deleted || []).length}</b></div>
-        <div class="p-2 rounded border" style="border-color:var(--ons-border)">Batch Disinkron: <b>${Number(res.stok_batch_synced || 0)}</b></div>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
+        <div class="p-2 rounded border" style="border-color:var(--ons-border)">Skema/Kolom Sync: <b>${(res.sheets_healed_headers || []).length}</b></div>
+        <div class="p-2 rounded border" style="border-color:var(--ons-border)">Tab/Baris Rapi: <b>${(res.sheets_deleted || []).length + Number(res.empty_rows_removed || 0)}</b></div>
+        <div class="p-2 rounded border" style="border-color:var(--ons-border)">Batch/Stok: <b>${Number(res.stok_batch_synced || 0) + Number(res.obat_stock_synced || 0)}</b></div>
         <div class="p-2 rounded border" style="border-color:var(--ons-border)">Piutang/Hutang: <b>${Number(res.piutang_synced || 0) + Number(res.hutang_pbf_synced || 0)}</b></div>
         <div class="p-2 rounded border" style="border-color:var(--ons-border)">Jurnal/SP/Tagihan: <b>${Number(res.jurnal_backfilled || 0) + Number(res.sp_synced || 0) + Number(res.tagihan_synced || 0)}</b></div>
       </div>
@@ -15476,14 +15477,19 @@ S. prn 3 dd 1 tab</textarea>
       </div>
 
       <!-- Audit & Perbaikan Database Sheets -->
-      <div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
+      ${(() => {
+        const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
+        const schInSync = schSync && schSync.in_sync !== false;
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.105.2');
+        const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
+        return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="max-w-3xl">
             <div class="flex flex-wrap items-center gap-2">
               <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Audit, Pembersihan &amp; Sinkronisasi Database Sheets</h3>
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 whitespace-nowrap">Langsung ke DB Aktif &bull; Tanpa ID</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 whitespace-nowrap">${schInSync ? `Auto-Sync Aktif &bull; v${S().esc(schVer)} (${S().esc(schColsTxt)})` : 'Siap Sinkron Skema Terbaru'}</span>
             </div>
-            <p class="mt-1" style="color:var(--ons-text-soft)">Berjalan langsung pada Google Sheets database utama aplikasi ini. Menghapus tab tidak penting/kosong (<code>Sheet1</code>, tab legacy, tab multi-cabang kosong), menghapus baris kosong, melengkapi kolom skema terbaru, menormalisasi sisa label lama, &amp; menyinkronkan ulang Piutang, Hutang PBF, Batch Stok, SP, Tagihan, dan Jurnal Keuangan.</p>
+            <p class="mt-1" style="color:var(--ons-text-soft)">Berjalan otomatis saat pembaruan versi maupun manual langsung ke Google Sheets database utama. Menambahkan tabel/kolom skema baru tanpa menimpa data, menghapus tab/baris kosong, menormalisasi sisa label lama, &amp; menyinkronkan ulang Piutang, Hutang PBF, Batch Stok, SP, Tagihan, dan Jurnal Keuangan.${(schSync && schSync.synced_at) ? ` <span class="font-mono-num text-[11px]">(Terakhir sinkron skema: ${S().esc(S().formatTgl ? S().formatTgl(schSync.synced_at, true) : String(schSync.synced_at).slice(0, 16))})</span>` : ''}</p>
           </div>
           <div class="flex flex-wrap gap-2">
             ${(isOwner && dbId && !isDemo) ? `<a href="https://docs.google.com/spreadsheets/d/${S().esc(dbId)}/edit" target="_blank" rel="noopener" class="ons-btn ons-btn-primary text-xs font-bold">Buka Google Sheets DB</a>` : ''}
@@ -15492,7 +15498,8 @@ S. prn 3 dd 1 tab</textarea>
           </div>
         </div>
         <div id="dbAuditResultBox" class="${(dbAuditState.running || dbAuditState.result || dbAuditState.error) ? '' : 'hidden'}">${_renderDbAuditBoxHtml()}</div>
-      </div>
+      </div>`;
+      })()}
 
       <!-- Brankas Rahasia Script Properties -->
       <div class="ons-card p-5 lg:col-span-12 space-y-3">
@@ -17101,7 +17108,10 @@ S. prn 3 dd 1 tab</textarea>
       dbAuditState = { running: false, dryRun: !!dryRun, result: res || { ok: true, pesan: 'Audit database selesai.' }, error: '' };
       global.renderActiveView();
       global.toast((res && res.pesan) || 'Audit & Sinkronisasi DB selesai!', 'ok');
-      if (!dryRun) await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      if (!dryRun) {
+        try { if (typeof API().clearCachedReads === 'function') API().clearCachedReads(); } catch (_) {}
+        await (global.bootLoadState ? global.bootLoadState(true) : (global.syncAfterWrite && global.syncAfterWrite()));
+      }
       setTimeout(() => {
         try {
           const b = document.getElementById('dbAuditResultBox');

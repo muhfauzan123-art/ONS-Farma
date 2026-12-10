@@ -192,9 +192,9 @@
       { id_detail: 'DTL-DEMO-04', id_transaksi: 'TRX-DEMO-02', no_invoice: 'INV-DEMO-002', id_obat: 'OBT-002', id_batch: 'BTH-102', no_batch: 'PCM-2605X', qty: 8, satuan: 'Strip', harga_jual: 750, hpp_unit: 400, diskon_item: 0, subtotal_item: 6000, qty_retur: 0 }
     ];
     db.jurnal_keuangan = [
-      { id_jurnal: 'JRN-DEMO-01', tanggal: yesterdayStr + 'T10:15:00Z', cabang_id: 'ONS-01', jenis_trx: 'PENJUALAN_POS', kategori: 'Omzet Penjualan', nominal: 26700, metode: 'TUNAI', referensi_id: 'INV-DEMO-001', periode_bulan: todayStr.slice(0, 7), status_lock: 'OPEN', user_id: 'USR-003' },
-      { id_jurnal: 'JRN-DEMO-02', tanggal: yesterdayStr + 'T16:00:00Z', cabang_id: 'ONS-01', jenis_trx: 'BAYAR_HUTANG_PBF', kategori: 'Pembayaran Faktur PBF', nominal: 244755, metode: 'TRANSFER', referensi_id: 'FK-BSP-9104', periode_bulan: todayStr.slice(0, 7), status_lock: 'OPEN', user_id: 'USR-001' },
-      { id_jurnal: 'JRN-DEMO-03', tanggal: todayStr + 'T09:05:00Z', cabang_id: 'ONS-01', jenis_trx: 'PENJUALAN_POS', kategori: 'Omzet Penjualan', nominal: 154000, metode: 'QRIS', referensi_id: 'INV-DEMO-002', periode_bulan: todayStr.slice(0, 7), status_lock: 'OPEN', user_id: 'USR-003' }
+      { id_jurnal: 'JRN-DEMO-01', tanggal: yesterdayStr + 'T10:15:00Z', cabang_id: 'ONS-01', jenis_trx: 'MASUK_PENJUALAN', kategori: 'KASIR_OFFLINE', nominal: 26700, metode: 'TUNAI', referensi_id: 'INV-DEMO-001 [AKUN:KAS-01]', periode_bulan: todayStr.slice(0, 7), status_lock: 'TERBUKA', user_id: 'USR-003' },
+      { id_jurnal: 'JRN-DEMO-02', tanggal: yesterdayStr + 'T16:00:00Z', cabang_id: 'ONS-01', jenis_trx: 'BAYAR_HUTANG_PBF', kategori: 'Pembayaran Faktur PBF', nominal: 244755, metode: 'TRANSFER', referensi_id: 'FK-BSP-9104 [AKUN:BANK-01]', periode_bulan: todayStr.slice(0, 7), status_lock: 'TERBUKA', user_id: 'USR-001' },
+      { id_jurnal: 'JRN-DEMO-03', tanggal: todayStr + 'T09:05:00Z', cabang_id: 'ONS-01', jenis_trx: 'MASUK_PENJUALAN', kategori: 'KASIR_OFFLINE', nominal: 154000, metode: 'QRIS', referensi_id: 'INV-DEMO-002 [AKUN:WALLET-01]', periode_bulan: todayStr.slice(0, 7), status_lock: 'TERBUKA', user_id: 'USR-003' }
     ];
     db.shift_history = [
       { id_shift: 'SHF-DEMO-02', cabang_id: 'ONS-01', tgl_buka: todayStr + 'T07:00:00Z', tgl_tutup: '', kasir_id: 'USR-003', supervisor_id: '-', modal_awal: 300000, sistem_tunai: 0, sistem_qris: 154000, sistem_transfer: 0, kas_masuk: 0, kas_keluar: 0, aktual_tunai: 0, selisih_kas: 0, catatan_handover: 'Shift Pagi Berjalan', status_shift: 'TERBUKA' },
@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.1') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.2') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1151,7 +1151,14 @@
             }
           });
           return out;
-        })()
+        })(),
+        schema_sync: {
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.2',
+          stamp: 'DEMO_SYNCED',
+          synced_at: nowIso,
+          sheets_total: 37,
+          in_sync: true
+        }
       };
     }
 
@@ -3766,16 +3773,22 @@
           if (!dryRun) { sp.status_sp = 'SELESAI_DITERIMA'; spSynced++; }
         }
       });
-      const jSet = new Set((db.jurnal_keuangan || []).map((j) => String(j.jenis_trx || '') + '|' + String(j.referensi_id || '')));
+      const jSet = new Set();
+      (db.jurnal_keuangan || []).forEach((j) => {
+        const baseRef = String(j.referensi_id || '').replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
+        if (baseRef) jSet.add(String(j.jenis_trx || '').toUpperCase() + '|' + baseRef);
+      });
       (db.penjualan || []).forEach((t) => {
         if (t.status_trx !== 'RETUR' && String(t.metode_bayar || '').toUpperCase() !== 'PIUTANG' && Number(t.grand_total || 0) > 0 && t.no_invoice) {
-          if (!jSet.has('MASUK_PENJUALAN|' + t.no_invoice)) {
+          if (!jSet.has('MASUK_PENJUALAN|' + t.no_invoice) && !jSet.has('PENJUALAN_POS|' + t.no_invoice)) {
             issues.push('Nota POS ' + t.no_invoice + ' belum memiliki jurnal MASUK_PENJUALAN');
             if (!dryRun) {
+              const m = String(t.metode_bayar || 'TUNAI').toUpperCase();
+              const tag = /QRIS|WALLET/.test(m) ? 'WALLET-01' : (/TRANSFER|BANK|EDC/.test(m) ? 'BANK-01' : 'KAS-01');
               db.jurnal_keuangan.push({
                 id_jurnal: 'JRN-FIX-' + Date.now(), tanggal: t.tanggal || nowIso, cabang_id: t.cabang_id || 'ONS-01',
                 jenis_trx: 'MASUK_PENJUALAN', kategori: t.channel || 'POS Kasir', nominal: Number(t.grand_total || 0),
-                metode: t.metode_bayar || 'TUNAI', referensi_id: t.no_invoice, periode_bulan: String(t.tanggal || nowIso).slice(0, 7),
+                metode: t.metode_bayar || 'TUNAI', referensi_id: t.no_invoice + ' [AKUN:' + tag + ']', periode_bulan: String(t.tanggal || nowIso).slice(0, 7),
                 status_lock: 'TERBUKA', user_id: t.kasir_id || 'SYSTEM_SYNC'
               });
               jurnalBackfilled++;
