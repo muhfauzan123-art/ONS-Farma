@@ -3137,6 +3137,14 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     }
     return (accounts[0] && accounts[0].id_akun) || 'KAS-01';
   }
+  /** Jurnal NON-KAS (penyesuaian nilai stok opname) bukan arus uang riil: jangan ikut saldo/total/buku kas. */
+  function _isNonKasJurnal(j) {
+    if (!j) return false;
+    const jt = String(j.jenis_trx || '').toUpperCase();
+    const ref = String(j.referensi_id || '').toUpperCase();
+    return jt.includes('PENYESUAIAN_STOK') || ref.includes('[AKUN:NON_KAS_STOK]') || String(j.metode || '').toUpperCase() === 'NON_KAS_STOK';
+  }
+
   function _computeKasAccountsWithBalance(st) {
     const accounts = _getKasAccountsList();
     const balMap = new Map();
@@ -4137,8 +4145,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const jurnalScoped = jurnalAll.filter((j) => inDateRange(j.tanggal));
     const salesValid = (st.penjualan || []).filter((p) => !['RETUR', 'BATAL_RETUR'].includes(String(p.status_trx || 'LUNAS').toUpperCase()) && inDateRange(p.tanggal));
 
-    const totalMasuk = jurnalScoped.filter((j) => String(j.jenis_trx).includes('MASUK')).reduce((s, j) => s + Number(j.nominal || 0), 0);
-    const totalKeluar = jurnalScoped.filter((j) => !String(j.jenis_trx).includes('MASUK')).reduce((s, j) => s + Number(j.nominal || 0), 0);
+    const jurnalKasRiil = jurnalScoped.filter((j) => !_isNonKasJurnal(j));
+    const totalMasuk = jurnalKasRiil.filter((j) => String(j.jenis_trx).includes('MASUK')).reduce((s, j) => s + Number(j.nominal || 0), 0);
+    const totalKeluar = jurnalKasRiil.filter((j) => !String(j.jenis_trx).includes('MASUK')).reduce((s, j) => s + Number(j.nominal || 0), 0);
     const profFin = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const isPkpFin = String(profFin.status_pkp || '').toUpperCase() === 'PKP';
     const ppnRecordedFin = salesValid.reduce((s, p) => s + Number(p.pajak_ppn || 0), 0);
@@ -4203,6 +4212,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     });
 
     const filteredJurnal = jurnalScoped.filter((j) => {
+      if (_isNonKasJurnal(j)) return false;
       if (jurnalFilter === 'MASUK' && !String(j.jenis_trx).includes('MASUK')) return false;
       if (jurnalFilter === 'KELUAR' && String(j.jenis_trx).includes('MASUK')) return false;
       if (kasBookAccountFilter && kasBookAccountFilter !== 'SEMUA') {
@@ -4217,7 +4227,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
     // Compute chronological running balance for Buku Kas
     let runBal = 0;
-    const ascScoped = filteredJurnal.slice().map((j) => {
+    const ascScoped = filteredJurnal.slice().sort((a, b) => String(a.tanggal || '').localeCompare(String(b.tanggal || ''))).map((j) => {
       const isM = String(j.jenis_trx || '').includes('MASUK');
       const nom = Number(j.nominal || 0);
       runBal += isM ? nom : -nom;
@@ -8171,10 +8181,18 @@ S. prn 3 dd 1 tab</textarea>
           if (activeMonth && mMonth && mMonth !== activeMonth) return;
           const jm = String(m.jenis_mutasi || '').toUpperCase();
           if (q > 0) {
-            masuk += q;
-            if (m.referensi_id) pbfRefs.add(String(m.referensi_id).split(' ')[0]);
+            if (jm.includes('RETUR_PENJUALAN')) {
+              keluar -= q; // barang kembali dari pasien: mengurangi pengeluaran
+            } else if (jm.includes('OPNAME')) {
+              musnah -= q; // surplus opname mengimbangi selisih/pemusnahan
+            } else {
+              masuk += q;
+              if (m.referensi_id && (jm.includes('PEMBELIAN') || jm.includes('MASUK_PBF') || jm.includes('KONSINYASI_MASUK') || jm.includes('TUKAR_MASUK'))) pbfRefs.add(String(m.referensi_id).split(' ')[0]);
+            }
           } else if (q < 0) {
-            if (jm.includes('RECALL') || jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR') || jm.includes('MUSNAH') || jm.includes('OPNAME')) {
+            if (jm.includes('BATAL_FAKTUR')) {
+              masuk += q; // pembalikan penerimaan faktur (q negatif)
+            } else if (jm.includes('RECALL') || jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR') || jm.includes('MUSNAH') || jm.includes('OPNAME') || jm.includes('TRANSFER_KELUAR')) {
               musnah += Math.abs(q);
             } else {
               keluar += Math.abs(q);
@@ -8200,13 +8218,67 @@ S. prn 3 dd 1 tab</textarea>
       });
   }
 
+  /**
+   * SIPNAP otoritatif dari server (membaca SELURUH kartu stok), bukan hanya 200 mutasi terbaru yang ikut boot.
+   * Dipakai tampilan & semua ekspor bila sudah termuat untuk bulan/golongan/cabang yang sama; jika belum/gagal, jatuh ke hitungan lokal.
+   */
+  let sipnapServer = { key: '', rows: null, loading: false, error: '' };
+
+  function _sipnapKeyNow(st) {
+    return [sipnapMonth || _localYmdFin().slice(0, 7), sipnapGolFilter, (st && st.cabangId) || ''].join('|');
+  }
+
+  function _getSipnapRows(st) {
+    if (sipnapServer.rows && sipnapServer.key === _sipnapKeyNow(st)) return sipnapServer.rows;
+    return _buildSipnapRows(st);
+  }
+
+  global.refreshSipnapFromServer = async (force) => {
+    const st = S().AppState;
+    const key = _sipnapKeyNow(st);
+    if (sipnapServer.loading && sipnapServer.pendingKey === key) return;
+    if (!force && sipnapServer.key === key && (sipnapServer.rows || sipnapServer.error)) return;
+    sipnapServer.loading = true;
+    sipnapServer.pendingKey = key;
+    try {
+      const res = await API().callApi('sipnap.report', {
+        bulan: sipnapMonth || _localYmdFin().slice(0, 7),
+        gol: sipnapGolFilter,
+        cabang_id: st.cabangId,
+        _fresh: true
+      });
+      const mapped = ((res && res.rows) || []).map((r) => ({
+        kode: r.kode_kfa,
+        nama: r.nama_dagang || r.nama_obat,
+        gol: r.golongan,
+        satuan: r.satuan,
+        awal: Number(r.stok_awal || 0),
+        masuk: Number(r.pemasukan_pbf || 0),
+        keluar: Number(r.pengeluaran_resep || 0),
+        musnah: Number(r.pemusnahan || 0),
+        akhir: Number(r.stok_akhir || 0),
+        sumber_pbf: r.sumber_pbf || '',
+        tujuan_resep: r.tujuan_resep || ''
+      }));
+      sipnapServer = { key, rows: mapped, loading: false, error: '' };
+    } catch (e) {
+      sipnapServer = { key, rows: null, loading: false, error: (e && e.message) || 'gagal' };
+    }
+    try {
+      if (S().AppState.activeView === 'sipnap' && sipnapTab === 'narkotika' && _sipnapKeyNow(S().AppState) === key) global.renderActiveView();
+    } catch (_) {}
+  };
+
   function renderSipnapParetoView() {
     const st = S().AppState;
     sipnapTab = (st.subTabs && st.subTabs.sipnap) || sipnapTab || 'penjualan';
     if (!['penjualan', 'pembelian', 'persediaan', 'keuangan', 'narkotika', 'pareto', 'deadstock'].includes(sipnapTab)) {
       sipnapTab = 'penjualan';
     }
-    const sipnapRows = _buildSipnapRows(st);
+    if (sipnapTab === 'narkotika') {
+      setTimeout(() => { global.refreshSipnapFromServer(false).catch(() => {}); }, 0);
+    }
+    const sipnapRows = _getSipnapRows(st);
 
     const salesByObat = {};
     (st.detailPenjualan || []).forEach((d) => {
@@ -8591,7 +8663,7 @@ S. prn 3 dd 1 tab</textarea>
                 <p class="text-xs text-slate-400">Narkotika &bull; Psikotropika &bull; Prekursor &bull; OOT &bull; Cabang <b class="font-mono-num">${S().esc(activeCabLabel)}</b></p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <input type="month" class="ons-input text-xs w-36 font-mono-num" aria-label="Periode Bulan SIPNAP" value="${S().esc(activeSipnapMonth)}" onchange="window.setSipnapMonth(this.value)"/>
+                <input type="month" class="ons-input text-xs w-48 font-mono-num" aria-label="Periode Bulan SIPNAP" value="${S().esc(activeSipnapMonth)}" onchange="window.setSipnapMonth(this.value)"/>
                 <select class="ons-select text-xs w-36" aria-label="Filter Golongan SIPNAP" onchange="window.setSipnapGolFilter(this.value)">
                   <option value="SEMUA" ${sipnapGolFilter === 'SEMUA' ? 'selected' : ''}>Gol: Semua</option>
                   <option value="NARKOTIKA" ${sipnapGolFilter === 'NARKOTIKA' ? 'selected' : ''}>Narkotika</option>
@@ -8654,6 +8726,7 @@ S. prn 3 dd 1 tab</textarea>
   global.setSipnapTab = (t) => {
     const req = String(t || 'penjualan');
     sipnapTab = ['penjualan', 'pembelian', 'persediaan', 'keuangan', 'narkotika', 'pareto', 'deadstock'].includes(req) ? req : 'penjualan';
+    if (sipnapTab === 'narkotika') sipnapServer.key = ''; // buka tab SIPNAP selalu muat ulang dari server
     if (S().AppState.subTabs) S().AppState.subTabs.sipnap = sipnapTab;
     S().AppState.activeSubTab = sipnapTab;
     global.renderActiveView();
@@ -8917,7 +8990,7 @@ S. prn 3 dd 1 tab</textarea>
   global.exportSipnapExcel = (fmt) => {
     const st = S().AppState;
     const periode = sipnapMonth || _localYmdFin().slice(0, 7);
-    const rows = _buildSipnapRows(st, { month: periode }).map((r, idx) => Object.assign({ no: idx + 1 }, r));
+    const rows = _getSipnapRows(st).map((r, idx) => Object.assign({ no: idx + 1 }, r));
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
     const dStamp = new Date().toISOString().slice(0, 10);
@@ -8953,7 +9026,7 @@ S. prn 3 dd 1 tab</textarea>
     const st = S().AppState;
     const periode = sipnapMonth || _localYmdFin().slice(0, 7);
     const cabang = st.cabangId || 'ONS-01';
-    const rows = _buildSipnapRows(st, { month: periode });
+    const rows = _getSipnapRows(st);
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
     const xmlLines = [
@@ -15733,7 +15806,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.118.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.119.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -19253,7 +19326,8 @@ S. prn 3 dd 1 tab</textarea>
 
       const rCfg = S().setStoreSettings ? S().setStoreSettings(updated) : updated;
       if (typeof S().savePosRoundingConfig === 'function') {
-        const rArah = (updated.arah_pembulatan === 'up' || updated.arah_pembulatan === 'keatas') ? 'keatas' : ((updated.arah_pembulatan === 'down' || updated.arah_pembulatan === 'kebawah') ? 'kebawah' : 'terdekat');
+        const arahRaw = String(updated.arah_pembulatan || '').toLowerCase();
+        const rArah = (arahRaw === 'up' || arahRaw === 'keatas' || arahRaw === 'atas') ? 'keatas' : ((arahRaw === 'down' || arahRaw === 'kebawah' || arahRaw === 'bawah') ? 'kebawah' : 'terdekat');
         S().savePosRoundingConfig({ nominal: Number(updated.pembulatan_kasir || 0), arah: rArah });
       }
       const merged = rCfg;

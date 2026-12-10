@@ -4060,7 +4060,7 @@ window.onsAnimateTab = function(containerEl) {
       setTimeout(function() {
         var stHint = window.ONSStore && window.ONSStore.AppState;
         if (!stHint || !stHint.user) return;
-        window.onsShowInfo && window.onsShowInfo('Tips: Tekan F2 untuk pencarian cepat atau ? untuk daftar shortcut.', 'info', 4500);
+        window.onsShowInfo && window.onsShowInfo('Tips: Tekan F1 untuk mencari obat di Kasir, F2 untuk membayar, atau ? untuk daftar shortcut.', 4500);
         sessionStorage.setItem('ons-shortcut-hint', '1');
       }, 2500);
     }
@@ -4069,7 +4069,9 @@ window.onsAnimateTab = function(containerEl) {
 
 // Ekspor shortcuts list (untuk referensi)
 window.onsShortcuts = {
-  'F2':  'Fokus pencarian cepat',
+  'F1':  'Cari obat (di Kasir) / fokus pencarian halaman',
+  'F2':  'Bayar transaksi (di Kasir)',
+  'F4':  'Tunda / hold antrean (di Kasir)',
   'Esc': 'Tutup dialog / modal',
   '?':   'Tampilkan daftar shortcut'
 };

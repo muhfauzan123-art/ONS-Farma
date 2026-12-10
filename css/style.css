@@ -7782,6 +7782,10 @@ html.dark .ons-cockpit-badge {
 #mainViewSlot input[type="date"].w-32 {
   min-width: 136px;
 }
+/* Input bulan (type="month") menampilkan nama bulan + tahun: butuh lebih lebar agar tidak terpotong ("Desember 202") */
+#mainViewSlot input[type="month"].ons-input {
+  min-width: 176px;
+}
 
 /* 15. Wizard Tambah / Edit Produk Obat v18.75.0: lebih nyaman, lega, dan bebas terpotong */
 .ons-wiz-header {

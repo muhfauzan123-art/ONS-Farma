@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.118.0"/>
+  <meta name="application-version" content="v18.119.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.118.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.119.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.118.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.118.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.119.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.119.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.118.0"></script>
-  <script src="./js/config.js?v=18.118.0"></script>
-  <script src="./js/struk-engine.js?v=18.118.0"></script>
-  <script src="./js/api-turbo.js?v=18.118.0"></script>
-  <script src="./js/store.js?v=18.118.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.118.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.119.0"></script>
+  <script src="./js/config.js?v=18.119.0"></script>
+  <script src="./js/struk-engine.js?v=18.119.0"></script>
+  <script src="./js/api-turbo.js?v=18.119.0"></script>
+  <script src="./js/store.js?v=18.119.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.119.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -2266,10 +2266,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.118.0):
+       * Lazy Module Loader ERP (v18.119.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.118.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.119.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -2446,6 +2446,24 @@
         const v3 = window.ONSViewsClinicalFinanceAdmin;
         const v4 = window.ONSViewsOmniCrm;
 
+        // Simpan fokus + posisi kursor input teks agar mengetik beberapa karakter (mis. qty "25", diskon, no. batch)
+        // tidak terputus setiap kali tampilan di-render ulang. Hanya bila tampilan/sub-tab SAMA dengan render sebelumnya.
+        let _focusSnap = null;
+        try {
+          const renderSig = v + '|' + activeSub;
+          const ae = document.activeElement;
+          if (window._onsLastRenderSig === renderSig && ae && ae !== document.body && typeof slot.contains === 'function' && slot.contains(ae)
+              && /^(INPUT|TEXTAREA)$/.test(ae.tagName || '')
+              && !/^(checkbox|radio|button|submit|file|date|month|time|datetime-local|range|color|hidden)$/i.test(ae.type || 'text')) {
+            const allFields = typeof slot.querySelectorAll === 'function' ? slot.querySelectorAll('input,textarea') : [];
+            let selStart = null;
+            let selEnd = null;
+            try { selStart = ae.selectionStart; selEnd = ae.selectionEnd; } catch (_) {}
+            _focusSnap = { id: ae.id || '', idx: Array.prototype.indexOf.call(allFields, ae), start: selStart, end: selEnd };
+          }
+          window._onsLastRenderSig = renderSig;
+        } catch (_) { _focusSnap = null; }
+
         switch (v) {
           case 'dashboard': slot.innerHTML = v1.renderDashboardView(); break;
           case 'pos': slot.innerHTML = v1.renderPosView(); break;
@@ -2480,6 +2498,31 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(slot);
         if (typeof window._onsStartTableObs === 'function') window._onsStartTableObs();
         if (typeof window.updateScannerFabContext === 'function') window.updateScannerFabContext();
+
+        if (_focusSnap) {
+          try {
+            let el = _focusSnap.id ? document.getElementById(_focusSnap.id) : null;
+            if (!el || (typeof slot.contains === 'function' && !slot.contains(el))) {
+              const allNow = typeof slot.querySelectorAll === 'function' ? slot.querySelectorAll('input,textarea') : [];
+              el = _focusSnap.idx >= 0 ? allNow[_focusSnap.idx] : null;
+            }
+            if (el && el !== document.activeElement && typeof el.focus === 'function') {
+              el.focus();
+              // Kolom type="number" tidak punya posisi kursor (selectionStart = null) dan elemen baru mulai dengan kursor di AWAL,
+              // sehingga angka berikutnya tersisip di depan ("2","5","7" menjadi "752"). Pindahkan kursor ke AKHIR.
+              const putCaretAtEnd = function () {
+                try { const keepVal = el.value; el.value = ''; el.value = keepVal; } catch (_) {}
+              };
+              if (typeof el.setSelectionRange === 'function' && _focusSnap.start !== null && _focusSnap.start !== undefined) {
+                try {
+                  el.setSelectionRange(_focusSnap.start, _focusSnap.end !== null && _focusSnap.end !== undefined ? _focusSnap.end : _focusSnap.start);
+                } catch (_) { putCaretAtEnd(); }
+              } else {
+                putCaretAtEnd();
+              }
+            }
+          } catch (_) {}
+        }
       };
 
       window.onsCenterActiveTabs = function (root) {

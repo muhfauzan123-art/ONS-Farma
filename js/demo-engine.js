@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.118.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.119.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1153,7 +1153,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.118.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.119.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -2204,6 +2204,14 @@
       const touched = [];
       (db.stok_batch || []).forEach((b) => {
         if (b.no_faktur_pbf === f.no_faktur_pbf && (!f.cabang_id || !b.cabang_id || b.cabang_id === f.cabang_id)) {
+          const qtyBefore = Math.max(0, Number(b.qty_sisa || 0));
+          if (qtyBefore > 0) {
+            db.mutasi_stok.unshift({
+              id_mutasi: 'CNC-' + Date.now() + '-' + touched.length, timestamp: nowIso, cabang_id: b.cabang_id || f.cabang_id || 'ONS-01',
+              id_obat: b.id_obat, id_batch: b.id_batch, jenis_mutasi: 'BATAL_FAKTUR_PBF', qty_ubah: -qtyBefore, stok_akhir: 0,
+              referensi_id: f.no_faktur_pbf, user_id: userId, catatan: 'Pembatalan faktur PBF ' + f.no_faktur_pbf + ': ' + reason
+            });
+          }
           b.status_batch = 'DIBATALKAN';
           b.qty_sisa = 0;
           b.updated_at = nowIso;
@@ -2635,10 +2643,18 @@
           if (mMonth !== targetBulan) return;
           const jm = String(m.jenis_mutasi || '').toUpperCase();
           if (q > 0) {
-            masuk += q;
-            if (m.referensi_id) pbfRefs.add(String(m.referensi_id).split(' ')[0]);
+            if (jm.includes('RETUR_PENJUALAN')) {
+              keluar -= q;
+            } else if (jm.includes('OPNAME')) {
+              musnah -= q;
+            } else {
+              masuk += q;
+              if (m.referensi_id && (jm.includes('PEMBELIAN') || jm.includes('MASUK_PBF') || jm.includes('KONSINYASI_MASUK') || jm.includes('TUKAR_MASUK'))) pbfRefs.add(String(m.referensi_id).split(' ')[0]);
+            }
           } else if (q < 0) {
-            if (jm.includes('RECALL') || jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR') || jm.includes('MUSNAH') || jm.includes('OPNAME')) {
+            if (jm.includes('BATAL_FAKTUR')) {
+              masuk += q;
+            } else if (jm.includes('RECALL') || jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR') || jm.includes('MUSNAH') || jm.includes('OPNAME') || jm.includes('TRANSFER_KELUAR')) {
               musnah += Math.abs(q);
             } else {
               keluar += Math.abs(q);
@@ -3447,15 +3463,28 @@
       }
       const retJournals = [];
       if (nominalReversal > 0) {
-        const retMet = isPiutangTrx ? 'TUNAI' : (String(trx.metode_bayar || '').toUpperCase() === 'SPLIT' ? 'TUNAI' : (trx.metode_bayar || 'TUNAI'));
-        const akRetTag = _resolveDemoCashAccountTag(retMet);
-        const jRet = {
-          id_jurnal: 'JRN-RTR-' + Date.now(), tanggal: nowIso, cabang_id: 'ONS-01', jenis_trx: 'KELUAR_RETUR_POS',
-          kategori: (isFull ? 'Retur / Void POS (' : 'Retur Sebagian POS (') + trx.no_invoice + ')', nominal: nominalReversal,
-          metode: retMet, referensi_id: trx.no_invoice + ' [AKUN:' + akRetTag + ']', periode_bulan: isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
-        };
-        db.jurnal_keuangan.push(jRet);
-        retJournals.push(jRet);
+        // Nota SPLIT: kembalikan dana sesuai proporsi cara bayar asli (tunai ke laci, non-tunai ke QRIS/Bank)
+        const refundParts = [];
+        if (!isPiutangTrx && String(trx.metode_bayar || '').toUpperCase() === 'SPLIT') {
+          const spRet = _parseDemoSplitParts(trx.detail_split, Number(trx.grand_total || nominalReversal));
+          const spTotal = Number(spRet.cashPart || 0) + Number(spRet.nonCashPart || 0);
+          const cashRefund = spTotal > 0 ? Math.min(nominalReversal, Math.round(nominalReversal * Number(spRet.cashPart || 0) / spTotal)) : nominalReversal;
+          const nonCashRefund = Math.max(0, nominalReversal - cashRefund);
+          if (cashRefund > 0) refundParts.push({ metode: 'TUNAI', nominal: cashRefund });
+          if (nonCashRefund > 0) refundParts.push({ metode: spRet.nonCashLabel === 'TRANSFER' ? 'TRANSFER' : 'QRIS', nominal: nonCashRefund });
+        } else {
+          refundParts.push({ metode: isPiutangTrx ? 'TUNAI' : (trx.metode_bayar || 'TUNAI'), nominal: nominalReversal });
+        }
+        refundParts.forEach((part, pIdx) => {
+          const akRetTag = _resolveDemoCashAccountTag(part.metode);
+          const jRet = {
+            id_jurnal: 'JRN-RTR-' + Date.now() + '-' + pIdx, tanggal: nowIso, cabang_id: 'ONS-01', jenis_trx: 'KELUAR_RETUR_POS',
+            kategori: (isFull ? 'Retur / Void POS (' : 'Retur Sebagian POS (') + trx.no_invoice + ')' + (refundParts.length > 1 ? ' - ' + part.metode : ''), nominal: part.nominal,
+            metode: part.metode, referensi_id: trx.no_invoice + ' [AKUN:' + akRetTag + ']', periode_bulan: isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
+          };
+          db.jurnal_keuangan.push(jRet);
+          retJournals.push(jRet);
+        });
       }
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: isFull ? 'POS_VOID_RETURN' : 'POS_PARTIAL_RETURN', entitas: 'PENJUALAN', entitas_id: trx.no_invoice, diff_sesudah_json: JSON.stringify({ alasan: d.alasan || '-', status_trx: nextStatus, restored_qty: totalQtyRun, nominal_kas_dikembalikan: nominalReversal }) });
       db.epoch++;
