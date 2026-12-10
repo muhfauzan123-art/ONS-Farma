@@ -2319,10 +2319,10 @@
         <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>Ekspor &#9662;</span></button>
         <div class="ons-dd-items hidden">
           <div class="ons-float-hdr">Format Unduhan</div>
-          <button type="button" onclick="window.${fnName}('xlsx')" class="ons-float-item"><span>Export Excel (.xlsx)</span></button>
-          <button type="button" onclick="window.${fnName}('doc')" class="ons-float-item"><span>Export Word (.doc)</span></button>
-          <button type="button" onclick="window.${fnName}('csv')" class="ons-float-item"><span>Export CSV</span></button>
-          <button type="button" onclick="window.${fnName}('pdf')" class="ons-float-item"><span>Export PDF</span></button>
+          <button type="button" onclick="window.${fnName}('xlsx')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg><span>Export Excel (.xlsx)</span></button>
+          <button type="button" onclick="window.${fnName}('doc')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 13h6M9 17h4"/></svg><span>Export Word (.doc)</span></button>
+          <button type="button" onclick="window.${fnName}('csv')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-sky-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg><span>Export CSV</span></button>
+          <button type="button" onclick="window.${fnName}('pdf')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg><span>Export PDF</span></button>
         </div>
       </div>
     ` : '';
@@ -2348,15 +2348,15 @@
           <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.82.33V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-.33-2.82H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 2.82-.33V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0 .33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Alat &amp; Massal &#9662;</span></button>
           <div class="ons-dd-items hidden">
             <div class="ons-float-hdr">Operasi Massal &amp; Alat</div>
-            ${canWriteObat ? `<button type="button" onclick="window.openImportObatModal()" class="ons-float-item"><span>Tambah Sekaligus (Import Excel/CSV)</span></button>` : ''}
-            ${canWriteObat ? `<button type="button" onclick="window.openObatBatchEditModal()" class="ons-float-item"><span>Ubah Sekaligus</span></button>` : ''}
-            ${canWriteObat ? `<button type="button" onclick="window.openBulkMarginWizard()" class="ons-float-item"><span>Evaluasi Margin Massal</span></button>` : ''}
-            <button type="button" onclick="window.openPrintMasterLabelsModal()" class="ons-float-item"><span>Cetak Barcode Massal</span></button>
+            ${canWriteObat ? `<button type="button" onclick="window.openImportObatModal()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Tambah Sekaligus (Import Excel/CSV)</span></button>` : ''}
+            ${canWriteObat ? `<button type="button" onclick="window.openObatBatchEditModal()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Ubah Sekaligus</span></button>` : ''}
+            ${canWriteObat ? `<button type="button" onclick="window.openBulkMarginWizard()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Evaluasi Margin Massal</span></button>` : ''}
+            <button type="button" onclick="window.openPrintMasterLabelsModal()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/></svg><span>Cetak Barcode Massal</span></button>
             ${(() => {
               const chgCount = S().getTodayChangedPriceObatIds ? S().getTodayChangedPriceObatIds().length : 0;
-              return `<button type="button" onclick="window.openChangedPriceLabelsModal()" class="ons-float-item"><span>Label Harga Berubah Hari Ini${chgCount > 0 ? ` <b class="text-emerald-600">(${chgCount})</b>` : ''}</span></button>`;
+              return `<button type="button" onclick="window.openChangedPriceLabelsModal()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Label Harga Berubah Hari Ini${chgCount > 0 ? ` <b class="text-emerald-600">(${chgCount})</b>` : ''}</span></button>`;
             })()}
-            ${canWriteObat ? `<div class="ons-float-sep"></div><button type="button" onclick="window.syncAutoDetectGolonganBpom()" class="ons-float-item"><span>Deteksi Golongan BPOM Otomatis</span></button>` : ''}
+            ${canWriteObat ? `<div class="ons-float-sep"></div><button type="button" onclick="window.syncAutoDetectGolonganBpom()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg><span>Deteksi Golongan BPOM Otomatis</span></button>` : ''}
           </div>
         </div>
         ${exportBtns('exportMasterObat')}
@@ -17388,7 +17388,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.120.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.121.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
