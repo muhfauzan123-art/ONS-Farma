@@ -948,9 +948,9 @@
       };
 
       global.submitPublicStoreOrder = async () => {
-        const nama = (document.getElementById('pubNama').value || '').trim();
-        const wa = (document.getElementById('pubWa').value || '').trim();
-        const catatanRaw = (document.getElementById('pubCatatan').value || '').trim();
+        const nama = (document.getElementById('pubNama')?.value || '').trim();
+        const wa = (document.getElementById('pubWa')?.value || '').trim();
+        const catatanRaw = (document.getElementById('pubCatatan')?.value || '').trim();
         if (!nama || !wa) { global.toast('Nama & nomor WhatsApp wajib diisi.', 'warn'); return; }
         if (!global._pubCart.length) { global.toast('Pilih minimal 1 obat ke keranjang terlebih dahulu.', 'warn'); return; }
         const cartSnapshot = global._pubCart.slice();
@@ -1054,12 +1054,12 @@
     try {
       const payload = {
         e_resep_token: tok,
-        dokter_asal: document.getElementById('erxDokter').value,
-        no_sip_dokter: document.getElementById('erxSip').value,
-        nama_pasien: document.getElementById('erxPasien').value,
-        no_wa_pasien: document.getElementById('erxWa').value,
-        alergi_pasien: document.getElementById('erxAlergi').value,
-        catatan_resep: document.getElementById('erxBody').value
+        dokter_asal: document.getElementById('erxDokter')?.value || '',
+        no_sip_dokter: document.getElementById('erxSip')?.value || '',
+        nama_pasien: document.getElementById('erxPasien')?.value || '',
+        no_wa_pasien: document.getElementById('erxWa')?.value || '',
+        alergi_pasien: document.getElementById('erxAlergi')?.value || '',
+        catatan_resep: document.getElementById('erxBody')?.value || ''
       };
       const res = await API().callApi('auth.erxSubmitDoctor', payload, { isWrite: true, token: '' });
       global.toast(res.pesan || 'E-Resep terkirim!', 'ok');
@@ -1474,10 +1474,10 @@
   };
 
   global.handleLoginSubmit = async (opts) => {
-    const username = document.getElementById('loginUser').value.trim();
-    const password = document.getElementById('loginPass').value;
-    const branch = document.getElementById('loginBranch').value;
-    const shift = document.getElementById('loginShift').value;
+    const username = (document.getElementById('loginUser')?.value || '').trim();
+    const password = document.getElementById('loginPass')?.value || '';
+    const branch = document.getElementById('loginBranch')?.value || '';
+    const shift = document.getElementById('loginShift')?.value || '';
     const setInlineErr = (msg) => {
       const box = document.getElementById('loginInlineError');
       const txt = document.getElementById('loginInlineErrorText');
@@ -1854,7 +1854,7 @@
         badgeCls: invStatus.lossProducts.length ? 'bpom-keras' : 'bpom-bebas',
         count: invStatus.lossProducts.length,
         unit: seeCost ? 'produk (harga &le; HPP)' : 'produk perlu cek harga',
-        actionLabel: 'Cek Harga &amp; HPP',
+        actionLabel: seeCost ? 'Cek Harga &amp; HPP' : 'Cek Harga &amp; Stok',
         icon: '<path d="M12 9v2m0 4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
         onClick: canFaktur ? `navigateView('faktur','harga')` : (canGudang ? `navigateView('gudang','batch')` : '')
       },
@@ -3876,7 +3876,7 @@
             </span>
             <div class="min-w-0">
               <h2 class="text-base sm:text-lg font-extrabold tracking-tight" style="color:var(--ons-text-main)">Valuasi Persediaan, Arus Mutasi &amp; Kontrol FEFO</h2>
-              <div class="text-xs mt-0.5 leading-snug" style="color:var(--ons-text-soft)">Pantau nilai aset gudang (HPP), mutasi masuk-keluar stok, kontrol kadaluarsa &amp; prioritas defecta.</div>
+              <div class="text-xs mt-0.5 leading-snug" style="color:var(--ons-text-soft)">${seeCost ? 'Pantau nilai aset gudang (HPP), mutasi masuk-keluar stok, kontrol kadaluarsa &amp; prioritas defecta.' : 'Pantau ketersediaan stok gudang, mutasi masuk-keluar stok, kontrol kadaluarsa &amp; prioritas defecta.'}</div>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">

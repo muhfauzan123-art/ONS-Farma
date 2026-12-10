@@ -135,11 +135,11 @@
   }
 
   async function submitNewOmni() {
-    const nama = (document.getElementById('omNama').value || '').trim();
-    const wa = (document.getElementById('omWa').value || '').trim();
+    const nama = (document.getElementById('omNama')?.value || '').trim();
+    const wa = (document.getElementById('omWa')?.value || '').trim();
     if (!nama || !wa) { global.toast('Nama & nomor WA wajib diisi.', 'warn'); return; }
-    const idObat = document.getElementById('omObatPick').value;
-    const qty = Math.max(1, Number(document.getElementById('omQtyPick').value || 1));
+    const idObat = document.getElementById('omObatPick')?.value || '';
+    const qty = Math.max(1, Number(document.getElementById('omQtyPick')?.value || 1));
     const obat = S().AppState.masterObat.find((o) => o.id_obat === idObat);
     const h1 = obat ? Number(obat.harga_jual_1 !== undefined && obat.harga_jual_1 !== '' ? obat.harga_jual_1 : (obat.harga_umum || 0)) : 0;
     const s1 = obat ? String(obat.satuan_1 || obat.satuan_dasar || 'Unit').trim() : 'Unit';
@@ -149,11 +149,11 @@
       const res = await API().callApi('omni.save', {
         nama_pelanggan: nama,
         no_wa: wa,
-        channel: document.getElementById('omChannel').value,
+        channel: document.getElementById('omChannel')?.value || 'WhatsApp Apotek',
         alamat: 'Ambil Langsung di Apotek',
         ongkir: 0,
         total_estimasi: estTotal,
-        catatan: document.getElementById('omCatatan').value,
+        catatan: document.getElementById('omCatatan')?.value || '',
         items_json: JSON.stringify(itemArr)
       }, { isWrite: true });
       if (res && res.item) S().AppState.omnichannelOrders.unshift(res.item);
@@ -204,8 +204,8 @@
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Perbarui status pesanan menjadi "' + stBaru + '"?'))) return;
       const res = await API().callApi('omni.updateStatus', {
         id_order: idOrder,
-        status_order: document.getElementById('updOmStatus').value,
-        kirim_wa: document.getElementById('updOmSendWa').checked
+        status_order: document.getElementById('updOmStatus')?.value || stBaru,
+        kirim_wa: Boolean(document.getElementById('updOmSendWa')?.checked)
       }, { isWrite: true });
       const arr = S().AppState.omnichannelOrders || [];
       const idx = arr.findIndex((x) => x.id_order === idOrder);
@@ -362,10 +362,10 @@
       const nama = ((document.getElementById('crmAddNama') || {}).value || '').trim() || 'Kontak';
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan kontak CRM baru "' + nama + '"?'))) return;
       await API().callApi('crm.save', {
-        nama: document.getElementById('crmAddNama').value,
-        no_wa: document.getElementById('crmAddWa').value,
-        segmen: document.getElementById('crmAddSeg').value,
-        catatan_medis: document.getElementById('crmAddCat').value
+        nama: document.getElementById('crmAddNama')?.value || '',
+        no_wa: document.getElementById('crmAddWa')?.value || '',
+        segmen: document.getElementById('crmAddSeg')?.value || '',
+        catatan_medis: document.getElementById('crmAddCat')?.value || ''
       }, { isWrite: true });
       S().closeModal();
       global.toast('Kontak CRM disimpan & dinormalisasi (62/08).', 'ok');
@@ -381,8 +381,8 @@
   }
 
   async function sendBlastNow() {
-    const pesan = (document.getElementById('blastPesanTxt').value || '').trim();
-    const seg = document.getElementById('blastSegmen').value;
+    const pesan = (document.getElementById('blastPesanTxt')?.value || '').trim();
+    const seg = document.getElementById('blastSegmen')?.value || 'SEMUA';
     if (!pesan) { global.toast('Tulis isi pesan broadcast terlebih dahulu.', 'warn'); return; }
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Broadcast WhatsApp', message: 'Kirim pesan siaran massal ke seluruh kontak segmen <b>' + S().esc(seg) + '</b>?', plainText: 'Konfirmasi Broadcast WhatsApp:\nKirim pesan siaran massal ke seluruh kontak segmen "' + seg + '"?', confirmText: 'Ya, Antrikan Broadcast' }))) return;
     try {

@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.4') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.5') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1110,7 +1110,7 @@
         penjualan: db.penjualan.map((p) => Object.assign(maskRow(p, role), { struk_sig: p.no_invoice ? ('DEMOSIG_' + String(p.no_invoice).slice(-6)) : '' })),
         erx_signed_token: (role === 'Pemilik' || role === 'APJ') ? 'ERX1.DEMO.SIGNEDTOKEN' : '',
         detail_penjualan: enrichedDetails,
-        mutasi_stok: db.mutasi_stok || [],
+        mutasi_stok: (db.mutasi_stok || []).map((m) => maskRow(m, role)),
         omnichannel_orders: db.omnichannel_orders || [],
         struk_templates: db.st_template || [],
         faktur_pbf: role !== 'Kasir' ? db.faktur_pbf : [],
@@ -1153,7 +1153,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.4',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.5',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -3199,7 +3199,7 @@
       return { ok: true, id_batch: idBatch, qty_retur: qtyReq, sisa_stok: b.qty_sisa };
     }
     if (action === 'stok.mutasiList') {
-      return { items: (db.mutasi_stok || []).filter((m) => (!d.id_obat || m.id_obat === d.id_obat) && (!d.jenis_mutasi || m.jenis_mutasi === d.jenis_mutasi)) };
+      return { items: (db.mutasi_stok || []).filter((m) => (!d.id_obat || m.id_obat === d.id_obat) && (!d.jenis_mutasi || m.jenis_mutasi === d.jenis_mutasi)).map((m) => maskRow(m, role)) };
     }
     if (action === 'klinis.erxApprove') {
       if (String(d.pin || '') !== '123456') throw new Error('PIN APJ salah (Demo PIN: 123456).');

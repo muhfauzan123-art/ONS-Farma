@@ -9290,12 +9290,12 @@
           </div>
           <div class="ons-table-wrap">
             <table class="ons-table">
-              <thead><tr><th class="w-8">No.</th><th>Tanggal &amp; Jam</th><th>Dokumen &amp; Transaksi</th><th>Produk Obat</th><th>Gudang / Lokasi</th><th>No. Batch</th><th>Expired Date</th><th class="text-right">HPP</th><th class="text-right text-emerald-600">Masuk (+)</th><th class="text-right text-red-600">Keluar (-)</th><th class="text-right font-extrabold">Sisa Saldo</th></tr></thead>
+              <thead><tr><th class="w-8">No.</th><th>Tanggal &amp; Jam</th><th>Dokumen &amp; Transaksi</th><th>Produk Obat</th><th>Gudang / Lokasi</th><th>No. Batch</th><th>Expired Date</th>${seeCost ? '<th class="text-right">HPP</th>' : ''}<th class="text-right text-emerald-600">Masuk (+)</th><th class="text-right text-red-600">Keluar (-)</th><th class="text-right font-extrabold">Sisa Saldo</th></tr></thead>
               <tbody>
-                ${mutasiRows.length === 0 ? `<tr><td colspan="11" class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Belum ada histori mutasi pada filter ini.</td></tr>` : mutasiRows.slice(0, 150).map((m, idx) => {
+                ${mutasiRows.length === 0 ? `<tr><td colspan="${seeCost ? 11 : 10}" class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Belum ada histori mutasi pada filter ini.</td></tr>` : mutasiRows.slice(0, 150).map((m, idx) => {
                   const q = Number(m.qty_ubah || 0);
                   const ob = _getOb(m.id_obat);
-                  const hppVal = Number(m.hpp_beli || (ob && ob.hpp_avg) || 0);
+                  const hppVal = seeCost ? Number(m.hpp_beli || (ob && ob.hpp_avg) || 0) : 0;
                   return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <td class="text-xs font-mono-num text-slate-400">${idx + 1}</td>
                     <td class="text-xs whitespace-nowrap font-mono-num font-medium">${S().formatTgl(m.timestamp, true)}</td>
@@ -9310,7 +9310,7 @@
                     <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(m.gudang || m.cabang_id || 'Gudang Utama')}</td>
                     <td class="font-mono-num text-xs font-semibold">${S().esc(m.no_batch || m.id_batch || '-')}</td>
                     <td class="font-mono-num text-xs whitespace-nowrap ${m.tgl_kadaluarsa && (S().normalizeDateIso ? S().normalizeDateIso(m.tgl_kadaluarsa) : m.tgl_kadaluarsa) < new Date().toISOString().slice(0, 10) ? 'text-red-600 font-bold' : 'text-slate-500'}">${m.tgl_kadaluarsa ? S().formatEd(m.tgl_kadaluarsa) : '-'}</td>
-                    <td class="font-mono-num text-xs text-right">${hppVal > 0 ? S().rp(hppVal) : '-'}</td>
+                    ${seeCost ? `<td class="font-mono-num text-xs text-right">${hppVal > 0 ? S().rp(hppVal) : '-'}</td>` : ''}
                     <td class="font-mono-num font-extrabold text-xs text-right text-emerald-600">${q > 0 ? ('+' + q) : '-'}</td>
                     <td class="font-mono-num font-extrabold text-xs text-right text-red-600">${q < 0 ? Math.abs(q) : '-'}</td>
                     <td class="font-mono-num font-extrabold text-xs text-right text-blue-600 bg-blue-50/50 dark:bg-blue-900/20">${m.stok_akhir !== undefined ? m.stok_akhir : (m.sisa_stok !== undefined ? m.sisa_stok : (m.stok_sisa !== undefined ? m.stok_sisa : '-'))}</td>
@@ -10841,7 +10841,7 @@
   };
   global.submitAddManualBatch = async () => {
     try {
-      const rawEd = document.getElementById('mbEdInp').value;
+      const rawEd = document.getElementById('mbEdInp')?.value || '';
       const normEd = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso(rawEd) : String(rawEd || '').trim().slice(0, 10);
       if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) {
         throw new Error('Format Tanggal Kadaluarsa (ED) tidak valid (gunakan YYYY-MM-DD).');
@@ -10852,16 +10852,16 @@
           return;
         }
       }
-      const qtyIn = Number(document.getElementById('mbQtyInp').value || 0);
+      const qtyIn = Number(document.getElementById('mbQtyInp')?.value || 0);
       if (qtyIn <= 0) throw new Error('Qty Masuk harus lebih dari 0.');
       const payload = {
-        id_obat: document.getElementById('mbObatInp').value,
-        no_batch: document.getElementById('mbNoBatchInp').value,
+        id_obat: document.getElementById('mbObatInp')?.value || '',
+        no_batch: document.getElementById('mbNoBatchInp')?.value || '',
         tgl_kadaluarsa: normEd,
         qty_sisa: qtyIn,
-        hpp_beli: Number(document.getElementById('mbHppInp').value || 0),
-        no_faktur_pbf: document.getElementById('mbRefInp').value,
-        catatan: document.getElementById('mbCatInp').value
+        hpp_beli: Number(document.getElementById('mbHppInp')?.value || 0),
+        no_faktur_pbf: document.getElementById('mbRefInp')?.value || '',
+        catatan: document.getElementById('mbCatInp')?.value || ''
       };
       await API().callApi('stok.addBatch', payload, { isWrite: true });
       S().closeModal();
@@ -10977,7 +10977,7 @@
     try {
       const res = await API().callApi('stok.recallBatch', {
         id_batch: idBatch,
-        alasan: document.getElementById('recallAlasan').value
+        alasan: document.getElementById('recallAlasan')?.value || ''
       }, { isWrite: true });
       S().closeModal();
       S().openModal(`<div class="p-6 space-y-3">
@@ -11547,14 +11547,14 @@
       await API().callApi('pbf.save', {
         id_pbf: idPbf || '',
         nama_pbf: namaPbf,
-        kode_cdob: document.getElementById('pbfCdobInp').value,
-        npwp_pbf: document.getElementById('pbfNpwpInp').value,
-        kontak_wa: document.getElementById('pbfWaInp').value,
-        email_pbf: document.getElementById('pbfEmailInp').value,
-        status_pbf: document.getElementById('pbfStatusInp').value,
-        lead_time_hari: Number(document.getElementById('pbfLeadInp').value || 2),
-        termin_hari: Number(document.getElementById('pbfTerminInp').value || 30),
-        skor_sla: Number(document.getElementById('pbfSlaInp').value || 95)
+        kode_cdob: document.getElementById('pbfCdobInp')?.value || '',
+        npwp_pbf: document.getElementById('pbfNpwpInp')?.value || '',
+        kontak_wa: document.getElementById('pbfWaInp')?.value || '',
+        email_pbf: document.getElementById('pbfEmailInp')?.value || '',
+        status_pbf: document.getElementById('pbfStatusInp')?.value || 'AKTIF',
+        lead_time_hari: Number(document.getElementById('pbfLeadInp')?.value || 2),
+        termin_hari: Number(document.getElementById('pbfTerminInp')?.value || 30),
+        skor_sla: Number(document.getElementById('pbfSlaInp')?.value || 95)
       }, { isWrite: true });
       S().closeModal();
       global.toast('Data Supplier PBF CDOB berhasil disimpan!', 'ok');
@@ -17530,7 +17530,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.105.4')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.105.5')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

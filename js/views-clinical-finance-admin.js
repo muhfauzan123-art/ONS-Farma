@@ -2658,10 +2658,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const psn = (document.getElementById('klPasien') || {}).value || 'Pasien';
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan catatan rekam klinis & SOAP untuk pasien "' + psn + '"?'))) return;
       await API().callApi('klinis.save', {
-        nama_pasien: document.getElementById('klPasien').value,
-        dokter_asal: document.getElementById('klDokter').value,
-        layanan_jenis: document.getElementById('klJenis').value,
-        soap_notes: document.getElementById('klSoap').value
+        nama_pasien: document.getElementById('klPasien')?.value || '',
+        dokter_asal: document.getElementById('klDokter')?.value || '',
+        layanan_jenis: document.getElementById('klJenis')?.value || '',
+        soap_notes: document.getElementById('klSoap')?.value || ''
       }, { isWrite: true });
       S().closeModal();
       global.toast('Catatan klinis & SOAP berhasil disimpan!', 'ok');
@@ -2967,7 +2967,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
   global.saveSkriningSubmit = async () => {
     try {
-      const memId = document.getElementById('skrMemId').value;
+      const memId = document.getElementById('skrMemId')?.value || '';
       const m = S().AppState.members.find((x) => x.id_member === memId);
       if (!m) throw new Error('Pasien tidak ditemukan.');
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan hasil skrining kesehatan pasien ini?'))) return;
@@ -2976,8 +2976,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       if (!Array.isArray(arr)) arr = [];
       arr.push({
         tgl: new Date().toISOString().slice(0, 10),
-        td: document.getElementById('skrTd').value || '120/80',
-        gds: Number(document.getElementById('skrGds').value || 100),
+        td: document.getElementById('skrTd')?.value || '120/80',
+        gds: Number(document.getElementById('skrGds')?.value || 100),
         bmi: Number((document.getElementById('skrBmiOut') || {}).textContent || 22)
       });
       await API().callApi('member.save', Object.assign({}, m, {
@@ -3008,11 +3008,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const nama = ((document.getElementById('mbNama') || {}).value || '').trim() || 'Pasien';
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan pasien/member baru "' + nama + '"?'))) return;
       await API().callApi('member.save', {
-        nama_pasien: document.getElementById('mbNama').value,
-        no_hp: document.getElementById('mbHp').value,
-        program_prb: document.getElementById('mbProg').value,
-        alergi_list: document.getElementById('mbAlergi').value,
-        penyakit_kronis: document.getElementById('mbPenyakit').value,
+        nama_pasien: document.getElementById('mbNama')?.value || '',
+        no_hp: document.getElementById('mbHp')?.value || '',
+        program_prb: document.getElementById('mbProg')?.value || '',
+        alergi_list: document.getElementById('mbAlergi')?.value || '',
+        penyakit_kronis: document.getElementById('mbPenyakit')?.value || '',
         tgl_habis_obat: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
       }, { isWrite: true });
       S().closeModal();
@@ -5336,7 +5336,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
   global.submitPayHutangPartial = async (idBeli) => {
     try {
-      const amt = window.parseNumber ? window.parseNumber(document.getElementById('payHutangAmt').value || 0) : Number(document.getElementById('payHutangAmt').value || 0);
+      const amt = window.parseNumber ? window.parseNumber(document.getElementById('payHutangAmt')?.value || 0) : Number(document.getElementById('payHutangAmt')?.value || 0);
       const akunEl = document.getElementById('payHutangAkunKas');
       const akunKas = akunEl ? (akunEl.value || 'BANK-01') : 'BANK-01';
       const metEl = document.getElementById('payHutangMetode');
@@ -5385,12 +5385,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   global.printSlipGajiPdf = () => {
-    const nama = document.getElementById('sgNama').value;
-    const jab = document.getElementById('sgJab').value;
-    const pokok = window.parseNumber ? window.parseNumber(document.getElementById('sgPokok').value || 0) : Number(document.getElementById('sgPokok').value || 0);
-    const tunj = window.parseNumber ? window.parseNumber(document.getElementById('sgTunj').value || 0) : Number(document.getElementById('sgTunj').value || 0);
-    const pot = window.parseNumber ? window.parseNumber(document.getElementById('sgPot').value || 0) : Number(document.getElementById('sgPot').value || 0);
-    const per = document.getElementById('sgPer').value;
+    const nama = document.getElementById('sgNama')?.value || '';
+    const jab = document.getElementById('sgJab')?.value || '';
+    const pokok = window.parseNumber ? window.parseNumber(document.getElementById('sgPokok')?.value || 0) : Number(document.getElementById('sgPokok')?.value || 0);
+    const tunj = window.parseNumber ? window.parseNumber(document.getElementById('sgTunj')?.value || 0) : Number(document.getElementById('sgTunj')?.value || 0);
+    const pot = window.parseNumber ? window.parseNumber(document.getElementById('sgPot')?.value || 0) : Number(document.getElementById('sgPot')?.value || 0);
+    const per = document.getElementById('sgPer')?.value || '';
     const bersih = Math.max(0, pokok + tunj - pot);
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     S().printHtmlZone(`<div style="font-family:Arial,sans-serif;border:2px solid #09202A;padding:24px;max-width:680px;margin:auto;font-size:12px;">
@@ -5425,9 +5425,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.saveJurnalSubmit = async () => {
     try {
       await API().callApi('finance.saveJurnal', {
-        jenis_trx: document.getElementById('jrJenis').value,
-        kategori: document.getElementById('jrKat').value,
-        nominal: window.parseNumber ? window.parseNumber(document.getElementById('jrNom').value || 0) : Number(document.getElementById('jrNom').value || 0),
+        jenis_trx: document.getElementById('jrJenis')?.value || 'KELUAR_OPERASIONAL',
+        kategori: document.getElementById('jrKat')?.value || '',
+        nominal: window.parseNumber ? window.parseNumber(document.getElementById('jrNom')?.value || 0) : Number(document.getElementById('jrNom')?.value || 0),
         periode_bulan: _localYmdFin().slice(0, 7)
       }, { isWrite: true });
       S().closeModal();
@@ -5597,11 +5597,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
   global.submitGenBatchBilling = async () => {
     try {
-      const pers = document.getElementById('tgPer').value.split(',').map((s) => s.trim()).filter(Boolean);
+      const pers = (document.getElementById('tgPer')?.value || '').split(',').map((s) => s.trim()).filter(Boolean);
       const res = await API().callApi('billing.genBatch', {
         periodes: pers,
-        deskripsi: document.getElementById('tgDesk').value,
-        nominal: Number(document.getElementById('tgNom').value || 0)
+        deskripsi: document.getElementById('tgDesk')?.value || '',
+        nominal: Number(document.getElementById('tgNom')?.value || 0)
       }, { isWrite: true });
       S().closeModal();
       global.toast(res.created + ' tagihan berhasil diterbitkan!', 'ok');
@@ -5640,8 +5640,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     try {
       const res = await API().callApi('billing.submitProof', {
         tagihan_ids: ids,
-        nominal_bayar: Number(document.getElementById('gbNom').value || 0),
-        langsung_verif: document.getElementById('gbDirect').checked,
+        nominal_bayar: Number(document.getElementById('gbNom')?.value || 0),
+        langsung_verif: Boolean(document.getElementById('gbDirect')?.checked),
         metode: 'TRANSFER_BANK'
       }, { isWrite: true });
       S().closeModal();
@@ -5856,8 +5856,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         if (k) dataObj[k] = inp.value;
       });
       await API().callApi('doc.createDraft', {
-        kode_templat: document.getElementById('deTplCode').value,
-        judul: document.getElementById('deJudul').value || 'Dokumen Resmi Apotek ONS Farma',
+        kode_templat: document.getElementById('deTplCode')?.value || '',
+        judul: document.getElementById('deJudul')?.value || 'Dokumen Resmi Apotek ONS Farma',
         data: dataObj
       }, { isWrite: true });
       S().closeModal();
@@ -5878,7 +5878,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
   global.executeSignDoc = async (idDoc) => {
     try {
-      const res = await API().callApi('doc.signAndIssue', { id_dokumen: idDoc, pin: document.getElementById('dePinSignInput').value }, { isWrite: true });
+      const res = await API().callApi('doc.signAndIssue', { id_dokumen: idDoc, pin: document.getElementById('dePinSignInput')?.value || '' }, { isWrite: true });
       S().closeModal();
       global.toast('Surat TERBIT! Kode Verifikasi: ' + res.kode_verifikasi, 'ok');
       await global.refreshDocEngineIfNeeded(true);
@@ -12527,12 +12527,12 @@ S. prn 3 dd 1 tab</textarea>
 
   global.saveInputPresensi = () => {
     const staffList = _getStaffList();
-    const idUser = document.getElementById('inpPrsStaff').value;
-    const tgl = document.getElementById('inpPrsTgl').value;
-    const shift = document.getElementById('inpPrsShift').value;
-    const masuk = document.getElementById('inpPrsMasuk').value;
-    const pulang = document.getElementById('inpPrsPulang').value;
-    const catatan = document.getElementById('inpPrsCatatan').value;
+    const idUser = document.getElementById('inpPrsStaff')?.value || '';
+    const tgl = document.getElementById('inpPrsTgl')?.value || '';
+    const shift = document.getElementById('inpPrsShift')?.value || '';
+    const masuk = document.getElementById('inpPrsMasuk')?.value || '';
+    const pulang = document.getElementById('inpPrsPulang')?.value || '';
+    const catatan = document.getElementById('inpPrsCatatan')?.value || '';
 
     const user = staffList.find((u) => u.id_user === idUser) || staffList[0];
     const m = _computePresensiMetrics(shift, masuk, pulang);
@@ -12627,11 +12627,11 @@ S. prn 3 dd 1 tab</textarea>
     const l = logs.find((x) => x.id_presensi === idPresensi);
     if (!l) return;
 
-    const shift = document.getElementById('editPrsShift').value;
-    const masuk = document.getElementById('editPrsMasuk').value;
-    const pulang = document.getElementById('editPrsPulang').value;
-    const customStatus = document.getElementById('editPrsStatus').value;
-    const alasan = document.getElementById('editPrsAlasan').value;
+    const shift = document.getElementById('editPrsShift')?.value || '';
+    const masuk = document.getElementById('editPrsMasuk')?.value || '';
+    const pulang = document.getElementById('editPrsPulang')?.value || '';
+    const customStatus = document.getElementById('editPrsStatus')?.value || '';
+    const alasan = document.getElementById('editPrsAlasan')?.value || '';
 
     const m = _computePresensiMetrics(shift, masuk, pulang);
     l.shift = shift;
@@ -12796,7 +12796,7 @@ S. prn 3 dd 1 tab</textarea>
     };
 
     allCfg[idUser] = {
-      metode_gaji: document.getElementById('cfgMetode').value,
+      metode_gaji: document.getElementById('cfgMetode')?.value || 'BULANAN',
       tarif_per_jam: parseN('cfgTarifJam', 18000),
       tarif_per_shift: parseN('cfgTarifShift', 90000),
       gaji_pokok_bulanan: parseN('cfgGajiPokok', 2600000),
@@ -15502,7 +15502,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.105.4');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.105.5');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -16850,20 +16850,20 @@ S. prn 3 dd 1 tab</textarea>
   global.submitAddUserNow = async () => {
     try {
       const idUser = (document.getElementById('usrEditId') || {}).value || '';
-      const nama = document.getElementById('usrFull').value.trim();
+      const nama = (document.getElementById('usrFull')?.value || '').trim();
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(idUser ? 'Konfirmasi: Simpan perubahan data pengguna "' + nama + '"?' : 'Konfirmasi: Daftarkan pengguna baru "' + nama + '"?'))) return;
       const perms = Array.from(document.querySelectorAll('.usr-perm-chk:checked')).map((c) => c.value);
       const payload = {
         id_user: idUser || undefined,
-        username: document.getElementById('usrName').value.trim(),
-        nama_lengkap: document.getElementById('usrFull').value.trim(),
-        role: document.getElementById('usrRole').value,
-        cabang_id: document.getElementById('usrBranch').value.trim(),
+        username: (document.getElementById('usrName')?.value || '').trim(),
+        nama_lengkap: (document.getElementById('usrFull')?.value || '').trim(),
+        role: document.getElementById('usrRole')?.value || 'Kasir',
+        cabang_id: (document.getElementById('usrBranch')?.value || '').trim(),
         status_aktif: (document.getElementById('usrStatus') || {}).value || 'AKTIF',
-        no_sipa: document.getElementById('usrSipa').value.trim(),
+        no_sipa: (document.getElementById('usrSipa')?.value || '').trim(),
         masa_berlaku_sipa: ((document.getElementById('usrSipaExp') || {}).value || '-').trim(),
-        password_baru: document.getElementById('usrPass').value,
-        pin_baru: document.getElementById('usrPin').value,
+        password_baru: document.getElementById('usrPass')?.value || '',
+        pin_baru: document.getElementById('usrPin')?.value || '',
         hak_akses: perms
       };
       const res = await API().callApi('users.save', payload, { isWrite: true });
@@ -16941,10 +16941,10 @@ S. prn 3 dd 1 tab</textarea>
     try {
       const isSelf = (document.getElementById('credIsSelf') || {}).value === '1';
       const payload = {
-        username: document.getElementById('credTargetUser').value,
-        password_baru: document.getElementById('credNewPass').value,
-        pin_baru: document.getElementById('credNewPin').value,
-        revoke_other_sessions: !!document.getElementById('credRevokeAll').checked
+        username: document.getElementById('credTargetUser')?.value || '',
+        password_baru: document.getElementById('credNewPass')?.value || '',
+        pin_baru: document.getElementById('credNewPin')?.value || '',
+        revoke_other_sessions: !!document.getElementById('credRevokeAll')?.checked
       };
       if (isSelf) {
         payload.password_lama = (document.getElementById('credOldPass') || {}).value || '';
@@ -16959,7 +16959,7 @@ S. prn 3 dd 1 tab</textarea>
           return;
         }
       }
-      const targetUser = document.getElementById('credTargetUser').value;
+      const targetUser = document.getElementById('credTargetUser')?.value || '';
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Perbarui kata sandi / PIN untuk pengguna "' + targetUser + '"?'))) return;
       const res = await API().callApi('users.changeCredentials', payload, { isWrite: true });
       if (res && res.new_token) {
@@ -17455,8 +17455,8 @@ S. prn 3 dd 1 tab</textarea>
     try {
       const res = await API().callApi('klinis.erxApprove', {
         id_klinis: idKlinis,
-        pin: document.getElementById('erxApprovePin').value,
-        catatan_apoteker: document.getElementById('erxApproveNote').value
+        pin: document.getElementById('erxApprovePin')?.value || '',
+        catatan_apoteker: document.getElementById('erxApproveNote')?.value || ''
       }, { isWrite: true });
       S().closeModal();
       const idx = S().AppState.rekamKlinis.findIndex((x) => x.id_klinis === idKlinis);
