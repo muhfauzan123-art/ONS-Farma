@@ -1,12 +1,12 @@
 /**
- * Service Worker PWA - Apotek ONS Farma Enterprise v18.105.2
+ * Service Worker PWA - Apotek ONS Farma Enterprise v18.105.3
  * Aturan Emas /gas-pwa-github:
  * - Path aset selalu relatif (./)
  * - Jangan pernah cache endpoint Google Apps Script (script.google.com / script.googleusercontent.com)
  * - Selalu sajikan UI instan dari cache untuk pengalaman bebas lag (<50ms)
  */
 
-const CACHE_VER = '18.105.2';
+const CACHE_VER = '18.105.3';
 const CACHE_NAME = 'ons-farma-pwa-v' + CACHE_VER;
 // Precache tepat sesuai URL ber-versi (?v=...) yang dimuat index.html (menghilangkan double-download 100%)
 const CORE_ASSETS = [
@@ -26,6 +26,18 @@ const CORE_ASSETS = [
   './icons/icon-512.png',
   './icons/ons-farma-app-icon.png',
   './icons/apotek-ons-logo.png'
+];
+// Modul ERP sekunder di-precache non-blocking saat aktivasi agar PWA 100% siap offline
+const LAZY_ASSETS = [
+  './vendor/ons-xlsx-export.js?v=' + CACHE_VER,
+  './vendor/ons-xlsx-lite.js?v=' + CACHE_VER,
+  './js/invoice-scanner.js?v=' + CACHE_VER,
+  './js/barcode-scanner.js?v=' + CACHE_VER,
+  './js/views-procurement-pro.js?v=' + CACHE_VER,
+  './js/views-inventory-procurement.js?v=' + CACHE_VER,
+  './js/views-clinical-finance-admin.js?v=' + CACHE_VER,
+  './js/views-pemeriksaan.js?v=' + CACHE_VER,
+  './js/views-omnichannel-crm.js?v=' + CACHE_VER
 ];
 
 self.addEventListener('install', (event) => {
@@ -47,7 +59,11 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
       keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
-    )).then(() => self.clients.claim())
+    )).then(() => self.clients.claim()).then(() =>
+      caches.open(CACHE_NAME).then((cache) => Promise.allSettled(
+        LAZY_ASSETS.map((asset) => cache.match(asset).then((hit) => hit || cache.add(asset).catch(() => null)))
+      ))
+    )
   );
 });
 

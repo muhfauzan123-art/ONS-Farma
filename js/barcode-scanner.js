@@ -487,7 +487,7 @@
           </button>
           <button
             type="button"
-            onclick="ONSStore.closeModal(); navigateView('obat', 'obat'); setTimeout(() => { if(window.onMasterSearch) window.onMasterSearch('${S.escJs(obat.nama_dagang)}'); }, 80);"
+            onclick="ONSStore.closeModal(); Promise.resolve(navigateView('obat', 'obat')).then(() => { setTimeout(() => { if (window.setMasterSearch) window.setMasterSearch('${S.escJs(obat.nama_dagang)}'); const inp = document.getElementById('mdObatSearchInp'); if (inp) inp.value = '${S.escJs(obat.nama_dagang)}'; }, 60); });"
             class="ons-btn ons-btn-ghost py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-300 dark:border-slate-700"
           >
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>

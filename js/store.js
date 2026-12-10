@@ -3082,9 +3082,9 @@
     if (nom <= 1) return 0;
     const arah = String(c.arah || 'terdekat').toLowerCase();
     let rounded = amount;
-    if (arah === 'keatas') {
+    if (arah === 'keatas' || arah === 'up' || arah === 'atas') {
       rounded = Math.ceil(amount / nom) * nom;
-    } else if (arah === 'kebawah') {
+    } else if (arah === 'kebawah' || arah === 'down' || arah === 'bawah') {
       rounded = Math.floor(amount / nom) * nom;
     } else {
       rounded = Math.round(amount / nom) * nom;

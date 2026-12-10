@@ -3872,7 +3872,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             <input type="date" class="ons-input text-xs w-36" title="Tgl. Jatuh Tempo maks" value="${S().esc(hutangDueFilter)}" onchange="window.setHutangDueFilter(this.value)"/>
             <select class="ons-select text-xs w-44" onchange="window.setHutangStatusFilter(this.value)">
               <option value="SEMUA" ${hutangStatusFilter === 'SEMUA' ? 'selected' : ''}>Semua Jatuh Tempo</option>
-              <option value="OVERDUE" ${hutangStatusFilter === 'OVERDUE' ? 'selected' : ''}>⚠️ Lewat Jatuh Tempo</option>
+              <option value="OVERDUE" ${hutangStatusFilter === 'OVERDUE' ? 'selected' : ''}>Lewat Jatuh Tempo</option>
               <option value="TEMPO_7H" ${hutangStatusFilter === 'TEMPO_7H' ? 'selected' : ''}>Tempo &le; 7 Hari</option>
               <option value="TEMPO_14H" ${hutangStatusFilter === 'TEMPO_14H' ? 'selected' : ''}>Tempo &le; 14 Hari</option>
               <option value="TEMPO_30H" ${hutangStatusFilter === 'TEMPO_30H' ? 'selected' : ''}>Tempo &le; 30 Hari</option>
@@ -8654,11 +8654,22 @@ S. prn 3 dd 1 tab</textarea>
   };
 
 
+  function _readRoundingInputs() {
+    const nomEl = document.getElementById('cfgRoundNominal') || document.getElementById('cfgRoundVal');
+    const dirEl = document.getElementById('cfgRoundArah') || document.getElementById('cfgRoundDir');
+    const cur = S().getPosRoundingConfig ? S().getPosRoundingConfig() : { nominal: 100, arah: 'terdekat' };
+    const nom = nomEl ? Number(nomEl.value || 0) : Number(cur.nominal || 100);
+    const rawArah = String(dirEl ? dirEl.value : (cur.arah || 'terdekat')).toLowerCase();
+    const arah = (rawArah === 'up' || rawArah === 'atas' || rawArah === 'keatas')
+      ? 'keatas'
+      : ((rawArah === 'down' || rawArah === 'bawah' || rawArah === 'kebawah') ? 'kebawah' : 'terdekat');
+    return { nominal: nom, arah };
+  }
+
   global.simulasiPosRounding = () => {
-    const nom = Number((document.getElementById('cfgRoundNominal') || {}).value || 100);
-    const arah = (document.getElementById('cfgRoundArah') || {}).value || 'terdekat';
+    const { nominal, arah } = _readRoundingInputs();
     const amount = Number((document.getElementById('cfgRoundSimInp') || {}).value || 0);
-    const diff = typeof S().calculateRounding === 'function' ? S().calculateRounding(amount, { nominal: nom, arah }) : 0;
+    const diff = typeof S().calculateRounding === 'function' ? S().calculateRounding(amount, { nominal, arah }) : 0;
     const resEl = document.getElementById('cfgRoundSimResult');
     if (resEl) {
       const finalVal = amount + diff;
@@ -8667,13 +8678,14 @@ S. prn 3 dd 1 tab</textarea>
   };
 
   global.savePosRoundingSettings = () => {
-    const nom = Number((document.getElementById('cfgRoundNominal') || {}).value || 100);
-    const arah = (document.getElementById('cfgRoundArah') || {}).value || 'terdekat';
+    const { nominal, arah } = _readRoundingInputs();
     if (typeof S().savePosRoundingConfig === 'function') {
-      S().savePosRoundingConfig({ nominal: nom, arah });
+      S().savePosRoundingConfig({ nominal, arah });
     }
-    global.toast('Aturan pembulatan kasir POS berhasil disimpan!', 'ok');
+    if (typeof global.simulasiPosRounding === 'function') global.simulasiPosRounding();
+    global.toast(nominal > 0 ? `Pembulatan POS diatur ke kelipatan ${S().rp(nominal)} (${arah}).` : 'Pembulatan otomatis POS dinonaktifkan.', 'ok');
   };
+  global.savePosRoundingConfig = global.savePosRoundingSettings;
 
   global.doPrintLaporanKeuangan = () => {
     const el = document.getElementById('lapKeuDocCard');
@@ -15406,26 +15418,35 @@ S. prn 3 dd 1 tab</textarea>
             </div>
 
             <!-- Card 2: Konfigurasi Pembulatan Otomatis Kasir POS -->
-            <div class="ons-card p-4 space-y-3 text-xs border-l-4" style="border-left-color:#3B82F6">
+            ${(() => {
+              const rCfg = S().getPosRoundingConfig ? S().getPosRoundingConfig() : { nominal: Number(cfg.pos_rounding_value || 100), arah: 'terdekat' };
+              const rNom = Number(rCfg.nominal !== undefined ? rCfg.nominal : (cfg.pos_rounding_value !== undefined ? cfg.pos_rounding_value : 100));
+              const rawDir = String(rCfg.arah || cfg.pos_rounding_direction || 'terdekat').toLowerCase();
+              const rArah = (rawDir === 'up' || rawDir === 'atas' || rawDir === 'keatas')
+                ? 'keatas'
+                : ((rawDir === 'down' || rawDir === 'bawah' || rawDir === 'kebawah') ? 'kebawah' : 'terdekat');
+              const sampleBase = 12340;
+              const sampleDiff = S().calculateRounding ? S().calculateRounding(sampleBase, { nominal: rNom, arah: rArah }) : 0;
+              return `<div class="ons-card p-4 space-y-3 text-xs border-l-4" style="border-left-color:#3B82F6">
               <div class="font-bold text-sm">Pembulatan Otomatis Kasir POS:</div>
               <div class="space-y-2">
                 <div class="grid grid-cols-2 gap-2">
                   <div>
                     <label class="font-semibold block mb-1">Nilai Pembulatan:</label>
-                    <select id="cfgRoundVal" onchange="window.savePosRoundingConfig()" class="ons-select w-full text-xs">
-                      <option value="0" ${Number(cfg.pos_rounding_value || 0) === 0 ? 'selected' : ''}>Tanpa Pembulatan</option>
-                      <option value="50" ${Number(cfg.pos_rounding_value) === 50 ? 'selected' : ''}>Kelipatan Rp 50</option>
-                      <option value="100" ${Number(cfg.pos_rounding_value || 100) === 100 ? 'selected' : ''}>Kelipatan Rp 100</option>
-                      <option value="500" ${Number(cfg.pos_rounding_value) === 500 ? 'selected' : ''}>Kelipatan Rp 500</option>
-                      <option value="1000" ${Number(cfg.pos_rounding_value) === 1000 ? 'selected' : ''}>Kelipatan Rp 1.000</option>
+                    <select id="cfgRoundNominal" onchange="window.simulasiPosRounding();window.savePosRoundingSettings()" class="ons-select w-full text-xs">
+                      <option value="0" ${rNom === 0 ? 'selected' : ''}>Tanpa Pembulatan</option>
+                      <option value="50" ${rNom === 50 ? 'selected' : ''}>Kelipatan Rp 50</option>
+                      <option value="100" ${rNom === 100 ? 'selected' : ''}>Kelipatan Rp 100</option>
+                      <option value="500" ${rNom === 500 ? 'selected' : ''}>Kelipatan Rp 500</option>
+                      <option value="1000" ${rNom === 1000 ? 'selected' : ''}>Kelipatan Rp 1.000</option>
                     </select>
                   </div>
                   <div>
                     <label class="font-semibold block mb-1">Arah Pembulatan:</label>
-                    <select id="cfgRoundDir" onchange="window.savePosRoundingConfig()" class="ons-select w-full text-xs">
-                      <option value="nearest" ${(cfg.pos_rounding_direction || 'nearest') === 'nearest' ? 'selected' : ''}>Terdekat (50/50)</option>
-                      <option value="up" ${cfg.pos_rounding_direction === 'up' ? 'selected' : ''}>Selalu ke Atas (Ceil)</option>
-                      <option value="down" ${cfg.pos_rounding_direction === 'down' ? 'selected' : ''}>Selalu ke Bawah (Floor)</option>
+                    <select id="cfgRoundArah" onchange="window.simulasiPosRounding();window.savePosRoundingSettings()" class="ons-select w-full text-xs">
+                      <option value="terdekat" ${rArah === 'terdekat' ? 'selected' : ''}>Terdekat (50/50)</option>
+                      <option value="keatas" ${rArah === 'keatas' ? 'selected' : ''}>Selalu ke Atas (Ceil)</option>
+                      <option value="kebawah" ${rArah === 'kebawah' ? 'selected' : ''}>Selalu ke Bawah (Floor)</option>
                     </select>
                   </div>
                 </div>
@@ -15434,14 +15455,15 @@ S. prn 3 dd 1 tab</textarea>
                   <div class="font-bold text-blue-700 dark:text-blue-300">Live Simulator Pembulatan:</div>
                   <div class="flex items-center gap-2">
                     <span class="text-slate-500">Contoh Tagihan:</span>
-                    <input id="cfgRoundSimInp" type="number" value="12340" oninput="window.simulasiPosRounding()" class="ons-input font-mono-num text-xs w-24 py-1 text-right"/>
+                    <input id="cfgRoundSimInp" type="number" value="${sampleBase}" oninput="window.simulasiPosRounding()" class="ons-input font-mono-num text-xs w-24 py-1 text-right"/>
                   </div>
                   <div id="cfgRoundSimResult" class="font-mono-num font-extrabold text-xs text-emerald-600">
-                    Hasil: Rp 12.300 (Pembulatan: -Rp 40)
+                    Hasil: ${S().rp(sampleBase + sampleDiff)} (Pembulatan: ${sampleDiff > 0 ? '+' : ''}${S().rp(sampleDiff)})
                   </div>
                 </div>
               </div>
-            </div>
+            </div>`;
+            })()}
           </div>
         </div>
       </div>
@@ -15480,7 +15502,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.105.2');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.105.3');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -15537,6 +15559,13 @@ S. prn 3 dd 1 tab</textarea>
           <p style="color:var(--ons-text-soft)">Khusus mode uji coba pada Google Sheets yang masih kosong: mengisi 6 contoh produk obat KFA, batch FEFO, PBF, &amp; pelanggan apotek. Tidak menimpa data obat yang sudah ada.</p>
         </div>
         <button type="button" onclick="window.seedStarterCatalogFromSettings()" class="ons-btn ons-btn-ghost text-xs font-semibold">Muat 6 Produk Sampel</button>
+      </div>
+      <div class="ons-card p-5 lg:col-span-12 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-sm">Autopilot Harian GAS (Antrean WA, Backup Drive 02:00 &amp; Pengingat Tagihan)</h3>
+          <p style="color:var(--ons-text-soft)">Mengaktifkan 3 jadwal otomatis di server Google Apps Script (antrean WA tiap 5 menit, backup JSON harian ke Google Drive jam 02:00 WITA, &amp; pengingat H-3/H-0 jam 08:00 WITA).</p>
+        </div>
+        <button type="button" onclick="window.activateGasAutopilotTriggers()" class="ons-btn ons-btn-primary text-xs font-bold">Aktifkan Trigger Autopilot</button>
       </div>` : ''}
 
       <!-- Wizard Migrasi Spreadsheet v9 -->
@@ -16670,6 +16699,17 @@ S. prn 3 dd 1 tab</textarea>
       global.toast(res.message || 'Katalog awal berhasil diisi!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     } catch (e) { global.toast(e.message, 'err'); }
+  };
+
+  global.activateGasAutopilotTriggers = async () => {
+    try {
+      const res = await API().callApi('system.setupTriggers', {}, { isWrite: true });
+      if (res && res.needs_editor_auth) {
+        global.toast(res.pesan || 'Jalankan setupAutoTriggers() sekali di Editor Apps Script untuk memberi izin.', 'warn');
+      } else {
+        global.toast((res && res.pesan) || '3 Trigger Autopilot GAS aktif!', 'ok');
+      }
+    } catch (e) { global.toast((e && e.message) || 'Gagal mengaktifkan trigger.', 'err'); }
   };
 
   global.updateAuditHeaderField = (key, val) => {

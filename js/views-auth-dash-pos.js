@@ -7114,7 +7114,7 @@
 
       <div class="flex items-center justify-between pt-3 border-t gap-2" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal(); window.openHoldCartModal();" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">+ Beri Nama / Tahan Aktif</button>
-        <button type="button" onclick="ONSStore.closeModal(); window.addPosCartTab('Antrean #' + (S().AppState.carts.length + 1));" class="ons-btn ons-btn-primary text-xs py-1.5 px-4 font-bold shadow-sm">+ Buat Antrean Baru</button>
+        <button type="button" onclick="ONSStore.closeModal(); window.addPosCartTab('Antrean #' + (ONSStore.AppState.carts.length + 1));" class="ons-btn ons-btn-primary text-xs py-1.5 px-4 font-bold shadow-sm">+ Buat Antrean Baru</button>
       </div>
     </div>`, '580px');
   };

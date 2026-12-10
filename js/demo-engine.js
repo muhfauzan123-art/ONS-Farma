@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.2') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.3') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1153,7 +1153,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.2',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.105.3',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -2547,6 +2547,26 @@
         session_rev_epoch: 1,
         recent_security_alerts: 0,
         needs_initial_rotation: false
+      };
+    }
+    if (action === 'system.triggerStatus') {
+      if (role !== 'Pemilik') throw new Error('Hanya Pemilik yang dapat memeriksa Autopilot Triggers.');
+      return {
+        ok: true,
+        count: 3,
+        triggers: [
+          { handler: 'autoProcessWaQueue_', type: 'EVERY_5_MIN' },
+          { handler: 'autoDailyBackupAndMaintenance_', type: 'DAILY_02_00' },
+          { handler: 'autoDailyReminder_', type: 'DAILY_08_00' }
+        ]
+      };
+    }
+    if (action === 'system.setupTriggers') {
+      if (role !== 'Pemilik') throw new Error('Hanya Pemilik yang dapat mengaktifkan Autopilot Triggers.');
+      return {
+        ok: true,
+        triggers: ['autoProcessWaQueue_ (5 menit)', 'autoDailyBackupAndMaintenance_ (harian 02:00)', 'autoDailyReminder_ (harian 08:00)'],
+        pesan: 'Mode Demo: simulasi 3 Trigger Autopilot Harian GAS berhasil diaktifkan!'
       };
     }
     if (action === 'system.seedStarterCatalog') {

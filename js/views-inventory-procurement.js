@@ -3661,6 +3661,8 @@
   global.setMasterSearch = (v) => {
     masterSearchQ = v || '';
     masterPage = 1;
+    const inpEl = typeof document !== 'undefined' ? document.getElementById('mdObatSearchInp') : null;
+    if (inpEl && document.activeElement !== inpEl && inpEl.value !== masterSearchQ) inpEl.value = masterSearchQ;
     const clearEl = typeof document !== 'undefined' ? document.getElementById('mdObatClearBtn') : null;
     if (clearEl && clearEl.classList) clearEl.classList.toggle('hidden', !String(masterSearchQ).trim());
     if (_masterSearchTimer) clearTimeout(_masterSearchTimer);
@@ -17528,7 +17530,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.105.2')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.105.3')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
