@@ -563,13 +563,12 @@
 
     const actionButtons = (o) => `<div class="flex items-center gap-1 justify-end">
       <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary ons-btn-xs inline-flex items-center gap-1" title="Detail Monograf Klinis &amp; Batch FEFO"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>Detail</span></button>
-      ${seeCost ? `<button type="button" onclick="window.openQuickEditObatModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost ons-btn-xs inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400" title="Edit Cepat Harga, Stok Min &amp; Rak"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit</span></button>` : ''}
+      ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost ons-btn-xs inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400" title="Edit Produk, Harga &amp; Rak"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit</span></button>` : ''}
       <div class="ons-dd-wrap inline-block">
         <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost ons-btn-xs font-semibold" title="Pilihan Aksi Produk" aria-label="Menu Aksi Lainnya">&#8942;</button>
         <div class="ons-dd-items hidden">
           <div class="ons-float-hdr">${S().esc(String(o.nama_dagang || 'Produk').slice(0, 26))}</div>
-          ${seeCost ? `<button type="button" onclick="window.openQuickEditObatModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg><span>Edit Cepat (Harga &amp; Stok)</span></button>` : ''}
-          ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit Lengkap (Wizard 5 Langkah)</span></button>` : ''}
+          ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit Produk &amp; Harga</span></button>` : ''}
           ${seeCost ? `<button type="button" onclick="window.openAddManualBatchModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-teal-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg><span>+ Tambah Batch Manual</span></button>` : ''}
           ${seeCost ? `<button type="button" onclick="window.openObatRiwayatBeliModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg><span>Riwayat Beli &amp; PBF</span></button>` : ''}
           <button type="button" onclick="window.openObatKartuStok('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Kartu Stok &amp; Mutasi</span></button>
@@ -4052,203 +4051,7 @@
     if (!S().canSeeFinancialCost()) {
       return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak mengubah data master obat.', 'warn');
     }
-    const sId = String(idObat != null ? idObat : '').trim();
-    const o = (S().AppState.masterObat || []).find((x) => String(x.id_obat || '').trim() === sId);
-    if (!o) return global.toast('Data obat tidak ditemukan: ' + idObat, 'warn');
-
-    const s1 = String(o.satuan_1 || o.satuan_dasar || 'Unit').trim();
-    const s2 = String(o.satuan_2 || o.satuan_sedang || '').trim();
-    const s3 = String(o.satuan_3 || o.satuan_besar || '').trim();
-    const r2 = s2 ? Math.max(1, Number(o.rasio_2 || o.rasio_sedang || 1)) : 1;
-    const r3 = s3 ? Math.max(1, Number(o.rasio_3 || o.rasio_besar || 1)) : 1;
-    const valid2 = Boolean(s2 && s2.toLowerCase() !== s1.toLowerCase() && r2 > 1);
-    const valid3 = Boolean(s3 && s3.toLowerCase() !== s1.toLowerCase() && (!valid2 || s3.toLowerCase() !== s2.toLowerCase()) && r3 > 1);
-
-    const hppCur = Number(o.hpp_avg || o.hpp_terakhir || 0);
-    const h1Cur = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
-    const h2Cur = valid2 ? Number(o.harga_jual_2 !== undefined && o.harga_jual_2 !== '' ? o.harga_jual_2 : (o.harga_sedang || o.harga_strip || (h1Cur * r2))) : 0;
-    const h3Cur = valid3 ? Number(o.harga_jual_3 !== undefined && o.harga_jual_3 !== '' ? o.harga_jual_3 : (o.harga_besar || o.harga_box || (h1Cur * r3))) : 0;
-    const rakList = (S().AppState.masterRak || []).map((r) => r.kode_rak || r.nama_rak || '').filter(Boolean);
-    const curSuhu = String(o.suhu_simpan || 'Suhu Ruang (15-25°C)');
-    const suhuOpts = [
-      'Suhu Ruang (15-25°C)',
-      'Ruang Sejuk (8-15°C)',
-      'Chiller / Kulkas (2-8°C)',
-      'Freezer (< 0°C)'
-    ];
-    if (!suhuOpts.includes(curSuhu)) suhuOpts.unshift(curSuhu);
-    const isAktifJual = String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
-
-    S().openModal(`<form onsubmit="event.preventDefault();window.submitQuickEditObat('${S().escJs(o.id_obat)}')" class="p-6 space-y-4 text-xs">
-      <div class="flex items-start justify-between gap-2 border-b pb-3" style="border-color:var(--ons-border)">
-        <div>
-          <div class="flex flex-wrap items-center gap-1.5 mb-1">
-            ${S().bpomBadge(o.golongan_bpom)}
-            <span class="font-mono-num text-[11px] px-2 py-0.5 rounded border font-semibold" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">${S().esc(o.id_obat)}</span>
-          </div>
-          <h3 class="font-extrabold text-base text-slate-900 dark:text-white leading-snug">Edit Cepat: ${S().esc(o.nama_dagang)}</h3>
-          <p class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">${S().esc(o.zat_aktif || '-')} &bull; Satuan Dasar: <b>${S().esc(s1)}</b></p>
-        </div>
-        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl leading-none text-slate-400 hover:text-slate-700">&times;</button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div>
-          <label class="font-semibold block mb-1" for="qeRak">Lokasi Rak</label>
-          <input id="qeRak" list="qeRakList" class="ons-input font-mono-num" value="${S().esc(o.rak_lokasi || 'RAK-A1')}" placeholder="Mis. RAK-A1"/>
-          <datalist id="qeRakList">${rakList.map((r) => `<option value="${S().esc(r)}"></option>`).join('')}</datalist>
-        </div>
-        <div>
-          <label class="font-semibold block mb-1" for="qeSuhu">Suhu Simpan</label>
-          <select id="qeSuhu" class="ons-select w-full">
-            ${suhuOpts.map((s) => `<option value="${S().esc(s)}" ${curSuhu === s ? 'selected' : ''}>${S().esc(s)}</option>`).join('')}
-          </select>
-        </div>
-        <div>
-          <label class="font-semibold block mb-1" for="qeStatus">Status Jual</label>
-          <select id="qeStatus" class="ons-select w-full font-semibold">
-            <option value="AKTIF" ${isAktifJual ? 'selected' : ''}>Dijual (Aktif di POS)</option>
-            <option value="NONAKTIF" ${!isAktifJual ? 'selected' : ''}>Nonaktif (Disembunyikan)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div>
-          <label class="font-semibold block mb-1" for="qeMin">Stok Minimum (${S().esc(s1)})</label>
-          <input id="qeMin" type="number" min="0" class="ons-input font-mono-num" value="${o.stok_min !== undefined && o.stok_min !== null && o.stok_min !== '' ? Number(o.stok_min) : ''}" placeholder="Batas defecta"/>
-        </div>
-        <div>
-          <label class="font-semibold block mb-1" for="qeMax">Stok Maksimum (${S().esc(s1)})</label>
-          <input id="qeMax" type="number" min="0" class="ons-input font-mono-num" value="${o.stok_max !== undefined && o.stok_max !== null && o.stok_max !== '' ? Number(o.stok_max) : ''}" placeholder="Batas maks gudang"/>
-        </div>
-        <div>
-          <label class="font-semibold block mb-1" for="qeHpp">HPP Modal / ${S().esc(s1)} (Rp)</label>
-          <input id="qeHpp" type="number" min="0" class="ons-input font-mono-num font-semibold" value="${hppCur}" oninput="window.syncQuickEditMarginPreview()"/>
-        </div>
-      </div>
-
-      <div class="p-3 rounded-xl border space-y-3" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-        <div class="grid grid-cols-1 ${valid2 && valid3 ? 'sm:grid-cols-3' : (valid2 || valid3 ? 'sm:grid-cols-2' : '')} gap-3">
-          <div>
-            <label class="font-bold text-blue-600 block mb-1" for="qeH1">Harga Jual 1 (${S().esc(s1)}) *</label>
-            <input id="qeH1" type="number" min="0" required class="ons-input font-mono-num font-bold text-blue-600" value="${h1Cur}" oninput="window.syncQuickEditMarginPreview()"/>
-          </div>
-          ${valid2 ? `
-          <div>
-            <label class="font-bold text-emerald-600 block mb-1" for="qeH2">Harga 2 (${S().esc(s2)} = ${r2} ${S().esc(s1)})</label>
-            <input id="qeH2" type="number" min="0" class="ons-input font-mono-num font-bold text-emerald-600" value="${h2Cur}"/>
-          </div>` : ''}
-          ${valid3 ? `
-          <div>
-            <label class="font-bold text-indigo-600 block mb-1" for="qeH3">Harga 3 (${S().esc(s3)} = ${r3} ${S().esc(s1)})</label>
-            <input id="qeH3" type="number" min="0" class="ons-input font-mono-num font-bold text-indigo-600" value="${h3Cur}"/>
-          </div>` : ''}
-        </div>
-        <div id="qeMarginPreview" class="text-[11px] font-mono-num flex items-center justify-between pt-2 border-t" style="border-color:var(--ons-border)"></div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
-        <button type="button" onclick="ONSStore.closeModal();window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 text-slate-600">Buka Edit Lengkap (Wizard)</button>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Batal</button>
-          <button type="submit" class="ons-btn ons-btn-emerald text-xs py-1.5 px-4 font-bold">Simpan Perubahan</button>
-        </div>
-      </div>
-    </form>`, '580px');
-    global.syncQuickEditMarginPreview();
-  };
-
-  global.syncQuickEditMarginPreview = () => {
-    const box = typeof document !== 'undefined' ? document.getElementById('qeMarginPreview') : null;
-    if (!box) return;
-    const hpp = Number(document.getElementById('qeHpp')?.value || 0);
-    const h1 = Number(document.getElementById('qeH1')?.value || 0);
-    if (hpp <= 0) {
-      box.innerHTML = `<span style="color:var(--ons-text-soft)">Harga Jual 1: <b>${S().rp(h1)}</b></span><span class="text-slate-400">HPP belum diisi</span>`;
-      return;
-    }
-    const laba = h1 - hpp;
-    const pct = Math.round((laba / hpp) * 100);
-    const isRugi = h1 <= hpp;
-    box.innerHTML = `
-      <span style="color:var(--ons-text-soft)">Estimasi Laba Eceran: <b class="${isRugi ? 'text-red-600' : 'text-emerald-600'}">${S().rp(laba)}</b></span>
-      <span class="px-2 py-0.5 rounded font-bold text-[10.5px] ${isRugi ? 'bg-red-500/15 text-red-700' : 'bg-emerald-500/15 text-emerald-700'}">${isRugi ? `Rugi / Impas (${pct}%)` : `Margin +${pct}%`}</span>
-    `;
-  };
-
-  global.submitQuickEditObat = async (idObat) => {
-    if (!S().canSeeFinancialCost()) {
-      return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak mengubah data master obat.', 'warn');
-    }
-    const sId = String(idObat != null ? idObat : '').trim();
-    const o = (S().AppState.masterObat || []).find((x) => String(x.id_obat || '').trim() === sId);
-    if (!o) return global.toast('Data obat tidak ditemukan.', 'err');
-
-    const rak = String(document.getElementById('qeRak')?.value || '').trim() || o.rak_lokasi || 'RAK-A1';
-    const suhu = String(document.getElementById('qeSuhu')?.value || o.suhu_simpan || 'Suhu Ruang (15-25°C)').trim();
-    const statusAktif = String(document.getElementById('qeStatus')?.value || 'AKTIF').toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
-    const rawMin = String(document.getElementById('qeMin')?.value || '').trim();
-    const rawMax = String(document.getElementById('qeMax')?.value || '').trim();
-    const stokMin = rawMin !== '' ? Math.max(0, Number(rawMin) || 0) : '';
-    const stokMax = rawMax !== '' ? Math.max(0, Number(rawMax) || 0) : '';
-    if (stokMin !== '' && stokMax !== '' && stokMax > 0 && stokMin > stokMax) {
-      return global.toast('Stok Minimum tidak boleh melebihi Stok Maksimum.', 'warn');
-    }
-
-    const hppVal = Math.max(0, Number(document.getElementById('qeHpp')?.value || 0));
-    const h1Val = Math.max(0, Number(document.getElementById('qeH1')?.value || 0));
-    const h2El = document.getElementById('qeH2');
-    const h3El = document.getElementById('qeH3');
-    const h2Val = h2El ? Math.max(0, Number(h2El.value || 0)) : Number(o.harga_jual_2 || o.harga_sedang || o.harga_strip || 0);
-    const h3Val = h3El ? Math.max(0, Number(h3El.value || 0)) : Number(o.harga_jual_3 || o.harga_besar || o.harga_box || 0);
-    if (h1Val <= 0) {
-      return global.toast('Harga Jual 1 wajib lebih besar dari Rp 0.', 'warn');
-    }
-
-    const oldH1 = Number(o.harga_umum || o.harga_jual_1 || 0);
-    const payload = {
-      ...o,
-      rak_lokasi: rak,
-      suhu_simpan: suhu,
-      status_aktif: statusAktif,
-      stok_min: stokMin,
-      stok_max: stokMax,
-      hpp_avg: hppVal,
-      hpp_terakhir: hppVal > 0 ? hppVal : Number(o.hpp_terakhir || 0),
-      harga_jual_1: h1Val,
-      harga_umum: h1Val,
-      harga_jual_2: h2Val,
-      harga_sedang: h2Val,
-      harga_strip: h2Val,
-      harga_jual_3: h3Val,
-      harga_besar: h3Val,
-      harga_box: h3Val
-    };
-
-    Object.assign(o, payload);
-    _cachedMasterMeta.masterRef = null;
-    if (S().markObatPriceChanged && oldH1 !== h1Val) {
-      S().markObatPriceChanged(o.id_obat, oldH1, h1Val);
-    }
-    if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
-    if (typeof S().saveState === 'function') S().saveState();
-
-    try {
-      if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
-        await API().callApi('obat.save', payload, { isWrite: true });
-      }
-    } catch (e) {
-      console.warn('submitQuickEditObat fallback:', e);
-    }
-
-    if (typeof S().logAuditEvent === 'function') {
-      S().logAuditEvent('EDIT_CEPAT_OBAT', `Edit cepat ${o.nama_dagang} (${o.id_obat}): Harga1=${h1Val}, Rak=${rak}, Status=${statusAktif}`);
-    }
-    if (typeof S().closeModal === 'function') S().closeModal();
-    if (global.toast) global.toast(`Perubahan ${o.nama_dagang} disimpan (${S().rp(h1Val)}).`, 'ok');
-    if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
-    else global.renderActiveView();
+    return global.openObatWizardModal(idObat);
   };
 
   global.setObatDetailTab = (tabName) => {
@@ -5877,6 +5680,10 @@
       const el = document.getElementById(id);
       return el ? (window.parseNumber ? window.parseNumber(el.value || 0) : Number(el.value || 0)) : Number(def || 0);
     };
+    const multiEl = document.getElementById('wMultiSatuanChk');
+    const useMulti = multiEl ? Boolean(multiEl.checked) : true;
+    const pbfBatchVal = val('wBatchPbf', '').trim();
+    const pbfUtamaVal = val('wPbfUtama', '').trim() || pbfBatchVal || baseObj.pbf_utama || '';
     return {
       ...baseObj,
       id_obat: val('wObatId', baseObj.id_obat),
@@ -5887,27 +5694,28 @@
       golongan_bpom: val('wGol', baseObj.golongan_bpom),
       suhu_simpan: val('wSuhu', baseObj.suhu_simpan),
       rak_lokasi: val('wRak', baseObj.rak_lokasi),
+      status_aktif: val('wStatusAktif', baseObj.status_aktif || 'AKTIF'),
       satuan_1: val('wSatDasar', baseObj.satuan_1 || baseObj.satuan_dasar),
-      satuan_2: val('wSatSed', baseObj.satuan_2 || baseObj.satuan_sedang),
-      rasio_2: num('wRasioSed', baseObj.rasio_2 || baseObj.rasio_sedang),
-      satuan_3: val('wSatBes', baseObj.satuan_3 || baseObj.satuan_besar),
-      rasio_3: num('wRasioBes', baseObj.rasio_3 || baseObj.rasio_besar),
+      satuan_2: useMulti ? val('wSatSed', baseObj.satuan_2 || baseObj.satuan_sedang) : '',
+      rasio_2: useMulti ? num('wRasioSed', baseObj.rasio_2 || baseObj.rasio_sedang) : 1,
+      satuan_3: useMulti ? val('wSatBes', baseObj.satuan_3 || baseObj.satuan_besar) : '',
+      rasio_3: useMulti ? num('wRasioBes', baseObj.rasio_3 || baseObj.rasio_besar) : 1,
       satuan_dasar: val('wSatDasar', baseObj.satuan_dasar),
-      satuan_sedang: val('wSatSed', baseObj.satuan_sedang),
-      rasio_sedang: num('wRasioSed', baseObj.rasio_sedang),
-      satuan_besar: val('wSatBes', baseObj.satuan_besar),
-      rasio_besar: num('wRasioBes', baseObj.rasio_besar),
+      satuan_sedang: useMulti ? val('wSatSed', baseObj.satuan_sedang) : '',
+      rasio_sedang: useMulti ? num('wRasioSed', baseObj.rasio_sedang) : 1,
+      satuan_besar: useMulti ? val('wSatBes', baseObj.satuan_besar) : '',
+      rasio_besar: useMulti ? num('wRasioBes', baseObj.rasio_besar) : 1,
       hpp_avg: num('wHpp', baseObj.hpp_avg),
       harga_jual_1: num('wHrgUmum', baseObj.harga_jual_1 || baseObj.harga_umum),
-      harga_jual_2: num('wHrgSed', baseObj.harga_jual_2 || baseObj.harga_sedang),
-      harga_jual_3: num('wHrgBes', baseObj.harga_jual_3 || baseObj.harga_besar),
+      harga_jual_2: useMulti ? num('wHrgSed', baseObj.harga_jual_2 || baseObj.harga_sedang) : 0,
+      harga_jual_3: useMulti ? num('wHrgBes', baseObj.harga_jual_3 || baseObj.harga_besar) : 0,
       harga_umum: num('wHrgUmum', baseObj.harga_umum),
-      harga_sedang: num('wHrgSed', baseObj.harga_sedang),
-      harga_besar: num('wHrgBes', baseObj.harga_besar),
+      harga_sedang: useMulti ? num('wHrgSed', baseObj.harga_sedang) : 0,
+      harga_besar: useMulti ? num('wHrgBes', baseObj.harga_besar) : 0,
       stok_min: val('wStokMin', baseObj.stok_min !== undefined && baseObj.stok_min !== null && baseObj.stok_min !== '' && Number(baseObj.stok_min) > 0 ? String(baseObj.stok_min) : ''),
       stok_max: val('wStokMax', baseObj.stok_max !== undefined && baseObj.stok_max !== null && baseObj.stok_max !== '' && Number(baseObj.stok_max) > 0 ? String(baseObj.stok_max) : ''),
       pabrikan: val('wPabrikan', baseObj.pabrikan),
-      pbf_utama: val('wPbfUtama', baseObj.pbf_utama),
+      pbf_utama: pbfUtamaVal,
       substitusi_ids: val('wSubstitusi', baseObj.substitusi_ids)
     };
   }
@@ -5916,22 +5724,16 @@
     global.openObatWizardModal();
   };
 
-  global.openObatWizardModal = (editId, stepOverride, draftObj) => {
-    const st = S().AppState;
-    if (stepOverride) wizardStep = Math.max(1, Math.min(5, stepOverride));
-    else wizardStep = 1;
-    const sEditId = editId != null ? String(editId).trim() : '';
-    if (!draftObj) {
-      global._wizVisitedSteps = new Set(sEditId ? [1, 2, 3, 4, 5] : [wizardStep || 1]);
-    } else if (!global._wizVisitedSteps) {
-      global._wizVisitedSteps = new Set([wizardStep || 1]);
-    } else {
-      global._wizVisitedSteps.add(wizardStep || 1);
+  global.openObatWizardModal = (editId, _stepOverride, draftObj) => {
+    if (!S().canSeeFinancialCost()) {
+      return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak menambah atau mengubah data master obat.', 'warn');
     }
+    const st = S().AppState;
+    const sEditId = editId != null ? String(editId).trim() : '';
 
     const baseDefault = (sEditId && (st.masterObat || []).find((x) => String(x.id_obat).trim() === sEditId)) || {
       id_obat: '', kode_kfa: '', nama_dagang: '', zat_aktif: '', kekuatan: '', golongan_bpom: 'BEBAS',
-      nie_bpom: '', suhu_simpan: 'Suhu Ruang (15-25°C)', rak_lokasi: 'RAK-A1',
+      nie_bpom: '', suhu_simpan: 'Suhu Ruang (15-25°C)', rak_lokasi: 'RAK-A1', status_aktif: 'AKTIF',
       satuan_1: '', satuan_2: '', rasio_2: 1, satuan_3: '', rasio_3: 1,
       satuan_dasar: '', satuan_sedang: '', rasio_sedang: 1, satuan_besar: '', rasio_besar: 1,
       stok_min: '', stok_max: '', pabrikan: '', pbf_utama: '',
@@ -5941,678 +5743,327 @@
     const o = draftObj ? { ...baseDefault, ...draftObj } : baseDefault;
     wizardDraftSnapshot = o;
 
-    const steps = [
-      { n: 1, label: 'Identitas & Bentuk' },
-      { n: 2, label: 'Rak & Aturan' },
-      { n: 3, label: 'Satuan Kemasan' },
-      { n: 4, label: 'Harga & Stok' },
-      { n: 5, label: 'Konfirmasi & Simpan' }
-    ];
+    const isEditMode = Boolean(o.id_obat);
+    const sat1Val = String(o.satuan_1 || o.satuan_dasar || '').trim();
+    const sat2Val = String(o.satuan_2 || o.satuan_sedang || '').trim();
+    const sat3Val = String(o.satuan_3 || o.satuan_besar || '').trim();
+    const ras2Val = Math.max(1, Number(o.rasio_2 || o.rasio_sedang || 1));
+    const ras3Val = Math.max(1, Number(o.rasio_3 || o.rasio_besar || 1));
+    const hasMultiSatuan = Boolean((sat2Val && ras2Val > 1) || (sat3Val && ras3Val > 1) || sat2Val || sat3Val);
+
+    const curSuhu = String(o.suhu_simpan || 'Suhu Ruang (15-25°C)');
+    const isColdDefault = /2\s*[-–]\s*8|chiller|dingin|kulkas/i.test(curSuhu);
+    const isAktifJual = String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
     const golList = [
-      { v: 'BEBAS', label: 'Obat Bebas', dot: 'bg-emerald-500' },
-      { v: 'TERBATAS', label: 'Bebas Terbatas', dot: 'bg-blue-500' },
-      { v: 'KERAS', label: 'Obat Keras (K)', dot: 'bg-red-500' },
-      { v: 'PREKURSOR', label: 'Prekursor', dot: 'bg-amber-500' },
-      { v: 'OOT', label: 'OOT', dot: 'bg-amber-600' },
-      { v: 'PSIKOTROPIKA', label: 'Psikotropika', dot: 'bg-rose-600' },
-      { v: 'NARKOTIKA', label: 'Narkotika', dot: 'bg-rose-700' },
-      { v: 'HERBAL', label: 'Herbal / Alami', dot: 'bg-emerald-600' },
-      { v: 'ALKES', label: 'Alkes & Medis', dot: 'bg-cyan-600' }
+      { v: 'BEBAS', label: 'Obat Bebas' },
+      { v: 'TERBATAS', label: 'Bebas Terbatas' },
+      { v: 'KERAS', label: 'Obat Keras (K)' },
+      { v: 'PREKURSOR', label: 'Prekursor Farmasi' },
+      { v: 'OOT', label: 'OOT (Obat Tertentu)' },
+      { v: 'PSIKOTROPIKA', label: 'Psikotropika' },
+      { v: 'NARKOTIKA', label: 'Narkotika' },
+      { v: 'HERBAL', label: 'Herbal / Jamu' },
+      { v: 'ALKES', label: 'Alat Kesehatan' }
     ];
-    const suhuPresets = ['Suhu Ruang (15-25°C)', 'Sejuk (8-15°C)', 'Cold Chain (2-8°C)'];
-    const rakPresets = ['RAK-A1', 'RAK-B2', 'RAK-OTC', 'LEMARI-OKT', 'CHILLER-01'];
-    const unitPresets = [
-      { label: 'Sirup Botol (Tunggal)', d: 'Botol', s: '', rs: 1, b: '', rb: 1 },
-      { label: 'Salep / Gel (Tube)', d: 'Tube', s: '', rs: 1, b: '', rb: 1 },
-      { label: 'Sachet -> Box (12)', d: 'Sachet', s: 'Box', rs: 12, b: '', rb: 1 },
-      { label: 'Hanya Jual Strip (Tanpa Ecer)', d: 'Strip', s: '', rs: 1, b: '', rb: 1 },
-      { label: 'Strip -> Box (10)', d: 'Strip', s: 'Box', rs: 10, b: '', rb: 1 },
-      { label: 'Tablet -> Strip (10) -> Box (100)', d: 'Tablet', s: 'Strip', rs: 10, b: 'Box', rb: 100 },
-      { label: 'Tablet -> Strip (10) -> Box (50)', d: 'Tablet', s: 'Strip', rs: 10, b: 'Box', rb: 50 },
-      { label: 'Kapsul -> Blister (10) -> Box (30)', d: 'Kapsul', s: 'Blister', rs: 10, b: 'Box', rb: 30 },
-      { label: 'Alkes Satuan Pcs (Tunggal)', d: 'Pcs', s: '', rs: 1, b: '', rb: 1 },
-      { label: 'Ampul -> Box (5)', d: 'Ampul', s: 'Box', rs: 5, b: '', rb: 1 }
+    const suhuOpts = [
+      'Suhu Ruang (15-25°C)',
+      'Ruang Sejuk (8-15°C)',
+      'Chiller / Kulkas (2-8°C)',
+      'Freezer (< 0°C)'
     ];
-    const otherMeds = (S().AppState.masterObat || []).filter((m) => m.id_obat !== o.id_obat).slice(0, 10);
+    if (!suhuOpts.includes(curSuhu)) suhuOpts.unshift(curSuhu);
+
+    const rakOptions = Array.from(new Set([
+      ...((st.masterRak || []).map((r) => String(r.kode_rak || r.nama_rak || '').trim())),
+      'RAK-A1', 'RAK-B2', 'RAK-OTC', 'LEMARI-OKT', 'CHILLER-01'
+    ].filter(Boolean)));
+    const satOptions = Array.from(new Set([
+      ...((st.masterSatuan || []).map((s) => String(s.nama_satuan || s.nama || '').trim())),
+      'Tablet', 'Kaplet', 'Kapsul', 'Botol', 'Strip', 'Tube', 'Sachet', 'Pcs', 'Ampul', 'Vial', 'Pen', 'Box'
+    ].filter(Boolean)));
+    const pbfOptions = Array.from(new Set([
+      ...((st.supplierPbf || []).map((p) => String(p.nama_pbf || p.nama_supplier || p.nama || '').trim())),
+      'PT Enseval Putera Megatrading', 'PT Anugrah Argon Medica (AAM)', 'PT Bina San Prima', 'PT Kimia Farma Trading & Distribution', 'PT Mensa Binasukses (MBS)'
+    ].filter(Boolean)));
+    const otherMeds = (st.masterObat || []).filter((m) => m.id_obat !== o.id_obat).slice(0, 8);
     const curSubs = String(o.substitusi_ids || '').split(',').map((s) => s.trim()).filter(Boolean);
 
-    const secCls = (n) => (!wizardFullScrollMode && wizardStep !== n) ? 'hidden' : 'ons-wiz-card';
-    const inpCls = 'ons-input min-h-[42px] text-sm';
+    const defEdDate = new Date(Date.now() + 730 * 86400000).toISOString().slice(0, 10);
+    const defBatchNo = 'B-' + new Date().toISOString().slice(2, 10).replace(/-/g, '');
+    const hppCur = Number(o.hpp_avg || o.hpp_terakhir || 0);
+    const h1Cur = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
+    const h2Cur = Number(o.harga_jual_2 !== undefined && o.harga_jual_2 !== '' ? o.harga_jual_2 : (o.harga_sedang || o.harga_strip || 0));
+    const h3Cur = Number(o.harga_jual_3 !== undefined && o.harga_jual_3 !== '' ? o.harga_jual_3 : (o.harga_besar || o.harga_box || 0));
+    const inpCls = 'ons-input min-h-[38px] text-xs';
 
     const renderForm = () => `
-      <div data-ws-custom="1" class="ons-wiz-shell">
-        <!-- Header Full-Screen Ringkas & Fokus -->
-        <header class="ons-wiz-header py-2.5">
-          <div class="flex items-center gap-2.5 min-w-0 flex-1">
-            <div class="w-8 h-8 rounded-xl text-white flex items-center justify-center shrink-0 shadow-sm" style="background:linear-gradient(135deg,#0066FE,#0284C7)">
-              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+      <div data-ws-custom="1" class="flex flex-col max-h-[84vh] text-xs">
+        <div class="px-5 py-3.5 border-b flex items-center justify-between gap-3 shrink-0" style="border-color:var(--ons-border);background:var(--ons-bg-card)">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs" style="background:linear-gradient(135deg,#0066FE,#0284C7)">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
             </div>
             <div class="min-w-0">
-              <h2 class="font-extrabold text-sm md:text-base tracking-tight truncate">${o.id_obat ? 'Edit Produk: ' + S().esc(o.nama_dagang) : 'Tambah Produk Obat Baru'}</h2>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden sm:block">Pilih bentuk sediaan lalu lengkapi data langkah demi langkah.</div>
+              <h2 class="font-extrabold text-sm sm:text-base truncate" style="color:var(--ons-text-main)">${isEditMode ? 'Edit Produk: ' + S().esc(o.nama_dagang) : 'Tambah Produk Obat Baru'}</h2>
+              <p class="text-[11px] truncate" style="color:var(--ons-text-soft)">Isi bagian utama untuk langsung dipakai kasir &amp; gudang.</p>
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <span id="wizCompBadge" class="ons-ws-pill font-mono-num font-bold text-[11px] bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800 whitespace-nowrap">Data Wajib: 0/5</span>
-            <button type="button" onclick="window.toggleObatWizardMode('${S().escJs(editId || '')}')" class="ons-btn ons-btn-ghost text-xs min-h-[34px] px-2.5 whitespace-nowrap">
-              ${wizardFullScrollMode ? 'Mode 5 Tahap' : 'Tampilkan Semua'}
-            </button>
-            <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup formulir produk" class="ons-ws-close-btn" title="Tutup (Esc)">&times;</button>
+            ${isEditMode ? `<select id="wStatusAktif" class="ons-select w-auto py-1 px-2 text-[11px] font-bold" aria-label="Status Jual Produk">
+              <option value="AKTIF" ${isAktifJual ? 'selected' : ''}>Dijual di POS</option>
+              <option value="NONAKTIF" ${!isAktifJual ? 'selected' : ''}>Nonaktif</option>
+            </select>` : ''}
+            <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup formulir produk" class="text-2xl leading-none px-1 text-slate-400 hover:text-slate-700 dark:hover:text-white">&times;</button>
           </div>
-        </header>
-
-        <!-- Stepper Ringkas Terpusat (max-w-5xl) -->
-        ${!wizardFullScrollMode ? `<div class="ons-wiz-stepper-wrap py-2 px-4 md:px-6 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-          <div class="max-w-5xl mx-auto">
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5" id="wizStepNav">
-              ${steps.map((stItem) => {
-                const stCls = stItem.n === wizardStep ? 'is-active' : '';
-                return `<button type="button" onclick="window.setObatWizardStep(${stItem.n})" class="ons-wiz-step-btn ${stCls} py-1.5 px-2.5 min-h-[34px] rounded-xl flex items-center gap-2">
-                  <span id="wizStepBadge${stItem.n}" class="ons-wiz-step-num w-5 h-5 text-[11px] font-bold rounded-full flex items-center justify-center shrink-0">${stItem.n}</span>
-                  <span class="font-bold text-xs truncate">${stItem.label}</span>
-                </button>`;
-              }).join('')}
-            </div>
-            <div class="ons-wiz-progress-track mt-1.5 h-1 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div id="wizProgFill" class="ons-wiz-progress-fill h-full bg-blue-600 rounded-full transition-all duration-300" style="width:${(wizardStep / 5) * 100}%"></div>
-            </div>
-          </div>
-        </div>` : ''}
-
-        <div class="ons-wiz-body">
-          <form id="obatWizardForm" novalidate onsubmit="event.preventDefault();window.saveObatFromWizard();" oninput="window.updateObatWizardPreview()" onchange="window.updateObatWizardPreview()" class="max-w-5xl mx-auto w-full space-y-5">
-            <input type="hidden" id="wObatId" value="${S().esc(o.id_obat)}"/>
-
-            <!-- Form 1 Kolom Bersih & Fokus -->
-            <div class="space-y-4">
-
-              <!-- TAHAP 1: NAMA, BENTUK & INFO PRODUK (FULL-SCREEN LEGA & MODERN) -->
-              <section id="wizSec1" class="${secCls(1)}">
-                <div class="ons-wiz-card-head">
-                  <div class="flex items-center gap-3">
-                    <span class="w-7 h-7 rounded-xl text-white font-extrabold text-xs flex items-center justify-center shadow-xs" style="background:linear-gradient(135deg,#0066FE,#0284C7)">1</span>
-                    <div>
-                      <h3 class="font-extrabold text-sm md:text-base">Identitas &amp; Bentuk Produk</h3>
-                      <p class="text-xs text-slate-500 dark:text-slate-400">Pilih bentuk sediaan agar satuan kasir otomatis disiapkan, lalu ketik nama produk.</p>
-                    </div>
-                  </div>
-                  <button type="button" onclick="window.setObatWizardStep(3, true)" id="wizStep1SatuanPill" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-600 transition-colors shrink-0">Satuan 1: ${S().esc(o.satuan_1 || o.satuan_dasar || 'Belum dipilih')} &rarr;</button>
-                </div>
-
-                ${!o.id_obat ? `<div class="px-5 pt-4 pb-4 border-b border-slate-100 dark:border-slate-800/70 bg-slate-50/50 dark:bg-slate-900/30">
-                  <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                    <span class="text-xs font-bold text-slate-700 dark:text-slate-200">1. Pilih Bentuk Sediaan Produk <span class="font-normal text-slate-500 dark:text-slate-400">(opsional — otomatis atur satuan jual &amp; penyimpanan)</span></span>
-                  </div>
-                  <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5" id="wizQuickShapeStrip">
-                    <button type="button" data-shape="tablet" onclick="window.applyObatQuickShape('tablet', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">Tablet / Kapsul</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Tablet &bull; Strip &bull; Box</span>
-                    </button>
-                    <button type="button" data-shape="sirup" onclick="window.applyObatQuickShape('sirup', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">Sirup / Cair</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Botol tunggal</span>
-                    </button>
-                    <button type="button" data-shape="salep" onclick="window.applyObatQuickShape('salep', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">Salep / Krim</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Tube &bull; Box</span>
-                    </button>
-                    <button type="button" data-shape="sachet" onclick="window.applyObatQuickShape('sachet', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">Sachet / Puyer</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Sachet &bull; Box 12</span>
-                    </button>
-                    <button type="button" data-shape="alkes" onclick="window.applyObatQuickShape('alkes', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">Alat Kesehatan</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Pcs &bull; Box alat</span>
-                    </button>
-                    <button type="button" data-shape="chiller" onclick="window.applyObatQuickShape('chiller', this)" class="ons-wiz-chip ons-wiz-shape-pill ons-wiz-shape-card text-left flex-col items-start gap-0.5 p-2.5">
-                      <span class="text-xs font-bold">Chiller 2–8°C</span>
-                      <span class="text-[10.5px] opacity-75 font-normal">Insulin / Vaksin</span>
-                    </button>
-                  </div>
-                </div>` : ''}
-
-                <div class="p-5 md:p-6 space-y-5 text-xs">
-                  <!-- Kolom Utama Wajib & Zat Aktif -->
-                  <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-                    <div class="md:col-span-7">
-                      <label class="font-bold text-xs text-slate-700 dark:text-slate-200 flex items-center gap-1.5 mb-1.5">
-                        <span>2. Nama Produk / Merek Dagang</span>
-                        <span class="text-red-500 font-bold">*</span>
-                      </label>
-                      <input id="wNamaDagang" class="${inpCls} font-semibold text-sm min-h-[44px]" value="${S().esc(o.nama_dagang)}" placeholder="Cth: Paracetamol 500mg Kaplet atau Sanmol Sirup 60ml" required/>
-                    </div>
-                    <div class="md:col-span-5">
-                      <label class="font-bold text-xs text-slate-700 dark:text-slate-200 flex items-center justify-between mb-1.5">
-                        <span>Kandungan / Zat Aktif</span>
-                        <span class="text-[10.5px] text-slate-400 font-normal">Opsional</span>
-                      </label>
-                      <input id="wZatAktif" class="${inpCls} min-h-[44px]" value="${S().esc(o.zat_aktif)}" placeholder="Cth: Paracetamol 500 mg (cek interaksi)"/>
-                    </div>
-                  </div>
-
-                  <!-- Bagian Sekunder: Info Tambahan & Legalitas (Tertata Rapi dalam 1 Blok Halus) -->
-                  <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/35 p-4 md:p-5 space-y-3.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <div class="flex items-center gap-2">
-                        <svg class="w-4 h-4 text-slate-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-                        <span class="font-bold text-xs text-slate-700 dark:text-slate-200">Info Tambahan &amp; Legalitas Produk</span>
-                      </div>
-                      <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400">Semua kolom di bawah opsional (boleh diisi nanti)</span>
-                    </div>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label class="font-bold text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between mb-1.5">
-                          <span>Nomor Izin Edar (NIE BPOM)</span>
-                          <span class="text-[10.5px] text-slate-400 font-normal">Disarankan</span>
-                        </label>
-                        <input id="wNie" class="${inpCls} font-mono-num" value="${S().esc(o.nie_bpom)}" placeholder="Cth: DBL8512304504A1"/>
-                      </div>
-                      <div>
-                        <label class="font-bold text-xs text-slate-700 dark:text-slate-300 flex items-center justify-between mb-1.5">
-                          <span>Kode KFA SATUSEHAT</span>
-                          <span class="text-[10.5px] text-slate-400 font-normal">Opsional</span>
-                        </label>
-                        <input id="wKfa" class="${inpCls} font-mono-num" value="${S().esc(o.kode_kfa)}" placeholder="Cth: 93001024"/>
-                      </div>
-                      <div>
-                        <label class="font-bold text-xs text-slate-700 dark:text-slate-300 block mb-1.5">
-                          Pabrikan / Industri Farmasi
-                        </label>
-                        <input id="wPabrikan" list="pabrikanListDatalist" class="${inpCls}" value="${S().esc(o.pabrikan || '')}" placeholder="Cth: Kalbe Farma / Sanbe / Kimia Farma"/>
-                    <datalist id="pabrikanListDatalist">
-                      <option value="Kalbe Farma"></option>
-                      <option value="Sanbe Farma"></option>
-                      <option value="Dexa Medica"></option>
-                      <option value="Kimia Farma"></option>
-                      <option value="Pharos Indonesia"></option>
-                      <option value="Bernofarm"></option>
-                      <option value="Interbat"></option>
-                      <option value="Tempo Scan Pacific"></option>
-                      <option value="Novell Pharmaceutical"></option>
-                      <option value="Darya-Varia Laboratoria"></option>
-                      <option value="Soho Global Health"></option>
-                      <option value="Konimex"></option>
-                      <option value="Combiphar"></option>
-                      <option value="Otto Pharmaceutical"></option>
-                      <option value="Pyridam Farma"></option>
-                      <option value="Caprifarmindo"></option>
-                      <option value="Taisho Pharmaceutical"></option>
-                    </datalist>
-                  </div>
-                  <div>
-                    <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 block mb-1.5">
-                      Supplier / PBF Distributor Utama
-                    </label>
-                    <input id="wPbfUtama" list="supplierListDatalist" class="${inpCls}" value="${S().esc(o.pbf_utama || o.supplier_utama || '')}" placeholder="Cth: PT Enseval Putera Megatrading / AAM"/>
-                    <datalist id="supplierListDatalist">
-                      ${(st.supplierPbf || []).map(s => `<option value="${S().esc(s.nama_supplier || s.nama || s.id_supplier)}"></option>`).join('')}
-                      <option value="PT Enseval Putera Megatrading"></option>
-                      <option value="PT Anugrah Argon Medica (AAM)"></option>
-                      <option value="PT Kimia Farma Trading & Distribution"></option>
-                      <option value="PT Mensa Binasukses (MBS)"></option>
-                      <option value="PT Parit Padang Global (PPG)"></option>
-                    </datalist>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <!-- TAHAP 2: GOLONGAN BPOM & RAK -->
-              <section id="wizSec2" class="${secCls(2)}">
-                <div class="ons-wiz-card-head">
-                  <div class="flex items-center gap-2.5">
-                    <span class="w-6 h-6 rounded-lg bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center">2</span>
-                    <div>
-                      <h3 class="font-extrabold text-sm md:text-base">Aturan Jual &amp; Lokasi Rak</h3>
-                      <p class="text-xs text-slate-500 dark:text-slate-400">Pilih golongan obat, suhu simpan, dan lokasi rak apotek.</p>
-                    </div>
-                  </div>
-                </div>
-                <div class="p-5 md:p-6 space-y-4 text-xs">
-                  <div>
-                    <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-2">
-                      <span>Golongan Regulasi Obat (BPOM)</span>
-                      <span class="text-red-500 font-bold">*</span>
-                    </label>
-                    <div id="wizGolPicker" class="flex flex-wrap gap-1.5 mb-2">
-                      ${golList.map((g) => `<button type="button" data-gol-val="${g.v}" onclick="window.pickObatGolChip('${g.v}')" class="ons-wiz-chip ${o.golongan_bpom === g.v ? 'is-selected' : ''} text-xs py-1 px-2.5">
-                        <span class="w-2.5 h-2.5 rounded-full ${g.dot}"></span>
-                        <span>${g.label}</span>
-                      </button>`).join('')}
-                    </div>
-                    <select id="wGol" class="${inpCls} hidden" onchange="window.updateObatWizardPreview()">${golList.map((g) => `<option value="${g.v}" ${o.golongan_bpom === g.v ? 'selected' : ''}>${g.v} — ${g.label}</option>`).join('')}</select>
-                  </div>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 block mb-1.5">Suhu Penyimpanan CDOB</label>
-                      <input id="wSuhu" class="${inpCls}" value="${S().esc(o.suhu_simpan || 'Suhu Ruang (15-25°C)')}" placeholder="Suhu Ruang (15-25°C)"/>
-                      <div class="flex flex-wrap gap-1.5 mt-2">
-                        ${suhuPresets.map((sp) => `<button type="button" onclick="window.pickObatFieldChip('wSuhu','${S().escJs(sp)}')" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[28px]">${S().esc(sp)}</button>`).join('')}
-                      </div>
-                    </div>
-                    <div>
-                      <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5">
-                        <span>Lokasi Rak / Lemari</span>
-                        <span class="text-red-500 font-bold">*</span>
-                      </label>
-                      <input id="wRak" class="${inpCls} font-mono-num font-semibold" value="${S().esc(o.rak_lokasi || 'RAK-A1')}" placeholder="RAK-A1"/>
-                      <div class="flex flex-wrap gap-1.5 mt-2">
-                        ${rakPresets.map((rpVal) => `<button type="button" onclick="window.pickObatFieldChip('wRak','${rpVal}')" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[28px] font-mono-num">${rpVal}</button>`).join('')}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <!-- TAHAP 3: KONVERSI SATUAN -->
-              <section id="wizSec3" class="${secCls(3)}">
-                <div class="ons-wiz-card-head">
-                  <div class="flex items-center justify-between gap-3 flex-wrap w-full">
-                    <div class="flex items-center gap-2.5">
-                      <span class="w-6 h-6 rounded-lg bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center">3</span>
-                      <div>
-                        <h3 class="font-extrabold text-sm md:text-base">Satuan &amp; Isi Kemasan Produk</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Pilih satuan terkecil yang dijual ke pasien (Botol, Tablet, Strip, Sachet, atau Pcs).</p>
-                      </div>
-                    </div>
-                    <button type="button" onclick="window.openSatuanGuidanceModal()" class="ons-btn ons-btn-ghost text-xs text-blue-600 dark:text-blue-400 font-bold border border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 py-1 px-2.5 rounded-lg flex items-center gap-1.5 shadow-xs" title="Buka Contoh Nyata Pengisian Obat">
-                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>
-                      <span>Panduan &amp; Contoh Nyata</span>
-                    </button>
-                  </div>
-                </div>
-                <div class="p-5 md:p-6 space-y-4 text-xs">
-                  <!-- Preset 1-Klik Cepat -->
-                  <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                      <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                        <svg class="w-3.5 h-3.5 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                        <span>Preset Cepat (1-Klik Isi Semua):</span>
-                      </span>
-                      <span class="text-[10px] text-slate-400">Klik tombol untuk mengisi pola otomatis</span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      ${unitPresets.map((up) => `<button type="button" onclick="window.applyObatUnitPreset('${up.d}','${up.s}',${up.rs},'${up.b}',${up.rb})" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[30px] font-medium">${up.label}</button>`).join('')}
-                    </div>
-                  </div>
-
-                  <!-- Grid 3 Kartu Satuan -->
-                  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <!-- Satuan 1: Satuan Dasar Penjualan Terkecil -->
-                    <div id="satuanCard1" onclick="window.setSatuanActiveHelp(1)" class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 transition-all cursor-pointer hover:border-blue-300">
-                      <div class="flex items-center justify-between">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400 flex items-center gap-1">
-                          <span>1. Satuan 1 (Dasar Terkecil)</span>
-                        </div>
-                        <span class="text-red-500 font-bold text-[10px] bg-red-50 dark:bg-red-950/40 px-1.5 py-0.5 rounded border border-red-200 dark:border-red-800">* Wajib</span>
-                      </div>
-                      <div>
-                        <label class="font-semibold block text-slate-700 dark:text-slate-300">Nama Satuan Dasar Terkecil</label>
-                        <p class="text-[10.5px] text-slate-400">Satuan fisik yang Anda jual (Botol, Tube, Sachet, Pcs, Strip, Tablet, dll.).</p>
-                      </div>
-                      <input id="wSatDasar" class="${inpCls} font-semibold" value="${S().esc(o.satuan_1 || o.satuan_dasar || '')}" placeholder="Botol / Tube / Sachet / Pcs / Strip / Tablet" onfocus="window.setSatuanActiveHelp(1)" onclick="event.stopPropagation();window.setSatuanActiveHelp(1);" oninput="window.updateObatWizardPreview();"/>
-                      
-                      <!-- Pilihan Cepat Satuan 1 Sesuai Bentuk Barang -->
-                      <div>
-                        <span class="text-[10px] text-slate-400 block mb-1">Pilihan Cepat Sesuai Barang:</span>
-                        <div class="flex flex-wrap gap-1">
-                          ${['Botol', 'Tube', 'Sachet', 'Pcs', 'Strip', 'Tablet', 'Kaplet', 'Kapsul', 'Ampul', 'Vial', 'Supp', 'Box'].map((u) => `
-                            <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatDasar','${u}')" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-900/30 font-medium text-slate-600 dark:text-slate-300">${u}</button>
-                          `).join('')}
-                        </div>
-                      </div>
-                      <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">Acuan stok dasar kasir &amp; HPP modal beli.</div>
-                    </div>
-
-                    <!-- Satuan 2: Kemasan Bertingkat / Sedang -->
-                    <div id="satuanCard2" onclick="window.setSatuanActiveHelp(2)" class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 transition-all cursor-pointer hover:border-emerald-300">
-                      <div class="flex items-center justify-between">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                          <span>2. Satuan 2 (Kemasan Bertingkat)</span>
-                        </div>
-                        <span class="text-emerald-700 dark:text-emerald-400 font-semibold text-[10px] bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">Opsional</span>
-                      </div>
-                      <div>
-                        <label class="font-semibold block text-slate-700 dark:text-slate-300">Nama Kemasan &amp; Rasio Isi Satuan 1</label>
-                        <p class="text-[10.5px] text-slate-400">Kemasan di atas Satuan 1. Kosongkan jika produk tunggal.</p>
-                      </div>
-                      <div class="grid grid-cols-2 gap-2">
-                        <div>
-                          <input id="wSatSed" class="${inpCls}" value="${S().esc(o.satuan_2 || o.satuan_sedang || '')}" placeholder="Strip / Box / Pack (opsional)" onfocus="window.setSatuanActiveHelp(2)" onclick="event.stopPropagation();window.setSatuanActiveHelp(2);" oninput="window.updateObatWizardPreview();" title="Nama kemasan bertingkat (cth: Strip, Box, Pack)"/>
-                        </div>
-                        <div>
-                          <input id="wRasioSed" type="number" min="1" class="${inpCls} font-mono-num" value="${o.rasio_2 || o.rasio_sedang || 1}" placeholder="10" onfocus="window.setSatuanActiveHelp(2)" onclick="event.stopPropagation();window.setSatuanActiveHelp(2);" oninput="window.updateObatWizardPreview();" title="Isi berapa unit Satuan 1"/>
-                        </div>
-                      </div>
-
-                      <!-- Pilihan Cepat Satuan 2 -->
-                      <div>
-                        <span class="text-[10px] text-slate-400 block mb-1">Pilihan Cepat:</span>
-                        <div class="flex flex-wrap gap-1">
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','Strip','wRasioSed',10)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 font-medium text-slate-600 dark:text-slate-300">Strip (10)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','Box','wRasioSed',12)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 font-medium text-slate-600 dark:text-slate-300">Box (12)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','Box','wRasioSed',10)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 font-medium text-slate-600 dark:text-slate-300">Box (10)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','Pack','wRasioSed',10)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 font-medium text-slate-600 dark:text-slate-300">Pack (10)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','Blister','wRasioSed',10)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 font-medium text-slate-600 dark:text-slate-300">Blister (10)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatSed','','wRasioSed',1)" class="text-[10px] py-0.5 px-2 rounded-md border border-red-200 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold" title="Kosongkan jika produk tunggal">&times; Kosongkan</button>
-                        </div>
-                      </div>
-                      <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">Isi berapa Satuan 1 (cth: 1 Strip = 10 Tablet, 1 Box = 12 Sachet).</div>
-                    </div>
-
-                    <!-- Satuan 3: Kemasan Terbesar / Dus Pabrik -->
-                    <div id="satuanCard3" onclick="window.setSatuanActiveHelp(3)" class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 transition-all cursor-pointer hover:border-indigo-300">
-                      <div class="flex items-center justify-between">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
-                          <span>3. Satuan 3 (Kemasan Terbesar / Dus)</span>
-                        </div>
-                        <span class="text-indigo-700 dark:text-indigo-400 font-semibold text-[10px] bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">Opsional</span>
-                      </div>
-                      <div>
-                        <label class="font-semibold block text-slate-700 dark:text-slate-300">Nama Kemasan &amp; TOTAL Isi Satuan 1</label>
-                        <p class="text-[10.5px] text-slate-400">Total fisik Satuan 1 dalam 1 kemasan dus terbesar.</p>
-                      </div>
-                      <div class="grid grid-cols-2 gap-2">
-                        <div>
-                          <input id="wSatBes" class="${inpCls}" value="${S().esc(o.satuan_3 || o.satuan_besar || '')}" placeholder="Box / Dus / Karton (opsional)" onfocus="window.setSatuanActiveHelp(3)" onclick="event.stopPropagation();window.setSatuanActiveHelp(3);" oninput="window.updateObatWizardPreview();" title="Nama kemasan besar (cth: Box, Karton)"/>
-                        </div>
-                        <div>
-                          <input id="wRasioBes" type="number" min="1" class="${inpCls} font-mono-num" value="${o.rasio_3 || o.rasio_besar || 1}" placeholder="100" onfocus="window.setSatuanActiveHelp(3)" onclick="event.stopPropagation();window.setSatuanActiveHelp(3);" oninput="window.updateObatWizardPreview();" title="Total fisik Satuan 1 dalam 1 Box/Karton"/>
-                        </div>
-                      </div>
-
-                      <!-- Pilihan Cepat Satuan 3 -->
-                      <div>
-                        <span class="text-[10px] text-slate-400 block mb-1">Pilihan Cepat:</span>
-                        <div class="flex flex-wrap gap-1">
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Box','wRasioBes',100)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 font-medium text-slate-600 dark:text-slate-300">Box (100)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Box','wRasioBes',50)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 font-medium text-slate-600 dark:text-slate-300">Box (50)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Karton','wRasioBes',24)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 font-medium text-slate-600 dark:text-slate-300">Karton (24)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','Dus','wRasioBes',50)" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 font-medium text-slate-600 dark:text-slate-300">Dus (50)</button>
-                          <button type="button" onclick="event.stopPropagation();window.pickSatuanChip('wSatBes','','wRasioBes',1)" class="text-[10px] py-0.5 px-2 rounded-md border border-red-200 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold" title="Kosongkan jika tidak ada">&times; Kosongkan</button>
-                        </div>
-                      </div>
-                      <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">Total Satuan 1 dalam kemasan ini (cth: 5 Strip × 10 = 50 Tablet).</div>
-                      <!-- Peringatan Rasio & Tombol Koreksi Otomatis -->
-                      <div id="satuanRatioWarning" class="pt-1"></div>
-                    </div>
-                  </div>
-
-                  <!-- Kotak Penjelasan Aktif Saat Kolom Diklik -->
-                  <div id="satuanHelpCard" class="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/20 transition-all">
-                    <!-- Tab Pemilih Petunjuk Interaktif -->
-                    <div class="flex items-center gap-1.5 mb-2.5 pb-2 border-b border-blue-200/60 dark:border-blue-800/60 flex-wrap">
-                      <span class="text-[10px] font-bold text-slate-500 uppercase mr-1">Petunjuk Aktif:</span>
-                      <button type="button" onclick="window.setSatuanActiveHelp(1)" id="tabHelpSat1" class="text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-blue-600 text-white shadow-2xs">1. Satuan 1 (Dasar Terkecil)</button>
-                      <button type="button" onclick="window.setSatuanActiveHelp(2)" id="tabHelpSat2" class="text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-emerald-50">2. Satuan 2 (Kemasan Bertingkat)</button>
-                      <button type="button" onclick="window.setSatuanActiveHelp(3)" id="tabHelpSat3" class="text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-indigo-50">3. Satuan 3 (Kemasan Terbesar / Dus)</button>
-                    </div>
-                    <div class="flex items-start gap-2.5">
-                      <div class="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg></div>
-                      <div class="space-y-1">
-                        <div id="satuanHelpTitle" class="font-extrabold text-xs text-blue-950 dark:text-blue-200">1. Petunjuk Satuan 1: Eceran Terkecil (*Wajib Diisi)</div>
-                        <div id="satuanHelpDesc" class="text-[11.5px] text-blue-900/90 dark:text-blue-300 leading-relaxed">
-                          Satuan 1 adalah unit fisik paling kecil saat pasien membeli obat per butir/satuan di apotek (contoh: <code>Tablet</code>, <code>Kaplet</code>, <code>Kapsul</code>, <code>Botol</code>, <code>Tube</code>, <code>Sachet</code>, <code>Pcs</code>). Semua pencatatan sisa stok di apotek dan HPP modal dasar dihitung berdasarkan satuan ini.
-                        </div>
-                        <div id="satuanHelpExample" class="text-[11px] text-emerald-800 dark:text-emerald-300 font-semibold mt-1">
-                          <b>Aturan Praktis:</b> Jika obat sirup/salep/tetes, isi <code>Botol</code> atau <code>Tube</code>. Jika tablet/kapsul, isi <code>Tablet</code>.
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Diagram Alur Kemasan (Visual Box Hierarchy) -->
-                  <div id="satuanDiagramCard" class="transition-all"></div>
-
-                  <!-- Live Human Simulation Banner (Diperbarui Real-time) -->
-                  <div id="satuanLiveSimulator" class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
-                    <!-- Terisi otomatis oleh updateObatWizardPreview() -->
-                  </div>
-                </div>
-              </section>
-
-              <!-- TAHAP 4: HARGA JUAL & HPP -->
-              <section id="wizSec4" class="${secCls(4)}">
-                <div class="ons-wiz-card-head">
-                  <div class="flex items-center gap-2.5">
-                    <span class="w-6 h-6 rounded-lg bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center">4</span>
-                    <div>
-                      <h3 class="font-extrabold text-sm md:text-base">Harga Jual per Satuan &amp; HPP Modal Beli</h3>
-                      <p class="text-xs text-slate-500 dark:text-slate-400">Atur modal beli per Satuan 1 dan tarif eceran/bertingkat.</p>
-                    </div>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="text-[11px] font-bold text-slate-400">Markup Cepat:</span>
-                    <button type="button" onclick="window.applyObatMarkupHelper(20)" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[30px]">+20%</button>
-                    <button type="button" onclick="window.applyObatMarkupHelper(25)" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[30px]">+25%</button>
-                    <button type="button" onclick="window.applyObatMarkupHelper(35)" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[30px]">+35%</button>
-                  </div>
-                </div>
-                <div class="p-5 md:p-6 space-y-4 text-xs">
-                  ${_renderWizPurchaseHistoryBanner(o.id_obat)}
-
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- HPP Modal -->
-                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                      <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 flex items-center justify-between mb-1">
-                        <span>HPP Modal Beli (per Satuan 1)</span>
-                        <span class="text-red-500 font-bold">*</span>
-                      </label>
-                      <input id="wHpp" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-slate-800 dark:text-slate-100" value="${S().formatDots(o.hpp_avg)}" oninput="window.maskNumberInput(this); window.updateObatWizardPreview();" placeholder="0"/>
-                      <div class="text-[11px] text-slate-400 mt-1">Harga modal pembelian per Satuan 1.</div>
-                    </div>
-                    <!-- Harga Jual 1 -->
-                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                      <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 flex items-center justify-between mb-1">
-                        <span id="wizLblHrgUmum">Harga Jual 1 (Satuan 1 - Terendah)</span>
-                        <span class="text-red-500 font-bold">*</span>
-                      </label>
-                      <input id="wHrgUmum" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-blue-600 dark:text-blue-400" value="${S().formatDots(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : o.harga_umum)}" oninput="window.maskNumberInput(this); window.updateObatWizardPreview();" placeholder="0"/>
-                      <div id="wizMarginUmumTxt" class="text-[11px] mt-1 font-semibold text-emerald-600">Margin: -</div>
-                    </div>
-                    <!-- Harga Jual 2 -->
-                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                      <div class="flex items-center justify-between mb-1">
-                        <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300">
-                          <span id="wizLblHrgSed">Harga Jual 2 (Satuan 2)</span>
-                        </label>
-                        <div class="flex items-center gap-1" id="wizHrgSedQuickBar">
-                          <button type="button" onclick="window.setObatHargaKemasan(2, 'normal')" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium text-slate-600 dark:text-slate-300" title="Samakan total dengan beli eceran">= Eceran</button>
-                          <button type="button" onclick="window.setObatHargaKemasan(2, 'diskon5')" class="text-[10px] py-0.5 px-2 rounded-md border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 font-semibold" title="Beri diskon grosir 5%">Diskon 5%</button>
-                        </div>
-                      </div>
-                      <input id="wHrgSed" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-emerald-600 dark:text-emerald-400" value="${S().formatDots(o.harga_jual_2 !== undefined && o.harga_jual_2 !== '' ? o.harga_jual_2 : (o.harga_sedang || o.harga_strip || ''))}" oninput="window.maskNumberInput(this); window.updateObatWizardPreview();" placeholder="Otomatis (Harga 1 × Rasio 2)"/>
-                      <div id="wizSubHrgSed" class="text-[11px] text-slate-400 mt-1">Kosongkan jika otomatis = Harga 1 &times; Rasio 2.</div>
-                    </div>
-                    <!-- Harga Jual 3 -->
-                    <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
-                      <div class="flex items-center justify-between mb-1">
-                        <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300">
-                          <span id="wizLblHrgBes">Harga Jual 3 (Satuan 3)</span>
-                        </label>
-                        <div class="flex items-center gap-1" id="wizHrgBesQuickBar">
-                          <button type="button" onclick="window.setObatHargaKemasan(3, 'normal')" class="text-[10px] py-0.5 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium text-slate-600 dark:text-slate-300" title="Samakan total dengan beli eceran">= Eceran</button>
-                          <button type="button" onclick="window.setObatHargaKemasan(3, 'diskon5')" class="text-[10px] py-0.5 px-2 rounded-md border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 font-semibold" title="Beri diskon dus 5%">Diskon 5%</button>
-                        </div>
-                      </div>
-                      <input id="wHrgBes" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-indigo-600 dark:text-indigo-400" value="${S().formatDots(o.harga_jual_3 !== undefined && o.harga_jual_3 !== '' ? o.harga_jual_3 : (o.harga_besar || o.harga_box || ''))}" oninput="window.maskNumberInput(this); window.updateObatWizardPreview();" placeholder="Otomatis (Harga 1 × Rasio 3)"/>
-                      <div id="wizSubHrgBes" class="text-[11px] text-slate-400 mt-1">Kosongkan jika otomatis = Harga 1 &times; Rasio 3.</div>
-                    </div>
-                  </div>
-                  <div id="wizStep4MarginHint" class="hidden p-3 rounded-xl border border-red-400 bg-red-500/10 text-red-600 font-semibold text-xs"></div>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
-                    <div>
-                      <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 block mb-1.5">Stok Minimum (Alert Defecta)</label>
-                      <input id="wStokMin" type="number" min="0" class="${inpCls} font-mono-num" value="${(o.stok_min !== undefined && o.stok_min !== null && o.stok_min !== '' && Number(o.stok_min) > 0) ? o.stok_min : ''}" placeholder="Kosongkan jika tanpa alert"/>
-                    </div>
-                    <div>
-                      <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 block mb-1.5">Stok Maksimum Gudang</label>
-                      <input id="wStokMax" type="number" min="1" class="${inpCls} font-mono-num" value="${(o.stok_max !== undefined && o.stok_max !== null && o.stok_max !== '' && Number(o.stok_max) > 0) ? o.stok_max : ''}" placeholder="Kosongkan jika tanpa batas"/>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              <!-- TAHAP 5: TINJAUAN & SIMPAN -->
-              <section id="wizSec5" class="${secCls(5)}">
-                <div class="ons-wiz-card-head">
-                  <div class="flex items-center gap-2.5">
-                    <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white font-extrabold text-xs flex items-center justify-center">5</span>
-                    <div>
-                      <h3 class="font-extrabold text-sm md:text-base">Tinjauan &amp; Konfirmasi Simpan</h3>
-                      <p class="text-xs text-slate-500 dark:text-slate-400">Periksa seluruh data produk sebelum diterbitkan ke Master Katalog Apotek.</p>
-                    </div>
-                  </div>
-                </div>
-                <div class="p-5 md:p-6 space-y-4 text-xs">
-                  <!-- Status Alert Simpan -->
-                  <div id="wizSec5StatusBanner" class="p-3.5 rounded-xl border text-xs space-y-1"></div>
-
-                  <!-- Ringkasan Produk Terstruktur -->
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <!-- Box 1: Identitas & Regulasi -->
-                    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
-                      <div class="font-extrabold text-xs uppercase tracking-wide text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span>Identitas &amp; Regulasi</span>
-                      </div>
-                      <div class="space-y-1.5">
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Nama Dagang:</span><b id="wSumNama" class="truncate max-w-[180px] text-right">-</b></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Zat Aktif:</span><span id="wSumZat" class="truncate max-w-[180px] text-right">-</span></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Golongan BPOM:</span><b id="wSumGol">-</b></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">NIE BPOM:</span><span id="wSumNie" class="font-mono-num">-</span></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Kode KFA:</span><span id="wSumKfa" class="font-mono-num">-</span></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Lokasi Rak:</span><b id="wSumRak" class="font-mono-num">-</b></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Suhu Simpan:</span><span id="wSumSuhu">-</span></div>
-                      </div>
-                    </div>
-
-                    <!-- Box 2: Satuan 1, 2, 3 & Harga -->
-                    <div class="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
-                      <div class="font-extrabold text-xs uppercase tracking-wide text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Satuan &amp; Harga Jual</span>
-                      </div>
-                      <div id="wSumHierarchyBadge"></div>
-                      <div class="space-y-1.5">
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Satuan 1 (Eceran):</span><b id="wSumSatD">-</b></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Konversi Kemasan:</span><span id="wSumRasio" class="font-mono-num font-bold text-blue-600 dark:text-blue-400">-</span></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">HPP Modal:</span><b id="wSumHpp" class="font-mono-num">Rp 0</b></div>
-                        <div class="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-800">
-                          <span class="font-bold text-blue-600 dark:text-blue-400">Harga Jual 1:</span>
-                          <b id="wSumHrgUmum" class="font-mono-num text-blue-600 dark:text-blue-400 text-sm">Rp 0</b>
-                        </div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Harga Jual 2:</span><span id="wSumHrgSed" class="font-mono-num font-bold text-emerald-600 dark:text-emerald-400">-</span></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Harga Jual 3:</span><span id="wSumHrgBes" class="font-mono-num font-bold text-indigo-600 dark:text-indigo-400">-</span></div>
-                        <div class="flex justify-between items-center"><span class="text-slate-500">Alert Defecta:</span><span id="wSumDefecta" class="font-mono-num">Min: -, Max: -</span></div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label class="font-bold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-300 block mb-1.5">ID Obat Substitusi Terapeutik (pisahkan koma)</label>
-                    <input id="wSubstitusi" class="${inpCls} font-mono-num" value="${S().esc(o.substitusi_ids || '')}" placeholder="Cth: OBT-002, OBT-005"/>
-                  </div>
-                  ${otherMeds.length ? `<div>
-                    <div class="font-semibold text-xs mb-1.5 text-slate-500">Klik Cepat Produk Apotek untuk Tambah/Hapus Substitusi:</div>
-                    <div id="wizSubPicker" class="flex flex-wrap gap-1.5">
-                      ${otherMeds.map((m) => {
-                        const sel = curSubs.includes(m.id_obat);
-                        return `<button type="button" data-sub-id="${S().esc(m.id_obat)}" onclick="window.toggleObatSubstitusiTag('${S().escJs(m.id_obat)}')" class="ons-wiz-chip text-[11px] py-1 px-2.5 min-h-[30px] ${sel ? 'is-selected' : ''}">
-                          <span class="font-mono-num font-bold">${S().esc(m.id_obat)}</span>
-                          <span>${S().esc(m.nama_dagang)}</span>
-                        </button>`;
-                      }).join('')}
-                    </div>
-                  </div>` : ''}
-                  <div class="pt-2">
-                    <button type="submit" form="obatWizardForm" id="wSimpanBtnBig" class="ons-btn ons-btn-emerald w-full min-h-[44px] text-sm font-extrabold shadow-sm flex items-center justify-center gap-2">
-                      <span>&#9989;</span>
-                      <span>Simpan &amp; Terbitkan Produk ke Master Obat</span>
-                    </button>
-                  </div>
-                </div>
-              </section>
-
-            </div>
-
-            <!-- Elemen monitor dipertahankan tersembunyi demi kompatibilitas penuh tanpa mengganggu tampilan 1 kolom -->
-            <aside class="hidden" aria-hidden="true" id="wizMonitorBox">
-              <div class="ons-wiz-card border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                <!-- Header Pratinjau -->
-                <div class="px-4 py-2.5 border-b flex items-center justify-between" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-                  <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-                    <span class="font-bold text-xs text-slate-700 dark:text-slate-200">Tampilan di Kasir POS</span>
-                  </div>
-                  <span id="wizMonitorBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600">0/5 Wajib</span>
-                </div>
-                <div class="w-full h-1 bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div id="wizCompBar" class="h-full bg-blue-600 transition-all duration-300" style="width:0%"></div>
-                </div>
-                <span id="wizCompPctSide" class="hidden">0%</span>
-
-                <div class="p-3.5 space-y-3 text-xs">
-                  <!-- Satu Kartu Gabungan: Identitas + Kemasan + Harga -->
-                  <div class="p-3.5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-2.5">
-                    <div class="flex items-start justify-between gap-2">
-                      <div class="min-w-0">
-                        <div id="wizPrevNama" class="font-extrabold text-sm leading-snug break-words text-slate-900 dark:text-white">-</div>
-                        <div id="wizPrevZat" class="text-[11px] mt-0.5 truncate text-slate-500 dark:text-slate-400">-</div>
-                      </div>
-                      <span id="wizPrevBpom" class="badge-bpom bpom-bebas shrink-0">BEBAS</span>
-                    </div>
-
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
-                      <div id="wizPrevLokasi">Rak: - &bull; Suhu: -</div>
-                      <div id="wizPrevKode" class="text-[10.5px] font-mono-num text-slate-400 hidden">KFA: - &bull; NIE: -</div>
-                    </div>
-
-                    <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                      <div class="flex items-baseline justify-between gap-2">
-                        <span id="wizPrevUmum" class="font-mono-num text-base font-extrabold text-blue-600 dark:text-blue-400">Rp 0 / satuan?</span>
-                        <span id="wizPrevMargin" class="font-mono-num text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">Belum dihitung</span>
-                      </div>
-                      <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                        <span id="wizPrevRasio" class="font-medium text-slate-600 dark:text-slate-300 truncate">-</span>
-                        <span id="wizPrevHpp" class="font-mono-num shrink-0">HPP: Rp 0</span>
-                      </div>
-                      <div id="wizPrevTierGrid" class="hidden"></div>
-                    </div>
-                  </div>
-
-                  <!-- Status & Checklist Wajib Ringkas -->
-                  <div class="space-y-2">
-                    <div id="wizMonitorAlertBox"></div>
-                    <div id="wizWajibChecklist"></div>
-                    <div id="wizOpsionalChecklist" class="text-[10.5px] text-slate-400 dark:text-slate-500 text-center"></div>
-                    <button type="button" onclick="window.jumpToFirstIncompleteWizardField()" class="ons-btn ons-btn-ghost w-full text-xs min-h-[34px] flex items-center justify-center gap-1.5 font-semibold text-blue-600 dark:text-blue-400">
-                      <span>Isi Kolom Berikutnya</span>
-                      <span aria-hidden="true">&rarr;</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </aside>
-          </form>
         </div>
 
-        <!-- Footer Bersih & Ergonomis -->
-        <footer class="ons-wiz-footer" id="wizFooterBar">
-          <div class="flex gap-2">
-            <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost min-h-[40px] text-xs">Batal</button>
-            ${!wizardFullScrollMode && wizardStep > 1 ? `<button type="button" id="wizPrevBtn" onclick="window.setObatWizardStep(window._wizCurStep - 1, true)" class="ons-btn ons-btn-ghost min-h-[40px] text-xs">&larr; Sebelumnya</button>` : ''}
+        <form id="obatWizardForm" novalidate onsubmit="event.preventDefault();window.saveObatFromWizard();" oninput="window.updateObatWizardPreview()" onchange="window.updateObatWizardPreview()" class="p-5 overflow-y-auto space-y-4">
+          <input type="hidden" id="wObatId" value="${S().esc(o.id_obat)}"/>
+
+          <!-- BLOK 1: IDENTITAS, KODE BARCODE & LOKASI RAK -->
+          <div class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div class="sm:col-span-7">
+                <label class="font-bold block mb-1" for="wNamaDagang">Nama Produk / Merek Dagang <span class="text-red-500">*</span></label>
+                <input id="wNamaDagang" class="${inpCls} font-semibold" value="${S().esc(o.nama_dagang)}" placeholder="Cth: Paracetamol 500mg Kaplet / Sanmol Sirup 60ml" required/>
+              </div>
+              <div class="sm:col-span-5">
+                <label class="font-semibold block mb-1" for="wZatAktif">Zat Aktif <span class="text-[10.5px] font-normal text-slate-400">(opsional)</span></label>
+                <input id="wZatAktif" class="${inpCls}" value="${S().esc(o.zat_aktif)}" placeholder="Cth: Paracetamol 500 mg"/>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+              <div class="sm:col-span-4">
+                <label class="font-semibold block mb-1" for="wKfa">Kode Barcode / KFA <span class="text-[10.5px] font-normal text-slate-400">(opsional)</span></label>
+                <div class="flex gap-1.5">
+                  <input id="wKfa" class="${inpCls} font-mono-num flex-1" value="${S().esc(o.kode_kfa)}" placeholder="Scan / ketik kode"/>
+                  <button type="button" onclick="window.scanWizardBarcodeKfa()" class="ons-btn ons-btn-ghost px-2.5 shrink-0" title="Scan Barcode Kamera" aria-label="Scan Barcode Produk">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="sm:col-span-3">
+                <label class="font-semibold block mb-1" for="wGol">Golongan BPOM</label>
+                <select id="wGol" class="ons-select w-full min-h-[38px] text-xs font-semibold">
+                  ${golList.map((g) => `<option value="${g.v}" ${o.golongan_bpom === g.v ? 'selected' : ''}>${g.label}</option>`).join('')}
+                </select>
+              </div>
+              <div class="sm:col-span-3">
+                <label class="font-bold block mb-1" for="wRak">Lokasi Rak <span class="text-red-500">*</span></label>
+                <input id="wRak" list="wRakDatalist" class="${inpCls} font-mono-num font-semibold" value="${S().esc(o.rak_lokasi || 'RAK-A1')}" placeholder="RAK-A1"/>
+                <datalist id="wRakDatalist">${rakOptions.map((r) => `<option value="${S().esc(r)}"></option>`).join('')}</datalist>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-lg border cursor-pointer select-none font-semibold text-[11px] ${isColdDefault ? 'border-sky-400 bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' : ''}" style="border-color:var(--ons-border)">
+                  <input type="checkbox" id="wColdCheck" ${isColdDefault ? 'checked' : ''} onchange="window.syncSuhuFromColdCheck(this.checked)" class="w-3.5 h-3.5 rounded accent-sky-600 cursor-pointer shrink-0"/>
+                  <span>Kulkas</span>
+                </label>
+              </div>
+            </div>
           </div>
-          <div id="wizFooterStepLabel" class="hidden sm:block text-xs font-bold font-mono-num text-slate-500">
-            ${wizardFullScrollMode ? 'Semua 5 Tahap Sekaligus' : 'Tahap ' + wizardStep + ' dari 5'}
+
+          <!-- BLOK 2: SATUAN, HARGA JUAL & STOK MINIMUM -->
+          <div class="p-3.5 rounded-xl border space-y-3" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-extrabold text-xs uppercase tracking-wide text-slate-700 dark:text-slate-200">Satuan, Harga &amp; Stok Minimum</span>
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="text-[10.5px] text-slate-400 mr-1">Markup cepat:</span>
+                <button type="button" onclick="window.applyObatMarkupHelper(20)" class="ons-btn ons-btn-ghost ons-btn-xs font-mono-num">+20%</button>
+                <button type="button" onclick="window.applyObatMarkupHelper(25)" class="ons-btn ons-btn-ghost ons-btn-xs font-mono-num">+25%</button>
+                <button type="button" onclick="window.applyObatMarkupHelper(35)" class="ons-btn ons-btn-ghost ons-btn-xs font-mono-num">+35%</button>
+              </div>
+            </div>
+
+            ${isEditMode && typeof _renderWizPurchaseHistoryBanner === 'function' ? _renderWizPurchaseHistoryBanner(o.id_obat) : ''}
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div>
+                <label class="font-bold block mb-1" for="wSatDasar">Satuan Dasar <span class="text-red-500">*</span></label>
+                <input id="wSatDasar" list="wSatuanDatalist" class="${inpCls} font-semibold" value="${S().esc(sat1Val)}" placeholder="Tablet / Botol / Strip"/>
+                <datalist id="wSatuanDatalist">${satOptions.map((s) => `<option value="${S().esc(s)}"></option>`).join('')}</datalist>
+              </div>
+              <div>
+                <label class="font-semibold block mb-1" for="wHpp">HPP Modal (Rp)</label>
+                <input id="wHpp" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-semibold" value="${S().formatDots(hppCur)}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="0"/>
+              </div>
+              <div>
+                <label id="wizLblHrgUmum" class="font-bold text-blue-600 block mb-1" for="wHrgUmum">Harga Jual (${S().esc(sat1Val || 'Satuan')}) <span class="text-red-500">*</span></label>
+                <input id="wHrgUmum" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-blue-600" value="${S().formatDots(h1Cur)}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="0"/>
+                <div id="wizMarginUmumTxt" class="text-[10.5px] mt-1 font-semibold text-slate-400">Isi HPP &amp; harga untuk lihat margin.</div>
+              </div>
+              <div>
+                <label class="font-semibold block mb-1" for="wStokMin">Stok Min (Alert)</label>
+                <input id="wStokMin" type="number" min="0" class="${inpCls} font-mono-num" value="${(o.stok_min !== undefined && o.stok_min !== null && o.stok_min !== '' && Number(o.stok_min) > 0) ? o.stok_min : ''}" placeholder="Opsional"/>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t" style="border-color:var(--ons-border)">
+              <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700 dark:text-slate-200 select-none">
+                <input type="checkbox" id="wMultiSatuanChk" ${hasMultiSatuan ? 'checked' : ''} onchange="window.toggleObatMultiSatuan(this.checked)" class="w-4 h-4 rounded accent-blue-600 cursor-pointer"/>
+                <span>+ Punya kemasan bertingkat (Strip / Box / Dus)?</span>
+              </label>
+              <button type="button" onclick="window.openSatuanGuidanceModal()" class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline">Contoh Kemasan</button>
+            </div>
+
+            <div id="wMultiSatuanBox" class="${hasMultiSatuan ? '' : 'hidden'} space-y-2.5 pt-2 border-t" style="border-color:var(--ons-border)">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end p-2.5 rounded-lg border bg-white dark:bg-slate-900" style="border-color:var(--ons-border)">
+                <div class="sm:col-span-4">
+                  <label class="font-semibold text-emerald-700 dark:text-emerald-400 block mb-1" for="wSatSed">Satuan 2 (Sedang)</label>
+                  <input id="wSatSed" list="wSatuan2Datalist" class="${inpCls}" value="${S().esc(sat2Val)}" placeholder="Cth: Strip / Box"/>
+                  <datalist id="wSatuan2Datalist"><option value="Strip"></option><option value="Blister"></option><option value="Box"></option><option value="Pack"></option></datalist>
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="font-semibold block mb-1" for="wRasioSed">Isi brp Satuan 1</label>
+                  <input id="wRasioSed" type="number" min="1" class="${inpCls} font-mono-num" value="${ras2Val}" placeholder="10"/>
+                </div>
+                <div class="sm:col-span-5">
+                  <div class="flex items-center justify-between mb-1">
+                    <label id="wizLblHrgSed" class="font-semibold text-emerald-700 dark:text-emerald-400" for="wHrgSed">Harga Jual 2</label>
+                    <div class="flex gap-1">
+                      <button type="button" onclick="window.setObatHargaKemasan(2, 'normal')" class="text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100">= Eceran</button>
+                      <button type="button" onclick="window.setObatHargaKemasan(2, 'diskon5')" class="text-[10px] px-1.5 py-0.5 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-semibold">-5%</button>
+                    </div>
+                  </div>
+                  <input id="wHrgSed" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-emerald-600" value="${S().formatDots(h2Cur)}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="Otomatis"/>
+                  <div id="wizSubHrgSed" class="text-[10px] text-slate-400 mt-0.5"></div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end p-2.5 rounded-lg border bg-white dark:bg-slate-900" style="border-color:var(--ons-border)">
+                <div class="sm:col-span-4">
+                  <label class="font-semibold text-indigo-700 dark:text-indigo-400 block mb-1" for="wSatBes">Satuan 3 (Besar / Dus)</label>
+                  <input id="wSatBes" list="wSatuan3Datalist" class="${inpCls}" value="${S().esc(sat3Val)}" placeholder="Cth: Box / Dus / Karton"/>
+                  <datalist id="wSatuan3Datalist"><option value="Box"></option><option value="Dus"></option><option value="Karton"></option></datalist>
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="font-semibold block mb-1" for="wRasioBes">Total isi Satuan 1</label>
+                  <input id="wRasioBes" type="number" min="1" class="${inpCls} font-mono-num" value="${ras3Val}" placeholder="100"/>
+                </div>
+                <div class="sm:col-span-5">
+                  <div class="flex items-center justify-between mb-1">
+                    <label id="wizLblHrgBes" class="font-semibold text-indigo-700 dark:text-indigo-400" for="wHrgBes">Harga Jual 3</label>
+                    <div class="flex gap-1">
+                      <button type="button" onclick="window.setObatHargaKemasan(3, 'normal')" class="text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100">= Eceran</button>
+                      <button type="button" onclick="window.setObatHargaKemasan(3, 'diskon5')" class="text-[10px] px-1.5 py-0.5 rounded border border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-semibold">-5%</button>
+                    </div>
+                  </div>
+                  <input id="wHrgBes" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-indigo-600" value="${S().formatDots(h3Cur)}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="Otomatis"/>
+                  <div id="wizSubHrgBes" class="text-[10px] text-slate-400 mt-0.5"></div>
+                </div>
+              </div>
+              <div id="satuanRatioWarning"></div>
+            </div>
           </div>
-          <div class="flex gap-2" id="wizFooterRight">
-            ${!wizardFullScrollMode && wizardStep < 5 ? `<button type="button" id="wizNextBtn" onclick="window.setObatWizardStep(window._wizCurStep + 1)" class="ons-btn ons-btn-primary min-h-[40px] text-xs font-bold px-4">Lanjut Langkah Berikutnya &rarr;</button>` : ''}
-            ${(wizardFullScrollMode || wizardStep === 5) ? `<button type="submit" form="obatWizardForm" class="ons-btn ons-btn-emerald min-h-[40px] text-xs font-bold px-4">&#9989; Simpan &amp; Terbitkan</button>` : ''}
+
+          <!-- BLOK 3: STOK AWAL, BATCH PERTAMA & DISTRIBUTOR PBF (CENTANG OPSIONAL) -->
+          <div class="p-3.5 rounded-xl border" style="border-color:var(--ons-border);background:var(--ons-bg-card)">
+            <label class="flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
+              <span class="inline-flex items-center gap-2 font-bold text-xs text-slate-800 dark:text-slate-100">
+                <input type="checkbox" id="wInitBatchChk" onchange="window.toggleObatInitBatch(this.checked)" class="w-4 h-4 rounded accent-emerald-600 cursor-pointer"/>
+                <span>${isEditMode ? '+ Sekalian tambah Batch stok baru &amp; PBF' : '+ Sekalian input stok awal, Batch pertama &amp; PBF'}</span>
+              </span>
+              <span class="text-[10.5px] font-normal text-slate-400">Opsional &bull; Otomatis tercatat ke Stok Batch FEFO &amp; Kartu Stok</span>
+            </label>
+
+            <div id="wInitBatchBox" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 mt-3 border-t" style="border-color:var(--ons-border)">
+              <div>
+                <label class="font-semibold block mb-1" for="wBatchPbf">Distributor / PBF</label>
+                <input id="wBatchPbf" list="wPbfDatalist" class="${inpCls}" value="${S().esc(o.pbf_utama || '')}" placeholder="Pilih / ketik nama PBF"/>
+              </div>
+              <div>
+                <label class="font-bold block mb-1" for="wInitNoBatch">Nomor Batch <span class="text-red-500">*</span></label>
+                <input id="wInitNoBatch" class="${inpCls} font-mono-num uppercase" value="${defBatchNo}" placeholder="Cth: PCT2601A"/>
+              </div>
+              <div>
+                <label class="font-bold block mb-1" for="wInitEd">Tanggal Kadaluarsa (ED) <span class="text-red-500">*</span></label>
+                <input id="wInitEd" type="date" class="${inpCls} font-mono-num" value="${defEdDate}"/>
+              </div>
+              <div>
+                <label class="font-bold block mb-1" for="wInitQty">Qty Masuk (Satuan Dasar) <span class="text-red-500">*</span></label>
+                <input id="wInitQty" type="number" min="1" class="${inpCls} font-mono-num font-bold text-emerald-600" placeholder="Cth: 100"/>
+              </div>
+              <div>
+                <label class="font-semibold block mb-1" for="wInitFaktur">No. Faktur PBF <span class="text-[10.5px] font-normal text-slate-400">(opsional)</span></label>
+                <input id="wInitFaktur" class="${inpCls} font-mono-num" placeholder="STOK-AWAL"/>
+              </div>
+              <div class="flex items-end">
+                <div class="p-2 rounded-lg text-[10.5px] w-full border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-soft)">
+                  Menggunakan HPP Modal di atas dan otomatis mengisi PBF Utama produk bila kosong.
+                </div>
+              </div>
+            </div>
           </div>
-        </footer>
+
+          <!-- BLOK 4: DETAIL LEGALITAS & LANJUTAN (LIPATAN ACCORDION) -->
+          <div class="p-3.5 rounded-xl border" style="border-color:var(--ons-border);background:var(--ons-bg-card)">
+            <button type="button" id="wAdvSectionBtn" onclick="window.toggleObatAdvSection()" class="w-full flex items-center justify-between gap-2 text-left">
+              <div>
+                <span class="font-bold text-xs text-slate-700 dark:text-slate-200">Detail Legalitas &amp; Lanjutan</span>
+                <span class="text-[10.5px] text-slate-400 ml-1.5">(NIE BPOM, Pabrikan, PBF Utama, Stok Maks, Substitusi)</span>
+              </div>
+              <span id="wAdvArrow" class="text-[11px] font-bold text-blue-600 shrink-0">+ Buka</span>
+            </button>
+
+            <div id="wAdvSectionBody" class="hidden space-y-3 pt-3 mt-3 border-t" style="border-color:var(--ons-border)">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="font-semibold block mb-1" for="wNie">Nomor Izin Edar (NIE BPOM)</label>
+                  <input id="wNie" class="${inpCls} font-mono-num" value="${S().esc(o.nie_bpom)}" placeholder="Cth: DBL8512304504A1"/>
+                </div>
+                <div>
+                  <label class="font-semibold block mb-1" for="wPabrikan">Pabrikan Farmasi</label>
+                  <input id="wPabrikan" list="pabrikanListDatalist" class="${inpCls}" value="${S().esc(o.pabrikan || '')}" placeholder="Cth: Kalbe / Sanbe / Kimia Farma"/>
+                </div>
+                <div>
+                  <label class="font-semibold block mb-1" for="wPbfUtama">Supplier / PBF Utama</label>
+                  <input id="wPbfUtama" list="wPbfDatalist" class="${inpCls}" value="${S().esc(o.pbf_utama || o.supplier_utama || '')}" placeholder="Nama PBF utama"/>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="font-semibold block mb-1" for="wSuhu">Suhu Penyimpanan CDOB</label>
+                  <select id="wSuhu" class="ons-select w-full min-h-[38px] text-xs" onchange="window.syncColdCheckFromSuhu(this.value)">
+                    ${suhuOpts.map((s) => `<option value="${S().esc(s)}" ${curSuhu === s ? 'selected' : ''}>${S().esc(s)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="font-semibold block mb-1" for="wStokMax">Stok Maksimum Gudang</label>
+                  <input id="wStokMax" type="number" min="1" class="${inpCls} font-mono-num" value="${(o.stok_max !== undefined && o.stok_max !== null && o.stok_max !== '' && Number(o.stok_max) > 0) ? o.stok_max : ''}" placeholder="Opsional"/>
+                </div>
+                <div>
+                  <label class="font-semibold block mb-1" for="wSubstitusi">ID Obat Substitusi (pisah koma)</label>
+                  <input id="wSubstitusi" class="${inpCls} font-mono-num" value="${S().esc(o.substitusi_ids || '')}" placeholder="Cth: OBT-002, OBT-005"/>
+                </div>
+              </div>
+              ${otherMeds.length ? `<div id="wizSubPicker" class="flex flex-wrap gap-1.5">
+                <span class="text-[10.5px] text-slate-400 w-full">Pilih cepat substitusi:</span>
+                ${otherMeds.map((m) => {
+                  const sel = curSubs.includes(m.id_obat);
+                  return `<button type="button" data-sub-id="${S().esc(m.id_obat)}" onclick="window.toggleObatSubstitusiTag('${S().escJs(m.id_obat)}')" class="ons-wiz-chip text-[10.5px] py-0.5 px-2 ${sel ? 'is-selected' : ''}">
+                    <span>${S().esc(m.nama_dagang)}</span>
+                  </button>`;
+                }).join('')}
+              </div>` : ''}
+            </div>
+          </div>
+
+          <datalist id="wPbfDatalist">${pbfOptions.map((p) => `<option value="${S().esc(p)}"></option>`).join('')}</datalist>
+          <datalist id="pabrikanListDatalist">
+            <option value="Kalbe Farma"></option><option value="Sanbe Farma"></option><option value="Dexa Medica"></option>
+            <option value="Kimia Farma"></option><option value="Pharos Indonesia"></option><option value="Bernofarm"></option>
+            <option value="Interbat"></option><option value="Tempo Scan Pacific"></option><option value="Novell Pharmaceutical"></option>
+            <option value="Konimex"></option><option value="Combiphar"></option>
+          </datalist>
+        </form>
+
+        <div class="px-5 py-3 border-t flex items-center justify-between gap-2 shrink-0" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
+          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Batal</button>
+          <button type="submit" form="obatWizardForm" id="wSimpanBtnBig" class="ons-btn ons-btn-emerald text-xs py-2 px-5 font-bold shadow-xs">Simpan Produk Obat</button>
+        </div>
       </div>`;
-    global._wizCurStep = wizardStep;
-    S().openModal(renderForm(), 'full');
+
+    S().openModal(renderForm(), { mode: 'spotlight', maxWidth: '780px' });
     global.updateObatWizardPreview();
   };
 
@@ -6620,6 +6071,76 @@
   global.tambahObat = global.openObatWizardModal;
   global.openTambahObatModal = global.openObatWizardModal;
   global.openObatModal = global.openObatWizardModal;
+
+  global.toggleObatMultiSatuan = (checked) => {
+    const box = document.getElementById('wMultiSatuanBox');
+    if (box) box.classList.toggle('hidden', !checked);
+    global.updateObatWizardPreview();
+  };
+
+  global.toggleObatInitBatch = (checked) => {
+    const box = document.getElementById('wInitBatchBox');
+    if (box) box.classList.toggle('hidden', !checked);
+    if (checked) {
+      const pbfU = (document.getElementById('wPbfUtama') || {}).value || '';
+      const bp = document.getElementById('wBatchPbf');
+      if (bp && !String(bp.value || '').trim() && pbfU) bp.value = pbfU;
+    }
+  };
+
+  global.toggleObatAdvSection = () => {
+    const body = document.getElementById('wAdvSectionBody');
+    const arrow = document.getElementById('wAdvArrow');
+    if (!body) return;
+    const willOpen = body.classList.contains('hidden');
+    body.classList.toggle('hidden', !willOpen);
+    if (arrow) arrow.textContent = willOpen ? '- Tutup' : '+ Buka';
+  };
+
+  global.syncSuhuFromColdCheck = (isCold) => {
+    const suhuEl = document.getElementById('wSuhu');
+    if (suhuEl) suhuEl.value = isCold ? 'Chiller / Kulkas (2-8°C)' : 'Suhu Ruang (15-25°C)';
+    const rakEl = document.getElementById('wRak');
+    if (rakEl) {
+      const rVal = String(rakEl.value || '').trim();
+      if (isCold && (!rVal || rVal === 'RAK-A1')) rakEl.value = 'CHILLER-01';
+      else if (!isCold && rVal === 'CHILLER-01') rakEl.value = 'RAK-A1';
+    }
+    const lbl = document.getElementById('wColdCheck') ? document.getElementById('wColdCheck').closest('label') : null;
+    if (lbl) {
+      lbl.className = 'flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-lg border cursor-pointer select-none font-semibold text-[11px] ' +
+        (isCold ? 'border-sky-400 bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' : '');
+    }
+  };
+
+  global.syncColdCheckFromSuhu = (valStr) => {
+    const chk = document.getElementById('wColdCheck');
+    const isCold = /2\s*[-–]\s*8|chiller|dingin|kulkas/i.test(String(valStr || ''));
+    if (chk) {
+      chk.checked = isCold;
+      const lbl = chk.closest('label');
+      if (lbl) {
+        lbl.className = 'flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-lg border cursor-pointer select-none font-semibold text-[11px] ' +
+          (isCold ? 'border-sky-400 bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' : '');
+      }
+    }
+  };
+
+  global.scanWizardBarcodeKfa = () => {
+    if (global.ONSBarcode && typeof global.ONSBarcode.openScannerModal === 'function') {
+      global.ONSBarcode.openScannerModal({
+        title: 'Scan Barcode / Kode KFA Produk',
+        hint: 'Arahkan kamera ke barcode kemasan produk obat.',
+        onDetect: (code) => {
+          const kEl = document.getElementById('wKfa');
+          if (kEl) kEl.value = code;
+          if (typeof global.toast === 'function') global.toast('Kode barcode diisi: ' + code, 'ok');
+        }
+      });
+    } else if (typeof global.toast === 'function') {
+      global.toast('Modul scanner barcode belum dimuat.', 'warn');
+    }
+  };
 
   global.updateObatWizardPreview = () => {
     const val = (id, fb = '') => {
@@ -6634,19 +6155,11 @@
       const n = parseFloat(cleaned);
       return isNaN(n) ? 0 : n;
     };
-    const nama = val('wNamaDagang');
-    const zat = val('wZatAktif');
-    const kfa = val('wKfa');
-    const nie = val('wNie');
-    const gol = val('wGol', 'BEBAS');
-    const suhu = val('wSuhu') || 'Suhu Ruang (15-25°C)';
-    const rak = val('wRak');
     const satD = val('wSatDasar');
     const satS = val('wSatSed');
     const satB = val('wSatBes');
     const rasS = satS ? Math.max(1, num('wRasioSed') || 1) : 1;
     const rasB = satB ? Math.max(1, num('wRasioBes') || 1) : 1;
-
     const valid2 = Boolean(satS && satS.toLowerCase() !== satD.toLowerCase() && rasS > 1);
     const valid3 = Boolean(satB && satB.toLowerCase() !== satD.toLowerCase() && (!valid2 || satB.toLowerCase() !== satS.toLowerCase()) && rasB > 1);
 
@@ -6654,582 +6167,59 @@
     const umum = Math.max(0, num('wHrgUmum'));
     const hSed = valid2 ? Math.max(0, num('wHrgSed') || (umum * rasS)) : 0;
     const hBes = valid3 ? Math.max(0, num('wHrgBes') || (umum * rasB)) : 0;
-    const stokMin = num('wStokMin') !== 0 ? Math.max(0, num('wStokMin')) : 0;
-    const stokMax = Math.max(1, num('wStokMax') || 100);
 
-    const setTxt = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
-    setTxt('wizPrevNama', nama || 'Nama Obat Belum Diisi');
-    setTxt('wizPrevZat', zat || 'Zat aktif & kekuatan');
-    setTxt('wizPrevKode', `KFA: ${kfa || '-'} • NIE: ${nie || '-'}`);
-    setTxt('wizPrevLokasi', `Rak: ${rak || '-'} • ${suhu}`);
-
-    const rasioTxt = formatKonversiRasio(satD, satS, rasS, satB, rasB);
-    setTxt('wizPrevRasio', rasioTxt);
-    setTxt('wizPrevUmum', `${S().rp(umum)} / ${satD || 'Unit'}`);
-    setTxt('wizPrevHpp', `HPP: ${S().rp(hpp)}`);
-
-    // Dynamic Step 4 Labels & Wholesale Discount Calculations
     const lblHrg1 = document.getElementById('wizLblHrgUmum');
-    if (lblHrg1) lblHrg1.textContent = `Harga Jual 1 (Eceran per ${satD || 'Satuan 1'})`;
+    if (lblHrg1) lblHrg1.innerHTML = `Harga Jual (${S().esc(satD || 'Satuan')}) <span class="text-red-500">*</span>`;
 
-    const lblHrg2 = document.getElementById('wizLblHrgSed');
-    if (lblHrg2) lblHrg2.textContent = `Harga Jual 2 (${valid2 ? 'Kemasan ' + satS : (satS ? 'Kemasan ' + satS : 'Satuan 2 - Opsional')})`;
-
-    const subHrg2 = document.getElementById('wizSubHrgSed');
-    if (subHrg2) {
-      if (!valid2) {
-        subHrg2.innerHTML = `<span class="text-slate-400 italic">Satuan 2 tidak aktif. Pasien beli eceran per ${S().esc(satD || 'Unit')}.</span>`;
-      } else {
-        const normalSed = umum * rasS;
-        if (hSed > 0 && hSed < normalSed) {
-          const hemat = normalSed - hSed;
-          const pct = Math.round((hemat / normalSed) * 100);
-          subHrg2.innerHTML = `<span class="text-emerald-600 dark:text-emerald-400 font-bold">Diskon Grosir: Hemat ${S().rp(hemat)} (-${pct}%) dibanding eceran.</span>`;
-        } else if (hSed > 0 && hSed > normalSed) {
-          subHrg2.innerHTML = `<span class="text-red-500 font-semibold">Harga ${S().rp(hSed)} lebih mahal dari eceran (${S().rp(normalSed)}).</span>`;
-        } else {
-          subHrg2.innerHTML = `<span class="text-slate-500">Otomatis setara eceran: ${S().rp(umum)} &times; ${rasS} = <b>${S().rp(normalSed)}</b></span>`;
-        }
-      }
-    }
-
-    const lblHrg3 = document.getElementById('wizLblHrgBes');
-    if (lblHrg3) lblHrg3.textContent = `Harga Jual 3 (${valid3 ? 'Kemasan ' + satB : (satB ? 'Kemasan ' + satB : 'Satuan 3 - Opsional')})`;
-
-    const subHrg3 = document.getElementById('wizSubHrgBes');
-    if (subHrg3) {
-      if (!valid3) {
-        subHrg3.innerHTML = `<span class="text-slate-400 italic">Satuan 3 tidak aktif.</span>`;
-      } else {
-        const normalBes = umum * rasB;
-        if (hBes > 0 && hBes < normalBes) {
-          const hemat = normalBes - hBes;
-          const pct = Math.round((hemat / normalBes) * 100);
-          subHrg3.innerHTML = `<span class="text-indigo-600 dark:text-indigo-400 font-bold">Diskon Box/Dus: Hemat ${S().rp(hemat)} (-${pct}%) dibanding eceran.</span>`;
-        } else if (hBes > 0 && hBes > normalBes) {
-          subHrg3.innerHTML = `<span class="text-red-500 font-semibold">Harga ${S().rp(hBes)} lebih mahal dari eceran (${S().rp(normalBes)}).</span>`;
-        } else {
-          subHrg3.innerHTML = `<span class="text-slate-500">Otomatis setara eceran: ${S().rp(umum)} &times; ${rasB} = <b>${S().rp(normalBes)}</b></span>`;
-        }
-      }
-    }
-
-    // Dynamic Step 5 Visual Hierarchy Badge
-    const sumHBadge = document.getElementById('wSumHierarchyBadge');
-    if (sumHBadge) {
-      if (valid2 && valid3) {
-        const stripInBox = (rasS > 1 && rasB >= rasS && rasB % rasS === 0) ? (rasB / rasS) : null;
-        sumHBadge.innerHTML = `
-          <div class="p-2 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 text-[11px] font-semibold text-blue-900 dark:text-blue-200 flex items-center justify-between flex-wrap gap-1">
-            <span>1 ${S().esc(satB)} = ${rasB} ${S().esc(satD || 'Unit')} ${stripInBox ? `(${stripInBox} ${S().esc(satS)})` : ''}</span>
-            <span>&rarr;</span>
-            <span>1 ${S().esc(satS)} = ${rasS} ${S().esc(satD || 'Unit')}</span>
-            <span>&rarr;</span>
-            <span>1 ${S().esc(satD || 'Unit')}</span>
-          </div>`;
-      } else if (valid2) {
-        sumHBadge.innerHTML = `
-          <div class="p-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 flex items-center justify-between flex-wrap gap-1">
-            <span>1 ${S().esc(satS)} = ${rasS} ${S().esc(satD || 'Unit')}</span>
-            <span>&rarr;</span>
-            <span>1 ${S().esc(satD || 'Unit')}</span>
-          </div>`;
-      } else {
-        sumHBadge.innerHTML = `
-          <div class="p-2 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/40 text-[11px] font-semibold text-blue-900 dark:text-blue-200">
-            <span>Satuan Tunggal: 1 ${S().esc(satD || 'Unit')}</span>
-          </div>`;
-      }
-    }
-
-    // Review Summary in Step 5
-    setTxt('wSumNama', nama || '- (Belum diisi)');
-    setTxt('wSumZat', zat || '-');
-    setTxt('wSumGol', gol);
-    setTxt('wSumNie', nie || '-');
-    setTxt('wSumKfa', kfa || '-');
-    setTxt('wSumRak', rak || '- (Belum diisi)');
-    setTxt('wSumSuhu', suhu);
-    setTxt('wSumSatD', satD || '- (Belum diisi)');
-    setTxt('wSumRasio', rasioTxt);
-    setTxt('wSumHpp', S().rp(hpp));
-    setTxt('wSumHrgUmum', `${S().rp(umum)} / ${satD || 'Unit'}`);
-    
-    let hrgSedSummary = '- (Tidak diisi)';
-    if (valid2) {
-      const normalSed = umum * rasS;
-      const hematSed = (hSed > 0 && hSed < normalSed) ? ` (Hemat ${S().rp(normalSed - hSed)})` : '';
-      hrgSedSummary = `${S().rp(hSed)} / ${satS} (${rasS} ${satD || 'Unit'})${hematSed}`;
-    }
-    setTxt('wSumHrgSed', hrgSedSummary);
-
-    let hrgBesSummary = '- (Tidak diisi)';
-    if (valid3) {
-      const normalBes = umum * rasB;
-      const hematBes = (hBes > 0 && hBes < normalBes) ? ` (Hemat ${S().rp(normalBes - hBes)})` : '';
-      hrgBesSummary = `${S().rp(hBes)} / ${satB} (${rasB} ${satD || 'Unit'})${hematBes}`;
-    }
-    setTxt('wSumHrgBes', hrgBesSummary);
-    setTxt('wSumDefecta', stokMin > 0 ? `Min: ${stokMin}, Max: ${stokMax}` : '- (Tidak diisi)');
-
-    const badge = document.getElementById('wizPrevBpom');
-    if (badge) {
-      badge.textContent = gol;
-      badge.className = 'badge-bpom shrink-0 ' + (gol === 'BEBAS' ? 'bpom-bebas' : (gol === 'TERBATAS' ? 'bpom-terbatas' : 'bpom-keras'));
-    }
-
-    const golPicker = document.getElementById('wizGolPicker');
-    if (golPicker) {
-      golPicker.querySelectorAll('[data-gol-val]').forEach((btn) => {
-        btn.classList.toggle('is-selected', btn.getAttribute('data-gol-val') === gol);
-      });
-    }
-
-    const marginPct = hpp > 0 && umum > 0 ? Math.round(((umum - hpp) / hpp) * 100) : 0;
-    const laba = umum - hpp;
-    const isUnderHpp = hpp > 0 && umum > 0 && umum < hpp;
-    const mEl = document.getElementById('wizPrevMargin');
-    if (mEl) {
-      mEl.textContent = hpp > 0 && umum > 0 ? `Margin ${marginPct >= 0 ? '+' : ''}${marginPct}%` : 'Belum dihitung';
-      mEl.className = 'font-mono-num text-[11px] font-bold px-2 py-0.5 rounded ' + (isUnderHpp ? 'bg-red-500/15 text-red-600' : 'bg-emerald-500/15 text-emerald-600');
-    }
     const mHint = document.getElementById('wizMarginUmumTxt');
     if (mHint) {
       if (hpp > 0 && umum > 0) {
-        mHint.textContent = umum < hpp ? `Rugi ${S().rp(hpp - umum)} (${marginPct}%) di bawah HPP!` : `Margin: +${marginPct}% (Laba ${S().rp(laba)}/${satD || 'Unit'})`;
-        mHint.className = 'text-[11px] mt-1 font-semibold ' + (umum < hpp ? 'text-red-600' : 'text-emerald-600');
+        const laba = umum - hpp;
+        const marginPct = Math.round((laba / hpp) * 100);
+        mHint.textContent = umum < hpp
+          ? `Rugi ${S().rp(hpp - umum)} (${marginPct}%) di bawah HPP`
+          : `Margin +${marginPct}% (${S().rp(laba)}/${satD || 'unit'})`;
+        mHint.className = 'text-[10.5px] mt-1 font-semibold ' + (umum < hpp ? 'text-red-600' : 'text-emerald-600');
       } else {
-        mHint.textContent = 'Isi HPP & Harga Jual 1 untuk estimasi profit.';
-        mHint.className = 'text-[11px] mt-1 text-slate-400';
-      }
-    }
-    const antiRugiEl = document.getElementById('wizStep4MarginHint');
-    if (antiRugiEl) {
-      if (isUnderHpp) {
-        antiRugiEl.classList.remove('hidden');
-        antiRugiEl.textContent = `Peringatan Anti-Rugi: Harga Jual 1 (${S().rp(umum)}) lebih rendah dari HPP modal (${S().rp(hpp)}).`;
-      } else {
-        antiRugiEl.classList.add('hidden');
+        mHint.textContent = 'Isi HPP & harga untuk lihat margin.';
+        mHint.className = 'text-[10.5px] mt-1 text-slate-400';
       }
     }
 
-    const kodeEl = document.getElementById('wizPrevKode');
-    if (kodeEl) {
-      kodeEl.classList.toggle('hidden', !kfa && !nie);
-    }
-
-    if (!satD) {
-      setTxt('wizPrevRasio', 'Satuan jual belum dipilih');
-      setTxt('wizPrevUmum', S().rp(umum) + ' / satuan?');
-    }
-
-    const tierGrid = document.getElementById('wizPrevTierGrid');
-    if (tierGrid) {
-      if (!satD || (!valid2 && !valid3)) {
-        tierGrid.className = 'hidden';
-        tierGrid.innerHTML = '';
-      } else {
-        tierGrid.className = 'pt-1.5 mt-1 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px]';
-        tierGrid.innerHTML = `
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold font-mono-num">${S().rp(umum)} <span class="font-normal opacity-80">/${S().esc(satD)}</span></span>
-          ${valid2 ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-bold font-mono-num">${S().rp(hSed)} <span class="font-normal opacity-80">/${S().esc(satS)}</span></span>` : ''}
-          ${valid3 ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold font-mono-num">${S().rp(hBes)} <span class="font-normal opacity-80">/${S().esc(satB)}</span></span>` : ''}`;
+    const subHrg2 = document.getElementById('wizSubHrgSed');
+    if (subHrg2) {
+      if (!valid2) subHrg2.textContent = '';
+      else {
+        const normalSed = umum * rasS;
+        if (hSed > 0 && hSed < normalSed) subHrg2.innerHTML = `<span class="text-emerald-600 font-semibold">Hemat ${S().rp(normalSed - hSed)} (-${Math.round(((normalSed - hSed) / normalSed) * 100)}%)</span>`;
+        else subHrg2.textContent = `Setara eceran: ${S().rp(normalSed)}`;
       }
     }
 
-    // 1. Peringatan Cerdas Rasio & Tombol Perbaikan 1-Klik
+    const subHrg3 = document.getElementById('wizSubHrgBes');
+    if (subHrg3) {
+      if (!valid3) subHrg3.textContent = '';
+      else {
+        const normalBes = umum * rasB;
+        if (hBes > 0 && hBes < normalBes) subHrg3.innerHTML = `<span class="text-indigo-600 font-semibold">Hemat ${S().rp(normalBes - hBes)} (-${Math.round(((normalBes - hBes) / normalBes) * 100)}%)</span>`;
+        else subHrg3.textContent = `Setara eceran: ${S().rp(normalBes)}`;
+      }
+    }
+
     const ratioWarnBox = document.getElementById('satuanRatioWarning');
     if (ratioWarnBox) {
       let warnHtml = '';
       if (satD && satS && satD.toLowerCase() === satS.toLowerCase()) {
-        warnHtml = `<div class="p-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"><span>Nama Satuan 1 ("${S().esc(satD)}") dan Satuan 2 ("${S().esc(satS)}") tidak boleh sama.</span></div>`;
-      } else if (satD && satB && satD.toLowerCase() === satB.toLowerCase()) {
-        warnHtml = `<div class="p-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"><span>Nama Satuan 1 ("${S().esc(satD)}") dan Satuan 3 ("${S().esc(satB)}") tidak boleh sama.</span></div>`;
-      } else if (satS && satB && satS.toLowerCase() === satB.toLowerCase()) {
-        warnHtml = `<div class="p-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 text-xs font-semibold flex items-center gap-2"><span>Nama Satuan 2 ("${S().esc(satS)}") dan Satuan 3 ("${S().esc(satB)}") tidak boleh sama.</span></div>`;
+        warnHtml = `<div class="p-2 rounded-lg border border-red-300 bg-red-50 text-red-700 text-[11px] font-semibold">Satuan Dasar dan Satuan 2 tidak boleh sama.</div>`;
       } else if (satS && satB && rasS > 1 && rasB > 1 && rasB < rasS) {
         const suggestedTotal = rasB * rasS;
-        warnHtml = `
-          <div class="p-3 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-3 shadow-xs">
-            <div class="flex items-start gap-2">
-              <div class="space-y-0.5">
-                <div class="font-bold">Tips Koreksi Rasio Box (Satuan 3):</div>
-                <div>Rasio ${S().esc(satB)} (${rasB}) lebih kecil dari ${S().esc(satS)} (${rasS}). Biasanya 1 ${S().esc(satB)} berisi ${rasB} ${S().esc(satS)} &times; ${rasS} = <b>${suggestedTotal} ${S().esc(satD || 'Tablet')}</b>.</div>
-              </div>
-            </div>
-            <button type="button" onclick="window.fixSatuanRasioBox(${suggestedTotal})" class="ons-btn ons-btn-warning ons-btn-xs shrink-0 font-bold py-1.5 px-3">
-              Ubah jadi ${suggestedTotal} ${S().esc(satD || 'Tablet')}
-            </button>
-          </div>`;
+        warnHtml = `<div class="p-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[11px] flex items-center justify-between gap-2">
+          <span>1 ${S().esc(satB)} biasanya = ${suggestedTotal} ${S().esc(satD || 'unit')}?</span>
+          <button type="button" onclick="window.fixSatuanRasioBox(${suggestedTotal})" class="ons-btn ons-btn-ghost ons-btn-xs font-bold">Ubah ke ${suggestedTotal}</button>
+        </div>`;
       }
       ratioWarnBox.innerHTML = warnHtml;
     }
-
-    // 2. Diagram Alur Kemasan (Visual Box Hierarchy)
-    const diagBox = document.getElementById('satuanDiagramCard');
-    if (diagBox) {
-      const s1 = satD || 'Unit';
-      let diagHtml = '';
-      if (!valid2 && !valid3) {
-        diagHtml = `
-          <div class="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/20 dark:bg-blue-950/20 text-center space-y-1">
-            <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Diagram Alur Kemasan (Satuan Tunggal):</div>
-            <div class="inline-flex items-center gap-2 p-2 px-4 rounded-xl bg-blue-500/10 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-extrabold text-xs">
-              <span>1 ${S().esc(s1)}</span>
-              <span class="text-[10px] font-normal text-blue-600 dark:text-blue-400">&bull; Unit Tunggal (Tanpa Pecahan Eceran)</span>
-            </div>
-          </div>`;
-      } else if (valid2 && !valid3) {
-        diagHtml = `
-          <div class="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/20 dark:bg-emerald-950/20 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <span>Bagan Alur Kemasan (2 Tingkat):</span>
-              </span>
-              <span class="text-[11px] font-mono-num font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
-                1 ${S().esc(satS)} = ${rasS} ${S().esc(s1)}
-              </span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 items-center gap-2 text-center max-w-lg mx-auto">
-              <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase">Kemasan Sedang</div>
-                <div class="font-extrabold text-xs text-emerald-900 dark:text-emerald-200">1 ${S().esc(satS)}</div>
-                <div class="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono-num font-semibold">Isi ${rasS} ${S().esc(s1)}</div>
-              </div>
-              <div class="flex flex-col items-center justify-center text-slate-400 py-1 sm:py-0">
-                <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-900/40">isi ${rasS} ${S().esc(s1)}</span>
-                <span class="text-base leading-none text-emerald-500">&rarr;</span>
-              </div>
-              <div class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-blue-600 dark:text-sky-400 uppercase">Eceran Terkecil</div>
-                <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">1 ${S().esc(s1)}</div>
-                <div class="text-[10px] text-blue-700 dark:text-blue-400 font-semibold">Unit Dasar Kasir</div>
-              </div>
-            </div>
-          </div>`;
-      } else if (!valid2 && valid3) {
-        diagHtml = `
-          <div class="p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/20 dark:bg-indigo-950/20 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <span>Bagan Alur Kemasan (2 Tingkat):</span>
-              </span>
-              <span class="text-[11px] font-mono-num font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
-                1 ${S().esc(satB)} = ${rasB} ${S().esc(s1)}
-              </span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 items-center gap-2 text-center max-w-lg mx-auto">
-              <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-indigo-600 uppercase">Kemasan Besar</div>
-                <div class="font-extrabold text-xs text-indigo-900 dark:text-indigo-200">1 ${S().esc(satB)}</div>
-                <div class="text-[10px] text-indigo-700 dark:text-indigo-400 font-mono-num font-semibold">Isi ${rasB} ${S().esc(s1)}</div>
-              </div>
-              <div class="flex flex-col items-center justify-center text-slate-400 py-1 sm:py-0">
-                <span class="text-[10px] font-bold text-indigo-600 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-indigo-100 dark:border-indigo-900/40">isi ${rasB} ${S().esc(s1)}</span>
-                <span class="text-base leading-none text-indigo-500">&rarr;</span>
-              </div>
-              <div class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-blue-600 uppercase">Eceran Terkecil</div>
-                <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">1 ${S().esc(s1)}</div>
-                <div class="text-[10px] text-blue-700 dark:text-blue-400 font-semibold">Unit Dasar Kasir</div>
-              </div>
-            </div>
-          </div>`;
-      } else {
-        const stripInBox = (rasS > 1 && rasB >= rasS && rasB % rasS === 0) ? (rasB / rasS) : null;
-        const stripLabel = stripInBox ? `isi ${stripInBox} ${S().esc(satS)}` : `isi ${rasB} ${S().esc(s1)}`;
-        const headerFormula = stripInBox
-          ? `1 ${S().esc(satB)} = ${stripInBox} ${S().esc(satS)} = ${rasB} ${S().esc(s1)}`
-          : `1 ${S().esc(satB)} = ${rasB} ${S().esc(s1)} | 1 ${S().esc(satS)} = ${rasS} ${S().esc(s1)}`;
-
-        diagHtml = `
-          <div class="p-3.5 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-gradient-to-r from-indigo-500/5 via-emerald-500/5 to-blue-500/5 space-y-2">
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <span>Bagan Alur Kemasan (3 Tingkat Bertingkat):</span>
-              </span>
-              <span class="text-[11px] font-mono-num font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">
-                ${headerFormula}
-              </span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-5 items-center gap-2 text-center">
-              <!-- Kemasan 3 -->
-              <div class="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-indigo-600 uppercase">Kemasan Besar</div>
-                <div class="font-extrabold text-xs text-indigo-900 dark:text-indigo-200">1 ${S().esc(satB)}</div>
-                <div class="text-[10px] text-indigo-700 dark:text-indigo-400 font-mono-num font-semibold">${rasB} ${S().esc(s1)} ${stripInBox ? `(${stripInBox} ${S().esc(satS)})` : ''}</div>
-              </div>
-              <!-- Arrow 3 to 2 -->
-              <div class="flex flex-col items-center justify-center text-slate-400 py-1 sm:py-0">
-                <span class="text-[10px] font-bold text-emerald-600 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-900/40 shadow-2xs">${stripLabel}</span>
-                <span class="text-base leading-none text-emerald-500">&rarr;</span>
-              </div>
-              <!-- Kemasan 2 -->
-              <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-emerald-600 uppercase">Kemasan Sedang</div>
-                <div class="font-extrabold text-xs text-emerald-900 dark:text-emerald-200">1 ${S().esc(satS)}</div>
-                <div class="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono-num font-semibold">Isi ${rasS} ${S().esc(s1)}</div>
-              </div>
-              <!-- Arrow 2 to 1 -->
-              <div class="flex flex-col items-center justify-center text-slate-400 py-1 sm:py-0">
-                <span class="text-[10px] font-bold text-blue-600 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-blue-100 dark:border-blue-900/40 shadow-2xs">isi ${rasS} ${S().esc(s1)}</span>
-                <span class="text-base leading-none text-blue-500">&rarr;</span>
-              </div>
-              <!-- Kemasan 1 -->
-              <div class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 space-y-0.5">
-                <div class="text-[10px] font-bold text-blue-600 uppercase">Eceran Terkecil</div>
-                <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">1 ${S().esc(s1)}</div>
-                <div class="text-[10px] text-blue-700 dark:text-blue-400 font-semibold">Unit Dasar Kasir</div>
-              </div>
-            </div>
-          </div>`;
-      }
-      diagBox.innerHTML = diagHtml;
-    }
-
-    const s1PillEl = document.getElementById('wizStep1SatuanPill');
-    if (s1PillEl) {
-      if (satD) {
-        s1PillEl.innerHTML = `Satuan 1: <b>${S().esc(satD)}</b>${valid2 ? ' &bull; ' + S().esc(satS) : ''}${valid3 ? ' &bull; ' + S().esc(satB) : ''} &rarr;`;
-        s1PillEl.className = 'text-[11px] font-semibold px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/70 hover:bg-blue-100 transition-colors shrink-0';
-      } else {
-        s1PillEl.innerHTML = 'Satuan 1: Belum dipilih &rarr;';
-        s1PillEl.className = 'text-[11px] font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-50 hover:text-blue-600 transition-colors shrink-0';
-      }
-    }
-
-    const simBox = document.getElementById('satuanLiveSimulator');
-    if (simBox) {
-      const s1 = satD || '';
-      let simHtml = '';
-      if (!s1) {
-        simHtml = `
-          <div class="flex items-start gap-2.5">
-            <svg class="w-4 h-4 text-amber-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-            <div>
-              <div class="font-extrabold text-xs text-slate-800 dark:text-slate-200">Satuan 1 (Eceran Terkecil) Belum Dipilih</div>
-              <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-                Pilih satuan terkecil yang benar-benar dijual ke pasien di kasir: misalnya <b>Botol</b> (sirup), <b>Tube</b> (salep), <b>Sachet</b>, <b>Strip</b>, <b>Pcs</b> (alkes), atau <b>Tablet</b>.
-              </p>
-            </div>
-          </div>
-        `;
-      } else if (!valid2 && !valid3) {
-        simHtml = `
-          <div class="flex items-start gap-2.5">
-            <div class="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
-            <div>
-              <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">Mode Penjualan Kasir: Satuan Tunggal (${S().esc(s1)})</div>
-              <p class="text-[11px] text-blue-800 dark:text-blue-300 mt-0.5 leading-relaxed">
-                Pasien hanya membeli per <b>${S().esc(s1)}</b>. Setiap transaksi penjualan akan memotong 1 ${S().esc(s1)} dari stok fisik apotek. Sangat cocok untuk produk seperti <b>Sirup Botol</b>, <b>Salep Tube</b>, atau <b>Alat Kesehatan</b>.
-              </p>
-            </div>
-          </div>
-        `;
-      } else if (valid2 && !valid3) {
-        simHtml = `
-          <div class="flex items-start gap-2.5">
-            <div class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
-            <div>
-              <div class="font-extrabold text-xs text-emerald-900 dark:text-emerald-200">Mode Penjualan Kasir: 2 Tingkat Kemasan (${S().esc(s1)} &amp; ${S().esc(satS)})</div>
-              <div class="space-y-1 text-[11px] text-emerald-900/90 dark:text-emerald-300 mt-1">
-                <div>&bull; Pasien beli <b>1 ${S().esc(s1)}</b> &rarr; Kasir memotong stok <b>1 ${S().esc(s1)}</b>.</div>
-                <div>&bull; Pasien beli <b>1 ${S().esc(satS)}</b> &rarr; Kasir memotong stok <b>${rasS} ${S().esc(s1)}</b>.</div>
-              </div>
-              <p class="text-[10.5px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
-                ✓ Pasien bebas memilih beli butiran eceran atau strip utuh.
-              </p>
-            </div>
-          </div>
-        `;
-      } else if (!valid2 && valid3) {
-        simHtml = `
-          <div class="flex items-start gap-2.5">
-            <div class="w-7 h-7 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
-            <div>
-              <div class="font-extrabold text-xs text-indigo-900 dark:text-indigo-200">Mode Penjualan Kasir: 2 Tingkat Kemasan (${S().esc(s1)} &amp; ${S().esc(satB)})</div>
-              <div class="space-y-1 text-[11px] text-indigo-900/90 dark:text-indigo-300 mt-1">
-                <div>&bull; Pasien beli <b>1 ${S().esc(s1)}</b> &rarr; Kasir memotong stok <b>1 ${S().esc(s1)}</b>.</div>
-                <div>&bull; Pasien beli <b>1 ${S().esc(satB)}</b> &rarr; Kasir memotong stok <b>${rasB} ${S().esc(s1)}</b>.</div>
-              </div>
-            </div>
-          </div>
-        `;
-      } else {
-        const stripInBox = (rasS > 1 && rasB >= rasS && rasB % rasS === 0) ? `(setara ${rasB / rasS} ${S().esc(satS)})` : '';
-        simHtml = `
-          <div class="flex items-start gap-2.5">
-            <div class="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></div>
-            <div>
-              <div class="font-extrabold text-xs text-blue-900 dark:text-blue-200">Mode Penjualan Kasir: 3 Tingkat Kemasan Lengkap (${S().esc(s1)} &rarr; ${S().esc(satS)} &rarr; ${S().esc(satB)})</div>
-              <div class="space-y-1 text-[11.5px] text-blue-950 dark:text-blue-200 mt-1 leading-snug">
-                <div>&bull; Pasien beli eceran <b>1 ${S().esc(s1)}</b> &rarr; Kasir memotong stok <b>1 ${S().esc(s1)}</b>.</div>
-                <div>&bull; Pasien beli <b>1 ${S().esc(satS)}</b> &rarr; Kasir memotong stok <b>${rasS} ${S().esc(s1)}</b>.</div>
-                <div>&bull; Pasien beli <b>1 ${S().esc(satB)}</b> &rarr; Kasir memotong stok <b>${rasB} ${S().esc(s1)}</b> ${stripInBox}.</div>
-              </div>
-              <p class="text-[10.5px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1.5 flex items-center gap-1">
-                <span>✓</span>
-                <span>Pasien bebas beli per ${S().esc(s1)}, per ${S().esc(satS)}, maupun per ${S().esc(satB)}. Sisa stok di apotek dan HPP modal terjamin 100% akurat otomatis!</span>
-              </p>
-            </div>
-          </div>
-        `;
-      }
-      simBox.innerHTML = simHtml;
-    }
-
-    // 5 VALIDASI KOLOM WAJIB
-    const checkNama = Boolean(nama);
-    const checkRak = Boolean(rak);
-    const checkSatD = Boolean(satD);
-    const checkHpp = hpp > 0;
-    const checkUmum = umum > 0;
-
-    const wajibList = [
-      { key: 'nama', label: 'Nama Dagang Produk', step: 1, fieldId: 'wNamaDagang', ok: checkNama, detail: nama ? nama : 'Wajib diisi' },
-      { key: 'rak', label: 'Lokasi Rak Gudang', step: 2, fieldId: 'wRak', ok: checkRak, detail: rak ? `${gol} • ${rak}` : 'Wajib diisi' },
-      { key: 'satuan', label: 'Satuan Dasar Eceran', step: 3, fieldId: 'wSatDasar', ok: checkSatD, detail: satD ? satD : 'Wajib diisi' },
-      { key: 'hpp', label: 'HPP Modal Beli', step: 4, fieldId: 'wHpp', ok: checkHpp, detail: checkHpp ? S().rp(hpp) : 'Wajib > 0' },
-      { key: 'umum', label: 'Harga Jual 1', step: 4, fieldId: 'wHrgUmum', ok: checkUmum, detail: checkUmum ? (isUnderHpp ? S().rp(umum) + ' (Rugi)' : S().rp(umum)) : 'Wajib > 0' }
-    ];
-
-    const filledWajibCount = wajibList.filter((x) => x.ok).length;
-    const wajibPct = Math.round((filledWajibCount / wajibList.length) * 100);
-
-    setTxt('wizCompBadge', `Data Wajib: ${filledWajibCount}/5`);
-    setTxt('wizCompPctSide', `${wajibPct}%`);
-    const bar = document.getElementById('wizCompBar');
-    if (bar) {
-      bar.style.width = wajibPct + '%';
-      bar.className = 'h-full transition-all duration-300 ' + (wajibPct === 100 ? 'bg-emerald-500' : (wajibPct >= 60 ? 'bg-blue-600' : 'bg-slate-400'));
-    }
-
-    const monBadge = document.getElementById('wizMonitorBadge');
-    if (monBadge) {
-      monBadge.textContent = filledWajibCount === 5 ? '✓ Siap Simpan' : `${filledWajibCount}/5 Wajib`;
-      monBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + (filledWajibCount === 5 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-blue-500/10 text-blue-600');
-    }
-
-    // Monitor Alert Box: tampil jelas hanya jika ada peringatan margin atau sudah 5/5 siap simpan
-    const alertBox = document.getElementById('wizMonitorAlertBox');
-    if (alertBox) {
-      if (isUnderHpp) {
-        alertBox.className = 'px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50/80 dark:bg-red-950/30 text-red-700 dark:text-red-300 text-[11px] flex items-center justify-between gap-2';
-        alertBox.innerHTML = `<span class="font-bold">Harga Jual di bawah HPP (${S().rp(hpp)})</span>`;
-      } else if (filledWajibCount === 5) {
-        alertBox.className = 'px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200 text-[11px] flex items-center justify-between gap-2';
-        alertBox.innerHTML = `<span class="font-bold">✓ Semua data wajib lengkap &bull; Siap disimpan</span>`;
-      } else {
-        alertBox.className = 'flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-0.5';
-        alertBox.innerHTML = `<span class="font-semibold text-slate-600 dark:text-slate-300">Kelengkapan Data Wajib</span><span>Sisa ${5 - filledWajibCount} kolom</span>`;
-      }
-    }
-
-    // Render Checklist Wajib dalam grid 2-kolom ringkas agar muat penuh tanpa terpotong di laptop
-    const wListEl = document.getElementById('wizWajibChecklist');
-    if (wListEl) {
-      wListEl.className = 'grid grid-cols-2 gap-1.5';
-      const shortNames = { nama: 'Nama Produk', rak: 'Rak Gudang', satuan: 'Satuan 1', hpp: 'HPP Modal', umum: 'Harga Jual 1' };
-      wListEl.innerHTML = wajibList.map((item, idx) => {
-        const spanCls = idx === wajibList.length - 1 ? 'col-span-2' : '';
-        const lbl = shortNames[item.key] || item.label;
-        if (item.ok) {
-          const isWarn = item.key === 'umum' && isUnderHpp;
-          return `<div title="${S().esc(item.label + ': ' + item.detail)}" class="${spanCls} flex items-center justify-between gap-1 py-1 px-2 rounded-md ${isWarn ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'}">
-            <span class="flex items-center gap-1 text-[10.5px] font-semibold truncate">
-              <span class="${isWarn ? 'text-red-600' : 'text-emerald-600'} font-bold">${isWarn ? '!' : '✓'}</span>
-              <span class="truncate">${lbl}</span>
-            </span>
-            <span class="font-bold truncate max-w-[78px] font-mono-num text-[10px]">${S().esc(item.detail)}</span>
-          </div>`;
-        }
-        return `<button type="button" title="${S().esc(item.label)}" onclick="window.setObatWizardStep(${item.step}, true);setTimeout(()=>{const e=document.getElementById('${item.fieldId}');if(e){e.focus();e.scrollIntoView({behavior:'smooth',block:'center'});}},100);" class="${spanCls} w-full flex items-center justify-between gap-1 py-1 px-2 rounded-md bg-slate-100/90 hover:bg-blue-50 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors text-left">
-          <span class="flex items-center gap-1.5 text-[10.5px] font-medium truncate">
-            <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
-            <span class="truncate">${lbl}</span>
-          </span>
-          <span class="text-[10px] text-blue-600 dark:text-blue-400 font-semibold shrink-0">Isi &rarr;</span>
-        </button>`;
-      }).join('');
-    }
-
-    // Opsional checklist ringkas 1 baris tipis (tanpa menumpuk kotak)
-    const oListEl = document.getElementById('wizOpsionalChecklist');
-    if (oListEl) {
-      const opsFilled = [Boolean(zat), Boolean(nie || kfa), Boolean(val('wPabrikan') || val('wPbfUtama'))].filter(Boolean).length;
-      oListEl.className = 'text-[10.5px] text-slate-400 dark:text-slate-500 flex items-center justify-between px-0.5';
-      oListEl.innerHTML = `<span>Info tambahan opsional</span><span class="font-mono-num">${opsFilled}/3 terisi</span>`;
-    }
-
-    // Step 5 Review Status Banner
-    const sec5Banner = document.getElementById('wizSec5StatusBanner');
-    if (sec5Banner) {
-      if (filledWajibCount === 5) {
-        sec5Banner.className = 'p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 text-xs space-y-1';
-        sec5Banner.innerHTML = `<div class="font-extrabold text-sm text-emerald-700 dark:text-emerald-300 flex items-center gap-2"><span>&#9989;</span><span>Seluruh Data Wajib Telah Lengkap!</span></div><p class="text-slate-500 dark:text-slate-400">Produk akan langsung tersinkron ke Kasir POS FEFO, Pembelian Faktur PBF, dan Stok Gudang Apotek.</p>`;
-      } else {
-        sec5Banner.className = 'p-3.5 rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-800 dark:text-blue-200 text-xs space-y-1';
-        sec5Banner.innerHTML = `<div class="font-extrabold text-sm text-blue-700 dark:text-blue-300 flex items-center gap-2"><svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span>Ada ${5 - filledWajibCount} Kolom Wajib Yang Belum Terisi</span></div><p class="text-slate-500 dark:text-slate-400">Silakan lengkapi kolom bertanda bintang sebelum menerbitkan produk.</p>`;
-      }
-    }
-
-    // Update stepper check badges (Jujur: jangan beri centang palsu di langkah yang belum dikunjungi)
-    const isEditMode = Boolean((document.getElementById('wObatId') || {}).value);
-    const visitedSet = global._wizVisitedSteps || new Set([1]);
-    const navEl = document.getElementById('wizStepNav');
-    for (let st = 1; st <= 5; st++) {
-      const bEl = document.getElementById('wizStepBadge' + st);
-      if (!bEl) continue;
-      let ok = false;
-      if (st === 1) ok = checkNama;
-      else if (st === 2) ok = checkRak && (isEditMode || visitedSet.has(2));
-      else if (st === 3) ok = checkSatD;
-      else if (st === 4) ok = checkHpp && checkUmum;
-      else if (st === 5) ok = filledWajibCount === 5 && (isEditMode || visitedSet.has(5));
-      if (ok) bEl.innerHTML = '&#10003;';
-      else bEl.innerHTML = String(st);
-      if (navEl && navEl.children && navEl.children[st - 1]) {
-        navEl.children[st - 1].classList.toggle('is-done', ok && st !== (global._wizCurStep || 1));
-      }
-    }
-  };
-
-  global.jumpToFirstIncompleteWizardField = () => {
-    const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
-    const num = (id) => {
-      const el = document.getElementById(id);
-      if (!el) return 0;
-      if (typeof window.parseNumber === 'function') return window.parseNumber(el.value || 0);
-      const cleaned = String(el.value || 0).replace(/\./g, '').replace(/,/g, '.').replace(/[^0-9.-]/g, '');
-      const n = parseFloat(cleaned);
-      return isNaN(n) ? 0 : n;
-    };
-    if (!val('wNamaDagang')) {
-      global.setObatWizardStep(1, true);
-      setTimeout(() => { const e = document.getElementById('wNamaDagang'); if (e) { e.focus(); e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 100);
-      return;
-    }
-    if (!val('wRak')) {
-      global.setObatWizardStep(2, true);
-      setTimeout(() => { const e = document.getElementById('wRak'); if (e) { e.focus(); e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 100);
-      return;
-    }
-    if (!val('wSatDasar')) {
-      global.setObatWizardStep(3, true);
-      setTimeout(() => { const e = document.getElementById('wSatDasar'); if (e) { e.focus(); e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 100);
-      return;
-    }
-    if (num('wHpp') <= 0) {
-      global.setObatWizardStep(4, true);
-      setTimeout(() => { const e = document.getElementById('wHpp'); if (e) { e.focus(); e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 100);
-      return;
-    }
-    if (num('wHrgUmum') <= 0) {
-      global.setObatWizardStep(4, true);
-      setTimeout(() => { const e = document.getElementById('wHrgUmum'); if (e) { e.focus(); e.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 100);
-      return;
-    }
-    global.setObatWizardStep(5, true);
   };
 
   global.pickObatGolChip = (gol) => {
@@ -7251,72 +6241,12 @@
     set('wRasioSed', rs);
     set('wSatBes', b);
     set('wRasioBes', rb);
-    if (!s && !b) global.setSatuanActiveHelp(1);
-    else if (b) global.setSatuanActiveHelp(3);
-    else global.setSatuanActiveHelp(2);
-    global.updateObatWizardPreview();
-  };
-
-  global.applyObatQuickShape = (shape, btnEl) => {
-    const strip = document.getElementById('wizQuickShapeStrip');
-    if (strip) {
-      Array.from(strip.querySelectorAll('.ons-wiz-shape-pill')).forEach((el) => {
-        el.classList.toggle('is-selected', el === btnEl || el.getAttribute('data-shape') === shape);
-      });
+    const chk = document.getElementById('wMultiSatuanChk');
+    if (chk) {
+      const needMulti = Boolean(s || b);
+      chk.checked = needMulti;
+      global.toggleObatMultiSatuan(needMulti);
     }
-    const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
-    if (shape === 'tablet' || shape === 'sirup' || shape === 'chiller') {
-      if (typeof global.applyObatProductTemplate === 'function') {
-        global.applyObatProductTemplate(shape);
-        return;
-      }
-    }
-    if (shape === 'salep') {
-      set('wSatDasar', 'Tube');
-      set('wSatSed', '');
-      set('wRasioSed', 1);
-      set('wSatBes', 'Box');
-      set('wRasioBes', 12);
-      set('wGol', 'BEBAS_TERBATAS');
-      set('wSuhu', 'Suhu Ruang (15-25°C)');
-      global.setSatuanActiveHelp(1);
-      global.updateObatWizardPreview();
-      if (typeof global.toast === 'function') global.toast('Bentuk Salep / Krim (Tube) diterapkan.', 'info');
-    } else if (shape === 'sachet') {
-      set('wSatDasar', 'Sachet');
-      set('wSatSed', 'Box');
-      set('wRasioSed', 12);
-      set('wSatBes', '');
-      set('wRasioBes', 1);
-      set('wGol', 'BEBAS');
-      set('wSuhu', 'Suhu Ruang (15-25°C)');
-      global.setSatuanActiveHelp(2);
-      global.updateObatWizardPreview();
-      if (typeof global.toast === 'function') global.toast('Bentuk Sachet / Serbuk (1 Box = 12 Sachet) diterapkan.', 'info');
-    } else if (shape === 'alkes') {
-      set('wSatDasar', 'Pcs');
-      set('wSatSed', 'Box');
-      set('wRasioSed', 10);
-      set('wSatBes', '');
-      set('wRasioBes', 1);
-      set('wGol', 'ALKES');
-      set('wSuhu', 'Suhu Ruang (15-25°C)');
-      global.setSatuanActiveHelp(1);
-      global.updateObatWizardPreview();
-      if (typeof global.toast === 'function') global.toast('Bentuk Alkes / Habis Pakai (Pcs) diterapkan.', 'info');
-    }
-  };
-
-  global.pickSatuanChip = (nameId, nameVal, rasioId, rasioVal) => {
-    const elName = document.getElementById(nameId);
-    if (elName) elName.value = nameVal;
-    if (rasioId && rasioVal !== undefined) {
-      const elRasio = document.getElementById(rasioId);
-      if (elRasio) elRasio.value = rasioVal;
-    }
-    if (nameId === 'wSatDasar') global.setSatuanActiveHelp(1);
-    else if (nameId === 'wSatSed') global.setSatuanActiveHelp(2);
-    else if (nameId === 'wSatBes') global.setSatuanActiveHelp(3);
     global.updateObatWizardPreview();
   };
 
@@ -7326,7 +6256,7 @@
       el.value = newVal;
       global.updateObatWizardPreview();
       if (typeof global.toast === 'function') {
-        global.toast(`Rasio Box berhasil diperbaiki menjadi ${newVal}!`, 'ok');
+        global.toast(`Rasio Box diperbarui menjadi ${newVal}.`, 'ok');
       }
     }
   };
@@ -7342,7 +6272,7 @@
     };
     const umum = parseNum('wHrgUmum');
     if (umum <= 0) {
-      if (typeof global.toast === 'function') global.toast('Isi Harga Jual 1 terlebih dahulu.', 'warn');
+      if (typeof global.toast === 'function') global.toast('Isi Harga Jual dasar terlebih dahulu.', 'warn');
       return;
     }
     const ras = level === 2 ? Math.max(1, parseNum('wRasioSed') || 1) : Math.max(1, parseNum('wRasioBes') || 1);
@@ -7359,93 +6289,8 @@
       el.value = S().formatDots(targetPrice);
       global.updateObatWizardPreview();
       if (typeof global.toast === 'function') {
-        global.toast(`Harga Jual ${level} diatur ke ${S().rp(targetPrice)}!`, 'ok');
+        global.toast(`Harga Jual ${level} diatur ke ${S().rp(targetPrice)}.`, 'ok');
       }
-    }
-  };
-
-  global.setSatuanActiveHelp = (level) => {
-    const title = document.getElementById('satuanHelpTitle');
-    const desc = document.getElementById('satuanHelpDesc');
-    const cth = document.getElementById('satuanHelpExample');
-    const helpCard = document.getElementById('satuanHelpCard');
-    if (!title || !desc) return;
-
-    // Card highlight colors
-    const cards = [
-      { id: 'satuanCard1', ring: 'ring-blue-500', border: 'border-blue-500' },
-      { id: 'satuanCard2', ring: 'ring-emerald-500', border: 'border-emerald-500' },
-      { id: 'satuanCard3', ring: 'ring-indigo-500', border: 'border-indigo-500' }
-    ];
-
-    cards.forEach((c, idx) => {
-      const el = document.getElementById(c.id);
-      if (el) {
-        if (idx + 1 === level) {
-          el.classList.add('ring-2', c.ring, c.border, 'shadow-md');
-        } else {
-          el.classList.remove('ring-2', 'ring-blue-500', 'border-blue-500', 'ring-emerald-500', 'border-emerald-500', 'ring-indigo-500', 'border-indigo-500', 'shadow-md', 'shadow-xs');
-        }
-      }
-    });
-
-    // Update active tab buttons
-    const tabs = [
-      { id: 'tabHelpSat1', activeCls: 'bg-blue-600 text-white shadow-2xs' },
-      { id: 'tabHelpSat2', activeCls: 'bg-emerald-600 text-white shadow-2xs' },
-      { id: 'tabHelpSat3', activeCls: 'bg-indigo-600 text-white shadow-2xs' }
-    ];
-    tabs.forEach((t, idx) => {
-      const btn = document.getElementById(t.id);
-      if (btn) {
-        if (idx + 1 === level) {
-          btn.className = `text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all ${t.activeCls}`;
-        } else {
-          btn.className = 'text-[11px] font-bold py-1 px-2.5 rounded-lg transition-all bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100';
-        }
-      }
-    });
-
-    if (helpCard) {
-      helpCard.className = 'p-3.5 rounded-xl border transition-all ' + (
-        level === 1 ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/20' :
-        level === 2 ? 'border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/20' :
-        'border-indigo-200 dark:border-indigo-900/50 bg-indigo-50/70 dark:bg-indigo-950/20'
-      );
-    }
-
-    if (level === 1) {
-      title.innerHTML = '1. Petunjuk Satuan 1: Satuan Dasar Penjualan Terkecil (*Wajib Diisi)';
-      desc.innerHTML = '<b class="text-blue-700 dark:text-blue-300">PENTING: Satuan 1 TIDAK SELALU TABLET!</b> Satuan 1 adalah unit fisik terkecil yang <b>Anda jual</b> di kasir apotek untuk produk ini (menyesuaikan jenis barangnya):<br>' +
-        '• <b>Sirup / Tetes:</b> <code>Botol</code> (cth: Panadol Sirup, Sanmol Sirup, Insto)<br>' +
-        '• <b>Salep / Krim / Gel:</b> <code>Tube</code> (cth: Bioplacenton, Salep 2-4)<br>' +
-        '• <b>Serbuk / Jamu / Sachet:</b> <code>Sachet</code> (cth: Tolak Angin, Adem Sari, Diapet)<br>' +
-        '• <b>Alat Kesehatan / Masker / Spuit:</b> <code>Pcs</code> atau <code>Set</code> (cth: Spuit 3cc, Masker Bedah)<br>' +
-        '• <b>Hanya Jual Strip:</b> <code>Strip</code> (jika apotek Anda tidak melayani ecer butiran per biji)<br>' +
-        '• <b>Injeksi / Infus:</b> <code>Ampul</code>, <code>Vial</code>, atau <code>Kolf</code><br>' +
-        '• <b>Tablet / Kapsul Ecer:</b> <code>Tablet</code>, <code>Kaplet</code>, atau <code>Kapsul</code> (jika memang Anda jual per butir).<br>' +
-        '<i>Seluruh kartu stok kasir, ambang restok, dan HPP modal dasar dihitung mengacu pada Satuan 1 ini.</i>';
-      if (cth) cth.innerHTML = '<b>Prinsip Praktis:</b> Apa kemasan terkecil saat pasien membeli barang ini dari apotek Anda? Tulis nama kemasan tersebut di sini!';
-    } else if (level === 2) {
-      title.innerHTML = '2. Petunjuk Satuan 2: Kemasan Bertingkat / Sedang (Opsional)';
-      desc.innerHTML = 'Gunakan jika produk memiliki kemasan bertingkat yang membungkus kumpulan Satuan 1.<br>' +
-        '• <b>Kolom Kiri (Nama Kemasan):</b> Tulis jenis kemasannya (cth: <code>Strip</code>, <code>Box</code>, <code>Pack</code>, <code>Blister</code>).<br>' +
-        '• <b>Kolom Kanan (Angka Rasio):</b> Isi ada berapa unit Satuan 1 di dalam 1 kemasan tersebut.<br>' +
-        '  &bull; <i>Jika Satuan 1 = Tablet:</i> <code>Strip</code> isi <code>10</code> (1 Strip = 10 Tablet).<br>' +
-        '  &bull; <i>Jika Satuan 1 = Sachet:</i> <code>Box</code> isi <code>12</code> (1 Box = 12 Sachet).<br>' +
-        '  &bull; <i>Jika Satuan 1 = Strip:</i> <code>Box</code> isi <code>10</code> (1 Box = 10 Strip).<br>' +
-        '• <b>Kapan dikosongkan?</b> Jika produk hanya dijual 1 satuan utuh (seperti Sirup Botol atau Salep Tube), <b>kosongkan saja</b>.';
-      if (cth) cth.innerHTML = '<b>Prinsip Praktis:</b> Cukup kosongkan jika produk tidak memiliki kemasan bertingkat.';
-    } else if (level === 3) {
-      title.innerHTML = '3. Petunjuk Satuan 3: Kemasan Terbesar / Dus Pabrik (Opsional)';
-      desc.innerHTML = 'Kemasan dus terluar/terbesar dari pabrik farmasi atau distributor PBF (cth: <code>Box</code>, <code>Dus</code>, <code>Karton</code>).<br>' +
-        '• <b>Kolom Kiri (Nama):</b> Tulis <code>Box</code>, <code>Dus</code>, atau <code>Karton</code>.<br>' +
-        '• <b>Kolom Kanan (Angka TOTAL):</b> Isi <b>TOTAL UNIT FISIK SATUAN 1</b> di dalam 1 kemasan terbesar ini.<br>' +
-        '  &bull; <i>Cth Tablet (3 tingkat):</i> Jika 1 Box berisi 5 Strip × 10 Tablet, isi totalnya <b>50</b> Satuan 1.<br>' +
-        '  &bull; <i>Cth Sirup (2/3 tingkat):</i> Jika 1 Karton berisi 24 Botol, isi totalnya <b>24</b>.<br>' +
-        '  &bull; <i>Cth Sachet:</i> Jika 1 Dus besar berisi 50 Sachet, isi totalnya <b>50</b>.<br>' +
-        '• <b>Kapan dikosongkan?</b> Jika Anda tidak melayani penjualan grosir/karton, kosongkan saja.';
-      if (cth) cth.innerHTML = '<b>Prinsip Praktis:</b> Selalu isi total unit Satuan 1 di dalam 1 kemasan terbesar ini.';
     }
   };
 
@@ -7596,6 +6441,7 @@
       set('wZatAktif', 'Paracetamol 500 mg');
       set('wGol', 'BEBAS');
       set('wSuhu', 'Suhu Ruang (15-25°C)');
+      global.syncColdCheckFromSuhu('Suhu Ruang (15-25°C)');
       set('wRak', 'RAK-A1');
       global.applyObatUnitPreset('Tablet', 'Strip', 10, 'Box', 100);
     } else if (tpl === 'sirup') {
@@ -7603,13 +6449,15 @@
       set('wZatAktif', 'Amoxicillin Trihydrate 125mg/5ml');
       set('wGol', 'KERAS');
       set('wSuhu', 'Suhu Ruang (15-25°C)');
+      global.syncColdCheckFromSuhu('Suhu Ruang (15-25°C)');
       set('wRak', 'RAK-B2');
       global.applyObatUnitPreset('Botol', '', 1, '', 1);
     } else if (tpl === 'chiller') {
       set('wNamaDagang', 'Insulin Glargine 100 IU/ml FlexPen');
       set('wZatAktif', 'Insulin Glargine 100 IU/ml');
       set('wGol', 'KERAS');
-      set('wSuhu', 'Cold Chain / Chiller (2-8°C)');
+      set('wSuhu', 'Chiller / Kulkas (2-8°C)');
+      global.syncColdCheckFromSuhu('Chiller / Kulkas (2-8°C)');
       set('wRak', 'CHILLER-01');
       global.applyObatUnitPreset('Pen', 'Box', 5, 'Karton', 20);
     }
@@ -7632,91 +6480,26 @@
     }
   };
 
-  global.setObatWizardStep = (nextStep, bypassValidation) => {
-    const targetStep = Math.max(1, Math.min(5, Number(nextStep || 1)));
-
-    // Validasi langkah saat melangkah maju
-    if (!bypassValidation && targetStep > wizardStep) {
-      const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
-      const num = (id) => {
-        const el = document.getElementById(id);
-        if (!el) return 0;
-        if (typeof window.parseNumber === 'function') return window.parseNumber(el.value || 0);
-        const cleaned = String(el.value || 0).replace(/\./g, '').replace(/,/g, '.').replace(/[^0-9.-]/g, '');
-        const n = parseFloat(cleaned);
-        return isNaN(n) ? 0 : n;
-      };
-
-      if (wizardStep === 1 && !val('wNamaDagang')) {
-        global.toast('Nama Dagang Produk wajib diisi sebelum lanjut ke Tahap 2!', 'warn');
-        const el = document.getElementById('wNamaDagang');
-        if (el) { el.focus(); el.classList.add('ring-2', 'ring-red-500'); setTimeout(() => el.classList.remove('ring-2', 'ring-red-500'), 2500); }
-        return;
-      }
-      if (wizardStep === 2 && !val('wRak')) {
-        global.toast('Lokasi Rak Penyimpanan wajib diisi sebelum lanjut!', 'warn');
-        const el = document.getElementById('wRak');
-        if (el) { el.focus(); el.classList.add('ring-2', 'ring-red-500'); setTimeout(() => el.classList.remove('ring-2', 'ring-red-500'), 2500); }
-        return;
-      }
-      if (wizardStep === 3 && !val('wSatDasar')) {
-        global.toast('Satuan Dasar Eceran (Tablet/Strip/Botol/dll) wajib diisi sebelum lanjut!', 'warn');
-        const el = document.getElementById('wSatDasar');
-        if (el) { el.focus(); el.classList.add('ring-2', 'ring-red-500'); setTimeout(() => el.classList.remove('ring-2', 'ring-red-500'), 2500); }
-        return;
-      }
-      if (wizardStep === 4) {
-        if (num('wHrgUmum') <= 0) {
-          global.toast('Harga Eceran Satuan Dasar wajib diisi (> Rp 0) sebelum lanjut!', 'warn');
-          const el = document.getElementById('wHrgUmum');
-          if (el) { el.focus(); el.classList.add('ring-2', 'ring-red-500'); setTimeout(() => el.classList.remove('ring-2', 'ring-red-500'), 2500); }
-          return;
-        }
-      }
+  global.setObatWizardStep = (nextStep) => {
+    const focusMap = { 1: 'wNamaDagang', 2: 'wRak', 3: 'wSatDasar', 4: 'wHrgUmum', 5: 'wSubstitusi' };
+    if (Number(nextStep) === 5) {
+      const adv = document.getElementById('wAdvSectionBody');
+      if (adv && adv.classList.contains('hidden')) global.toggleObatAdvSection();
     }
-
-    wizardStep = targetStep;
-    global._wizCurStep = wizardStep;
-    if (!global._wizVisitedSteps) global._wizVisitedSteps = new Set([1]);
-    global._wizVisitedSteps.add(wizardStep);
-
-    for (let i = 1; i <= 5; i++) {
-      const sec = document.getElementById('wizSec' + i);
-      if (sec) sec.className = (!wizardFullScrollMode && wizardStep !== i) ? 'hidden' : 'ons-wiz-card';
-    }
-    const nav = document.getElementById('wizStepNav');
-    if (nav) {
-      Array.from(nav.children).forEach((btn, idx) => {
-        const n = idx + 1;
-        btn.classList.toggle('is-active', n === wizardStep);
-      });
-    }
-    const prog = document.getElementById('wizProgFill');
-    if (prog) prog.style.width = ((wizardStep / 5) * 100) + '%';
-    const lbl = document.getElementById('wizFooterStepLabel');
-    if (lbl) lbl.textContent = wizardFullScrollMode ? 'Mode Scroll Penuh • Semua 5 Tahap' : `Langkah ${wizardStep} dari 5`;
-    const fBar = document.getElementById('wizFooterBar');
-    if (fBar && fBar.children.length >= 3) {
-      fBar.children[0].innerHTML = `<button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost min-h-[42px]">Batal</button>
-        ${!wizardFullScrollMode && wizardStep > 1 ? `<button type="button" id="wizPrevBtn" onclick="window.setObatWizardStep(window._wizCurStep - 1, true)" class="ons-btn ons-btn-ghost min-h-[42px]">&larr; Sebelumnya</button>` : ''}`;
-      fBar.children[2].innerHTML = `${!wizardFullScrollMode && wizardStep < 5 ? `<button type="button" id="wizNextBtn" onclick="window.setObatWizardStep(window._wizCurStep + 1)" class="ons-btn ons-btn-primary min-h-[42px]">Lanjut Langkah Berikutnya &rarr;</button>` : ''}
-        ${(wizardFullScrollMode || wizardStep === 5) ? `<button type="submit" form="obatWizardForm" class="ons-btn ons-btn-emerald min-h-[42px] px-5">&#9989; Simpan Produk ke Master Obat</button>` : ''}`;
-    }
-
-    const bodyEl = document.querySelector('.ons-wiz-body');
-    if (bodyEl) bodyEl.scrollTop = 0;
-
-    global.updateObatWizardPreview();
+    const target = document.getElementById(focusMap[Number(nextStep)] || 'wNamaDagang');
+    if (target && typeof target.focus === 'function') target.focus();
   };
 
   global.toggleObatWizardMode = (id) => {
     const draft = readObatWizardDraftFromDom(wizardDraftSnapshot || {});
-    wizardFullScrollMode = !wizardFullScrollMode;
-    global.openObatWizardModal(id, wizardStep, draft);
+    global.openObatWizardModal(id, 1, draft);
   };
 
   global.saveObatFromWizard = async () => {
     try {
+      if (!S().canSeeFinancialCost()) {
+        return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak menyimpan master obat.', 'warn');
+      }
       const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
       const parseNum = (id, def = 0) => {
         const el = document.getElementById(id);
@@ -7729,55 +6512,69 @@
         const n = parseFloat(cleaned);
         return isNaN(n) ? def : n;
       };
+      const hlErr = (id, msg) => {
+        global.toast(msg, 'warn');
+        const el = document.getElementById(id);
+        if (el) {
+          el.focus();
+          el.classList.add('ring-2', 'ring-red-500');
+          setTimeout(() => el.classList.remove('ring-2', 'ring-red-500'), 2500);
+        }
+      };
 
       const nama = val('wNamaDagang');
-      if (!nama) {
-        global.setObatWizardStep(1, true);
-        global.toast('Nama Dagang Produk wajib diisi terlebih dahulu!', 'warn');
-        const el = document.getElementById('wNamaDagang');
-        if (el) { el.focus(); el.classList.add('ring-2', 'ring-red-500'); }
-        return;
-      }
+      if (!nama) return hlErr('wNamaDagang', 'Nama Produk wajib diisi terlebih dahulu.');
 
       const rak = val('wRak');
-      if (!rak) {
-        global.setObatWizardStep(2, true);
-        global.toast('Lokasi Rak Penyimpanan wajib diisi!', 'warn');
-        const el = document.getElementById('wRak');
-        if (el) { el.focus(); el.classList.add('ring-2', 'ring-red-500'); }
-        return;
-      }
+      if (!rak) return hlErr('wRak', 'Lokasi Rak wajib diisi.');
 
       const satDasar = val('wSatDasar');
-      if (!satDasar) {
-        global.setObatWizardStep(3, true);
-        global.toast('Satuan Dasar Eceran (Tablet/Strip/Botol/dll) wajib diisi!', 'warn');
-        const el = document.getElementById('wSatDasar');
-        if (el) { el.focus(); el.classList.add('ring-2', 'ring-red-500'); }
-        return;
-      }
+      if (!satDasar) return hlErr('wSatDasar', 'Satuan Dasar (Tablet/Botol/Strip/dll) wajib diisi.');
 
-      const satSed = val('wSatSed');
-      const satBes = val('wSatBes');
+      const multiChk = document.getElementById('wMultiSatuanChk');
+      const useMulti = multiChk ? Boolean(multiChk.checked) : true;
+      const satSed = useMulti ? val('wSatSed') : '';
+      const satBes = useMulti ? val('wSatBes') : '';
       const rasioSedang = satSed ? Math.max(1, parseNum('wRasioSed', 1)) : 1;
       const rasioBesar = satBes ? Math.max(1, parseNum('wRasioBes', 1)) : 1;
 
-      const hppVal = parseNum('wHpp', 0);
-      const hUmum = parseNum('wHrgUmum', 0);
-      if (hUmum <= 0) {
-        global.setObatWizardStep(4, true);
-        global.toast('Harga Jual Umum wajib diisi (> Rp 0)!', 'warn');
-        const el = document.getElementById('wHrgUmum');
-        if (el) { el.focus(); el.classList.add('ring-2', 'ring-red-500'); }
-        return;
-      }
+      const hppVal = Math.max(0, parseNum('wHpp', 0));
+      const hUmum = Math.max(0, parseNum('wHrgUmum', 0));
+      if (hUmum <= 0) return hlErr('wHrgUmum', 'Harga Jual dasar wajib lebih besar dari Rp 0.');
 
       const hSed = satSed ? parseNum('wHrgSed', rasioSedang > 1 ? hUmum * rasioSedang : 0) : 0;
       const hBes = satBes ? parseNum('wHrgBes', rasioBesar > 1 ? hUmum * rasioBesar : 0) : 0;
 
+      // Cek optional initial Batch + PBF
+      const initBatchChk = document.getElementById('wInitBatchChk');
+      const withInitBatch = Boolean(initBatchChk && initBatchChk.checked);
+      let initBatchData = null;
+      if (withInitBatch) {
+        const noBatch = val('wInitNoBatch');
+        const rawEd = val('wInitEd');
+        const normEd = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso(rawEd) : rawEd.slice(0, 10);
+        const qtyIn = Number(val('wInitQty') || 0);
+        const pbfBatch = val('wBatchPbf');
+        const fakturBatch = val('wInitFaktur') || 'STOK-AWAL';
+        if (!noBatch) return hlErr('wInitNoBatch', 'Nomor Batch pertama wajib diisi.');
+        if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) return hlErr('wInitEd', 'Format Tanggal Kadaluarsa (ED) tidak valid.');
+        if (!(qtyIn > 0)) return hlErr('wInitQty', 'Qty Masuk stok awal harus lebih dari 0.');
+        const edDays = typeof S().daysUntil === 'function' ? S().daysUntil(normEd) : 999;
+        if (edDays < 0 && typeof window.onsConfirmAction === 'function') {
+          const okEd = await window.onsConfirmAction({
+            tone: 'warning',
+            title: 'Peringatan Batch Kadaluarsa (ED)',
+            plainText: `Tanggal kadaluarsa ${normEd} sudah terlewat. Tetap catat batch ini?`,
+            confirmText: 'Ya, Tetap Catat'
+          });
+          if (!okEd) return;
+        }
+        initBatchData = { no_batch: noBatch, tgl_kadaluarsa: normEd, qty_sisa: qtyIn, pbf_name: pbfBatch, no_faktur_pbf: fakturBatch };
+      }
+
       if (hppVal > 0 && hUmum < hppVal) {
         const ok = typeof window.onsConfirmAction === 'function'
-          ? await window.onsConfirmAction({ tone: 'warning', title: 'Peringatan Margin (Anti-Rugi)', plainText: 'PERINGATAN MARGIN (ANTI-RUGI): Harga jual eceran di bawah HPP (' + S().rp(hppVal) + '). Tetap simpan?', confirmText: 'Ya, Tetap Simpan' })
+          ? await window.onsConfirmAction({ tone: 'warning', title: 'Peringatan Margin (Anti-Rugi)', plainText: 'Harga jual eceran di bawah HPP (' + S().rp(hppVal) + '). Tetap simpan?', confirmText: 'Ya, Tetap Simpan' })
           : true;
         if (!ok) return;
       }
@@ -7785,28 +6582,36 @@
       const isEditObat = Boolean(val('wObatId'));
       const confirmObatMsg = isEditObat
         ? ('Konfirmasi: Simpan perubahan data produk "' + nama + '"?')
-        : ('Konfirmasi: Tambahkan produk baru "' + nama + '" ke Master Data Obat?');
+        : ('Konfirmasi: Tambahkan produk baru "' + nama + '" ke Master Data Obat' + (initBatchData ? (' beserta batch ' + initBatchData.no_batch + ' (' + initBatchData.qty_sisa + ' ' + satDasar + ')') : '') + '?');
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmObatMsg))) return;
 
       const rawStokMin = val('wStokMin');
       const rawStokMax = val('wStokMax');
       const stokMin = (rawStokMin !== '' && Number(rawStokMin) > 0) ? Number(rawStokMin) : '';
       const stokMax = (rawStokMax !== '' && Number(rawStokMax) > 0) ? Number(rawStokMax) : '';
+      if (stokMin !== '' && stokMax !== '' && stokMax > 0 && stokMin > stokMax) {
+        return hlErr('wStokMin', 'Stok Minimum tidak boleh melebihi Stok Maksimum.');
+      }
 
       const existingObatForLog = isEditObat ? (S().AppState.masterObat || []).find((x) => x.id_obat === val('wObatId')) : null;
       const oldH1ForLog = existingObatForLog ? Number(existingObatForLog.harga_umum || existingObatForLog.harga_jual_1 || 0) : 0;
       const oldH2ForLog = existingObatForLog ? Number(existingObatForLog.harga_sedang || existingObatForLog.harga_jual_2 || 0) : 0;
       const oldH3ForLog = existingObatForLog ? Number(existingObatForLog.harga_besar || existingObatForLog.harga_jual_3 || 0) : 0;
+      const coldChk = document.getElementById('wColdCheck');
+      const suhuVal = val('wSuhu') || (coldChk && coldChk.checked ? 'Chiller / Kulkas (2-8°C)' : 'Suhu Ruang (15-25°C)');
+      const pbfUtamaVal = val('wPbfUtama') || (initBatchData && initBatchData.pbf_name) || '';
+      const statusAktifVal = val('wStatusAktif') || (existingObatForLog && existingObatForLog.status_aktif) || 'AKTIF';
 
       const saveRes = await API().callApi('obat.save', {
-        id_obat: val('wObatId'),
+        ...(val('wObatId') ? { id_obat: val('wObatId') } : {}),
         nama_dagang: nama,
         zat_aktif: val('wZatAktif'),
         kode_kfa: val('wKfa'),
         nie_bpom: val('wNie'),
         golongan_bpom: val('wGol') || 'BEBAS',
-        suhu_simpan: val('wSuhu') || 'Suhu Ruang (15-25°C)',
+        suhu_simpan: suhuVal,
         rak_lokasi: rak,
+        status_aktif: statusAktifVal,
         satuan_1: satDasar,
         satuan_2: satSed,
         rasio_2: rasioSedang,
@@ -7818,6 +6623,7 @@
         satuan_besar: satBes,
         rasio_besar: rasioBesar,
         hpp_avg: hppVal,
+        hpp_terakhir: hppVal > 0 ? hppVal : (existingObatForLog ? Number(existingObatForLog.hpp_terakhir || 0) : 0),
         harga_jual_1: hUmum,
         harga_jual_2: hSed,
         harga_jual_3: hBes,
@@ -7829,17 +6635,40 @@
         stok_min: stokMin,
         stok_max: stokMax,
         pabrikan: val('wPabrikan'),
-        pbf_utama: val('wPbfUtama'),
+        pbf_utama: pbfUtamaVal,
         substitusi_ids: val('wSubstitusi')
       }, { isWrite: true });
 
-      const savedId = (saveRes && (saveRes.id_obat || (saveRes.obat && saveRes.obat.id_obat))) || val('wObatId');
+      const savedId = (saveRes && ((saveRes.item && saveRes.item.id_obat) || saveRes.id_obat || (saveRes.obat && saveRes.obat.id_obat))) || val('wObatId');
       if (savedId && S().markObatPriceChanged && (!isEditObat || oldH1ForLog !== hUmum || oldH2ForLog !== hSed || oldH3ForLog !== hBes)) {
         S().markObatPriceChanged(savedId, oldH1ForLog, hUmum);
       }
 
+      if (initBatchData) {
+        if (!savedId) throw new Error('Gagal mendapatkan ID Produk untuk mencatat batch awal.');
+        const supList = S().AppState.supplierPbf || [];
+        const pbfName = initBatchData.pbf_name || pbfUtamaVal || '';
+        const matchedSup = pbfName ? supList.find((s) =>
+          String(s.id_pbf || '').trim() === pbfName ||
+          String(s.nama_pbf || s.nama_supplier || '').trim().toLowerCase() === pbfName.toLowerCase()
+        ) : null;
+        await API().callApi('stok.addBatch', {
+          id_obat: savedId,
+          no_batch: initBatchData.no_batch,
+          tgl_kadaluarsa: initBatchData.tgl_kadaluarsa,
+          qty_sisa: initBatchData.qty_sisa,
+          hpp_beli: hppVal,
+          no_faktur_pbf: initBatchData.no_faktur_pbf,
+          id_pbf: matchedSup ? matchedSup.id_pbf : pbfName,
+          nama_pbf: matchedSup ? (matchedSup.nama_pbf || pbfName) : pbfName,
+          catatan: 'Batch Awal Produk (' + initBatchData.no_batch + (pbfName ? ' • PBF: ' + pbfName : '') + ')'
+        }, { isWrite: true });
+      }
+
+      _cachedMasterMeta.masterRef = null;
+      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
       S().closeModal();
-      global.toast('✓ Produk ' + nama + ' (Harga ' + S().rp(hUmum) + ') berhasil disimpan ke Master Obat!', 'ok');
+      global.toast('Produk ' + nama + ' (' + S().rp(hUmum) + ')' + (initBatchData ? ' + batch ' + initBatchData.no_batch : '') + ' berhasil disimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     } catch (e) {
       global.toast(e.message, 'err');
@@ -11159,6 +9988,10 @@
     const obts = S().AppState.masterObat || [];
     const targetId = preselectedId ? String(preselectedId).trim() : (obts[0] ? String(obts[0].id_obat || '').trim() : '');
     const selectedObat = obts.find((o) => String(o.id_obat || '').trim() === targetId) || obts[0] || null;
+    const pbfOpts = Array.from(new Set([
+      ...((S().AppState.supplierPbf || []).map((p) => String(p.nama_pbf || p.nama_supplier || '').trim())),
+      'PT Enseval Putera Megatrading', 'PT Anugrah Argon Medica (AAM)', 'PT Bina San Prima'
+    ].filter(Boolean)));
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Tambah Batch Stok Gudang Manual</h3>
@@ -11166,14 +9999,17 @@
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2"><label class="font-semibold block mb-1">Produk Obat *</label>
-          <select id="mbObatInp" onchange="const opt=this.options[this.selectedIndex];const h=document.getElementById('mbHppInp');if(h&&opt&&opt.dataset.hpp!==undefined)h.value=opt.dataset.hpp;" class="ons-select w-full">${obts.map((o) => `<option value="${S().esc(o.id_obat)}" data-hpp="${Number(o.hpp_terakhir || o.hpp_avg || 0)}" ${String(o.id_obat || '').trim() === targetId ? 'selected' : ''}>${S().esc(o.nama_dagang)} (${S().esc(o.satuan_dasar)})</option>`).join('')}</select>
+          <select id="mbObatInp" onchange="const opt=this.options[this.selectedIndex];const h=document.getElementById('mbHppInp');if(h&&opt&&opt.dataset.hpp!==undefined)h.value=opt.dataset.hpp;const p=document.getElementById('mbPbfInp');if(p&&opt&&opt.dataset.pbf!==undefined)p.value=opt.dataset.pbf;" class="ons-select w-full">${obts.map((o) => `<option value="${S().esc(o.id_obat)}" data-hpp="${Number(o.hpp_terakhir || o.hpp_avg || 0)}" data-pbf="${S().esc(o.pbf_utama || '')}" ${String(o.id_obat || '').trim() === targetId ? 'selected' : ''}>${S().esc(o.nama_dagang)} (${S().esc(o.satuan_dasar)})</option>`).join('')}</select>
         </div>
         <div><label class="font-semibold block mb-1">Nomor Batch *</label><input id="mbNoBatchInp" class="ons-input font-mono-num" value="B-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}"/></div>
         <div><label class="font-semibold block mb-1">Tanggal Kadaluarsa *</label><input id="mbEdInp" type="date" class="ons-input font-mono-num" value="2028-12-31"/></div>
         <div><label class="font-semibold block mb-1">Qty Masuk (Satuan Dasar) *</label><input id="mbQtyInp" type="number" min="1" class="ons-input font-mono-num" value="50"/></div>
         <div><label class="font-semibold block mb-1">HPP / Unit (Rp)</label><input id="mbHppInp" type="number" min="0" class="ons-input font-mono-num" value="${selectedObat ? (selectedObat.hpp_terakhir || selectedObat.hpp_avg || 0) : 0}"/></div>
+        <div><label class="font-semibold block mb-1">Distributor / PBF</label><input id="mbPbfInp" list="mbPbfList" class="ons-input" value="${S().esc((selectedObat && selectedObat.pbf_utama) || '')}" placeholder="Opsional: Nama PBF"/>
+          <datalist id="mbPbfList">${pbfOpts.map((p) => `<option value="${S().esc(p)}"></option>`).join('')}</datalist>
+        </div>
         <div><label class="font-semibold block mb-1">Referensi Faktur / Keterangan</label><input id="mbRefInp" class="ons-input font-mono-num" value="STOK-AWAL"/></div>
-        <div><label class="font-semibold block mb-1">Catatan</label><input id="mbCatInp" class="ons-input" value="Input batch awal / penyesuaian gudang"/></div>
+        <div class="sm:col-span-2"><label class="font-semibold block mb-1">Catatan</label><input id="mbCatInp" class="ons-input" value="Input batch awal / penyesuaian gudang"/></div>
       </div>
       <button onclick="window.submitAddManualBatch()" class="ons-btn ons-btn-emerald w-full py-2.5 text-xs">Simpan Batch &amp; Catat ke Kartu Stok</button>
     </div>`, '540px');
@@ -11193,6 +10029,11 @@
       }
       const qtyIn = Number(document.getElementById('mbQtyInp')?.value || 0);
       if (qtyIn <= 0) throw new Error('Qty Masuk harus lebih dari 0.');
+      const pbfName = String(document.getElementById('mbPbfInp')?.value || '').trim();
+      const matchedSup = pbfName ? (S().AppState.supplierPbf || []).find((s) =>
+        String(s.id_pbf || '').trim() === pbfName ||
+        String(s.nama_pbf || s.nama_supplier || '').trim().toLowerCase() === pbfName.toLowerCase()
+      ) : null;
       const payload = {
         id_obat: document.getElementById('mbObatInp')?.value || '',
         no_batch: document.getElementById('mbNoBatchInp')?.value || '',
@@ -11200,6 +10041,8 @@
         qty_sisa: qtyIn,
         hpp_beli: Number(document.getElementById('mbHppInp')?.value || 0),
         no_faktur_pbf: document.getElementById('mbRefInp')?.value || '',
+        id_pbf: matchedSup ? matchedSup.id_pbf : pbfName,
+        nama_pbf: matchedSup ? (matchedSup.nama_pbf || pbfName) : pbfName,
         catatan: document.getElementById('mbCatInp')?.value || ''
       };
       await API().callApi('stok.addBatch', payload, { isWrite: true });
@@ -17869,7 +16712,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.106.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.107.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

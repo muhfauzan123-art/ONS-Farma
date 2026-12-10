@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.106.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.107.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1153,7 +1153,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.106.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.107.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -1202,12 +1202,14 @@
         const n = parseFloat(cleaned);
         return isNaN(n) ? def : n;
       };
-      const existingIdx = db.master_obat.findIndex((o) => o.id_obat === d.id_obat);
+      const resolvedObatId = (d.id_obat && String(d.id_obat).trim())
+        ? String(d.id_obat).trim()
+        : ('OBT-' + String(db.master_obat.length + 1).padStart(3, '0') + '-' + Date.now().toString(36).slice(-3).toUpperCase());
+      const existingIdx = db.master_obat.findIndex((o) => o.id_obat === resolvedObatId);
       const item = Object.assign({
-        id_obat: d.id_obat || ('OBT-' + String(db.master_obat.length + 1).padStart(3, '0')),
         status_aktif: 'AKTIF',
         updated_at: nowIso
-      }, d);
+      }, d, { id_obat: resolvedObatId });
       item.satuan_1 = String(item.satuan_1 || item.satuan_dasar || 'Tablet').trim();
       item.satuan_2 = String(item.satuan_2 !== undefined ? item.satuan_2 : (item.satuan_sedang || '')).trim();
       item.satuan_3 = String(item.satuan_3 !== undefined ? item.satuan_3 : (item.satuan_besar || '')).trim();
@@ -1643,6 +1645,12 @@
       }
       const obat = db.master_obat.find((o) => o.id_obat === d.id_obat) || {};
       const qtyAdd = Number(d.qty_sisa || 0);
+      const pbfInp = String(d.id_pbf || d.nama_pbf || '').trim();
+      const matchedPbf = pbfInp ? (db.supplier_pbf || []).find((p) =>
+        String(p.id_pbf || '').trim() === pbfInp || String(p.nama_pbf || p.nama_supplier || '').trim().toLowerCase() === pbfInp.toLowerCase()
+      ) : null;
+      const resolvedIdPbf = matchedPbf ? String(matchedPbf.id_pbf || '') : pbfInp;
+      const resolvedNamaPbf = matchedPbf ? String(matchedPbf.nama_pbf || matchedPbf.nama_supplier || pbfInp) : String(d.nama_pbf || pbfInp || '').trim();
       const b = {
         id_batch: d.id_batch || ('BTH-' + Date.now().toString().slice(-6)),
         cabang_id: d.cabang_id || 'ONS-01',
@@ -1655,6 +1663,7 @@
         no_faktur_pbf: d.no_faktur_pbf || 'STOK-AWAL',
         status_batch: 'AKTIF',
         no_sp: d.no_sp || '-',
+        id_pbf: resolvedIdPbf,
         updated_at: nowIso
       };
       db.stok_batch.unshift(b);
@@ -1663,7 +1672,8 @@
         timestamp: nowIso, cabang_id: b.cabang_id, id_obat: b.id_obat, nama_dagang: obat.nama_dagang || b.id_obat,
         id_batch: b.id_batch, no_batch: b.no_batch, tgl_kadaluarsa: b.tgl_kadaluarsa,
         jenis_mutasi: d.jenis_mutasi || 'PEMBELIAN_PBF', qty_ubah: qtyAdd, stok_akhir: qtyAdd,
-        referensi_id: b.no_faktur_pbf, user_id: userId, catatan: d.catatan || 'Input Batch Gudang Manual'
+        referensi_id: b.no_faktur_pbf, user_id: userId,
+        catatan: d.catatan || ('Input Batch Gudang Manual' + (resolvedNamaPbf ? ' - PBF: ' + resolvedNamaPbf : ''))
       });
       _syncDemoMasterStockAndEd(db, [b.id_obat], b.cabang_id);
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: 'STOK_BATCH_MANUAL', entitas: 'STOK_BATCH', entitas_id: b.id_batch, diff_sesudah_json: JSON.stringify({ no_batch: b.no_batch, qty: qtyAdd }) });
