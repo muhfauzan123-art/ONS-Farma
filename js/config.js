@@ -9,7 +9,7 @@ if (typeof window !== 'undefined' && typeof window.global === 'undefined') {
 window.ONS_CONFIG = {
   GAS_URL: 'https://script.google.com/macros/s/AKfycbyKyuhhsDOzm9MqkL4HRz2O--JqTtTQuZxS50tJ4yCQmoM4pBqc5-PE4RWDBewMpgXWhA/exec',
   APP_NAME: 'Apotek ONS Farma Enterprise',
-  APP_VERSION: '18.109.0',
+  APP_VERSION: '18.110.0',
   DEFAULT_BRANCH: 'ONS-01',
   // Sakelar Mode Demo (ubah ke true + naikkan APP_VERSION/CACHE_VER lalu deploy bila ingin mengaktifkan lagi)
   ENABLE_DEMO_MODE: false,

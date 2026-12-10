@@ -65,6 +65,7 @@
   };
   const SP_DRAFTS_KEY = 'ONS_SP_DRAFTS_V1';
   const SP_PREVIEW_CONFIG_KEY = 'ONS_SP_PREVIEW_CONFIG_V1';
+  const SP_PREVIEW_PRESETS_KEY = 'ONS_SP_PREVIEW_PRESETS_V1';
   const SP_PREVIEW_ACCENT_PRESETS = ['#003d99', '#0f172a', '#047857', '#1d4ed8', '#6d28d9'];
   let spFilterStatus = 'SEMUA';
   let spFilterPbf = '';
@@ -82,6 +83,7 @@
   let spPreviewDraftSpId = '';
   let spPreviewDraftCfg = null;
   let spPreviewDirty = false;
+  let spSelectedPresetId = '';
   let spSearchRestoreSel = null;
 
   function getSpPreviewDefaultConfig() {
@@ -192,6 +194,90 @@
     }
     if (!chosen || chosen.is_reset === true) return null;
     return sanitizeSpPreviewDraftObj(chosen);
+  }
+
+  function sanitizeSpPreviewPresetList(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const out = [];
+    const seen = new Set();
+    for (let i = 0; i < rawList.length && out.length < 15; i++) {
+      const item = rawList[i];
+      if (!item || typeof item !== 'object') continue;
+      const pid = String(item.id_preset || '').trim();
+      const name = String(item.name || '').replace(/\r/g, '').trim().slice(0, 80);
+      if (!pid || !name || seen.has(pid)) continue;
+      seen.add(pid);
+      out.push({
+        id_preset: pid,
+        name,
+        created_at: String(item.created_at || item.updated_at || '').slice(0, 60),
+        updated_at: String(item.updated_at || item.created_at || '').slice(0, 60),
+        updated_by: String(item.updated_by || '').slice(0, 120),
+        config: sanitizeSpPreviewDraftObj(item.config || {})
+      });
+    }
+    return out;
+  }
+
+  function readLocalSpPreviewPresets() {
+    try {
+      if (!global.localStorage) return [];
+      const raw = global.localStorage.getItem(SP_PREVIEW_PRESETS_KEY);
+      if (!raw) return [];
+      return sanitizeSpPreviewPresetList(JSON.parse(raw));
+    } catch (_) { return []; }
+  }
+
+  function writeLocalSpPreviewPresets(list) {
+    try {
+      if (global.localStorage) {
+        global.localStorage.setItem(SP_PREVIEW_PRESETS_KEY, JSON.stringify(sanitizeSpPreviewPresetList(list)));
+      }
+    } catch (_) {}
+  }
+
+  function getSavedSpPresets() {
+    const st = S() && S().AppState;
+    const cloudCfg = (st && st.sharedSync && st.sharedSync.sp_preview_config && typeof st.sharedSync.sp_preview_config === 'object')
+      ? st.sharedSync.sp_preview_config : null;
+    const localCfg = readLocalSpPreviewConfigRaw();
+    const localDedicated = readLocalSpPreviewPresets();
+    const cloudList = sanitizeSpPreviewPresetList(cloudCfg && cloudCfg.saved_presets);
+    const localEmbedded = sanitizeSpPreviewPresetList(localCfg && localCfg.saved_presets);
+    const mergedMap = new Map();
+    [cloudList, localEmbedded, localDedicated].forEach((arr) => {
+      arr.forEach((p) => {
+        const prev = mergedMap.get(p.id_preset);
+        if (!prev || String(p.updated_at || '') >= String(prev.updated_at || '')) {
+          mergedMap.set(p.id_preset, p);
+        }
+      });
+    });
+    return Array.from(mergedMap.values())
+      .sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')))
+      .slice(0, 15);
+  }
+
+  async function persistSpPreviewGlobalAndPresets(baseGlobalObj, presetList) {
+    const cleanPresets = sanitizeSpPreviewPresetList(presetList);
+    writeLocalSpPreviewPresets(cleanPresets);
+    const baseObj = (baseGlobalObj && typeof baseGlobalObj === 'object')
+      ? Object.assign({}, baseGlobalObj)
+      : { is_reset: true, updated_at: new Date().toISOString() };
+    const payload = Object.assign({}, baseObj, { saved_presets: cleanPresets });
+    writeLocalSpPreviewConfigRaw(payload);
+    if (!S().AppState.sharedSync || typeof S().AppState.sharedSync !== 'object') S().AppState.sharedSync = {};
+    S().AppState.sharedSync.sp_preview_config = payload;
+    const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
+    if (hasSession && API() && typeof API().callApi === 'function') {
+      await API().callApi('sync.saveSharedState', {
+        kv_key: 'sp_preview_config',
+        mode: 'replace',
+        items: payload,
+        cabang_id: (S().AppState && S().AppState.cabangId) || 'ONS-01'
+      }, { isWrite: true });
+    }
+    return { globalPayload: payload, presets: cleanPresets };
   }
 
   function parseSpPreviewOverride(sp) {
@@ -1434,8 +1520,8 @@
                           <button type="button" onclick="window.loadSpIntoGrn('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 rounded-lg font-bold inline-flex items-center gap-1 shadow-xs" title="Barang Tiba &rarr; Input Faktur Pembelian (GRN)">
                             <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>&rarr; Faktur</span>
                           </button>
-                          <button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Edit isi atau supplier SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
                         ` : ''}
+                        <button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Edit isi, supplier, satuan, atau detail SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
                         <button type="button" onclick="window.sendSpViaWa('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold" title="Kirim Surat Pesanan via WhatsApp PBF"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
                         <button type="button" onclick="window.duplicateSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg" title="Duplikat SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
                         ${!done && !isBatal ? `
@@ -1520,7 +1606,7 @@
           <p class="text-[11px]" style="color:var(--ons-text-soft)">${isEdit ? 'Ubah nomor surat, tanggal, PBF, daftar obat, satuan, atau jumlah pesanan sebelum dicetak ke kertas A4.' : 'Pilih supplier, jenis SP BPOM, metode bayar, dan item pesanan. Stok sistem &amp; qty sedang dipesan tampil otomatis.'}</p>
         </div>
         <div class="flex items-center gap-2">
-          ${!isEdit ? `<button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>` : ''}
+          <button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup (Esc)</button>
         </div>
       </div>
@@ -1651,29 +1737,30 @@
                     return `<tr>
                       <td class="font-mono-num text-xs">${idx + 1}.</td>
                       <td>
-                        <input class="ons-input text-xs font-bold py-1 min-h-0 min-w-[150px]" value="${S().esc(it.nama_dagang)}" onchange="window.updateSpDraftField(${idx}, 'nama_dagang', this.value)"/>
+                        <input data-sp-row="${idx}" data-sp-field="nama_dagang" class="ons-input text-xs font-bold py-1 min-h-0 min-w-[150px]" value="${S().esc(it.nama_dagang)}" onchange="window.updateSpDraftField(${idx}, 'nama_dagang', this.value)"/>
                         ${cheap ? `<div class="text-[10px] font-mono-num mt-0.5 ${isOverCheap ? 'text-amber-600 font-bold' : ''}" style="${isOverCheap ? '' : 'color:var(--ons-text-soft)'}">PBF Termurah: <b>${S().esc(cheap.pbf)}</b> @ ${S().rp(cheap.hpp)}/${S().esc(baseSat)}${showConv ? ` (saat ini ${S().rp(hppPerBase)}/${S().esc(baseSat)})` : ''}${isOverCheap ? ` (+${overPct}% lebih mahal)` : ''}</div>` : ''}
                       </td>
                       <td class="text-right font-mono-num text-xs font-semibold">${stokSys}${obRef && baseSat ? ` <span class="text-[10px] font-normal" style="color:var(--ons-text-soft)">${S().esc(baseSat)}</span>` : ''}</td>
                       <td class="text-right font-mono-num text-xs">${sedangSys > 0 ? `<span class="badge-bpom bpom-terbatas">${sedangSys}${baseSat ? ` ${S().esc(baseSat)}` : ''}</span>` : '0'}</td>
                       <td>
-                        <input type="number" min="1" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0 text-right" value="${qtyOrder}" onchange="window.updateSpDraftQty(${idx}, this.value)"/>
+                        <input type="number" min="1" data-sp-row="${idx}" data-sp-field="qty" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0 text-right" value="${qtyOrder}" onchange="window.updateSpDraftQty(${idx}, this.value)"/>
                         ${showConv ? `<div class="text-[10px] font-mono-num text-blue-600 dark:text-blue-400 font-bold text-right mt-0.5 whitespace-nowrap">= ${qtyBaseTotal} ${S().esc(baseSat)}</div>` : ''}
                       </td>
                       <td>
                         <select aria-label="Pilih satuan konversi pesanan" style="min-width:155px" class="ons-select text-xs py-1 min-h-0 w-full" onchange="window.changeSpDraftUnit(${idx}, this.value)">
                           ${uOpts.map((u) => `<option value="${S().esc(u.satuan)}" ${u.satuan.toLowerCase() === curSat.toLowerCase() ? 'selected' : ''}>${S().esc(u.label)}</option>`).join('')}
+                          <option value="__CUSTOM__">+ Ketik Satuan Lain...</option>
                         </select>
                         ${showConv
                           ? `<div class="text-[10px] font-mono-num mt-0.5 whitespace-nowrap" style="color:var(--ons-text-soft)">1 ${S().esc(curSat)} = ${faktor} ${S().esc(baseSat)}</div>`
                           : (obRef && uOpts.length === 1 ? `<div class="text-[9.5px] mt-0.5 whitespace-nowrap" style="color:var(--ons-text-soft)">Satuan dasar obat</div>` : '')}
                       </td>
                       <td>
-                        <input type="number" min="0" class="ons-input w-24 text-xs font-mono-num py-1 min-h-0 text-right" value="${hppVal}" onchange="window.updateSpDraftField(${idx}, 'hpp_terakhir', this.value)"/>
+                        <input type="number" min="0" data-sp-row="${idx}" data-sp-field="hpp_terakhir" class="ons-input w-24 text-xs font-mono-num py-1 min-h-0 text-right" value="${hppVal}" onchange="window.updateSpDraftField(${idx}, 'hpp_terakhir', this.value)"/>
                         ${showConv ? `<div class="text-[9.5px] font-mono-num mt-0.5 text-right whitespace-nowrap" style="color:var(--ons-text-soft)">${S().rp(hppPerBase)}/${S().esc(baseSat)}</div>` : ''}
                       </td>
                       <td class="font-mono-num text-xs font-bold text-right whitespace-nowrap">${S().rp(qtyOrder * hppVal)}</td>
-                      <td><input class="ons-input text-xs w-28 py-1 min-h-0" value="${S().esc(it.keterangan || '')}" placeholder="Catatan item..." onchange="window.updateSpDraftField(${idx}, 'keterangan', this.value)"/></td>
+                      <td><input data-sp-row="${idx}" data-sp-field="keterangan" class="ons-input text-xs w-28 py-1 min-h-0" value="${S().esc(it.keterangan || '')}" placeholder="Catatan item..." onchange="window.updateSpDraftField(${idx}, 'keterangan', this.value)"/></td>
                       <td><button type="button" onclick="window.removeSpDraftItem(${idx})" class="text-xs text-red-600 font-bold px-1.5 py-1">Hapus</button></td>
                     </tr>`;
                   }).join('') : '<tr><td colspan="10" class="text-center py-10 text-xs" style="color:var(--ons-text-soft)">Pilih produk dari panel kiri atau klik <b>Tambah Produk Sekaligus</b> untuk memasukkan item Defecta/katalog.</td></tr>'}
@@ -1688,7 +1775,7 @@
               </div>
               <div>
                 <label class="text-[11px] font-bold block mb-1">Catatan Pesanan</label>
-                <input class="ons-input text-xs" value="${S().esc(spDraftCatatan)}" placeholder="Tulis catatan pesanan di sini..." oninput="window.setSpDraftField('catatan', this.value)"/>
+                <input id="spDraftCatatanInp" class="ons-input text-xs" value="${S().esc(spDraftCatatan)}" placeholder="Tulis catatan pesanan di sini..." oninput="window.setSpDraftField('catatan', this.value)"/>
               </div>
             </div>
           </div>
@@ -1698,8 +1785,9 @@
         <div class="text-xs font-extrabold text-blue-600 font-mono-num">TOTAL PESANAN: ${S().rp(estTotal)}</div>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-          ${!isEdit ? `<button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>` : ''}
-          <button type="button" onclick="window.submitCreateSpManual()" class="ons-btn ons-btn-primary text-xs font-bold">${isEdit ? 'Simpan Perubahan &amp; Preview A4 &rarr;' : 'Simpan SP &amp; Buka Preview A4 &rarr;'}</button>
+          <button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
+          ${isEdit ? `<button type="button" onclick="window.submitCreateSpManual(true)" class="ons-btn ons-btn-ghost border border-blue-400 dark:border-blue-600 text-blue-700 dark:text-blue-300 text-xs font-bold">Simpan Sebagai SP Baru</button>` : ''}
+          <button type="button" onclick="window.submitCreateSpManual(false)" class="ons-btn ons-btn-primary text-xs font-bold">${isEdit ? 'Simpan Perubahan &amp; Preview A4 &rarr;' : 'Simpan SP &amp; Buka Preview A4 &rarr;'}</button>
         </div>
       </div>
     </div>`;
@@ -1866,21 +1954,48 @@
     </div>`, { mode: 'spotlight', maxWidth: '820px' });
   };
 
-  global.saveSpDraftToLocal = () => {
+  function syncSpDraftDomInputs() {
     const noEl = document.getElementById('spDraftNoInp');
     const tglEl = document.getElementById('spDraftTglInp');
     const dueEl = document.getElementById('spDraftDueInp');
     const pemEl = document.getElementById('spDraftPemesanInp');
+    const catEl = document.getElementById('spDraftCatatanInp');
     if (noEl) spDraftNoSp = String(noEl.value || '').trim();
     if (tglEl && tglEl.value) spDraftTanggal = String(tglEl.value || '').trim();
-    if (dueEl && dueEl.value) spDraftDueDate = String(dueEl.value || '').trim();
+    if (dueEl) spDraftDueDate = String(dueEl.value || '').trim();
     if (pemEl) spDraftPemesan = String(pemEl.value || '').trim();
+    if (catEl) spDraftCatatan = String(catEl.value || '').trim();
+    if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('[data-sp-row][data-sp-field]').forEach((inp) => {
+        const idx = Number(inp.getAttribute('data-sp-row'));
+        const field = inp.getAttribute('data-sp-field');
+        const it = spDraftItems[idx];
+        if (!it || !field) return;
+        const f = _resolveSpItemFaktor(it);
+        if (field === 'hpp_terakhir') {
+          const unitHpp = Math.max(0, Number(inp.value || 0));
+          it.hpp_terakhir = unitHpp;
+          it.hpp_unit = unitHpp;
+          it.hpp_dasar = f > 0 ? Math.round(unitHpp / f) : unitHpp;
+        } else if (field === 'qty') {
+          it.qty = Math.max(1, Number(inp.value || 1));
+          it.qty_dasar = it.qty * f;
+        } else {
+          it[field] = String(inp.value || '');
+        }
+      });
+    }
+  }
+
+  global.saveSpDraftToLocal = () => {
+    syncSpDraftDomInputs();
     const pbf = (S().AppState.supplierPbf || []).find((p) => p.id_pbf === spDraftPbfId || p.nama_pbf === spDraftPbfId) || {};
     const drafts = loadSpLocalDrafts();
     const draftId = spActiveDraftLocalId || ('SPD-' + Date.now());
     const entry = {
       id_draft: draftId,
       saved_at: new Date().toISOString(),
+      editing_sp_id: spEditingId || '',
       id_pbf: pbf.id_pbf || spDraftPbfId || '',
       nama_pbf: pbf.nama_pbf || spDraftPbfId || 'PBF Reguler',
       no_sp: spDraftNoSp,
@@ -1904,7 +2019,7 @@
   global.loadSpDraftFromLocal = (draftId) => {
     const d = loadSpLocalDrafts().find((x) => x.id_draft === draftId);
     if (!d) return global.toast('Draft pesanan tidak ditemukan.', 'warn');
-    spEditingId = '';
+    spEditingId = d.editing_sp_id || '';
     spActiveDraftLocalId = d.id_draft;
     spDraftNoSp = d.no_sp || '';
     spDraftTanggal = d.tanggal || new Date().toISOString().slice(0, 10);
@@ -2088,6 +2203,7 @@
   };
 
   global.addSpDraftCustomItem = () => {
+    syncSpDraftDomInputs();
     const nmEl = document.getElementById('spCustomNameInp');
     const unitEl = document.getElementById('spCustomUnitInp');
     const nm = nmEl ? String(nmEl.value || '').trim() : '';
@@ -2107,6 +2223,7 @@
   };
 
   global.addSpDraftItem = (idObat) => {
+    syncSpDraftDomInputs();
     const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
     if (!o) return;
     const itemGol = typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp(o) : 'REGULER';
@@ -2133,15 +2250,43 @@
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
-  global.changeSpDraftUnit = (idx, satVal) => {
+  global.changeSpDraftUnit = async (idx, satVal) => {
+    syncSpDraftDomInputs();
     const it = spDraftItems[idx];
     if (!it) return;
     const st = (S() && S().AppState) || {};
     const obRef = (it.id_obat && !String(it.id_obat).startsWith('CUSTOM-') && Array.isArray(st.masterObat))
       ? st.masterObat.find((m) => String(m.id_obat) === String(it.id_obat))
       : null;
-    const targetSat = String(satVal || '').trim();
-    const uOpts = _getSpItemUnitList(obRef, targetSat, 1);
+    let targetSat = String(satVal || '').trim();
+    let customFaktor = null;
+    if (targetSat === '__CUSTOM__') {
+      const curSat = String(it.satuan_pesan || it.satuan || it.satuan_dasar || 'Box').trim();
+      const curFak = _resolveSpItemFaktor(it);
+      const rawAns = typeof window.onsPromptDialog === 'function'
+        ? await window.onsPromptDialog({
+            title: 'Satuan Pesanan Kustom',
+            message: 'Ketik nama satuan sesuai keinginan (atau Format Satuan:Isi agar stok terkonversi, misal "Dus:12" atau "Karton:100").',
+            defaultValue: curFak > 1 ? `${curSat}:${curFak}` : curSat,
+            placeholder: 'Contoh: Dus:12 atau Strip',
+            confirmText: 'Gunakan Satuan',
+            cancelText: 'Batal'
+          })
+        : (typeof global.prompt === 'function' ? global.prompt('Ketik satuan pesanan (misal "Dus:12" atau "Box"):', curSat) : null);
+      const cleanedAns = String(rawAns || '').trim();
+      if (!cleanedAns) {
+        S().openModal(buildCreateSpModalHtml(), 'full');
+        return;
+      }
+      const m = cleanedAns.match(/^([^:=]+?)(?:\s*[:=]\s*(\d+))?$/);
+      targetSat = m ? String(m[1] || '').trim() : cleanedAns;
+      if (m && m[2]) customFaktor = Math.max(1, Number(m[2]));
+      if (!targetSat) {
+        S().openModal(buildCreateSpModalHtml(), 'full');
+        return;
+      }
+    }
+    const uOpts = _getSpItemUnitList(obRef, targetSat, customFaktor !== null ? customFaktor : 1);
     const chosen = uOpts.find((u) => u.satuan.toLowerCase() === targetSat.toLowerCase()) || uOpts[0];
     if (!chosen) return;
     const oldFaktor = _resolveSpItemFaktor(it);
@@ -2150,7 +2295,7 @@
     const baseHpp = Number(it.hpp_dasar || 0) > 0
       ? Number(it.hpp_dasar)
       : (oldHpp > 0 ? Math.round(oldHpp / oldFaktor) : catalogBase);
-    const newFaktor = Math.max(1, Number(chosen.faktor || 1));
+    const newFaktor = Math.max(1, Number(customFaktor !== null ? customFaktor : (chosen.faktor || 1)));
     const newUnitHpp = Math.round(baseHpp * newFaktor);
     const baseSat = (obRef && String(obRef.satuan_1 || obRef.satuan_dasar || 'Unit').trim()) || it.satuan_dasar_obat || chosen.baseSatuan || chosen.satuan;
     it.satuan = chosen.satuan;
@@ -2199,21 +2344,16 @@
   };
 
   global.removeSpDraftItem = (idx) => {
+    syncSpDraftDomInputs();
     spDraftItems.splice(idx, 1);
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
-  global.submitCreateSpManual = async () => {
+  global.submitCreateSpManual = async (asNew) => {
     try {
+      syncSpDraftDomInputs();
       if (!spDraftItems.length) throw new Error('Tambahkan minimal 1 item obat ke Surat Pesanan.');
-      const noEl = document.getElementById('spDraftNoInp');
-      const tglEl = document.getElementById('spDraftTglInp');
-      const dueEl = document.getElementById('spDraftDueInp');
-      const pemEl = document.getElementById('spDraftPemesanInp');
-      if (noEl) spDraftNoSp = String(noEl.value || '').trim();
-      if (tglEl && tglEl.value) spDraftTanggal = String(tglEl.value || '').trim();
-      if (dueEl) spDraftDueDate = String(dueEl.value || '').trim();
-      if (pemEl) spDraftPemesan = String(pemEl.value || '').trim();
+      const saveAsNew = asNew === true;
       const pbf = (S().AppState.supplierPbf || []).find((p) => p.id_pbf === spDraftPbfId) || {};
 
       // BPOM CDOB Segregation check: All items must match spDraftGol
@@ -2223,6 +2363,13 @@
         if (itemGol !== spDraftGol) {
           throw new Error(`Pelanggaran Regulasi BPOM: Obat "${it.nama_dagang}" terdeteksi golongan ${itemGol}, TIDAK BOLEH dicampur ke dalam SP ${spDraftGol}. Harap hapus item tersebut dan terbitkan SP tersendiri.`);
         }
+      }
+
+      const existingSp = spEditingId ? (S().AppState.suratPesanan || []).find((x) => x.id_sp === spEditingId) : null;
+      const wasEdit = Boolean(spEditingId) && !saveAsNew;
+      let finalNoSp = spDraftNoSp;
+      if (saveAsNew && existingSp && (!finalNoSp || finalNoSp === existingSp.no_sp)) {
+        finalNoSp = generateSpNumber(spDraftGol || 'REGULER');
       }
 
       const payload = {
@@ -2237,9 +2384,8 @@
         create_doc: false,
         catatan: spDraftCatatan
       };
-      if (spEditingId) payload.id_sp = spEditingId;
-      if (spDraftNoSp) payload.no_sp = spDraftNoSp;
-      const wasEdit = Boolean(spEditingId);
+      if (wasEdit) payload.id_sp = spEditingId;
+      if (finalNoSp) payload.no_sp = finalNoSp;
       const confirmSpMsg = wasEdit
         ? ('Konfirmasi: Simpan perubahan Surat Pesanan (SP) untuk ' + (pbf.nama_pbf || 'PBF') + '?')
         : ('Konfirmasi: Terbitkan Surat Pesanan (SP) baru untuk ' + (pbf.nama_pbf || 'PBF') + ' (' + spDraftItems.length + ' item)?');
@@ -2485,27 +2631,19 @@
       }));
       finalCfg.is_reset = false;
 
-      // Persist immediately locally + AppState + Cloud SHARED_APP_KV
-      writeLocalSpPreviewConfigRaw(finalCfg);
-      if (!S().AppState.sharedSync || typeof S().AppState.sharedSync !== 'object') S().AppState.sharedSync = {};
-      S().AppState.sharedSync.sp_preview_config = finalCfg;
+      // Persist immediately locally + AppState + Cloud SHARED_APP_KV (preserve saved named presets)
+      const preservedPresets = getSavedSpPresets();
+      await persistSpPreviewGlobalAndPresets(finalCfg, preservedPresets);
       spPreviewShowPrice = finalCfg.show_price;
       spPreviewHideKop = finalCfg.hide_kop;
       spPaperSize = finalCfg.paper_size;
       spPreviewRangkap = finalCfg.rangkap;
 
       const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
-      if (hasSession && API() && typeof API().callApi === 'function') {
-        await API().callApi('sync.saveSharedState', {
-          kv_key: 'sp_preview_config',
-          mode: 'replace',
-          items: finalCfg,
-          cabang_id: (S().AppState && S().AppState.cabangId) || 'ONS-01'
-        }, { isWrite: true });
-      }
       // If current SP previously had a custom per-SP override, sync it to match the newly promoted latest global preview
       if (parseSpPreviewOverride(sp) && hasSession && API() && typeof API().callApi === 'function') {
         await API().callApi('sp.save', { id_sp: idSp, preview_override_json: '' }, { isWrite: true });
+        sp.preview_override_json = '';
       }
 
       spPreviewDraftSpId = idSp;
@@ -2569,21 +2707,12 @@
     if (!ok) return;
     try {
       const resetMarker = { is_reset: true, updated_at: new Date().toISOString() };
-      writeLocalSpPreviewConfigRaw(resetMarker);
-      if (!S().AppState.sharedSync || typeof S().AppState.sharedSync !== 'object') S().AppState.sharedSync = {};
-      S().AppState.sharedSync.sp_preview_config = resetMarker;
+      const preservedPresets = getSavedSpPresets();
+      await persistSpPreviewGlobalAndPresets(resetMarker, preservedPresets);
       const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
-      if (hasSession && API() && typeof API().callApi === 'function') {
-        await API().callApi('sync.saveSharedState', {
-          kv_key: 'sp_preview_config',
-          mode: 'replace',
-          items: resetMarker,
-          cabang_id: (S().AppState && S().AppState.cabangId) || 'ONS-01'
-        }, { isWrite: true });
-        if (hasSpOverride) {
-          await API().callApi('sp.save', { id_sp: idSp, preview_override_json: '' }, { isWrite: true });
-          sp.preview_override_json = '';
-        }
+      if (hasSession && API() && typeof API().callApi === 'function' && hasSpOverride) {
+        await API().callApi('sp.save', { id_sp: idSp, preview_override_json: '' }, { isWrite: true });
+        sp.preview_override_json = '';
       }
       const def = getSpPreviewDefaultConfig();
       spPreviewShowPrice = def.show_price;
@@ -2594,10 +2723,105 @@
       spPreviewDraftCfg = def;
       spPreviewDirty = false;
       spPreviewEditOpen = false;
+      spSelectedPresetId = '';
       global.toast('Preview dikembalikan ke format bawaan aplikasi.', 'info');
       global.openSpA4PreviewModal(idSp);
     } catch (e) {
       global.toast('Gagal reset preview: ' + e.message, 'err');
+    }
+  };
+
+  global.saveSpPreviewAsNamedPreset = async (idSp, explicitName) => {
+    try {
+      const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
+      if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
+      const curCfg = sanitizeSpPreviewDraftObj(getCurrentSpPreviewCfg(idSp));
+      let rawName = explicitName !== undefined ? String(explicitName || '').trim() : '';
+      if (!rawName) {
+        const suggested = curCfg.doc_title || (`Template ${curCfg.paper_size}${curCfg.hide_kop ? ' Pre-Printed' : ''}`);
+        const ans = typeof window.onsPromptDialog === 'function'
+          ? await window.onsPromptDialog({
+              title: 'Simpan Template Preview Surat Pesanan',
+              message: 'Beri nama template ini agar bisa langsung dipilih & dipakai ulang kapan saja saat mencetak SP.',
+              defaultValue: suggested.slice(0, 60),
+              placeholder: 'Misal: Format BPOM Tanpa Harga',
+              confirmText: 'Simpan Template',
+              cancelText: 'Batal'
+            })
+          : (typeof global.prompt === 'function' ? global.prompt('Nama template preview SP:', suggested.slice(0, 60)) : '');
+        rawName = String(ans || '').trim();
+      }
+      if (!rawName) return;
+      const cleanName = rawName.slice(0, 80);
+      const nowIso = new Date().toISOString();
+      const userObj = S().AppState.user || {};
+      const existing = getSavedSpPresets();
+      const match = existing.find((p) => p.name.toLowerCase() === cleanName.toLowerCase());
+      const entry = {
+        id_preset: match ? match.id_preset : ('SPP-' + Date.now().toString(36)),
+        name: cleanName,
+        created_at: match ? match.created_at : nowIso,
+        updated_at: nowIso,
+        updated_by: userObj.nama || userObj.username || 'APJ/Pemilik',
+        config: curCfg
+      };
+      const nextList = [entry].concat(existing.filter((p) => p.id_preset !== entry.id_preset)).slice(0, 15);
+      const currentGlobal = getSavedSpGlobalPreviewConfig() || readLocalSpPreviewConfigRaw() || { is_reset: true, updated_at: nowIso };
+      await persistSpPreviewGlobalAndPresets(currentGlobal, nextList);
+      spSelectedPresetId = entry.id_preset;
+      global.toast(`Template "${cleanName}" berhasil disimpan & siap dipakai ulang kapan saja!`, 'ok');
+      global.openSpA4PreviewModal(idSp);
+    } catch (e) {
+      global.toast('Gagal menyimpan template preview: ' + e.message, 'err');
+    }
+  };
+
+  global.applySpPreviewPreset = (idSp, presetId) => {
+    const pid = String(presetId || spSelectedPresetId || '').trim();
+    if (!pid) {
+      spSelectedPresetId = '';
+      return;
+    }
+    const preset = getSavedSpPresets().find((p) => p.id_preset === pid);
+    if (!preset) return global.toast('Template tersimpan tidak ditemukan.', 'warn');
+    const cleanCfg = sanitizeSpPreviewDraftObj(preset.config);
+    spPreviewDraftSpId = idSp;
+    spPreviewDraftCfg = Object.assign({}, cleanCfg);
+    spPreviewShowPrice = Boolean(cleanCfg.show_price);
+    spPreviewHideKop = Boolean(cleanCfg.hide_kop);
+    spPaperSize = cleanCfg.paper_size || 'A4';
+    spPreviewRangkap = Number(cleanCfg.rangkap || 0);
+    spSelectedPresetId = preset.id_preset;
+    spPreviewDirty = true;
+    global.toast(`Template "${preset.name}" diterapkan! Klik Jadikan Preview Terbaru atau Cetak.`, 'ok');
+    global.openSpA4PreviewModal(idSp);
+  };
+
+  global.deleteSpPreviewPreset = async (idSp, presetId) => {
+    const pid = String(presetId || spSelectedPresetId || '').trim();
+    if (!pid) return;
+    const presets = getSavedSpPresets();
+    const target = presets.find((p) => p.id_preset === pid);
+    if (!target) return;
+    const ok = typeof window.onsConfirmDialog === 'function'
+      ? await window.onsConfirmDialog({
+          tone: 'danger',
+          title: 'Hapus Template Tersimpan?',
+          message: `Template preview "${target.name}" akan dihapus dari daftar preset tersimpan.`,
+          confirmText: 'Ya, Hapus Template',
+          cancelText: 'Batal'
+        })
+      : true;
+    if (!ok) return;
+    try {
+      const nextList = presets.filter((p) => p.id_preset !== pid);
+      const currentGlobal = getSavedSpGlobalPreviewConfig() || readLocalSpPreviewConfigRaw() || { is_reset: true, updated_at: new Date().toISOString() };
+      await persistSpPreviewGlobalAndPresets(currentGlobal, nextList);
+      if (spSelectedPresetId === pid) spSelectedPresetId = '';
+      global.toast(`Template "${target.name}" dihapus.`, 'info');
+      global.openSpA4PreviewModal(idSp);
+    } catch (e) {
+      global.toast('Gagal menghapus template: ' + e.message, 'err');
     }
   };
 
@@ -2636,12 +2860,12 @@
     const html = `<div class="ons-ws-modal" data-ws-custom="1">
       <div class="ons-ws-header">
         <div>
-          <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Detail Surat Pesanan (Read-Only) &mdash; ${S().esc(sp.no_sp)}</h2>
+          <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Detail Surat Pesanan &mdash; ${S().esc(sp.no_sp)}</h2>
           <p class="text-[11px]" style="color:var(--ons-text-soft)">Rincian lengkap data pemesanan obat ke supplier distributor PBF.</p>
         </div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak / Preview A4</button>
-          ${!done ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">Edit SP</button>` : ''}
+          <button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">Edit SP</button>
           <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Duplikat</button>
           ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
@@ -2697,6 +2921,8 @@
   function buildSpPreviewEditorPanelHtml(idSp, cfg, hasSpOverride, globalCfg) {
     const safeIdJs = S().escJs(idSp);
     const inpCls = 'ons-input text-xs py-1.5 px-2.5 w-full rounded-lg';
+    const presets = getSavedSpPresets();
+    const activePresetExists = presets.some((p) => p.id_preset === spSelectedPresetId);
     return `<div id="spPreviewEditorPanel" class="ons-card p-3.5 sm:p-4 space-y-3 h-fit border-2 border-blue-500/30 shadow-lg">
       <div class="flex items-start justify-between gap-2 border-b pb-2.5" style="border-color:var(--ons-border)">
         <div>
@@ -2720,6 +2946,21 @@
               : '<span class="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold text-[10px]">Bawaan Aplikasi</span>')}
         </div>
         ${cfg.updated_at ? `<div class="text-[10px] text-slate-400">Terakhir disimpan: ${S().formatTgl(cfg.updated_at, true)}${cfg.updated_by ? ' oleh ' + S().esc(cfg.updated_by) : ''}</div>` : ''}
+      </div>
+
+      <!-- TEMPLATE TERSIMPAN SAYA -->
+      <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[11px] space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-slate-700 dark:text-slate-200">Template Tersimpan Saya</span>
+          <span class="text-[10px] text-slate-400">${presets.length} tersimpan</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <select id="spPrevPresetSelect" class="ons-select text-xs flex-1 py-1.5" onchange="window.applySpPreviewPreset('${safeIdJs}', this.value)">
+            <option value="">${presets.length ? '-- Pilih template tersimpan... --' : '-- Belum ada template tersimpan --'}</option>
+            ${presets.map((p) => `<option value="${S().esc(p.id_preset)}" ${p.id_preset === spSelectedPresetId ? 'selected' : ''}>${S().esc(p.name)}</option>`).join('')}
+          </select>
+          ${activePresetExists ? `<button type="button" onclick="window.deleteSpPreviewPreset('${safeIdJs}','${S().escJs(spSelectedPresetId)}')" class="ons-btn ons-btn-ghost text-[11px] text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800 py-1.5 px-2" title="Hapus template terpilih">Hapus</button>` : ''}
+        </div>
       </div>
 
       <!-- 1. TATA LETAK & TAMPILAN -->
@@ -2862,6 +3103,9 @@
         <button type="button" onclick="window.saveSpPreviewAsGlobalLatest('${safeIdJs}')" class="ons-btn ons-btn-primary w-full text-xs font-extrabold py-2.5 shadow-sm">
           Jadikan Preview Terbaru (Semua SP &amp; Tersimpan Permanen)
         </button>
+        <button type="button" onclick="window.saveSpPreviewAsNamedPreset('${safeIdJs}')" class="ons-btn ons-btn-ghost w-full border border-blue-400 dark:border-blue-600 text-blue-700 dark:text-blue-300 text-xs font-bold py-2">
+          + Simpan Sebagai Template Baru (Pakai Lagi Nanti)
+        </button>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" onclick="window.saveSpPreviewForThisSp('${safeIdJs}')" class="ons-btn ons-btn-emerald text-[11px] font-bold py-2">
             Simpan Khusus SP Ini
@@ -2885,6 +3129,7 @@
     const modalWasMissing = !document.getElementById('spPreviewModalRoot');
     if (modalWasMissing) {
       spPreviewEditOpen = false;
+      spSelectedPresetId = '';
     }
     if (spPreviewDraftSpId !== idSp || !spPreviewDraftCfg || modalWasMissing) {
       spPreviewDraftSpId = idSp;
@@ -2947,7 +3192,7 @@
           ` : ''}
           <button type="button" onclick="window.printSuratPesananA4('${safeIdJs}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak Kertas ${S().esc(cfg.paper_size)}</button>
           <button type="button" onclick="window.downloadSpDocument('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Unduh HTML</button>
-          ${!isBatal ? `<button type="button" onclick="window.openEditSpModal('${safeIdJs}')" class="ons-btn ons-btn-amber text-xs">Edit Isi SP</button>` : ''}
+          <button type="button" onclick="window.openEditSpModal('${safeIdJs}')" class="ons-btn ons-btn-amber text-xs">Edit Isi SP</button>
           <button type="button" onclick="window.duplicateSp('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Duplikat SP</button>
           <button type="button" onclick="window.sendSpViaWa('${safeIdJs}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA PBF</button>
           ${!done && !isBatal ? `
@@ -3218,6 +3463,7 @@
     getSavedSpGlobalPreviewConfig,
     resolveEffectiveSpPreviewConfig,
     parseSpPreviewOverride,
+    getSavedSpPresets,
     renderSuratPesananTab,
     renderAnalisaHargaTab,
     renderStockFlowSummary

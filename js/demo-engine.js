@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.109.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.110.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1153,7 +1153,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.109.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.110.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -1956,6 +1956,7 @@
       }
 
       if (isUpdate) {
+        const beforeSnapshot = { no_sp: existing.no_sp, pbf: existing.nama_pbf, status_sp: existing.status_sp, estimasi_total: existing.estimasi_total };
         existing.no_sp = noSp;
         existing.tanggal = d.tanggal || existing.tanggal || isoToday;
         existing.id_pbf = (pbf && pbf.id_pbf) || reqPbfId || '';
@@ -1972,7 +1973,7 @@
         if (d.catatan !== undefined) existing.catatan = String(d.catatan || '');
         existing.preview_override_json = previewOverrideStr;
         existing.updated_at = nowIso;
-        db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: 'SURAT_PESANAN_UPDATE', entitas: 'SURAT_PESANAN', entitas_id: idSp, diff_sesudah_json: JSON.stringify({ no_sp: noSp, pbf: namaPbf, jml_item: spItems.length }) });
+        db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: 'SURAT_PESANAN_UPDATE', entitas: 'SURAT_PESANAN', entitas_id: idSp, diff_sebelum_json: JSON.stringify(beforeSnapshot), diff_sesudah_json: JSON.stringify({ no_sp: noSp, pbf: namaPbf, status_sp: existing.status_sp, estimasi_total: existing.estimasi_total, jml_item: spItems.length }) });
         db.epoch++;
         saveDb(db);
         return { item: existing, updated: true, doc: null };
