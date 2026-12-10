@@ -8313,7 +8313,7 @@
       ongkos_kirim: tots.ongkosKirim,
       biaya_lainnya: tots.biayaLainnya,
       pembulatan: tots.pembulatan || 0,
-      pajak_ppn: Number(tots.pajakPpn || cart.pajak_ppn || 0),
+      pajak_ppn: Number(cart.pajak_ppn || 0),
       id_order: cart.id_order || '',
       metode_bayar: metode,
       detail_split: detailSplit,

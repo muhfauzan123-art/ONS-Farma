@@ -8849,8 +8849,10 @@
   };
 
 
+  const _curYm = () => { try { return new Date().toISOString().slice(0, 7); } catch (e) { return '2026-12'; } };
+  const _prevYm = () => { try { const d = new Date(); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); } catch (e) { return _curYm(); } };
   let suhuActiveKategori = 'kulkas'; // 'kulkas' | 'ruangan' | 'grafik'
-  let suhuSelectedMonth = '2026-11';
+  let suhuSelectedMonth = _curYm();
   let suhuUnitFilter = '';
 
   global.setSuhuKategoriTab = (kat) => {
@@ -8859,7 +8861,7 @@
   };
 
   global.setSuhuSelectedMonth = (m) => {
-    suhuSelectedMonth = m || '2026-11';
+    suhuSelectedMonth = m || _curYm();
     if (typeof global.renderActiveView === 'function') global.renderActiveView();
   };
 
@@ -8989,13 +8991,13 @@
     const ruanganLogs = allLogs.filter((l) => !_isKulkasLog(l));
 
     // Determine current month or list of available months
-    const monthSet = new Set(['2026-11', '2026-10']);
+    const monthSet = new Set([_curYm(), _prevYm()]);
     allLogs.forEach((l) => {
       if (l.timestamp && l.timestamp.length >= 7) monthSet.add(l.timestamp.slice(0, 7));
     });
     const months = Array.from(monthSet).sort().reverse();
     if (!suhuSelectedMonth || !monthSet.has(suhuSelectedMonth)) {
-      suhuSelectedMonth = months[0] || '2026-11';
+      suhuSelectedMonth = months[0] || _curYm();
     }
 
     // Filter logs by month and unit
@@ -9466,7 +9468,7 @@
     const isKulkas = category === 'kulkas';
     const st = S().AppState;
     const prof = (typeof S().getStoreProfile === 'function') ? S().getStoreProfile() : {};
-    const ym = monthYear || suhuSelectedMonth || '2026-11';
+    const ym = monthYear || suhuSelectedMonth || _curYm();
 
     const allLogs = (st.coldChain || []).filter((l) => {
       if (l.timestamp && !l.timestamp.startsWith(ym)) return false;
@@ -9638,7 +9640,7 @@
 
   global.openTemperaturePrintPreview = (category, monthYear) => {
     const cat = category || suhuActiveKategori || 'kulkas';
-    const my = monthYear || suhuSelectedMonth || '2026-11';
+    const my = monthYear || suhuSelectedMonth || _curYm();
     const reportHtml = _buildTemperatureReportHtml(cat, my);
 
     S().openModal(`<div class="p-4 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto">
@@ -9666,7 +9668,7 @@
 
   global.printTemperatureReport = (category, monthYear) => {
     const cat = category || suhuActiveKategori || 'kulkas';
-    const my = monthYear || suhuSelectedMonth || '2026-11';
+    const my = monthYear || suhuSelectedMonth || _curYm();
     const reportHtml = _buildTemperatureReportHtml(cat, my);
     S().printHtmlZone(reportHtml, 'a4');
   };
@@ -9698,7 +9700,7 @@
 
     const prof = (typeof S().getStoreProfile === 'function') ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
-    const fileBase = `log-suhu-${category || 'semua'}-${suhuSelectedMonth || '2026-11'}`;
+    const fileBase = `log-suhu-${category || 'semua'}-${suhuSelectedMonth || _curYm()}`;
 
     S().exportDataset(fmt || 'xlsx', `Monitoring Suhu & Kelembapan CDOB - ${apotekName}`, fileBase, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
@@ -10543,7 +10545,13 @@
         <div class="space-y-2 max-h-64 overflow-y-auto text-xs">
           ${res.affected_patients.length ? res.affected_patients.map((p) => `<div class="p-2.5 rounded-lg border flex justify-between items-center">
             <div><b>${S().esc(p.nama_pasien)}</b> (${S().esc(p.no_invoice)})</div>
-            ${p.no_hp ? `<a target="_blank" href="https://wa.me/${p.no_hp}?text=${encodeURIComponent('Pemberitahuan Recall Batch Obat ' + idBatch + ' pada struk ' + p.no_invoice)}" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">WA Pasien</a>` : '<span>No HP -</span>'}
+            ${p.no_hp ? (() => {
+              const recallText = 'Pemberitahuan Recall Batch Obat ' + idBatch + ' pada struk ' + p.no_invoice;
+              const waHref = typeof S().buildWaUrl === 'function'
+                ? S().buildWaUrl(p.no_hp, recallText)
+                : ('https://wa.me/' + String(p.no_hp || '').replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628') + '?text=' + encodeURIComponent(recallText));
+              return `<a target="_blank" rel="noopener" href="${S().esc(waHref)}" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">WA Pasien</a>`;
+            })() : '<span>No HP -</span>'}
           </div>`).join('') : '<div class="text-xs">Belum ada penjualan keluar dari batch ini (100% aman di gudang).</div>'}
         </div>
         <button onclick="ONSStore.closeModal();bootLoadState(true);" class="ons-btn ons-btn-primary w-full text-xs">Tutup &amp; Segarkan Stok</button>
@@ -10634,7 +10642,8 @@
     const sold30Map = {};
     (st.detailPenjualan || []).forEach((d) => {
       if (!Object.keys(trx30Ids).length || trx30Ids[d.id_transaksi]) {
-        sold30Map[d.id_obat] = (sold30Map[d.id_obat] || 0) + Number(d.qty || 0);
+        const fk = Math.max(1, Number(d.faktor_konversi || 1));
+        sold30Map[d.id_obat] = (sold30Map[d.id_obat] || 0) + (Number(d.qty || 0) * fk);
       }
     });
     const forecastMap = {};
@@ -10659,11 +10668,15 @@
     });
     const pendingOrderMap = {};
     (st.suratPesanan || []).forEach((sp) => {
-      if (String(sp.status_sp || '') === 'SELESAI_DITERIMA') return;
+      const spSt = String(sp.status_sp || '').toUpperCase();
+      if (spSt === 'SELESAI_DITERIMA' || spSt === 'DIBATALKAN') return;
       let spArr = [];
       try { spArr = JSON.parse(sp.items_json || '[]'); } catch (e) {}
       spArr.forEach((it) => {
-        if (it.id_obat) pendingOrderMap[it.id_obat] = (pendingOrderMap[it.id_obat] || 0) + Number(it.qty || 0);
+        if (it.id_obat) {
+          const basePend = Number(it.qty_dasar || (Number(it.qty || 0) * Math.max(1, Number(it.faktor_konversi || 1))));
+          pendingOrderMap[it.id_obat] = (pendingOrderMap[it.id_obat] || 0) + basePend;
+        }
       });
     });
 
@@ -10800,7 +10813,7 @@
         <div class="flex flex-wrap gap-2">
           ${Object.keys(groupedPbf).map((pbfName) => {
             const pbfItems = groupedPbf[pbfName];
-            const pbfVal = pbfItems.reduce((sum, o) => sum + getOrderQty(o) * Number(o.hpp_terakhir || o.hpp_avg || 0), 0);
+            const pbfVal = pbfItems.reduce((sum, o) => sum + getOrderQty(o) * _resolveDefectaUnitMeta(o).hppUnit, 0);
             return `<button type="button" onclick="window.generateSpFromDefecta('${S().escJs(pbfName)}')" class="ons-btn text-xs py-1.5 px-3 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-white dark:bg-slate-900 hover:border-blue-500 hover:shadow-sm font-semibold flex items-center gap-2 group">
               <span class="group-hover:text-blue-600 transition-colors">${S().esc(pbfName)}</span>
               <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">${pbfItems.length} item</span>
@@ -11058,7 +11071,22 @@
     global.renderActiveView();
   };
   global.setDefectaOrderUnit = (idObat, satVal) => {
+    const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
+    const prevMeta = o ? _resolveDefectaUnitMeta(o) : { faktor: 1 };
+    const hasExplicitQty = defectaOrderQty[idObat] !== undefined;
+    const prevQty = hasExplicitQty
+      ? Math.max(1, Number(defectaOrderQty[idObat] || 1))
+      : (o && typeof S().calcSuggestedOrderQty === 'function'
+        ? Math.max(1, Number(S().calcSuggestedOrderQty(o, S().getSellableStok(idObat)) || 1))
+        : 1);
     defectaOrderUnit[idObat] = String(satVal || '').trim();
+    if (o) {
+      const nextMeta = _resolveDefectaUnitMeta(o);
+      const totalBase = prevQty * prevMeta.faktor;
+      if (prevMeta.faktor !== nextMeta.faktor && (!hasExplicitQty || nextMeta.faktor < prevMeta.faktor || totalBase >= nextMeta.faktor)) {
+        defectaOrderQty[idObat] = Math.max(1, Math.round(totalBase / Math.max(1, nextMeta.faktor)));
+      }
+    }
     global.renderActiveView();
   };
   global.setDefectaSearchQ = (v) => { defectaSearchQ = v || ''; global.renderActiveView(); };
@@ -13455,7 +13483,8 @@
     const sold30Map = {};
     (st.detailPenjualan || []).forEach((d) => {
       if (!Object.keys(trx30Ids).length || trx30Ids[d.id_transaksi]) {
-        sold30Map[d.id_obat] = (sold30Map[d.id_obat] || 0) + Number(d.qty || 0);
+        const fk = Math.max(1, Number(d.faktor_konversi || 1));
+        sold30Map[d.id_obat] = (sold30Map[d.id_obat] || 0) + (Number(d.qty || 0) * fk);
       }
     });
 
@@ -13793,7 +13822,8 @@
     grnHeader = Object.assign({}, grnHeader, d.header || {});
     grnItems = Array.isArray(d.items) && d.items.length ? d.items.slice() : [];
     S().closeModal();
-    global.setFakturTab('input');
+    if (typeof global.setKonsSubTab === 'function') global.setKonsSubTab('input');
+    else global.setFakturTab('input');
   };
 
   global.deleteGrnDraftFromLocal = (idDraft) => {
@@ -15494,7 +15524,8 @@
     grnHeader = Object.assign({}, grnHeader, d.header || {}, { jenis_penerimaan: 'KONSINYASI', status_bayar: 'KONSINYASI' });
     grnItems = Array.isArray(d.items) && d.items.length ? d.items.slice() : [];
     S().closeModal();
-    global.setFakturTab('input');
+    if (typeof global.setKonsSubTab === 'function') global.setKonsSubTab('input');
+    else global.setFakturTab('input');
   };
   global.deleteKonsinyasiDraftFromLocal = (idDraft) => {
     _writeLocalList(KONSINYASI_DRAFTS_KEY, _readLocalList(KONSINYASI_DRAFTS_KEY).filter((x) => x.id_draft !== idDraft));
@@ -17357,7 +17388,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.119.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.120.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

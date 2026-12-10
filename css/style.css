@@ -5842,12 +5842,12 @@ html.dark .ons-subnav-chip:hover {
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
 }
-.ons-modal-box {
+.ons-modal-box:not(.is-full) {
   border-radius: 1.25rem !important;
   border: 1px solid rgba(226, 232, 240, 0.8) !important;
   box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.3) !important;
 }
-html.dark .ons-modal-box {
+html.dark .ons-modal-box:not(.is-full) {
   background-color: #0E182A !important;
   border-color: rgba(255, 255, 255, 0.1) !important;
   box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.7) !important;
@@ -6523,16 +6523,16 @@ html.dark .bpom-oot {
   transition: opacity 0.15s ease !important;
 }
 
-.ons-modal-box,
-.ons-ws-modal {
+.ons-modal-box:not(.is-full),
+.ons-ws-modal:not(.is-full) {
   border-radius: 1.35rem !important;
   box-shadow: 0 25px 60px -12px rgba(10, 20, 40, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.15) !important;
   animation: onsModalZoomIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
   border: 1px solid var(--ons-border, #E2E8F0) !important;
 }
 
-html.dark .ons-modal-box,
-html.dark .ons-ws-modal {
+html.dark .ons-modal-box:not(.is-full),
+html.dark .ons-ws-modal:not(.is-full) {
   background: #111A29 !important;
   border-color: rgba(255, 255, 255, 0.12) !important;
   box-shadow: 0 25px 65px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
@@ -6575,6 +6575,13 @@ html.dark .ons-ws-modal {
     font-size: 16px !important;
     min-height: 44px !important;
     border-radius: 0.85rem !important;
+  }
+  .ons-pos-stepper input {
+    min-height: 0 !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
   }
 
   /* 3. High-Contrast, Glassmorphic Mobile Bottom Navigation */
@@ -6802,14 +6809,32 @@ html, body {
   animation: onsBottomSheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@media (max-width: 1023px) {
+@media (max-width: 767.98px) {
   .ons-pos-mobile-checkout-dock {
     bottom: calc(4.15rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .ons-pos-mobile-checkout-dock {
+    position: sticky !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: 0.65rem !important;
+    margin: 0.5rem 0 0 0 !important;
+  }
+  .ons-scanner-fab-host {
+    bottom: 1.25rem !important;
+  }
+  body.ons-has-pos-cart .ons-scanner-fab-host {
+    bottom: 5.5rem !important;
   }
 }
 @media (min-width: 1024px) {
   .ons-pos-mobile-checkout-dock {
     display: none !important;
+  }
+  .ons-scanner-fab-host {
+    bottom: 1.35rem !important;
   }
 }
 
@@ -10087,8 +10112,8 @@ html.dark .ons-glance-tile {
   }
 }
 
-/* POS Mobile Checkout Dock Fix (< 1024px): selalu fixed di atas nav bawah */
-@media (max-width: 1023.98px) {
+/* POS Mobile Checkout Dock Fix (< 768px): fixed di atas bottom nav; Tablet (768-1023.98px): sticky di kolom utama */
+@media (max-width: 767.98px) {
   .ons-pos-mobile-checkout-dock {
     position: fixed !important;
     left: 0.55rem !important;
@@ -10100,6 +10125,11 @@ html.dark .ons-glance-tile {
   }
   #mainViewSlot:has(.ons-pos-mobile-checkout-dock) {
     padding-bottom: calc(11.6rem + env(safe-area-inset-bottom, 16px)) !important;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  #mainViewSlot:has(.ons-pos-mobile-checkout-dock) {
+    padding-bottom: 1.5rem !important;
   }
 }
 

@@ -1428,7 +1428,10 @@
                   });
                   return pbfRows.map((p, idx) => {
                     const pRef = (st.supplierPbf || []).find((x) => x.id_pbf === p.id || x.nama_pbf === p.nama) || {};
-                    const waDigits = String(pRef.kontak_wa || '').replace(/\D/g, '').replace(/^0/, '62');
+                    const waDigits = typeof S().normalizeWa62 === 'function'
+                      ? S().normalizeWa62(pRef.kontak_wa || '')
+                      : String(pRef.kontak_wa || '').replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628');
+                    const waUrl = typeof S().buildWaUrl === 'function' ? S().buildWaUrl(pRef.kontak_wa || '') : (waDigits ? ('https://wa.me/' + waDigits) : '');
                     return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.setSpFilterPbf('${S().escJs(p.id)}');window.setSpViewMode('PESANAN');">
                       <td class="font-mono-num text-xs text-slate-400">${idx + 1}.</td>
                       <td class="text-xs">
@@ -1440,7 +1443,7 @@
                       <td class="font-mono-num text-xs font-extrabold text-right text-emerald-600 dark:text-emerald-400">${S().rp(p.totalRp)}</td>
                       <td class="text-xs">
                         ${waDigits ? `
-                          <a href="https://wa.me/${waDigits}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
+                          <a href="${S().esc(waUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
                             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>${S().esc(pRef.kontak_wa)}</span>
                           </a>
                         ` : `<span class="text-slate-400">-</span>`}
@@ -1484,8 +1487,13 @@
                   const checked = spSelectedIds.has(sp.id_sp);
                   const pRef = (st.supplierPbf || []).find((x) => x.id_pbf === sp.id_pbf || x.nama_pbf === sp.nama_pbf) || {};
                   const pbfWa = pRef.kontak_wa || sp.kontak_wa || '';
-                  const pbfWaDigits = String(pbfWa).replace(/\D/g, '').replace(/^0/, '62');
+                  const pbfWaDigits = typeof S().normalizeWa62 === 'function'
+                    ? S().normalizeWa62(pbfWa)
+                    : String(pbfWa).replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628');
                   const waMsg = `Halo ${sp.nama_pbf || 'PBF'}, kami dari ${prof.nama_usaha || 'Apotek ONS Farma'} ingin konfirmasi Surat Pesanan ${sp.no_sp} (${items.length} item, total ${S().rp(sp.estimasi_total || 0)}). Mohon info ketersediaan stok & perkiraan pengiriman. Terima kasih.`;
+                  const pbfWaHref = typeof S().buildWaUrl === 'function'
+                    ? S().buildWaUrl(pbfWa, waMsg)
+                    : (pbfWaDigits ? `https://wa.me/${pbfWaDigits}?text=${encodeURIComponent(waMsg)}` : '');
 
                   return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')">
                     <td onclick="event.stopPropagation()"><input type="checkbox" aria-label="Pilih ${S().esc(sp.no_sp)}" ${checked ? 'checked' : ''} onchange="window.toggleSelectSpRow('${S().escJs(sp.id_sp)}', this.checked)"/></td>
@@ -1502,7 +1510,7 @@
                       <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(sp.nama_pbf || '-')}</div>
                       <div class="flex items-center gap-1.5 mt-0.5">
                         ${pbfWaDigits ? `
-                          <a href="https://wa.me/${pbfWaDigits}?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition shadow-xs" title="Chat Sales PBF via WhatsApp">
+                          <a href="${S().esc(pbfWaHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition shadow-xs" title="Chat Sales PBF via WhatsApp">
                             <svg class="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>WA Sales</span>
                           </a>
                         ` : ''}

@@ -2548,22 +2548,52 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.addRacikanToPos = () => {
     ensureRacikanInit();
     const st = S().AppState;
+    const cfg = (typeof S().getStoreConfig === 'function' ? S().getStoreConfig() : {}) || {};
+    const allowNeg = !!cfg.allow_negative_stock;
     const cart = st.carts[st.activeCartIdx] || st.carts[0];
+    if (!cart) return;
     let addedCount = 0;
+    const skippedNames = [];
     racikanState.ingredients.forEach((ing) => {
       if (!ing.id_obat) return;
       const qtyBulat = Math.max(1, Math.ceil((Number(racikanState.jumlahBungkus || 1) * Number(ing.dosis_mg || 0)) / Math.max(1, Number(ing.kekuatan_mg || 1))));
+      const obat = (st.masterObat || []).find((o) => o.id_obat === ing.id_obat);
+      const avail = typeof S().getSellableStok === 'function' ? S().getSellableStok(ing.id_obat) : Number((obat && obat.stok) || 0);
+      if (!allowNeg && avail < qtyBulat) {
+        skippedNames.push((obat && obat.nama_dagang) || ing.nama || ing.id_obat);
+        return;
+      }
       if (global.posAddToCart) {
-        const beforeLen = cart.items.length;
+        const prevItem = cart.items.find((i) => i.id_obat === ing.id_obat && Number(i.faktor_konversi || 1) === 1);
+        const prevQty = prevItem ? Number(prevItem.qty || 0) : 0;
         global.posAddToCart(ing.id_obat);
-        const added = cart.items.find((i) => i.id_obat === ing.id_obat && i.faktor_konversi === 1);
-        if (added) added.qty = beforeLen === cart.items.length ? added.qty + qtyBulat - 1 : qtyBulat;
-        addedCount++;
+        const added = cart.items.find((i) => i.id_obat === ing.id_obat && Number(i.faktor_konversi || 1) === 1);
+        if (added) {
+          added.qty = prevQty + qtyBulat;
+          if (obat && typeof global._repriceCartItem === 'function') {
+            global._repriceCartItem(obat, added, cart.tier_harga || 'UMUM');
+          }
+          addedCount++;
+        }
       }
     });
+    if (addedCount > 0) {
+      const jasa = Math.max(0, Number(racikanState.jasaRacik || 0));
+      const emb = Math.max(0, Number(racikanState.embalase || 0));
+      if (jasa > 0) cart.biaya_servis = Number(cart.biaya_servis || 0) + jasa;
+      if (emb > 0) cart.biaya_embalase = Number(cart.biaya_embalase || 0) + emb;
+      if (typeof global.posSaveCarts === 'function') global.posSaveCarts();
+    }
     const jasaTot = Number(racikanState.jasaRacik || 0) + Number(racikanState.embalase || 0);
-    global.toast(addedCount + ' bahan racikan masuk keranjang POS (+ est. tuslah & embalase ' + S().rp(jasaTot) + ')', 'ok');
-    if (global.navigateView) global.navigateView('pos', 'kasir');
+    if (skippedNames.length) {
+      global.toast('Stok tidak cukup untuk: ' + skippedNames.join(', '), 'warn');
+    }
+    if (addedCount > 0) {
+      global.toast(addedCount + ' bahan racikan masuk keranjang POS (+ tuslah & embalase ' + S().rp(jasaTot) + ')', 'ok');
+      if (global.navigateView) global.navigateView('pos', 'kasir');
+    } else if (!skippedNames.length) {
+      global.toast('Pilih bahan obat terlebih dahulu sebelum mengirim ke POS.', 'warn');
+    }
   };
 
   global.printEtiketSample = (jenis) => {
@@ -13468,7 +13498,9 @@ S. prn 3 dd 1 tab</textarea>
     const st = S().AppState;
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const candidates = [st.activeShift, ...(Array.isArray(st.shiftHistory) ? st.shiftHistory : []), ...(Array.isArray(st.shiftArchive) ? st.shiftArchive : [])].filter(Boolean);
-    const sh = candidates.find((s) => String(s.id_shift || s.kode || '') === String(kode || '')) || candidates[0] || null;
+    const sh = kode
+      ? (candidates.find((s) => String(s.id_shift || s.kode || '') === String(kode || '')) || null)
+      : (candidates[0] || null);
     if (!sh) {
       global.toast('Data rincian shift tidak ditemukan pada riwayat saat ini.', 'warn');
       return;
@@ -15016,8 +15048,12 @@ S. prn 3 dd 1 tab</textarea>
           list[idx].min_tx = minTx;
         }
       } else {
+        const maxPayNum = list.reduce((mx, p) => {
+          const m = String(p.id || '').match(/^PAY-(\d+)$/i);
+          return m ? Math.max(mx, Number(m[1])) : mx;
+        }, 0);
         list.push({
-          id: 'PAY-' + String(list.length + 1).padStart(3, '0'),
+          id: 'PAY-' + String(maxPayNum + 1).padStart(3, '0'),
           nama,
           deskripsi,
           is_asuransi: activePayTypeIsAsuransi,
@@ -15386,7 +15422,10 @@ S. prn 3 dd 1 tab</textarea>
             </div>
             <div class="ons-cockpit-card">
               <span class="ons-cockpit-label">Blind Count Shift</span>
-              <span class="ons-cockpit-val ${cfg.blind_count_tutup_shift !== false ? 'text-blue-600' : 'text-slate-500'}">${cfg.blind_count_tutup_shift !== false ? 'Wajib Blind Count' : 'Tutup Bebas'}</span>
+              ${(() => {
+                const isBlindShift = (cfg.blind_cash_count !== undefined ? cfg.blind_cash_count : cfg.blind_count_tutup_shift) !== false;
+                return `<span class="ons-cockpit-val ${isBlindShift ? 'text-blue-600' : 'text-slate-500'}">${isBlindShift ? 'Wajib Blind Count' : 'Tutup Bebas'}</span>`;
+              })()}
               
             </div>
             <div class="ons-cockpit-card">
@@ -15806,7 +15845,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.119.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.120.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -18412,9 +18451,10 @@ S. prn 3 dd 1 tab</textarea>
     const p = DOSAGE_PRESETS.find((x) => x.id === presetId);
     const obNama = (p && p.nama) || dosageState.namaObat;
     const matching = (st.masterObat || []).find((o) => {
-      const hay = String(o.nama_dagang || '').toLowerCase();
+      const hay = (String(o.nama_dagang || '') + ' ' + String(o.zat_aktif || '')).toLowerCase();
       const needle = obNama.split(' ')[0].toLowerCase();
-      return hay.includes(needle);
+      const gen = p && p.generik ? String(p.generik).split(' ')[0].toLowerCase() : '';
+      return hay.includes(needle) || (gen && hay.includes(gen));
     });
 
     const res = computeDosageCalculation(dosageState, p);
@@ -18433,24 +18473,34 @@ S. prn 3 dd 1 tab</textarea>
       if (isModal && typeof ONSStore.closeModal === 'function') {
         ONSStore.closeModal();
       }
-      if (st.currentView === 'pos' && typeof global.renderActiveView === 'function') {
+      if ((st.activeView === 'pos' || st.currentView === 'pos') && typeof global.renderActiveView === 'function') {
         global.renderActiveView();
       }
     } else if (matching && st.carts && st.carts[st.activeCartIdx]) {
-      st.carts[st.activeCartIdx].items.push({
+      const targetCart = st.carts[st.activeCartIdx];
+      const uOpts = typeof S().getObatUnitOptions === 'function'
+        ? S().getObatUnitOptions(matching)
+        : [{ label: matching.satuan_1 || matching.satuan_dasar || 'Botol', satuan: matching.satuan_1 || matching.satuan_dasar || 'Botol', faktor: 1, harga: Number(matching.harga_jual_1 || matching.harga_umum || 0) }];
+      const baseOpt = uOpts[0] || { satuan: matching.satuan_dasar || 'Botol', faktor: 1, harga: Number(matching.harga_jual_1 || matching.harga_umum || 0) };
+      const unitHarga = Number(baseOpt.harga !== undefined ? baseOpt.harga : (matching.harga_jual_1 || matching.harga_umum || 0));
+      targetCart.items.push({
         id_obat: matching.id_obat,
         nama_dagang: matching.nama_dagang,
-        satuan: matching.satuan_dasar || 'Botol',
-        harga_satuan: Number(matching.harga_umum || 0),
+        satuan: baseOpt.satuan || matching.satuan_dasar || 'Botol',
+        harga_jual: unitHarga,
+        hpp_unit: Number(matching.hpp_avg || matching.hpp_terakhir || 0),
+        diskon_item: 0,
+        faktor_konversi: Math.max(1, Number(baseOpt.faktor || 1)),
+        unitOptions: uOpts,
         qty: 1,
-        subtotal: Number(matching.harga_umum || 0),
+        subtotal: unitHarga,
         aturan_pakai: aturan
       });
       global.toast('Obat berhasil dimasukkan ke keranjang kasir!', 'ok');
       if (isModal && typeof ONSStore.closeModal === 'function') {
         ONSStore.closeModal();
       }
-      if (st.currentView === 'pos' && typeof global.renderActiveView === 'function') {
+      if ((st.activeView === 'pos' || st.currentView === 'pos') && typeof global.renderActiveView === 'function') {
         global.renderActiveView();
       }
     } else {

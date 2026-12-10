@@ -12,8 +12,8 @@
     BARU: { badge: 'bpom-terbatas', label: 'BARU' },
     DIRACIK_APJ: { badge: 'bpom-prekursor', label: 'DIRACIK APJ' },
     SIAP_DIAMBIL: { badge: 'bpom-bebas', label: 'SIAP DIAMBIL' },
-    SIAP_KIRIM: { badge: 'bpom-bebas', label: 'SIAP DIAMBIL' },
-    DIKIRIM_KURIR: { badge: 'bpom-bebas', label: 'SIAP DIAMBIL' },
+    SIAP_KIRIM: { badge: 'bpom-bebas', label: 'SIAP KIRIM' },
+    DIKIRIM_KURIR: { badge: 'bpom-prekursor', label: 'DIKIRIM KURIR' },
     SELESAI: { badge: 'bpom-bebas', label: 'SELESAI' },
     BATAL: { badge: 'bpom-keras', label: 'BATAL' }
   };
