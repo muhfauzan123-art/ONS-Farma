@@ -1706,7 +1706,7 @@
       return sum + (Number(b.qty_sisa || 0) * hpp);
     }, 0);
     const currentStockUnits = activeBatches.reduce((sum, b) => sum + Number(b.qty_sisa || 0), 0);
-    return { activeBatches, expiredBatches, nearEdBatches, lossProducts, zeroProducts, defectaProducts, currentStockVal, currentStockUnits };
+    return { activeBatches, expiredBatches, nearEdBatches, lossProducts, zeroProducts, defectaProducts, currentStockVal, totalNilaiAset: currentStockVal, currentStockUnits };
   }
 
   /**
@@ -7805,6 +7805,9 @@
   global.openPosCheckoutModal = (metode, total) => {
     const cart = S().AppState.carts[S().AppState.activeCartIdx];
     if (!cart || !cart.items.length) { global.toast('Keranjang masih kosong!', 'warn'); return; }
+    if (total === undefined || total === null || !Number.isFinite(Number(total))) {
+      total = computePosCartTotals(cart).grandTotal;
+    }
     for (const it of cart.items) {
       const needBase = _cartBaseQtyForObat(cart, it.id_obat, -1);
       const sellStok = S().getSellableStok(it.id_obat);
@@ -7881,6 +7884,18 @@
       ${isOverKasirDisc ? `<div class="p-3 rounded-xl border border-amber-500 bg-amber-500/15 text-xs space-y-1 text-amber-800 dark:text-amber-200">
         <div class="font-extrabold">GUARD BATAS DISKON KASIR (${discPctCart}% &gt; Maks ${maxKasirDiscPct}%)</div>
         <div>Total diskon <b class="font-mono-num">${S().rp(totalDiscCart)}</b> (${discPctCart}%) melebihi batas maksimal diskon kasir (${maxKasirDiscPct}%). Wajib otorisasi PIN Pemilik/APJ.</div>
+      </div>` : ''}
+
+      ${maxRedeemPoin > 0 ? `<div class="p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 space-y-1.5 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <label for="posRedeemPoinInp" class="font-bold text-emerald-700 dark:text-emerald-300">Tukar Poin Loyalitas Member (1 Poin = Rp 100)</label>
+          <span class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">Saldo: <b>${Number(member.poin_loyalitas || 0)}</b> pts (Maks ${maxRedeemPoin})</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="posRedeemPoinInp" type="number" min="0" max="${maxRedeemPoin}" value="0" oninput="window.onPosModalRedeemChange(${total})" class="ons-input font-mono-num text-xs flex-1 py-1.5"/>
+          <button type="button" onclick="const el=document.getElementById('posRedeemPoinInp');if(el){el.value=${maxRedeemPoin};window.onPosModalRedeemChange(${total});}" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Pakai Maks</button>
+        </div>
+        <div id="posRedeemDiscInfo" class="text-[11px] font-mono-num text-emerald-600">Potongan poin: Rp 0</div>
       </div>` : ''}
 
       ${metode === 'QRIS' ? `<div class="text-center space-y-2 p-3 rounded-xl border" style="border-color:var(--ons-border)">
@@ -8025,6 +8040,24 @@
     const pts = Math.max(0, Number((document.getElementById('posRedeemPoinInp') || {}).value || 0));
     return Math.max(0, Number(baseTotal || 0) - pts * 100);
   }
+
+  global.onPosModalRedeemChange = (baseTotal) => {
+    const inp = document.getElementById('posRedeemPoinInp');
+    if (inp) {
+      const maxPts = Number(inp.max || 0);
+      let pts = Math.max(0, Math.floor(Number(inp.value || 0)));
+      if (maxPts > 0 && pts > maxPts) { pts = maxPts; inp.value = String(pts); }
+      const info = document.getElementById('posRedeemDiscInfo');
+      if (info) info.textContent = 'Potongan poin: ' + S().rp(pts * 100);
+    }
+    const net = _getModalNetTotal(baseTotal);
+    const disp = document.getElementById('posModalTotalDisplay');
+    if (disp) disp.textContent = S().rp(net);
+    const qSpan = document.getElementById('posQrisAmtSpan');
+    if (qSpan) qSpan.textContent = S().rp(net);
+    if (typeof global.updatePosTunaiChange === 'function') global.updatePosTunaiChange(baseTotal);
+    if (typeof global.updatePosPiutangSisa === 'function') global.updatePosPiutangSisa(net);
+  };
 
   global.updatePosTunaiChange = (baseTotal) => {
     const net = _getModalNetTotal(baseTotal);
@@ -8269,6 +8302,7 @@
       delivery_info: cart.delivery_info || null,
       id_member: cart.id_member,
       tier_harga: cart.tier_harga || (cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM'),
+      tgl_transaksi: cart.tgl_transaksi || '',
       pelanggan_nama: piutangNama || cart.pelanggan_nama || (member && member.nama_pasien) || 'Pasien Umum',
       dokter_nama: cart.dokter_nama || '',
       sales_nama: cart.sales_nama || '',
@@ -8337,7 +8371,7 @@
         APJ_SIPA: prof.sipa_pemilik || '-',
         LOGO_URL: prof.logo_usaha_url || prof.logo_url || '',
         NOTA: notaNo,
-        TANGGAL: new Date().toLocaleString('id-ID'),
+        TANGGAL: cart.tgl_transaksi ? new Date(cart.tgl_transaksi + 'T' + new Date().toTimeString().slice(0, 8)).toLocaleString('id-ID') : new Date().toLocaleString('id-ID'),
         KASIR: (st.user && st.user.nama_lengkap) || 'Kasir',
         PELANGGAN: payload.pelanggan_nama,
         METODE: metode + (detailSplit ? (' (' + detailSplit + ')') : ''),
@@ -8373,6 +8407,7 @@
       cart.no_wa = '';
       cart.held_note = '';
       cart.held_at = '';
+      cart.tgl_transaksi = '';
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     } catch (e) {
       playPosBeep('err');

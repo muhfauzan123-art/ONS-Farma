@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.112.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.113.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1153,7 +1153,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.112.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.113.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -1423,8 +1423,11 @@
         }
       });
 
+      const txDateRaw = String(d.tgl_transaksi || '').trim();
+      const txIsoYmd = /^\d{4}-\d{2}-\d{2}/.test(txDateRaw) ? txDateRaw.slice(0, 10) : isoToday;
+      const txNowIso = (txIsoYmd !== isoToday) ? (txIsoYmd + 'T' + nowIso.slice(11)) : nowIso;
       const trxId = 'TRX-' + Math.floor(1000 + Math.random() * 9000);
-      const noInv = 'INV-' + isoToday.replace(/-/g, '') + '-' + String(db.penjualan.length + 1).padStart(3, '0');
+      const noInv = 'INV-' + txIsoYmd.replace(/-/g, '') + '-' + String(db.penjualan.length + 1).padStart(3, '0');
       let totalHpp = 0;
       let totalBrutoItems = 0;
       const outDetails = [];
@@ -1477,7 +1480,7 @@
           outDetails.push(detObj);
           db.mutasi_stok.unshift({
             id_mutasi: 'MUT-' + Date.now() + Math.random().toString(36).slice(2, 5),
-            timestamp: nowIso, cabang_id: cabang, id_obat: it.id_obat, nama_dagang: obat.nama_dagang || it.id_obat,
+            timestamp: txNowIso, cabang_id: cabang, id_obat: it.id_obat, nama_dagang: obat.nama_dagang || it.id_obat,
             id_batch: b.id_batch, no_batch: b.no_batch, tgl_kadaluarsa: b.tgl_kadaluarsa || '', jenis_mutasi: 'PENJUALAN_POS', qty_ubah: -cut,
             stok_akhir: b.qty_sisa, referensi_id: noInv, user_id: userId, catatan: 'Checkout POS FEFO ' + (d.channel || 'Toko Fisik')
           });
@@ -1509,7 +1512,7 @@
       const trx = {
         id_transaksi: trxId,
         no_invoice: noInv,
-        tanggal: nowIso,
+        tanggal: txNowIso,
         cabang_id: d.cabang_id || cabang || 'ONS-01',
         shift_id: activeShiftId,
         kasir_id: userId,
@@ -1548,7 +1551,7 @@
         createdPiutang = {
           id_piutang: 'PTG-' + Date.now().toString().slice(-6),
           no_invoice: noInv,
-          tanggal_trx: nowIso,
+          tanggal_trx: txNowIso,
           tgl_jatuh_tempo: d.tgl_jatuh_tempo || jtDefault,
           cabang_id: trx.cabang_id,
           id_member: trx.id_member,
@@ -1566,9 +1569,9 @@
         db.piutang_pelanggan.unshift(createdPiutang);
         if (dp > 0) {
           const jDp = {
-            id_jurnal: 'JRN-' + Date.now() + '-DP', tanggal: nowIso, cabang_id: trx.cabang_id,
+            id_jurnal: 'JRN-' + Date.now() + '-DP', tanggal: txNowIso, cabang_id: trx.cabang_id,
             jenis_trx: 'MASUK_PIUTANG', kategori: 'DP Piutang POS (' + noInv + ')', nominal: dp,
-            metode: 'TUNAI', referensi_id: noInv + ' [AKUN:KAS-01]', periode_bulan: isoToday.slice(0, 7),
+            metode: 'TUNAI', referensi_id: noInv + ' [AKUN:KAS-01]', periode_bulan: txIsoYmd.slice(0, 7),
             status_lock: 'TERBUKA', user_id: userId
           };
           db.jurnal_keuangan.push(jDp);

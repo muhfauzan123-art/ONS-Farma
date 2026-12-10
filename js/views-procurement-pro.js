@@ -1023,6 +1023,36 @@
     </div>`;
   }
 
+  function _getFilteredSuratPesanan() {
+    const st = S().AppState;
+    const allSp = st.suratPesanan || [];
+    const q = spSearchQ.trim().toLowerCase();
+    const qTokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const matchSpQuery = (sp, tokens) => {
+      if (!tokens.length) return true;
+      const itemsText = parseSpItems(sp).map((x) => `${x.nama_dagang || ''} ${x.zat_aktif || ''} ${x.golongan_bpom || ''} ${x.satuan_dasar || ''} ${x.id_obat || ''} ${x.keterangan || ''}`).join(' ');
+      const isoDate = String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
+      const dispDate = isoDate ? S().formatTgl(isoDate) : '';
+      const hay = `${sp.id_sp || ''} ${sp.no_sp || ''} ${sp.nama_pbf || ''} ${sp.id_pbf || ''} ${sp.no_faktur_pbf || ''} ${sp.golongan_sp || ''} ${sp.metode_pembayaran || ''} ${sp.status_sp || ''} ${sp.dibuat_oleh || ''} ${sp.catatan || ''} ${sp.tgl_diterima || ''} ${isoDate} ${dispDate} ${itemsText}`.toLowerCase();
+      return tokens.every((tok) => hay.includes(tok));
+    };
+    return allSp.filter((sp) => {
+      const s = String(sp.status_sp || 'MENUNGGU_BARANG').toUpperCase();
+      if (spFilterStatus === 'MENUNGGU' && (s === 'SELESAI_DITERIMA' || s === 'DITERIMA_SEBAGIAN' || s === 'DIBATALKAN')) return false;
+      if (spFilterStatus === 'SEBAGIAN' && s !== 'DITERIMA_SEBAGIAN') return false;
+      if (spFilterStatus === 'SELESAI' && s !== 'SELESAI_DITERIMA') return false;
+      if (spFilterStatus === 'BATAL' && s !== 'DIBATALKAN') return false;
+      if (spFilterStatus !== 'BATAL' && spFilterStatus !== 'SEMUA' && s === 'DIBATALKAN') return false;
+      if (spFilterPbf && sp.id_pbf !== spFilterPbf && sp.nama_pbf !== spFilterPbf) return false;
+      if (spFilterGol && spFilterGol !== 'SEMUA' && String(sp.golongan_sp || 'REGULER').toUpperCase() !== spFilterGol) return false;
+      const tStr = String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
+      if (spDateFrom && tStr && tStr < spDateFrom) return false;
+      if (spDateTo && tStr && tStr > spDateTo) return false;
+      if (!matchSpQuery(sp, qTokens)) return false;
+      return true;
+    });
+  }
+
   function renderSuratPesananTab() {
     const st = S().AppState;
     const prof = (S().getStoreProfile && S().getStoreProfile()) || {};
@@ -1055,21 +1085,7 @@
     const qTokens = q ? q.split(/\s+/).filter(Boolean) : [];
     const archiveQueryOnlyCount = qTokens.length ? allSp.filter((sp) => matchSpQuery(sp, qTokens)).length : 0;
 
-    const rows = allSp.filter((sp) => {
-      const s = String(sp.status_sp || 'MENUNGGU_BARANG').toUpperCase();
-      if (spFilterStatus === 'MENUNGGU' && (s === 'SELESAI_DITERIMA' || s === 'DITERIMA_SEBAGIAN' || s === 'DIBATALKAN')) return false;
-      if (spFilterStatus === 'SEBAGIAN' && s !== 'DITERIMA_SEBAGIAN') return false;
-      if (spFilterStatus === 'SELESAI' && s !== 'SELESAI_DITERIMA') return false;
-      if (spFilterStatus === 'BATAL' && s !== 'DIBATALKAN') return false;
-      if (spFilterStatus !== 'BATAL' && spFilterStatus !== 'SEMUA' && s === 'DIBATALKAN') return false;
-      if (spFilterPbf && sp.id_pbf !== spFilterPbf && sp.nama_pbf !== spFilterPbf) return false;
-      if (spFilterGol && spFilterGol !== 'SEMUA' && String(sp.golongan_sp || 'REGULER').toUpperCase() !== spFilterGol) return false;
-      const tStr = String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
-      if (spDateFrom && tStr && tStr < spDateFrom) return false;
-      if (spDateTo && tStr && tStr > spDateTo) return false;
-      if (!matchSpQuery(sp, qTokens)) return false;
-      return true;
-    });
+    const rows = _getFilteredSuratPesanan();
 
     if (spSearchRestoreSel) {
       const restore = spSearchRestoreSel;

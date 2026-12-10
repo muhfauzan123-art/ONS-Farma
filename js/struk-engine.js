@@ -188,7 +188,7 @@
     const siaToko = src.SIA_TOKO || prof.no_sia || '';
     const apjNama = src.APJ_NAMA || prof.nama_pemilik || '';
     const apjSipa = src.APJ_SIPA || prof.sipa_pemilik || '';
-    const logoUrl = src.LOGO_URL || prof.logo_url || '';
+    const logoUrl = src.LOGO_URL || prof.logo_usaha_url || prof.logo_url || '';
     const qrUrl = src.QR_URL || src.URL_VERIFIKASI || '';
     const dibayar = src.DIBAYAR !== undefined ? src.DIBAYAR : (src.DITERIMA !== undefined ? src.DITERIMA : (src.TOTAL || 0));
     const ppn = src.PPN !== undefined ? src.PPN : (src.PAJAK !== undefined ? src.PAJAK : 0);
@@ -435,7 +435,9 @@
         const barVal = p.value || norm.NOTA || '';
         if (barVal) {
           let barSvg = '';
-          if (global.ONSBarcode && typeof global.ONSBarcode.svg === 'function') {
+          if (global.ONSCode128 && typeof global.ONSCode128.toSvg === 'function') {
+            try { barSvg = global.ONSCode128.toSvg(barVal, { height: 28, width: 1.2, displayValue: false }); } catch (_) { barSvg = ''; }
+          } else if (global.ONSBarcode && typeof global.ONSBarcode.svg === 'function') {
             barSvg = global.ONSBarcode.svg(barVal, { height: 28, width: 1.2 });
           }
           parts.push(`<div style="text-align:center;margin:5px 0;">${barSvg}<div style="font-size:9.5px;letter-spacing:1.2px;margin-top:2px;">${escHtml(barVal)}</div></div>`);

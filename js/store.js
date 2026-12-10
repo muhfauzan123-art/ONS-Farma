@@ -3411,7 +3411,9 @@
     const pad2 = (n) => String(n).padStart(2, '0');
     const stamp = `${pad2(now.getDate())}-${pad2(now.getMonth() + 1)}-${now.getFullYear()}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
     const filename = `ONS_Farma_Backup_${stamp}.json`;
-    _triggerDownload(filename, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8;');
+    const jsonStr = JSON.stringify(payload, null, 2);
+    const blob = typeof Blob === 'function' ? new Blob([jsonStr], { type: 'application/json;charset=utf-8;' }) : jsonStr;
+    _triggerDownload(blob, filename);
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(LAST_BACKUP_KEY, JSON.stringify({ timestamp: payload.exported_at, filename }));

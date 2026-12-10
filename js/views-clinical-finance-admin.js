@@ -78,22 +78,11 @@
   let settingsTab = 'profil'; // profil | akun | struk | vault | audit
   let profileMediaDraft = { foto: null, logo: null };
   let profileDocsDraft = {};
-  const _todayIso = new Date().toISOString().slice(0, 10);
-  const _curMonth = _todayIso.slice(0, 7);
   let billingCache = {
-    tagihan: [
-      { ID: 'TGH-HC01', Periode: _curMonth, ID_Pasien: 'MBR-001', Nama_Pasien: 'Tn. Bambang Suryono', HP_Pasien: '6281234567801', Program: 'MEMBER_RUTIN', Kategori: 'HOME_PHARMACY_CARE', Deskripsi: 'Paket Home Pharmacy Care & Konseling Hipertensi', Nominal: 175000, Potongan: 25000, Netto: 150000, Terbayar: 0, Status: 'MENUNGGU_VERIFIKASI', JatuhTempo: _todayIso, TglTerbit: _todayIso, Catatan: 'Subsidi member senior Rp 25.000', DibuatOleh: 'Apoteker Penanggung Jawab' },
-      { ID: 'TGH-HC02', Periode: _curMonth, ID_Pasien: 'MBR-002', Nama_Pasien: 'Ny. Hj. Aminah Kusuma', HP_Pasien: '6281234567802', Program: 'MEMBER_RUTIN', Kategori: 'TERAPI_RUTIN_BULANAN', Deskripsi: 'Antar Paket Insulin + Jarum Pen Novofine', Nominal: 220000, Potongan: 0, Netto: 220000, Terbayar: 0, Status: 'BELUM_BAYAR', JatuhTempo: _todayIso, TglTerbit: _todayIso, Catatan: '', DibuatOleh: 'Apoteker Penanggung Jawab' }
-    ],
-    pending: [
-      { GrupBayar: 'GRP-202611-01', ID_Tagihan: 'TGH-HC01', NominalBayar: 150000, MetodeBayar: 'TRANSFER_BANK', BuktiUrl: 'https://placehold.co/400x300?text=Bukti+Transfer+BCA', Status: 'MENUNGGU_VERIFIKASI', DibuatOleh: 'Tn. Bambang Suryono' }
-    ],
-    history: [
-      { NoKwitansi: 'KW-2026-0001', GrupBayar: 'GRP-202610-09', ID_Tagihan: 'TGH-HC00', NominalBayar: 175000, MetodeBayar: 'QRIS', DiverifikasiOleh: 'Apoteker Penanggung Jawab', TglVerifikasi: _todayIso, Sig: 'KW20260001' }
-    ],
-    potongan: [
-      { ID: 'POT-01', ID_Pasien: 'MBR-001', Nama_Pasien: 'Tn. Bambang Suryono', Kategori: 'SEMUA', JenisPotongan: 'SUBSIDI_LANSIA', Nilai: 25000, TipeNilai: 'NOMINAL', BerlakuDari: '2026-01', BerlakuSampai: '2026-12', Keterangan: 'Keringanan biaya antar Home Care Lansia', Aktif: 'YA' }
-    ]
+    tagihan: [],
+    pending: [],
+    history: [],
+    potongan: []
   };
   let docCache = { templates: [], docs: [], pejabat: [] };
   let mobilePreviewBp = '390px';
@@ -2860,7 +2849,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                       </div>
                     </td>
                   </tr>`;
-                }).join('') : '<tr><td colspan="6" class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Tidak ada pasien / member sesuai filter ini.</td></tr>'}
+                }).join('') : '<tr><td colspan="5" class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Tidak ada pasien / member sesuai filter ini.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -8759,6 +8748,9 @@ S. prn 3 dd 1 tab</textarea>
     if (typeof S().savePosRoundingConfig === 'function') {
       S().savePosRoundingConfig({ nominal, arah });
     }
+    if (typeof S().syncConfigPatch === 'function') {
+      S().syncConfigPatch({ pos_rounding: { nominal, arah } });
+    }
     if (typeof global.simulasiPosRounding === 'function') global.simulasiPosRounding();
     global.toast(nominal > 0 ? `Pembulatan POS diatur ke kelipatan ${S().rp(nominal)} (${arah}).` : 'Pembulatan otomatis POS dinonaktifkan.', 'ok');
   };
@@ -8827,7 +8819,9 @@ S. prn 3 dd 1 tab</textarea>
     if (!nama.trim()) return global.toast('Tulis nama obat yang ditanyakan pasien.', 'warn');
     const arr = _getLostSales();
     arr.push({ tanggal: new Date().toISOString().slice(0, 10), nama_obat: nama.trim(), qty, alasan: 'Tidak tersedia saat diminta' });
-    localStorage.setItem(LOST_SALES_KEY, JSON.stringify(arr.slice(-30)));
+    const trimmed = arr.slice(-30);
+    localStorage.setItem(LOST_SALES_KEY, JSON.stringify(trimmed));
+    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', trimmed, 'replace');
     global.toast('Permintaan tertolak dicatat untuk pertimbangan pengadaan PBF!', 'ok');
     global.renderActiveView();
   };
@@ -9386,6 +9380,24 @@ S. prn 3 dd 1 tab</textarea>
     `;
   }
 
+  function _getAnlHppRef(o) {
+    const hppLast = Number(o.hpp_terakhir || 0);
+    const hppAvg = Number(o.hpp_avg || hppLast || 0);
+    const hppMaster = Number(o.harga_pokok || o.hpp_modal || 0);
+    if (anlHargaHppBasis === 'last') return hppLast || hppAvg || hppMaster;
+    if (anlHargaHppBasis === 'avg') return hppAvg || hppLast || hppMaster;
+    return hppMaster || Math.max(hppAvg, hppLast);
+  }
+
+  function _calcAnlTargetSellPrice(o) {
+    const hppRef = _getAnlHppRef(o);
+    const targetRatio = Math.min(0.85, Math.max(0.05, anlHargaTargetMarkup / 100));
+    const hargaJual = Number(o.harga_umum || 0);
+    const rawTarget = hppRef > 0 ? (hppRef / (1 - targetRatio)) : hargaJual;
+    const rekomendasiHarga = hppRef > 0 ? Math.ceil(rawTarget / 100) * 100 : hargaJual;
+    return { hppRef, hargaJual, rekomendasiHarga };
+  }
+
   function _renderAnlHargaSubTab() {
     const st = S().AppState;
     let countNaik = 0, countTurun = 0, countPerlu = 0, countAman = 0;
@@ -9393,14 +9405,10 @@ S. prn 3 dd 1 tab</textarea>
     const items = (st.masterObat || []).map((o) => {
       const hppLast = Number(o.hpp_terakhir || 0);
       const hppAvg = Number(o.hpp_avg || hppLast || 0);
-      const hppRef = anlHargaHppBasis === 'last' ? (hppLast || hppAvg) : (anlHargaHppBasis === 'avg' ? (hppAvg || hppLast) : (hppAvg || hppLast));
+      const { hppRef, hargaJual, rekomendasiHarga } = _calcAnlTargetSellPrice(o);
 
       const deltaHpp = hppLast - hppAvg;
       const deltaPct = hppAvg > 0 ? Math.round((deltaHpp / hppAvg) * 1000) / 10 : 0;
-      const hargaJual = Number(o.harga_umum || 0);
-      const targetRatio = Math.min(0.85, Math.max(0.05, anlHargaTargetMarkup / 100));
-      const rawTarget = hppRef > 0 ? (hppRef / (1 - targetRatio)) : hargaJual;
-      const rekomendasiHarga = hppRef > 0 ? Math.ceil(rawTarget / 100) * 100 : hargaJual;
 
       let status = 'AMAN';
       if (deltaPct > 0) {
@@ -9467,7 +9475,7 @@ S. prn 3 dd 1 tab</textarea>
             ${filtered.length ? filtered.map((r, idx) => {
               const isChecked = anlHargaSelected.has(r.id_obat);
               const chgHtml = r.deltaPct > 0
-                ? `<span class="badge-bpom bpom-narkotika font-bold">+?${r.deltaPct}% (+?${S().rp(r.deltaHpp)})</span>`.replace('?', '')
+                ? `<span class="badge-bpom bpom-narkotika font-bold">+${r.deltaPct}% (+${S().rp(r.deltaHpp)})</span>`
                 : (r.deltaPct < 0
                   ? `<span class="badge-bpom bpom-bebas font-bold">${r.deltaPct}% (${S().rp(r.deltaHpp)})</span>`
                   : '<span style="color:var(--ons-text-soft)">0%</span>');
@@ -9614,10 +9622,8 @@ S. prn 3 dd 1 tab</textarea>
       return minVal !== null ? stok <= minVal : stok <= 0;
     }).length;
     const needPriceCount = (st.masterObat || []).filter((o) => {
-      const hpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
-      const targetRatio = Math.min(0.85, Math.max(0.05, anlHargaTargetMarkup / 100));
-      const targetPrice = hpp > 0 ? (hpp / (1 - targetRatio)) : Number(o.harga_umum || 0);
-      return Math.ceil(targetPrice / 100) * 100 > Number(o.harga_umum || 0);
+      const { hppRef, hargaJual, rekomendasiHarga } = _calcAnlTargetSellPrice(o);
+      return rekomendasiHarga > hargaJual || (hppRef > 0 && hargaJual <= hppRef);
     }).length;
 
     let subTabHtml = '';
@@ -9764,12 +9770,7 @@ S. prn 3 dd 1 tab</textarea>
     const st = S().AppState;
     const o = (st.masterObat || []).find((m) => m.id_obat === idObat);
     if (!o) return global.toast('Produk tidak ditemukan.', 'err');
-    const hppLast = Number(o.hpp_terakhir || 0);
-    const hppAvg = Number(o.hpp_avg || hppLast || 0);
-    const hppRef = anlHargaHppBasis === 'last' ? (hppLast || hppAvg) : (anlHargaHppBasis === 'avg' ? (hppAvg || hppLast) : (hppAvg || hppLast));
-    const targetRatio = Math.min(0.85, Math.max(0.05, anlHargaTargetMarkup / 100));
-    const rawTarget = hppRef > 0 ? (hppRef / (1 - targetRatio)) : Number(o.harga_umum || 0);
-    const newPrice = Math.ceil(rawTarget / 100) * 100;
+    const newPrice = _calcAnlTargetSellPrice(o).rekomendasiHarga;
     const sat1 = String(o.satuan_1 || o.satuan_dasar || 'Tablet').trim();
     const sat2 = String(o.satuan_2 !== undefined ? o.satuan_2 : (o.satuan_sedang || '')).trim();
     const sat3 = String(o.satuan_3 !== undefined ? o.satuan_3 : (o.satuan_besar || '')).trim();
@@ -9802,13 +9803,8 @@ S. prn 3 dd 1 tab</textarea>
     const st = S().AppState;
     const targetList = (st.masterObat || []).filter((o) => {
       if (anlHargaSelected.size > 0) return anlHargaSelected.has(o.id_obat);
-      const hppLast = Number(o.hpp_terakhir || 0);
-      const hppAvg = Number(o.hpp_avg || hppLast || 0);
-      const hppRef = anlHargaHppBasis === 'last' ? (hppLast || hppAvg) : (anlHargaHppBasis === 'avg' ? (hppAvg || hppLast) : (hppAvg || hppLast));
-      const targetRatio = Math.min(0.85, Math.max(0.05, anlHargaTargetMarkup / 100));
-      const rawTarget = hppRef > 0 ? (hppRef / (1 - targetRatio)) : Number(o.harga_umum || 0);
-      const newPrice = Math.ceil(rawTarget / 100) * 100;
-      return newPrice > Number(o.harga_umum || 0);
+      const { hargaJual, rekomendasiHarga } = _calcAnlTargetSellPrice(o);
+      return rekomendasiHarga > hargaJual;
     });
 
     if (!targetList.length) {
@@ -9816,12 +9812,7 @@ S. prn 3 dd 1 tab</textarea>
     }
 
     const items = targetList.map((o) => {
-      const hppLast = Number(o.hpp_terakhir || 0);
-      const hppAvg = Number(o.hpp_avg || hppLast || 0);
-      const hppRef = anlHargaHppBasis === 'last' ? (hppLast || hppAvg) : (anlHargaHppBasis === 'avg' ? (hppAvg || hppLast) : (hppAvg || hppLast));
-      const targetRatio = Math.min(0.85, Math.max(0.05, anlHargaTargetMarkup / 100));
-      const rawTarget = hppRef > 0 ? (hppRef / (1 - targetRatio)) : Number(o.harga_umum || 0);
-      const newPrice = Math.ceil(rawTarget / 100) * 100;
+      const newPrice = _calcAnlTargetSellPrice(o).rekomendasiHarga;
       const sat1 = String(o.satuan_1 || o.satuan_dasar || 'Tablet').trim();
       const sat2 = String(o.satuan_2 !== undefined ? o.satuan_2 : (o.satuan_sedang || '')).trim();
       const sat3 = String(o.satuan_3 !== undefined ? o.satuan_3 : (o.satuan_besar || '')).trim();
@@ -9930,17 +9921,15 @@ S. prn 3 dd 1 tab</textarea>
     const st = S().AppState;
     const dTag = new Date().toISOString().slice(0, 10);
     const rows = (st.masterObat || []).map((o, idx) => {
-      const hpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
-      const hj = Number(o.harga_umum || 0);
-      const saran = Math.ceil(hpp / 0.75 / 100) * 100;
+      const { hppRef, hargaJual, rekomendasiHarga } = _calcAnlTargetSellPrice(o);
       return {
         no: idx + 1,
         nama: o.nama_dagang || o.id_obat,
         satuan: o.satuan_dasar || 'Unit',
-        hpp_ref: hpp,
-        harga_jual: hj,
-        saran_harga: saran,
-        status: hj < saran ? 'PERLU_PENYESUAIAN' : 'AMAN'
+        hpp_ref: hppRef,
+        harga_jual: hargaJual,
+        saran_harga: rekomendasiHarga,
+        status: hargaJual < rekomendasiHarga ? 'PERLU_PENYESUAIAN' : 'AMAN'
       };
     });
     return S().exportDataset(fmt || 'xlsx', 'Analisis Harga Produk Apotek', `Analisis_Harga_${dTag}`, [
@@ -11401,7 +11390,8 @@ S. prn 3 dd 1 tab</textarea>
                   <td class="text-xs text-slate-500 max-w-xs truncate" title="${S().esc(l.catatan || '-')}">
                     ${S().esc(l.catatan || '-')}
                   </td>
-                  <td class="text-right">
+                  <td class="text-right whitespace-nowrap">
+                    <button type="button" onclick="window.openEditPresensiModal('${S().escJs(l.id_presensi || l.id || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-blue-600 hover:text-blue-800 mr-1" title="Koreksi Presensi">Edit</button>
                     <button type="button" onclick="window.deletePresensiLog('${S().escJs(l.id_presensi || l.id || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-red-500 hover:text-red-700" title="Hapus Log" aria-label="Hapus log presensi">&times;</button>
                   </td>
                 </tr>`;
@@ -15598,7 +15588,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.112.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.113.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -17669,7 +17659,7 @@ S. prn 3 dd 1 tab</textarea>
     if (!ls) return;
     const st = S().AppState;
     const ob = (st.masterObat || []).find((m) => m.id_obat === ls.id_obat || m.nama_dagang === ls.nama_obat);
-    const plansKey = 'ons_farma_v164_rencana_beli';
+    const plansKey = 'ONS_PURCHASE_PLANS_V1';
     let plans = [];
     try { plans = JSON.parse(localStorage.getItem(plansKey) || '[]'); } catch (e) {}
     if (!Array.isArray(plans)) plans = [];
@@ -17692,6 +17682,7 @@ S. prn 3 dd 1 tab</textarea>
       });
     }
     try { localStorage.setItem(plansKey, JSON.stringify(plans)); } catch (e) {}
+    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('purchase_plans', plans, 'replace');
     if (global.toast) global.toast(`"${namaProd}" berhasil dimasukkan ke Rencana Pembelian (Defecta).`, 'ok');
   };
 

@@ -6747,8 +6747,7 @@ html.dark .ons-ws-modal {
     padding: 0 !important;
   }
 
-  .ons-modal-box,
-  .ons-ws-modal {
+  .ons-modal-box:not(.is-full) {
     width: 100% !important;
     max-width: 100% !important;
     max-height: 88vh !important;
@@ -6810,6 +6809,11 @@ html, body {
 @media (max-width: 1023px) {
   .ons-pos-mobile-checkout-dock {
     bottom: calc(4.15rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (min-width: 1024px) {
+  .ons-pos-mobile-checkout-dock {
+    display: none !important;
   }
 }
 

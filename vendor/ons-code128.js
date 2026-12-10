@@ -23,5 +23,14 @@
     if(options.displayValue!==false){const t=document.createElementNS(ns,'text');t.setAttribute('x',String(width/2));t.setAttribute('y',String(margin+height+fontSize+2));t.setAttribute('text-anchor','middle');t.setAttribute('font-family','monospace');t.setAttribute('font-size',String(fontSize));t.textContent=String(value);el.appendChild(t);}
     return el;
   }
-  global.ONSCode128={encode,render};
+  function toSvg(value,options={}){
+    const text=String(value??'');
+    const bits=encode(text), moduleWidth=Number(options.width)||1.5, height=Number(options.height)||38, margin=Number(options.margin??3), fontSize=Number(options.fontSize)||11;
+    const quiet=10, totalModules=bits.length+quiet*2, width=totalModules*moduleWidth+margin*2, textHeight=options.displayValue===false?0:fontSize+5, totalH=height+textHeight+margin*2;
+    const escAttr=(s)=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const rects=[]; let i=0; while(i<bits.length){if(bits[i]==='1'){let j=i+1;while(j<bits.length&&bits[j]==='1')j++;rects.push(`<rect x="${margin+(quiet+i)*moduleWidth}" y="${margin}" width="${(j-i)*moduleWidth}" height="${height}" fill="#000"/>`);i=j;}else i++;}
+    const label=options.displayValue!==false?`<text x="${width/2}" y="${margin+height+fontSize+2}" text-anchor="middle" font-family="monospace" font-size="${fontSize}">${escAttr(text)}</text>`:'';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${totalH}" role="img" aria-label="Barcode ${escAttr(text)}" style="max-width:100%;height:${totalH}px;display:block;margin:0 auto;"><rect x="0" y="0" width="${width}" height="${totalH}" fill="#fff"/>${rects.join('')}${label}</svg>`;
+  }
+  global.ONSCode128={encode,render,toSvg};
 })(window);

@@ -4198,7 +4198,9 @@
         <div style="font-size:9pt;font-weight:bold;line-height:1.2;margin-bottom:1mm;text-align:left;">${S().esc(o.nama_dagang)}</div>
         <div style="font-size:7pt;color:#555;margin-bottom:1.5mm;text-align:left;">${S().esc(o.zat_aktif || '')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''}</div>
         <div style="padding:2mm 0;text-align:center;">
-          <div style="font-family:monospace;font-size:16pt;font-weight:bold;letter-spacing:2px;line-height:1;">||| |||| || ||||| |||</div>
+          ${(global.ONSCode128 && typeof global.ONSCode128.toSvg === 'function')
+            ? `<div style="display:flex;justify-content:center;">${global.ONSCode128.toSvg(codeVal, { height: 34, width: 1.4 })}</div>`
+            : '<div style="font-family:monospace;font-size:16pt;font-weight:bold;letter-spacing:2px;line-height:1;">||| |||| || ||||| |||</div>'}
           <div style="font-family:monospace;font-size:8pt;font-weight:bold;letter-spacing:1px;margin-top:1mm;">${S().esc(codeVal)}</div>
         </div>
         <div style="display:flex;justify-content:center;align-items:center;border-top:1px solid #ccc;padding-top:1.5mm;margin-top:1.5mm;font-size:8pt;">
@@ -4243,7 +4245,9 @@
             <div class="font-extrabold text-sm text-slate-900">${S().esc(o.nama_dagang)}</div>
             <div class="text-[10px] text-slate-500">${S().esc(o.zat_aktif || '')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''}</div>
             <div class="py-2 flex flex-col items-center justify-center">
-              <div class="font-mono text-xl font-bold tracking-widest px-3 py-1 bg-slate-50 border rounded text-slate-800">||| |||| || ||||| |||</div>
+              ${(global.ONSCode128 && typeof global.ONSCode128.toSvg === 'function')
+                ? `<div class="p-2 bg-white border rounded">${global.ONSCode128.toSvg(codeVal, { height: 38, width: 1.5 })}</div>`
+                : '<div class="font-mono text-xl font-bold tracking-widest px-3 py-1 bg-slate-50 border rounded text-slate-800">||| |||| || ||||| |||</div>'}
               <div class="font-mono text-[11px] font-bold mt-1 tracking-widest text-slate-700">${S().esc(codeVal)}</div>
             </div>
             <div class="flex items-center justify-center pt-1 border-t border-slate-200 text-[11px]">
@@ -4278,7 +4282,7 @@
     const codeVal = o.kode_kfa || o.id_obat || 'OBAT-001';
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
-    const sia = prof.sia || prof.no_izin || 'SIA: 503/Apt/DPMPTSP/2024';
+    const sia = prof.no_sia || prof.sia || prof.no_izin || 'SIA: 503/Apt/DPMPTSP/2024';
     const todayStr = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
     const shelfTalkerHtml = `
@@ -4368,7 +4372,7 @@
     const codeVal = o.kode_kfa || o.id_obat || 'OBAT-001';
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
-    const sia = prof.sia || prof.no_izin || 'SIA: 503/Apt/DPMPTSP/2024';
+    const sia = prof.no_sia || prof.sia || prof.no_izin || 'SIA: 503/Apt/DPMPTSP/2024';
     const todayStr = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
     const printHtml = `
@@ -9773,6 +9777,7 @@
   global.setGudangBatchQ = (v) => { gudangBatchQ = v || ''; global.renderActiveView(); };
   global.setGudangBatchFilter = (v) => { gudangBatchFilter = v || 'SEMUA'; global.renderActiveView(); };
   global.setEdDateRange = (f, t) => { edDateFrom = f || ''; edDateTo = t || ''; global.renderActiveView(); };
+  global.resetEdSearch = () => { gudangBatchQ = ''; edDateFrom = ''; edDateTo = ''; gudangBatchFilter = 'SEMUA'; global.renderActiveView(); };
   global.toggleEdBatchSelect = (idBatch, checked) => {
     if (checked) edSelectedIds.add(idBatch);
     else edSelectedIds.delete(idBatch);
@@ -12727,11 +12732,6 @@
                   ].map((f) => `<button onclick="window.setFakturListFilter('${f.id}')" class="ons-tab-btn ${fakturListFilter === f.id ? 'active' : ''}">${f.label}</button>`).join('')}
                 </div>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="window.openFakturDraftModal()" class="ons-btn ons-btn-emerald text-xs font-bold">Draft (${fakturDrafts.length})</button>
-                <button type="button" onclick="window.exportFakturList('xlsx')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
-                <button type="button" onclick="window.setFakturTab('input')" class="ons-btn ons-btn-primary text-xs font-bold">+ Faktur Pembelian</button>
-              </div>
             </div>
             ${fakturPilihanData === 'PRODUK' ? `
               <div class="ons-table-wrap">
@@ -13227,7 +13227,7 @@
     _writeLocalList(PLANS_KEY, list.filter((p) => p.id_plan !== idPlan));
     global.renderActiveView();
     if (target && typeof global.toast === 'function') {
-      global.toast('"' + (target.nama_dagang || 'Obat') + '" dihapus dari rencana', 'info', 5000, {
+      global.toast('"' + (target.nama_produk || target.nama_dagang || 'Obat') + '" dihapus dari rencana', 'info', 5000, {
         undoLabel: 'Urungkan',
         onUndo: () => {
           const cur = _readLocalList(PLANS_KEY);
@@ -13517,7 +13517,7 @@
           </div>
           <div class="text-right">
             <div class="text-[10px] font-semibold" style="color:var(--ons-text-soft)">Estimasi Nilai Pengadaan</div>
-            <div class="text-lg font-black font-mono-num text-emerald-600">${S().rp(totalEstRp)}</div>
+            <div id="ropHeaderEstTotal" class="text-lg font-black font-mono-num text-emerald-600">${S().rp(totalEstRp)}</div>
           </div>
         </div>
       </div>
@@ -13595,6 +13595,13 @@
     });
     const cntSpan = document.getElementById('ropCheckedCountSpan');
     if (cntSpan) cntSpan.textContent = String(count);
+    const estEl = document.getElementById('ropHeaderEstTotal');
+    if (estEl) estEl.textContent = S().rp(tot);
+    const applyBtn = document.getElementById('ropApplyBtn');
+    if (applyBtn) {
+      applyBtn.disabled = count <= 0;
+      applyBtn.textContent = '+ Terapkan ke Rencana Pembelian (' + count + ')';
+    }
   };
 
   global.applyRopSuggestionsToPlans = (sugList) => {
@@ -15566,6 +15573,18 @@
     renderObatKartuStokModalDialog();
   };
 
+  function _filterObatKartuStokMutasi(allMutasi, s) {
+    const f = s || {};
+    return (allMutasi || []).filter((m) => {
+      const dt = String(m.timestamp || '').slice(0, 10);
+      if (f.startDate && dt < f.startDate) return false;
+      if (f.endDate && dt > f.endDate) return false;
+      if (f.batchFilter && (m.no_batch || m.id_batch) !== f.batchFilter) return false;
+      if (f.gudangFilter && (m.gudang || m.cabang_id || 'Gudang Utama') !== f.gudangFilter) return false;
+      return true;
+    });
+  }
+
   function renderObatKartuStokModalDialog() {
     const st = S().AppState;
     const sId = String(modalKartuStokState.idObat != null ? modalKartuStokState.idObat : '').trim();
@@ -15583,14 +15602,7 @@
     ));
 
     // Filter mutasi berdasarkan kriteria
-    const filteredMutasi = allMutasi.filter((m) => {
-      const dt = String(m.timestamp || '').slice(0, 10);
-      if (s.startDate && dt < s.startDate) return false;
-      if (s.endDate && dt > s.endDate) return false;
-      if (s.batchFilter && (m.no_batch || m.id_batch) !== s.batchFilter) return false;
-      if (s.gudangFilter && (m.gudang || m.cabang_id || 'Gudang Utama') !== s.gudangFilter) return false;
-      return true;
-    });
+    const filteredMutasi = _filterObatKartuStokMutasi(allMutasi, s);
 
     const totalMasuk = filteredMutasi.filter((m) => Number(m.qty_ubah || 0) > 0).reduce((sum, m) => sum + Number(m.qty_ubah || 0), 0);
     const totalKeluar = filteredMutasi.filter((m) => Number(m.qty_ubah || 0) < 0).reduce((sum, m) => sum + Math.abs(Number(m.qty_ubah || 0)), 0);
@@ -15741,7 +15753,7 @@
     const ob = (st.masterObat || []).find((o) => o.id_obat === idObat);
     if (!ob) return;
     const s = modalKartuStokState;
-    const allMutasi = (st.mutasiStok || []).filter((m) => m.id_obat === ob.id_obat);
+    const allMutasi = _filterObatKartuStokMutasi((st.mutasiStok || []).filter((m) => m.id_obat === ob.id_obat), (s && s.idObat === ob.id_obat) ? s : null);
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
 
     const rowsHtml = allMutasi.map((m, idx) => {
@@ -17257,7 +17269,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.112.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.113.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
