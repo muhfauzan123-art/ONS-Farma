@@ -1,12 +1,12 @@
 /**
- * Service Worker PWA - Apotek ONS Farma Enterprise v18.105.5
+ * Service Worker PWA - Apotek ONS Farma Enterprise v18.105.6
  * Aturan Emas /gas-pwa-github:
  * - Path aset selalu relatif (./)
  * - Jangan pernah cache endpoint Google Apps Script (script.google.com / script.googleusercontent.com)
  * - Selalu sajikan UI instan dari cache untuk pengalaman bebas lag (<50ms)
  */
 
-const CACHE_VER = '18.105.5';
+const CACHE_VER = '18.105.6';
 const CACHE_NAME = 'ons-farma-pwa-v' + CACHE_VER;
 // Precache tepat sesuai URL ber-versi (?v=...) yang dimuat index.html (menghilangkan double-download 100%)
 const CORE_ASSETS = [
@@ -18,7 +18,6 @@ const CORE_ASSETS = [
   './vendor/ons-code128.js?v=' + CACHE_VER,
   './js/config.js?v=' + CACHE_VER,
   './js/struk-engine.js?v=' + CACHE_VER,
-  './js/demo-engine.js?v=' + CACHE_VER,
   './js/api-turbo.js?v=' + CACHE_VER,
   './js/store.js?v=' + CACHE_VER,
   './js/views-auth-dash-pos.js?v=' + CACHE_VER,
@@ -27,8 +26,9 @@ const CORE_ASSETS = [
   './icons/ons-farma-app-icon.png',
   './icons/apotek-ons-logo.png'
 ];
-// Modul ERP sekunder di-precache non-blocking saat aktivasi agar PWA 100% siap offline
+// Modul ERP sekunder (& demo-engine opsional saat diaktifkan kembali) di-precache non-blocking saat aktivasi
 const LAZY_ASSETS = [
+  './js/demo-engine.js?v=' + CACHE_VER,
   './vendor/ons-xlsx-export.js?v=' + CACHE_VER,
   './vendor/ons-xlsx-lite.js?v=' + CACHE_VER,
   './js/invoice-scanner.js?v=' + CACHE_VER,

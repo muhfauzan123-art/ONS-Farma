@@ -1114,7 +1114,8 @@
   }
 
   function renderLoginView(root) {
-    const demoMode = API().isDemoMode();
+    const demoEnabled = Boolean(API() && typeof API().isDemoFeatureEnabled === 'function' ? API().isDemoFeatureEnabled() : (global.ONS_CONFIG && global.ONS_CONFIG.ENABLE_DEMO_MODE === true));
+    const demoMode = demoEnabled && API().isDemoMode();
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaLogo = prof.logo_usaha_url || './icons/ons-farma-app-icon.png';
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
@@ -1305,10 +1306,10 @@
               <span class="ons-login-dot ${demoMode ? 'is-demo' : 'is-live'}"></span>
               <span>${demoMode ? 'Mode Demo' : 'Cloud Aktif'}</span>
             </button>
-            <span class="ons-login-sep" aria-hidden="true">&middot;</span>
+            ${demoEnabled ? `<span class="ons-login-sep" aria-hidden="true">&middot;</span>
             ${demoMode
               ? `<button type="button" onclick="window.switchBackendMode('LIVE')" class="ons-login-meta-link">Cloud Live</button>`
-              : `<button type="button" onclick="window.switchBackendMode('DEMO')" class="ons-login-meta-link">Mode Demo</button>`}
+              : `<button type="button" onclick="window.switchBackendMode('DEMO')" class="ons-login-meta-link">Mode Demo</button>`}` : ''}
             <span class="ons-login-sep ons-auth-mobile-only" aria-hidden="true">&middot;</span>
             <button type="button" onclick="window.openManualVerifyPrompt()" class="ons-login-meta-link ons-auth-mobile-only">Cek QR</button>
             <span class="ons-login-sep" aria-hidden="true">&middot;</span>
@@ -1437,11 +1438,17 @@
   };
 
   global.switchBackendMode = (mode) => {
+    const clean = String(mode || '').toUpperCase();
+    const demoEnabled = Boolean(API() && typeof API().isDemoFeatureEnabled === 'function' ? API().isDemoFeatureEnabled() : (global.ONS_CONFIG && global.ONS_CONFIG.ENABLE_DEMO_MODE === true));
+    if (clean === 'DEMO' && !demoEnabled) {
+      global.toast('Mode Demo sedang dinonaktifkan untuk operasional Cloud Live.', 'warn');
+      return;
+    }
     API().setModeOverride(mode);
-    if (mode === 'LIVE' && API() && typeof API().warmUpBackend === 'function') {
+    if (clean === 'LIVE' && API() && typeof API().warmUpBackend === 'function') {
       API().warmUpBackend();
     }
-    global.toast('Mode koneksi diubah ke: ' + (mode === 'LIVE' ? 'Live Google Apps Script' : 'Demo Sandbox'), 'info');
+    global.toast('Mode koneksi diubah ke: ' + (clean === 'LIVE' ? 'Live Google Apps Script' : 'Demo Sandbox'), 'info');
     global.renderApp();
   };
 

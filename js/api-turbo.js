@@ -20,21 +20,54 @@
   let _batchQueue = [];
   let _batchScheduled = false;
 
+  function isDemoFeatureEnabled() {
+    return Boolean(global.ONS_CONFIG && global.ONS_CONFIG.ENABLE_DEMO_MODE === true);
+  }
+
+  function _purgeStaleDemoStateIfDisabled() {
+    if (isDemoFeatureEnabled()) return;
+    try {
+      if (String(localStorage.getItem(MODE_KEY) || '').toUpperCase() === 'DEMO') {
+        localStorage.removeItem(MODE_KEY);
+      }
+    } catch (_) {}
+    try {
+      const sessRaw = sessionStorage.getItem(SESSION_KEY);
+      if (sessRaw) {
+        const parsed = JSON.parse(sessRaw);
+        if (parsed && parsed.token && String(parsed.token).indexOf('DEMO.') === 0) {
+          sessionStorage.removeItem(SESSION_KEY);
+          clearCachedReads();
+        }
+      }
+    } catch (_) {}
+  }
+
   function isDemoMode() {
+    if (!isDemoFeatureEnabled()) return false;
     const ovr = String(localStorage.getItem(MODE_KEY) || '').toUpperCase();
     if (ovr === 'DEMO') return true;
     if (ovr === 'LIVE') return false;
+    if (global.ONS_CONFIG && global.ONS_CONFIG.AUTO_ENABLE_DEMO_IF_UNCONFIGURED === false) {
+      return false;
+    }
     const url = (global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL) || '';
     return !url || url.indexOf('GANTI_DENGAN_ID') !== -1;
   }
 
   function setModeOverride(mode) {
     const clean = String(mode || 'AUTO').toUpperCase();
+    if (!isDemoFeatureEnabled() && clean === 'DEMO') {
+      try { localStorage.removeItem(MODE_KEY); } catch (_) {}
+      return false;
+    }
     if (clean === 'AUTO') localStorage.removeItem(MODE_KEY);
     else localStorage.setItem(MODE_KEY, clean);
+    return true;
   }
 
   function getSession() {
+    _purgeStaleDemoStateIfDisabled();
     try {
       const sessRaw = sessionStorage.getItem(SESSION_KEY);
       if (sessRaw) return JSON.parse(sessRaw);
@@ -263,6 +296,12 @@
     const cabang = (ses && ses.user && ses.user.cabang_id) || (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01';
 
     if (isDemoMode()) {
+      if (!global.ONSDemoEngine && typeof global._ensureDemoEngineLoaded === 'function') {
+        await global._ensureDemoEngineLoaded();
+      }
+      if (!global.ONSDemoEngine) {
+        throw new Error('Modul Demo Sandbox belum tersedia.');
+      }
       const payloadUser = ses && ses.user ? {
         uid: ses.user.id_user,
         nama: ses.user.nama_lengkap,
@@ -499,7 +538,10 @@
     clearCachedReads();
   }
 
+  _purgeStaleDemoStateIfDisabled();
+
   global.ONSApi = {
+    isDemoFeatureEnabled,
     isDemoMode,
     setModeOverride,
     getSession,
