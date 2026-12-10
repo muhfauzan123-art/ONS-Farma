@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.113.0"/>
+  <meta name="application-version" content="v18.114.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.113.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.114.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.113.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.113.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.114.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.114.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.113.0"></script>
-  <script src="./js/config.js?v=18.113.0"></script>
-  <script src="./js/struk-engine.js?v=18.113.0"></script>
-  <script src="./js/api-turbo.js?v=18.113.0"></script>
-  <script src="./js/store.js?v=18.113.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.113.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.114.0"></script>
+  <script src="./js/config.js?v=18.114.0"></script>
+  <script src="./js/struk-engine.js?v=18.114.0"></script>
+  <script src="./js/api-turbo.js?v=18.114.0"></script>
+  <script src="./js/store.js?v=18.114.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.114.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -866,7 +866,11 @@
             <button onclick="window.closeMobileDrawer();logoutUser();" class="ons-nav-btn ons-nav-logout-btn">${svgIcon('logout')}<span>Keluar Sesi</span></button>
           </div>
         </div>`;
-        dr.addEventListener('click', (e) => { if (e.target === dr) window.closeMobileDrawer(); });
+        dr.addEventListener('click', (e) => {
+          if (e.target === dr || (e.target && typeof e.target.closest === 'function' && !e.target.closest('.ons-drawer-panel'))) {
+            window.closeMobileDrawer();
+          }
+        });
         document.body.appendChild(dr);
       };
 
@@ -2258,10 +2262,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.113.0):
+       * Lazy Module Loader ERP (v18.114.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.113.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.114.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3149,7 +3153,7 @@
           <a href="#mainViewSlot" class="ons-skip-link" onclick="event.preventDefault();var m=document.getElementById('mainViewSlot');if(m){m.focus({preventScroll:false});m.scrollIntoView({behavior:'smooth'});}">Lewati ke Konten Utama</a>
           <div class="min-h-screen flex flex-col md:flex-row">
             <!-- Sidebar Desktop Menu Terstruktur v17.7 -->
-            <aside id="desktopSidebar" class="ons-sidebar ${sidebarCollapsed ? 'collapsed' : ''} shrink-0 p-2.5 flex flex-col justify-between ons-desktop-only sticky top-0 h-screen overflow-y-auto">
+            <aside id="desktopSidebar" class="ons-sidebar ${sidebarCollapsed ? 'collapsed' : ''} shrink-0 p-2.5 hidden md:flex flex-col justify-between ons-desktop-only sticky top-0 h-screen overflow-y-auto">
               <div>
                 <div class="ons-sb-brand-row flex items-center justify-between gap-2 px-1 py-2 mb-1.5 border-b ons-nav-divider">
                   <div class="flex items-center gap-2.5 min-w-0">
@@ -3197,19 +3201,19 @@
 
             <!-- Konten Utama -->
             <div class="flex-1 flex flex-col min-w-0">
-              <header class="ons-topbar h-14 border-b px-2.5 sm:px-4 flex items-center justify-between gap-2 sticky top-0 z-30">
-                <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
-                  <button onclick="window.openMobileDrawer ? window.openMobileDrawer() : window.toggleSidebarCollapsed()" aria-label="Buka Daftar Menu Apotek" class="ons-topbar-icon-btn w-9 h-9 rounded-xl md:hidden flex items-center justify-center shrink-0">${svgIcon('menu', 'w-5 h-5')}</button>
+              <header class="ons-topbar h-14 border-b px-2 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 sticky top-0 z-30">
+                <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
+                  <button onclick="window.openMobileDrawer ? window.openMobileDrawer() : window.toggleSidebarCollapsed()" aria-label="Buka Daftar Menu Apotek" class="ons-topbar-icon-btn w-10 h-10 rounded-xl md:hidden flex items-center justify-center shrink-0">${svgIcon('menu', 'w-5 h-5')}</button>
                   <div class="ons-topbar-crest min-w-0 flex items-center gap-1.5 shrink">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0 inline-block"></span>
-                    <span class="font-extrabold tracking-wide text-xs sm:text-[13px] truncate">${ONSStore.esc((ONSStore.getStoreProfile && ONSStore.getStoreProfile().nama_usaha) || 'Apotek ONS Farma')}</span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0 hidden sm:inline-block"></span>
+                    <span class="font-extrabold tracking-tight sm:tracking-wide text-[13px] truncate">${ONSStore.esc((ONSStore.getStoreProfile && ONSStore.getStoreProfile().nama_usaha) || 'Apotek ONS Farma')}</span>
                   </div>
                   ${(() => {
                     const cm = window.getConnStatusMeta ? window.getConnStatusMeta() : { cls: 'is-cloud', dotCls: 'bg-emerald-500', label: 'Cloud Sheets', desc: '' };
                     return `<button id="topbarConnPill" type="button" onclick="window.showConnStatusToast()" class="ons-conn-pill ${cm.cls} shrink-0 hidden lg:inline-flex" title="${ONSStore.esc(cm.desc)}"><span class="w-2 h-2 rounded-full ${cm.dotCls || 'bg-emerald-500'} shrink-0 inline-block"></span><span>${cm.label}</span></button>`;
                   })()}
                 </div>
-                <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <div class="flex items-center gap-1 sm:gap-2 shrink-0">
                   <button id="onsMobileScannerBtn" type="button" onclick="window.triggerGlobalMobileScanner()" aria-label="Pindai Barcode Obat dengan Kamera" title="Pindai Barcode / QR Obat Cepat" class="ons-topbar-icon-btn w-9 h-9 rounded-xl md:hidden flex items-center justify-center transition-all">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
                   </button>
@@ -3234,7 +3238,7 @@
                   <button id="pwaInstallBtn" onclick="window.triggerPwaInstall()" class="ons-btn ons-btn-primary text-xs hidden font-bold">Install</button>
                   <button onclick="window.lockScreenNow()" aria-label="Kunci Layar Segera" title="Kunci Layar Segera" class="ons-topbar-icon-btn hidden sm:flex h-9 px-2 sm:px-2.5 rounded-xl items-center justify-center gap-1 transition-all">${svgIcon('shield', 'w-4 h-4')}<span class="hidden xl:inline font-medium">Kunci</span></button>
                   <button onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="Ganti Tema Terang atau Malam" class="ons-topbar-icon-btn flex h-9 px-2 sm:px-2.5 rounded-xl items-center justify-center gap-1.5 transition-all" title="${st.darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Malam'}">${st.darkMode ? svgIcon('sun', 'w-4 h-4') : svgIcon('moon', 'w-4 h-4')}<span class="hidden xl:inline text-[11px] font-semibold">${st.darkMode ? 'Malam' : 'Terang'}</span></button>
-                  <button type="button" onclick="navigateView('settings','profil')" aria-label="Buka Profil Pengguna" class="ons-topbar-avatar w-8 h-8 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-xs" title="${ONSStore.esc(st.user.nama_lengkap || 'Profil Pengguna')}">
+                  <button type="button" onclick="navigateView('settings','profil')" aria-label="Buka Profil Pengguna" class="ons-topbar-avatar w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-xs" title="${ONSStore.esc(st.user.nama_lengkap || 'Profil Pengguna')}">
                     ${(fotoPem && ONSStore.getRole() === 'Pemilik')
                       ? `<img src="${ONSStore.esc(fotoPem)}" alt="Foto" class="w-full h-full rounded-full object-cover"/>`
                       : ONSStore.esc(initials)}
@@ -3276,6 +3280,7 @@
         if (!ONSApi.getSession()) return;
         if (e.key === 'Escape') {
           ONSStore.closeModal();
+          if (typeof window.closeMobileDrawer === 'function') window.closeMobileDrawer();
           ONSStore.closeDrawer();
           return;
         }

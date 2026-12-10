@@ -5314,12 +5314,12 @@
         </div>
 
         <!-- Pilihan Metode Bayar Cepat -->
-        <div class="grid grid-cols-5 gap-1 pt-1">
-          <button type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-pos-chip text-[10px] justify-center py-1 rounded-lg">Tunai</button>
-          <button type="button" onclick="window.posQuickCheckoutShortcut('QRIS')" class="ons-pos-chip text-[10px] justify-center py-1 rounded-lg" title="Shortcut [F8]">QRIS BI</button>
-          <button type="button" onclick="window.posQuickCheckoutShortcut('TRANSFER')" class="ons-pos-chip text-[10px] justify-center py-1 rounded-lg">Transfer</button>
-          <button type="button" onclick="window.posQuickCheckoutShortcut('SPLIT')" class="ons-pos-chip text-[10px] justify-center py-1 rounded-lg">Split</button>
-          <button type="button" onclick="window.posQuickCheckoutShortcut('PIUTANG')" class="ons-pos-chip text-[10px] justify-center py-1 text-amber-700 dark:text-amber-300 rounded-lg">Tempo</button>
+        <div class="ons-pos-pay-methods pt-1">
+          <button type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Tunai</button>
+          <button type="button" onclick="window.posQuickCheckoutShortcut('QRIS')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg" title="Shortcut [F8]">QRIS BI</button>
+          <button type="button" onclick="window.posQuickCheckoutShortcut('TRANSFER')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Transfer</button>
+          <button type="button" onclick="window.posQuickCheckoutShortcut('SPLIT')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Split</button>
+          <button type="button" onclick="window.posQuickCheckoutShortcut('PIUTANG')" class="ons-pos-chip text-[11px] justify-center py-1 text-amber-700 dark:text-amber-300 rounded-lg">Tempo</button>
         </div>
       </div>
 

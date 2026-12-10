@@ -3198,9 +3198,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <input type="date" aria-label="Tanggal Akhir Evaluasi" class="ons-input text-xs w-[134px] sm:w-36" value="${S().esc(financeDateTo)}" onchange="window.setFinanceDateRange('${S().escJs(financeDateFrom)}', this.value)"/>
           ${(financeDateFrom || financeDateTo) ? `<button type="button" onclick="window.setFinanceDateRange('','')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Reset</button>` : ''}
         </div>
-        <div class="flex items-center gap-1.5">
-          <button type="button" onclick="const d=new Date();const ymd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');window.setFinanceDateRange(ymd.slice(0,7)+'-01',ymd)" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold">Bulan Ini</button>
-          <button type="button" onclick="const d=new Date();const ymd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');window.setFinanceDateRange(ymd,ymd)" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-semibold">Hari Ini</button>
+        <div class="ons-fin-presets flex items-center gap-1.5">
+          <button type="button" onclick="const d=new Date();const ymd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');window.setFinanceDateRange(ymd.slice(0,7)+'-01',ymd)" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold">Bulan Ini</button>
+          <button type="button" onclick="const d=new Date();const ymd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');window.setFinanceDateRange(ymd,ymd)" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-semibold">Hari Ini</button>
         </div>
       </div>
     </div>`;
@@ -3422,20 +3422,22 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     </div>`;
 
     const workstationCard = `<div class="ons-card p-4 space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <select class="ons-select text-xs w-44" onchange="window.setKasBookAccountFilter(this.value)">
+      <div class="ons-kas-toolbar">
+        <div class="ons-kas-filters">
+          <select aria-label="Filter Akun Kas" class="ons-select ons-kas-select text-xs w-full" onchange="window.setKasBookAccountFilter(this.value)">
             <option value="SEMUA" ${kasBookAccountFilter === 'SEMUA' ? 'selected' : ''}>Semua Akun Kas</option>
             ${kasAccounts.map((a) => `<option value="${S().esc(a.id_akun)}" ${kasBookAccountFilter === a.id_akun ? 'selected' : ''}>${S().esc(a.nama)}</option>`).join('')}
           </select>
-          <input class="ons-input text-xs w-44" placeholder="Cari aktivitas / ref..." value="${S().esc(kasBookSearchQ)}" oninput="window.setKasBookSearchQ(this.value)"/>
-          <input type="date" class="ons-input text-xs w-36" value="${S().esc(financeDateFrom)}" onchange="window.setFinanceDateRange(this.value, '${S().escJs(financeDateTo)}')"/>
-          <input type="date" class="ons-input text-xs w-36" value="${S().esc(financeDateTo)}" onchange="window.setFinanceDateRange('${S().escJs(financeDateFrom)}', this.value)"/>
-          <div class="inline-flex rounded-lg border p-0.5 text-xs" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-            ${['SEMUA', 'MASUK', 'KELUAR'].map((f) => `<button type="button" onclick="window.setJurnalFilter('${f}')" class="px-2.5 py-1 rounded font-semibold transition ${jurnalFilter === f ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm font-bold' : 'text-slate-500 hover:text-slate-800'}">${f}</button>`).join('')}
+          <input aria-label="Cari Aktivitas Buku Kas" class="ons-input ons-kas-search text-xs w-full" placeholder="Cari aktivitas / ref..." value="${S().esc(kasBookSearchQ)}" oninput="window.setKasBookSearchQ(this.value)"/>
+          <div class="ons-kas-dates">
+            <input type="date" aria-label="Tanggal Awal Buku Kas" class="ons-input text-xs" value="${S().esc(financeDateFrom)}" onchange="window.setFinanceDateRange(this.value, '${S().escJs(financeDateTo)}')"/>
+            <input type="date" aria-label="Tanggal Akhir Buku Kas" class="ons-input text-xs" value="${S().esc(financeDateTo)}" onchange="window.setFinanceDateRange('${S().escJs(financeDateFrom)}', this.value)"/>
+          </div>
+          <div class="ons-kas-seg">
+            ${['SEMUA', 'MASUK', 'KELUAR'].map((f) => `<button type="button" onclick="window.setJurnalFilter('${f}')" class="rounded font-semibold transition ${jurnalFilter === f ? 'bg-white dark:bg-slate-700 text-blue-600 shadow-sm font-bold' : 'text-slate-500 hover:text-slate-800'}">${f}</button>`).join('')}
           </div>
         </div>
-        <button type="button" onclick="window.exportBukuKasExcel()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h8"/></svg><span>Export Excel</span></button>
+        <button type="button" onclick="window.exportBukuKasExcel()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center justify-center gap-1.5 w-full sm:w-auto"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h8"/></svg><span>Export Excel</span></button>
       </div>
 
       <div class="ons-table-wrap">
@@ -15588,7 +15590,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.113.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.114.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -18988,7 +18990,7 @@ S. prn 3 dd 1 tab</textarea>
             <div class="flex items-center gap-2"><svg class="w-4 h-4 text-sky-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>5. Tampilan Elemen &amp; Tombol Kasir POS</span></div>
             <span class="text-[11px] font-normal" style="color:var(--ons-text-soft)">Centang untuk menampilkan elemen di layar kasir</span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+          <div class="ons-cfg-checks-grid">
             ${[
               { id: 'cfg_pos_show_embalase', label: 'Form Embalase', k: 'pos_show_embalase' },
               { id: 'cfg_pos_show_tuslah', label: 'Jasa Racik / Tuslah', k: 'pos_show_tuslah' },
@@ -19003,9 +19005,9 @@ S. prn 3 dd 1 tab</textarea>
               { id: 'cfg_pos_show_resep', label: 'Tombol Resep (F8)', k: 'pos_show_resep' },
               { id: 'cfg_pos_show_piutang', label: 'Metode Tempo / Kredit', k: 'pos_show_piutang' }
             ].map((el) => `
-              <label class="flex items-center gap-2 p-2 rounded-lg border bg-slate-50 dark:bg-slate-800/50 cursor-pointer text-xs" style="border-color:var(--ons-border)">
-                <input type="checkbox" id="${el.id}" class="rounded" ${cfg[el.k] !== false ? 'checked' : ''} />
-                <span class="font-medium">${el.label}</span>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-800/50 cursor-pointer text-xs" style="border-color:var(--ons-border);min-height:44px">
+                <input type="checkbox" id="${el.id}" class="rounded w-4 h-4 shrink-0" ${cfg[el.k] !== false ? 'checked' : ''} />
+                <span class="font-medium leading-snug">${el.label}</span>
               </label>
             `).join('')}
           </div>

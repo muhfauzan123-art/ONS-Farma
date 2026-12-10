@@ -1628,7 +1628,7 @@
       </div>
       <div class="ons-ws-body space-y-4">
         <!-- Banner Edukasi Regulasi BPOM CDOB -->
-        <div class="p-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-3 ${spDraftGol === 'REGULER' ? 'bg-blue-50/70 border-blue-200 text-blue-900 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-200' : 'bg-amber-50/80 border-amber-300 text-amber-900 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-200'}">
+        <div class="p-3 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2.5 ${spDraftGol === 'REGULER' ? 'bg-blue-50/70 border-blue-200 text-blue-900 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-200' : 'bg-amber-50/80 border-amber-300 text-amber-900 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-200'}">
           <div class="flex items-center gap-2">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${spDraftGol === 'REGULER' ? '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>' : '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'}</svg>
             <span><b>Regulasi Farmasi BPOM CDOB:</b> Ini formulir <b>SP ${spDraftGol}</b>. Obat Bebas/Reguler, OOT, dan Prekursor WAJIB menggunakan lembar SP terpisah masing-masing dan sistem mencegah pencampuran secara otomatis.</span>
@@ -1663,7 +1663,7 @@
               ${['REGULER', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].map((g) => `<option value="${g}" ${spDraftGol === g ? 'selected' : ''}>${g === 'REGULER' ? 'Biasa (Reguler)' : g}</option>`).join('')}
             </select>
           </div>
-          <div class="grid grid-cols-2 gap-1.5">
+          <div class="ons-sp-due-grid">
             <div>
               <label class="text-[11px] font-bold block mb-1">Metode Bayar</label>
               <select class="ons-select w-full text-xs" onchange="window.setSpDraftField('pay_method', this.value)">
@@ -1673,7 +1673,7 @@
             </div>
             <div>
               <label class="text-[11px] font-bold block mb-1">Jatuh Tempo</label>
-              <input id="spDraftDueInp" type="date" class="ons-input text-xs" ${spDraftPayMethod === 'TUNAI' ? 'disabled' : ''} value="${S().esc(spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate)}" onchange="window.setSpDraftField('due_date', this.value)"/>
+              <input id="spDraftDueInp" type="date" class="ons-input text-xs w-full" ${spDraftPayMethod === 'TUNAI' ? 'disabled' : ''} value="${S().esc(spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate)}" onchange="window.setSpDraftField('due_date', this.value)"/>
             </div>
           </div>
         </div>
@@ -1709,12 +1709,12 @@
             </div>
             <div class="pt-2 border-t space-y-1.5" style="border-color:var(--ons-border)">
               <div class="text-[11px] font-bold" style="color:var(--ons-text-soft)">Atau Tambah Item Manual (Belum Ada di Katalog):</div>
-              <div class="grid grid-cols-12 gap-1.5">
-                <input id="spCustomNameInp" class="ons-input text-xs col-span-6" placeholder="Nama Obat / Alkes..."/>
-                <select id="spCustomUnitInp" aria-label="Satuan Item Manual" class="ons-select text-xs col-span-3">
+              <div class="ons-sp-custom-grid">
+                <input id="spCustomNameInp" class="ons-input text-xs ons-sp-custom-name" placeholder="Nama Obat / Alkes..."/>
+                <select id="spCustomUnitInp" aria-label="Satuan Item Manual" class="ons-select text-xs ons-sp-custom-unit">
                   ${['Box', 'Strip', 'Botol', 'Tablet', 'Kapsul', 'Tube', 'Ampul', 'Pack', 'Karton', 'Unit'].map((u) => `<option value="${u}">${u}</option>`).join('')}
                 </select>
-                <button type="button" onclick="window.addSpDraftCustomItem()" class="ons-btn ons-btn-ghost text-[11px] col-span-3 px-2">+ Item</button>
+                <button type="button" onclick="window.addSpDraftCustomItem()" class="ons-btn ons-btn-ghost text-[11px] ons-sp-custom-btn px-2 justify-center">+ Item</button>
               </div>
             </div>
           </div>

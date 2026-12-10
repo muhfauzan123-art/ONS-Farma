@@ -514,18 +514,18 @@
             </select>
           </label>
         </div>
-        <div class="flex items-center gap-1">
-          <button type="button" onclick="window.setMasterPage(1)" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Pertama">&laquo; Pertama</button>
-          <button type="button" onclick="window.setMasterPage(${masterPage - 1})" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Sebelumnya">&lsaquo; Prev</button>
-          <label class="flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-lg cursor-pointer" title="Pilih langsung nomor halaman">
+        <div class="ons-pagi-actions">
+          <button type="button" onclick="window.setMasterPage(1)" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Pertama" aria-label="Halaman Pertama">&laquo;<span class="hidden sm:inline"> Pertama</span></button>
+          <button type="button" onclick="window.setMasterPage(${masterPage - 1})" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Sebelumnya" aria-label="Halaman Sebelumnya">&lsaquo;<span class="hidden sm:inline"> Prev</span></button>
+          <label class="flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-lg cursor-pointer" title="Pilih langsung nomor halaman">
             <span class="text-[11px]">Hal.</span>
             <select onchange="window.setMasterPage(this.value)" class="bg-transparent border-0 font-mono-num font-bold text-xs text-blue-600 dark:text-blue-400 cursor-pointer focus:outline-none pr-1">
               ${Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => `<option value="${p}" ${p === masterPage ? 'selected' : ''} class="text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800">${p}</option>`).join('')}
             </select>
             <span class="text-[11px] text-slate-500 font-normal">/ ${totalPages}</span>
           </label>
-          <button type="button" onclick="window.setMasterPage(${masterPage + 1})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Berikutnya">Next &rsaquo;</button>
-          <button type="button" onclick="window.setMasterPage(${totalPages})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Terakhir">Terakhir &raquo;</button>
+          <button type="button" onclick="window.setMasterPage(${masterPage + 1})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Berikutnya" aria-label="Halaman Berikutnya"><span class="hidden sm:inline">Next </span>&rsaquo;</button>
+          <button type="button" onclick="window.setMasterPage(${totalPages})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Terakhir" aria-label="Halaman Terakhir"><span class="hidden sm:inline">Terakhir </span>&raquo;</button>
         </div>
       </div>`;
     };
@@ -17269,7 +17269,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.113.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.114.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
