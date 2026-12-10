@@ -8873,11 +8873,11 @@ html.dark .ons-mobile-nav-btn.is-active {
 /* ==========================================================================
    22. Shell Polish, Sidebar Sections, .hidden Guard & Inline Filters (v18.97.0)
    ========================================================================== */
-.hidden,
-.ons-btn.hidden,
-.ons-card.hidden,
-.ons-badge.hidden,
-.ons-dash-tab-nav.hidden {
+.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]),
+.ons-btn.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]),
+.ons-card.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]),
+.ons-badge.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]),
+.ons-dash-tab-nav.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]) {
   display: none !important;
 }
 
