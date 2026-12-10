@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.122.0"/>
+  <meta name="application-version" content="v18.123.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.122.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.123.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.122.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.122.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.123.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.123.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.122.0"></script>
-  <script src="./js/config.js?v=18.122.0"></script>
-  <script src="./js/struk-engine.js?v=18.122.0"></script>
-  <script src="./js/api-turbo.js?v=18.122.0"></script>
-  <script src="./js/store.js?v=18.122.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.122.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.123.0"></script>
+  <script src="./js/config.js?v=18.123.0"></script>
+  <script src="./js/struk-engine.js?v=18.123.0"></script>
+  <script src="./js/api-turbo.js?v=18.123.0"></script>
+  <script src="./js/store.js?v=18.123.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.123.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1566,6 +1566,7 @@
           case 'cabang.transferReceive':
             if (resData.item || resData.transfer) _upsertByKey(st.mutasiCabang, 'id_transfer', resData.item || resData.transfer, true);
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
+            touched = false;
             break;
           case 'klinis.save':
           case 'klinis.erxApprove':
@@ -1640,8 +1641,13 @@
             touched = false;
         }
 
+        window._onsLastWriteHandled = touched;
         if (touched && ONSApi && typeof ONSApi.setCachedRead === 'function') {
-          try { ONSApi.setCachedRead('boot.getState', { cabang_id: st.cabangId || 'ONS-01' }, _buildLiveBootSnapshot()); } catch (_) {}
+          if (window._onsSnapSaveTimer) clearTimeout(window._onsSnapSaveTimer);
+          window._onsSnapSaveTimer = setTimeout(() => {
+            window._onsSnapSaveTimer = null;
+            try { ONSApi.setCachedRead('boot.getState', { cabang_id: st.cabangId || 'ONS-01' }, _buildLiveBootSnapshot()); } catch (_) {}
+          }, 60);
         }
       };
 
@@ -1652,8 +1658,11 @@
         }
         const st = ONSStore.AppState;
         if (st && st.booted) {
+          const alreadySynced = Boolean(window._onsLastWriteHandled);
+          window._onsLastWriteHandled = false;
           if (typeof window.renderActiveView === 'function') window.renderActiveView();
           if (typeof window.syncNavHighlight === 'function') window.syncNavHighlight(true);
+          if (alreadySynced) return Promise.resolve();
           if (_bgSyncTimer) clearTimeout(_bgSyncTimer);
           _bgSyncTimer = setTimeout(() => {
             _bgSyncTimer = null;
@@ -2268,10 +2277,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.122.0):
+       * Lazy Module Loader ERP (v18.123.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.122.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.123.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -2323,10 +2332,16 @@
         return window.ONSDemoEngine ? Promise.resolve() : _loadScriptOnce('./js/demo-engine.js');
       };
 
+      const _pendingGroups = Object.create(null);
       window.ensureErpGroup = function (groupName) {
         const g = _ERP_GROUPS[groupName];
         if (!g || g.ready()) return Promise.resolve();
-        return g.files.reduce((chain, f) => chain.then(() => _loadScriptOnce(f)), Promise.resolve());
+        if (_pendingGroups[groupName]) return _pendingGroups[groupName];
+        // Muat semua berkas dalam grup secara paralel (browser unduh bersamaan & eksekusi berurutan karena async=false)
+        _pendingGroups[groupName] = Promise.all(g.files.map((f) => _loadScriptOnce(f))).finally(() => {
+          delete _pendingGroups[groupName];
+        });
+        return _pendingGroups[groupName];
       };
 
       function _requiredGroupsForView(v, subTab) {
@@ -2416,11 +2431,24 @@
         }
       };
 
+      let _onsRenderDebounceTimer = null;
+      window.renderActiveViewDebounced = function (delayMs) {
+        if (_onsRenderDebounceTimer) clearTimeout(_onsRenderDebounceTimer);
+        const ms = typeof delayMs === 'number' && delayMs >= 0 ? delayMs : 90;
+        _onsRenderDebounceTimer = setTimeout(() => {
+          _onsRenderDebounceTimer = null;
+          if (typeof window.renderActiveView === 'function') window.renderActiveView();
+        }, ms);
+      };
+
       window.renderActiveView = function () {
+        if (_onsRenderDebounceTimer) {
+          clearTimeout(_onsRenderDebounceTimer);
+          _onsRenderDebounceTimer = null;
+        }
         window.closeOnsFloatMenu();
         const slot = document.getElementById('mainViewSlot');
         if (!slot) return;
-        if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
         const v = ONSStore.AppState.activeView;
         const activeSub = (ONSStore.AppState.subTabs && ONSStore.AppState.subTabs[v]) || ONSStore.AppState.activeSubTab || '';
         const missingGroups = _requiredGroupsForView(v, activeSub);
@@ -2451,10 +2479,12 @@
         // Simpan fokus + posisi kursor input teks agar mengetik beberapa karakter (mis. qty "25", diskon, no. batch)
         // tidak terputus setiap kali tampilan di-render ulang. Hanya bila tampilan/sub-tab SAMA dengan render sebelumnya.
         let _focusSnap = null;
+        let _isSameRouteRender = false;
         try {
           const renderSig = v + '|' + activeSub;
+          _isSameRouteRender = (window._onsLastRenderSig === renderSig);
           const ae = document.activeElement;
-          if (window._onsLastRenderSig === renderSig && ae && ae !== document.body && typeof slot.contains === 'function' && slot.contains(ae)
+          if (_isSameRouteRender && ae && ae !== document.body && typeof slot.contains === 'function' && slot.contains(ae)
               && /^(INPUT|TEXTAREA)$/.test(ae.tagName || '')
               && !/^(checkbox|radio|button|submit|file|date|month|time|datetime-local|range|color|hidden)$/i.test(ae.type || 'text')) {
             const allFields = typeof slot.querySelectorAll === 'function' ? slot.querySelectorAll('input,textarea') : [];
@@ -2490,14 +2520,25 @@
           case 'mobile-preview': slot.innerHTML = v3.renderMobilePreviewView(); break;
           default: slot.innerHTML = v1.renderDashboardView();
         }
-        slot.classList.remove('ons-view-enter');
-        void slot.offsetWidth;
-        slot.classList.add('ons-view-enter');
-        _enhanceSubTabBarsToDropdowns(slot);
-        if (typeof window.onsCenterActiveTabs === 'function') window.onsCenterActiveTabs(slot);
-        if (typeof window.onsEnsureTableScroll === 'function') window.onsEnsureTableScroll(slot);
-        if (typeof window.onsPaginateTables === 'function') window.onsPaginateTables(slot);
-        if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(slot);
+        if (!_isSameRouteRender) {
+          slot.classList.remove('ons-view-enter');
+          void slot.offsetWidth;
+          slot.classList.add('ons-view-enter');
+        }
+        window._onsApplyingDomEnhance = true;
+        try {
+          if (slot._onsTwObs && typeof slot._onsTwObs.disconnect === 'function') slot._onsTwObs.disconnect();
+          _enhanceSubTabBarsToDropdowns(slot);
+          if (typeof window.onsCenterActiveTabs === 'function') window.onsCenterActiveTabs(slot);
+          if (typeof window.onsEnsureTableScroll === 'function') window.onsEnsureTableScroll(slot);
+          if (typeof window.onsPaginateTables === 'function') window.onsPaginateTables(slot);
+          if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(slot);
+        } finally {
+          window._onsApplyingDomEnhance = false;
+          if (slot._onsTwObs && typeof slot._onsTwObs.observe === 'function') {
+            slot._onsTwObs.observe(slot, { childList: true, subtree: true });
+          }
+        }
         if (typeof window._onsStartTableObs === 'function') window._onsStartTableObs();
         if (typeof window.updateScannerFabContext === 'function') window.updateScannerFabContext();
 
@@ -2551,9 +2592,14 @@
         const host = root || document.getElementById('mainViewSlot');
         if (!host) return;
         const tables = host.querySelectorAll('table:not([data-ons-tw])');
+        if (!tables.length) return;
+        // Phase 1: Batch DOM/style reads before any DOM mutation to avoid layout thrashing
+        const toWrap = [];
         for (let i = 0; i < tables.length; i++) {
           const t = tables[i];
-          t.setAttribute('data-ons-tw', '1');
+          if (typeof t.closest === 'function' && t.closest('.ons-table-wrap, .ons-auto-scroll-x, .overflow-x-auto, .table-responsive')) {
+            continue;
+          }
           let p = t.parentElement;
           let scrollable = false;
           while (p && p !== host.parentElement) {
@@ -2562,7 +2608,15 @@
             if (p === host) break;
             p = p.parentElement;
           }
-          if (scrollable) continue;
+          if (!scrollable) toWrap.push(t);
+        }
+        // Phase 2: Batch DOM writes
+        for (let i = 0; i < tables.length; i++) {
+          tables[i].setAttribute('data-ons-tw', '1');
+        }
+        for (let i = 0; i < toWrap.length; i++) {
+          const t = toWrap[i];
+          if (!t.parentNode) continue;
           const wrap = document.createElement('div');
           wrap.className = 'ons-auto-scroll-x';
           t.parentNode.insertBefore(wrap, t);
@@ -2675,13 +2729,23 @@
           const slot = document.getElementById('mainViewSlot');
           if (!slot || slot._onsTwObs || typeof MutationObserver === 'undefined') return;
           slot._onsTwObs = new MutationObserver(() => {
-            if (_twQueued) return;
+            if (_twQueued || window._onsApplyingDomEnhance) return;
             _twQueued = true;
             requestAnimationFrame(() => {
               _twQueued = false;
-              window.onsEnsureTableScroll(slot);
-              if (typeof window.onsPaginateTables === 'function') window.onsPaginateTables(slot);
-              if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(slot);
+              if (window._onsApplyingDomEnhance) return;
+              window._onsApplyingDomEnhance = true;
+              try {
+                if (slot._onsTwObs && typeof slot._onsTwObs.disconnect === 'function') slot._onsTwObs.disconnect();
+                window.onsEnsureTableScroll(slot);
+                if (typeof window.onsPaginateTables === 'function') window.onsPaginateTables(slot);
+                if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(slot);
+              } finally {
+                window._onsApplyingDomEnhance = false;
+                if (slot._onsTwObs && typeof slot._onsTwObs.observe === 'function') {
+                  slot._onsTwObs.observe(slot, { childList: true, subtree: true });
+                }
+              }
             });
           });
           slot._onsTwObs.observe(slot, { childList: true, subtree: true });
@@ -3477,7 +3541,7 @@
             window.lockScreenNow(`Layar dikunci otomatis karena tidak ada aktivitas selama ${limitMin} menit.`);
           }
           if (!window._isScreenLocked && typeof document !== 'undefined' && document.visibilityState === 'visible' && navigator.onLine && ONSApi && !ONSApi.isDemoMode() && ONSApi.getSession() && typeof ONSApi.warmUpBackend === 'function') {
-            if (Date.now() - lastUserActivityMs < 15 * 60 * 1000) {
+            if (Date.now() - lastUserActivityMs < 5 * 60 * 1000) {
               ONSApi.warmUpBackend(false);
             }
           }

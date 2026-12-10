@@ -1286,8 +1286,8 @@
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
       if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
     },
-    setOmniSearch: (q) => { omniSearchQ = q; if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
-    setTeleRefillSearch: (q) => { teleRefillSearchQ = q || ''; if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
+    setOmniSearch: (q) => { omniSearchQ = q; if (typeof global.renderActiveViewDebounced === 'function') global.renderActiveViewDebounced(90); else if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
+    setTeleRefillSearch: (q) => { teleRefillSearchQ = q || ''; if (typeof global.renderActiveViewDebounced === 'function') global.renderActiveViewDebounced(90); else if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     setTeleRefillFilter: (st) => { teleRefillFilterStatus = st || 'SEMUA'; if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     renewTeleRefill: (id) => {
       const list = _getTeleRefillList();
@@ -1431,7 +1431,7 @@
       if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
     },
     setCrmSeg: (s) => { crmFilterSeg = s; if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
-    setCrmSearch: (q) => { crmSearchQ = q; if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
+    setCrmSearch: (q) => { crmSearchQ = q; if (typeof global.renderActiveViewDebounced === 'function') global.renderActiveViewDebounced(90); else if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     fillBlastTpl: (txt) => {
       const el = document.getElementById('blastPesanTxt');
       if (el) el.value = txt;

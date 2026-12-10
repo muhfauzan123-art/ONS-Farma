@@ -2396,7 +2396,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
   };
   global.setKlinisFilter = (v) => { klinisFilter = v || 'SEMUA'; global.renderActiveView(); };
-  global.setKlinisSearchQ = (v) => { klinisSearchQ = v || ''; global.renderActiveView(); };
+  global.setKlinisSearchQ = (v) => { klinisSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setRacikanMeta = (k, v) => { racikanState[k] = v; global.renderActiveView(); };
   global.addRacikanIngredient = () => {
     const first = S().AppState.masterObat[0];
@@ -2944,8 +2944,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     global.renderActiveView();
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
   };
-  global.setErxSearchQ = (v) => { erxSearchQ = v || ''; global.renderActiveView(); };
-  global.setPrbSearchQ = (v) => { prbSearchQ = v || ''; global.renderActiveView(); };
+  global.setErxSearchQ = (v) => { erxSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
+  global.setPrbSearchQ = (v) => { prbSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setPrbFilter = (v) => { prbFilter = v || 'SEMUA'; global.renderActiveView(); };
 
   global.openSkriningModal = (idMember) => {
@@ -4489,10 +4489,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
   global.setFinanceDateRange = (from, to) => { financeDateFrom = from || ''; financeDateTo = to || ''; global.renderActiveView(); };
   global.setJurnalFilter = (v) => { jurnalFilter = v || 'SEMUA'; global.renderActiveView(); };
-  global.setAkunKasSearchQ = (q) => { akunKasSearchQ = q || ''; global.renderActiveView(); };
+  global.setAkunKasSearchQ = (q) => { akunKasSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setAkunKasStatusFilter = (s) => { akunKasStatusFilter = s || 'SEMUA'; global.renderActiveView(); };
   global.setKasBookAccountFilter = (id) => { kasBookAccountFilter = id || 'SEMUA'; global.renderActiveView(); };
-  global.setKasBookSearchQ = (q) => { kasBookSearchQ = q || ''; global.renderActiveView(); };
+  global.setKasBookSearchQ = (q) => { kasBookSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.openBukuKasForAkun = (idAkun) => {
     kasBookAccountFilter = idAkun || 'SEMUA';
     global.setFinanceTab('jurnal');
@@ -4900,7 +4900,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   global.setHutangSubView = (v) => { hutangSubView = v === 'riwayat' ? 'riwayat' : 'list'; global.renderActiveView(); };
-  global.setHutangSearchQ = (q) => { hutangSearchQ = q || ''; global.renderActiveView(); };
+  global.setHutangSearchQ = (q) => { hutangSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setHutangDueFilter = (d) => { hutangDueFilter = d || ''; global.renderActiveView(); };
   global.setHutangStatusFilter = (s) => { hutangStatusFilter = s || 'SEMUA'; global.renderActiveView(); };
   global.openCatatUtangModal = () => {
@@ -5035,7 +5035,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   global.setPiutangSubView = (v) => { piutangSubView = ['list', 'ttf', 'riwayat'].includes(v) ? v : 'list'; global.renderActiveView(); };
-  global.setPiutangSearchQ = (q) => { piutangSearchQ = q || ''; global.renderActiveView(); };
+  global.setPiutangSearchQ = (q) => { piutangSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setPiutangDueFilter = (d) => { piutangDueFilter = d || ''; global.renderActiveView(); };
   global.setPiutangStatusFilter = (s) => { piutangStatusFilter = s || 'SEMUA'; global.renderActiveView(); };
   global.openCatatPiutangModal = () => {
@@ -8771,17 +8771,17 @@ S. prn 3 dd 1 tab</textarea>
   global.setSipnapGolFilter = (g) => { sipnapGolFilter = String(g || 'SEMUA').toUpperCase(); global.renderActiveView(); };
 
   global.setLapJualMode = (m) => { lapJualMode = m || 'hari'; global.renderActiveView(); };
-  global.setLapJualSearch = (q) => { lapJualSearchQ = q || ''; global.renderActiveView(); };
+  global.setLapJualSearch = (q) => { lapJualSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setLapJualDateRange = (f, t) => { lapJualDateFrom = f || ''; lapJualDateTo = t || ''; global.renderActiveView(); };
   global.resetLapJualFilter = () => { lapJualSearchQ = ''; lapJualDateFrom = ''; lapJualDateTo = ''; global.renderActiveView(); };
 
   global.setLapBeliMode = (m) => { lapBeliMode = m || 'produk'; global.renderActiveView(); };
-  global.setLapBeliSearch = (q) => { lapBeliSearchQ = q || ''; global.renderActiveView(); };
+  global.setLapBeliSearch = (q) => { lapBeliSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setLapBeliDateRange = (f, t) => { lapBeliDateFrom = f || ''; lapBeliDateTo = t || ''; global.renderActiveView(); };
   global.resetLapBeliFilter = () => { lapBeliSearchQ = ''; lapBeliDateFrom = ''; lapBeliDateTo = ''; global.renderActiveView(); };
 
   global.setLapStokMode = (m) => { lapStokMode = m || 'kuantitas'; global.renderActiveView(); };
-  global.setLapStokSearch = (q) => { lapStokSearchQ = q || ''; global.renderActiveView(); };
+  global.setLapStokSearch = (q) => { lapStokSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setLapStokDateRange = (f, t) => { lapStokDateFrom = f || ''; lapStokDateTo = t || ''; global.renderActiveView(); };
   global.resetLapStokFilter = () => { lapStokSearchQ = ''; lapStokDateFrom = ''; lapStokDateTo = ''; global.renderActiveView(); };
 
@@ -9927,12 +9927,12 @@ S. prn 3 dd 1 tab</textarea>
   global.setAnalisisTab = global.setAnlTab;
 
   global.setAnlParetoMode = (m) => { anlParetoMode = m || 'penjualan'; global.renderActiveView(); };
-  global.setAnlParetoSearch = (q) => { anlParetoSearchQ = q || ''; global.renderActiveView(); };
+  global.setAnlParetoSearch = (q) => { anlParetoSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setAnlParetoDateRange = (f, t) => { anlParetoDateFrom = f || ''; anlParetoDateTo = t || ''; global.renderActiveView(); };
   global.resetAnlParetoFilter = () => { anlParetoSearchQ = ''; anlParetoDateFrom = ''; anlParetoDateTo = ''; global.renderActiveView(); };
 
   global.setAnlBeliRefPeriod = (p) => { anlBeliRefPeriod = p || '3m'; global.renderActiveView(); };
-  global.setAnlBeliSearch = (q) => { anlBeliSearchQ = q || ''; global.renderActiveView(); };
+  global.setAnlBeliSearch = (q) => { anlBeliSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setAnlBeliStatusFilter = (s) => { anlBeliStatusFilter = s || 'SEMUA'; global.renderActiveView(); };
   global.resetAnlBeliFilter = () => { anlBeliSearchQ = ''; anlBeliStatusFilter = 'SEMUA'; global.renderActiveView(); };
 
@@ -10001,7 +10001,7 @@ S. prn 3 dd 1 tab</textarea>
   };
 
   global.setAnlHargaHppBasis = (b) => { anlHargaHppBasis = b || 'ref'; global.renderActiveView(); };
-  global.setAnlHargaSearch = (q) => { anlHargaSearchQ = q || ''; global.renderActiveView(); };
+  global.setAnlHargaSearch = (q) => { anlHargaSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setAnlHargaStatusFilter = (s) => { anlHargaStatusFilter = s || 'SEMUA'; global.renderActiveView(); };
   global.resetAnlHargaFilter = () => { anlHargaSearchQ = ''; anlHargaStatusFilter = 'SEMUA'; global.renderActiveView(); };
 
@@ -11990,7 +11990,7 @@ S. prn 3 dd 1 tab</textarea>
   // Action Helpers Manajemen Pengguna
   global.setUsersSearch = (q) => {
     usersSearchQ = q || '';
-    global.renderActiveView();
+    (global.renderActiveViewDebounced || global.renderActiveView)(90);
   };
 
   global.copyLoginUrl = () => {
@@ -12064,7 +12064,7 @@ S. prn 3 dd 1 tab</textarea>
   global.setPresensiStaffFilter = (val) => { presensiStaffFilter = val || 'SEMUA'; global.renderActiveView(); };
   global.setPresensiShiftFilter = (val) => { presensiShiftFilter = val || 'SEMUA'; global.renderActiveView(); };
   global.setPresensiStatusFilter = (val) => { presensiStatusFilter = val || 'SEMUA'; global.renderActiveView(); };
-  global.setPresensiSearchQ = (val) => { presensiSearchQ = val || ''; global.renderActiveView(); };
+  global.setPresensiSearchQ = (val) => { presensiSearchQ = val || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.resetPresensiFilters = () => {
     presensiStaffFilter = 'SEMUA';
     presensiShiftFilter = 'SEMUA';
@@ -15952,7 +15952,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.122.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.123.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -17748,7 +17748,7 @@ S. prn 3 dd 1 tab</textarea>
       : (mobilePreviewBp === '768px'
         ? { label: 'Tablet (768px)', cols: '2–3 Kolom Adaptif', desc: 'Cocok untuk asisten apoteker cek rak gudang FEFO & stok opname berjalan.' }
         : { label: 'Mobile HP (390px)', cols: '2 Kolom + Bottom Nav', desc: 'Ergonomis di genggaman dengan tombol sentuh minimal 44px dan navigasi bawah 5 ikon.' });
-    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.122.0';
+    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.123.0';
     const isDemo = API().isDemoMode();
 
     return `<div class="space-y-4 ons-view-enter">

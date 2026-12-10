@@ -1868,7 +1868,7 @@
     } else if (v === '') {
       spSearchRestoreSel = { start: 0, end: 0 };
     }
-    global.renderActiveView();
+    (global.renderActiveViewDebounced || global.renderActiveView)(90);
   };
   global.resetSpArchiveFilters = () => {
     spFilterStatus = 'SEMUA';
@@ -3399,7 +3399,7 @@
   global.setPriceHppBasis = (v) => { priceHppBasis = v || 'LAST'; global.renderActiveView(); };
   global.setPriceRoundStep = (v) => { priceRoundStep = Number(v || 0); global.renderActiveView(); };
   global.setPriceFilterStatus = (v) => { priceFilterStatus = v || 'ACTION'; global.renderActiveView(); };
-  global.setPriceSearchQ = (v) => { priceSearchQ = v || ''; global.renderActiveView(); };
+  global.setPriceSearchQ = (v) => { priceSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
 
   global.setPriceDraftField = (idObat, field, val) => {
     if (!priceDraftEdits[idObat]) priceDraftEdits[idObat] = {};

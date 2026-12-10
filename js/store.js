@@ -492,7 +492,11 @@
     return String(n).padStart(2, '0');
   }
 
-  function normalizeDateIso(val) {
+  const _NORM_DATE_CACHE = new Map();
+  let _daysUntilNowTs = -1;
+  const _DAYS_UNTIL_CACHE = new Map();
+
+  function _normalizeDateIsoUncached(val) {
     if (val === null || val === undefined) return '';
     if (val instanceof Date) {
       return isNaN(val.getTime()) ? '' : val.toISOString().slice(0, 10);
@@ -573,12 +577,40 @@
     return '';
   }
 
+  function normalizeDateIso(val) {
+    if (val === null || val === undefined) return '';
+    if (typeof val === 'string' || typeof val === 'number') {
+      if (_NORM_DATE_CACHE.has(val)) return _NORM_DATE_CACHE.get(val);
+      const isoRes = _normalizeDateIsoUncached(val);
+      if (_NORM_DATE_CACHE.size > 4000) _NORM_DATE_CACHE.clear();
+      _NORM_DATE_CACHE.set(val, isoRes);
+      return isoRes;
+    }
+    return _normalizeDateIsoUncached(val);
+  }
+
   function daysUntil(dateStr) {
     if (!dateStr) return 9999;
+    const nowTs = _getNowCache().ts;
+    const isPrim = typeof dateStr === 'string' || typeof dateStr === 'number';
+    if (isPrim) {
+      if (_daysUntilNowTs !== nowTs) {
+        _daysUntilNowTs = nowTs;
+        _DAYS_UNTIL_CACHE.clear();
+      }
+      if (_DAYS_UNTIL_CACHE.has(dateStr)) return _DAYS_UNTIL_CACHE.get(dateStr);
+    }
     const iso = normalizeDateIso(dateStr);
-    if (!iso) return 9999;
-    const ms = new Date(iso + 'T00:00:00').getTime() - _getNowCache().ts;
-    return isNaN(ms) ? 9999 : Math.ceil(ms / 86400000);
+    let res = 9999;
+    if (iso) {
+      const ms = new Date(iso + 'T00:00:00').getTime() - nowTs;
+      if (!isNaN(ms)) res = Math.ceil(ms / 86400000);
+    }
+    if (isPrim) {
+      if (_DAYS_UNTIL_CACHE.size > 4000) _DAYS_UNTIL_CACHE.clear();
+      _DAYS_UNTIL_CACHE.set(dateStr, res);
+    }
+    return res;
   }
 
   function bpomBadge(gol) {
@@ -837,16 +869,16 @@
       if (qty > 0) {
         const iso = normalizeDateIso(b.tgl_kadaluarsa);
         const cmpEd = iso || '9999-12-31';
-        const curNearEd = ent.nearestEd ? (normalizeDateIso(ent.nearestEd.tgl_kadaluarsa) || '9999-12-31') : '';
-        if (!ent.nearestEd || cmpEd.localeCompare(curNearEd) < 0) {
+        if (!ent.nearestEd || cmpEd < ent._nearEdCmp) {
           ent.nearestEd = b;
+          ent._nearEdCmp = cmpEd;
         }
         if (!iso || iso >= nc.iso) {
           ent.sellableStok += qty;
           ent.sellableBatches.push(b);
-          const curNearSell = ent.nearestSellable ? (normalizeDateIso(ent.nearestSellable.tgl_kadaluarsa) || '9999-12-31') : '';
-          if (!ent.nearestSellable || cmpEd.localeCompare(curNearSell) < 0) {
+          if (!ent.nearestSellable || cmpEd < ent._nearSellCmp) {
             ent.nearestSellable = b;
+            ent._nearSellCmp = cmpEd;
           }
         }
       }
@@ -3433,7 +3465,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.122.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.123.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

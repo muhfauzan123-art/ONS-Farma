@@ -208,8 +208,15 @@
   function setCachedRead(action, data, val) {
     const key = _cacheKey(action, data);
     const entry = { ts: Date.now(), data: val };
+    const scheduleIdb = () => {
+      if (typeof setTimeout === 'function') {
+        setTimeout(() => { try { _idbPut(key, entry); } catch (_) {} }, 25);
+      } else {
+        _idbPut(key, entry);
+      }
+    };
     if (action === 'boot.getState') {
-      _idbPut(key, entry);
+      scheduleIdb();
     }
     try {
       const str = JSON.stringify(entry);
@@ -217,10 +224,10 @@
         localStorage.setItem(key, str);
       } else {
         try { localStorage.removeItem(key); } catch (_) {}
-        if (action !== 'boot.getState') _idbPut(key, entry);
+        if (action !== 'boot.getState') scheduleIdb();
       }
     } catch (e) {
-      _idbPut(key, entry);
+      scheduleIdb();
     }
   }
 
@@ -230,7 +237,7 @@
       const url = global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL;
       if (!url || url.indexOf('GANTI_DENGAN_ID') !== -1) return false;
       const now = Date.now();
-      if (!force && _lastWarmupTs && (now - _lastWarmupTs) < 90000) return false;
+      if (!force && _lastWarmupTs && (now - _lastWarmupTs) < 240000) return false;
       _lastWarmupTs = now;
       const sep = url.indexOf('?') === -1 ? '?' : '&';
       Promise.resolve(fetch(url + sep + 'action=ping&w=boot&t=' + now, {
@@ -360,7 +367,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.122.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.123.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }

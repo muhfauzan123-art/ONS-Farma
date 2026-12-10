@@ -2638,7 +2638,7 @@
   /* ==========================================================================
      MASTER DATA: KATEGORI, SATUAN, RAK, GUDANG, KATEGORI PELANGGAN & PAJAK CRUD
      ========================================================================== */
-  global.setKategoriSearch = (v) => { mdKategoriSearchQ = v || ''; global.renderActiveView(); };
+  global.setKategoriSearch = (v) => { mdKategoriSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.openAddKategoriModal = (id) => {
     const list = _getMasterKategoriList();
     const existing = list.find((k) => k.id_kategori === id);
@@ -7773,10 +7773,25 @@
     return new Date(ms - 90 * 86400000).toISOString().slice(0, 10);
   }
 
-  function _resolveBatchSupplier(st, b, ob) {
+  function _buildFakturSupplierMaps(fakturList) {
+    const byNo = new Map();
+    const bySp = new Map();
+    const arr = fakturList || [];
+    for (let i = 0; i < arr.length; i++) {
+      const f = arr[i];
+      if (!f) continue;
+      if (f.no_faktur_pbf && !byNo.has(f.no_faktur_pbf)) byNo.set(f.no_faktur_pbf, f);
+      if (f.no_sp && !bySp.has(f.no_sp)) bySp.set(f.no_sp, f);
+    }
+    return { byNo, bySp };
+  }
+
+  function _resolveBatchSupplier(st, b, ob, fkMaps) {
     if (b && b.nama_pbf) return b.nama_pbf;
     if (b && b.no_faktur_pbf && b.no_faktur_pbf !== '-') {
-      const fk = (st.fakturPbf || []).find((f) => f.no_faktur_pbf === b.no_faktur_pbf || f.no_sp === b.no_sp);
+      const fk = fkMaps
+        ? (fkMaps.byNo.get(b.no_faktur_pbf) || (b.no_sp ? fkMaps.bySp.get(b.no_sp) : null))
+        : (st.fakturPbf || []).find((f) => f.no_faktur_pbf === b.no_faktur_pbf || f.no_sp === b.no_sp);
       if (fk && fk.nama_pbf) return fk.nama_pbf;
     }
     return (ob && ob.pbf_utama) || 'PBF Reguler';
@@ -7785,12 +7800,17 @@
   function _getAdjustmentRows(st) {
     const metaMap = _readJsonLs('ONS_ADJ_META_V1', {});
     const allowedJenis = new Set(['OPNAME', 'PENYESUAIAN', 'PENYESUAIAN_MASUK', 'RECALL_KARANTINA']);
+    const batchById = new Map();
+    const sbArr = st.stokBatch || [];
+    for (let i = 0; i < sbArr.length; i++) {
+      if (sbArr[i] && sbArr[i].id_batch) batchById.set(sbArr[i].id_batch, sbArr[i]);
+    }
     return (st.mutasiStok || [])
       .filter((m) => allowedJenis.has(String(m.jenis_mutasi || '').toUpperCase()))
       .map((m) => {
         const meta = metaMap[m.id_mutasi] || {};
-        const batch = (st.stokBatch || []).find((b) => b.id_batch === m.id_batch);
-        const ob = (st.masterObat || []).find((o) => o.id_obat === m.id_obat) || {};
+        const batch = m.id_batch ? batchById.get(m.id_batch) : null;
+        const ob = _getOb(m.id_obat) || {};
         const qtyUbah = Number(m.qty_ubah || 0);
         const hpp = Number(m.hpp_unit || (batch && batch.hpp_beli) || ob.hpp_avg || 0);
         const nilai = m.nilai_selisih !== undefined ? Number(m.nilai_selisih) : (qtyUbah * hpp);
@@ -7857,9 +7877,11 @@
     return internalRows.concat(branches).sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
   }
 
-  function _renderGudangKadaluarsaTab(st, sorted, expiredCount, kritisCount, totalNilaiGudang, seeCost) {
+  function _renderGudangKadaluarsaTab(st, sorted, expiredCount, kritisCount, totalNilaiGudang, seeCost, statsMeta) {
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const pemilikLabel = prof.nama_usaha || 'Apotek ONS Farma';
+    const fkMaps = _buildFakturSupplierMaps(st.fakturPbf);
+    const todayIso = new Date().toISOString().slice(0, 10);
     const gq = gudangBatchQ.trim().toLowerCase();
     const filteredBatches = sorted.filter((b) => {
       const o = _getOb(b.id_obat);
@@ -7873,13 +7895,16 @@
       if (edDateFrom && edIso && edIso < edDateFrom) return false;
       if (edDateTo && edIso && edIso > edDateTo) return false;
       if (gq) {
-        const supName = _resolveBatchSupplier(st, b, o);
+        const supName = _resolveBatchSupplier(st, b, o, fkMaps);
         const hay = `${b.no_batch} ${b.no_faktur_pbf} ${b.no_sp || ''} ${o ? o.nama_dagang : b.id_obat} ${supName} ${o ? (o.rak_lokasi || '') : ''}`.toLowerCase();
         if (!hay.includes(gq)) return false;
       }
       return true;
     });
 
+    const karantinaUnits = statsMeta ? statsMeta.karantinaUnits : sorted.reduce((s, b) => s + Number(b.qty_karantina || 0), 0);
+    const karantinaCount = statsMeta ? statsMeta.karantinaCount : sorted.filter((b) => String(b.status_batch || '').includes('KARANTINA') || Number(b.qty_karantina || 0) > 0).length;
+    const amanCount = statsMeta ? statsMeta.amanCount : sorted.filter((b) => String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && S().daysUntil(b.tgl_kadaluarsa) > 90).length;
     const selectedCount = edSelectedIds.size;
     return `<div class="space-y-4">
       <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
@@ -7907,7 +7932,7 @@
             <span class="text-[11px] font-bold uppercase tracking-wider leading-tight min-w-0" style="color:var(--ons-text-soft)">Karantina / Recall</span>
             <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/10 text-amber-700 dark:text-amber-300 shrink-0 whitespace-nowrap">Isolasi</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600 dark:text-amber-400">${sorted.reduce((s, b) => s + Number(b.qty_karantina || 0), 0)} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span></div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600 dark:text-amber-400">${karantinaUnits} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span></div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Terkunci dari transaksi kasir POS</div>
         </div>
         ${seeCost ? `
@@ -7957,12 +7982,12 @@
               <button type="button" onclick="window.setGudangBatchFilter('KARANTINA')" class="ons-quick-pill tone-warn ${gudangBatchFilter === 'KARANTINA' ? 'is-active' : ''}">
                 <span class="w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
                 <span>Karantina</span>
-                <span class="ons-quick-pill-badge">${sorted.filter(b => String(b.status_batch || '').includes('KARANTINA') || Number(b.qty_karantina || 0) > 0).length}</span>
+                <span class="ons-quick-pill-badge">${karantinaCount}</span>
               </button>
               <button type="button" onclick="window.setGudangBatchFilter('AMAN')" class="ons-quick-pill tone-emerald ${gudangBatchFilter === 'AMAN' ? 'is-active' : ''}">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
                 <span>Stok Aman &gt;90h</span>
-                <span class="ons-quick-pill-badge">${sorted.filter(b => String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && S().daysUntil(b.tgl_kadaluarsa) > 90).length}</span>
+                <span class="ons-quick-pill-badge">${amanCount}</span>
               </button>
             </div>
           </div>
@@ -8015,9 +8040,9 @@
                 const d = S().daysUntil(b.tgl_kadaluarsa);
                 const isEd = d < 0 && Number(b.qty_sisa || 0) > 0;
                 const edBadge = d < 0 ? 'bpom-keras' : (d <= 90 ? 'bpom-keras' : (d <= 180 ? 'bpom-prekursor' : 'bpom-bebas'));
-                const supName = _resolveBatchSupplier(st, b, o);
+                const supName = _resolveBatchSupplier(st, b, o, fkMaps);
                 const batasRetur = _calcBatasReturIso(b.tgl_kadaluarsa);
-                const returLewat = batasRetur !== '-' && batasRetur < new Date().toISOString().slice(0, 10);
+                const returLewat = batasRetur !== '-' && batasRetur < todayIso;
                 const checked = edSelectedIds.has(b.id_batch);
                 const tglMasuk = b.created_at || b.tgl_masuk || '-';
                 const gudangName = b.gudang || (b.cabang_id && b.cabang_id !== 'ONS-01' ? b.cabang_id : 'Gudang Utama');
@@ -8581,64 +8606,134 @@
     </div>`;
   }
 
+  let _gudangSortedCache = { arr: null, len: -1, ver: -1, sorted: [] };
+  function _getSortedStokBatches(st) {
+    const arr = st.stokBatch || [];
+    const ver = st._stockVersion || 0;
+    if (_gudangSortedCache.arr === arr && _gudangSortedCache.len === arr.length && _gudangSortedCache.ver === ver) {
+      return _gudangSortedCache.sorted;
+    }
+    const sorted = arr.slice().sort((a, b) => {
+      const ka = String(a.tgl_kadaluarsa || '');
+      const kb = String(b.tgl_kadaluarsa || '');
+      return ka < kb ? -1 : (ka > kb ? 1 : 0);
+    });
+    _gudangSortedCache = { arr, len: arr.length, ver, sorted };
+    return sorted;
+  }
+
   function renderGudangView() {
     const st = S().AppState;
     gudangTab = (st.subTabs && st.subTabs.gudang) || gudangTab || 'batch';
     const seeCost = S().canSeeFinancialCost();
-    const sorted = st.stokBatch.slice().sort((a, b) => String(a.tgl_kadaluarsa).localeCompare(String(b.tgl_kadaluarsa)));
+    const sorted = _getSortedStokBatches(st);
 
-    const mq = mutasiSearchQ.trim().toLowerCase();
-    const mutasiRows = (st.mutasiStok || []).filter((m) => {
-      const okOb = !mutasiFilterObat || String(m.id_obat) === mutasiFilterObat;
-      const okJn = matchMutasiJenis(m.jenis_mutasi, mutasiFilterJenis);
-      const qU = Number(m.qty_ubah || 0);
-      const okAr = mutasiFilterArah === 'MASUK' ? qU > 0 : (mutasiFilterArah === 'KELUAR' ? qU < 0 : true);
-      if (!okOb || !okJn || !okAr) return false;
-      if (mq) {
-        const hay = `${m.nama_dagang || m.id_obat || ''} ${m.no_batch || m.id_batch || ''} ${m.referensi_id || ''} ${m.catatan || ''} ${m.jenis_mutasi || ''}`.toLowerCase();
-        if (!hay.includes(mq)) return false;
+    let totalNilaiGudang = 0;
+    let expiredCount = 0;
+    let kritisCount = 0;
+    let karantinaCount = 0;
+    let amanCount = 0;
+    let karantinaUnits = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      const b = sorted[i];
+      const qSisa = Number(b.qty_sisa || 0);
+      const qKar = Number(b.qty_karantina || 0);
+      if (seeCost) totalNilaiGudang += qSisa * Number(b.hpp_beli || 0);
+      karantinaUnits += qKar;
+      const status = String(b.status_batch || 'AKTIF');
+      if (status.includes('KARANTINA') || qKar > 0) karantinaCount++;
+      if (status === 'AKTIF' && qSisa > 0) {
+        const d = S().daysUntil(b.tgl_kadaluarsa);
+        if (d < 0) expiredCount++;
+        else if (d <= 90) kritisCount++;
+        else amanCount++;
       }
-      return true;
-    });
-
-    const totalNilaiGudang = seeCost ? st.stokBatch.reduce((s, b) => s + (Number(b.qty_sisa || 0) * Number(b.hpp_beli || 0)), 0) : 0;
-    const gq = gudangBatchQ.trim().toLowerCase();
-    const expiredCount = sorted.filter((b) => String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && S().daysUntil(b.tgl_kadaluarsa) < 0).length;
-    const kritisCount = sorted.filter((b) => String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && S().daysUntil(b.tgl_kadaluarsa) >= 0 && S().daysUntil(b.tgl_kadaluarsa) <= 90).length;
-
-    const rakSet = new Set();
-    st.masterObat.forEach((o) => { if (o.rak_lokasi) rakSet.add(String(o.rak_lokasi).trim()); });
-    const rakList = Array.from(rakSet).sort();
-    const activeForOpname = sorted.filter((b) => {
-      if (String(b.status_batch || 'AKTIF') !== 'AKTIF') return false;
-      const ob = _getOb(b.id_obat) || {};
-      if (opnameRakFilter && String(ob.rak_lokasi || '').trim() !== opnameRakFilter) return false;
-      if (gq) {
-        const hay = `${b.no_batch} ${ob.nama_dagang || b.id_obat} ${ob.kode_kfa || ''} ${ob.rak_lokasi || ''}`.toLowerCase();
-        if (!hay.includes(gq)) return false;
-      }
-      return true;
-    });
-    let opnameCounted = 0;
-    let opnameSelisihUnit = 0;
-    let opnameSelisihRp = 0;
-    activeForOpname.forEach((b) => {
-      const raw = opnameDraftQty[b.id_batch];
-      if (raw !== undefined && raw !== '') {
-        opnameCounted++;
-        const diff = Number(raw) - Number(b.qty_sisa || 0);
-        opnameSelisihUnit += diff;
-        opnameSelisihRp += diff * Number(b.hpp_beli || 0);
-      }
-    });
-
-    const coldLogs = (st.coldChain || []).slice().sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
-    const latestCold = coldLogs[0] || null;
-    const hasColdAlarm = latestCold && String(latestCold.status_alarm || 'NORMAL') !== 'NORMAL';
+    }
 
     const canOpname = seeCost || S().canAccessSubTab('gudang', 'opname');
     const canAdj = seeCost || S().canAccessSubTab('gudang', 'penyesuaian');
     const canTrf = seeCost || S().canAccessSubTab('gudang', 'transfer');
+
+    let mutasiRows = [];
+    let mutasiMasukUnit = 0;
+    let mutasiKeluarUnit = 0;
+    if (gudangTab === 'kartu-stok') {
+      const mq = mutasiSearchQ.trim().toLowerCase();
+      const rawMutasi = st.mutasiStok || [];
+      for (let i = 0; i < rawMutasi.length; i++) {
+        const m = rawMutasi[i];
+        const okOb = !mutasiFilterObat || String(m.id_obat) === mutasiFilterObat;
+        const okJn = matchMutasiJenis(m.jenis_mutasi, mutasiFilterJenis);
+        const qU = Number(m.qty_ubah || 0);
+        const okAr = mutasiFilterArah === 'MASUK' ? qU > 0 : (mutasiFilterArah === 'KELUAR' ? qU < 0 : true);
+        if (!okOb || !okJn || !okAr) continue;
+        if (mq) {
+          const hay = `${m.nama_dagang || m.id_obat || ''} ${m.no_batch || m.id_batch || ''} ${m.referensi_id || ''} ${m.catatan || ''} ${m.jenis_mutasi || ''}`.toLowerCase();
+          if (!hay.includes(mq)) continue;
+        }
+        mutasiRows.push(m);
+        if (qU > 0) mutasiMasukUnit += qU;
+        else if (qU < 0) mutasiKeluarUnit += Math.abs(qU);
+      }
+    }
+
+    let rakList = [];
+    let activeForOpname = [];
+    let opnameCounted = 0;
+    let opnameSelisihUnit = 0;
+    let opnameSelisihRp = 0;
+    if (gudangTab === 'opname' && canOpname) {
+      const gq = gudangBatchQ.trim().toLowerCase();
+      const rakSet = new Set();
+      const obatList = st.masterObat || [];
+      for (let i = 0; i < obatList.length; i++) {
+        if (obatList[i].rak_lokasi) rakSet.add(String(obatList[i].rak_lokasi).trim());
+      }
+      rakList = Array.from(rakSet).sort();
+      activeForOpname = sorted.filter((b) => {
+        if (String(b.status_batch || 'AKTIF') !== 'AKTIF') return false;
+        const ob = _getOb(b.id_obat) || {};
+        if (opnameRakFilter && String(ob.rak_lokasi || '').trim() !== opnameRakFilter) return false;
+        if (gq) {
+          const hay = `${b.no_batch} ${ob.nama_dagang || b.id_obat} ${ob.kode_kfa || ''} ${ob.rak_lokasi || ''}`.toLowerCase();
+          if (!hay.includes(gq)) return false;
+        }
+        return true;
+      });
+      activeForOpname.forEach((b) => {
+        const raw = opnameDraftQty[b.id_batch];
+        if (raw !== undefined && raw !== '') {
+          opnameCounted++;
+          const diff = Number(raw) - Number(b.qty_sisa || 0);
+          opnameSelisihUnit += diff;
+          opnameSelisihRp += diff * Number(b.hpp_beli || 0);
+        }
+      });
+    }
+
+    const rawCold = st.coldChain || [];
+    const coldCount = rawCold.length;
+    let coldLogs = rawCold;
+    let latestCold = null;
+    if (gudangTab === 'coldchain') {
+      coldLogs = rawCold.slice().sort((a, b) => {
+        const ta = String(a.timestamp || '');
+        const tb = String(b.timestamp || '');
+        return tb < ta ? -1 : (tb > ta ? 1 : 0);
+      });
+      latestCold = coldLogs[0] || null;
+    } else if (coldCount > 0) {
+      let bestTs = '';
+      for (let i = 0; i < coldCount; i++) {
+        const c = rawCold[i];
+        const ts = String(c.timestamp || '');
+        if (!latestCold || ts >= bestTs) {
+          latestCold = c;
+          bestTs = ts;
+        }
+      }
+    }
+    const hasColdAlarm = latestCold && String(latestCold.status_alarm || 'NORMAL') !== 'NORMAL';
 
     // 1. Executive Sub-Menu Header Navigation (Cockpit Bar)
     const subTabHeader = `
@@ -8671,7 +8766,7 @@
           <button type="button" onclick="window.setGudangTab('coldchain')" class="ons-dash-tab-btn ${gudangTab === 'coldchain' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>
             <span>Monitor Suhu (2-8&deg;C)</span>
-            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${gudangTab === 'coldchain' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${coldLogs.length}</span>
+            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${gudangTab === 'coldchain' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${coldCount}</span>
             ${hasColdAlarm ? `<span class="ml-1 text-red-400 font-black animate-pulse" title="Peringatan suhu kulkas/ruang">&#9888;</span>` : ''}
           </button>
         </div>
@@ -8766,7 +8861,7 @@
                 <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Barang Masuk (+)</span>
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600">Penerimaan</span>
               </div>
-              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">+${mutasiRows.filter((m) => Number(m.qty_ubah || 0) > 0).reduce((s, m) => s + Number(m.qty_ubah || 0), 0)} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span></div>
+              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">+${mutasiMasukUnit} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span></div>
               <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Faktur PBF, retur &amp; koreksi (+)</div>
             </div>
             <div class="ons-glance-tile">
@@ -8774,7 +8869,7 @@
                 <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Barang Keluar (-)</span>
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-red-500/10 text-red-600">Pengeluaran</span>
               </div>
-              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-red-600">${Math.abs(mutasiRows.filter((m) => Number(m.qty_ubah || 0) < 0).reduce((s, m) => s + Number(m.qty_ubah || 0), 0))} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span></div>
+              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-red-600">${mutasiKeluarUnit} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span></div>
               <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Kasir POS, racikan &amp; koreksi (-)</div>
             </div>
             <div class="ons-glance-tile">
@@ -8845,7 +8940,7 @@
           </div>
         </div>
         </div>
-      ` : _renderGudangKadaluarsaTab(st, sorted, expiredCount, kritisCount, totalNilaiGudang, seeCost)))))}
+      ` : _renderGudangKadaluarsaTab(st, sorted, expiredCount, kritisCount, totalNilaiGudang, seeCost, { karantinaCount, amanCount, karantinaUnits })))))}
     </div>`;
   }
 
@@ -9781,7 +9876,8 @@
       </div>
     </div>`);
   };
-  global.setGudangBatchQ = (v) => { gudangBatchQ = v || ''; global.renderActiveView(); };
+  const _debRender = () => (typeof global.renderActiveViewDebounced === 'function' ? global.renderActiveViewDebounced(90) : global.renderActiveView());
+  global.setGudangBatchQ = (v) => { gudangBatchQ = v || ''; _debRender(); };
   global.setGudangBatchFilter = (v) => { gudangBatchFilter = v || 'SEMUA'; global.renderActiveView(); };
   global.setEdDateRange = (f, t) => { edDateFrom = f || ''; edDateTo = t || ''; global.renderActiveView(); };
   global.resetEdSearch = () => { gudangBatchQ = ''; edDateFrom = ''; edDateTo = ''; gudangBatchFilter = 'SEMUA'; global.renderActiveView(); };
@@ -9934,7 +10030,7 @@
   };
 
   global.setAdjFilterType = (v) => { adjFilterType = v || 'SEMUA'; global.renderActiveView(); };
-  global.setAdjSearchQ = (v) => { adjSearchQ = v || ''; global.renderActiveView(); };
+  global.setAdjSearchQ = (v) => { adjSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setAdjDateRange = (f, t) => { adjDateFrom = f || ''; adjDateTo = t || ''; global.renderActiveView(); };
   global.openQuickAdjustmentModal = () => {
     const st = S().AppState;
@@ -10086,7 +10182,7 @@
     S().exportDataset(fmt || 'xlsx', 'Laporan Penyesuaian Stok Apotek', `penyesuaian-stok-${new Date().toISOString().slice(0, 10)}`, hdr, rows, { sheetName: 'Penyesuaian_Stok' });
   };
 
-  global.setTrfSearchQ = (v) => { trfSearchQ = v || ''; global.renderActiveView(); };
+  global.setTrfSearchQ = (v) => { trfSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setTrfFilterMode = (v) => { trfFilterMode = v || 'SEMUA'; global.renderActiveView(); };
   global.setTrfDateRange = (f, t) => { trfDateFrom = f || ''; trfDateTo = t || ''; global.renderActiveView(); };
   global.openPindahkanStokModal = (draftPrefill) => {
@@ -10451,7 +10547,7 @@
   global.setMutasiFilterObat = (v) => { mutasiFilterObat = v; global.renderActiveView(); };
   global.setMutasiFilterJenis = (v) => { mutasiFilterJenis = v; global.renderActiveView(); };
   global.setMutasiFilterArah = (v) => { mutasiFilterArah = v || 'SEMUA'; global.renderActiveView(); };
-  global.setMutasiSearchQ = (v) => { mutasiSearchQ = v || ''; global.renderActiveView(); };
+  global.setMutasiSearchQ = (v) => { mutasiSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.refreshMutasiStokServer = async () => {
     try {
       const res = await API().callApi('stok.mutasiList', { id_obat: mutasiFilterObat, jenis_mutasi: mutasiFilterJenis });
@@ -11080,7 +11176,7 @@
     }
     global.renderActiveView();
   };
-  global.setDefectaSearchQ = (v) => { defectaSearchQ = v || ''; global.renderActiveView(); };
+  global.setDefectaSearchQ = (v) => { defectaSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setDefectaStatusFilter = (v) => { defectaStatusFilter = v || 'SEMUA'; global.renderActiveView(); };
   global.exportDefectaList = (fmt) => {
     const st = S().AppState;
@@ -13066,7 +13162,7 @@
     global.renderActiveView();
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
   };
-  global.setFakturListQ = (v) => { fakturListQ = v || ''; global.renderActiveView(); };
+  global.setFakturListQ = (v) => { fakturListQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setFakturListFilter = (v) => { fakturListFilter = v || 'SEMUA'; global.renderActiveView(); };
   global.setFakturListPbfFilter = (v) => { fakturListPbfFilter = v || ''; global.renderActiveView(); };
   global.setFakturDateRange = (which, val) => {
@@ -13075,7 +13171,7 @@
     global.renderActiveView();
   };
   global.setPlanFilter = (k, val) => {
-    if (k === 'q') planSearchQ = val || '';
+    if (k === 'q') { planSearchQ = val || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); return; }
     else if (k === 'supplier') planSupplierFilter = val || '';
     else if (k === 'jenis') planJenisSpFilter = val || '';
     global.renderActiveView();
@@ -13097,7 +13193,7 @@
     global.renderActiveView();
   };
   global.setHutangProcFilter = (k, val) => {
-    if (k === 'q') hutangProcSearchQ = val || '';
+    if (k === 'q') { hutangProcSearchQ = val || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); return; }
     else if (k === 'status') hutangProcStatusFilter = val || 'SEMUA';
     else if (k === 'due') hutangProcDueFilter = val || '';
     global.renderActiveView();
@@ -13831,7 +13927,7 @@
   };
 
   global.setReturFilterMode = (m) => { returFilterMode = m === 'ALL' ? 'ALL' : 'NEAR_ED'; global.renderActiveView(); };
-  global.setReturSearchQ = (v) => { returSearchQ = v || ''; global.renderActiveView(); };
+  global.setReturSearchQ = (v) => { returSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setReturDateRange = (which, val) => {
     if (which === 'from') returDateFrom = val || '';
     else if (which === 'to') returDateTo = val || '';
@@ -15469,7 +15565,7 @@
   };
   global.setKonsSearchQ = (val) => {
     konsSearchQ = val || '';
-    global.renderActiveView();
+    (global.renderActiveViewDebounced || global.renderActiveView)(90);
   };
   global.setKonsDateRange = (from, to) => {
     konsDateFrom = from || '';
@@ -17395,7 +17491,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.122.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.123.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

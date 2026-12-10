@@ -1126,7 +1126,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.122.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.123.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1687,26 +1687,99 @@
   }
 
   function _computeDashInventoryStatus(st, cabId) {
-    const activeBatches = (st.stokBatch || []).filter((b) => sameCabang_(b, cabId) && String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0);
-    const expiredBatches = activeBatches.filter((b) => S().daysUntil(b.tgl_kadaluarsa) < 0);
-    const nearEdBatches = activeBatches.filter((b) => {
+    const obatArr = st.masterObat || [];
+    const obatMap = S().getMasterObatMap ? S().getMasterObatMap() : new Map(obatArr.map((o) => [o.id_obat, o]));
+    const batches = st.stokBatch || [];
+    const activeBatches = [];
+    const expiredBatches = [];
+    const nearEdBatches = [];
+    let currentStockVal = 0;
+    let currentStockUnits = 0;
+    for (let i = 0; i < batches.length; i++) {
+      const b = batches[i];
+      if (!sameCabang_(b, cabId) || String(b.status_batch || 'AKTIF') !== 'AKTIF') continue;
+      const qty = Number(b.qty_sisa || 0);
+      if (!(qty > 0)) continue;
+      activeBatches.push(b);
+      currentStockUnits += qty;
+      const ob = obatMap.get(b.id_obat);
+      const hpp = Number(b.hpp_beli || (ob && (ob.hpp_avg || ob.hpp_terakhir)) || 0);
+      currentStockVal += qty * hpp;
       const d = S().daysUntil(b.tgl_kadaluarsa);
-      return d >= 0 && d <= 90;
-    });
-    const lossProducts = (st.masterObat || []).filter((o) => {
+      if (d < 0) expiredBatches.push(b);
+      else if (d <= 90) nearEdBatches.push(b);
+    }
+    const lossProducts = [];
+    const zeroProducts = [];
+    const defectaProducts = [];
+    const hasCritFn = typeof S().isCriticalStock === 'function';
+    for (let i = 0; i < obatArr.length; i++) {
+      const o = obatArr[i];
       const hpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
       const hj = Number(o.harga_umum || 0);
-      return hpp > 0 && hj > 0 && hj <= hpp;
-    });
-    const zeroProducts = (st.masterObat || []).filter((o) => S().getSellableStok(o.id_obat) <= 0);
-    const defectaProducts = (st.masterObat || []).filter((o) => S().isCriticalStock ? S().isCriticalStock(o) : S().getSellableStok(o.id_obat) <= 0);
-    const currentStockVal = activeBatches.reduce((sum, b) => {
-      const ob = (st.masterObat || []).find((o) => o.id_obat === b.id_obat);
-      const hpp = Number(b.hpp_beli || (ob && (ob.hpp_avg || ob.hpp_terakhir)) || 0);
-      return sum + (Number(b.qty_sisa || 0) * hpp);
-    }, 0);
-    const currentStockUnits = activeBatches.reduce((sum, b) => sum + Number(b.qty_sisa || 0), 0);
+      if (hpp > 0 && hj > 0 && hj <= hpp) lossProducts.push(o);
+      const sellStok = S().getSellableStok(o.id_obat);
+      if (sellStok <= 0) zeroProducts.push(o);
+      if (hasCritFn ? S().isCriticalStock(o, sellStok) : sellStok <= 0) defectaProducts.push(o);
+    }
     return { activeBatches, expiredBatches, nearEdBatches, lossProducts, zeroProducts, defectaProducts, currentStockVal, totalNilaiAset: currentStockVal, currentStockUnits };
+  }
+
+  let _dashHppCache = {
+    det: null, detLen: -1,
+    bat: null, batLen: -1,
+    obt: null, obtLen: -1,
+    detsByTrx: null, detsByInv: null, batchById: null, obatMap: null,
+    trxHppCache: null
+  };
+  function _getDashHppMaps(st) {
+    const det = (st && Array.isArray(st.detailPenjualan)) ? st.detailPenjualan : [];
+    const bat = (st && Array.isArray(st.stokBatch)) ? st.stokBatch : [];
+    const obt = (st && Array.isArray(st.masterObat)) ? st.masterObat : [];
+    if (
+      _dashHppCache.det === det && _dashHppCache.detLen === det.length &&
+      _dashHppCache.bat === bat && _dashHppCache.batLen === bat.length &&
+      _dashHppCache.obt === obt && _dashHppCache.obtLen === obt.length &&
+      _dashHppCache.trxHppCache
+    ) {
+      return _dashHppCache;
+    }
+    const detsByTrx = new Map();
+    const detsByInv = new Map();
+    for (let i = 0; i < det.length; i++) {
+      const d = det[i];
+      if (!d) continue;
+      if (d.id_transaksi) {
+        let a = detsByTrx.get(d.id_transaksi);
+        if (!a) { a = []; detsByTrx.set(d.id_transaksi, a); }
+        a.push(d);
+      }
+      if (d.no_invoice) {
+        let b = detsByInv.get(d.no_invoice);
+        if (!b) { b = []; detsByInv.set(d.no_invoice, b); }
+        b.push(d);
+      }
+    }
+    const batchById = new Map();
+    for (let i = 0; i < bat.length; i++) {
+      const bt = bat[i];
+      if (bt && bt.id_batch) batchById.set(bt.id_batch, bt);
+    }
+    let obatMap = S().getMasterObatMap ? S().getMasterObatMap() : null;
+    if (!obatMap) {
+      obatMap = new Map();
+      for (let i = 0; i < obt.length; i++) {
+        if (obt[i] && obt[i].id_obat) obatMap.set(obt[i].id_obat, obt[i]);
+      }
+    }
+    _dashHppCache = {
+      det, detLen: det.length,
+      bat, batLen: bat.length,
+      obt, obtLen: obt.length,
+      detsByTrx, detsByInv, batchById, obatMap,
+      trxHppCache: new Map()
+    };
+    return _dashHppCache;
   }
 
   /**
@@ -1717,23 +1790,33 @@
     if (!p || String(p.status_trx || '').toUpperCase() === 'RETUR') return 0;
     const hppRow = Number(p.total_hpp || 0);
     if (hppRow > 0) return hppRow;
-    const dets = (st && st.detailPenjualan ? st.detailPenjualan : []).filter((d) =>
-      (p.id_transaksi && d.id_transaksi === p.id_transaksi) ||
-      (p.no_invoice && d.no_invoice === p.no_invoice)
-    );
-    if (dets.length) {
-      let estHpp = 0;
-      dets.forEach((d) => {
+    const maps = _getDashHppMaps(st);
+    const cacheKey = p.id_transaksi || p.no_invoice || p;
+    if (maps.trxHppCache.has(cacheKey)) return maps.trxHppCache.get(cacheKey);
+    const d1 = p.id_transaksi ? maps.detsByTrx.get(p.id_transaksi) : null;
+    const d2 = p.no_invoice ? maps.detsByInv.get(p.no_invoice) : null;
+    let dets = d1 || d2;
+    if (d1 && d2 && d1 !== d2) {
+      const seen = new Set(d1);
+      dets = d1.slice();
+      for (let k = 0; k < d2.length; k++) {
+        if (!seen.has(d2[k])) dets.push(d2[k]);
+      }
+    }
+    let estHpp = 0;
+    if (dets && dets.length) {
+      for (let i = 0; i < dets.length; i++) {
+        const d = dets[i];
         const netQty = Math.max(0, Number(d.qty || 0) - Number(d.qty_retur || 0));
-        if (netQty <= 0) return;
-        const bt = (st && st.stokBatch ? st.stokBatch : []).find((b) => b.id_batch && b.id_batch === d.id_batch);
-        const ob = (st && st.masterObat ? st.masterObat : []).find((o) => o.id_obat === d.id_obat);
+        if (netQty <= 0) continue;
+        const bt = d.id_batch ? maps.batchById.get(d.id_batch) : null;
+        const ob = d.id_obat ? maps.obatMap.get(d.id_obat) : null;
         const uHpp = Number(d.hpp_unit || (bt && (bt.hpp_beli || bt.hpp_batch)) || (ob && (ob.hpp_avg || ob.hpp_terakhir)) || 0);
         estHpp += netQty * uHpp;
-      });
-      if (estHpp > 0) return estHpp;
+      }
     }
-    return 0;
+    maps.trxHppCache.set(cacheKey, estHpp);
+    return estHpp;
   }
 
   /**
@@ -2213,6 +2296,26 @@
     const readiness = Math.max(55, Math.min(100, Math.round((stockScore * 0.65) + (auditPct * 0.35))));
     const dashArray = Math.round((readiness / 100) * 251.2);
 
+    const salesByDay = new Map();
+    for (let i = 0; i < validSales.length; i++) {
+      const p = validSales[i];
+      const dKey = toLocalYmd_(p.tanggal);
+      if (!dKey) continue;
+      let a = salesByDay.get(dKey);
+      if (!a) { a = []; salesByDay.set(dKey, a); }
+      a.push(p);
+    }
+    const fakturByDay = new Map();
+    const rawFakturList = st.fakturPbf || [];
+    for (let i = 0; i < rawFakturList.length; i++) {
+      const f = rawFakturList[i];
+      if (!sameCabang_(f, cabId)) continue;
+      const dKey = toLocalYmd_(f.tanggal_faktur || f.created_at || '');
+      if (!dKey) continue;
+      let a = fakturByDay.get(dKey);
+      if (!a) { a = []; fakturByDay.set(dKey, a); }
+      a.push(f);
+    }
     const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
     const days = [];
     const omzSeries = [];
@@ -2223,12 +2326,22 @@
       const dt = new Date(nowDt.getFullYear(), nowDt.getMonth(), nowDt.getDate() - offset);
       const iso = toLocalYmd_(dt);
       days.push(offset === 0 ? 'Hari Ini' : dayNames[dt.getDay()]);
-      const daySales = validSales.filter((p) => toLocalYmd_(p.tanggal) === iso);
-      omzSeries.push(daySales.reduce((acc, p) => acc + Number(p.grand_total || 0), 0));
-      labaSeries.push(seeCost ? daySales.reduce((acc, p) => acc + _calcPosTrxLaba(st, p), 0) : 0);
+      const daySales = salesByDay.get(iso) || [];
+      let dayOmz = 0;
+      let dayLaba = 0;
+      for (let j = 0; j < daySales.length; j++) {
+        dayOmz += Number(daySales[j].grand_total || 0);
+        if (seeCost) dayLaba += _calcPosTrxLaba(st, daySales[j]);
+      }
+      omzSeries.push(dayOmz);
+      labaSeries.push(dayLaba);
       trxSeries.push(daySales.length);
-      const dayFaktur = (st.fakturPbf || []).filter((f) => sameCabang_(f, cabId) && toLocalYmd_(f.tanggal_faktur || f.created_at || '') === iso);
-      apSeries.push(dayFaktur.reduce((acc, f) => acc + Number(f.netto_hutang || 0), 0));
+      const dayFaktur = fakturByDay.get(iso) || [];
+      let dayAp = 0;
+      for (let j = 0; j < dayFaktur.length; j++) {
+        dayAp += Number(dayFaktur[j].netto_hutang || 0);
+      }
+      apSeries.push(dayAp);
     }
     const maxVal = Math.max(...omzSeries, 100000);
     const total7Hari = omzSeries.reduce((a, b) => a + b, 0);
@@ -2248,13 +2361,14 @@
     const payDenom = payRows.reduce((s, r) => s + r.total, 0) || 1;
     const payColors = { TUNAI: '#10B981', QRIS: '#0066FE', TRANSFER: '#0284C7', SPLIT: '#F59E0B', TEMPO: '#D97706' };
 
+    const dashObatMap = S().getMasterObatMap ? S().getMasterObatMap() : null;
     const soldMap = {};
     (st.detailPenjualan || []).forEach((d) => {
       if (d.id_transaksi && validTrxIds.size && !validTrxIds.has(d.id_transaksi)) return;
       const key = d.id_obat || d.nama_dagang;
       if (!key) return;
       if (!soldMap[key]) {
-        const ob = st.masterObat.find((o) => o.id_obat === d.id_obat);
+        const ob = d.id_obat ? (dashObatMap ? dashObatMap.get(d.id_obat) : st.masterObat.find((o) => o.id_obat === d.id_obat)) : null;
         soldMap[key] = { id_obat: d.id_obat || '', nama: d.nama_dagang || (ob && ob.nama_dagang) || key, qty: 0, omz: 0 };
       }
       soldMap[key].qty += Number(d.qty || 1);
@@ -3041,7 +3155,7 @@
             <thead><tr><th>Nama Obat</th><th>No. Batch</th><th>Tanggal ED</th><th>Sisa Hari</th><th>Stok Sisa</th><th>Aksi</th></tr></thead>
             <tbody>
               ${activeBatches.slice().sort((a, b) => String(a.tgl_kadaluarsa).localeCompare(String(b.tgl_kadaluarsa))).slice(0, 6).map((b) => {
-                const ob = st.masterObat.find((o) => o.id_obat === b.id_obat);
+                const ob = S().getObatById ? S().getObatById(b.id_obat) : st.masterObat.find((o) => o.id_obat === b.id_obat);
                 const d = S().daysUntil(b.tgl_kadaluarsa);
                 const badgeCls = d <= 90 ? 'bpom-keras' : (d <= 180 ? 'bpom-prekursor' : 'bpom-bebas');
                 const dayTxt = d < 0 ? ('EXPIRED (' + Math.abs(d) + 'h lalu)') : (d + ' hari');
@@ -3086,7 +3200,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.122.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.123.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5468,8 +5582,9 @@
     const totals = computePosCartTotals(cart);
     const grandTotal = totals.grandTotal;
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const posObatMap = S().getMasterObatMap ? S().getMasterObatMap() : null;
     const estHppCart = cart.items.reduce((s, it) => {
-      const ob = st.masterObat.find((o) => o.id_obat === it.id_obat);
+      const ob = it.id_obat ? (posObatMap ? posObatMap.get(it.id_obat) : st.masterObat.find((o) => o.id_obat === it.id_obat)) : null;
       const nb = S().getNearestSellableBatch(it.id_obat);
       const hppBase = Number((nb && nb.hpp_beli) || (ob && ob.hpp_avg) || 0);
       return s + (hppBase * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)));
@@ -5594,7 +5709,7 @@
                 </thead>
                 <tbody>
                   ${cart.items.map((it, idx) => {
-                    const ob = st.masterObat.find((o) => o.id_obat === it.id_obat);
+                    const ob = it.id_obat ? (posObatMap ? posObatMap.get(it.id_obat) : st.masterObat.find((o) => o.id_obat === it.id_obat)) : null;
                     const nearEdDaysPos = Math.max(1, Number((S().getStoreSettings && S().getStoreSettings().min_ed_jual_bulan) || 3)) * 30;
                     const nearIt = S().getNearEdBatchInfo ? S().getNearEdBatchInfo(it.id_obat, nearEdDaysPos) : { hasNearEd: false };
                     const grossLine = Number(it.harga_jual || 0) * Number(it.qty || 1);
