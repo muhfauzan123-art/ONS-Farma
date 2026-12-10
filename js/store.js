@@ -1452,6 +1452,12 @@
     _attachFocusTrap(back);
   }
 
+  function isModalOpen() {
+    if (typeof document === 'undefined') return false;
+    const root = document.getElementById('onsModalRoot');
+    return Boolean(root && ((root.classList && !root.classList.contains('hidden')) || (root.innerHTML && root.innerHTML.trim())));
+  }
+
   function closeModal() {
     _detachFocusTrap();
     const hook = _modalCloseHook;
@@ -3630,6 +3636,7 @@
     renderDokterDatalistHtml,
     toast: showToast,
     openModal,
+    isModalOpen,
     closeModal,
     onModalClose,
     openDrawer,

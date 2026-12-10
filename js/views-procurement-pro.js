@@ -2851,7 +2851,7 @@
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
       else global.renderActiveView();
-      if (S().isModalOpen()) S().closeModal();
+      if (typeof S().closeModal === 'function' && (typeof S().isModalOpen !== 'function' || S().isModalOpen())) S().closeModal();
     } catch (e) {
       global.toast('Gagal menghapus Surat Pesanan: ' + e.message, 'err');
     }
