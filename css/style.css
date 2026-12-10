@@ -9501,3 +9501,424 @@ html.dark .ons-obat-tips-card {
   filter: brightness(1.06);
   transform: translateY(-1px);
 }
+
+/* ==========================================================================
+   24. LIVELY CLINICAL ENTERPRISE ATMOSPHERE ACROSS ALL MODULES (v18.112.0)
+   ========================================================================== */
+
+/* A. Ambient Luminance on App Canvas & Authenticated Main Slot */
+body {
+  background-color: #F3F7FC;
+}
+html.dark body {
+  background-color: #09111E;
+}
+#mainViewSlot {
+  background-image:
+    radial-gradient(ellipse 68% 48% at 6% 2%, rgba(37, 99, 235, 0.085), transparent 68%),
+    radial-gradient(ellipse 62% 45% at 94% 6%, rgba(16, 185, 129, 0.075), transparent 64%),
+    radial-gradient(ellipse 55% 42% at 50% 98%, rgba(99, 102, 241, 0.045), transparent 70%) !important;
+}
+html.dark #mainViewSlot {
+  background-image:
+    radial-gradient(ellipse 68% 48% at 8% 4%, rgba(14, 165, 233, 0.14), transparent 68%),
+    radial-gradient(ellipse 62% 45% at 92% 8%, rgba(16, 185, 129, 0.10), transparent 65%),
+    radial-gradient(ellipse 55% 42% at 50% 96%, rgba(99, 102, 241, 0.075), transparent 70%) !important;
+}
+
+/* B. Frosted Topbar, Subnav Ribbon & Luminous Sidebar */
+.ons-topbar {
+  background: linear-gradient(125deg, rgba(240, 247, 255, 0.96) 0%, rgba(255, 255, 255, 0.96) 56%, rgba(236, 253, 245, 0.94) 100%) !important;
+  border-bottom: 1px solid #DBEAFE !important;
+  box-shadow: 0 3px 16px -6px rgba(2, 132, 199, 0.14) !important;
+}
+html.dark .ons-topbar {
+  background: linear-gradient(125deg, rgba(15, 23, 42, 0.95) 0%, rgba(17, 28, 51, 0.95) 58%, rgba(6, 78, 59, 0.45) 130%) !important;
+  border-bottom-color: rgba(59, 130, 246, 0.28) !important;
+}
+.ons-topbar .ons-topbar-crest {
+  background: linear-gradient(135deg, #EFF6FF 0%, #ECFDF5 100%) !important;
+  border-color: #BFDBFE !important;
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.08);
+}
+html.dark .ons-topbar .ons-topbar-crest {
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.45) 0%, rgba(6, 78, 59, 0.35) 100%) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+}
+.ons-topbar-avatar {
+  background: linear-gradient(135deg, #0066FE 0%, #0EA5E9 55%, #10B981 100%) !important;
+  box-shadow: 0 2px 8px -2px rgba(2, 132, 199, 0.45);
+}
+.ons-subnav-bar {
+  background: linear-gradient(90deg, rgba(240, 247, 255, 0.92), rgba(248, 250, 252, 0.94)) !important;
+  border-bottom-color: #DBEAFE !important;
+}
+html.dark .ons-subnav-bar {
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.94), rgba(15, 29, 51, 0.94)) !important;
+  border-bottom-color: rgba(56, 189, 248, 0.2) !important;
+}
+
+.ons-sidebar,
+.ons-drawer-panel {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F7FAFF 58%, #F2FBF7 100%) !important;
+  border-right: 1px solid #DBEAFE !important;
+  box-shadow: 2px 0 20px -6px rgba(2, 132, 199, 0.10) !important;
+}
+html.dark .ons-sidebar,
+html.dark .ons-drawer-panel {
+  background: linear-gradient(180deg, #0F172A 0%, #0F1C34 62%, #0A1E29 100%) !important;
+  border-right-color: rgba(56, 189, 248, 0.20) !important;
+}
+.ons-sb-logo-wrap {
+  background: linear-gradient(135deg, #EFF6FF 0%, #ECFDF5 100%) !important;
+  border-color: #BFDBFE !important;
+  box-shadow: 0 3px 10px -4px rgba(37, 99, 235, 0.18);
+}
+.ons-nav-group.is-open,
+.ons-nav-group.has-active {
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.085) 0%, rgba(16, 185, 129, 0.045) 100%) !important;
+  border-color: #BFDBFE !important;
+  border-left: 3.5px solid #0284C7 !important;
+}
+.ons-nav-btn.active,
+.ons-submenu-btn.active,
+.ons-nav-group.is-open .ons-submenu-btn.active,
+.ons-nav-group.is-open .ons-submenu-btn[data-active="true"] {
+  background: linear-gradient(135deg, #0066FE 0%, #0284C7 55%, #0D9488 100%) !important;
+  box-shadow: 0 5px 14px -3px rgba(2, 132, 199, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+.ons-nav-btn:hover,
+#desktopSidebar .ons-nav-row:hover,
+#mobileNavDrawer .ons-nav-row:hover {
+  background: rgba(37, 99, 235, 0.065) !important;
+  color: #1D4ED8 !important;
+}
+html.dark .ons-nav-btn:hover,
+html.dark #desktopSidebar .ons-nav-row:hover,
+html.dark #mobileNavDrawer .ons-nav-row:hover {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #93C5FD !important;
+}
+
+/* C. Vibrant Domain-Accented Banners Across Every Module */
+.ons-dash-hero,
+.ons-identity-hero,
+.ons-pos-total-box {
+  background: linear-gradient(130deg, #0F2D75 0%, #0066FE 48%, #0284C7 74%, #0D9488 100%) !important;
+  border-color: rgba(147, 197, 253, 0.35) !important;
+  box-shadow: 0 14px 32px -10px rgba(0, 102, 254, 0.34), 0 4px 14px -4px rgba(13, 148, 136, 0.22) !important;
+}
+.ons-hero-welcome {
+  border-top: 3.5px solid #0284C7 !important;
+  background: radial-gradient(circle at 95% 10%, rgba(16, 185, 129, 0.15), transparent 44%),
+              radial-gradient(circle at 6% 85%, rgba(0, 102, 254, 0.12), transparent 48%),
+              linear-gradient(130deg, #EFF6FF 0%, #FFFFFF 55%, #ECFDF5 100%) !important;
+  border-color: #BFDBFE !important;
+}
+html.dark .ons-hero-welcome {
+  background: radial-gradient(circle at 95% 10%, rgba(16, 185, 129, 0.20), transparent 46%),
+              linear-gradient(130deg, rgba(30, 58, 138, 0.36) 0%, #0F172A 62%) !important;
+  border-color: rgba(56, 189, 248, 0.3) !important;
+}
+
+.ons-subhero-banner {
+  border-radius: 1.15rem !important;
+  background: linear-gradient(125deg, #EFF6FF 0%, #FFFFFF 54%, #ECFEFF 100%) !important;
+  border: 1px solid #BFDBFE !important;
+  border-top: 2px solid rgba(37, 99, 235, 0.25) !important;
+  box-shadow: inset 4.5px 0 0 var(--subhero-rail, #0066FE), 0 6px 22px -10px rgba(0, 102, 254, 0.16) !important;
+}
+.ons-subhero-banner.is-persediaan,
+.ons-subhero-banner.is-master,
+.ons-subhero-banner.is-keuangan,
+.ons-subhero-banner.is-crm {
+  --subhero-rail: #059669;
+  background: linear-gradient(125deg, #ECFDF5 0%, #FFFFFF 54%, #F0FDFA 100%) !important;
+  border-color: #A7F3D0 !important;
+  border-top-color: rgba(5, 150, 105, 0.32) !important;
+  box-shadow: inset 4.5px 0 0 #059669, 0 6px 22px -10px rgba(5, 150, 105, 0.16) !important;
+}
+.ons-subhero-banner.is-pembelian,
+.ons-subhero-banner.is-tertolak,
+.ons-subhero-banner.is-konsinyasi {
+  --subhero-rail: #D97706;
+  background: linear-gradient(125deg, #FFFBEB 0%, #FFFFFF 54%, #EEF2FF 100%) !important;
+  border-color: #FDE68A !important;
+  border-top-color: rgba(217, 119, 6, 0.32) !important;
+  box-shadow: inset 4.5px 0 0 #D97706, 0 6px 22px -10px rgba(217, 119, 6, 0.16) !important;
+}
+.ons-subhero-banner.is-retur {
+  --subhero-rail: #E11D48;
+  background: linear-gradient(125deg, #FFF1F2 0%, #FFFFFF 54%, #FFFBEB 100%) !important;
+  border-color: #FECDD3 !important;
+  border-top-color: rgba(225, 29, 72, 0.32) !important;
+  box-shadow: inset 4.5px 0 0 #E11D48, 0 6px 22px -10px rgba(225, 29, 72, 0.16) !important;
+}
+.ons-subhero-banner.is-klinis,
+.ons-subhero-banner.is-pemeriksaan,
+.ons-subhero-banner.is-users,
+.ons-subhero-banner.is-settings {
+  --subhero-rail: #4F46E5;
+  background: linear-gradient(125deg, #EEF2FF 0%, #FFFFFF 54%, #ECFEFF 100%) !important;
+  border-color: #C7D2FE !important;
+  border-top-color: rgba(79, 70, 229, 0.30) !important;
+  box-shadow: inset 4.5px 0 0 #4F46E5, 0 6px 22px -10px rgba(79, 70, 229, 0.16) !important;
+}
+html.dark .ons-subhero-banner {
+  background: linear-gradient(125deg, rgba(30, 58, 138, 0.28) 0%, #0F172A 58%, rgba(6, 78, 59, 0.18) 120%) !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+html.dark .ons-subhero-banner.is-persediaan,
+html.dark .ons-subhero-banner.is-master,
+html.dark .ons-subhero-banner.is-keuangan,
+html.dark .ons-subhero-banner.is-crm {
+  background: linear-gradient(125deg, rgba(6, 95, 70, 0.30) 0%, #0F172A 60%, rgba(14, 116, 144, 0.20) 120%) !important;
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+html.dark .ons-subhero-banner.is-pembelian,
+html.dark .ons-subhero-banner.is-tertolak,
+html.dark .ons-subhero-banner.is-konsinyasi {
+  background: linear-gradient(125deg, rgba(146, 64, 14, 0.26) 0%, #0F172A 60%, rgba(49, 46, 129, 0.22) 120%) !important;
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+html.dark .ons-subhero-banner.is-retur {
+  background: linear-gradient(125deg, rgba(159, 18, 57, 0.28) 0%, #0F172A 60%, rgba(146, 64, 14, 0.20) 120%) !important;
+  border-color: rgba(251, 113, 133, 0.28) !important;
+}
+html.dark .ons-subhero-banner.is-klinis,
+html.dark .ons-subhero-banner.is-pemeriksaan,
+html.dark .ons-subhero-banner.is-users,
+html.dark .ons-subhero-banner.is-settings {
+  background: linear-gradient(125deg, rgba(67, 56, 202, 0.26) 0%, #0F172A 60%, rgba(14, 116, 144, 0.20) 120%) !important;
+  border-color: rgba(129, 140, 248, 0.28) !important;
+}
+.ons-view-enter > .ons-card:first-child:not(.ons-subhero-banner),
+.ons-view-enter > .space-y-4 > .ons-card:first-child:not(.ons-subhero-banner) {
+  background: linear-gradient(125deg, #EFF6FF 0%, #FFFFFF 55%, #ECFDF5 100%) !important;
+  border-color: #BFDBFE !important;
+  border-top: 3px solid #0284C7 !important;
+}
+html.dark .ons-view-enter > .ons-card:first-child:not(.ons-subhero-banner),
+html.dark .ons-view-enter > .space-y-4 > .ons-card:first-child:not(.ons-subhero-banner) {
+  background: linear-gradient(125deg, rgba(30, 58, 138, 0.25) 0%, #0F172A 60%, rgba(6, 78, 59, 0.16) 120%) !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+  border-top: 3px solid #38BDF8 !important;
+}
+
+/* D. Color-Coded KPI & Cockpit Cards Across All Views */
+.ons-kpi-card,
+.ons-cockpit-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem !important;
+  border: 1px solid rgba(203, 213, 225, 0.85) !important;
+  box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+.ons-kpi-card::before,
+.ons-cockpit-card::before {
+  height: 3.5px !important;
+}
+.ons-kpi-card.is-blue,
+.ons-cockpit-card.is-blue {
+  background: radial-gradient(circle at 100% 0%, rgba(37, 99, 235, 0.095), transparent 55%), #FFFFFF !important;
+  border-color: #DBEAFE !important;
+}
+.ons-kpi-card.is-blue::before,
+.ons-cockpit-card.is-blue::before { background: linear-gradient(90deg, #0066FE, #0EA5E9) !important; }
+
+.ons-kpi-card.is-emerald,
+.ons-cockpit-card.is-emerald {
+  background: radial-gradient(circle at 100% 0%, rgba(16, 185, 129, 0.10), transparent 55%), #FFFFFF !important;
+  border-color: #D1FAE5 !important;
+}
+.ons-kpi-card.is-emerald::before,
+.ons-cockpit-card.is-emerald::before { background: linear-gradient(90deg, #059669, #14B8A6) !important; }
+
+.ons-kpi-card.is-sky,
+.ons-kpi-card.is-azure,
+.ons-cockpit-card.is-sky,
+.ons-cockpit-card.is-azure {
+  background: radial-gradient(circle at 100% 0%, rgba(14, 165, 233, 0.11), transparent 55%), #FFFFFF !important;
+  border-color: #BAE6FD !important;
+}
+.ons-kpi-card.is-sky::before,
+.ons-kpi-card.is-azure::before,
+.ons-cockpit-card.is-sky::before,
+.ons-cockpit-card.is-azure::before { background: linear-gradient(90deg, #0284C7, #06B6D4) !important; }
+
+.ons-kpi-card.is-amber,
+.ons-cockpit-card.is-amber,
+.ons-cockpit-card.is-orange {
+  background: radial-gradient(circle at 100% 0%, rgba(245, 158, 11, 0.11), transparent 55%), #FFFFFF !important;
+  border-color: #FDE68A !important;
+}
+.ons-kpi-card.is-amber::before,
+.ons-cockpit-card.is-amber::before,
+.ons-cockpit-card.is-orange::before { background: linear-gradient(90deg, #D97706, #F59E0B) !important; }
+
+.ons-kpi-card.is-red,
+.ons-cockpit-card.is-red {
+  background: radial-gradient(circle at 100% 0%, rgba(225, 29, 72, 0.10), transparent 55%), #FFFFFF !important;
+  border-color: #FECDD3 !important;
+}
+.ons-kpi-card.is-red::before,
+.ons-cockpit-card.is-red::before { background: linear-gradient(90deg, #E11D48, #F43F5E) !important; }
+
+.ons-kpi-card.is-purple,
+.ons-cockpit-card.is-purple {
+  background: radial-gradient(circle at 100% 0%, rgba(99, 102, 241, 0.11), transparent 55%), #FFFFFF !important;
+  border-color: #DDD6FE !important;
+}
+.ons-kpi-card.is-purple::before,
+.ons-cockpit-card.is-purple::before { background: linear-gradient(90deg, #4F46E5, #8B5CF6) !important; }
+
+html.dark .ons-kpi-card.is-blue,
+html.dark .ons-cockpit-card.is-blue {
+  background: radial-gradient(circle at 100% 0%, rgba(56, 189, 248, 0.14), transparent 55%), linear-gradient(165deg, #13203A, #0F172A) !important;
+  border-color: rgba(59, 130, 246, 0.30) !important;
+}
+html.dark .ons-kpi-card.is-emerald,
+html.dark .ons-cockpit-card.is-emerald {
+  background: radial-gradient(circle at 100% 0%, rgba(16, 185, 129, 0.16), transparent 55%), linear-gradient(165deg, #0F2625, #0F172A) !important;
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+html.dark .ons-kpi-card.is-sky,
+html.dark .ons-kpi-card.is-azure,
+html.dark .ons-cockpit-card.is-sky,
+html.dark .ons-cockpit-card.is-azure {
+  background: radial-gradient(circle at 100% 0%, rgba(14, 165, 233, 0.16), transparent 55%), linear-gradient(165deg, #10243B, #0F172A) !important;
+  border-color: rgba(56, 189, 248, 0.28) !important;
+}
+html.dark .ons-kpi-card.is-amber,
+html.dark .ons-cockpit-card.is-amber,
+html.dark .ons-cockpit-card.is-orange {
+  background: radial-gradient(circle at 100% 0%, rgba(245, 158, 11, 0.15), transparent 55%), linear-gradient(165deg, #271E12, #0F172A) !important;
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+html.dark .ons-kpi-card.is-red,
+html.dark .ons-cockpit-card.is-red {
+  background: radial-gradient(circle at 100% 0%, rgba(244, 63, 94, 0.16), transparent 55%), linear-gradient(165deg, #2A1420, #0F172A) !important;
+  border-color: rgba(251, 113, 133, 0.28) !important;
+}
+html.dark .ons-kpi-card.is-purple,
+html.dark .ons-cockpit-card.is-purple {
+  background: radial-gradient(circle at 100% 0%, rgba(139, 92, 246, 0.16), transparent 55%), linear-gradient(165deg, #1E1838, #0F172A) !important;
+  border-color: rgba(167, 139, 250, 0.28) !important;
+}
+
+/* E. Sub-Tab Bars, Filter Toolbars, Cards, Tables & Modals */
+.ons-dash-tab-nav,
+.ons-subtab-dd-bar {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 247, 255, 0.92) 100%) !important;
+  border: 1px solid #DBEAFE !important;
+  box-shadow: 0 3px 12px -6px rgba(37, 99, 235, 0.14) !important;
+}
+html.dark .ons-dash-tab-nav,
+html.dark .ons-subtab-dd-bar {
+  background: linear-gradient(135deg, rgba(17, 24, 39, 0.95) 0%, rgba(15, 29, 51, 0.95) 100%) !important;
+  border-color: rgba(56, 189, 248, 0.24) !important;
+}
+.ons-tab-btn.active,
+.ons-dash-tab-btn.active,
+.ons-dash-tab-btn.is-active,
+.ons-subnav-chip.active,
+.ons-md-tab.active,
+.ons-pos-chip.is-active,
+.ons-cmdk-chip.active,
+.ons-wiz-chip.is-selected {
+  background: linear-gradient(135deg, #0066FE 0%, #0284C7 62%, #0D9488 100%) !important;
+  box-shadow: 0 5px 14px -3px rgba(2, 132, 199, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+.ons-card {
+  border-color: rgba(191, 219, 254, 0.55) !important;
+  box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(30, 58, 138, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
+}
+.ons-table thead th,
+.ons-table th {
+  background: linear-gradient(180deg, #EEF6FF 0%, #F8FAFC 100%) !important;
+  color: #1E3A8A !important;
+  border-bottom: 1.5px solid #BFDBFE !important;
+}
+html.dark .ons-table thead th,
+html.dark .ons-table th {
+  background: linear-gradient(180deg, #16253E 0%, #111C31 100%) !important;
+  color: #BAE6FD !important;
+  border-bottom-color: rgba(56, 189, 248, 0.26) !important;
+}
+.ons-table tbody tr:nth-child(even) {
+  background-color: rgba(248, 250, 252, 0.65);
+}
+html.dark .ons-table tbody tr:nth-child(even) {
+  background-color: rgba(30, 41, 59, 0.24);
+}
+.ons-table tbody tr:hover {
+  background-color: rgba(37, 99, 235, 0.055) !important;
+}
+html.dark .ons-table tbody tr:hover {
+  background-color: rgba(56, 189, 248, 0.10) !important;
+}
+
+/* F. Kasir POS Cards, Cart Ticket & All App Studio Headers */
+.ons-pos-bar {
+  background: linear-gradient(125deg, #F0F7FF 0%, #FFFFFF 56%, #ECFDF5 100%) !important;
+  border-color: #DBEAFE !important;
+}
+html.dark .ons-pos-bar {
+  background: linear-gradient(125deg, rgba(30, 58, 138, 0.25) 0%, #111827 58%, rgba(6, 78, 59, 0.20) 120%) !important;
+  border-color: rgba(56, 189, 248, 0.25) !important;
+}
+.ons-pos-card {
+  border-color: #E2E8F0 !important;
+  box-shadow: 0 3px 12px -4px rgba(15, 23, 42, 0.07) !important;
+}
+.ons-pos-card.is-incart {
+  border-color: #0284C7 !important;
+  box-shadow: inset 3.5px 0 0 #0066FE, 0 0 0 2px rgba(2, 132, 199, 0.15), 0 8px 20px -6px rgba(0, 102, 254, 0.20) !important;
+}
+.ons-pos-ticket {
+  border-top: 3.5px solid #0284C7 !important;
+  box-shadow: 0 8px 26px -10px rgba(0, 102, 254, 0.18) !important;
+}
+.ons-ws-header {
+  background: linear-gradient(125deg, #F0F7FF 0%, #FFFFFF 52%, #ECFDF5 100%) !important;
+  border-bottom: 1px solid #DBEAFE !important;
+}
+html.dark .ons-ws-header {
+  background: linear-gradient(125deg, #0F172A 0%, #111C33 58%, #064E3B 130%) !important;
+  border-bottom-color: rgba(56, 189, 248, 0.24) !important;
+}
+.ons-ws-footer {
+  background: linear-gradient(90deg, #F8FBFF 0%, #FFFFFF 50%, #F4FBF8 100%) !important;
+  border-top-color: #DBEAFE !important;
+}
+html.dark .ons-ws-footer {
+  background: linear-gradient(90deg, #0F172A 0%, #111827 100%) !important;
+  border-top-color: rgba(56, 189, 248, 0.22) !important;
+}
+.ons-modal-box:not(.is-full) {
+  border-top: 3.5px solid #0284C7 !important;
+}
+.ons-glance-tile {
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid #0EA5E9 !important;
+  background: radial-gradient(circle at 100% 0%, rgba(14, 165, 233, 0.08), transparent 55%), #FFFFFF !important;
+  box-shadow: 0 4px 14px -6px rgba(15, 23, 42, 0.07) !important;
+}
+.ons-glance-tile:nth-child(2) {
+  border-top-color: #F59E0B !important;
+  background: radial-gradient(circle at 100% 0%, rgba(245, 158, 11, 0.08), transparent 55%), #FFFFFF !important;
+}
+.ons-glance-tile:nth-child(3) {
+  border-top-color: #10B981 !important;
+  background: radial-gradient(circle at 100% 0%, rgba(16, 185, 129, 0.08), transparent 55%), #FFFFFF !important;
+}
+.ons-glance-tile:nth-child(4) {
+  border-top-color: #6366F1 !important;
+  background: radial-gradient(circle at 100% 0%, rgba(99, 102, 241, 0.08), transparent 55%), #FFFFFF !important;
+}
+html.dark .ons-glance-tile {
+  background: linear-gradient(165deg, rgba(22, 34, 56, 0.96) 0%, #0F172A 100%) !important;
+  border-color: rgba(56, 189, 248, 0.25) !important;
+}

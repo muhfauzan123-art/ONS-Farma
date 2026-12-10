@@ -2492,7 +2492,7 @@
       </div>` : ''}
 
       <!-- 4 Executive Glance Tiles: Database & Status Persediaan -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="ons-glance-tile cursor-pointer" onclick="navigateView('gudang','batch')">
           <div class="flex items-center justify-between gap-2 mb-1.5">
             <span class="text-[10.5px] font-bold uppercase tracking-wider leading-tight" style="color:var(--ons-text-soft)">Total Nilai Aset Stok</span>
