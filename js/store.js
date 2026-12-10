@@ -749,11 +749,13 @@
    * Kalkulator Stok FEFO Total & Layak Jual (Belum Kadaluarsa) per ID Obat
    * O(1) Lookup Indexer (disegarkan otomatis per frame / mutasi data)
    */
-  let _batchIdx = { arr: null, len: -1, mLen: -1, br: '', day: '', dirty: true, ts: 0, byId: new Map() };
+  let _batchIdx = { arr: null, len: -1, mLen: -1, br: '', day: '', dirty: true, ts: 0, version: 0, byId: new Map() };
 
   function invalidateStockIndex() {
     _batchIdx.dirty = true;
     _batchIdx.arr = null;
+    _batchIdx.version = (_batchIdx.version || 0) + 1;
+    if (AppState) AppState._stockVersion = _batchIdx.version;
   }
 
   function _getBatchIndex() {
@@ -2807,6 +2809,13 @@
     }
     if (cfg.anl_po_cfg && typeof cfg.anl_po_cfg === 'object') {
       try { localStorage.setItem('ons_anl_po_cfg', JSON.stringify(cfg.anl_po_cfg)); } catch (_) {}
+    }
+    if (cfg.pembulatan_kasir !== undefined || cfg.arah_pembulatan !== undefined) {
+      const prevR = getPosRoundingConfig ? getPosRoundingConfig() : { nominal: 100, arah: 'terdekat' };
+      const nom = cfg.pembulatan_kasir !== undefined ? Number(cfg.pembulatan_kasir || 0) : prevR.nominal;
+      const rawA = String(cfg.arah_pembulatan || prevR.arah || 'terdekat').toLowerCase();
+      const arah = (rawA === 'up' || rawA === 'atas' || rawA === 'keatas') ? 'keatas' : ((rawA === 'down' || rawA === 'bawah' || rawA === 'kebawah') ? 'kebawah' : 'terdekat');
+      try { localStorage.setItem('ons_farma_pos_rounding_v1', JSON.stringify({ nominal: nom, arah })); } catch (_) {}
     }
   }
 

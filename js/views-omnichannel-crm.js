@@ -430,7 +430,7 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <span>Tambah Kontak</span>
             </button>
-            <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5" title="Segarkan Data Server">
+            <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue(true)" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5" title="Segarkan Data Server">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
               <span>Segarkan</span>
             </button>
@@ -845,7 +845,7 @@
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               <span>Proses Antrean (${pendingQ.length} Antri)</span>
             </button>
-            <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Segarkan</button>
+            <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue(true)" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Segarkan</button>
           </div>
         </div>
 
@@ -916,7 +916,7 @@
 
         <div class="flex flex-wrap items-center justify-between text-xs pt-2 border-t" style="border-color:var(--ons-border); color:var(--ons-text-soft)">
           <div>Status antrean: <b>${pendingQ.length}</b> menunggu, <b>${sentQ.length}</b> berhasil, <b>${failedQ.length}</b> gagal.</div>
-          <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue()" class="hover:underline">Muat ulang data server &rarr;</button>
+          <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue(true)" class="hover:underline">Muat ulang data server &rarr;</button>
         </div>
       </div>
     `;

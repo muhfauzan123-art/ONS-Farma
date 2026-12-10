@@ -605,7 +605,7 @@
                   </td>
                   <td class="font-mono-num text-xs">
                     <div class="font-extrabold ${newMarginPct >= priceTargetMargin ? 'text-emerald-600' : (newMarginPct > 0 ? 'text-amber-600' : 'text-red-600')}">${newMarginPct}%</div>
-                    <div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(curUmum - calc.hppRef)}</div>
+                    <div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(curH1 - calc.hppRef)}</div>
                   </td>
                   <td>
                     <div class="flex flex-col gap-1">
@@ -1500,7 +1500,7 @@
               <div class="text-xs font-extrabold uppercase tracking-wider text-blue-600">Pilih Produk Katalog</div>
               <button type="button" onclick="window.addSpBulkLowStockItems()" class="text-[11px] font-bold text-blue-600 hover:underline">&#9889; Tambah Produk Sekaligus</button>
             </div>
-            <input class="ons-input text-xs" value="${S().esc(spDraftSearch)}" placeholder="Cari produk, zat aktif, supplier..." oninput="window.setSpDraftField('search', this.value)"/>
+            <input id="spDraftSearchInp" class="ons-input text-xs" value="${S().esc(spDraftSearch)}" placeholder="Cari produk, zat aktif, supplier..." oninput="window.setSpDraftField('search', this.value)"/>
             <div class="max-h-56 overflow-y-auto space-y-1.5 pr-1">
               ${candidates.map((o) => {
                 const stok = S().getSellableStok(o.id_obat);
@@ -1671,13 +1671,17 @@
     global.renderActiveView();
   };
   global.toggleSelectAllSp = (checked) => {
-    const allSp = S().AppState.suratPesanan || [];
-    spSelectedIds.clear();
-    if (checked) allSp.forEach((sp) => spSelectedIds.add(sp.id_sp));
+    const visibleSp = _getFilteredSuratPesanan ? _getFilteredSuratPesanan() : (S().AppState.suratPesanan || []);
+    if (!checked) {
+      visibleSp.forEach((sp) => spSelectedIds.delete(sp.id_sp));
+    } else {
+      visibleSp.forEach((sp) => spSelectedIds.add(sp.id_sp));
+    }
     global.renderActiveView();
   };
   global.exportSpList = (fmt) => {
-    const allSp = (S().AppState.suratPesanan || []).filter((sp) => !spSelectedIds.size || spSelectedIds.has(sp.id_sp));
+    const baseList = _getFilteredSuratPesanan ? _getFilteredSuratPesanan() : (S().AppState.suratPesanan || []);
+    const allSp = baseList.filter((sp) => !spSelectedIds.size || spSelectedIds.has(sp.id_sp));
     const rows = allSp.map((sp, i) => ({
       no: i + 1,
       tanggal: String(sp.tanggal || sp.tgl_sp || '').slice(0, 10),
@@ -1979,7 +1983,17 @@
     else if (key === 'pemesan') spDraftPemesan = val;
     else if (key === 'catatan') spDraftCatatan = val;
     else if (key === 'search') spDraftSearch = val;
-    if (!['catatan', 'no_sp', 'pemesan'].includes(key)) S().openModal(buildCreateSpModalHtml(), 'full');
+    if (!['catatan', 'no_sp', 'pemesan'].includes(key)) {
+      S().openModal(buildCreateSpModalHtml(), 'full');
+      if (key === 'search') {
+        const inp = document.getElementById('spDraftSearchInp');
+        if (inp) {
+          const len = (inp.value || '').length;
+          inp.focus();
+          try { inp.setSelectionRange(len, len); } catch (_) {}
+        }
+      }
+    }
   };
 
   global.addSpDraftCustomItem = () => {

@@ -182,6 +182,13 @@
     if (/^\d{1,3}([.,]\d{3})+$/.test(s)) {
       return Number(s.replace(/[.,]/g, '')) || 0;
     }
+    // Angka desimal tanpa pemisah ribuan (cth: 12500.50 atau 520,50)
+    if (/^\d+\.\d{1,2}$/.test(s)) {
+      return Math.round(Number(s)) || 0;
+    }
+    if (/^\d+,\d{1,2}$/.test(s)) {
+      return Math.round(Number(s.replace(',', '.'))) || 0;
+    }
     // Campuran ribuan & desimal mis. 1,450,000.50 -> ambil bagian integer
     if (/^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(s)) {
       return Math.round(Number(s.replace(/,/g, ''))) || 0;
@@ -821,12 +828,12 @@
           if (matchObatInLine(nxt, obatList)) break;
           if (/(?:BATCH|LOT|ED|EXP|QTY|RP|\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/20\d{2})/i.test(nxt)) {
             combined += ' ' + nxt;
-            i++;
             look++;
           } else {
             break;
           }
         }
+        i += (look - 1);
         chunks.push({ text: combined, obat: match.obat });
       } else if (/\b(?:BATCH|LOT|ED|EXP)\b/i.test(line) && /\d{3,}/.test(line) && chunks.length === 0) {
         result.meta.unmatchedLines.push(line);

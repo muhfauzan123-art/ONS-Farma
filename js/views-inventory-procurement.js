@@ -324,17 +324,20 @@
     stokBatchRef: null,
     masterLen: -1,
     batchLen: -1,
+    stockVer: -1,
     data: []
   };
 
   function _getCachedMasterMeta(st) {
     const mList = st.masterObat || [];
     const bList = st.stokBatch || [];
+    const sVer = Number(st._stockVersion || 0);
     if (
       _cachedMasterMeta.masterRef === mList &&
       _cachedMasterMeta.stokBatchRef === bList &&
       _cachedMasterMeta.masterLen === mList.length &&
       _cachedMasterMeta.batchLen === bList.length &&
+      _cachedMasterMeta.stockVer === sVer &&
       _cachedMasterMeta.data.length === mList.length
     ) {
       return _cachedMasterMeta.data;
@@ -353,6 +356,7 @@
       stokBatchRef: bList,
       masterLen: mList.length,
       batchLen: bList.length,
+      stockVer: sVer,
       data
     };
     return data;
@@ -1131,7 +1135,7 @@
               actionLabel: 'Reset Filter',
               actionOnClick: 'window.resetMasterSupplierFilter()',
               secondaryLabel: '+ Tambah Supplier Baru',
-              secondaryOnClick: 'window.openPbfModal()',
+              secondaryOnClick: 'window.openSupplierPbfModal()',
               colspan: 8
             })}
           </tbody>
@@ -1281,7 +1285,7 @@
                   </div>
                 </td>
                 <td class="text-xs">
-                  <div>${S().esc(m.tanggal_lahir || '-')}</div>
+                  <div>${S().esc(m.tgl_lahir || m.tanggal_lahir || '-')}</div>
                   <div class="text-[11px] truncate max-w-[160px]" style="color:var(--ons-text-soft)">${S().esc(ex.alamat || m.alamat || '-')}</div>
                 </td>
                 <td class="text-xs">
@@ -1298,7 +1302,7 @@
               actionLabel: 'Reset Filter',
               actionOnClick: 'window.resetMasterPelangganFilter()',
               secondaryLabel: '+ Tambah Pelanggan',
-              secondaryOnClick: 'window.openPelangganModal()',
+              secondaryOnClick: 'window.openMasterPelangganModal()',
               colspan: 7
             })}
           </tbody>
@@ -1451,7 +1455,7 @@
               actionLabel: 'Reset Filter',
               actionOnClick: 'window.resetMasterDokterFilter()',
               secondaryLabel: '+ Tambah Dokter',
-              secondaryOnClick: 'window.openDokterModal()',
+              secondaryOnClick: 'window.openMasterDokterModal()',
               colspan: 7
             })}
           </tbody>
@@ -1516,7 +1520,7 @@
 
   function _renderMasterSalesResultsHtml() {
     const { allSales, filtered, isFiltered } = _getFilteredMasterSales();
-    const hasHpCount = allSales.filter((x) => String(x.no_hp || '').replace(/D+/g, '').length >= 8).length;
+    const hasHpCount = allSales.filter((x) => String(x.no_hp || '').replace(/\D+/g, '').length >= 8).length;
 
     const kpiHtml = `<div class="ons-cockpit-strip">
       <div class="ons-cockpit-card is-blue">
@@ -3130,7 +3134,11 @@
       S().closeModal();
       global.toast('Supplier PBF dihapus dari Master Data.', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.setMasterPelangganSearch = (v) => {
@@ -3334,6 +3342,10 @@
       };
       _saveExtraRecord(PELANGGAN_EXTRA_KEY, idMember, nama, extraRec);
 
+      const curMem = idMember ? (S().AppState.members || []).find((m) => String(m.id_member) === String(idMember)) : null;
+      const poinEl = document.getElementById('mdPelPoin');
+      const keepPoin = poinEl ? Math.max(0, Number(poinEl.value || 0)) : Math.max(0, Number((curMem && curMem.poin_loyalitas) || 0));
+
       await API().callApi('member.save', {
         id_member: idMember || '',
         nama_pasien: nama,
@@ -3342,12 +3354,16 @@
         tgl_lahir: ((document.getElementById('mdPelLahir') || {}).value || '').trim(),
         alergi_list: ((document.getElementById('mdPelAlergi') || {}).value || '').trim() || 'Tidak Ada',
         penyakit_kronis: ((document.getElementById('mdPelPenyakit') || {}).value || '').trim() || '-',
-        poin_loyalitas: Math.max(0, Number((document.getElementById('mdPelPoin') || {}).value || 0))
+        poin_loyalitas: keepPoin
       }, { isWrite: true });
       S().closeModal();
       global.toast('Data pelanggan berhasil disimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.deleteMasterPelanggan = (idMember) => {
@@ -3368,7 +3384,11 @@
       S().closeModal();
       global.toast('Pelanggan dihapus dari Master Data.', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.openMasterDokterModal = (idDokter) => {
@@ -3429,7 +3449,11 @@
       S().closeModal();
       global.toast('Data Dokter Mitra berhasil disimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.deleteMasterDokter = (idDokter) => {
@@ -3450,7 +3474,11 @@
       S().closeModal();
       global.toast('Dokter dihapus dari Master Data.', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.exportMasterSupplier = (fmt) => {
@@ -3670,7 +3698,11 @@
       S().closeModal();
       global.toast(`Berhasil mengimport ${okCount} data ${k}!`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   let _masterSearchTimer = null;
@@ -3962,9 +3994,10 @@
         const target = list.find((m) => m.id_obat === ch.id_obat);
         if (target) target.golongan_bpom = ch.new_gol;
       });
+      _cachedMasterMeta.masterRef = null;
 
-      // Update local DB if demo engine
-      if (typeof global.ONSDemoEngine !== 'undefined') {
+      // Update local DB hanya jika dalam mode demo
+      if (typeof global.ONSDemoEngine !== 'undefined' && typeof API === 'function' && API() && typeof API().isDemoMode === 'function' && API().isDemoMode()) {
         const db = global.ONSDemoEngine.getDb();
         if (db && Array.isArray(db.master_obat)) {
           changes.forEach((ch) => {
@@ -3984,9 +4017,7 @@
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       global.renderActiveView();
     } catch (e) {
-      console.warn('API obat.updateBatch fallback applied:', e);
-      global.toast(`Berhasil memperbarui ${changes.length} golongan obat (Keras, OOT, Prekursor, dll.)!`, 'ok');
-      await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      global.toast('Gagal menyinkronkan golongan obat ke server: ' + (e && e.message ? e.message : e), 'err');
       global.renderActiveView();
     }
   };
@@ -4000,17 +4031,29 @@
     const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
     if (!o) return;
     const isAktif = String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
-    const nextStatus = isAktif ? 'NONAKTIF (Tidak Dijual)' : 'AKTIF (Dijual)';
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Ubah status produk "' + o.nama_dagang + '" menjadi ' + nextStatus + '?'))) return;
-    o.status_aktif = isAktif ? 'NONAKTIF' : 'AKTIF';
+    const nextStatus = isAktif ? 'NONAKTIF' : 'AKTIF';
+    const nextLabel = isAktif ? 'NONAKTIF (Tidak Dijual)' : 'AKTIF (Dijual)';
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Ubah status produk "' + o.nama_dagang + '" menjadi ' + nextLabel + '?'))) return;
+    const prevStatus = o.status_aktif;
+    o.status_aktif = nextStatus;
+    _cachedMasterMeta.masterRef = null;
     if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
     if (typeof S().saveState === 'function') S().saveState();
-    if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
-      try { Promise.resolve(API().callApi('obat.save', o, { isWrite: true })).then(() => global.syncAfterWrite && global.syncAfterWrite()).catch(() => {}); } catch (e) {}
+    try {
+      if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
+        await API().callApi('obat.save', o, { isWrite: true });
+      }
+      if (typeof S().logAuditEvent === 'function') S().logAuditEvent('UBAH_STATUS_OBAT', `Ubah status produk ${o.nama_dagang} (${o.id_obat}) menjadi ${o.status_aktif}`);
+      if (global.toast) global.toast(`Status ${o.nama_dagang}: ${o.status_aktif === 'AKTIF' ? 'Dijual' : 'Tidak Dijual'}`, 'ok');
+      if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
+      else global.renderActiveView();
+    } catch (e) {
+      o.status_aktif = prevStatus;
+      _cachedMasterMeta.masterRef = null;
+      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+      if (global.toast) global.toast('Gagal mengubah status produk: ' + (e && e.message ? e.message : e), 'err');
+      global.renderActiveView();
     }
-    if (typeof S().logAuditEvent === 'function') S().logAuditEvent('UBAH_STATUS_OBAT', `Ubah status produk ${o.nama_dagang} (${o.id_obat}) menjadi ${o.status_aktif}`);
-    if (global.toast) global.toast(`Status ${o.nama_dagang}: ${o.status_aktif === 'AKTIF' ? 'Dijual' : 'Tidak Dijual'}`, 'ok');
-    global.renderActiveView();
   };
 
   global.confirmDeleteObat = (idObat) => {
@@ -4030,21 +4073,35 @@
     });
   };
 
-  global.deleteMasterObat = (idObat) => {
+  global.deleteMasterObat = async (idObat) => {
     const st = S().AppState;
-    const idx = (st.masterObat || []).findIndex((x) => x.id_obat === idObat);
-    if (idx !== -1) {
-      const removed = st.masterObat.splice(idx, 1)[0];
-      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
-      if (typeof S().saveState === 'function') S().saveState();
-      if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
-        try { Promise.resolve(API().callApi('obat.delete', { id_obat: idObat }, { isWrite: true })).then(() => global.syncAfterWrite && global.syncAfterWrite()).catch(() => {}); } catch (e) {}
-      }
-      if (typeof S().logAuditEvent === 'function') S().logAuditEvent('HAPUS_OBAT', `Hapus produk ${removed.nama_dagang} (${removed.id_obat})`);
-      if (global.toast) global.toast(`Produk ${removed.nama_dagang} berhasil dihapus dari katalog.`, 'ok');
+    const target = (st.masterObat || []).find((x) => x.id_obat === idObat);
+    if (!target) {
+      if (typeof S().closeModal === 'function') S().closeModal();
+      return;
     }
-    if (typeof S().closeModal === 'function') S().closeModal();
-    global.renderActiveView();
+    const prevStatus = target.status_aktif;
+    target.status_aktif = 'NONAKTIF';
+    masterSelectedIds.delete(idObat);
+    _cachedMasterMeta.masterRef = null;
+    if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+    if (typeof S().saveState === 'function') S().saveState();
+    try {
+      if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
+        await API().callApi('obat.delete', { id_obat: idObat }, { isWrite: true });
+      }
+      if (typeof S().logAuditEvent === 'function') S().logAuditEvent('HAPUS_OBAT', `Nonaktifkan/hapus produk ${target.nama_dagang} (${target.id_obat})`);
+      if (typeof S().closeModal === 'function') S().closeModal();
+      if (global.toast) global.toast(`Produk ${target.nama_dagang} berhasil dinonaktifkan dari penjualan.`, 'ok');
+      if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
+      else global.renderActiveView();
+    } catch (e) {
+      target.status_aktif = prevStatus;
+      _cachedMasterMeta.masterRef = null;
+      if (global.toast) global.toast('Gagal menonaktifkan produk: ' + (e && e.message ? e.message : e), 'err');
+      if (typeof S().closeModal === 'function') S().closeModal();
+      global.renderActiveView();
+    }
   };
 
   global.openQuickEditObatModal = (idObat) => {
@@ -4377,11 +4434,11 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="font-semibold block mb-1">Target Persentase Margin (%)</label>
-            <input id="bulkMarginPct" type="number" min="5" max="100" class="ons-input text-xs font-mono-num font-bold" value="25"/>
+            <input id="bulkMarginPct" type="number" min="5" max="100" class="ons-input text-xs font-mono-num font-bold" value="25" oninput="window.updateBulkMarginPreview()"/>
           </div>
           <div>
             <label class="font-semibold block mb-1">Pembulatan Harga Jual</label>
-            <select id="bulkMarginRound" class="ons-select w-full text-xs">
+            <select id="bulkMarginRound" class="ons-select w-full text-xs" onchange="window.updateBulkMarginPreview()">
               <option value="100">Bulatkan ke Rp 100 terdekat</option>
               <option value="500">Bulatkan ke Rp 500 terdekat</option>
               <option value="1000">Bulatkan ke Rp 1.000 terdekat</option>
@@ -4391,6 +4448,7 @@
 
         <div class="p-3 rounded-xl border bg-slate-50 dark:bg-slate-800/50 space-y-2" style="border-color:var(--ons-border)">
           <div class="font-bold text-slate-700 dark:text-slate-200">Pratinjau Simulasi (Sampel 3 Produk):</div>
+          <div id="bulkMarginPreviewList">
           ${all.slice(0, 3).map((o) => {
             const hpp = Number(o.hpp_avg || o.hpp_terakhir || 1000);
             const simJual = Math.round((hpp * 1.25) / 100) * 100;
@@ -4399,6 +4457,7 @@
               <span class="font-mono-num font-bold text-blue-600">${S().rp(o.harga_umum || 0)} &rarr; ${S().rp(simJual)}</span>
             </div>`;
           }).join('')}
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
@@ -4412,41 +4471,77 @@
     `, '520px');
   };
 
+  global.updateBulkMarginPreview = () => {
+    const box = document.getElementById('bulkMarginPreviewList');
+    if (!box) return;
+    const pct = Number((document.getElementById('bulkMarginPct') || {}).value || 25);
+    const rnd = Math.max(1, Number((document.getElementById('bulkMarginRound') || {}).value || 100));
+    const all = (S().AppState && S().AppState.masterObat) || [];
+    box.innerHTML = all.slice(0, 3).map((o) => {
+      const hpp = Number(o.hpp_avg || o.hpp_terakhir || 1000);
+      const simJual = Math.round((hpp * (1 + pct / 100)) / rnd) * rnd;
+      return `<div class="flex justify-between items-center text-[11px] py-1 border-b last:border-0 border-slate-200 dark:border-slate-700">
+        <span class="font-medium">${S().esc(o.nama_dagang)} (HPP ${S().rp(hpp)})</span>
+        <span class="font-mono-num font-bold text-blue-600">${S().rp(o.harga_umum || 0)} &rarr; ${S().rp(simJual)}</span>
+      </div>`;
+    }).join('');
+  };
+
   global.applyBulkMarginSimulation = async () => {
     const pct = Number((document.getElementById('bulkMarginPct') || {}).value || 25);
-    const rnd = Number((document.getElementById('bulkMarginRound') || {}).value || 100);
+    const rnd = Math.max(1, Number((document.getElementById('bulkMarginRound') || {}).value || 100));
     const st = S().AppState;
     const all = st.masterObat || [];
-    let count = 0;
+    const payloadItems = [];
     all.forEach((o) => {
       const hpp = Number(o.hpp_avg || o.hpp_terakhir || 0);
       if (hpp > 0) {
         const oldH1 = Number(o.harga_umum || o.harga_jual_1 || 0);
         let calc = hpp * (1 + pct / 100);
-        calc = Math.round(calc / rnd) * rnd;
+        calc = Math.max(100, Math.round(calc / rnd) * rnd);
+        const r2 = Number(o.rasio_2 || o.rasio_sedang || 1);
+        const r3 = Number(o.rasio_3 || o.rasio_besar || 1);
+        const h2 = (o.satuan_2 && r2 > 1) ? (calc * r2) : Number(o.harga_jual_2 || o.harga_sedang || 0);
+        const h3 = (o.satuan_3 && r3 > 1) ? (calc * r3) : Number(o.harga_jual_3 || o.harga_besar || 0);
         o.harga_jual_1 = calc;
         o.harga_umum = calc;
+        if (o.satuan_2 && r2 > 1) {
+          o.harga_jual_2 = h2;
+          o.harga_sedang = h2;
+          o.harga_strip = h2;
+        }
+        if (o.satuan_3 && r3 > 1) {
+          o.harga_jual_3 = h3;
+          o.harga_besar = h3;
+          o.harga_box = h3;
+        }
         if (calc !== oldH1 && S().markObatPriceChanged) {
           S().markObatPriceChanged(o.id_obat, oldH1, calc);
         }
-        const r2 = Number(o.rasio_2 || o.rasio_sedang || 1);
-        const r3 = Number(o.rasio_3 || o.rasio_besar || 1);
-        if (o.satuan_2 && r2 > 1) {
-          o.harga_jual_2 = calc * r2;
-          o.harga_sedang = o.harga_jual_2;
-          o.harga_strip = o.harga_jual_2;
-        }
-        if (o.satuan_3 && r3 > 1) {
-          o.harga_jual_3 = calc * r3;
-          o.harga_besar = o.harga_jual_3;
-          o.harga_box = o.harga_jual_3;
-        }
-        count++;
+        payloadItems.push({
+          id_obat: o.id_obat,
+          harga_jual_1: calc,
+          harga_jual_2: o.harga_jual_2 || h2,
+          harga_jual_3: o.harga_jual_3 || h3
+        });
       }
     });
-    S().closeModal();
-    if (global.toast) global.toast(`Berhasil menyesuaikan margin ${pct}% untuk ${count} produk obat. Label harga siap dicetak!`, 'ok');
-    if (global.renderActiveView) global.renderActiveView();
+    if (!payloadItems.length) {
+      return global.toast('Tidak ada produk ber-HPP > 0 untuk diperbarui.', 'warn');
+    }
+    try {
+      await API().callApi('obat.updatePrices', {
+        items: payloadItems,
+        catatan: `Evaluasi Margin Massal +${pct}% (pembulatan Rp ${rnd})`
+      }, { isWrite: true });
+      _cachedMasterMeta.masterRef = null;
+      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+      S().closeModal();
+      if (global.toast) global.toast(`Berhasil menyinkronkan margin +${pct}% untuk ${payloadItems.length} produk obat.`, 'ok');
+      await (global.syncAfterWrite ? global.syncAfterWrite() : global.renderActiveView && global.renderActiveView());
+    } catch (e) {
+      global.toast('Gagal menyimpan margin massal: ' + (e && e.message ? e.message : e), 'err');
+    }
   };
 
   /**
@@ -5154,7 +5249,7 @@
     }
   };
 
-  global.applyNewObatPrice = (idObat) => {
+  global.applyNewObatPrice = async (idObat) => {
     const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
     if (!o) return;
     const inpPrice = document.getElementById(`simPriceInp_${idObat}`);
@@ -5182,24 +5277,28 @@
       o.harga_besar = o.harga_jual_3;
       o.harga_box = o.harga_jual_3;
     }
-
+    _cachedMasterMeta.masterRef = null;
+    if (S().markObatPriceChanged && oldPrice !== newPrice) S().markObatPriceChanged(idObat, oldPrice, newPrice);
+    if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
     if (typeof S().saveState === 'function') S().saveState();
-    if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
-      try { API().callApi('obat.save', o, { isWrite: true }); } catch (e) {}
-    }
-    if (typeof S().logAuditEvent === 'function') {
-      S().logAuditEvent('UPDATE_HARGA_OBAT', `Penetapan harga jual 1 baru ${o.nama_dagang} (${o.id_obat}): ${S().rp(oldPrice)} -> ${S().rp(newPrice)} / ${s1}.`);
-    }
-
-    if (global.toast) {
-      global.toast(`✓ Harga jual 1 ${o.nama_dagang} berhasil diperbarui ke ${S().rp(newPrice)} / ${s1}. Kasir langsung tersinkron.`, 'ok');
-    }
-
-    if (typeof global.openObatDetailModal === 'function') {
-      global.openObatDetailModal(idObat, 'riwayat-beli');
-    }
-    if (typeof global.renderActiveView === 'function') {
-      global.renderActiveView();
+    try {
+      if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
+        await API().callApi('obat.save', o, { isWrite: true });
+      }
+      if (typeof S().logAuditEvent === 'function') {
+        S().logAuditEvent('UPDATE_HARGA_OBAT', `Penetapan harga jual 1 baru ${o.nama_dagang} (${o.id_obat}): ${S().rp(oldPrice)} -> ${S().rp(newPrice)} / ${s1}.`);
+      }
+      if (global.toast) {
+        global.toast(`✓ Harga jual 1 ${o.nama_dagang} berhasil diperbarui ke ${S().rp(newPrice)} / ${s1}. Kasir langsung tersinkron.`, 'ok');
+      }
+      if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
+      if (typeof global.openObatDetailModal === 'function') {
+        global.openObatDetailModal(idObat, 'riwayat-beli');
+      } else if (typeof global.renderActiveView === 'function') {
+        global.renderActiveView();
+      }
+    } catch (e) {
+      if (global.toast) global.toast('Gagal menyimpan harga baru: ' + (e && e.message ? e.message : e), 'err');
     }
   };
 
@@ -5794,10 +5893,11 @@
     const h1Cur = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
     const h2Cur = Number(o.harga_jual_2 !== undefined && o.harga_jual_2 !== '' ? o.harga_jual_2 : (o.harga_sedang || o.harga_strip || 0));
     const h3Cur = Number(o.harga_jual_3 !== undefined && o.harga_jual_3 !== '' ? o.harga_jual_3 : (o.harga_besar || o.harga_box || 0));
-    const inpCls = 'ons-input min-h-[38px] text-xs';
+    const curNormGol = _normGol(o.golongan_bpom || 'BEBAS');
+    const inpCls = 'ons-input text-xs';
 
     const renderForm = () => `
-      <div data-ws-custom="1" class="flex flex-col max-h-[84vh] text-xs">
+      <div data-ws-custom="1" class="flex flex-col max-h-[85vh] text-xs" style="max-height:85vh;">
         <div class="px-5 py-3.5 border-b flex items-center justify-between gap-3 shrink-0" style="border-color:var(--ons-border);background:var(--ons-bg-card)">
           <div class="flex items-center gap-2.5 min-w-0">
             <div class="w-8 h-8 rounded-xl text-white flex items-center justify-center shrink-0 shadow-xs" style="background:linear-gradient(135deg,#0066FE,#0284C7)">
@@ -5822,40 +5922,41 @@
 
           <!-- BLOK 1: IDENTITAS, KODE BARCODE & LOKASI RAK -->
           <div class="space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-              <div class="sm:col-span-7">
+            <div class="grid grid-cols-1 sm:grid-cols-12 md:grid-cols-12 gap-3">
+              <div class="sm:col-span-7 md:col-span-7">
                 <label class="font-bold block mb-1" for="wNamaDagang">Nama Produk / Merek Dagang <span class="text-red-500">*</span></label>
-                <input id="wNamaDagang" class="${inpCls} font-semibold" value="${S().esc(o.nama_dagang)}" placeholder="Cth: Paracetamol 500mg Kaplet / Sanmol Sirup 60ml" required/>
+                <input id="wNamaDagang" class="${inpCls} font-semibold" value="${S().esc(o.nama_dagang)}" placeholder="Cth: Paracetamol 500mg / Sanmol Sirup 60ml" required/>
               </div>
-              <div class="sm:col-span-5">
+              <div class="sm:col-span-5 md:col-span-5">
                 <label class="font-semibold block mb-1" for="wZatAktif">Zat Aktif <span class="text-[10.5px] font-normal text-slate-400">(opsional)</span></label>
                 <input id="wZatAktif" class="${inpCls}" value="${S().esc(o.zat_aktif)}" placeholder="Cth: Paracetamol 500 mg"/>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-              <div class="sm:col-span-4">
+            <div class="grid grid-cols-1 sm:grid-cols-12 md:grid-cols-12 gap-3 items-start">
+              <div class="sm:col-span-4 md:col-span-4">
                 <label class="font-semibold block mb-1" for="wKfa">Kode Barcode / KFA <span class="text-[10.5px] font-normal text-slate-400">(opsional)</span></label>
-                <div class="flex gap-1.5">
+                <div class="flex gap-1.5 items-center">
                   <input id="wKfa" class="${inpCls} font-mono-num flex-1" value="${S().esc(o.kode_kfa)}" placeholder="Scan / ketik kode"/>
-                  <button type="button" onclick="window.scanWizardBarcodeKfa()" class="ons-btn ons-btn-ghost px-2.5 shrink-0" title="Scan Barcode Kamera" aria-label="Scan Barcode Produk">
+                  <button type="button" onclick="window.scanWizardBarcodeKfa()" class="ons-btn ons-btn-ghost px-2.5 shrink-0" style="min-height:42px;height:42px;" title="Scan Barcode Kamera" aria-label="Scan Barcode Produk">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/></svg>
                   </button>
                 </div>
               </div>
-              <div class="sm:col-span-3">
+              <div class="sm:col-span-3 md:col-span-3">
                 <label class="font-semibold block mb-1" for="wGol">Golongan BPOM</label>
-                <select id="wGol" class="ons-select w-full min-h-[38px] text-xs font-semibold">
-                  ${golList.map((g) => `<option value="${g.v}" ${o.golongan_bpom === g.v ? 'selected' : ''}>${g.label}</option>`).join('')}
+                <select id="wGol" class="ons-select w-full text-xs font-semibold">
+                  ${golList.map((g) => `<option value="${g.v}" ${curNormGol === g.v ? 'selected' : ''}>${g.label}</option>`).join('')}
                 </select>
               </div>
-              <div class="sm:col-span-3">
+              <div class="sm:col-span-3 md:col-span-3">
                 <label class="font-bold block mb-1" for="wRak">Lokasi Rak <span class="text-red-500">*</span></label>
                 <input id="wRak" list="wRakDatalist" class="${inpCls} font-mono-num font-semibold" value="${S().esc(o.rak_lokasi || 'RAK-A1')}" placeholder="RAK-A1"/>
                 <datalist id="wRakDatalist">${rakOptions.map((r) => `<option value="${S().esc(r)}"></option>`).join('')}</datalist>
               </div>
-              <div class="sm:col-span-2">
-                <label class="flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-lg border cursor-pointer select-none font-semibold text-[11px] ${isColdDefault ? 'border-sky-400 bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' : ''}" style="border-color:var(--ons-border)">
+              <div class="sm:col-span-2 md:col-span-2">
+                <span class="font-semibold block mb-1" style="color:var(--ons-text-main)">Penyimpanan</span>
+                <label class="ons-obat-cold-toggle ${isColdDefault ? 'is-cold' : ''}">
                   <input type="checkbox" id="wColdCheck" ${isColdDefault ? 'checked' : ''} onchange="window.syncSuhuFromColdCheck(this.checked)" class="w-3.5 h-3.5 rounded accent-sky-600 cursor-pointer shrink-0"/>
                   <span>Kulkas</span>
                 </label>
@@ -5877,23 +5978,23 @@
 
             ${isEditMode && typeof _renderWizPurchaseHistoryBanner === 'function' ? _renderWizPurchaseHistoryBanner(o.id_obat) : ''}
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
+            <div class="grid grid-cols-2 sm:grid-cols-12 md:grid-cols-12 gap-3 items-start">
+              <div class="col-span-1 sm:col-span-3 md:col-span-3">
                 <label class="font-bold block mb-1" for="wSatDasar">Satuan Dasar <span class="text-red-500">*</span></label>
-                <input id="wSatDasar" list="wSatuanDatalist" class="${inpCls} font-semibold" value="${S().esc(sat1Val)}" placeholder="Tablet / Botol / Strip"/>
+                <input id="wSatDasar" list="wSatuanDatalist" class="${inpCls} font-semibold" value="${S().esc(sat1Val)}" placeholder="Tablet / Botol"/>
                 <datalist id="wSatuanDatalist">${satOptions.map((s) => `<option value="${S().esc(s)}"></option>`).join('')}</datalist>
               </div>
-              <div>
+              <div class="col-span-1 sm:col-span-3 md:col-span-3">
                 <label class="font-semibold block mb-1" for="wHpp">HPP Modal (Rp)</label>
-                <input id="wHpp" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-semibold" value="${S().formatDots(hppCur)}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="0"/>
+                <input id="wHpp" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-semibold" value="${hppCur > 0 ? S().formatDots(hppCur) : ''}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="0"/>
               </div>
-              <div>
+              <div class="col-span-1 sm:col-span-4 md:col-span-4">
                 <label id="wizLblHrgUmum" class="font-bold text-blue-600 block mb-1" for="wHrgUmum">Harga Jual (${S().esc(sat1Val || 'Satuan')}) <span class="text-red-500">*</span></label>
-                <input id="wHrgUmum" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-blue-600" value="${S().formatDots(h1Cur)}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="0"/>
+                <input id="wHrgUmum" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-blue-600" value="${h1Cur > 0 ? S().formatDots(h1Cur) : ''}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="0"/>
                 <div id="wizMarginUmumTxt" class="text-[10.5px] mt-1 font-semibold text-slate-400">Isi HPP &amp; harga untuk lihat margin.</div>
               </div>
-              <div>
-                <label class="font-semibold block mb-1" for="wStokMin">Stok Min (Alert)</label>
+              <div class="col-span-1 sm:col-span-2 md:col-span-2">
+                <label class="font-semibold block mb-1" for="wStokMin">Stok Min</label>
                 <input id="wStokMin" type="number" min="0" class="${inpCls} font-mono-num" value="${(o.stok_min !== undefined && o.stok_min !== null && o.stok_min !== '' && Number(o.stok_min) > 0) ? o.stok_min : ''}" placeholder="Opsional"/>
               </div>
             </div>
@@ -5925,7 +6026,7 @@
                       <button type="button" onclick="window.setObatHargaKemasan(2, 'diskon5')" class="text-[10px] px-1.5 py-0.5 rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 font-semibold">-5%</button>
                     </div>
                   </div>
-                  <input id="wHrgSed" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-emerald-600" value="${S().formatDots(h2Cur)}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="Otomatis"/>
+                  <input id="wHrgSed" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-emerald-600" value="${h2Cur > 0 ? S().formatDots(h2Cur) : ''}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="Otomatis"/>
                   <div id="wizSubHrgSed" class="text-[10px] text-slate-400 mt-0.5"></div>
                 </div>
               </div>
@@ -5948,7 +6049,7 @@
                       <button type="button" onclick="window.setObatHargaKemasan(3, 'diskon5')" class="text-[10px] px-1.5 py-0.5 rounded border border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-semibold">-5%</button>
                     </div>
                   </div>
-                  <input id="wHrgBes" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-indigo-600" value="${S().formatDots(h3Cur)}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="Otomatis"/>
+                  <input id="wHrgBes" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-indigo-600" value="${h3Cur > 0 ? S().formatDots(h3Cur) : ''}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="Otomatis"/>
                   <div id="wizSubHrgBes" class="text-[10px] text-slate-400 mt-0.5"></div>
                 </div>
               </div>
@@ -5966,30 +6067,32 @@
               <span class="text-[10.5px] font-normal text-slate-400">Opsional &bull; Otomatis tercatat ke Stok Batch FEFO &amp; Kartu Stok</span>
             </label>
 
-            <div id="wInitBatchBox" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 mt-3 border-t" style="border-color:var(--ons-border)">
-              <div>
-                <label class="font-semibold block mb-1" for="wBatchPbf">Distributor / PBF</label>
-                <input id="wBatchPbf" list="wPbfDatalist" class="${inpCls}" value="${S().esc(o.pbf_utama || '')}" placeholder="Pilih / ketik nama PBF"/>
-              </div>
-              <div>
-                <label class="font-bold block mb-1" for="wInitNoBatch">Nomor Batch <span class="text-red-500">*</span></label>
-                <input id="wInitNoBatch" class="${inpCls} font-mono-num uppercase" value="${defBatchNo}" placeholder="Cth: PCT2601A"/>
-              </div>
-              <div>
-                <label class="font-bold block mb-1" for="wInitEd">Tanggal Kadaluarsa (ED) <span class="text-red-500">*</span></label>
-                <input id="wInitEd" type="date" class="${inpCls} font-mono-num" value="${defEdDate}"/>
-              </div>
-              <div>
-                <label class="font-bold block mb-1" for="wInitQty">Qty Masuk (Satuan Dasar) <span class="text-red-500">*</span></label>
-                <input id="wInitQty" type="number" min="1" class="${inpCls} font-mono-num font-bold text-emerald-600" placeholder="Cth: 100"/>
-              </div>
-              <div>
-                <label class="font-semibold block mb-1" for="wInitFaktur">No. Faktur PBF <span class="text-[10.5px] font-normal text-slate-400">(opsional)</span></label>
-                <input id="wInitFaktur" class="${inpCls} font-mono-num" placeholder="STOK-AWAL"/>
-              </div>
-              <div class="flex items-end">
-                <div class="p-2 rounded-lg text-[10.5px] w-full border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-soft)">
-                  Menggunakan HPP Modal di atas dan otomatis mengisi PBF Utama produk bila kosong.
+            <div id="wInitBatchBox" class="hidden pt-3 mt-3 border-t" style="border-color:var(--ons-border)">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="font-semibold block mb-1" for="wBatchPbf">Distributor / PBF</label>
+                  <input id="wBatchPbf" list="wPbfDatalist" class="${inpCls}" value="${S().esc(o.pbf_utama || '')}" placeholder="Pilih / ketik nama PBF"/>
+                </div>
+                <div>
+                  <label class="font-bold block mb-1" for="wInitNoBatch">Nomor Batch <span class="text-red-500">*</span></label>
+                  <input id="wInitNoBatch" class="${inpCls} font-mono-num uppercase" value="${defBatchNo}" placeholder="Cth: PCT2601A"/>
+                </div>
+                <div>
+                  <label class="font-bold block mb-1" for="wInitEd">Tanggal Kadaluarsa (ED) <span class="text-red-500">*</span></label>
+                  <input id="wInitEd" type="date" class="${inpCls} font-mono-num" value="${defEdDate}"/>
+                </div>
+                <div>
+                  <label class="font-bold block mb-1" for="wInitQty">Qty Masuk (Satuan Dasar) <span class="text-red-500">*</span></label>
+                  <input id="wInitQty" type="number" min="1" class="${inpCls} font-mono-num font-bold text-emerald-600" placeholder="Cth: 100"/>
+                </div>
+                <div>
+                  <label class="font-semibold block mb-1" for="wInitFaktur">No. Faktur PBF <span class="text-[10.5px] font-normal text-slate-400">(opsional)</span></label>
+                  <input id="wInitFaktur" class="${inpCls} font-mono-num" placeholder="STOK-AWAL"/>
+                </div>
+                <div class="flex items-end">
+                  <div class="p-2 rounded-lg text-[10.5px] w-full border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-soft)">
+                    Menggunakan HPP Modal di atas dan otomatis mengisi PBF Utama produk bila kosong.
+                  </div>
                 </div>
               </div>
             </div>
@@ -6063,7 +6166,7 @@
         </div>
       </div>`;
 
-    S().openModal(renderForm(), { mode: 'spotlight', maxWidth: '780px' });
+    S().openModal(renderForm(), { mode: 'spotlight', maxWidth: '860px' });
     global.updateObatWizardPreview();
   };
 
@@ -6108,8 +6211,7 @@
     }
     const lbl = document.getElementById('wColdCheck') ? document.getElementById('wColdCheck').closest('label') : null;
     if (lbl) {
-      lbl.className = 'flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-lg border cursor-pointer select-none font-semibold text-[11px] ' +
-        (isCold ? 'border-sky-400 bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' : '');
+      lbl.className = 'ons-obat-cold-toggle ' + (isCold ? 'is-cold' : '');
     }
   };
 
@@ -6120,8 +6222,7 @@
       chk.checked = isCold;
       const lbl = chk.closest('label');
       if (lbl) {
-        lbl.className = 'flex items-center gap-1.5 px-2.5 min-h-[38px] rounded-lg border cursor-pointer select-none font-semibold text-[11px] ' +
-          (isCold ? 'border-sky-400 bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300' : '');
+        lbl.className = 'ons-obat-cold-toggle ' + (isCold ? 'is-cold' : '');
       }
     }
   };
@@ -6542,8 +6643,10 @@
       const hUmum = Math.max(0, parseNum('wHrgUmum', 0));
       if (hUmum <= 0) return hlErr('wHrgUmum', 'Harga Jual dasar wajib lebih besar dari Rp 0.');
 
-      const hSed = satSed ? parseNum('wHrgSed', rasioSedang > 1 ? hUmum * rasioSedang : 0) : 0;
-      const hBes = satBes ? parseNum('wHrgBes', rasioBesar > 1 ? hUmum * rasioBesar : 0) : 0;
+      const rawHSed = satSed ? parseNum('wHrgSed', 0) : 0;
+      const rawHBes = satBes ? parseNum('wHrgBes', 0) : 0;
+      const hSed = satSed ? (rawHSed > 0 ? rawHSed : (rasioSedang > 1 ? hUmum * rasioSedang : 0)) : 0;
+      const hBes = satBes ? (rawHBes > 0 ? rawHBes : (rasioBesar > 1 ? hUmum * rasioBesar : 0)) : 0;
 
       // Cek optional initial Batch + PBF
       const initBatchChk = document.getElementById('wInitBatchChk');
@@ -6602,7 +6705,7 @@
       const pbfUtamaVal = val('wPbfUtama') || (initBatchData && initBatchData.pbf_name) || '';
       const statusAktifVal = val('wStatusAktif') || (existingObatForLog && existingObatForLog.status_aktif) || 'AKTIF';
 
-      const saveRes = await API().callApi('obat.save', {
+      const savePayload = {
         ...(val('wObatId') ? { id_obat: val('wObatId') } : {}),
         nama_dagang: nama,
         zat_aktif: val('wZatAktif'),
@@ -6637,9 +6740,22 @@
         pabrikan: val('wPabrikan'),
         pbf_utama: pbfUtamaVal,
         substitusi_ids: val('wSubstitusi')
-      }, { isWrite: true });
+      };
+      if (existingObatForLog) {
+        if (existingObatForLog.kekuatan) savePayload.kekuatan = existingObatForLog.kekuatan;
+        if (existingObatForLog.kategori) savePayload.kategori = existingObatForLog.kategori;
+        if (existingObatForLog.bentuk_sediaan) savePayload.bentuk_sediaan = existingObatForLog.bentuk_sediaan;
+        if (existingObatForLog.harga_member !== undefined) savePayload.harga_member = existingObatForLog.harga_member;
+        if (existingObatForLog.harga_grosir !== undefined) savePayload.harga_grosir = existingObatForLog.harga_grosir;
+        if (existingObatForLog.min_qty_grosir !== undefined) savePayload.min_qty_grosir = existingObatForLog.min_qty_grosir;
+        if (existingObatForLog.harga_faskes !== undefined) savePayload.harga_faskes = existingObatForLog.harga_faskes;
+      }
+      const saveRes = await API().callApi('obat.save', savePayload, { isWrite: true });
 
       const savedId = (saveRes && ((saveRes.item && saveRes.item.id_obat) || saveRes.id_obat || (saveRes.obat && saveRes.obat.id_obat))) || val('wObatId');
+      // Kunci id_obat ke form agar retry jika stok.addBatch gagal tidak membuat produk duplikat
+      const hidIdEl = document.getElementById('wObatId');
+      if (hidIdEl && savedId) hidIdEl.value = savedId;
       if (savedId && S().markObatPriceChanged && (!isEditObat || oldH1ForLog !== hUmum || oldH2ForLog !== hSed || oldH3ForLog !== hBes)) {
         S().markObatPriceChanged(savedId, oldH1ForLog, hUmum);
       }
@@ -9378,7 +9494,11 @@
       const res = await API().callApi('cabang.transferSend', { cabang_asal: asal, cabang_tujuan: tujuan, items: [{ id_obat: idObat, qty }], catatan }, { isWrite: true });
       global.toast('Surat Jalan ' + (res.item ? res.item.no_surat_jalan : 'Mutasi') + ' terkirim (' + asal + ' -> ' + tujuan + ')!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.receiveMutasiCabang = async (idTransfer) => {
@@ -9386,7 +9506,11 @@
       const res = await API().callApi('cabang.transferReceive', { id_transfer: idTransfer }, { isWrite: true });
       global.toast('Barang mutasi ' + (res.item ? res.item.no_surat_jalan : '') + ' resmi diterima & masuk Batch FEFO tujuan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.printSuratJalanMutasi = (idTransfer) => {
@@ -9454,7 +9578,11 @@
       edSelectedIds.clear();
       global.toast(`${okCount} batch terpilih masuk Karantina BPOM!`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
   global.exportStokKadaluarsa = (fmt) => {
     const st = S().AppState;
@@ -9696,7 +9824,11 @@
       S().closeModal();
       global.toast('Penyesuaian stok berhasil disimpan (' + (res.adjusted || 1) + ' batch)!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
   global.exportPenyesuaianStok = (fmt) => {
     const st = S().AppState;
@@ -10049,7 +10181,11 @@
       S().closeModal();
       global.toast('Batch baru berhasil ditambahkan & tercatat di Kartu Stok!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
   global.setOpnameDraftQty = (idBatch, v) => { opnameDraftQty[idBatch] = v; global.renderActiveView(); };
   global.setOpnameDraftReason = (v) => { opnameDraftReason = v || ''; };
@@ -10078,7 +10214,11 @@
       opnameSessionActive = false;
       global.toast('Stock Opname berhasil disimpan (' + (res.adjusted || entries.length) + ' batch diperbarui ke Kartu Stok).', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
   global.setMutasiFilterObat = (v) => { mutasiFilterObat = v; global.renderActiveView(); };
   global.setMutasiFilterJenis = (v) => { mutasiFilterJenis = v; global.renderActiveView(); };
@@ -10213,7 +10353,11 @@
       S().closeModal();
       global.toast('Stock Opname tersimpan untuk ' + res.adjusted + ' batch.', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   /**
@@ -10741,7 +10885,11 @@
       S().closeModal();
       global.toast('Data Supplier PBF CDOB berhasil disimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.generateSpFromDefecta = async (targetPbf) => {
@@ -12044,7 +12192,9 @@
                     const qtyD = Math.max(1, Number(it.qty_dasar || 1));
                     const dItem = Math.max(0, Number(it.diskon_item || 0));
                     const rowNet = Math.max(0, (qtyD * newHpp) - dItem);
-                    const taxFactor = grnHeader.jenis_faktur === 'BELUM_PAJAK' && Number(grnHeader.ppn_masukan || 0) > 0 && totalBruto > 0
+                    const _profGrn = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
+                    const _isNonPkpGrn = String(_profGrn.status_pkp || 'NON_PKP').toUpperCase() !== 'PKP';
+                    const taxFactor = _isNonPkpGrn && Number(grnHeader.ppn_masukan || 0) > 0 && totalBruto > 0
                       ? (1 + (Number(grnHeader.ppn_masukan || 0) / totalBruto))
                       : 1;
                     const hargaPokokPreview = Math.round((rowNet / qtyD) * taxFactor);
@@ -12488,7 +12638,7 @@
           <tbody>
             ${items.length ? items.map((b, idx) => {
               const obat = (st.masterObat || []).find((o) => o.id_obat === b.id_obat) || {};
-              const q = Number(b.qty_sisa || b.qty_awal || 0);
+              const q = Number(b.qty_awal || b.qty_masuk || b.qty_sisa || 0);
               const hpp = Number(b.hpp_beli || 0);
               return `
                 <tr style="border-bottom:1px solid #e2e8f0;">
@@ -13233,7 +13383,7 @@
                     title: 'Faktur Pembelian Tidak Ditemukan',
                     desc: 'Belum ada faktur pembelian PBF yang sesuai dengan filter atau kata kunci.',
                     actionLabel: '+ Input Faktur Baru',
-                    actionOnClick: 'window.openFakturModal()',
+                    actionOnClick: 'window.openInputFakturModal()',
                     colspan: 7
                   })}
           </tbody>
@@ -14054,8 +14204,8 @@
         totalBruto - diskonTotal + Number(grnHeader.ppn_masukan || 0) - Number(grnHeader.cashback || 0) + Number(grnHeader.biaya_lainnya || 0)
       );
       const jenisPenerimaan = grnHeader.jenis_penerimaan || 'BELI_PUTUS';
-      const stUser = (S().AppState && S().AppState.user && S().AppState.user.nama) || 'APJ / Pemilik';
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item, Total ' + S().rp(netto) + ') dan masukkan ke stok FEFO?'))) return;
+      const stUser = (S().AppState && S().AppState.user && S().AppState.user.nama_lengkap) || (S().AppState && S().AppState.user && S().AppState.user.nama) || 'APJ / Pemilik';
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item, Total ' + S().rp(netto) + ') dan masukkan ke stok FEFO?'))) return false;
       const res = await API().callApi('pengadaan.fakturSave', {
         id_sp: grnHeader.id_sp || '',
         sp_status: grnHeader.id_sp ? (grnHeader.sp_status || 'SELESAI_DITERIMA') : '',
@@ -14150,7 +14300,11 @@
         window.setFakturTab('daftar');
       }
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.openInputFakturModal = () => {
@@ -14295,7 +14449,11 @@
       }, { isWrite: true });
       global.toast('Retur BAR-PBF dicatat (' + res.qty_retur + ' unit). Potongan hutang: ' + S().rp(res.nilai_potong_hutang), 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   let returFormState = {
@@ -14594,7 +14752,11 @@
       S().closeModal();
       global.toast(`Retur BAR-PBF ${noBar} tercatat! Penyesuaian nilai: ${S().rp(totalCut)}`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.printBarPbfDocument = (noBar) => {
@@ -14755,7 +14917,11 @@
       S().closeModal();
       global.toast(`Settlement ${(res.settlement && res.settlement.no_settlement) || 'konsinyasi'} berhasil (${res.total_qty} unit).`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
   global.openReturnKonsinyasiModal = (idBatch, namaObat, maxQty) => {
     S().openModal(`<div class="p-6 space-y-3.5 text-xs">
@@ -14782,7 +14948,11 @@
       S().closeModal();
       global.toast(`Berhasil tarik ${res.qty_retur} unit konsinyasi dari gudang.`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      global.toast(e.message, 'err');
+      return false;
+    }
   };
 
   global.openInputKonsinyasi = () => {
@@ -15372,7 +15542,7 @@
 
   global.submitAddOpnameNewBatch = async () => {
     const idObat = (document.getElementById('opnameNewBatchIdObat') || {}).value;
-    const noBatch = String((document.getElementById('opnameNewBatchNo') || {}).value || '').trim();
+    const noBatch = String((document.getElementById('opnameNewBatchNo') || {}).value || '').trim().toUpperCase();
     const tglEd = (document.getElementById('opnameNewBatchEd') || {}).value;
     const qtyFisik = Math.max(1, Number((document.getElementById('opnameNewBatchQty') || {}).value || 1));
     const hppBeli = Math.max(0, Number((document.getElementById('opnameNewBatchHpp') || {}).value || 0));
@@ -15386,31 +15556,47 @@
     const st = S().AppState;
     const ob = st.masterObat.find((o) => o.id_obat === idObat) || {};
     const sat1 = String(ob.satuan_1 || ob.satuan_dasar || 'unit').trim();
-    const newBatchId = 'BTH-' + Date.now().toString().slice(-6);
-
-    const newBatchObj = {
-      id_batch: newBatchId,
-      cabang_id: st.cabangId || 'ONS-01',
-      id_obat: idObat,
-      no_batch: noBatch,
-      tgl_kadaluarsa: tglEd,
-      qty_masuk: qtyFisik,
-      qty_sisa: 0,
-      hpp_beli: hppBeli,
-      rak_lokasi: rak,
-      status_batch: 'AKTIF'
-    };
-
-    if (!Array.isArray(st.stokBatch)) st.stokBatch = [];
-    st.stokBatch.unshift(newBatchObj);
-
-    if (typeof opnameDraftQty === 'object') {
-      opnameDraftQty[newBatchId] = qtyFisik;
+    try {
+      const res = await API().callApi('stok.addBatch', {
+        id_obat: idObat,
+        no_batch: noBatch,
+        tgl_kadaluarsa: tglEd,
+        qty_sisa: qtyFisik,
+        hpp_beli: hppBeli,
+        rak_lokasi: rak,
+        no_faktur_pbf: 'OPNAME-BARU',
+        catatan: 'Batch Baru via Opname Fisik (' + noBatch + ')'
+      }, { isWrite: true });
+      const savedBatch = (res && (res.item || res.batch)) || null;
+      const savedId = (savedBatch && savedBatch.id_batch) || ('BTH-' + Date.now().toString().slice(-6));
+      if (savedBatch && Array.isArray(st.stokBatch) && !st.stokBatch.some((b) => b.id_batch === savedBatch.id_batch)) {
+        st.stokBatch.unshift(savedBatch);
+      } else if (!savedBatch) {
+        if (!Array.isArray(st.stokBatch)) st.stokBatch = [];
+        st.stokBatch.unshift({
+          id_batch: savedId,
+          cabang_id: st.cabangId || 'ONS-01',
+          id_obat: idObat,
+          no_batch: noBatch,
+          tgl_kadaluarsa: tglEd,
+          qty_masuk: qtyFisik,
+          qty_sisa: qtyFisik,
+          hpp_beli: hppBeli,
+          rak_lokasi: rak,
+          status_batch: 'AKTIF'
+        });
+      }
+      if (typeof opnameDraftQty === 'object') {
+        opnameDraftQty[savedId] = qtyFisik;
+      }
+      _cachedMasterMeta.masterRef = null;
+      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+      ONSStore.closeModal();
+      global.toast('Batch ' + noBatch + ' (' + qtyFisik + ' ' + sat1 + ') tersimpan ke stok & siap di-opname!', 'ok');
+      await (global.syncAfterWrite ? global.syncAfterWrite() : Promise.resolve(global.renderActiveView()));
+    } catch (e) {
+      global.toast('Gagal menambahkan batch baru: ' + (e && e.message ? e.message : e), 'err');
     }
-
-    ONSStore.closeModal();
-    global.toast('Batch ' + noBatch + ' berhasil didaftarkan ke sesi opname dengan hitungan ' + qtyFisik + ' ' + sat1 + '!', 'ok');
-    global.renderActiveView();
   };
 
   global.printBeritaAcaraOpname = () => {
@@ -15696,11 +15882,13 @@
       });
       await API().callApi('obat.save', updated, { isWrite: true });
       Object.assign(o, updated);
+      _cachedMasterMeta.masterRef = null;
+      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
       if (S().markObatPriceChanged) {
         S().markObatPriceChanged(o.id_obat, oldH1, newH1);
       }
       global.toast(`Harga jual ${o.nama_dagang} diperbarui: ${S().rp(oldH1)} → ${S().rp(newH1)} (masuk daftar Label Harga Berubah Hari Ini).`, 'ok');
-      global.renderActiveView();
+      await (global.syncAfterWrite ? global.syncAfterWrite() : Promise.resolve(global.renderActiveView()));
     } catch (e) {
       global.toast('Gagal menyesuaikan harga jual: ' + e.message, 'err');
     }
@@ -15988,22 +16176,22 @@
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div>
             <label class="font-bold block mb-1">Tanggal Terima *</label>
-            <input type="date" id="knsInpTglTerima" class="ons-input text-xs" value="${S().esc(grnHeader.tgl_terima || new Date().toISOString().slice(0, 10))}"/>
+            <input type="date" id="knsInpTglTerima" class="ons-input text-xs" value="${S().esc(grnHeader.tgl_terima || new Date().toISOString().slice(0, 10))}" onchange="window.setGrnField('tgl_terima', this.value, false);window.setGrnField('tgl_faktur', this.value, false);"/>
           </div>
           <div>
             <label class="font-bold block mb-1">Penitip / Supplier PBF *</label>
-            <select id="knsInpSupplier" class="ons-select w-full text-xs">
+            <select id="knsInpSupplier" class="ons-select w-full text-xs" onchange="window.setGrnField('id_pbf', this.value, true)">
               <option value="">-- Pilih Supplier Penitip --</option>
               ${suppliers.map((s) => `<option value="${S().esc(s.nama_pbf || s.id_pbf)}" ${grnHeader.id_pbf === (s.nama_pbf || s.id_pbf) ? 'selected' : ''}>${S().esc(s.nama_pbf || s.id_pbf)}</option>`).join('')}
             </select>
           </div>
           <div>
             <label class="font-bold block mb-1">No. Surat Jalan / Faktur Konsinyasi *</label>
-            <input type="text" id="knsInpNoFaktur" class="ons-input text-xs font-mono-num font-bold" placeholder="Misal: KNS-202611-001" value="${S().esc(grnHeader.no_faktur_pbf || '')}"/>
+            <input type="text" id="knsInpNoFaktur" class="ons-input text-xs font-mono-num font-bold" placeholder="Misal: KNS-202611-001" value="${S().esc(grnHeader.no_faktur_pbf || '')}" oninput="window.setGrnField('no_faktur_pbf', this.value, false)"/>
           </div>
           <div>
             <label class="font-bold block mb-1">Tanggal Jatuh Tempo Setoran</label>
-            <input type="date" id="knsInpTglTempo" class="ons-input text-xs" value="${S().esc(grnHeader.tgl_jatuh_tempo || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))}"/>
+            <input type="date" id="knsInpTglTempo" class="ons-input text-xs" value="${S().esc(grnHeader.tgl_jatuh_tempo || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))}" onchange="window.setGrnField('tgl_jatuh_tempo', this.value, false)"/>
           </div>
         </div>
 
@@ -16014,15 +16202,15 @@
           </div>
           <div>
             <label class="font-bold block mb-1">Gudang Penyimpanan</label>
-            <select id="knsInpGudang" class="ons-select w-full text-xs">
-              <option value="Gudang Utama">Gudang Utama (Etalase Apotek)</option>
-              <option value="Gudang Transit">Gudang Transit Konsinyasi</option>
-              <option value="Chiller">Chiller / Kulkas 2-8°C</option>
+            <select id="knsInpGudang" class="ons-select w-full text-xs" onchange="window.setGrnField('gudang', this.value, false)">
+              <option value="Gudang Utama" ${grnHeader.gudang === 'Gudang Utama' ? 'selected' : ''}>Gudang Utama (Etalase Apotek)</option>
+              <option value="Gudang Transit" ${grnHeader.gudang === 'Gudang Transit' ? 'selected' : ''}>Gudang Transit Konsinyasi</option>
+              <option value="Chiller" ${grnHeader.gudang === 'Chiller' ? 'selected' : ''}>Chiller / Kulkas 2-8°C</option>
             </select>
           </div>
           <div>
             <label class="font-bold block mb-1">Catatan Dokumen</label>
-            <input type="text" id="knsInpCatatan" class="ons-input text-xs" placeholder="Memo perjanjian konsinyasi..." value="${S().esc(grnHeader.catatan || '')}"/>
+            <input type="text" id="knsInpCatatan" class="ons-input text-xs" placeholder="Memo perjanjian konsinyasi..." value="${S().esc(grnHeader.catatan || '')}" oninput="window.setGrnField('catatan', this.value, false)"/>
           </div>
         </div>
 
@@ -16181,7 +16369,8 @@
       grnHeader.status_bayar = 'KONSINYASI';
 
       // Submit via global.submitGrnFaktur
-      await global.submitGrnFaktur();
+      const okSubmit = await global.submitGrnFaktur();
+      if (!okSubmit) return;
 
       // Clear draft if it was loaded
       if (grnActiveDraftId) {
@@ -16634,6 +16823,11 @@
       const st = S().AppState;
       const f = (st.fakturPbf || []).find((x) => x.id_beli === idBeliOrNoFaktur || x.no_faktur_pbf === idBeliOrNoFaktur || x.id_faktur === idBeliOrNoFaktur);
       if (!f) throw new Error('Faktur tidak ditemukan.');
+      await API().callApi('pengadaan.fakturCancel', {
+        id_beli: f.id_beli || '',
+        no_faktur_pbf: f.no_faktur_pbf || '',
+        alasan: reason
+      }, { isWrite: true });
       f.status_bayar = 'DIBATALKAN';
       f.catatan = (f.catatan ? f.catatan + ' ' : '') + '[DIBATALKAN: ' + reason + ']';
       (st.stokBatch || []).forEach((b) => {
@@ -16643,9 +16837,11 @@
         }
       });
       f.sisa_hutang = 0;
+      _cachedMasterMeta.masterRef = null;
+      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
       S().closeModal();
-      global.toast('Faktur ' + f.no_faktur_pbf + ' berhasil dibatalkan.', 'ok');
-      global.renderActiveView();
+      global.toast('Faktur ' + f.no_faktur_pbf + ' berhasil dibatalkan secara permanen.', 'ok');
+      await (global.syncAfterWrite ? global.syncAfterWrite() : Promise.resolve(global.renderActiveView()));
     } catch (e) {
       global.toast(e.message || 'Gagal membatalkan faktur.', 'err');
     }
@@ -16712,7 +16908,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.107.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.108.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

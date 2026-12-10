@@ -2379,8 +2379,8 @@
           <div>${S().esc(prof.kota || 'Makassar')}, ${S().formatTgl(rec.tanggal || new Date().toISOString())}</div>
           <div style="font-weight:600;">Apoteker Pemeriksa / APJ,</div>
           <div style="height:45px;"></div>
-          <div style="border-top:1px solid #94A3B8;padding-top:3px;font-weight:700;">${S().esc(rec.petugas || prof.nama_apoteker || 'Apoteker Penanggung Jawab')}</div>
-          <div style="color:#64748B;font-size:9.5px;">SIPA / SIPTTK: ${S().esc(prof.sipa_apoteker || prof.no_sipa || '-')}</div>
+          <div style="border-top:1px solid #94A3B8;padding-top:3px;font-weight:700;">${S().esc(rec.petugas || prof.nama_pemilik || prof.nama_apoteker || 'Apoteker Penanggung Jawab')}</div>
+          <div style="color:#64748B;font-size:9.5px;">SIPA / SIPTTK: ${S().esc(prof.sipa_pemilik || prof.sipa_apoteker || prof.no_sipa || '-')}</div>
         </div>
       </div>
 
@@ -2418,13 +2418,13 @@
       <div style="text-align:center;border-bottom:3px double #0F172A;padding-bottom:10px;margin-bottom:14px;">
         <div style="font-size:18px;font-weight:900;letter-spacing:1px;color:#1E3A8A;">${S().esc((prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase())}</div>
         <div style="font-size:11.5px;color:#334155;">${S().esc([prof.alamat_usaha, prof.kota].filter(Boolean).join(', '))} &bull; Telp/WA: ${S().esc(prof.wa_usaha || '-')}</div>
-        <div style="font-size:11px;color:#475569;">No. SIA: ${S().esc(prof.no_sia || '-')} &bull; SIPA APJ: ${S().esc(prof.sipa_apoteker || prof.no_sipa || '-')}</div>
+        <div style="font-size:11px;color:#475569;">No. SIA: ${S().esc(prof.no_sia || '-')} &bull; SIPA APJ: ${S().esc(prof.sipa_pemilik || prof.sipa_apoteker || prof.no_sipa || '-')}</div>
       </div>
 
       <!-- JUDUL SURAT -->
       <div style="text-align:center;margin-bottom:16px;">
         <div style="font-size:14.5px;font-weight:800;text-decoration:underline;letter-spacing:0.5px;">SURAT PENGANTAR RUJUKAN PEMERIKSAAN KESEHATAN</div>
-        <div style="font-size:11.5px;color:#475569;">Nomor: ${noSurat}</div>
+        <div style="font-size:11.5px;color:#475569;">Nomor: ${S().esc(noSurat)}</div>
       </div>
 
       <!-- KEPADA -->

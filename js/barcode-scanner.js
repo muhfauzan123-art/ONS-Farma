@@ -100,6 +100,7 @@
     let stream = null;
     let rafId = null;
     let zxingControls = null;
+    let zxingReader = null;
     let torchOn = false;
 
     const cleanup = () => {
@@ -109,6 +110,10 @@
       }
       if (zxingControls && typeof zxingControls.stop === 'function') {
         try { zxingControls.stop(); } catch (e) {}
+      }
+      if (zxingReader && typeof zxingReader.reset === 'function') {
+        try { zxingReader.reset(); } catch (e) {}
+        zxingReader = null;
       }
       if (stream) {
         stream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} });
@@ -262,6 +267,7 @@
         const ZXing = await loadZxingOnce();
         if (stopped || !vid) return;
         const reader = new ZXing.BrowserMultiFormatReader();
+        zxingReader = reader;
         if (statusEl()) statusEl().textContent = 'Kamera aktif (ZXing) — arahkan ke barcode/QR';
         zxingControls = reader.decodeFromStream(stream, vid, (result) => {
           if (result && typeof result.getText === 'function' && result.getText()) {

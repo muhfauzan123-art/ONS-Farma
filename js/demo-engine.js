@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.107.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.108.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1153,7 +1153,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.107.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.108.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -1235,10 +1235,15 @@
       item.harga_besar = item.harga_jual_3;
       item.harga_strip = item.harga_jual_2;
       item.harga_box = item.harga_jual_3;
-      delete item.harga_member;
-      delete item.harga_grosir;
-      delete item.min_qty_grosir;
-      delete item.harga_faskes;
+      const prevRow = existingIdx >= 0 ? db.master_obat[existingIdx] : null;
+      if (item.harga_member !== undefined) item.harga_member = sanitizeNum(item.harga_member, 0);
+      else if (prevRow && prevRow.harga_member !== undefined) item.harga_member = prevRow.harga_member;
+      if (item.harga_grosir !== undefined) item.harga_grosir = sanitizeNum(item.harga_grosir, 0);
+      else if (prevRow && prevRow.harga_grosir !== undefined) item.harga_grosir = prevRow.harga_grosir;
+      if (item.min_qty_grosir !== undefined) item.min_qty_grosir = sanitizeNum(item.min_qty_grosir, 1);
+      else if (prevRow && prevRow.min_qty_grosir !== undefined) item.min_qty_grosir = prevRow.min_qty_grosir;
+      if (item.harga_faskes !== undefined) item.harga_faskes = sanitizeNum(item.harga_faskes, 0);
+      else if (prevRow && prevRow.harga_faskes !== undefined) item.harga_faskes = prevRow.harga_faskes;
 
       item.stok_min = (item.stok_min !== undefined && item.stok_min !== null && item.stok_min !== '' && sanitizeNum(item.stok_min, 0) > 0) ? sanitizeNum(item.stok_min, 0) : '';
       item.stok_max = (item.stok_max !== undefined && item.stok_max !== null && item.stok_max !== '' && sanitizeNum(item.stok_max, 0) > 0) ? sanitizeNum(item.stok_max, 0) : '';
@@ -1322,6 +1327,7 @@
         if (p.golongan_bpom) m.golongan_bpom = p.golongan_bpom;
         if (p.kategori) m.kategori = p.kategori;
         if (p.bentuk_sediaan) m.bentuk_sediaan = p.bentuk_sediaan;
+        if (p.status_aktif) m.status_aktif = String(p.status_aktif).toUpperCase();
         m.updated_at = nowIso;
         updatedCount++;
       });
@@ -1754,15 +1760,21 @@
       let sumNeg = 0;
       let sumVal = 0;
       const opTouched = [];
+      const protectedDemoStatuses = ['KARANTINA', 'KARANTINA_ED', 'KARANTINA_RECALL', 'DIBATALKAN', 'RETUR_PBF', 'RETUR_KONSINYASI'];
       (d.entries || []).forEach((ent) => {
         const b = db.stok_batch.find((x) => x.id_batch === ent.id_batch);
         if (b) {
+          const baruRaw = Number(ent.qty_fisik);
+          if (!Number.isFinite(baruRaw) || baruRaw < 0) throw new Error('Qty fisik opname tidak valid.');
           opTouched.push(b.id_obat);
           const lama = Number(b.qty_sisa || 0);
-          const baru = Math.max(0, Number(ent.qty_fisik));
+          const baru = Math.max(0, baruRaw);
           const selisih = baru - lama;
           b.qty_sisa = baru;
-          b.status_batch = baru > 0 ? 'AKTIF' : 'HABIS';
+          const curSt = String(b.status_batch || 'AKTIF').toUpperCase();
+          if (!protectedDemoStatuses.includes(curSt)) {
+            b.status_batch = baru > 0 ? 'AKTIF' : 'HABIS';
+          }
           b.updated_at = nowIso;
           adj++;
           if (selisih !== 0) {
@@ -1776,7 +1788,7 @@
             const noteText = ent.catatan || ent.alasan || d.catatan || ('Stok Opname (Sistem: ' + lama + ' -> Fisik: ' + baru + ')');
             db.mutasi_stok.unshift({
               id_mutasi: 'OPN-' + Date.now() + Math.random().toString(36).slice(2, 5),
-              timestamp: nowIso, cabang_id: 'ONS-01', id_obat: b.id_obat, nama_dagang: obat.nama_dagang || b.id_obat,
+              timestamp: nowIso, cabang_id: d.cabang_id || cabang || 'ONS-01', id_obat: b.id_obat, nama_dagang: obat.nama_dagang || b.id_obat,
               id_batch: b.id_batch, no_batch: b.no_batch, tgl_kadaluarsa: b.tgl_kadaluarsa || '',
               jenis_mutasi: d.is_adjustment ? 'PENYESUAIAN' : 'OPNAME', qty_ubah: selisih, stok_akhir: baru,
               referensi_id: refCode, user_id: userId, petugas: userNama, gudang: gudangName,
@@ -2123,6 +2135,31 @@
       return { item: f, hpp_alerts: hppAlerts, new_batches: newBatches, jurnal_entry: jrnFak };
     }
 
+    if (action === 'pengadaan.fakturCancel') {
+      const idBeli = String((d && d.id_beli) || '').trim();
+      const noFak = String((d && d.no_faktur_pbf) || '').trim();
+      const reason = String((d && d.alasan) || 'Faktur dibatalkan').trim();
+      const f = (db.faktur_pbf || []).find((x) => (idBeli && x.id_beli === idBeli) || (!idBeli && noFak && x.no_faktur_pbf === noFak));
+      if (!f) throw new Error('Faktur PBF tidak ditemukan.');
+      f.status_bayar = 'DIBATALKAN';
+      f.sisa_hutang = 0;
+      f.status_bar = 'DIBATALKAN';
+      f.catatan = (f.catatan ? f.catatan + ' | ' : '') + '[DIBATALKAN: ' + reason + ']';
+      const touched = [];
+      (db.stok_batch || []).forEach((b) => {
+        if (b.no_faktur_pbf === f.no_faktur_pbf && (!f.cabang_id || !b.cabang_id || b.cabang_id === f.cabang_id)) {
+          b.status_batch = 'DIBATALKAN';
+          b.qty_sisa = 0;
+          b.updated_at = nowIso;
+          if (b.id_obat) touched.push(b.id_obat);
+        }
+      });
+      _syncDemoMasterStockAndEd(db, touched, f.cabang_id || cabang || 'ONS-01');
+      db.epoch++;
+      saveDb(db);
+      return { ok: true, item: f };
+    }
+
     if (action === 'pengadaan.returBar') {
       const b = db.stok_batch.find((x) => x.id_batch === d.id_batch);
       if (!b) throw new Error('Batch retur tidak ditemukan.');
@@ -2240,16 +2277,42 @@
     }
 
     if (action === 'finance.saveJurnal') {
-      const locked = db.jurnal_keuangan.some((j) => j.periode_bulan === d.periode_bulan && j.status_lock === 'TERKUNCI');
+      const tglStr = String((d && d.tanggal) || nowIso);
+      const per = String((d && d.periode_bulan) || tglStr.slice(0, 7));
+      const datePer = tglStr.slice(0, 7);
+      const lockedSet = new Set(Array.isArray(db.locked_periods) ? db.locked_periods : []);
+      const locked = lockedSet.has(per) || lockedSet.has(datePer) || db.jurnal_keuangan.some((j) => (j.periode_bulan === per || j.periode_bulan === datePer) && j.status_lock === 'TERKUNCI');
       if (locked) throw new Error('Periode sudah TERKUNCI!');
-      const item = Object.assign({ id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: 'ONS-01', periode_bulan: nowIso.slice(0, 7), status_lock: 'TERBUKA', user_id: userId }, d);
+      const nom = Number((d && d.nominal) || 0);
+      if (!Number.isFinite(nom) || nom <= 0) throw new Error('Nominal jurnal harus lebih dari Rp 0.');
+      const item = Object.assign({ id_jurnal: 'JRN-' + Date.now(), tanggal: tglStr, cabang_id: d.cabang_id || cabang || 'ONS-01', periode_bulan: per, status_lock: 'TERBUKA', user_id: userId }, d, { nominal: nom });
       db.jurnal_keuangan.push(item);
       saveDb(db);
       return { item };
     }
 
+    if (action === 'finance.transferKas') {
+      const fromId = String((d && d.from_id) || '').trim();
+      const toId = String((d && d.to_id) || '').trim();
+      const nom = Number((d && d.nominal) || 0);
+      if (!fromId || !toId || fromId === toId) throw new Error('Akun asal & tujuan transfer harus berbeda.');
+      if (!Number.isFinite(nom) || nom <= 0) throw new Error('Nominal transfer harus > Rp 0.');
+      const per = String((d && d.periode_bulan) || nowIso.slice(0, 7));
+      const br = (d && d.cabang_id) || cabang || 'ONS-01';
+      const refCode = String((d && d.referensi_id) || ('TRF-' + Date.now().toString().slice(-6)));
+      const note = String((d && d.note) || '').trim();
+      const rOut = { id_jurnal: 'JRN-' + Date.now() + 'A', tanggal: nowIso, cabang_id: br, jenis_trx: 'KELUAR_TRANSFER_KAS', kategori: `Transfer ke ${d.to_name || toId}${note ? ' (' + note + ')' : ''}`, nominal: nom, metode: d.from_name || fromId, referensi_id: `${refCode} [AKUN:${fromId}]`, periode_bulan: per, status_lock: 'TERBUKA', user_id: userId };
+      const rIn = { id_jurnal: 'JRN-' + Date.now() + 'B', tanggal: nowIso, cabang_id: br, jenis_trx: 'MASUK_TRANSFER_KAS', kategori: `Transfer dari ${d.from_name || fromId}${note ? ' (' + note + ')' : ''}`, nominal: nom, metode: d.to_name || toId, referensi_id: `${refCode} [AKUN:${toId}]`, periode_bulan: per, status_lock: 'TERBUKA', user_id: userId };
+      db.jurnal_keuangan.push(rOut, rIn);
+      db.epoch++;
+      saveDb(db);
+      return { ok: true, items: [rOut, rIn], referensi_id: refCode };
+    }
+
     if (action === 'finance.lockPeriod') {
       let c = 0;
+      if (!Array.isArray(db.locked_periods)) db.locked_periods = [];
+      if (d.periode && !db.locked_periods.includes(d.periode)) db.locked_periods.push(d.periode);
       db.jurnal_keuangan.forEach((j) => { if (j.periode_bulan === d.periode) { j.status_lock = 'TERKUNCI'; c++; } });
       saveDb(db);
       return { periode: d.periode, locked_rows: c };
@@ -3389,7 +3452,9 @@
       let totalHppVal = 0;
 
       reqItems.forEach((reqIt) => {
-        const need = Math.max(1, Number(reqIt.qty_dasar || reqIt.qty || 0));
+        const rawNeed = Number(reqIt.qty_dasar !== undefined ? reqIt.qty_dasar : (reqIt.qty || 0));
+        if (!Number.isFinite(rawNeed) || rawNeed <= 0) throw new Error('Qty mutasi antar-cabang wajib lebih dari 0.');
+        const need = Math.round(rawNeed);
         const obat = db.master_obat.find((o) => o.id_obat === reqIt.id_obat) || {};
         const avail = db.stok_batch
           .filter((b) => (b.cabang_id || 'ONS-01') === asal && b.id_obat === reqIt.id_obat && String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && String(b.tgl_kadaluarsa || '9999-12-31').slice(0, 10) >= isoToday)
@@ -3407,7 +3472,7 @@
           const take = Math.min(rem, free);
           cutMap[b.id_batch] = used + take;
           rem -= take;
-          const hppUnit = Number(b.hpp_beli || obat.hpp_avg || 0);
+          const hppUnit = (b.hpp_beli !== undefined && b.hpp_beli !== '' && b.hpp_beli !== null) ? Number(b.hpp_beli) : Number(obat.hpp_avg || 0);
           totalQty += take;
           totalHppVal += take * hppUnit;
           shippedLines.push({
@@ -3418,6 +3483,8 @@
             no_batch: b.no_batch,
             tgl_kadaluarsa: b.tgl_kadaluarsa,
             hpp_beli: hppUnit,
+            is_konsinyasi: b.is_konsinyasi || '',
+            id_pbf: b.id_pbf || '',
             qty: take
           });
         });
@@ -3458,6 +3525,7 @@
         catatan: d.catatan || ''
       };
       db.mutasi_cabang.unshift(row);
+      _syncDemoMasterStockAndEd(db, shippedLines.map((ln) => ln.id_obat), asal);
       db.audit_log.unshift({
         id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: asal,
         aksi: 'TRANSFER_CABANG_KIRIM', entitas: 'MUTASI_ANTAR_CABANG', entitas_id: idTrf,
@@ -3500,6 +3568,8 @@
           no_faktur_pbf: trfRow.no_surat_jalan,
           status_batch: 'AKTIF',
           no_sp: trfRow.id_transfer,
+          is_konsinyasi: ln.is_konsinyasi || '',
+          id_pbf: ln.id_pbf || '',
           updated_at: nowIso
         });
         db.mutasi_stok.unshift({
@@ -3512,6 +3582,7 @@
         });
         batchesAdded++;
       });
+      if (lines.length) _syncDemoMasterStockAndEd(db, lines.map((ln) => ln.id_obat), trfRow.cabang_tujuan);
       db.audit_log.unshift({
         id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: trfRow.cabang_tujuan,
         aksi: 'TRANSFER_CABANG_TERIMA', entitas: 'MUTASI_ANTAR_CABANG', entitas_id: idTrf,
