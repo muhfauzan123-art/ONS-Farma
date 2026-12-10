@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.121.0"/>
+  <meta name="application-version" content="v18.122.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.121.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.122.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.121.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.121.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.122.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.122.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.121.0"></script>
-  <script src="./js/config.js?v=18.121.0"></script>
-  <script src="./js/struk-engine.js?v=18.121.0"></script>
-  <script src="./js/api-turbo.js?v=18.121.0"></script>
-  <script src="./js/store.js?v=18.121.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.121.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.122.0"></script>
+  <script src="./js/config.js?v=18.122.0"></script>
+  <script src="./js/struk-engine.js?v=18.122.0"></script>
+  <script src="./js/api-turbo.js?v=18.122.0"></script>
+  <script src="./js/store.js?v=18.122.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.122.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -930,7 +930,7 @@
             klinis: window.setKlinisTab,
             'eresep-prb': window.setEresepTab,
             pemeriksaan: window.setPemeriksaanTab,
-            'crm-wa': (t) => (window.ONSViewsOmniCrm && typeof window.ONSViewsOmniCrm.setCrmTab === 'function' ? window.ONSViewsOmniCrm.setCrmTab(t) : null),
+            'crm-wa': (window.ONSViewsOmniCrm && typeof window.ONSViewsOmniCrm.setCrmTab === 'function') ? window.ONSViewsOmniCrm.setCrmTab : null,
             finance: window.setFinanceTab,
             sipnap: window.setSipnapTab,
             analisis: window.setAnalisisTab,
@@ -939,11 +939,6 @@
           };
           if (typeof setterMap[viewId] === 'function') {
             setterMap[viewId](subTab);
-            window.closeMobileDrawer();
-            return;
-          }
-          if (viewId === 'crm-wa' && window.ONSViewsOmniCrm && typeof window.ONSViewsOmniCrm.setCrmTab === 'function') {
-            window.ONSViewsOmniCrm.setCrmTab(subTab);
             window.closeMobileDrawer();
             return;
           }
@@ -1323,10 +1318,11 @@
                   if (String(o.no_invoice_pos || '') === invNo) o.status_order = 'DIBATALKAN';
                 });
               }
-            } else if (resData.is_partial && Number(resData.nominal_reversal || 0) > 0 && invNo && Array.isArray(st.piutangPelanggan)) {
+            } else if (resData.is_partial && Number(resData.nominal_kas_dikembalikan || resData.nominal_reversal || 0) > 0 && invNo && Array.isArray(st.piutangPelanggan)) {
+              const revNom = Number(resData.nominal_kas_dikembalikan || resData.nominal_reversal || 0);
               st.piutangPelanggan.forEach((p) => {
                 if (String(p.no_invoice || '') === invNo && Number(p.sisa_piutang || 0) > 0) {
-                  p.sisa_piutang = Math.max(0, Number(p.sisa_piutang || 0) - Number(resData.nominal_reversal || 0));
+                  p.sisa_piutang = Math.max(0, Number(p.sisa_piutang || 0) - revNom);
                   if (p.sisa_piutang === 0) p.status_piutang = 'LUNAS';
                 }
               });
@@ -2157,12 +2153,17 @@
         if (left < 10) left = Math.max(10, r.left);
         if (left + mw > window.innerWidth - 10) left = Math.max(10, window.innerWidth - mw - 10);
         let top = r.bottom + 6;
-        if (top + mh > window.innerHeight - 12 && r.top - mh - 6 > 10) {
-          top = r.top - mh - 6;
+        const availBelow = Math.max(96, window.innerHeight - Math.round(top) - 14);
+        const availAbove = Math.max(96, Math.round(r.top) - 18);
+        let maxH = availBelow;
+        if (top + mh > window.innerHeight - 12 && (r.top - mh - 6 > 10 || availAbove > availBelow)) {
+          maxH = availAbove;
+          top = Math.max(10, r.top - Math.min(mh, maxH) - 6);
+          maxH = Math.max(96, Math.round(r.top - top - 6));
         }
         portal.style.left = Math.round(left) + 'px';
         portal.style.top = Math.round(top) + 'px';
-        portal.style.maxHeight = Math.max(180, window.innerHeight - Math.round(top) - 14) + 'px';
+        portal.style.maxHeight = maxH + 'px';
       };
 
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
@@ -2267,10 +2268,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.121.0):
+       * Lazy Module Loader ERP (v18.122.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.121.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.122.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -2480,7 +2481,7 @@
           case 'crm-wa': slot.innerHTML = v4.renderCrmWaView(); break;
           case 'finance': slot.innerHTML = v3.renderFinanceView(); break;
           case 'billing': slot.innerHTML = v3.renderBillingModuleView(); break;
-          case 'doc-engine': slot.innerHTML = v2.renderFakturView(); break;
+          case 'doc-engine': slot.innerHTML = v3.renderDocEngineView ? v3.renderDocEngineView() : v2.renderFakturView(); break;
           case 'tutup-shift': slot.innerHTML = v3.renderTutupShiftView(); break;
           case 'sipnap': slot.innerHTML = v3.renderSipnapParetoView(); break;
           case 'analisis': slot.innerHTML = v3.renderAnalisisView(); break;
@@ -2704,28 +2705,47 @@
         return alerts;
       }
 
+      window.closeHeaderAlerts = function () {
+        const existing = document.getElementById('headerAlertPopover');
+        if (existing) existing.remove();
+        const tb = document.querySelector('.ons-topbar');
+        if (tb) tb.classList.remove('is-alert-open');
+      };
+
       window.toggleHeaderAlerts = function () {
         const existing = document.getElementById('headerAlertPopover');
-        if (existing) { existing.remove(); return; }
+        if (existing) { window.closeHeaderAlerts(); return; }
         const alerts = buildOperationalAlerts();
         const host = document.getElementById('headerAlertHost');
         if (!host) return;
+        const tb = host.closest('.ons-topbar');
+        if (tb) tb.classList.add('is-alert-open');
         const pop = document.createElement('div');
         pop.id = 'headerAlertPopover';
         pop.className = 'ons-popover-panel p-3.5 space-y-2';
         pop.innerHTML = `
           <div class="flex items-center justify-between border-b pb-2" style="border-color:var(--ons-border)">
             <span class="font-bold text-xs">Radar Peringatan Apotek (${alerts.length})</span>
-            <button onclick="document.getElementById('headerAlertPopover')?.remove()" class="text-xs font-bold opacity-60">&times;</button>
+            <button type="button" onclick="window.closeHeaderAlerts()" class="text-xs font-bold opacity-60">&times;</button>
           </div>
           ${alerts.length === 0 ? '<div class="text-xs py-3 text-center opacity-70">Semua indikator gudang, klinis & order aman!</div>' : alerts.map((a) => `
-            <button onclick="document.getElementById('headerAlertPopover')?.remove();navigateView('${a.view}','${a.sub || ''}');" class="w-full text-left p-2 rounded-lg border hover:bg-slate-500/10 block space-y-0.5" style="border-color:var(--ons-border)">
+            <button type="button" onclick="window.closeHeaderAlerts();navigateView('${a.view}','${a.sub || ''}');" class="w-full text-left p-2 rounded-lg border hover:bg-slate-500/10 block space-y-0.5" style="border-color:var(--ons-border)">
               <div class="text-xs font-bold ${a.tone}">${ONSStore.esc(a.title)}</div>
               <div class="text-[11px]" style="color:var(--ons-text-soft)">${ONSStore.esc(a.desc)}</div>
             </button>`).join('')}
         `;
         host.appendChild(pop);
       };
+
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('click', (e) => {
+          const pop = document.getElementById('headerAlertPopover');
+          if (!pop) return;
+          const host = document.getElementById('headerAlertHost');
+          if (pop.contains(e.target) || (host && host.contains(e.target))) return;
+          window.closeHeaderAlerts();
+        });
+      }
 
       window.openCommandPalette = function () {
         const st = ONSStore.AppState;
@@ -3327,6 +3347,8 @@
       window.addEventListener('keydown', (e) => {
         if (!ONSApi.getSession()) return;
         if (e.key === 'Escape') {
+          if (document.querySelector('.ons-confirm-overlay')) return;
+          if (document.getElementById('headerAlertPopover')) { window.closeHeaderAlerts(); return; }
           ONSStore.closeModal();
           if (typeof window.closeMobileDrawer === 'function') window.closeMobileDrawer();
           ONSStore.closeDrawer();
@@ -3363,7 +3385,7 @@
             3: ['obat', 'obat'],
             4: ['gudang', 'batch'],
             5: ['defecta', 'sp'],
-            6: ['finance', 'kas'],
+            6: ['finance', 'akun-kas'],
             7: ['crm-wa', 'kontak'],
             8: ['settings', 'profil']
           };

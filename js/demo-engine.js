@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.121.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.122.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1156,7 +1156,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.121.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.122.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -1369,7 +1369,14 @@
       const hppEstCheck = _estimateCheckoutHppDemo(db, itemsReq, cabang);
       const preNetRev = (d.grand_total !== undefined && d.grand_total !== null) ? Number(d.grand_total) : Math.max(0, hppEstCheck.estBruto - Number(d.diskon_total || 0));
       const isSupv = role === 'Pemilik' || role === 'APJ';
-      if (hppEstCheck.estHpp > 0 && preNetRev < hppEstCheck.estHpp && !d.apj_override_id && !(isSupv && d.allow_below_hpp === true)) {
+      let verifiedDemoPinName = '';
+      if (d.supervisor_pin && String(d.supervisor_pin).trim()) {
+        if (String(d.supervisor_pin).trim() !== '123456') {
+          throw new Error('PIN Otorisasi APJ/Pemilik salah (Demo PIN: 123456).');
+        }
+        verifiedDemoPinName = 'Apoteker Penanggung Jawab (PIN Verified)';
+      }
+      if (hppEstCheck.estHpp > 0 && preNetRev < hppEstCheck.estHpp && !d.apj_override_id && !verifiedDemoPinName && !(isSupv && d.allow_below_hpp === true)) {
         throw new Error('GUARD ANTI-RUGI: Harga jual bersih (Rp ' + preNetRev + ') di bawah HPP modal (Rp ' + hppEstCheck.estHpp + '). Diperlukan otorisasi PIN APJ/Pemilik.');
       }
       const metodeBayar = String(d.metode_bayar || 'TUNAI').toUpperCase();
@@ -1387,7 +1394,7 @@
           if (d.id_member && d.id_member !== 'UMUM') return String(p.id_member) === String(d.id_member);
           return custNameKey && String(p.nama_pelanggan || '').trim().toLowerCase() === custNameKey;
         }).reduce((sum, p) => sum + Math.max(0, Number(p.sisa_piutang || 0)), 0);
-        if (plafon > 0 && (openDebt + estBill) > plafon && !d.apj_override_id) {
+        if (plafon > 0 && (openDebt + estBill) > plafon && !d.apj_override_id && !verifiedDemoPinName) {
           throw new Error('Limit piutang/tempo terlampaui (Terpakai Rp ' + openDebt.toLocaleString('id-ID') + ', baru Rp ' + estBill.toLocaleString('id-ID') + ', plafon Rp ' + plafon.toLocaleString('id-ID') + '). Diperlukan otorisasi PIN APJ.');
         }
       }
@@ -2199,28 +2206,31 @@
       const idBeli = String((d && d.id_beli) || '').trim();
       const noFak = String((d && d.no_faktur_pbf) || '').trim();
       const reason = String((d && d.alasan) || 'Faktur dibatalkan').trim();
-      const f = (db.faktur_pbf || []).find((x) => (idBeli && x.id_beli === idBeli) || (!idBeli && noFak && x.no_faktur_pbf === noFak));
+      const f = (db.faktur_pbf || []).find((x) => (idBeli && x.id_beli === idBeli) || (!idBeli && noFak && x.no_faktur_pbf === noFak && String(x.status_bayar || '').toUpperCase() !== 'DIBATALKAN'));
       if (!f) throw new Error('Faktur PBF tidak ditemukan.');
+      if (String(f.status_bayar || '').toUpperCase() === 'DIBATALKAN') throw new Error('Faktur ini sudah dibatalkan sebelumnya.');
+      const activeBatches = (db.stok_batch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf && String(b.status_batch || '').toUpperCase() !== 'DIBATALKAN' && (!f.cabang_id || !b.cabang_id || b.cabang_id === f.cabang_id));
+      const activeBatchIds = new Set(activeBatches.map((b) => b.id_batch));
+      const hasOut = (db.mutasi_stok || []).some((m) => activeBatchIds.has(m.id_batch) && Number(m.qty_ubah || 0) < 0);
+      if (hasOut) throw new Error('Sebagian stok batch dari faktur "' + f.no_faktur_pbf + '" sudah terjual/bermutasi. Gunakan menu Retur BAR-PBF.');
       f.status_bayar = 'DIBATALKAN';
       f.sisa_hutang = 0;
       f.status_bar = 'DIBATALKAN';
       f.catatan = (f.catatan ? f.catatan + ' | ' : '') + '[DIBATALKAN: ' + reason + ']';
       const touched = [];
-      (db.stok_batch || []).forEach((b) => {
-        if (b.no_faktur_pbf === f.no_faktur_pbf && (!f.cabang_id || !b.cabang_id || b.cabang_id === f.cabang_id)) {
-          const qtyBefore = Math.max(0, Number(b.qty_sisa || 0));
-          if (qtyBefore > 0) {
-            db.mutasi_stok.unshift({
-              id_mutasi: 'CNC-' + Date.now() + '-' + touched.length, timestamp: nowIso, cabang_id: b.cabang_id || f.cabang_id || 'ONS-01',
-              id_obat: b.id_obat, id_batch: b.id_batch, jenis_mutasi: 'BATAL_FAKTUR_PBF', qty_ubah: -qtyBefore, stok_akhir: 0,
-              referensi_id: f.no_faktur_pbf, user_id: userId, catatan: 'Pembatalan faktur PBF ' + f.no_faktur_pbf + ': ' + reason
-            });
-          }
-          b.status_batch = 'DIBATALKAN';
-          b.qty_sisa = 0;
-          b.updated_at = nowIso;
-          if (b.id_obat) touched.push(b.id_obat);
+      activeBatches.forEach((b) => {
+        const qtyBefore = Math.max(0, Number(b.qty_sisa || 0));
+        if (qtyBefore > 0) {
+          db.mutasi_stok.unshift({
+            id_mutasi: 'CNC-' + Date.now() + '-' + touched.length, timestamp: nowIso, cabang_id: b.cabang_id || f.cabang_id || 'ONS-01',
+            id_obat: b.id_obat, id_batch: b.id_batch, jenis_mutasi: 'BATAL_FAKTUR_PBF', qty_ubah: -qtyBefore, stok_akhir: 0,
+            referensi_id: f.no_faktur_pbf, user_id: userId, catatan: 'Pembatalan faktur PBF ' + f.no_faktur_pbf + ': ' + reason
+          });
         }
+        b.status_batch = 'DIBATALKAN';
+        b.qty_sisa = 0;
+        b.updated_at = nowIso;
+        if (b.id_obat) touched.push(b.id_obat);
       });
       _syncDemoMasterStockAndEd(db, touched, f.cabang_id || cabang || 'ONS-01');
       db.epoch++;
@@ -2296,7 +2306,7 @@
         db.jurnal_keuangan.unshift(jurnalRefund);
       }
       if (d.id_beli || b.no_faktur_pbf) {
-        const fTarget = db.faktur_pbf.find((f) => (d.id_beli && f.id_beli === d.id_beli) || (!d.id_beli && b.no_faktur_pbf && f.no_faktur_pbf === b.no_faktur_pbf));
+        const fTarget = db.faktur_pbf.find((f) => (d.id_beli && f.id_beli === d.id_beli) || (!d.id_beli && b.no_faktur_pbf && f.no_faktur_pbf === b.no_faktur_pbf && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN'));
         if (fTarget) {
           if (metode === 'POTONG_HUTANG') {
             fTarget.sisa_hutang = Math.max(0, Number(fTarget.sisa_hutang || 0) - val);
@@ -3007,7 +3017,7 @@
       return { inserted, updated, stock_batches_created: stockBatchesCreated };
     }
     if (action === 'finance.payHutangPbf') {
-      const f = db.faktur_pbf.find((x) => x.id_beli === d.id_beli || x.no_faktur_pbf === d.id_beli);
+      const f = db.faktur_pbf.find((x) => x.id_beli === d.id_beli || (x.no_faktur_pbf === d.id_beli && String(x.status_bayar || '').toUpperCase() !== 'DIBATALKAN'));
       if (!f) throw new Error('Faktur tidak ditemukan.');
       const oldSisa = Math.max(0, Number(f.sisa_hutang || 0));
       if (oldSisa <= 0 || String(f.status_bayar || '').toUpperCase() === 'LUNAS') throw new Error('Faktur PBF ini sudah berstatus LUNAS.');

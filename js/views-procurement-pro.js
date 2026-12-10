@@ -1298,9 +1298,9 @@
             <!-- Date Range Picker with Quick Presets -->
             <div class="w-full sm:w-auto inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs shadow-xs">
               <svg class="w-3.5 h-3.5 ml-1 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              <input type="date" aria-label="Filter Tanggal SP Dari" class="border-0 bg-transparent text-xs p-1 focus:ring-0 w-[126px] sm:w-[142px] text-slate-700 dark:text-slate-200 font-mono-num" value="${S().esc(spDateFrom)}" onchange="window.setSpDateRange('from', this.value)"/>
+              <input type="date" aria-label="Filter Tanggal SP Dari" class="ons-input !min-h-0 h-7 border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" value="${S().esc(spDateFrom)}" onchange="window.setSpDateRange('from', this.value)"/>
               <span class="text-slate-300 dark:text-slate-600">&ndash;</span>
-              <input type="date" aria-label="Filter Tanggal SP Sampai" class="border-0 bg-transparent text-xs p-1 focus:ring-0 w-[126px] sm:w-[142px] text-slate-700 dark:text-slate-200 font-mono-num" value="${S().esc(spDateTo)}" onchange="window.setSpDateRange('to', this.value)"/>
+              <input type="date" aria-label="Filter Tanggal SP Sampai" class="ons-input !min-h-0 h-7 border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" value="${S().esc(spDateTo)}" onchange="window.setSpDateRange('to', this.value)"/>
               ${(spDateFrom || spDateTo) ? `<button type="button" onclick="window.setSpQuickDate('ALL')" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 font-bold" title="Reset Rentang Tanggal">&times;</button>` : ''}
             </div>
 

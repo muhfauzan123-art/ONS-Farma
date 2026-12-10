@@ -1126,7 +1126,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.95.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.122.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -2495,10 +2495,10 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="ons-glance-tile cursor-pointer" onclick="navigateView('gudang','batch')">
           <div class="flex items-center justify-between gap-2 mb-1.5">
-            <span class="text-[10.5px] font-bold uppercase tracking-wider leading-tight" style="color:var(--ons-text-soft)">Total Nilai Aset Stok</span>
+            <span class="text-[10.5px] font-bold uppercase tracking-wider leading-tight" style="color:var(--ons-text-soft)">${seeCost ? 'Total Nilai Aset Stok' : 'Total Stok Fisik Siap Jual'}</span>
             <span class="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/></svg></span>
           </div>
-          <div class="text-base sm:text-lg font-extrabold font-mono-num text-blue-600 dark:text-blue-400 leading-tight">${S().rp(invStatus.totalNilaiAset || 0)}</div>
+          <div class="text-base sm:text-lg font-extrabold font-mono-num text-blue-600 dark:text-blue-400 leading-tight">${seeCost ? S().rp(invStatus.totalNilaiAset || 0) : `${activeBatches.reduce((s, b) => s + Number(b.qty_sisa || 0), 0).toLocaleString('id-ID')} Unit`}</div>
           <div class="text-[10.5px] mt-1 leading-snug" style="color:var(--ons-text-soft)">${st.masterObat.length} SKU &bull; ${activeBatches.length} batch fisik</div>
         </div>
 
@@ -3086,7 +3086,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.85.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.122.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5225,6 +5225,8 @@
   }
 
   function renderPosCartPanelHtml(st, cart, member, totals, isBelowHppCart, estHppCart, seeCost) {
+    const posCfg = S().getStoreSettings ? S().getStoreSettings() : {};
+    const canManageDokter = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
     const masterSales = (typeof global.getOnsSalesStaffList === 'function' ? global.getOnsSalesStaffList() : [])
       .map((x) => x && x.nama_sales)
       .filter(Boolean);
@@ -5243,7 +5245,7 @@
           <input id="posRightSubTotalInp" readonly class="ons-input font-mono-num text-right text-xs h-8 py-1 font-bold rounded-xl" style="background:var(--ons-bg-subtle)" value="${totals.subtotal}"/>
         </div>
 
-        <div class="ons-pos-fee-row">
+        ${posCfg.pos_show_diskon_faktur !== false ? `<div class="ons-pos-fee-row">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-semibold whitespace-nowrap">Diskon</span>
             <div class="ons-pos-disc-toggle rounded-lg overflow-hidden border shrink-0">
@@ -5255,9 +5257,9 @@
             <input id="posRightDiscInp" type="number" min="0" max="${cart.diskon_mode === 'PCT' ? 100 : totals.subAfterItemDisc}" value="${cart.diskon_input || 0}" oninput="window.onPosFeeChange('diskon_input', this.value)" onchange="window.applyCartDiscInput(this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 pr-8 rounded-xl w-full"/>
             <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold pointer-events-none select-none" style="color:var(--ons-text-soft)">${cart.diskon_mode === 'PCT' ? '%' : 'Rp'}</span>
           </div>
-        </div>
+        </div>` : ''}
 
-        ${cart.items.length ? `<div class="flex flex-wrap gap-1 justify-end">
+        ${(cart.items.length && posCfg.pos_show_voucher !== false && posCfg.pos_show_diskon_faktur !== false) ? `<div class="flex flex-wrap gap-1 justify-end">
           <button type="button" onclick="window.applyPosDiscPreset('PCT', 0)" class="ons-quick-denom text-[10px] py-0.5 px-2 rounded-lg">Reset</button>
           <button type="button" onclick="window.applyPosDiscPreset('PCT', 5)" class="ons-quick-denom text-[10px] py-0.5 px-2 rounded-lg font-bold text-emerald-600 bg-emerald-500/10">Member 5%</button>
           <button type="button" onclick="window.applyPosDiscPreset('PCT', 10)" class="ons-quick-denom text-[10px] py-0.5 px-2 rounded-lg font-bold text-indigo-600 bg-indigo-500/10">Lansia 10%</button>
@@ -5270,22 +5272,22 @@
           <span class="font-mono-num">-${S().rp(totals.itemDiscTotal)}</span>
         </div>` : ''}
 
-        <div class="ons-pos-fee-row">
+        ${posCfg.pos_show_tuslah !== false ? `<div class="ons-pos-fee-row">
           <span class="font-semibold" style="color:var(--ons-text-soft)">Biaya Servis</span>
           <input id="posBiayaServisInp" type="number" min="0" value="${Number(cart.biaya_servis || 0)}" oninput="window.onPosFeeChange('biaya_servis', this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 rounded-xl"/>
-        </div>
-        <div class="ons-pos-fee-row">
+        </div>` : ''}
+        ${posCfg.pos_show_embalase !== false ? `<div class="ons-pos-fee-row">
           <span class="font-semibold" style="color:var(--ons-text-soft)">Biaya Embalase</span>
           <input id="posBiayaEmbalaseInp" type="number" min="0" value="${Number(cart.biaya_embalase || 0)}" oninput="window.onPosFeeChange('biaya_embalase', this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 rounded-xl"/>
-        </div>
-        <div class="ons-pos-fee-row">
+        </div>` : ''}
+        ${posCfg.pos_show_ongkir !== false ? `<div class="ons-pos-fee-row">
           <span class="font-semibold" style="color:var(--ons-text-soft)">Ongkos Kirim</span>
           <input id="posOngkosKirimInp" type="number" min="0" value="${Number(cart.ongkos_kirim || 0)}" oninput="window.onPosFeeChange('ongkos_kirim', this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 rounded-xl"/>
-        </div>
-        <div class="ons-pos-fee-row">
+        </div>` : ''}
+        ${posCfg.pos_show_biaya_lain !== false ? `<div class="ons-pos-fee-row">
           <span class="font-semibold" style="color:var(--ons-text-soft)">Biaya Lainnya</span>
           <input id="posBiayaLainnyaInp" type="number" min="0" value="${Number(cart.biaya_lainnya || 0)}" oninput="window.onPosFeeChange('biaya_lainnya', this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 rounded-xl"/>
-        </div>
+        </div>` : ''}
 
         ${totals.pembulatan !== 0 ? `
         <div class="ons-pos-fee-row font-semibold" style="color:#0050CA;">
@@ -5318,8 +5320,8 @@
           <button type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Tunai</button>
           <button type="button" onclick="window.posQuickCheckoutShortcut('QRIS')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg" title="Shortcut [F8]">QRIS BI</button>
           <button type="button" onclick="window.posQuickCheckoutShortcut('TRANSFER')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Transfer</button>
-          <button type="button" onclick="window.posQuickCheckoutShortcut('SPLIT')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Split</button>
-          <button type="button" onclick="window.posQuickCheckoutShortcut('PIUTANG')" class="ons-pos-chip text-[11px] justify-center py-1 text-amber-700 dark:text-amber-300 rounded-lg">Tempo</button>
+          ${posCfg.allow_split_payment !== false ? `<button type="button" onclick="window.posQuickCheckoutShortcut('SPLIT')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Split</button>` : ''}
+          ${posCfg.pos_show_piutang !== false ? `<button type="button" onclick="window.posQuickCheckoutShortcut('PIUTANG')" class="ons-pos-chip text-[11px] justify-center py-1 text-amber-700 dark:text-amber-300 rounded-lg">Tempo</button>` : ''}
         </div>
       </div>
 
@@ -5335,13 +5337,13 @@
               <option value="UMUM" ${cart.id_member === 'UMUM' ? 'selected' : ''}>Pasien Umum</option>
               ${st.members.map((m) => `<option value="${m.id_member}" ${cart.id_member === m.id_member ? 'selected' : ''}>${S().esc(m.nama_pasien)}</option>`).join('')}
             </select>
-            <button type="button" aria-label="Tambah Pelanggan Baru" onclick="window.openPosQuickAddCustomerModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Tambah Pelanggan Baru">+</button>
+            ${posCfg.pos_show_add_pelanggan !== false ? `<button type="button" aria-label="Tambah Pelanggan Baru" onclick="window.openPosQuickAddCustomerModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Tambah Pelanggan Baru">+</button>` : ''}
           </div>
         </div>
-        <div class="flex items-center justify-between gap-2">
+        ${posCfg.pos_show_add_dokter !== false ? `<div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="font-bold">Dokter</span>
-            <span class="ons-kbd-desktop px-1.5 py-0.5 rounded text-[10px] font-mono-num bg-blue-600 text-white font-bold">F6</span>
+            ${canManageDokter ? `<span class="ons-kbd-desktop px-1.5 py-0.5 rounded text-[10px] font-mono-num bg-blue-600 text-white font-bold">F6</span>` : ''}
           </div>
           <div class="flex items-center gap-1 flex-1 min-w-[140px]">
             <select aria-label="Pilih Dokter" onchange="window.onPosDoctorChange(this.value)" class="ons-select text-xs h-8 py-1 flex-1 rounded-xl">
@@ -5352,26 +5354,26 @@
               }).join('')}
               ${cart.dokter_nama && !dokterList.some((d) => (d.nama_dokter || d.nama) === cart.dokter_nama) ? `<option value="${S().esc(cart.dokter_nama)}" selected>${S().esc(cart.dokter_nama)}</option>` : ''}
             </select>
-            <button type="button" aria-label="Tambah Dokter Resep" onclick="window.openPosQuickAddDoctorModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Input / Tambah Dokter Resep">+</button>
+            ${canManageDokter ? `<button type="button" aria-label="Tambah Dokter Resep" onclick="window.openPosQuickAddDoctorModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Input / Tambah Dokter Resep">+</button>` : ''}
           </div>
-        </div>
+        </div>` : ''}
       </div>
 
       <!-- Panel Kanan 3: Sales, Kanal Penjualan, Kode Eksternal, Catatan -->
       <div class="ons-pos-fee-panel space-y-2 text-xs rounded-2xl shadow-sm p-4">
-        <div class="ons-pos-fee-row">
+        ${posCfg.pos_show_sales !== false ? `<div class="ons-pos-fee-row">
           <span class="font-semibold">Sales/Pelayan</span>
           <select aria-label="Sales atau Pelayan" onchange="ONSStore.AppState.carts[ONSStore.AppState.activeCartIdx].sales_nama=this.value" class="ons-select w-full text-xs h-8 py-1 rounded-xl">
             <option value="">Pilih Sales</option>
             ${staffOpts.map((nm) => `<option value="${S().esc(nm)}" ${(cart.sales_nama || '') === nm ? 'selected' : ''}>${S().esc(nm)}</option>`).join('')}
           </select>
-        </div>
-        <div class="ons-pos-fee-row">
+        </div>` : ''}
+        ${posCfg.pos_show_kanal_jual !== false ? `<div class="ons-pos-fee-row">
           <span class="font-semibold">Kanal Penjualan</span>
           <select aria-label="Kanal Penjualan" onchange="ONSStore.AppState.carts[ONSStore.AppState.activeCartIdx].channel=this.value" class="ons-select w-full text-xs h-8 py-1 rounded-xl">
             ${['Toko Fisik / Langsung', 'Resep Dokter', 'Pasien Rutin', 'Lainnya'].map((ch) => `<option value="${ch}" ${(cart.channel || 'Toko Fisik / Langsung') === ch ? 'selected' : ''}>${ch}</option>`).join('')}
           </select>
-        </div>
+        </div>` : ''}
         <div class="ons-pos-fee-row">
           <span class="font-semibold">Kode Eksternal</span>
           <input class="ons-input text-xs h-8 py-1 font-mono-num rounded-xl" placeholder="No. Resep / Ojol" value="${S().esc(cart.kode_eksternal || '')}" oninput="ONSStore.AppState.carts[ONSStore.AppState.activeCartIdx].kode_eksternal=this.value"/>
@@ -5545,7 +5547,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto lg:ml-auto">
           <div class="grid grid-cols-3 sm:flex items-center gap-1.5 w-full sm:w-auto">
-            <button type="button" onclick="window.openRacikanModalFromPos && window.openRacikanModalFromPos()" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Resep Dokter &amp; Obat Racikan (F9)"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span>Racikan</span></button>
+            ${((S().getStoreSettings && S().getStoreSettings().pos_show_resep) !== false) ? `<button type="button" onclick="window.openRacikanModalFromPos && window.openRacikanModalFromPos()" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Resep Dokter &amp; Obat Racikan (F9)"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span>Racikan</span></button>` : ''}
             <button type="button" onclick="window.openDosageCalculatorModal && window.openDosageCalculatorModal()" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Kalkulator Dosis &amp; Aturan Pakai"><svg class="w-3.5 h-3.5 shrink-0 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/></svg><span class="sm:hidden">Dosis</span><span class="hidden sm:inline">Hitung Dosis</span></button>
             <button type="button" onclick="window.openClearPosCartModal()" class="ons-pos-bar-tool font-bold rounded-xl text-red-600 dark:text-red-400 justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Kosongkan Keranjang"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Bersihkan</span></button>
           </div>
@@ -5593,7 +5595,8 @@
                 <tbody>
                   ${cart.items.map((it, idx) => {
                     const ob = st.masterObat.find((o) => o.id_obat === it.id_obat);
-                    const nearIt = S().getNearEdBatchInfo ? S().getNearEdBatchInfo(it.id_obat, 90) : { hasNearEd: false };
+                    const nearEdDaysPos = Math.max(1, Number((S().getStoreSettings && S().getStoreSettings().min_ed_jual_bulan) || 3)) * 30;
+                    const nearIt = S().getNearEdBatchInfo ? S().getNearEdBatchInfo(it.id_obat, nearEdDaysPos) : { hasNearEd: false };
                     const grossLine = Number(it.harga_jual || 0) * Number(it.qty || 1);
                     const netLine = Math.max(0, grossLine - Number(it.diskon_item || 0));
                     const hppLine = Number((ob && ob.hpp_avg) || 0) * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1));
@@ -6140,6 +6143,9 @@
   };
 
   global.openPosQuickAddDoctorModal = () => {
+    if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
+      return global.toast('Menambah Dokter Mitra hanya dapat dilakukan oleh APJ / Pemilik.', 'warn');
+    }
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Tambah / Pilih Dokter Penulis Resep</h3>
@@ -7802,7 +7808,7 @@
   // Fitur pengantaran/delivery dinonaktifkan sesuai kebijakan apotek
   global.openPosDeliveryModal = () => {};
 
-  global.openPosCheckoutModal = (metode, total) => {
+  global.openPosCheckoutModal = (metode, total, forceSupervisorPin) => {
     const cart = S().AppState.carts[S().AppState.activeCartIdx];
     if (!cart || !cart.items.length) { global.toast('Keranjang masih kosong!', 'warn'); return; }
     if (total === undefined || total === null || !Number.isFinite(Number(total))) {
@@ -7824,14 +7830,23 @@
       const hppBase = Number((nb && nb.hpp_beli) || (ob && ob.hpp_avg) || 0);
       return s + (hppBase * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)));
     }, 0);
-    const isBelowHpp = estHppCart > 0 && total < estHppCart;
     const cfgPos = S().getStoreSettings ? S().getStoreSettings() : {};
+    const cegahRugi = cfgPos.cegah_penjualan_rugi !== false;
+    const isBelowHpp = cegahRugi && ((estHppCart > 0 && total < estHppCart) || Boolean(forceSupervisorPin));
     const maxKasirDiscPct = Number(cfgPos.max_kasir_discount_pct !== undefined ? cfgPos.max_kasir_discount_pct : 10);
     const brutoCart = cart.items.reduce((s, it) => s + (Number(it.harga_jual || 0) * Number(it.qty || 0)), 0);
     const totalDiscCart = Number(cart.diskon_global || 0) + cart.items.reduce((s, it) => s + Number(it.diskon_item || 0), 0);
     const discPctCart = brutoCart > 0 ? Math.round((totalDiscCart / brutoCart) * 1000) / 10 : 0;
     const isOverKasirDisc = !seeCost && maxKasirDiscPct >= 0 && discPctCart > maxKasirDiscPct;
-    const requiresApjAuth = Boolean(cdss.needsApjPin || isBelowHpp || isOverKasirDisc);
+    const todayIsoDebt = toLocalYmd_(new Date());
+    const hasOverdueDebt = metode === 'PIUTANG' && Boolean(cfgPos.cegah_jual_piutang_macet) && (S().AppState.piutangPelanggan || []).some((p) => {
+      if (String(p.status_piutang || '').toUpperCase() === 'LUNAS' || Number(p.sisa_piutang || 0) <= 0) return false;
+      const matchMem = (cart.id_member && cart.id_member !== 'UMUM')
+        ? String(p.id_member) === String(cart.id_member)
+        : (cart.pelanggan_nama && String(p.nama_pelanggan || '').trim().toLowerCase() === String(cart.pelanggan_nama).trim().toLowerCase());
+      return matchMem && p.tgl_jatuh_tempo && String(p.tgl_jatuh_tempo).slice(0, 10) < todayIsoDebt;
+    });
+    const requiresApjAuth = Boolean(cdss.needsApjPin || isBelowHpp || isOverKasirDisc || hasOverdueDebt || forceSupervisorPin);
     const member = S().AppState.members.find((m) => m.id_member === cart.id_member);
     const maxRedeemPoin = member ? Math.min(Number(member.poin_loyalitas || 0), Math.floor(total / 100)) : 0;
     const invPreview = 'INV-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-POS';
@@ -7908,7 +7923,7 @@
         <div class="font-bold">Detail Transfer Bank / Mesin EDC</div>
         <div class="flex flex-wrap gap-1.5">
           ${['Transfer BCA', 'Transfer BRI', 'Transfer Mandiri', 'Transfer BNI', 'Mesin EDC Debit/Kredit'].map((ch, i) => `
-            <button type="button" onclick="document.getElementById('posTransferBank').value='${ch}';document.querySelectorAll('.ons-trf-chip').forEach((b)=>b.classList.remove('is-active'));this.classList.add('is-active');" class="ons-pos-chip ons-trf-chip ${i === 0 ? 'is-active' : ''}">${ch}</button>
+            <button type="button" onclick="document.getElementById('posTransferBank').value='${S().escJs(ch)}';document.querySelectorAll('.ons-trf-chip').forEach((b)=>b.classList.remove('is-active'));this.classList.add('is-active');" class="ons-pos-chip ons-trf-chip ${i === 0 ? 'is-active' : ''}">${ch}</button>
           `).join('')}
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -8023,7 +8038,7 @@
       </div>` : ''}
 
       ${requiresApjAuth ? `<div class="p-3 rounded-xl border border-red-500/40 bg-red-500/10 space-y-2">
-        <div class="text-xs font-bold text-red-600">&#128274; OTORISASI PIN PEMILIK / APJ DIPERLUKAN (${isBelowHpp ? 'Guard Anti-Rugi Jual < HPP' : (isOverKasirDisc ? `Diskon ${discPctCart}% > Batas Kasir ${maxKasirDiscPct}%` : 'Obat Keras / Narkotika / Peringatan CDSS')})</div>
+        <div class="text-xs font-bold text-red-600">&#128274; OTORISASI PIN PEMILIK / APJ DIPERLUKAN (${hasOverdueDebt ? 'Piutang Jatuh Tempo Belum Lunas' : (isBelowHpp ? 'Guard Anti-Rugi Jual < HPP' : (isOverKasirDisc ? `Diskon ${discPctCart}% > Batas Kasir ${maxKasirDiscPct}%` : 'Obat Keras / Narkotika / Peringatan CDSS'))})</div>
         <input id="posApjPinInput" type="password" maxlength="6" autocomplete="off" class="ons-input font-mono-num" placeholder="Masukkan 6 Digit PIN Pemilik / APJ${API().isDemoMode() ? ' (Demo: 123456)' : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('posModalConfirmBtn')?.click();}"/>
       </div>` : ''}
 
@@ -8420,7 +8435,14 @@
       }
     } catch (e) {
       playPosBeep('err');
-      global.toast(e.message, 'err');
+      const errMsg = (e && e.message) ? String(e.message) : 'Checkout gagal.';
+      if (/GUARD ANTI-RUGI|BATAS DISKON|OTORISASI|PIN APJ|PIN PEMILIK/i.test(errMsg) && !document.getElementById('posApjPinInput')) {
+        global.toast(errMsg, 'warn');
+        window.openPosCheckoutModal(metode, baseGrandTotal, true);
+        setTimeout(() => document.getElementById('posApjPinInput')?.focus(), 50);
+        return;
+      }
+      global.toast(errMsg, 'err');
     }
   };
 

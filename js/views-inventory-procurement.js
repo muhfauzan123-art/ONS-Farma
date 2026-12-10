@@ -1389,16 +1389,17 @@
       </div>
     </div>`;
 
-    const actionHtml = (d) => `<div class="flex flex-wrap gap-1">
+    const canWriteDokter = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+    const actionHtml = (d) => canWriteDokter ? `<div class="flex flex-wrap gap-1">
       <button type="button" onclick="window.openMasterDokterModal('${S().escJs(d.id_dokter)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
       <button type="button" onclick="window.deleteMasterDokter('${S().escJs(d.id_dokter)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
-    </div>`;
+    </div>` : '<span class="text-[11px] text-slate-400">Hanya Lihat</span>';
 
     const bodyHtml = filtered.length === 0 ? `<div class="ons-card p-8 text-center space-y-2">
       ${allDocs.length === 0 ? `
         <div class="font-bold text-sm" style="color:var(--ons-text-main)">Belum Ada Dokter Mitra Terdaftar</div>
         <p class="text-xs" style="color:var(--ons-text-soft)">Tambahkan data dokter penulis resep beserta nomor SIP/STR agar otomatis muncul pada form E-Resep &amp; Salinan Resep.</p>
-        <button type="button" onclick="window.openMasterDokterModal('')" class="ons-btn ons-btn-primary text-xs font-bold">+ Tambah Dokter</button>
+        ${canWriteDokter ? `<button type="button" onclick="window.openMasterDokterModal('')" class="ons-btn ons-btn-primary text-xs font-bold">+ Tambah Dokter</button>` : ''}
       ` : `
         <div class="font-bold text-sm" style="color:var(--ons-text-main)">Tidak ada Dokter Mitra yang sesuai pencarian.</div>
         <button type="button" onclick="window.resetMasterDokterFilter()" class="ons-btn ons-btn-ghost text-xs">Reset Filter</button>
@@ -1455,8 +1456,8 @@
               desc: 'Tidak ada dokter yang cocok dengan filter status saat ini.',
               actionLabel: 'Reset Filter',
               actionOnClick: 'window.resetMasterDokterFilter()',
-              secondaryLabel: '+ Tambah Dokter',
-              secondaryOnClick: 'window.openMasterDokterModal()',
+              secondaryLabel: canWriteDokter ? '+ Tambah Dokter' : '',
+              secondaryOnClick: canWriteDokter ? 'window.openMasterDokterModal()' : '',
               colspan: 7
             })}
           </tbody>
@@ -2563,13 +2564,14 @@
         ${syncBtn}
       `;
     } else if (kontakTab === 'dokter') {
+      const canWriteDokterHdr = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
       pageTitle = 'Master Dokter Penulis Resep & Mitra Medis';
       pageBadge = 'SIP & SatuSehat ID';
       pageDesc = 'Direktori dokter penulis resep, nomor Surat Izin Praktik (SIP), faskes/klinik mitra, dan integrasi SATUSEHAT ID.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 2a2 2 0 0 0-2 2v2H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2V4a2 2 0 0 0-2-2h-2Z"/><path d="M10 12h4"/><path d="M12 10v4"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.openMasterDokterModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Dokter Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Dokter Baru</span></button>
-        <button type="button" onclick="window.openKontakImportModal('dokter')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Import</span></button>
+        ${canWriteDokterHdr ? `<button type="button" onclick="window.openMasterDokterModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Dokter Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Dokter Baru</span></button>
+        <button type="button" onclick="window.openKontakImportModal('dokter')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Import</span></button>` : ''}
         <button type="button" onclick="window.navigateView('klinis','erx')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h5"/></svg><span>Antrean E-Resep</span></button>
         ${exportBtns('exportMasterDokter')}
         ${syncBtn}
@@ -3393,6 +3395,9 @@
   };
 
   global.openMasterDokterModal = (idDokter) => {
+    if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
+      return global.toast('Kelola data Dokter Mitra merupakan wewenang APJ / Pemilik.', 'warn');
+    }
     const existing = idDokter ? (S().AppState.masterDokter || []).find((d) => d.id_dokter === idDokter) : null;
     const exDok = existing ? _getExtraRecord(DOKTER_EXTRA_KEY, existing.id_dokter, existing.nama_dokter) : {};
     const status = String((existing && existing.status_dokter) || 'AKTIF').toUpperCase();
@@ -3458,6 +3463,9 @@
   };
 
   global.deleteMasterDokter = (idDokter) => {
+    if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
+      return global.toast('Hapus data Dokter Mitra merupakan wewenang APJ / Pemilik.', 'warn');
+    }
     const target = (S().AppState.masterDokter || []).find((d) => d.id_dokter === idDokter);
     if (!target) return;
     _openDeleteConfirmModal({
@@ -9720,23 +9728,6 @@
     });
   };
 
-  global.submitMutasiCabangSend = async () => {
-    try {
-      const asal = (document.getElementById('trfAsalCab') || {}).value || S().AppState.cabangId || 'ONS-01';
-      const tujuan = (document.getElementById('trfTujuanCab') || {}).value || 'ONS-02';
-      const idObat = (document.getElementById('trfObatId') || {}).value || '';
-      const qty = Math.max(1, Number((document.getElementById('trfQtyInp') || {}).value || 0));
-      const catatan = (document.getElementById('trfNoteInp') || {}).value || '';
-      const res = await API().callApi('cabang.transferSend', { cabang_asal: asal, cabang_tujuan: tujuan, items: [{ id_obat: idObat, qty }], catatan }, { isWrite: true });
-      global.toast('Surat Jalan ' + (res.item ? res.item.no_surat_jalan : 'Mutasi') + ' terkirim (' + asal + ' -> ' + tujuan + ')!', 'ok');
-      await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-      return true;
-    } catch (e) {
-      global.toast(e.message, 'err');
-      return false;
-    }
-  };
-
   global.receiveMutasiCabang = async (idTransfer) => {
     try {
       const res = await API().callApi('cabang.transferReceive', { id_transfer: idTransfer }, { isWrite: true });
@@ -10527,7 +10518,7 @@
       <input id="recallAlasan" class="ons-input text-xs" value="Instruksi Penarikan Batch BPOM RI"/>
       <div class="flex justify-end gap-2">
         <button onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button onclick="window.executeRecallBatch('${idBatch}')" class="ons-btn ons-btn-danger text-xs">Eksekusi Karantina &amp; Lacak Pasien</button>
+        <button onclick="window.executeRecallBatch('${S().escJs(idBatch)}')" class="ons-btn ons-btn-danger text-xs">Eksekusi Karantina &amp; Lacak Pasien</button>
       </div>
     </div>`, '520px');
   };
@@ -12572,7 +12563,7 @@
                       </div>`}
                     </td>
                     <td><input class="ons-input font-mono-num text-xs w-28" value="${S().esc(it.no_batch)}" onchange="window.updateGrnItem(${idx}, 'no_batch', this.value)"/></td>
-                    <td><input type="date" class="ons-input text-xs w-32" value="${S().esc(S().normalizeDateIso ? S().normalizeDateIso(it.tgl_kadaluarsa) : (it.tgl_kadaluarsa || ''))}" onchange="window.updateGrnItem(${idx}, 'tgl_kadaluarsa', this.value)"/></td>
+                    <td><input type="date" class="ons-input text-xs min-w-[148px] w-auto" value="${S().esc(S().normalizeDateIso ? S().normalizeDateIso(it.tgl_kadaluarsa) : (it.tgl_kadaluarsa || ''))}" onchange="window.updateGrnItem(${idx}, 'tgl_kadaluarsa', this.value)"/></td>
                     <td>
                       <input type="number" min="1" class="ons-input font-mono-num text-xs w-18 text-right" value="${it.qty_dasar}" onchange="window.updateGrnItem(${idx}, 'qty_dasar', Number(this.value||1))"/>
                       ${Number(it.qty_sp || 0) > 0 ? `<div class="text-[10px] font-mono-num mt-0.5 ${Number(it.qty_dasar) === Number(it.qty_sp) ? 'text-emerald-600' : (Number(it.qty_dasar) < Number(it.qty_sp) ? 'text-amber-600 font-bold' : 'text-blue-600 font-bold')}">SP: ${it.qty_sp}${Number(it.sp_faktor || 1) > 1 ? ` (${it.sp_qty_order} ${S().esc(it.sp_satuan_order || '')})` : ''} (${Number(it.qty_dasar) === Number(it.qty_sp) ? 'Cocok' : (Number(it.qty_dasar) < Number(it.qty_sp) ? 'Kurang' : '+' + (Number(it.qty_dasar) - Number(it.qty_sp)))})</div>` : ''}
@@ -12781,12 +12772,20 @@
                   <thead><tr><th>No.</th><th>Nama Obat / Produk</th><th>Supplier PBF</th><th>No. Faktur</th><th>No. Batch &amp; ED</th><th class="text-right">Qty Masuk</th><th class="text-right">HPP Beli</th><th class="text-right">Subtotal</th></tr></thead>
                   <tbody>
                     ${(() => {
-                      const batchRows = (st.stokBatch || []).filter((b) => b.no_faktur_pbf);
+                      const activeFakNos = new Set((st.fakturPbf || []).filter((f) => String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && f.no_faktur_pbf).map((f) => String(f.no_faktur_pbf)));
+                      const batchRows = (st.stokBatch || []).filter((b) => b.no_faktur_pbf && String(b.status_batch || '').toUpperCase() !== 'DIBATALKAN' && (!activeFakNos.size || activeFakNos.has(String(b.no_faktur_pbf))));
                       if (!batchRows.length) return '<tr><td colspan="8" class="text-center py-6 text-xs">Belum ada rincian produk faktur masuk.</td></tr>';
+                      const buyMutMap = {};
+                      (st.mutasiStok || []).forEach((m) => {
+                        const jm = String(m.jenis_mutasi || '').toUpperCase();
+                        if (m.id_batch && Number(m.qty_ubah || 0) > 0 && (jm === 'PEMBELIAN_PBF' || jm === 'KONSINYASI_MASUK')) {
+                          buyMutMap[m.id_batch] = (buyMutMap[m.id_batch] || 0) + Number(m.qty_ubah || 0);
+                        }
+                      });
                       return batchRows.map((b, idx) => {
                         const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat) || {};
                         const hpp = Number(b.hpp_beli || ob.hpp_terakhir || ob.hpp_avg || 0);
-                        const qty = Number(b.qty_masuk_awal || b.qty_sisa || 0);
+                        const qty = Number(buyMutMap[b.id_batch] || b.qty_masuk_awal || b.qty_sisa || 0);
                         return `<tr>\n                          <td class="font-mono-num text-xs">${idx + 1}.</td>\n                          <td class="text-xs font-semibold">${S().esc(ob.nama_dagang || b.id_obat)}</td>\n                          <td class="text-xs">${S().esc(b.id_pbf || '-')}</td>\n                          <td class="font-mono-num text-xs"><b>${S().esc(b.no_faktur_pbf)}</b></td>\n                          <td class="font-mono-num text-xs"><div>${S().esc(b.no_batch)}</div><div class="text-[10px]" style="color:var(--ons-text-soft)">ED: ${S().esc(S().formatEd(b.tgl_kadaluarsa))}</div></td>\n                          <td class="text-right font-mono-num text-xs font-bold">${qty}</td>\n                          <td class="text-right font-mono-num text-xs">${S().rp(hpp)}</td>\n                          <td class="text-right font-mono-num text-xs font-bold text-blue-600">${S().rp(qty * hpp)}</td>\n                        </tr>`;
                       }).join('');
                     })()}
@@ -14583,13 +14582,20 @@
       if (!grnHeader.no_faktur_pbf.trim()) throw new Error('No. Faktur PBF wajib diisi.');
       if (!grnItems.length) throw new Error('Minimal harus ada 1 baris item obat.');
       const normIso = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso : ((v) => String(v || '').trim().slice(0, 10));
+      const cfgGrn = S().getStoreSettings ? S().getStoreSettings() : {};
+      const minEdBulan = Math.max(0, Number(cfgGrn.min_ed_terima_bulan || 6));
+      const shortEdBatches = [];
       for (let i = 0; i < grnItems.length; i++) {
         const it = grnItems[i];
         if (!String(it.no_batch || '').trim()) throw new Error('No. Batch pada baris #' + (i + 1) + ' wajib diisi (aturan CDOB).');
         const normEd = normIso(it.tgl_kadaluarsa);
         if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) throw new Error('Tanggal Kadaluarsa (ED) pada baris #' + (i + 1) + ' wajib diisi dengan format tanggal valid.');
-        if (typeof S().daysUntil === 'function' && S().daysUntil(normEd) < 0) {
+        const daysEd = typeof S().daysUntil === 'function' ? S().daysUntil(normEd) : 9999;
+        if (daysEd < 0) {
           throw new Error(`Baris #${i + 1} (${it.no_batch}) memiliki ED terlewat (${normEd}). Obat kadaluarsa tidak boleh masuk stok aktif!`);
+        }
+        if (minEdBulan > 0 && daysEd < (minEdBulan * 30)) {
+          shortEdBatches.push(`${it.no_batch} (ED ${normEd}, sisa ${daysEd} hari)`);
         }
         it.tgl_kadaluarsa = normEd;
         if (Number(it.qty_dasar || 0) <= 0) throw new Error('Qty Dasar pada baris #' + (i + 1) + ' harus lebih dari 0.');
@@ -14605,7 +14611,8 @@
       );
       const jenisPenerimaan = grnHeader.jenis_penerimaan || 'BELI_PUTUS';
       const stUser = (S().AppState && S().AppState.user && S().AppState.user.nama_lengkap) || (S().AppState && S().AppState.user && S().AppState.user.nama) || 'APJ / Pemilik';
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item, Total ' + S().rp(netto) + ') dan masukkan ke stok FEFO?'))) return false;
+      const edWarnTxt = shortEdBatches.length ? (`\n\nPERINGATAN BATAS ED (< ${minEdBulan} bulan): ` + shortEdBatches.join(', ') + '. Lanjutkan terima?') : '';
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item, Total ' + S().rp(netto) + ') dan masukkan ke stok FEFO?' + edWarnTxt))) return false;
       const res = await API().callApi('pengadaan.fakturSave', {
         id_sp: grnHeader.id_sp || '',
         sp_status: grnHeader.id_sp ? (grnHeader.sp_status || 'SELESAI_DITERIMA') : '',
@@ -16246,7 +16253,7 @@
             <span class="text-[10px]" style="color:var(--ons-text-soft)">1 ${S().esc(sat3)} = ${ras3} ${S().esc(sat1)}</span>
           </div>
           <div class="flex items-center gap-2">
-            <input id="calcOpnameQ3" type="number" min="0" value="${initQ3}" oninput="window.updateOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3}, '${S().escJs(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
+            <input id="calcOpnameQ3" type="number" min="0" value="${initQ3}" oninput="window.updateOpnameCalcTotal('${S().escJs(idBatch)}', ${ras2}, ${ras3}, '${S().escJs(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
             <span class="font-semibold text-xs w-12">${S().esc(sat3)}</span>
           </div>
         </div>` : ''}
@@ -16257,7 +16264,7 @@
             <span class="text-[10px]" style="color:var(--ons-text-soft)">1 ${S().esc(sat2)} = ${ras2} ${S().esc(sat1)}</span>
           </div>
           <div class="flex items-center gap-2">
-            <input id="calcOpnameQ2" type="number" min="0" value="${initQ2}" oninput="window.updateOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3}, '${S().escJs(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
+            <input id="calcOpnameQ2" type="number" min="0" value="${initQ2}" oninput="window.updateOpnameCalcTotal('${S().escJs(idBatch)}', ${ras2}, ${ras3}, '${S().escJs(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
             <span class="font-semibold text-xs w-12">${S().esc(sat2)}</span>
           </div>
         </div>` : ''}
@@ -16268,7 +16275,7 @@
             <span class="text-[10px]" style="color:var(--ons-text-soft)">Satuan dasar inventaris</span>
           </div>
           <div class="flex items-center gap-2">
-            <input id="calcOpnameQ1" type="number" min="0" value="${initQ1}" oninput="window.updateOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3}, '${S().escJs(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
+            <input id="calcOpnameQ1" type="number" min="0" value="${initQ1}" oninput="window.updateOpnameCalcTotal('${S().escJs(idBatch)}', ${ras2}, ${ras3}, '${S().escJs(sat1)}')" class="ons-input font-mono-num text-sm font-bold w-24 text-right py-1"/>
             <span class="font-semibold text-xs w-12">${S().esc(sat1)}</span>
           </div>
         </div>
@@ -16281,7 +16288,7 @@
 
       <div class="flex items-center justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.applyOpnameCalcTotal('${idBatch}', ${ras2}, ${ras3})" class="ons-btn ons-btn-emerald text-xs font-bold py-2.5 px-4">
+        <button type="button" onclick="window.applyOpnameCalcTotal('${S().escJs(idBatch)}', ${ras2}, ${ras3})" class="ons-btn ons-btn-emerald text-xs font-bold py-2.5 px-4">
           &#10003; Terapkan ke Lembar Opname &rarr;
         </button>
       </div>
@@ -17388,7 +17395,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.121.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.122.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

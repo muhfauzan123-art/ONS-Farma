@@ -30,6 +30,7 @@
     { key: 'gudang:transfer', label: 'Perpindahan Stok', group: 'Produk & Gudang' },
     { key: 'defecta', label: 'Pengadaan & Faktur PBF (Defecta/SP/GRN/Retur)', group: 'Pengadaan & PBF' },
     { key: 'faktur', label: 'Pengadaan & Faktur PBF (Defecta/SP/GRN/Retur)', group: 'Pengadaan & PBF' },
+    { key: 'konsinyasi', label: 'Konsinyasi (Titip Jual, Setoran, Retur)', group: 'Pengadaan & PBF' },
     { key: 'pemeriksaan', label: 'Pemeriksaan Pasien (POCT)', group: 'Klinis & Pasien' },
     { key: 'klinis', label: 'Pelayanan Klinis & E-Resep (SOAP/Racikan/PIO/MESO)', group: 'Klinis & Pasien' },
     { key: 'crm-wa', label: 'CRM & Broadcast WA', group: 'Klinis & Pasien' },
@@ -49,7 +50,7 @@
   const DEFAULT_ROLE_PERMS = {
     Pemilik: ALL_PERM_KEYS.slice(),
     APJ: ALL_PERM_KEYS.slice(),
-    Kasir: ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'billing', 'tutup-shift', 'mobile-preview', 'kontak']
+    Kasir: ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'tutup-shift', 'mobile-preview', 'kontak']
   };
 
   function _safeB64(s) {
@@ -630,6 +631,13 @@
       || (uname && Array.isArray(map[uname]) ? map[uname] : null)
       || (u && Array.isArray(u.hak_akses) ? u.hak_akses : null);
     if (custom && custom.length) return custom.slice();
+    try {
+      const ovr = JSON.parse(localStorage.getItem('ons_role_perms_overrides') || 'null');
+      const roleKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
+      if (ovr && typeof ovr === 'object' && Array.isArray(ovr[roleKey]) && ovr[roleKey].length) {
+        return ovr[roleKey].slice();
+      }
+    } catch (_) {}
     return (DEFAULT_ROLE_PERMS[role] || DEFAULT_ROLE_PERMS.Kasir).slice();
   }
 
@@ -637,19 +645,23 @@
     const r = getRole();
     if (r === 'Pemilik') return true;
     const perms = getUserPermissions(AppState.user);
-    if (viewId === 'settings' && perms.includes('settings:audit')) return true;
-    if (viewId === 'faktur' && perms.includes('defecta')) return true;
-    if (viewId === 'defecta' && perms.includes('faktur')) return true;
-    if (viewId === 'eresep-prb') return perms.includes('klinis') || perms.includes('obat');
-    if (viewId === 'kontak') return perms.includes('kontak') || perms.includes('obat') || perms.includes('pos');
-    if (viewId === 'users') return perms.includes('users') || perms.some((p) => String(p).startsWith('users:'));
-    return perms.includes(viewId);
+    const hasMod = (m) => perms.includes(m) || perms.some((p) => String(p).startsWith(m + ':'));
+    if (viewId === 'billing' || viewId === 'doc-engine') return canSeeFinancialCost();
+    if (viewId === 'konsinyasi') return hasMod('konsinyasi') || perms.some((p) => String(p).startsWith('faktur:konsinyasi'));
+    if (viewId === 'faktur') {
+      return perms.includes('faktur') || hasMod('defecta') || perms.some((p) => String(p).startsWith('faktur:') && !String(p).startsWith('faktur:konsinyasi'));
+    }
+    if (viewId === 'defecta') return hasMod('defecta') || canAccessView('faktur');
+    if (viewId === 'eresep-prb') return hasMod('klinis') || hasMod('obat');
+    if (viewId === 'kontak') return hasMod('kontak') || hasMod('obat') || hasMod('pos');
+    return hasMod(viewId);
   }
 
   function canAccessSubTab(viewId, subTab) {
     const r = getRole();
     if (r === 'Pemilik') return true;
     const perms = getUserPermissions(AppState.user);
+    const hasMod = (m) => perms.includes(m) || perms.some((p) => String(p).startsWith(m + ':'));
     const compound = `${viewId}:${subTab}`;
     if (compound === 'pos:tutup-shift') {
       return perms.includes('pos:tutup-shift') || perms.includes('tutup-shift') || perms.includes('pos');
@@ -660,10 +672,44 @@
     if (viewId === 'users') {
       return perms.includes('users') || perms.includes(compound);
     }
-    if (compound === 'kontak:supplier' || compound === 'obat:supplier') {
-      return canSeeFinancialCost() && (perms.includes('kontak') || perms.includes('obat'));
+    if (viewId === 'konsinyasi') {
+      return perms.includes('konsinyasi') || perms.includes(compound) || perms.includes('faktur:konsinyasi-' + subTab) || perms.some((p) => String(p).startsWith('konsinyasi:')) || perms.some((p) => String(p).startsWith('faktur:konsinyasi'));
     }
-    return perms.includes(viewId);
+    if (viewId === 'faktur') {
+      if (perms.includes('faktur') || perms.includes('defecta') || perms.includes(compound)) return true;
+      if (subTab === 'sp') return perms.includes('defecta:sp') || perms.includes('faktur:sp');
+      if (subTab === 'faktur') return perms.includes('faktur:daftar') || perms.includes('faktur:faktur');
+      if (subTab === 'rencana') return perms.includes('faktur:rencana') || perms.includes('defecta:order');
+      return perms.some((p) => String(p).startsWith('faktur:') && !String(p).startsWith('faktur:konsinyasi'));
+    }
+    if (compound === 'kontak:supplier' || compound === 'obat:supplier') {
+      return canSeeFinancialCost() && (hasMod('kontak') || hasMod('obat'));
+    }
+    if (viewId === 'kontak') {
+      return hasMod('kontak') || perms.includes('obat:' + subTab) || hasMod('obat') || hasMod('pos');
+    }
+    if (viewId === 'gudang') {
+      return perms.includes('gudang') || perms.includes(compound) || ((subTab === 'batch' || subTab === 'coldchain') && perms.includes('gudang:daftar'));
+    }
+    if (viewId === 'obat') {
+      return perms.includes('obat') || perms.includes(compound) || perms.includes('obat:obat');
+    }
+    if (viewId === 'finance') {
+      return perms.includes('finance') || perms.includes(compound) || ((subTab === 'pnl' || subTab === 'pajak') && hasMod('finance'));
+    }
+    if (viewId === 'sipnap') {
+      return perms.includes('sipnap') || perms.includes(compound) || (subTab === 'deadstock' && (perms.includes('sipnap:persediaan') || hasMod('sipnap')));
+    }
+    if (viewId === 'settings') {
+      return perms.includes('settings') || perms.includes(compound) || ((subTab === 'konfigurasi' || subTab === 'metode-bayar' || subTab === 'akun') && perms.includes('settings:profil'));
+    }
+    if (viewId === 'dashboard' || viewId === 'pos' || viewId === 'analisis') {
+      return perms.includes(viewId) || perms.includes(compound);
+    }
+    if (viewId === 'klinis' || viewId === 'pemeriksaan' || viewId === 'crm-wa') {
+      return hasMod(viewId);
+    }
+    return perms.includes(viewId) || perms.includes(compound);
   }
 
   function getAuditSystem() {
@@ -1520,6 +1566,7 @@
       _modalCloseHook = widthOrOpts.onClose;
     }
     document.body.appendChild(back);
+    if (typeof global.onsEnsureTableScroll === 'function') global.onsEnsureTableScroll(back);
     _attachFocusTrap(back);
   }
 
@@ -1560,6 +1607,7 @@
       if (e.target === back) closeDrawer();
     });
     document.body.appendChild(back);
+    if (typeof global.onsEnsureTableScroll === 'function') global.onsEnsureTableScroll(back);
     _attachFocusTrap(back);
   }
 
@@ -2874,16 +2922,20 @@
     syncLsList('ons_master_pajak_v1', 'masterPajak', cfg.master_pajak);
     syncLsList('ons_payment_channels_v1', null, cfg.payment_channels);
     syncLsList('ons_custom_roles', null, cfg.custom_roles);
+    if (cfg.role_perms_overrides && typeof cfg.role_perms_overrides === 'object') {
+      try { localStorage.setItem('ons_role_perms_overrides', JSON.stringify(cfg.role_perms_overrides)); } catch (_) {}
+    }
     if (Array.isArray(cfg.sales_staff)) {
       try { localStorage.setItem('ONS_SALES_STAFF_V1', JSON.stringify(cfg.sales_staff)); } catch (_) {}
     }
     if (cfg.anl_po_cfg && typeof cfg.anl_po_cfg === 'object') {
       try { localStorage.setItem('ons_anl_po_cfg', JSON.stringify(cfg.anl_po_cfg)); } catch (_) {}
     }
-    if (cfg.pembulatan_kasir !== undefined || cfg.arah_pembulatan !== undefined) {
+    if (cfg.pembulatan_kasir !== undefined || cfg.arah_pembulatan !== undefined || (cfg.pos_rounding && typeof cfg.pos_rounding === 'object')) {
       const prevR = getPosRoundingConfig ? getPosRoundingConfig() : { nominal: 100, arah: 'terdekat' };
-      const nom = cfg.pembulatan_kasir !== undefined ? Number(cfg.pembulatan_kasir || 0) : prevR.nominal;
-      const rawA = String(cfg.arah_pembulatan || prevR.arah || 'terdekat').toLowerCase();
+      const rObj = (cfg.pos_rounding && typeof cfg.pos_rounding === 'object') ? cfg.pos_rounding : {};
+      const nom = cfg.pembulatan_kasir !== undefined ? Number(cfg.pembulatan_kasir || 0) : (rObj.nominal !== undefined ? Number(rObj.nominal || 0) : prevR.nominal);
+      const rawA = String(cfg.arah_pembulatan || rObj.arah || prevR.arah || 'terdekat').toLowerCase();
       const arah = (rawA === 'up' || rawA === 'atas' || rawA === 'keatas') ? 'keatas' : ((rawA === 'down' || rawA === 'bawah' || rawA === 'kebawah') ? 'kebawah' : 'terdekat');
       try { localStorage.setItem('ons_farma_pos_rounding_v1', JSON.stringify({ nominal: nom, arah })); } catch (_) {}
     }
@@ -3381,7 +3433,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: '18.25.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.122.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -3812,7 +3864,7 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
     const finish = (result) => {
       if (finished) return;
       finished = true;
-      document.removeEventListener('keydown', escHandler);
+      document.removeEventListener('keydown', escHandler, true);
       overlay.style.opacity = '0';
       overlay.style.transition = 'opacity 0.14s ease';
       setTimeout(() => {
@@ -3850,10 +3902,17 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
     overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(false); });
 
     function escHandler(e) {
-      if (e.key === 'Escape') finish(false);
-      else if (e.key === 'Enter' && document.activeElement !== btnCancel) finish(true);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        finish(false);
+      } else if (e.key === 'Enter' && document.activeElement !== btnCancel) {
+        e.preventDefault();
+        finish(true);
+      }
     }
-    document.addEventListener('keydown', escHandler);
+    document.addEventListener('keydown', escHandler, true);
 
     if (btnCancel) setTimeout(() => btnCancel.focus(), 50);
   });
@@ -4042,7 +4101,12 @@ window.onsAnimateTab = function(containerEl) {
     // Escape — Tutup modal/dialog
     if (key === 'Escape') {
       var modal = document.querySelector('.ons-confirm-overlay');
-      if (modal) { modal.remove(); return; }
+      if (modal) {
+        var cBtn = modal.querySelector('#ons-confirm-cancel');
+        if (cBtn) cBtn.click();
+        else modal.remove();
+        return;
+      }
       var openModal = document.querySelector('.ons-modal[style*="flex"]')
                    || document.querySelector('[id*="modal"][style*="flex"]')
                    || document.querySelector('[id*="Modal"][style*="flex"]');

@@ -1076,7 +1076,7 @@
                       <button onclick="window.openWaPemeriksaanModal('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pratinjau</button>
                       <button onclick="window.printPemeriksaanCard('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Kartu Hasil Pasien">Cetak</button>
                       ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Rujukan Dokter IGD" class="ons-btn text-[11px] py-1 px-2 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">Rujukan!</button>` : `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Pengantar Rujukan Dokter" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
-                      <button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>
+                      ${isSupv ? `<button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>` : ''}
                       <button onclick="window.openPemeriksaanModal('${S().escJs(r.id_periksa)}','${S().escJs(subTab)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Ubah</button>
                       ${isSupv ? `<button onclick="window.deletePemeriksaanRecord('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>` : ''}
                     </div>
@@ -1761,6 +1761,7 @@
     const seedIdentity = rec || prefillRec || null;
     const members = S().AppState.members || [];
     const focus = focusParam || 'semua';
+    const canSoap = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
     modalFocusParam = focus;
     modalFocusOnly = false;
 
@@ -1958,10 +1959,10 @@
               <input id="chkQueueFonnte" type="checkbox" class="accent-blue-600 mt-0.5"/>
               <span>Antrekan otomatis ke <b>Fonnte WA Gateway</b> server.</span>
             </label>
-            <label class="flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border);background:var(--ons-bg-card)">
+            ${canSoap ? `<label class="flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border);background:var(--ons-bg-card)">
               <input id="chkSimpanSoap" type="checkbox" class="accent-blue-600 mt-0.5"/>
               <span>Catat sekaligus ke <b>Rekam Konseling SOAP Klinis</b> apotek.</span>
-            </label>
+            </label>` : `<div class="p-2.5 rounded-lg border text-[11px]" style="border-color:var(--ons-border);color:var(--ons-text-soft);background:var(--ons-bg-subtle)">Catatan <b>SOAP Klinis</b> otomatis terbuka untuk peran APJ / Pemilik.</div>`}
           </div>
         </div>
       </div>
@@ -2054,6 +2055,11 @@
   };
 
   global.catatSoapDariPemeriksaan = async (idPeriksa, silentMode) => {
+    const curRoleSoap = S().getRole ? S().getRole() : '';
+    if (!['Pemilik', 'APJ'].includes(curRoleSoap)) {
+      if (!silentMode) global.toast('Rekam Konseling SOAP Klinis merupakan wewenang APJ / Pemilik.', 'warn');
+      return;
+    }
     const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
     if (!rec) return;
     const ev = evalPemeriksaanStatus(rec);

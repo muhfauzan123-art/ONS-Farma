@@ -1240,6 +1240,7 @@
       <div class="space-y-4 ons-view-enter">
         <!-- TOP EXECUTIVE TAB BAR NAVIGATION -->
         <div class="ons-dash-tab-nav mb-4">
+          <div class="ons-dash-tab-nav-inner">
           <button type="button" onclick="ONSViewsOmniCrm.setCrmTab('kontak')" class="ons-dash-tab-btn ${crmTab === 'kontak' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Kontak &amp; Opt-Out</span>
@@ -1260,6 +1261,7 @@
             <span>Pantauan Obat Rutin (Tele-Refill H-3)</span>
             <span class="ons-dash-tab-badge font-mono-num ${teleUrgent > 0 ? 'bg-rose-500 text-white font-bold animate-pulse' : ''}">${teleUrgent || teleList.length}</span>
           </button>
+          </div>
         </div>
 
         ${subTabHtml}
