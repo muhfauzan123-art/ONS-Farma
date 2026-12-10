@@ -487,30 +487,62 @@
   let _isFlushingOfflineQueue = false;
 
   async function flushOfflineQueue() {
-    if (_isFlushingOfflineQueue) return { synced: 0, busy: true };
+    if (_isFlushingOfflineQueue) return { synced: 0, failed: 0, busy: true };
     const snapshot = getOfflineQueue();
-    if (!snapshot.length || !navigator.onLine) return { synced: 0 };
+    if (!snapshot.length || !navigator.onLine) return { synced: 0, failed: 0 };
     _isFlushingOfflineQueue = true;
     try {
-      const syncIds = new Set(snapshot.map((it) => it.offline_sync_id));
-      await callApi('pos.syncOfflineQueue', { items: snapshot }, { isWrite: true });
-      // CRITICAL FIX (Audit #1): Prune hanya item yang sukses disinkronkan. Transaksi baru yang masuk saat callApi tetap utuh di antrean!
-      const freshQ = getOfflineQueue();
-      const remainingQ = freshQ.filter((it) => !syncIds.has(it.offline_sync_id));
+      const res = await callApi('pos.syncOfflineQueue', { items: snapshot }, { isWrite: true });
+      // CRITICAL FIX: server mengembalikan hasil PER NOTA ({ synced: [{ offline_sync_id, ok, error }] }) tanpa throw bila 1 nota gagal.
+      // Hanya nota ok:true yang boleh dihapus dari antrean; nota yang ditolak (stok kurang, PIN APJ, dll) TETAP disimpan + diberi catatan error.
+      const results = Array.isArray(res && res.synced) ? res.synced : [];
+      const okIds = new Set();
+      const failedMap = {};
+      results.forEach((r) => {
+        if (!r || r.offline_sync_id === undefined || r.offline_sync_id === null || r.offline_sync_id === '') return;
+        const id = String(r.offline_sync_id);
+        if (r.ok) okIds.add(id);
+        else failedMap[id] = String(r.error || 'Ditolak server');
+      });
+      const nowIso = new Date().toISOString();
+      const remainingQ = [];
+      getOfflineQueue().forEach((it) => {
+        const id = String(it.offline_sync_id);
+        if (okIds.has(id)) return;
+        if (Object.prototype.hasOwnProperty.call(failedMap, id)) {
+          it.sync_error = failedMap[id];
+          it.sync_attempts = Number(it.sync_attempts || 0) + 1;
+          it.last_sync_at = nowIso;
+        }
+        remainingQ.push(it);
+      });
       localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(remainingQ));
-      return { synced: snapshot.length };
+      const errors = Object.keys(failedMap).map((id) => ({ offline_sync_id: id, error: failedMap[id] }));
+      return { synced: okIds.size, failed: errors.length, errors };
     } catch (e) {
-      return { synced: 0, error: e.message };
+      return { synced: 0, failed: 0, error: e.message };
     } finally {
       _isFlushingOfflineQueue = false;
     }
   }
 
+  function discardOfflineQueueItem(offlineSyncId) {
+    const id = String(offlineSyncId || '');
+    const q = getOfflineQueue();
+    const next = q.filter((it) => String(it.offline_sync_id) !== id);
+    localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(next));
+    return q.length - next.length;
+  }
+
   global.addEventListener('online', () => {
     flushOfflineQueue().then((res) => {
-      if (res.synced > 0 && typeof global.toast === 'function') {
+      if (typeof global.toast !== 'function') return;
+      if (res.synced > 0) {
         global.toast(res.synced + ' transaksi antrean offline berhasil disinkronkan ke Google Sheets.', 'ok');
         if (typeof global.bootLoadState === 'function') global.bootLoadState({ force: true, background: true });
+      }
+      if (res.failed > 0) {
+        global.toast(res.failed + ' transaksi offline DITOLAK server dan masih tersimpan di antrean (' + String((res.errors && res.errors[0] && res.errors[0].error) || '') + '). Buka tombol Sinkron di Kasir untuk memeriksa.', 'warn');
       }
     });
   });
@@ -559,6 +591,7 @@
     getOfflineQueue,
     pushOfflineQueue,
     flushOfflineQueue,
+    discardOfflineQueueItem,
     getLastLatency: () => _lastLatencyMs
   };
 })(window);

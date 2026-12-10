@@ -5508,7 +5508,7 @@
           <button type="button" onclick="window.openDaftarAntreanTertahanModal()" class="ons-btn ${st.carts.length > 1 ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'} text-xs py-1 px-3 min-h-0 h-8 rounded-xl inline-flex items-center gap-1.5" title="Lihat semua antrean pelanggan tertahan"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg><span>Antrean (${st.carts.length})</span></button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          ${offQueue.length ? `<button type="button" onclick="window.syncPosOfflineNow()" class="ons-btn ons-btn-amber text-xs py-1 px-2.5 rounded-xl font-bold">Sinkron ${offQueue.length}</button>` : ''}
+          ${offQueue.length ? `<button type="button" onclick="window.syncPosOfflineNow()" class="ons-btn ons-btn-amber text-xs py-1 px-2.5 rounded-xl font-bold">Sinkron ${offQueue.length}</button><button type="button" onclick="window.openOfflineQueueModal()" class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-xl font-semibold ${offQueue.some((q) => q.sync_error) ? 'text-red-600' : ''}" title="Lihat antrean offline">${offQueue.some((q) => q.sync_error) ? 'Ada nota ditolak' : 'Lihat'}</button>` : ''}
           ${(() => {
             const isFocus = typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('ons-pos-focus-mode');
             return `<button type="button" onclick="window.togglePosFocusMode()" class="ons-btn ${isFocus ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'} text-xs py-1 px-3 min-h-0 h-8 rounded-xl font-semibold hidden md:inline-flex items-center gap-1.5" title="Sembunyikan sidebar sementara agar layar kasir lebih lega">${isFocus ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span>Keluar Fokus</span>' : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg><span>Mode Fokus</span>'}</button>`;
@@ -8344,8 +8344,12 @@
 
     try {
       let res;
+      let queuedOffline = false;
       if (!navigator.onLine && !API().isDemoMode()) {
         const queued = API().pushOfflineQueue(payload);
+        queuedOffline = true;
+        // Kurangi stok lokal (FEFO) secara optimistik agar stok yang sama tidak terjual berulang selama offline.
+        global.applyOfflineLocalStockDeduction(payload.items);
         global.toast('Mode Offline Aktif: Transaksi tersimpan di Antrean Darurat (' + queued.offline_sync_id + ').', 'warn');
         res = { no_invoice: queued.offline_sync_id, penjualan: payload };
       } else {
@@ -8408,17 +8412,95 @@
       cart.held_note = '';
       cart.held_at = '';
       cart.tgl_transaksi = '';
-      await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      if (queuedOffline) {
+        // Offline: jangan paksa tarik data dari server (tidak terjangkau); cukup segarkan tampilan dari stok lokal.
+        global.renderActiveView();
+      } else {
+        await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      }
     } catch (e) {
       playPosBeep('err');
       global.toast(e.message, 'err');
     }
   };
 
+  /**
+   * Kurangi stok batch lokal (FEFO, batch aktif belum kadaluarsa) untuk transaksi yang diantrikan saat offline.
+   * Server tetap otoritatif: setelah sinkron, boot.getState menimpa angka lokal ini.
+   */
+  global.applyOfflineLocalStockDeduction = (cartItems) => {
+    const st = S().AppState;
+    if (!st || !Array.isArray(st.stokBatch)) return [];
+    const excluded = new Set(['KARANTINA', 'KARANTINA_ED', 'KARANTINA_RECALL', 'EXPIRED', 'MUSNAH', 'RETUR_PBF', 'RETUR_KONSINYASI', 'DITRANSFER', 'HABIS', 'DIBATALKAN']);
+    const normIso = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso : ((v) => String(v || '').slice(0, 10));
+    const now = new Date();
+    const todayIso = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+    const touched = [];
+    (cartItems || []).forEach((it) => {
+      if (!it || !it.id_obat) return;
+      let need = Math.max(0, Number(it.qty || 0)) * Math.max(1, Number(it.faktor_konversi || 1));
+      if (need <= 0) return;
+      const pool = st.stokBatch.filter((b) => {
+        if (!b || String(b.id_obat) !== String(it.id_obat)) return false;
+        if (b.cabang_id && st.cabangId && String(b.cabang_id) !== String(st.cabangId)) return false;
+        if (Number(b.qty_sisa || 0) <= 0) return false;
+        if (excluded.has(String(b.status_batch || 'AKTIF').toUpperCase())) return false;
+        const ed = normIso(b.tgl_kadaluarsa);
+        return !ed || ed >= todayIso;
+      }).sort((a, b) => (normIso(a.tgl_kadaluarsa) || '9999-12-31').localeCompare(normIso(b.tgl_kadaluarsa) || '9999-12-31'));
+      pool.forEach((b) => {
+        if (need <= 0) return;
+        const cut = Math.min(need, Number(b.qty_sisa || 0));
+        b.qty_sisa = Number(b.qty_sisa || 0) - cut;
+        need -= cut;
+        if (b.qty_sisa === 0 && String(b.status_batch || 'AKTIF').toUpperCase() === 'AKTIF') b.status_batch = 'HABIS';
+      });
+      touched.push(it.id_obat);
+    });
+    if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+    if (typeof global._syncUiMasterObatFromBatches === 'function') global._syncUiMasterObatFromBatches(touched);
+    return touched;
+  };
+
+  global.openOfflineQueueModal = () => {
+    const q = API().getOfflineQueue();
+    S().openModal(`<div class="p-6 space-y-3 text-xs">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-base">Antrean Transaksi Offline (${q.length})</h3>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
+      </div>
+      <p style="color:var(--ons-text-soft)">Nota di bawah belum tercatat di server. Nota bertanda merah <b>ditolak server</b> (mis. stok kurang) dan tidak otomatis dihapus. Periksa lalu coba sinkron ulang, atau hapus bila memang batal.</p>
+      <div class="ons-table-wrap"><table class="ons-table is-compact"><thead><tr><th>ID Antrean</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
+        ${q.length ? q.map((it) => `<tr>
+          <td class="font-mono-num">${S().esc(it.offline_sync_id)}</td>
+          <td class="font-mono-num">${S().rp(it.grand_total || 0)}</td>
+          <td>${it.sync_error ? `<span class="text-red-600 font-semibold">${S().esc(it.sync_error)}</span>` : '<span class="font-semibold">Menunggu sinkron</span>'}</td>
+          <td class="text-right"><button type="button" onclick="window.discardOfflineQueueRow('${S().escJs(it.offline_sync_id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-red-600">Hapus</button></td>
+        </tr>`).join('') : '<tr><td colspan="4" class="text-center py-6">Antrean kosong.</td></tr>'}
+      </tbody></table></div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
+        <button type="button" onclick="ONSStore.closeModal();window.syncPosOfflineNow()" class="ons-btn ons-btn-primary text-xs font-bold">Sinkron Ulang</button>
+      </div>
+    </div>`, '640px');
+  };
+
+  global.discardOfflineQueueRow = async (offlineSyncId) => {
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Hapus nota offline ' + offlineSyncId + ' dari antrean? Nota ini TIDAK akan tercatat di server.'))) return;
+    API().discardOfflineQueueItem(offlineSyncId);
+    global.openOfflineQueueModal();
+    global.renderActiveView();
+  };
+
   global.syncPosOfflineNow = async () => {
     const res = await API().flushOfflineQueue();
-    global.toast(res.synced ? (res.synced + ' transaksi tersinkronkan!') : 'Tidak ada antrean / masih offline.', 'info');
+    if (res.failed > 0) {
+      global.toast(res.failed + ' transaksi ditolak server dan tetap disimpan di antrean: ' + String((res.errors && res.errors[0] && res.errors[0].error) || ''), 'warn');
+    } else {
+      global.toast(res.synced ? (res.synced + ' transaksi tersinkronkan!') : 'Tidak ada antrean / masih offline.', 'info');
+    }
     await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+    if (res.failed > 0) global.openOfflineQueueModal();
   };
 
   /**
