@@ -19,26 +19,30 @@
   let masterFilterStatusJual = 'SEMUA'; // SEMUA | DIJUAL | TIDAK_DIJUAL
   let masterFilterPabrikan = 'SEMUA';
   let masterFilterPbf = 'SEMUA';
+  let masterFilterRak = 'SEMUA';
   let masterFilterSuhu = 'SEMUA'; // SEMUA | CHILLER | RUANG
+  const masterSelectedIds = new Set();
 
   global.setMasterQuickPill = (type, val) => {
     if (type === 'SEMUA') {
       masterFilterGol = '';
       masterFilterStok = 'SEMUA';
       masterFilterSuhu = 'SEMUA';
+      masterFilterStatusJual = 'SEMUA';
     } else if (type === 'STOK') {
       masterFilterGol = '';
-      masterFilterStok = val || 'SEMUA';
+      masterFilterStok = (masterFilterStok === val) ? 'SEMUA' : (val || 'SEMUA');
       masterFilterSuhu = 'SEMUA';
     } else if (type === 'GOL') {
-      masterFilterGol = val || '';
+      masterFilterGol = (masterFilterGol === val) ? '' : (val || '');
       masterFilterStok = 'SEMUA';
       masterFilterSuhu = 'SEMUA';
     } else if (type === 'SUHU') {
       masterFilterGol = '';
       masterFilterStok = 'SEMUA';
-      masterFilterSuhu = val || 'SEMUA';
+      masterFilterSuhu = (masterFilterSuhu === val) ? 'SEMUA' : (val || 'SEMUA');
     }
+    masterPage = 1;
     if (global.playFeedback) global.playFeedback('key');
     global.renderActiveView();
   };
@@ -265,7 +269,7 @@
   }
   window._formatStockMultiSatuan = _formatStockMultiSatuan;
 
-  function buildObatMeta(o) {
+  function buildObatMeta(o, indexedBatches) {
     const stok = S().getSellableStok(o.id_obat);
     const totalFisik = S().getTotalStok(o.id_obat);
     const min = S().getStokMin ? S().getStokMin(o) : null;
@@ -275,7 +279,21 @@
     const isZero = stok <= 0;
     const isLow = min !== null && stok > 0 && stok <= min;
     const isCritical = isZero || isLow;
-    const nearBatch = S().getNearestSellableBatch(o.id_obat) || S().getNearestEdBatch(o.id_obat);
+
+    let rawBatches = indexedBatches;
+    if (!rawBatches) {
+      const idStr = String(o.id_obat || '').trim();
+      rawBatches = (S().AppState.stokBatch || []).filter((b) => b && String(b.id_obat || '').trim() === idStr);
+    }
+    const activeBatches = rawBatches
+      .filter((b) => String(b.status_batch || 'AKTIF').toUpperCase() === 'AKTIF' && Number(b.qty_sisa || 0) > 0)
+      .sort((a, b) => String(a.tgl_kadaluarsa || '9999-12-31').localeCompare(String(b.tgl_kadaluarsa || '9999-12-31')));
+    const nearBatch = activeBatches[0] || S().getNearestSellableBatch(o.id_obat) || S().getNearestEdBatch(o.id_obat) || null;
+    const activeBatchCount = activeBatches.length;
+    const nearBatchQty = nearBatch ? Number(nearBatch.qty_sisa || 0) : 0;
+    const extraBatchCount = activeBatchCount > 1 ? (activeBatchCount - 1) : 0;
+    const batchSearchHay = rawBatches.map((b) => String(b.no_batch || '')).filter(Boolean).join(' ');
+
     const edDays = nearBatch && nearBatch.tgl_kadaluarsa ? S().daysUntil(nearBatch.tgl_kadaluarsa) : null;
     const isNearEd = edDays !== null && edDays <= 90;
     const isCold = /2\s*[-–]\s*8|chiller|dingin|kulkas/i.test(String(o.suhu_simpan || ''));
@@ -289,8 +307,8 @@
         : { label: 'Aman', color: '#059669', bar: '#10B981', badge: 'bpom-bebas', fillCls: 'is-safe' });
     const stockMultiDesc = _formatStockMultiSatuan(stok, o);
     const isDijual = String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
-    const searchHay = (o._searchHay = o._searchHay || `${o.id_obat} ${o.nama_dagang || ''} ${o.zat_aktif || ''} ${o.golongan_bpom || ''} ${o.kategori || ''} ${o.kode_kfa || ''} ${o.nie_bpom || ''} ${o.rak_lokasi || ''} ${o.pbf_utama || ''} ${o.pabrikan || ''} ${o.bentuk_sediaan || ''} ${o.kekuatan || ''}`.toLowerCase());
-    return { o, stok, totalFisik, min, max, pct, isZero, isLow, isCritical, nearBatch, edDays, isNearEd, isCold, hpp, harga, marginPct, stokTone, stockMultiDesc, isDijual, searchHay };
+    const searchHay = `${o.id_obat} ${o.nama_dagang || ''} ${o.zat_aktif || ''} ${o.golongan_bpom || ''} ${o.kategori || ''} ${o.kode_kfa || ''} ${o.nie_bpom || ''} ${o.rak_lokasi || ''} ${o.pbf_utama || ''} ${o.pabrikan || ''} ${o.bentuk_sediaan || ''} ${o.kekuatan || ''} ${batchSearchHay}`.toLowerCase();
+    return { o, stok, totalFisik, min, max, pct, isZero, isLow, isCritical, activeBatches, activeBatchCount, nearBatch, nearBatchQty, extraBatchCount, edDays, isNearEd, isCold, hpp, harga, marginPct, stokTone, stockMultiDesc, isDijual, searchHay };
   }
 
   function _normGol(g) {
@@ -321,7 +339,15 @@
     ) {
       return _cachedMasterMeta.data;
     }
-    const data = mList.map(buildObatMeta);
+    const batchesByObat = Object.create(null);
+    for (let i = 0; i < bList.length; i++) {
+      const b = bList[i];
+      const bid = b && b.id_obat ? String(b.id_obat).trim() : '';
+      if (!bid) continue;
+      if (!batchesByObat[bid]) batchesByObat[bid] = [];
+      batchesByObat[bid].push(b);
+    }
+    const data = mList.map((o) => buildObatMeta(o, batchesByObat[String(o.id_obat || '').trim()] || []));
     _cachedMasterMeta = {
       masterRef: mList,
       stokBatchRef: bList,
@@ -362,6 +388,7 @@
       if (masterFilterStatusJual === 'TIDAK_DIJUAL' && String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF') return false;
       if (masterFilterPabrikan !== 'SEMUA' && String(o.pabrikan || '').trim() !== masterFilterPabrikan) return false;
       if (masterFilterPbf !== 'SEMUA' && String(o.pbf_utama || '').trim() !== masterFilterPbf) return false;
+      if (masterFilterRak !== 'SEMUA' && String(o.rak_lokasi || '').trim() !== masterFilterRak) return false;
       if (masterFilterSuhu === 'CHILLER' && !m.isCold) return false;
       if (masterFilterSuhu === 'RUANG' && m.isCold) return false;
       if (masterSearchQ) {
@@ -427,6 +454,7 @@
     let critCount = 0;
     let habisCount = 0;
     let nearEdCount = 0;
+    let chillerCount = 0;
     let dijualCount = 0;
     let potensiRugiCount = 0;
     let totalItemFisik = 0;
@@ -442,6 +470,7 @@
         safeCount++;
       }
       if (m.isNearEd) nearEdCount++;
+      if (m.isCold) chillerCount++;
       if (m.isDijual) dijualCount++;
       if (seeCost && m.hpp > 0 && m.harga <= m.hpp) potensiRugiCount++;
       const s = m.stok > 0 ? m.stok : 0;
@@ -449,7 +478,7 @@
       if (seeCost && s > 0) totalValuasiHpp += s * m.hpp;
     }
     const tidakDijualCount = Math.max(0, totalCount - dijualCount);
-    const hasFilter = Boolean(masterSearchQ || masterFilterGol || masterFilterStok !== 'SEMUA' || masterFilterSediaan !== 'SEMUA' || masterFilterStatusJual !== 'SEMUA' || masterFilterPabrikan !== 'SEMUA' || masterFilterPbf !== 'SEMUA' || masterFilterSuhu !== 'SEMUA');
+    const hasFilter = Boolean(masterSearchQ || masterFilterGol || masterFilterKategori !== 'SEMUA' || masterFilterStok !== 'SEMUA' || masterFilterSediaan !== 'SEMUA' || masterFilterStatusJual !== 'SEMUA' || masterFilterPabrikan !== 'SEMUA' || masterFilterPbf !== 'SEMUA' || masterFilterRak !== 'SEMUA' || masterFilterSuhu !== 'SEMUA');
 
     const totalFiltered = filtered.length;
     const effectivePageSize = masterPageSize === 'ALL' ? Math.max(1, totalFiltered) : (Number(masterPageSize) || 25);
@@ -462,6 +491,8 @@
 
     const hasPrev = masterPage > 1;
     const hasNext = masterPage < totalPages;
+    const allPageSelected = paged.length > 0 && paged.every((m) => masterSelectedIds.has(String(m.o.id_obat || '')));
+    const selectedCount = masterSelectedIds.size;
 
     const _renderPaginationBar = () => {
       if (totalFiltered <= 0) return '';
@@ -482,7 +513,6 @@
         <div class="flex items-center gap-1">
           <button type="button" onclick="window.setMasterPage(1)" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Pertama">&laquo; Pertama</button>
           <button type="button" onclick="window.setMasterPage(${masterPage - 1})" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Sebelumnya">&lsaquo; Prev</button>
-          
           <label class="flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-lg cursor-pointer" title="Pilih langsung nomor halaman">
             <span class="text-[11px]">Hal.</span>
             <select onchange="window.setMasterPage(this.value)" class="bg-transparent border-0 font-mono-num font-bold text-xs text-blue-600 dark:text-blue-400 cursor-pointer focus:outline-none pr-1">
@@ -490,20 +520,57 @@
             </select>
             <span class="text-[11px] text-slate-500 font-normal">/ ${totalPages}</span>
           </label>
-
           <button type="button" onclick="window.setMasterPage(${masterPage + 1})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Berikutnya">Next &rsaquo;</button>
           <button type="button" onclick="window.setMasterPage(${totalPages})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Terakhir">Terakhir &raquo;</button>
         </div>
       </div>`;
     };
 
+    const _batchBadgeHtml = (m, o, s1) => {
+      if (m.nearBatch) {
+        const nb = m.nearBatch;
+        const edFormatted = nb.tgl_kadaluarsa ? S().formatEd(nb.tgl_kadaluarsa) : '-';
+        const isExpired = m.edDays !== null && m.edDays <= 0;
+        const isUrgent = m.edDays !== null && m.edDays > 0 && m.edDays <= 30;
+        const isSoon = m.edDays !== null && m.edDays > 30 && m.edDays <= 90;
+        const edCls = isExpired
+          ? 'bg-red-600 text-white'
+          : (isUrgent
+            ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+            : (isSoon ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'));
+        const edText = m.edDays === null ? '' : (isExpired ? 'ED LEWAT' : `${m.edDays}h`);
+        return `<div class="space-y-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-mono-num font-bold text-xs text-slate-800 dark:text-slate-100">${S().esc(nb.no_batch || 'BATCH-AKTIF')}</span>
+            <span class="font-mono-num text-[10.5px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${m.nearBatchQty} ${S().esc(s1)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap text-[10.5px] font-mono-num">
+            <span style="color:var(--ons-text-soft)">ED ${S().esc(edFormatted)}</span>
+            ${edText ? `<span class="px-1.5 py-0.2 rounded font-bold text-[10px] ${edCls}">${edText}</span>` : ''}
+          </div>
+          <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}','batch')" class="text-[10.5px] font-semibold ${m.extraBatchCount > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 hover:text-blue-600'} hover:underline text-left">
+            ${m.extraBatchCount > 0 ? `+${m.extraBatchCount} batch lain &rarr;` : 'Detail Batch FEFO'}
+          </button>
+        </div>`;
+      }
+      return `<div class="space-y-1">
+        <div class="text-[11px] italic" style="color:var(--ons-text-soft)">Belum ada batch aktif</div>
+        ${seeCost
+          ? `<button type="button" onclick="window.openAddManualBatchModal('${S().escJs(o.id_obat)}')" class="text-[10.5px] text-blue-600 dark:text-blue-400 font-semibold hover:underline">+ Input Batch</button>`
+          : `<button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}','batch')" class="text-[10.5px] text-slate-500 hover:underline">Cek Detail Batch</button>`}
+      </div>`;
+    };
+
     const actionButtons = (o) => `<div class="flex items-center gap-1 justify-end">
       <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary ons-btn-xs inline-flex items-center gap-1" title="Detail Monograf Klinis &amp; Batch FEFO"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>Detail</span></button>
+      ${seeCost ? `<button type="button" onclick="window.openQuickEditObatModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost ons-btn-xs inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400" title="Edit Cepat Harga, Stok Min &amp; Rak"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit</span></button>` : ''}
       <div class="ons-dd-wrap inline-block">
-        <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost ons-btn-xs font-semibold" title="Pilihan Aksi Produk">&#8942; Aksi &#9662;</button>
+        <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost ons-btn-xs font-semibold" title="Pilihan Aksi Produk" aria-label="Menu Aksi Lainnya">&#8942;</button>
         <div class="ons-dd-items hidden">
           <div class="ons-float-hdr">${S().esc(String(o.nama_dagang || 'Produk').slice(0, 26))}</div>
-          ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit Data &amp; Harga</span></button>` : ''}
+          ${seeCost ? `<button type="button" onclick="window.openQuickEditObatModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg><span>Edit Cepat (Harga &amp; Stok)</span></button>` : ''}
+          ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit Lengkap (Wizard 5 Langkah)</span></button>` : ''}
+          ${seeCost ? `<button type="button" onclick="window.openAddManualBatchModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-teal-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg><span>+ Tambah Batch Manual</span></button>` : ''}
           ${seeCost ? `<button type="button" onclick="window.openObatRiwayatBeliModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg><span>Riwayat Beli &amp; PBF</span></button>` : ''}
           <button type="button" onclick="window.openObatKartuStok('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Kartu Stok &amp; Mutasi</span></button>
           <button type="button" onclick="window.openShelfLabelModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Cetak Label Rak</span></button>
@@ -514,18 +581,32 @@
     </div>`;
 
     const kpiHtml = `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-      ${_renderMasterKpiBtn("window.setMasterStokFilter('SEMUA')", '', masterFilterStok === 'SEMUA', 'Total Katalog', `${totalCount} Obat`, `${totalItemFisik} unit fisik`, '')}
-      ${seeCost ? _renderMasterKpiBtn("window.openBulkMarginWizard()", 'is-sky', false, 'Valuasi Aset HPP', S().rp(totalValuasiHpp), 'Evaluasi margin &amp; harga', 'text-blue-600') : _renderMasterKpiBtn("window.setMasterStatusJual('DIJUAL')", '', masterFilterStatusJual === 'DIJUAL', 'Status Dijual', `${dijualCount} Obat`, 'Siap transaksi POS', 'text-emerald-600')}
-      ${_renderMasterKpiBtn("window.setMasterStokFilter('AMAN')", 'is-emerald', masterFilterStok === 'AMAN', 'Stok Aman', safeCount, 'Di atas stok minimum', 'text-emerald-600')}
-      ${_renderMasterKpiBtn("window.setMasterStokFilter('KRITIS')", 'is-amber', masterFilterStok === 'KRITIS', 'Perlu Restok', critCount, critCount ? 'Defecta / batas min' : 'Semua stok cukup', critCount ? 'text-amber-600' : 'text-emerald-600')}
-      ${_renderMasterKpiBtn("window.setMasterStokFilter('HABIS')", 'is-red', masterFilterStok === 'HABIS', 'Stok Kosong / 0', habisCount, habisCount ? 'Segera pesan ke PBF' : 'Tidak ada obat 0', habisCount ? 'text-red-600' : 'text-emerald-600')}
-      ${_renderMasterKpiBtn("window.setMasterStokFilter('NEAR_ED')", 'is-red', masterFilterStok === 'NEAR_ED', 'Near ED (≤90h)', nearEdCount, nearEdCount ? 'Prioritaskan FEFO' : 'Semua ED panjang', nearEdCount ? 'text-red-600' : 'text-emerald-600')}
+      ${_renderMasterKpiBtn("window.setMasterQuickPill('SEMUA')", '', (!masterFilterGol && masterFilterStok === 'SEMUA' && masterFilterSuhu === 'SEMUA' && masterFilterStatusJual === 'SEMUA'), 'Total Katalog', `${totalCount} Obat`, `${totalItemFisik} unit fisik`, '')}
+      ${seeCost ? _renderMasterKpiBtn("window.openBulkMarginWizard()", 'is-sky', false, 'Valuasi HPP', S().rp(totalValuasiHpp), 'Evaluasi margin &amp; harga', 'text-blue-600') : _renderMasterKpiBtn("window.setMasterStatusJual(masterFilterStatusJual === 'DIJUAL' ? 'SEMUA' : 'DIJUAL')", 'is-emerald', masterFilterStatusJual === 'DIJUAL', 'Status Dijual', `${dijualCount} Obat`, 'Siap transaksi POS', 'text-emerald-600')}
+      ${_renderMasterKpiBtn("window.setMasterQuickPill('STOK', 'KRITIS')", 'is-amber', masterFilterStok === 'KRITIS', 'Stok Menipis', critCount, critCount ? 'Di bawah stok min' : 'Semua stok cukup', critCount ? 'text-amber-600' : 'text-emerald-600')}
+      ${_renderMasterKpiBtn("window.setMasterQuickPill('STOK', 'HABIS')", 'is-red', masterFilterStok === 'HABIS', 'Stok Habis (0)', habisCount, habisCount ? 'Segera pesan ke PBF' : 'Tidak ada stok 0', habisCount ? 'text-red-600' : 'text-emerald-600')}
+      ${_renderMasterKpiBtn("window.setMasterQuickPill('STOK', 'NEAR_ED')", 'is-red', masterFilterStok === 'NEAR_ED', 'Near ED (&le;90h)', nearEdCount, nearEdCount ? 'Prioritaskan FEFO' : 'Semua ED aman', nearEdCount ? 'text-red-600' : 'text-emerald-600')}
+      ${_renderMasterKpiBtn("window.setMasterQuickPill('SUHU', 'CHILLER')", 'is-sky', masterFilterSuhu === 'CHILLER', 'Kulkas / Chiller', chillerCount, chillerCount ? 'Suhu dingin 2–8&deg;C' : 'Semua suhu ruang', chillerCount ? 'text-sky-600' : '')}
     </div>`;
+
+    const bulkBarHtml = selectedCount > 0 ? `<div id="masterBulkActionBar" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border border-blue-500/40 bg-blue-50/90 dark:bg-blue-950/50 text-xs shadow-sm">
+      <div class="flex items-center gap-2 font-bold text-blue-800 dark:text-blue-200">
+        <span class="px-2 py-0.5 rounded-full bg-blue-600 text-white font-mono-num text-[11px]">${selectedCount}</span>
+        <span>produk dipilih</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" onclick="window.printSelectedMasterLabels()" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 bg-white dark:bg-slate-800 font-semibold">Cetak Barcode (${selectedCount})</button>
+        <button type="button" onclick="window.addSelectedObatToDefecta()" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-semibold">+ Defecta / SP</button>
+        ${seeCost ? `<button type="button" onclick="window.bulkToggleSelectedObatStatus('AKTIF')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Aktifkan</button>` : ''}
+        ${seeCost ? `<button type="button" onclick="window.bulkToggleSelectedObatStatus('NONAKTIF')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-semibold">Nonaktifkan</button>` : ''}
+        <button type="button" onclick="window.clearMasterObatSelection()" class="ons-btn ons-btn-ghost text-xs py-1 px-2 text-slate-500">&times; Batal</button>
+      </div>
+    </div>` : '';
 
     const listHtml = filtered.length === 0 ? `<div class="ons-card p-6 text-center space-y-2">
       ${totalCount === 0 ? `
         <div class="font-bold text-sm">Katalog Master Obat Masih Kosong</div>
-        <p class="text-xs max-w-md mx-auto" style="color:var(--ons-text-soft)">Tambahkan produk obat pertama melalui Wizard 5 Langkah atau import dari Excel (<code>.xlsx</code> / <code>.csv</code>).</p>
+        <p class="text-xs max-w-md mx-auto" style="color:var(--ons-text-soft)">${seeCost ? 'Tambahkan produk obat pertama melalui Wizard 5 Langkah atau import dari Excel (<code>.xlsx</code> / <code>.csv</code>).' : 'Belum ada data produk di katalog apotek.'}</p>
         ${seeCost ? `<div class="flex flex-wrap justify-center gap-2 pt-1">
           <button onclick="window.openObatWizardModal()" class="ons-btn ons-btn-primary text-xs">+ Tambah Produk Obat</button>
           <button onclick="window.openImportObatModal()" class="ons-btn ons-btn-emerald text-xs">Import Excel (.xlsx / .csv)</button>
@@ -536,8 +617,13 @@
       `}
     </div>` : (masterViewMode === 'CARD' ? `
     <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11.5px]" style="color:var(--ons-text-soft)">
-      <div class="flex items-center gap-2">
-        <span>Menampilkan <b>${totalFiltered === 0 ? 0 : (startIdx + 1)}–${endIdx}</b> dari ${totalCount} produk obat${hasFilter ? ' (terfilter)' : ''}</span>
+      <div class="flex items-center gap-2.5">
+        <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+          <input type="checkbox" ${allPageSelected ? 'checked' : ''} onchange="window.toggleSelectAllMasterPage(this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 cursor-pointer accent-blue-600"/>
+          <span>Pilih Hal. Ini</span>
+        </label>
+        <span class="text-slate-300 dark:text-slate-600">|</span>
+        <span>Menampilkan <b>${totalFiltered === 0 ? 0 : (startIdx + 1)}–${endIdx}</b> dari ${totalCount} produk${hasFilter ? ' (terfilter)' : ''}</span>
         ${hasFilter ? '<button type="button" onclick="window.resetMasterFilter()" class="text-blue-600 font-semibold hover:underline text-xs">&times; Reset Filter</button>' : ''}
       </div>
       ${totalPages > 1 ? '<div class="flex items-center gap-1.5"><button type="button" onclick="window.setMasterPage(' + (masterPage - 1) + ')" ' + (!hasPrev ? 'disabled' : '') + ' class="ons-btn ons-btn-ghost text-[11px] py-0.5 px-2 rounded border ' + (!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800') + '" title="Halaman Sebelumnya">&lsaquo; Prev</button><span class="font-mono-num font-bold text-xs text-blue-600 px-1">Hal. ' + masterPage + '/' + totalPages + '</span><button type="button" onclick="window.setMasterPage(' + (masterPage + 1) + ')" ' + (!hasNext ? 'disabled' : '') + ' class="ons-btn ons-btn-ghost text-[11px] py-0.5 px-2 rounded border ' + (!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800') + '" title="Halaman Berikutnya">Next &rsaquo;</button></div>' : ''}
@@ -545,6 +631,8 @@
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
       ${paged.map((m) => {
         const o = m.o;
+        const oid = String(o.id_obat || '');
+        const isChecked = masterSelectedIds.has(oid);
         const isAktifJual = String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
         const s1 = String(o.satuan_1 || o.satuan_dasar || 'Unit').trim();
         const s2 = String(o.satuan_2 || o.satuan_sedang || '').trim();
@@ -556,71 +644,73 @@
         const h1 = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
         const h2 = valid2 ? Number(o.harga_jual_2 !== undefined && o.harga_jual_2 !== '' ? o.harga_jual_2 : (o.harga_sedang || o.harga_strip || (h1 * r2))) : 0;
         const h3 = valid3 ? Number(o.harga_jual_3 !== undefined && o.harga_jual_3 !== '' ? o.harga_jual_3 : (o.harga_besar || o.harga_box || (h1 * r3))) : 0;
-            const sBreakdown = _formatStockMultiSatuan(m.stok, o);
-        return `<div class="ons-product-card flex flex-col justify-between gap-2.5 ${!isAktifJual ? 'opacity-75' : ''}">
-          <div class="space-y-1.5">
+        const sBreakdown = _formatStockMultiSatuan(m.stok, o);
+        return `<div class="ons-product-card flex flex-col justify-between gap-2.5 ${!isAktifJual ? 'opacity-75' : ''} ${isChecked ? 'border-blue-500 ring-1 ring-blue-500/30' : ''}">
+          <div class="space-y-2">
             <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                  ${S().bpomBadge(o.golongan_bpom)}
-                  ${m.isCold ? `<span class="badge-bpom bpom-terbatas">CHILLER 2-8&deg;C</span>` : ''}
-                  ${m.isNearEd ? `<span class="badge-bpom bpom-keras">NEAR ED</span>` : ''}
-                  <span class="ons-status-badge ${isAktifJual ? 'ons-status-success' : 'ons-status-warning'} text-[10px]">${isAktifJual ? 'Dijual' : 'Nonaktif'}</span>
+              <div class="flex items-start gap-2 min-w-0">
+                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.toggleSelectMasterObat('${S().escJs(o.id_obat)}', this.checked)" aria-label="Pilih ${S().esc(o.nama_dagang)}" class="w-4 h-4 mt-1 rounded border-slate-300 cursor-pointer accent-blue-600 shrink-0"/>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                    ${S().bpomBadge(o.golongan_bpom)}
+                    ${m.isCold ? `<span class="badge-bpom bpom-terbatas">CHILLER 2-8&deg;C</span>` : ''}
+                    ${m.isNearEd ? `<span class="badge-bpom bpom-keras">NEAR ED</span>` : ''}
+                    <span class="ons-status-badge ${isAktifJual ? 'ons-status-success' : 'ons-status-warning'} text-[10px]">${isAktifJual ? 'Dijual' : 'Nonaktif'}</span>
+                  </div>
+                  <h3 class="font-bold text-sm leading-snug">
+                    <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="hover:text-blue-600 text-left transition-colors">${S().esc(o.nama_dagang)}</button>
+                  </h3>
+                  <div class="text-xs truncate" style="color:var(--ons-text-soft)">${S().esc(o.zat_aktif || '-')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''} &bull; <span class="font-semibold">${S().esc(o.bentuk_sediaan || 'Sediaan Farmasi')}</span></div>
                 </div>
-                <h3 class="font-bold text-sm leading-snug">
-                  <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="hover:text-blue-600 text-left transition-colors">${S().esc(o.nama_dagang)}</button>
-                </h3>
-                <div class="text-xs truncate" style="color:var(--ons-text-soft)">${S().esc(o.zat_aktif || '-')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''} &bull; <span class="font-semibold">${S().esc(o.bentuk_sediaan || 'Sediaan Farmasi')}</span></div>
               </div>
               <span class="font-mono-num text-[10px] px-2 py-0.5 rounded border shrink-0 font-semibold" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">${S().esc(o.rak_lokasi || 'RAK')}</span>
             </div>
             <div class="flex flex-wrap gap-2 text-[11px] font-mono-num" style="color:var(--ons-text-soft)">
               <span>KFA: <b>${S().esc(o.kode_kfa || o.id_obat)}</b></span>
               <span>&bull; NIE: ${S().esc(o.nie_bpom || '-')}</span>
-              <span>&bull; Pabrik: <b class="text-blue-600">${S().esc(o.pabrikan || '-')}</b></span>
-              <span>&bull; PBF: ${S().esc(o.pbf_utama || 'Apotek')}</span>
+              <span>&bull; PBF: <b class="text-blue-600">${S().esc(o.pbf_utama || 'Apotek')}</b></span>
             </div>
-            <div class="p-2.5 rounded-lg border space-y-1.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-              <div class="flex items-center justify-between text-xs font-mono-num">
-                <div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-lg border space-y-1.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+                <div class="flex items-center justify-between text-xs font-mono-num">
                   <span class="font-bold" style="color:${m.stokTone.color}">${m.stok} ${S().esc(s1)}</span>
-                  ${m.stok > 0 && (valid2 || valid3) ? `<span class="text-[10px] text-slate-500 font-medium ml-1">(&approx; ${sBreakdown})</span>` : ''}
+                  <span class="text-[10px] font-bold uppercase" style="color:${m.stokTone.color}">${m.stokTone.label}</span>
                 </div>
-                <span class="text-[10.5px] font-bold uppercase" style="color:${m.stokTone.color}">${m.stokTone.label}</span>
+                <div class="ons-stock-track"><div class="ons-stock-fill ${m.stokTone.fillCls || ''}" style="width:${Math.max(m.isZero ? 0 : 4, Math.min(100, m.pct))}%;background:${m.stokTone.bar}"></div></div>
+                <div class="flex items-center justify-between text-[10px] font-mono-num text-slate-400">
+                  <span>Min: ${m.min !== null ? m.min : '-'} &bull; Max: ${m.max !== null ? m.max : '-'}</span>
+                  ${m.stok > 0 && (valid2 || valid3) ? `<span class="truncate ml-1">&approx; ${sBreakdown}</span>` : ''}
+                </div>
+                ${m.isCritical ? `
+                <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="ons-btn ons-btn-emerald ons-btn-xs w-full font-bold flex items-center justify-center gap-1 shadow-xs" title="Masukkan kekurangan stok ke Rencana Pemesanan SP">
+                  <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>+ Defecta</span>
+                </button>` : ''}
               </div>
-              <div class="ons-stock-track"><div class="ons-stock-fill ${m.stokTone.fillCls || ''}" style="width:${Math.max(m.isZero ? 0 : 4, Math.min(100, m.pct))}%;background:${m.stokTone.bar}"></div></div>
-              <div class="flex items-center justify-between text-[10px] font-mono-num text-slate-400">
-                <span>Min: ${m.min !== null ? m.min : '-'} &bull; Max: ${m.max !== null ? m.max : '-'}</span>
-                ${m.nearBatch ? `<span class="${m.isNearEd ? 'text-red-600 font-bold' : ''}">ED: ${S().esc(S().formatEd(m.nearBatch.tgl_kadaluarsa))} (${m.edDays <= 0 ? 'EXPIRED' : m.edDays + 'h'})</span>` : '<span>Belum ada batch</span>'}
-              </div>
-              ${m.isCritical ? `
-              <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="ons-btn ons-btn-emerald ons-btn-xs w-full font-bold flex items-center justify-center gap-1 shadow-xs" title="Masukkan kekurangan stok ke Rencana Pemesanan SP">
-                <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>+ Defecta (Pesan ke PBF)</span>
-              </button>` : ''}
-              <div class="text-[10.5px] font-mono-num pt-1 border-t border-slate-200 dark:border-slate-700" style="color:var(--ons-text-soft)">
-                ${formatKonversiRasio(s1, s2, r2, s3, r3)}
+              <div class="p-2.5 rounded-lg border flex flex-col justify-between" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+                <div class="text-[10px] uppercase font-bold text-slate-400 mb-1">Batch &amp; ED (FEFO)</div>
+                ${_batchBadgeHtml(m, o, s1)}
               </div>
             </div>
             <div class="grid ${valid2 && valid3 ? 'grid-cols-3' : (valid2 || valid3 ? 'grid-cols-2' : 'grid-cols-1')} gap-1.5 p-2 rounded-lg border text-[11px] font-mono-num" style="border-color:var(--ons-border)">
               <div>
-                <span class="text-[10px] text-slate-400 block uppercase">Harga Jual 1 (${S().esc(s1)})</span>
+                <span class="text-[10px] text-slate-400 block uppercase">Harga 1 (${S().esc(s1)})</span>
                 <span class="font-extrabold text-blue-600 text-sm">${S().rp(h1)}</span>
               </div>
               ${valid2 ? `
               <div>
-                <span class="text-[10px] text-emerald-600 block uppercase">Harga Jual 2 (${S().esc(s2)})</span>
+                <span class="text-[10px] text-emerald-600 block uppercase">Harga 2 (${S().esc(s2)})</span>
                 <span class="font-bold text-emerald-600">${S().rp(h2)}</span>
               </div>` : ''}
               ${valid3 ? `
               <div>
-                <span class="text-[10px] text-indigo-600 dark:text-indigo-400 block uppercase">Harga Jual 3 (${S().esc(s3)})</span>
+                <span class="text-[10px] text-indigo-600 dark:text-indigo-400 block uppercase">Harga 3 (${S().esc(s3)})</span>
                 <span class="font-bold text-indigo-600 dark:text-indigo-400">${S().rp(h3)}</span>
               </div>` : ''}
             </div>
           </div>
           <div class="pt-2 border-t flex flex-wrap items-center justify-between gap-2" style="border-color:var(--ons-border)">
             <div>
-              ${seeCost ? `<div class="text-[11px] font-mono-num" style="color:var(--ons-text-soft)">HPP ${S().rp(o.hpp_avg || 0)}${m.marginPct !== null ? ` &bull; <b class="text-emerald-600">+${m.marginPct}%</b>` : ''}</div>` : ''}
+              ${seeCost ? `<div class="text-[11px] font-mono-num" style="color:var(--ons-text-soft)">HPP ${S().rp(o.hpp_avg || o.hpp_terakhir || 0)}${m.marginPct !== null ? ` &bull; <b class="text-emerald-600">+${m.marginPct}%</b>` : ''}</div>` : `<div class="text-[10.5px]" style="color:var(--ons-text-soft)">${formatKonversiRasio(s1, s2, r2, s3, r3)}</div>`}
             </div>
             ${actionButtons(o)}
           </div>
@@ -630,8 +720,8 @@
         tone: hasFilter ? 'amber' : 'blue',
         title: hasFilter ? 'Produk Obat Tidak Ditemukan' : 'Master Obat Masih Kosong',
         desc: hasFilter ? 'Tidak ada obat yang cocok dengan pencarian atau filter yang dipilih.' : 'Apotek Anda belum memiliki master data obat.',
-        actionLabel: hasFilter ? 'Reset Filter' : '+ Tambah Obat Baru',
-        actionOnClick: hasFilter ? 'window.resetMasterFilter()' : 'window.openObatModal()'
+        actionLabel: hasFilter ? 'Reset Filter' : (seeCost ? '+ Tambah Obat Baru' : 'Segarkan'),
+        actionOnClick: hasFilter ? 'window.resetMasterFilter()' : (seeCost ? 'window.openObatWizardModal()' : 'window.renderActiveView()')
       })}
     </div>
     ${_renderPaginationBar()}` : `
@@ -646,28 +736,31 @@
           <button type="button" onclick="window.setMasterPage(${masterPage - 1})" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-[11px] py-0.5 px-2 rounded border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Sebelumnya">&lsaquo; Prev</button>
           <span class="font-mono-num font-bold text-xs text-blue-600 px-1">Hal. ${masterPage}/${totalPages}</span>
           <button type="button" onclick="window.setMasterPage(${masterPage + 1})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-[11px] py-0.5 px-2 rounded border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Berikutnya">Next &rsaquo;</button>
-        </div>` : '<span>Klik <b>Detail</b> untuk batch FEFO, suhu simpan &amp; substitusi generik</span>'}
+        </div>` : '<span>Klik nama produk atau <b>Detail</b> untuk batch FEFO lengkap &amp; monograf</span>'}
       </div>
       <div class="ons-table-wrap">
         <table class="ons-table is-compact">
           <thead>
             <tr>
-              <th class="w-10 text-center">No.</th>
-              <th>Nama Produk &amp; Sediaan</th>
-              <th>Kode KFA &amp; NIE BPOM</th>
-              <th>Pabrik &amp; Distributor</th>
-              <th>Lokasi Rak</th>
-              <th>Stok Buffer &amp; Kadaluarsa</th>
-              <th>Multi-Kemasan</th>
-              ${seeCost ? '<th title="Referensi Harga Beli / Harga Pokok (HPP)">HPP Modal</th>' : ''}
-              <th>Harga Jual Kemasan (Eceran / Sedang / Besar)</th>
+              <th class="min-w-[235px]">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" ${allPageSelected ? 'checked' : ''} onchange="window.toggleSelectAllMasterPage(this.checked)" aria-label="Pilih semua di halaman ini" class="w-4 h-4 rounded border-slate-300 cursor-pointer accent-blue-600"/>
+                  <span>Produk &amp; Izin</span>
+                </label>
+              </th>
+              <th class="min-w-[135px]">Rak &amp; PBF</th>
+              <th class="min-w-[145px]">Stok</th>
+              <th class="min-w-[155px]">Batch &amp; ED (FEFO)</th>
+              <th class="min-w-[175px]">${seeCost ? 'Harga &amp; Modal' : 'Harga Jual'}</th>
               <th class="text-center">Status</th>
-              <th class="text-right min-w-[135px]">Aksi</th>
+              <th class="text-right min-w-[145px]">Aksi</th>
             </tr>
           </thead>
           <tbody>
-            ${paged.map((m, idx) => {
+            ${paged.map((m) => {
               const o = m.o;
+              const oid = String(o.id_obat || '');
+              const isChecked = masterSelectedIds.has(oid);
               const isAktifJual = String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
               const rugiWarn = seeCost && m.hpp > 0 && m.harga <= m.hpp;
               const s1 = String(o.satuan_1 || o.satuan_dasar || 'Unit').trim();
@@ -680,42 +773,37 @@
               const h1 = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
               const h2 = valid2 ? Number(o.harga_jual_2 !== undefined && o.harga_jual_2 !== '' ? o.harga_jual_2 : (o.harga_sedang || o.harga_strip || (h1 * r2))) : 0;
               const h3 = valid3 ? Number(o.harga_jual_3 !== undefined && o.harga_jual_3 !== '' ? o.harga_jual_3 : (o.harga_besar || o.harga_box || (h1 * r3))) : 0;
-                        const sBreakdown = _formatStockMultiSatuan(m.stok, o);
-              return `<tr class="${!isAktifJual ? 'opacity-70 bg-slate-500/5' : ''}">
-                <td class="font-mono-num text-xs text-center">${startIdx + idx + 1}.</td>
+              const sBreakdown = _formatStockMultiSatuan(m.stok, o);
+              const hppVal = Number(o.hpp_avg || o.hpp_terakhir || 0);
+              return `<tr class="${!isAktifJual ? 'opacity-70 bg-slate-500/5' : ''} ${isChecked ? 'bg-blue-500/5' : ''}">
                 <td>
-                  <div class="flex items-start gap-1.5">
-                    <span class="inline-block w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background:${m.stokTone.color}" title="Status Stok: ${m.stokTone.label}"></span>
-                    <div>
+                  <div class="flex items-start gap-2">
+                    <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.toggleSelectMasterObat('${S().escJs(o.id_obat)}', this.checked)" aria-label="Pilih ${S().esc(o.nama_dagang)}" class="w-4 h-4 mt-1 rounded border-slate-300 cursor-pointer accent-blue-600 shrink-0"/>
+                    <span class="inline-block w-2 h-2 rounded-full mt-2 shrink-0" style="background:${m.stokTone.color}" title="Status Stok: ${m.stokTone.label}"></span>
+                    <div class="min-w-0">
                       <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="font-bold text-left hover:text-blue-600 transition-colors leading-tight">${S().esc(o.nama_dagang)}</button>
-                      <div class="text-[11px]" style="color:var(--ons-text-soft)">${S().esc(o.zat_aktif || '-')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''} &bull; <span class="font-semibold">${S().esc(o.bentuk_sediaan || 'Sediaan Farmasi')}</span></div>
+                      <div class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">${S().esc(o.zat_aktif || '-')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''} &bull; <span class="font-semibold">${S().esc(o.bentuk_sediaan || 'Sediaan Farmasi')}</span></div>
                       <div class="flex flex-wrap items-center gap-1 mt-1">
                         ${S().bpomBadge(o.golongan_bpom)}
-                        ${m.isCold ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-blue-500/15 text-blue-600">Chiller 2-8&deg;C</span>` : ''}
+                        ${m.isCold ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300">Chiller 2–8&deg;C</span>` : ''}
                         ${m.isNearEd ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-red-500/15 text-red-600">Near ED</span>` : ''}
+                      </div>
+                      <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-mono-num mt-1" style="color:var(--ons-text-soft)">
+                        <span class="inline-flex items-center gap-0.5">KFA: <b class="text-blue-600 dark:text-blue-400">${S().esc(o.kode_kfa || o.id_obat || '-')}</b>${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn" title="Salin KFA" aria-label="Salin KFA"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}</span>
+                        <span class="inline-flex items-center gap-0.5">NIE: ${S().esc(o.nie_bpom || '-')}${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn" title="Salin NIE" aria-label="Salin NIE"><svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}</span>
                       </div>
                     </div>
                   </div>
                 </td>
-                <td class="font-mono-num text-xs whitespace-nowrap">
-                  <div class="flex items-center gap-1">
-                    <span class="font-semibold text-blue-600 dark:text-blue-400">${S().esc(o.kode_kfa || o.id_obat || '-')}</span>
-                    ${o.kode_kfa ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.kode_kfa)}','Kode KFA')" class="ons-copy-btn" title="Salin KFA" aria-label="Salin KFA"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}
+                <td class="text-xs">
+                  <div class="flex flex-wrap items-center gap-1 font-mono-num">
+                    <span class="px-2 py-0.5 rounded border font-semibold text-[11px]" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">${S().esc(o.rak_lokasi || 'RAK-UTAMA')}</span>
+                    ${m.isCold ? `<span class="text-[9.5px] font-bold text-sky-600 dark:text-sky-400">2–8&deg;C</span>` : ''}
                   </div>
-                  <div class="text-[11px] flex items-center gap-1 mt-0.5" style="color:var(--ons-text-soft)">
-                    <span>NIE: ${S().esc(o.nie_bpom || '-')}</span>
-                    ${o.nie_bpom ? `<button type="button" onclick="window.copyToClipboard('${S().escJs(o.nie_bpom)}','NIE BPOM')" class="ons-copy-btn" title="Salin NIE" aria-label="Salin NIE"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>` : ''}
-                  </div>
+                  <div class="text-[11px] font-semibold text-blue-600 dark:text-blue-400 mt-1 truncate max-w-[160px]" title="${S().esc(o.pbf_utama || '')}">${S().esc(o.pbf_utama || 'Distributor PBF')}</div>
+                  <div class="text-[10.5px] truncate max-w-[160px]" style="color:var(--ons-text-soft)">${S().esc(o.pabrikan || 'Pabrikan Farmasi')}</div>
                 </td>
                 <td class="text-xs">
-                  <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(o.pabrikan || 'Pabrikan Farmasi')}</div>
-                  <div class="text-[10.5px] text-blue-600 dark:text-blue-400 font-semibold">${S().esc(o.pbf_utama || 'Distributor PBF')}</div>
-                </td>
-                <td class="text-xs font-mono-num">
-                  <span class="px-2 py-0.5 rounded border font-semibold text-[11px]" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">${S().esc(o.rak_lokasi || 'RAK-UTAMA')}</span>
-                  ${m.isCold ? `<div class="text-[9.5px] text-sky-600 dark:text-sky-400 font-bold mt-0.5">Chiller 2–8&deg;C</div>` : ''}
-                </td>
-                <td class="text-xs min-w-[155px]">
                   <div class="flex items-center justify-between gap-1 text-[11px] font-mono-num">
                     <span class="font-bold text-xs" style="color:${m.stokTone.color}">${m.stok} ${S().esc(s1)}</span>
                     <span class="text-[10px] uppercase font-bold" style="color:${m.stokTone.color}">${m.stokTone.label}</span>
@@ -728,56 +816,54 @@
                     <span>Min: ${m.min !== null ? m.min : '-'}</span>
                     <span>Max: ${m.max !== null ? m.max : '-'}</span>
                   </div>
-                  ${m.nearBatch ? `<div class="text-[10px] font-mono-num mt-0.5 ${m.isNearEd ? 'text-red-600 font-bold' : 'text-slate-400'}">ED: ${S().esc(S().formatEd(m.nearBatch.tgl_kadaluarsa))} (${m.edDays <= 0 ? 'EXPIRED' : m.edDays + 'h'})</div>` : '<div class="text-[10px] text-slate-400 mt-0.5">Belum ada batch</div>'}
+                  ${valid2 || valid3 ? `<div class="text-[10px] font-mono-num mt-0.5" style="color:var(--ons-text-soft)">${formatKonversiRasio(s1, s2, r2, s3, r3)}</div>` : ''}
                   ${m.isCritical ? `
                   <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="mt-1.5 w-full ons-btn ons-btn-emerald ons-btn-xs font-bold flex items-center justify-center gap-1 shadow-xs" title="1-Klik Masukkan ke Keranjang Defecta / SP">
                     <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>+ Defecta</span>
-                  </button>
-                  ` : ''}
+                  </button>` : ''}
                 </td>
-                <td class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">
-                  ${formatKonversiRasio(s1, s2, r2, s3, r3)}
-                </td>
-                ${seeCost ? `<td class="font-mono-num text-xs font-semibold">${S().rp(o.hpp_avg || o.hpp_terakhir || 0)}</td>` : ''}
-                <td class="font-mono-num text-xs min-w-[170px]">
-                  <div class="flex items-center justify-between gap-1">
-                    <span class="text-[10px] uppercase font-bold text-slate-400">Harga 1 (${S().esc(s1)}):</span>
+                <td class="text-xs">${_batchBadgeHtml(m, o, s1)}</td>
+                <td class="font-mono-num text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] uppercase font-bold text-slate-400">${S().esc(s1)}:</span>
                     <span class="font-bold text-blue-600 text-sm">${S().rp(h1)}</span>
                   </div>
                   ${valid2 ? `
-                  <div class="flex items-center justify-between gap-1 text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-                    <span class="text-[9.5px] uppercase font-medium text-slate-400">Harga 2 (${S().esc(s2)}):</span>
-                    <span class="font-semibold text-emerald-600">${S().rp(h2)} <span class="text-[9px] text-slate-400">(${r2} ${S().esc(s1)})</span></span>
+                  <div class="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                    <span class="text-[9.5px] uppercase font-medium text-slate-400">${S().esc(s2)}:</span>
+                    <span class="font-semibold text-emerald-600">${S().rp(h2)} <span class="text-[9px] text-slate-400">(${r2})</span></span>
                   </div>` : ''}
                   ${valid3 ? `
-                  <div class="flex items-center justify-between gap-1 text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-                    <span class="text-[9.5px] uppercase font-medium text-slate-400">Harga 3 (${S().esc(s3)}):</span>
-                    <span class="font-semibold text-indigo-600 dark:text-indigo-400">${S().rp(h3)} <span class="text-[9px] text-slate-400">(${r3} ${S().esc(s1)})</span></span>
+                  <div class="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                    <span class="text-[9.5px] uppercase font-medium text-slate-400">${S().esc(s3)}:</span>
+                    <span class="font-semibold text-indigo-600 dark:text-indigo-400">${S().rp(h3)} <span class="text-[9px] text-slate-400">(${r3})</span></span>
                   </div>` : ''}
-                  ${seeCost && m.marginPct !== null ? `
+                  ${seeCost ? `
                   <div class="flex items-center justify-between gap-1 pt-1 mt-1 border-t border-slate-200 dark:border-slate-700 text-[10.5px]">
-                    <span class="text-slate-400">Margin Modal</span>
-                    <span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-[9.5px]">+${m.marginPct}%</span>
+                    <span class="text-slate-400">HPP ${S().rp(hppVal)}</span>
+                    ${m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-bold text-[9.5px]">+${m.marginPct}%</span>` : ''}
                   </div>` : ''}
                   ${seeCost && rugiWarn ? '<div class="text-[10px] font-bold text-red-600 dark:text-red-400 mt-0.5">Di Bawah HPP</div>' : ''}
                 </td>
                 <td class="text-center">
+                  ${seeCost ? `
                   <button type="button" onclick="window.toggleObatStatusJual('${S().escJs(o.id_obat)}')" class="badge-bpom ${isAktifJual ? 'bpom-bebas' : 'bpom-prekursor'} cursor-pointer hover:opacity-80 transition-opacity" title="Klik untuk ubah status jual">
-                    ${isAktifJual ? '✓ Dijual' : '✕ Nonaktif'}
-                  </button>
+                    ${isAktifJual ? 'Dijual' : 'Nonaktif'}
+                  </button>` : `
+                  <span class="badge-bpom ${isAktifJual ? 'bpom-bebas' : 'bpom-prekursor'}">${isAktifJual ? 'Dijual' : 'Nonaktif'}</span>`}
                 </td>
-                <td class="text-right min-w-[135px]">${actionButtons(o)}</td>
+                <td class="text-right">${actionButtons(o)}</td>
               </tr>`;
             }).join('') || S().renderEmptyState({
               icon: hasFilter ? 'search' : 'box',
               tone: hasFilter ? 'amber' : 'blue',
               title: hasFilter ? 'Produk Obat Tidak Ditemukan' : 'Master Data Obat Masih Kosong',
-              desc: hasFilter ? 'Tidak ada produk obat yang cocok dengan kriteria pencarian atau filter aktif.' : 'Apotek Anda belum memiliki master data obat. Tambahkan produk pertama Anda sekarang.',
-              actionLabel: hasFilter ? 'Reset Filter Pencarian' : '+ Tambah Obat Baru',
-              actionOnClick: hasFilter ? 'window.resetMasterFilter()' : 'window.openObatModal()',
-              secondaryLabel: hasFilter ? '+ Tambah Obat Baru' : undefined,
-              secondaryOnClick: hasFilter ? 'window.openObatModal()' : undefined,
-              colspan: seeCost ? 11 : 10
+              desc: hasFilter ? 'Tidak ada produk obat yang cocok dengan kriteria pencarian atau filter aktif.' : 'Apotek Anda belum memiliki master data obat.',
+              actionLabel: hasFilter ? 'Reset Filter Pencarian' : (seeCost ? '+ Tambah Obat Baru' : 'Segarkan'),
+              actionOnClick: hasFilter ? 'window.resetMasterFilter()' : (seeCost ? 'window.openObatWizardModal()' : 'window.renderActiveView()'),
+              secondaryLabel: hasFilter && seeCost ? '+ Tambah Obat Baru' : undefined,
+              secondaryOnClick: hasFilter && seeCost ? 'window.openObatWizardModal()' : undefined,
+              colspan: 7
             })}
           </tbody>
         </table>
@@ -793,50 +879,22 @@
       { label: 'Total Unit Fisik', valHtml: `${totalItemFisik} unit` }
     ]);
 
-    // ===== BANNER STOK MENIPIS (Item #2) =====
-    const lowItems = allMeta.filter((m) => m.isCritical);
-    const lowStockBanner = (lowItems.length > 0 && masterFilterStok === 'SEMUA') ? (() => {
-      const habisItems = lowItems.filter((m) => m.isZero);
-      const meніpisItems = lowItems.filter((m) => m.isLow && !m.isZero);
-      const totalAlert = habisItems.length + meніpisItems.length;
-      const names = lowItems.slice(0, 3).map((m) => `<strong>${S().esc(m.o.nama_dagang || 'Obat')}</strong>`).join(', ');
-      const more = totalAlert > 3 ? ` +${totalAlert - 3} lainnya` : '';
-      const bgColor = habisItems.length > 0 ? 'linear-gradient(135deg,#fee2e2,#fecaca)' : 'linear-gradient(135deg,#fef3c7,#fde68a)';
-      const borderColor = habisItems.length > 0 ? '#fca5a5' : '#f59e0b';
-      const textColor = habisItems.length > 0 ? '#991b1b' : '#92400e';
-      const iconSvg = habisItems.length > 0
-        ? `<svg class="w-6 h-6 shrink-0" style="color:${textColor}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`
-        : `<svg class="w-6 h-6 shrink-0" style="color:${textColor}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
-      const title = habisItems.length > 0 ? `${habisItems.length} Obat HABIS + ${meніpisItems.length} Menipis` : `${meніpisItems.length} Obat Stok Menipis`;
-      return `<div class="ons-low-stock-banner" style="background:${bgColor};border-color:${borderColor}">
-        ${iconSvg}
-        <div style="flex:1;min-width:0">
-          <div style="font-weight:800;color:${textColor};font-size:0.95rem">${title}!</div>
-          <div style="font-size:0.82rem;color:${textColor};opacity:0.85;margin-top:0.15rem">Perlu segera dipesan: ${names}${more}</div>
-        </div>
-        <div style="display:flex;gap:0.5rem;flex-shrink:0;align-items:center">
-          <button type="button" onclick="window.setMasterStokFilter('KRITIS');window.renderActiveView()" style="background:${textColor};color:#fff;border:none;padding:0.4rem 0.8rem;border-radius:0.5rem;cursor:pointer;font-size:0.8rem;font-weight:700">Lihat Semua</button>
-          <button type="button" aria-label="Tutup peringatan stok" onclick="this.closest('.ons-low-stock-banner').style.display='none'" style="background:none;border:none;cursor:pointer;color:${textColor};font-size:1.3rem;line-height:1;padding:0 0.2rem;opacity:0.7">&times;</button>
-        </div>
-      </div>`;
-    })() : '';
-
-    return `<div class="space-y-3">${kpiHtml}${lowStockBanner}${listHtml}${kondisiFooter}</div>`;
+    return `<div class="space-y-3">${kpiHtml}${bulkBarHtml}${listHtml}${kondisiFooter}</div>`;
   }
 
   function _renderMasterObatSubTab(seeCost, allMeta, filtered) {
     const totalCount = allMeta.length;
     const golDefList = [
-      { id: '', label: 'Semua Kategori & Golongan', icon: '📦', cls: '' },
-      { id: 'BEBAS', label: 'Obat Bebas', icon: '🟢', cls: 'bpom-bebas' },
-      { id: 'TERBATAS', label: 'Obat Bebas Terbatas', icon: '🔵', cls: 'bpom-terbatas' },
-      { id: 'KERAS', label: 'Obat Keras (K)', icon: '🔴', cls: 'bpom-keras' },
-      { id: 'PREKURSOR', label: 'Prekursor Farmasi', icon: '🟣', cls: 'bpom-prekursor' },
-      { id: 'OOT', label: 'OOT (Obat Tertentu)', icon: '🟠', cls: 'bpom-oot' },
-      { id: 'PSIKOTROPIKA', label: 'Psikotropika', icon: '🟡', cls: 'bpom-psikotropika' },
-      { id: 'NARKOTIKA', label: 'Narkotika', icon: '⚪', cls: 'bpom-narkotika' },
-      { id: 'HERBAL', label: 'Herbal / Jamu / Fitofarmaka', icon: '🌿', cls: 'bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700' },
-      { id: 'ALKES', label: 'Alat Kesehatan (Alkes)', icon: '🩺', cls: 'bg-cyan-50 text-cyan-700 border border-cyan-300 dark:bg-cyan-950/40 dark:text-cyan-300 dark:border-cyan-700' }
+      { id: '', label: 'Semua Kategori & Golongan', cls: '' },
+      { id: 'BEBAS', label: 'Obat Bebas', cls: 'bpom-bebas' },
+      { id: 'TERBATAS', label: 'Obat Bebas Terbatas', cls: 'bpom-terbatas' },
+      { id: 'KERAS', label: 'Obat Keras (K)', cls: 'bpom-keras' },
+      { id: 'PREKURSOR', label: 'Prekursor Farmasi', cls: 'bpom-prekursor' },
+      { id: 'OOT', label: 'OOT (Obat Tertentu)', cls: 'bpom-oot' },
+      { id: 'PSIKOTROPIKA', label: 'Psikotropika', cls: 'bpom-psikotropika' },
+      { id: 'NARKOTIKA', label: 'Narkotika', cls: 'bpom-narkotika' },
+      { id: 'HERBAL', label: 'Herbal / Jamu / Fitofarmaka', cls: 'bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700' },
+      { id: 'ALKES', label: 'Alat Kesehatan (Alkes)', cls: 'bg-cyan-50 text-cyan-700 border border-cyan-300 dark:bg-cyan-950/40 dark:text-cyan-300 dark:border-cyan-700' }
     ];
 
     const golCounts = {};
@@ -845,17 +903,18 @@
       golCounts[g] = (golCounts[g] || 0) + 1;
     });
 
-    const hasFilter = Boolean(masterSearchQ || masterFilterGol || masterFilterKategori !== 'SEMUA' || masterFilterStok !== 'SEMUA' || masterFilterSediaan !== 'SEMUA' || masterFilterStatusJual !== 'SEMUA' || masterFilterPabrikan !== 'SEMUA' || masterFilterPbf !== 'SEMUA' || masterFilterSuhu !== 'SEMUA');
+    const hasFilter = Boolean(masterSearchQ || masterFilterGol || masterFilterKategori !== 'SEMUA' || masterFilterStok !== 'SEMUA' || masterFilterSediaan !== 'SEMUA' || masterFilterStatusJual !== 'SEMUA' || masterFilterPabrikan !== 'SEMUA' || masterFilterPbf !== 'SEMUA' || masterFilterRak !== 'SEMUA' || masterFilterSuhu !== 'SEMUA');
 
     const pabrikList = Array.from(new Set(allMeta.map((m) => String(m.o.pabrikan || '').trim()).filter(Boolean))).sort();
     const pbfList = Array.from(new Set(allMeta.map((m) => String(m.o.pbf_utama || '').trim()).filter(Boolean))).sort();
+    const rakList = Array.from(new Set(allMeta.map((m) => String(m.o.rak_lokasi || '').trim()).filter(Boolean))).sort();
     const st = S().AppState;
     const kategoriList = Array.from(new Set([
       ...((st.masterKategori || []).map((k) => k.nama_kategori || k.nama)),
       ...(allMeta.map((m) => String(m.o.kategori || '').trim()))
     ].filter(Boolean))).sort();
 
-    const needSyncHint = (golCounts['BEBAS'] || 0) > 50 && (golCounts['KERAS'] || 0) === 0 && totalCount > 50;
+    const needSyncHint = seeCost && (golCounts['BEBAS'] || 0) > 50 && (golCounts['KERAS'] || 0) === 0 && totalCount > 50;
 
     return `<div class="space-y-3">
       ${needSyncHint ? `
@@ -875,70 +934,24 @@
         const advActiveCount = [
           masterFilterSediaan !== 'SEMUA',
           masterFilterKategori !== 'SEMUA',
+          masterFilterRak !== 'SEMUA',
           masterFilterPabrikan !== 'SEMUA',
           masterFilterPbf !== 'SEMUA',
           masterFilterSuhu !== 'SEMUA',
           masterFilterStatusJual !== 'SEMUA',
           masterSortBy !== 'NAMA'
         ].filter(Boolean).length;
-        const kritisCount = allMeta.filter((m) => S().isCriticalStock ? S().isCriticalStock(m.o, m.stok) : m.stok <= 0).length;
-        const nearEdCount = allMeta.filter((m) => m.nearEd && m.nearEd.hasNearEd).length;
-        const habisCount = allMeta.filter((m) => m.stok <= 0).length;
-        const chillerCount = allMeta.filter((m) => String(m.o.suhu_simpan || '').toUpperCase().includes('CHILLER') || String(m.o.suhu_simpan || '').includes('2-8')).length;
 
         return `<div class="ons-card p-3 space-y-2.5">
-        <!-- Quick Filter Pills Ribbon (v18.86.0) -->
-        <div class="ons-quick-pills-ribbon" role="toolbar" aria-label="Filter Cepat Katalog Obat">
-          <button type="button" onclick="window.setMasterQuickPill('SEMUA')" class="ons-quick-pill ${(!masterFilterGol && masterFilterStok === 'SEMUA' && masterFilterSuhu === 'SEMUA') ? 'is-active' : ''}">
-            <span>Semua Produk</span>
-            <span class="ons-quick-pill-badge">${totalCount}</span>
-          </button>
-          <button type="button" onclick="window.setMasterQuickPill('STOK', 'KRITIS')" class="ons-quick-pill tone-warn ${(masterFilterStok === 'KRITIS') ? 'is-active' : ''}">
-            <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
-            <span>Stok Menipis</span>
-            <span class="ons-quick-pill-badge">${kritisCount}</span>
-          </button>
-          <button type="button" onclick="window.setMasterQuickPill('STOK', 'NEAR_ED')" class="ons-quick-pill tone-danger ${(masterFilterStok === 'NEAR_ED') ? 'is-active' : ''}">
-            <svg class="w-3.5 h-3.5 shrink-0 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            <span>Near-ED &le;90h</span>
-            <span class="ons-quick-pill-badge">${nearEdCount}</span>
-          </button>
-          <button type="button" onclick="window.setMasterQuickPill('GOL', 'KERAS')" class="ons-quick-pill tone-danger ${(masterFilterGol === 'KERAS') ? 'is-active' : ''}">
-            <span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>
-            <span>Obat Keras</span>
-            <span class="ons-quick-pill-badge">${golCounts['KERAS'] || 0}</span>
-          </button>
-          <button type="button" onclick="window.setMasterQuickPill('GOL', 'TERBATAS')" class="ons-quick-pill ${(masterFilterGol === 'TERBATAS') ? 'is-active' : ''}">
-            <span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span>
-            <span>Bebas Terbatas</span>
-            <span class="ons-quick-pill-badge">${golCounts['TERBATAS'] || 0}</span>
-          </button>
-          <button type="button" onclick="window.setMasterQuickPill('GOL', 'BEBAS')" class="ons-quick-pill tone-emerald ${(masterFilterGol === 'BEBAS') ? 'is-active' : ''}">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
-            <span>Obat Bebas</span>
-            <span class="ons-quick-pill-badge">${golCounts['BEBAS'] || 0}</span>
-          </button>
-          <button type="button" onclick="window.setMasterQuickPill('STOK', 'HABIS')" class="ons-quick-pill tone-danger ${(masterFilterStok === 'HABIS') ? 'is-active' : ''}">
-            <span class="w-2 h-2 rounded-full bg-red-600 shrink-0"></span>
-            <span>Stok 0</span>
-            <span class="ons-quick-pill-badge">${habisCount}</span>
-          </button>
-          <button type="button" onclick="window.setMasterQuickPill('SUHU', 'CHILLER')" class="ons-quick-pill ${(masterFilterSuhu === 'CHILLER') ? 'is-active' : ''}">
-            <svg class="w-3.5 h-3.5 shrink-0 text-cyan-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/></svg>
-            <span>Chiller</span>
-            <span class="ons-quick-pill-badge">${chillerCount}</span>
-          </button>
-        </div>
-
         <div class="flex flex-wrap items-center gap-2">
-          <div class="w-full sm:flex-1 sm:min-w-[210px]">
-            ${_renderSearchInputWithClear('mdObatSearchInp', 'mdObatClearBtn', masterSearchQ, 'Cari Nama Dagang, Zat Aktif, Golongan, KFA, NIE, Rak, PBF...', 'window.setMasterSearch', 'window.clearMasterObatSearch')}
+          <div class="w-full sm:flex-1 sm:min-w-[220px]">
+            ${_renderSearchInputWithClear('mdObatSearchInp', 'mdObatClearBtn', masterSearchQ, 'Cari Nama Produk, Zat Aktif, No. Batch, KFA, NIE, Rak, PBF...', 'window.setMasterSearch', 'window.clearMasterObatSearch')}
           </div>
           <select id="masterGolSelect" class="ons-select text-xs font-semibold py-1.5 px-2.5 w-full sm:w-auto sm:min-w-[190px] sm:max-w-[240px]" onchange="window.setMasterGol(this.value)" aria-label="Filter Kategori / Golongan BPOM">
-            <option value="" ${!masterFilterGol ? 'selected' : ''}>Semua Kategori (${totalCount})</option>
+            <option value="" ${!masterFilterGol ? 'selected' : ''}>Semua Golongan (${totalCount})</option>
             ${golDefList.filter((g) => g.id).map((g) => {
               const cnt = golCounts[g.id] || 0;
-              return `<option value="${g.id}" ${masterFilterGol === g.id ? 'selected' : ''}>${g.icon} ${g.label} (${cnt})</option>`;
+              return `<option value="${g.id}" ${masterFilterGol === g.id ? 'selected' : ''}>${g.label} (${cnt})</option>`;
             }).join('')}
           </select>
           <select class="ons-select w-auto text-xs py-1.5 px-2.5 min-w-[130px] max-w-[165px]" onchange="window.setMasterStokFilter(this.value)" aria-label="Filter Status Stok">
@@ -960,7 +973,11 @@
           </div>
         </div>
 
-        ${masterShowAdvFilters ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 pt-2.5 border-t" style="border-color:var(--ons-border)">
+        ${masterShowAdvFilters ? `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t" style="border-color:var(--ons-border)">
+          <select class="ons-select w-full text-xs" onchange="window.setMasterRakFilter(this.value)" aria-label="Filter Lokasi Rak">
+            <option value="SEMUA" ${masterFilterRak === 'SEMUA' ? 'selected' : ''}>Semua Lokasi Rak</option>
+            ${rakList.map((r) => `<option value="${S().esc(r)}" ${masterFilterRak === r ? 'selected' : ''}>${S().esc(r)}</option>`).join('')}
+          </select>
           <select class="ons-select w-full text-xs" onchange="window.setMasterSediaan(this.value)" aria-label="Filter Bentuk Sediaan">
             <option value="SEMUA" ${masterFilterSediaan === 'SEMUA' ? 'selected' : ''}>Semua Sediaan</option>
             <option value="TABLET" ${masterFilterSediaan === 'TABLET' ? 'selected' : ''}>Tablet / Kaplet</option>
@@ -984,8 +1001,8 @@
           </select>
           <select class="ons-select w-full text-xs" onchange="window.setMasterSuhu(this.value)" aria-label="Filter Suhu Simpan">
             <option value="SEMUA" ${masterFilterSuhu === 'SEMUA' ? 'selected' : ''}>Semua Suhu</option>
-            <option value="CHILLER" ${masterFilterSuhu === 'CHILLER' ? 'selected' : ''}>❄️ Chiller 2-8&deg;C</option>
-            <option value="RUANG" ${masterFilterSuhu === 'RUANG' ? 'selected' : ''}>🌡️ Suhu Ruang</option>
+            <option value="CHILLER" ${masterFilterSuhu === 'CHILLER' ? 'selected' : ''}>Chiller 2-8&deg;C</option>
+            <option value="RUANG" ${masterFilterSuhu === 'RUANG' ? 'selected' : ''}>Suhu Ruang</option>
           </select>
           <select class="ons-select w-full text-xs" onchange="window.setMasterStatusJual(this.value)" aria-label="Status Jual">
             <option value="SEMUA" ${masterFilterStatusJual === 'SEMUA' ? 'selected' : ''}>Semua Status Jual</option>
@@ -2316,26 +2333,26 @@
     let headerActions = '';
 
     if (masterTab === 'obat') {
+      const canWriteObat = S().canSeeFinancialCost();
       pageTitle = 'Master Produk Obat & Alkes (KFA)';
       pageBadge = 'KFA & NIE BPOM';
       pageDesc = 'Katalog induk sediaan obat, zat aktif, kode KFA SATUSEHAT, nomor izin edar BPOM, multi-satuan, dan harga jual.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.openObatWizardModal()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Obat Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Obat</span></button>
+        ${canWriteObat ? `<button type="button" onclick="window.openObatWizardModal()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Obat Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Obat</span></button>` : ''}
         <div class="ons-dd-wrap inline-block">
           <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.82.33V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-.33-2.82H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 2.82-.33V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0 .33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Alat &amp; Massal &#9662;</span></button>
           <div class="ons-dd-items hidden">
             <div class="ons-float-hdr">Operasi Massal &amp; Alat</div>
-            <button type="button" onclick="window.openImportObatModal()" class="ons-float-item"><span>Tambah Sekaligus (Import Excel/CSV)</span></button>
-            <button type="button" onclick="window.openObatBatchEditModal()" class="ons-float-item"><span>Ubah Sekaligus</span></button>
-            <button type="button" onclick="window.openBulkMarginWizard()" class="ons-float-item"><span>Evaluasi Margin Massal</span></button>
+            ${canWriteObat ? `<button type="button" onclick="window.openImportObatModal()" class="ons-float-item"><span>Tambah Sekaligus (Import Excel/CSV)</span></button>` : ''}
+            ${canWriteObat ? `<button type="button" onclick="window.openObatBatchEditModal()" class="ons-float-item"><span>Ubah Sekaligus</span></button>` : ''}
+            ${canWriteObat ? `<button type="button" onclick="window.openBulkMarginWizard()" class="ons-float-item"><span>Evaluasi Margin Massal</span></button>` : ''}
             <button type="button" onclick="window.openPrintMasterLabelsModal()" class="ons-float-item"><span>Cetak Barcode Massal</span></button>
             ${(() => {
               const chgCount = S().getTodayChangedPriceObatIds ? S().getTodayChangedPriceObatIds().length : 0;
               return `<button type="button" onclick="window.openChangedPriceLabelsModal()" class="ons-float-item"><span>Label Harga Berubah Hari Ini${chgCount > 0 ? ` <b class="text-emerald-600">(${chgCount})</b>` : ''}</span></button>`;
             })()}
-            <div class="ons-float-sep"></div>
-            <button type="button" onclick="window.syncAutoDetectGolonganBpom()" class="ons-float-item"><span>Deteksi Golongan BPOM Otomatis</span></button>
+            ${canWriteObat ? `<div class="ons-float-sep"></div><button type="button" onclick="window.syncAutoDetectGolonganBpom()" class="ons-float-item"><span>Deteksi Golongan BPOM Otomatis</span></button>` : ''}
           </div>
         </div>
         ${exportBtns('exportMasterObat')}
@@ -3752,6 +3769,121 @@
       return _renderMasterObatResultsHtml(S().canSeeFinancialCost(), allMeta, filtered);
     }, masterSearchQ, 'mdObatClearBtn');
   };
+  global.setMasterRakFilter = (rak) => {
+    masterFilterRak = rak || 'SEMUA';
+    masterPage = 1;
+    _patchMasterResults(() => {
+      const { allMeta, filtered } = _getFilteredMasterObatMeta();
+      return _renderMasterObatResultsHtml(S().canSeeFinancialCost(), allMeta, filtered);
+    }, masterSearchQ, 'mdObatClearBtn');
+  };
+  function _refreshMasterObatResults() {
+    _patchMasterResults(() => {
+      const { allMeta, filtered } = _getFilteredMasterObatMeta();
+      return _renderMasterObatResultsHtml(S().canSeeFinancialCost(), allMeta, filtered);
+    }, masterSearchQ, 'mdObatClearBtn');
+  }
+  global.toggleSelectMasterObat = (idObat, isChecked) => {
+    const idStr = String(idObat != null ? idObat : '').trim();
+    if (!idStr) return;
+    if (isChecked) masterSelectedIds.add(idStr);
+    else masterSelectedIds.delete(idStr);
+    _refreshMasterObatResults();
+  };
+  global.toggleSelectAllMasterPage = (isChecked) => {
+    const { filtered } = _getFilteredMasterObatMeta();
+    const totalFiltered = filtered.length;
+    const effectivePageSize = masterPageSize === 'ALL' ? Math.max(1, totalFiltered) : (Number(masterPageSize) || 25);
+    const curPage = Math.max(1, Math.min(masterPage, Math.max(1, Math.ceil(totalFiltered / effectivePageSize))));
+    const startIdx = masterPageSize === 'ALL' ? 0 : (curPage - 1) * effectivePageSize;
+    const endIdx = masterPageSize === 'ALL' ? totalFiltered : Math.min(startIdx + effectivePageSize, totalFiltered);
+    const paged = filtered.slice(startIdx, endIdx);
+    paged.forEach((m) => {
+      const idStr = String(m.o.id_obat || '').trim();
+      if (!idStr) return;
+      if (isChecked) masterSelectedIds.add(idStr);
+      else masterSelectedIds.delete(idStr);
+    });
+    _refreshMasterObatResults();
+  };
+  global.clearMasterObatSelection = () => {
+    masterSelectedIds.clear();
+    _refreshMasterObatResults();
+  };
+  global.printSelectedMasterLabels = () => {
+    if (!masterSelectedIds.size) return global.toast('Pilih minimal 1 produk terlebih dahulu.', 'warn');
+    const items = (S().AppState.masterObat || []).filter((o) => masterSelectedIds.has(String(o.id_obat || '').trim()));
+    if (!items.length) return global.toast('Produk terpilih tidak ditemukan.', 'warn');
+    if (global.ONSBarcode && typeof global.ONSBarcode.openPrintBarcodeLabelsModal === 'function') {
+      global.ONSBarcode.openPrintBarcodeLabelsModal(items);
+    } else {
+      global.toast('Modul cetak stiker barcode belum dimuat.', 'warn');
+    }
+  };
+  global.addSelectedObatToDefecta = () => {
+    if (!masterSelectedIds.size) return global.toast('Pilih minimal 1 produk terlebih dahulu.', 'warn');
+    const st = S().AppState;
+    const obts = (st.masterObat || []).filter((o) => masterSelectedIds.has(String(o.id_obat || '').trim()));
+    if (!obts.length) return global.toast('Produk terpilih tidak ditemukan.', 'warn');
+    const plans = _readLocalList(PLANS_KEY);
+    let addedCount = 0;
+    obts.forEach((o) => {
+      const sId = String(o.id_obat || '').trim();
+      const s = S().getSellableStok(o.id_obat);
+      const qty = S().calcSuggestedOrderQty ? Math.max(1, S().calcSuggestedOrderQty(o, s)) : 1;
+      const exist = plans.find((p) => String(p.id_obat || '').trim() === sId);
+      if (exist) {
+        exist.kuantitas = Number(exist.kuantitas || 0) + qty;
+        exist.selected = true;
+      } else {
+        plans.unshift({
+          id_plan: 'PLN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+          id_obat: o.id_obat,
+          nama_produk: o.nama_dagang,
+          jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
+          nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
+          kuantitas: qty,
+          satuan: o.satuan_dasar || 'Unit',
+          harga_beli: Number(o.hpp_terakhir || o.hpp_avg || 0),
+          keterangan: 'Pilihan Massal Master Obat',
+          selected: true
+        });
+      }
+      addedCount++;
+    });
+    _writeLocalList(PLANS_KEY, plans);
+    masterSelectedIds.clear();
+    if (global.toast) global.toast(`${addedCount} produk dimasukkan ke Rencana Pembelian (Defecta / SP).`, 'ok');
+    global.renderActiveView();
+  };
+  global.bulkToggleSelectedObatStatus = async (targetStatus) => {
+    if (!S().canSeeFinancialCost()) return global.toast('Hanya Pemilik / Apoteker (APJ) yang dapat mengubah status massal.', 'warn');
+    const nextStatus = String(targetStatus || 'AKTIF').toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
+    const list = S().AppState.masterObat || [];
+    const targets = list.filter((o) => masterSelectedIds.has(String(o.id_obat || '').trim()));
+    if (!targets.length) return global.toast('Pilih minimal 1 produk terlebih dahulu.', 'warn');
+    const label = nextStatus === 'AKTIF' ? 'Aktifkan (Dijual di POS)' : 'Nonaktifkan (Disembunyikan dari POS)';
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(`Konfirmasi: ${label} untuk ${targets.length} produk terpilih?`))) return;
+    targets.forEach((o) => { o.status_aktif = nextStatus; });
+    _cachedMasterMeta.masterRef = null;
+    if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+    if (typeof S().saveState === 'function') S().saveState();
+    try {
+      if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
+        await API().callApi('obat.updateBatch', {
+          items: targets.map((o) => ({ id_obat: o.id_obat, status_aktif: nextStatus })),
+          catatan: `Ubah Status Jual Massal (${nextStatus})`
+        }, { isWrite: true });
+      }
+    } catch (e) {
+      console.warn('bulkToggleSelectedObatStatus fallback:', e);
+    }
+    if (typeof S().logAuditEvent === 'function') S().logAuditEvent('UBAH_STATUS_OBAT_MASSAL', `${label} ${targets.length} produk`);
+    masterSelectedIds.clear();
+    if (global.toast) global.toast(`${targets.length} produk berhasil diubah ke ${nextStatus}.`, 'ok');
+    if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
+    else global.renderActiveView();
+  };
   global.setMasterSuhu = (sh) => {
     masterFilterSuhu = sh || 'SEMUA';
     masterPage = 1;
@@ -3787,6 +3919,7 @@
     masterFilterStatusJual = 'SEMUA';
     masterFilterPabrikan = 'SEMUA';
     masterFilterPbf = 'SEMUA';
+    masterFilterRak = 'SEMUA';
     masterFilterSuhu = 'SEMUA';
     masterSearchQ = '';
     masterSortBy = 'NAMA';
@@ -3913,6 +4046,209 @@
     }
     if (typeof S().closeModal === 'function') S().closeModal();
     global.renderActiveView();
+  };
+
+  global.openQuickEditObatModal = (idObat) => {
+    if (!S().canSeeFinancialCost()) {
+      return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak mengubah data master obat.', 'warn');
+    }
+    const sId = String(idObat != null ? idObat : '').trim();
+    const o = (S().AppState.masterObat || []).find((x) => String(x.id_obat || '').trim() === sId);
+    if (!o) return global.toast('Data obat tidak ditemukan: ' + idObat, 'warn');
+
+    const s1 = String(o.satuan_1 || o.satuan_dasar || 'Unit').trim();
+    const s2 = String(o.satuan_2 || o.satuan_sedang || '').trim();
+    const s3 = String(o.satuan_3 || o.satuan_besar || '').trim();
+    const r2 = s2 ? Math.max(1, Number(o.rasio_2 || o.rasio_sedang || 1)) : 1;
+    const r3 = s3 ? Math.max(1, Number(o.rasio_3 || o.rasio_besar || 1)) : 1;
+    const valid2 = Boolean(s2 && s2.toLowerCase() !== s1.toLowerCase() && r2 > 1);
+    const valid3 = Boolean(s3 && s3.toLowerCase() !== s1.toLowerCase() && (!valid2 || s3.toLowerCase() !== s2.toLowerCase()) && r3 > 1);
+
+    const hppCur = Number(o.hpp_avg || o.hpp_terakhir || 0);
+    const h1Cur = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
+    const h2Cur = valid2 ? Number(o.harga_jual_2 !== undefined && o.harga_jual_2 !== '' ? o.harga_jual_2 : (o.harga_sedang || o.harga_strip || (h1Cur * r2))) : 0;
+    const h3Cur = valid3 ? Number(o.harga_jual_3 !== undefined && o.harga_jual_3 !== '' ? o.harga_jual_3 : (o.harga_besar || o.harga_box || (h1Cur * r3))) : 0;
+    const rakList = (S().AppState.masterRak || []).map((r) => r.kode_rak || r.nama_rak || '').filter(Boolean);
+    const curSuhu = String(o.suhu_simpan || 'Suhu Ruang (15-25°C)');
+    const suhuOpts = [
+      'Suhu Ruang (15-25°C)',
+      'Ruang Sejuk (8-15°C)',
+      'Chiller / Kulkas (2-8°C)',
+      'Freezer (< 0°C)'
+    ];
+    if (!suhuOpts.includes(curSuhu)) suhuOpts.unshift(curSuhu);
+    const isAktifJual = String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
+
+    S().openModal(`<form onsubmit="event.preventDefault();window.submitQuickEditObat('${S().escJs(o.id_obat)}')" class="p-6 space-y-4 text-xs">
+      <div class="flex items-start justify-between gap-2 border-b pb-3" style="border-color:var(--ons-border)">
+        <div>
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            ${S().bpomBadge(o.golongan_bpom)}
+            <span class="font-mono-num text-[11px] px-2 py-0.5 rounded border font-semibold" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">${S().esc(o.id_obat)}</span>
+          </div>
+          <h3 class="font-extrabold text-base text-slate-900 dark:text-white leading-snug">Edit Cepat: ${S().esc(o.nama_dagang)}</h3>
+          <p class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">${S().esc(o.zat_aktif || '-')} &bull; Satuan Dasar: <b>${S().esc(s1)}</b></p>
+        </div>
+        <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl leading-none text-slate-400 hover:text-slate-700">&times;</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="font-semibold block mb-1" for="qeRak">Lokasi Rak</label>
+          <input id="qeRak" list="qeRakList" class="ons-input font-mono-num" value="${S().esc(o.rak_lokasi || 'RAK-A1')}" placeholder="Mis. RAK-A1"/>
+          <datalist id="qeRakList">${rakList.map((r) => `<option value="${S().esc(r)}"></option>`).join('')}</datalist>
+        </div>
+        <div>
+          <label class="font-semibold block mb-1" for="qeSuhu">Suhu Simpan</label>
+          <select id="qeSuhu" class="ons-select w-full">
+            ${suhuOpts.map((s) => `<option value="${S().esc(s)}" ${curSuhu === s ? 'selected' : ''}>${S().esc(s)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold block mb-1" for="qeStatus">Status Jual</label>
+          <select id="qeStatus" class="ons-select w-full font-semibold">
+            <option value="AKTIF" ${isAktifJual ? 'selected' : ''}>Dijual (Aktif di POS)</option>
+            <option value="NONAKTIF" ${!isAktifJual ? 'selected' : ''}>Nonaktif (Disembunyikan)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div>
+          <label class="font-semibold block mb-1" for="qeMin">Stok Minimum (${S().esc(s1)})</label>
+          <input id="qeMin" type="number" min="0" class="ons-input font-mono-num" value="${o.stok_min !== undefined && o.stok_min !== null && o.stok_min !== '' ? Number(o.stok_min) : ''}" placeholder="Batas defecta"/>
+        </div>
+        <div>
+          <label class="font-semibold block mb-1" for="qeMax">Stok Maksimum (${S().esc(s1)})</label>
+          <input id="qeMax" type="number" min="0" class="ons-input font-mono-num" value="${o.stok_max !== undefined && o.stok_max !== null && o.stok_max !== '' ? Number(o.stok_max) : ''}" placeholder="Batas maks gudang"/>
+        </div>
+        <div>
+          <label class="font-semibold block mb-1" for="qeHpp">HPP Modal / ${S().esc(s1)} (Rp)</label>
+          <input id="qeHpp" type="number" min="0" class="ons-input font-mono-num font-semibold" value="${hppCur}" oninput="window.syncQuickEditMarginPreview()"/>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-xl border space-y-3" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+        <div class="grid grid-cols-1 ${valid2 && valid3 ? 'sm:grid-cols-3' : (valid2 || valid3 ? 'sm:grid-cols-2' : '')} gap-3">
+          <div>
+            <label class="font-bold text-blue-600 block mb-1" for="qeH1">Harga Jual 1 (${S().esc(s1)}) *</label>
+            <input id="qeH1" type="number" min="0" required class="ons-input font-mono-num font-bold text-blue-600" value="${h1Cur}" oninput="window.syncQuickEditMarginPreview()"/>
+          </div>
+          ${valid2 ? `
+          <div>
+            <label class="font-bold text-emerald-600 block mb-1" for="qeH2">Harga 2 (${S().esc(s2)} = ${r2} ${S().esc(s1)})</label>
+            <input id="qeH2" type="number" min="0" class="ons-input font-mono-num font-bold text-emerald-600" value="${h2Cur}"/>
+          </div>` : ''}
+          ${valid3 ? `
+          <div>
+            <label class="font-bold text-indigo-600 block mb-1" for="qeH3">Harga 3 (${S().esc(s3)} = ${r3} ${S().esc(s1)})</label>
+            <input id="qeH3" type="number" min="0" class="ons-input font-mono-num font-bold text-indigo-600" value="${h3Cur}"/>
+          </div>` : ''}
+        </div>
+        <div id="qeMarginPreview" class="text-[11px] font-mono-num flex items-center justify-between pt-2 border-t" style="border-color:var(--ons-border)"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
+        <button type="button" onclick="ONSStore.closeModal();window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 text-slate-600">Buka Edit Lengkap (Wizard)</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Batal</button>
+          <button type="submit" class="ons-btn ons-btn-emerald text-xs py-1.5 px-4 font-bold">Simpan Perubahan</button>
+        </div>
+      </div>
+    </form>`, '580px');
+    global.syncQuickEditMarginPreview();
+  };
+
+  global.syncQuickEditMarginPreview = () => {
+    const box = typeof document !== 'undefined' ? document.getElementById('qeMarginPreview') : null;
+    if (!box) return;
+    const hpp = Number(document.getElementById('qeHpp')?.value || 0);
+    const h1 = Number(document.getElementById('qeH1')?.value || 0);
+    if (hpp <= 0) {
+      box.innerHTML = `<span style="color:var(--ons-text-soft)">Harga Jual 1: <b>${S().rp(h1)}</b></span><span class="text-slate-400">HPP belum diisi</span>`;
+      return;
+    }
+    const laba = h1 - hpp;
+    const pct = Math.round((laba / hpp) * 100);
+    const isRugi = h1 <= hpp;
+    box.innerHTML = `
+      <span style="color:var(--ons-text-soft)">Estimasi Laba Eceran: <b class="${isRugi ? 'text-red-600' : 'text-emerald-600'}">${S().rp(laba)}</b></span>
+      <span class="px-2 py-0.5 rounded font-bold text-[10.5px] ${isRugi ? 'bg-red-500/15 text-red-700' : 'bg-emerald-500/15 text-emerald-700'}">${isRugi ? `Rugi / Impas (${pct}%)` : `Margin +${pct}%`}</span>
+    `;
+  };
+
+  global.submitQuickEditObat = async (idObat) => {
+    if (!S().canSeeFinancialCost()) {
+      return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak mengubah data master obat.', 'warn');
+    }
+    const sId = String(idObat != null ? idObat : '').trim();
+    const o = (S().AppState.masterObat || []).find((x) => String(x.id_obat || '').trim() === sId);
+    if (!o) return global.toast('Data obat tidak ditemukan.', 'err');
+
+    const rak = String(document.getElementById('qeRak')?.value || '').trim() || o.rak_lokasi || 'RAK-A1';
+    const suhu = String(document.getElementById('qeSuhu')?.value || o.suhu_simpan || 'Suhu Ruang (15-25°C)').trim();
+    const statusAktif = String(document.getElementById('qeStatus')?.value || 'AKTIF').toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
+    const rawMin = String(document.getElementById('qeMin')?.value || '').trim();
+    const rawMax = String(document.getElementById('qeMax')?.value || '').trim();
+    const stokMin = rawMin !== '' ? Math.max(0, Number(rawMin) || 0) : '';
+    const stokMax = rawMax !== '' ? Math.max(0, Number(rawMax) || 0) : '';
+    if (stokMin !== '' && stokMax !== '' && stokMax > 0 && stokMin > stokMax) {
+      return global.toast('Stok Minimum tidak boleh melebihi Stok Maksimum.', 'warn');
+    }
+
+    const hppVal = Math.max(0, Number(document.getElementById('qeHpp')?.value || 0));
+    const h1Val = Math.max(0, Number(document.getElementById('qeH1')?.value || 0));
+    const h2El = document.getElementById('qeH2');
+    const h3El = document.getElementById('qeH3');
+    const h2Val = h2El ? Math.max(0, Number(h2El.value || 0)) : Number(o.harga_jual_2 || o.harga_sedang || o.harga_strip || 0);
+    const h3Val = h3El ? Math.max(0, Number(h3El.value || 0)) : Number(o.harga_jual_3 || o.harga_besar || o.harga_box || 0);
+    if (h1Val <= 0) {
+      return global.toast('Harga Jual 1 wajib lebih besar dari Rp 0.', 'warn');
+    }
+
+    const oldH1 = Number(o.harga_umum || o.harga_jual_1 || 0);
+    const payload = {
+      ...o,
+      rak_lokasi: rak,
+      suhu_simpan: suhu,
+      status_aktif: statusAktif,
+      stok_min: stokMin,
+      stok_max: stokMax,
+      hpp_avg: hppVal,
+      hpp_terakhir: hppVal > 0 ? hppVal : Number(o.hpp_terakhir || 0),
+      harga_jual_1: h1Val,
+      harga_umum: h1Val,
+      harga_jual_2: h2Val,
+      harga_sedang: h2Val,
+      harga_strip: h2Val,
+      harga_jual_3: h3Val,
+      harga_besar: h3Val,
+      harga_box: h3Val
+    };
+
+    Object.assign(o, payload);
+    _cachedMasterMeta.masterRef = null;
+    if (S().markObatPriceChanged && oldH1 !== h1Val) {
+      S().markObatPriceChanged(o.id_obat, oldH1, h1Val);
+    }
+    if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+    if (typeof S().saveState === 'function') S().saveState();
+
+    try {
+      if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
+        await API().callApi('obat.save', payload, { isWrite: true });
+      }
+    } catch (e) {
+      console.warn('submitQuickEditObat fallback:', e);
+    }
+
+    if (typeof S().logAuditEvent === 'function') {
+      S().logAuditEvent('EDIT_CEPAT_OBAT', `Edit cepat ${o.nama_dagang} (${o.id_obat}): Harga1=${h1Val}, Rak=${rak}, Status=${statusAktif}`);
+    }
+    if (typeof S().closeModal === 'function') S().closeModal();
+    if (global.toast) global.toast(`Perubahan ${o.nama_dagang} disimpan (${S().rp(h1Val)}).`, 'ok');
+    if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
+    else global.renderActiveView();
   };
 
   global.setObatDetailTab = (tabName) => {
@@ -6283,6 +6619,7 @@
   global.openAddObatModal = global.openObatWizardModal;
   global.tambahObat = global.openObatWizardModal;
   global.openTambahObatModal = global.openObatWizardModal;
+  global.openObatModal = global.openObatWizardModal;
 
   global.updateObatWizardPreview = () => {
     const val = (id, fb = '') => {
@@ -10818,8 +11155,10 @@
     ];
     S().exportDataset(fmt || 'xlsx', 'Laporan Perpindahan Stok Apotek', `perpindahan-stok-${new Date().toISOString().slice(0, 10)}`, hdr, rows, { sheetName: 'Perpindahan_Stok' });
   };
-  global.openAddManualBatchModal = () => {
+  global.openAddManualBatchModal = (preselectedId) => {
     const obts = S().AppState.masterObat || [];
+    const targetId = preselectedId ? String(preselectedId).trim() : (obts[0] ? String(obts[0].id_obat || '').trim() : '');
+    const selectedObat = obts.find((o) => String(o.id_obat || '').trim() === targetId) || obts[0] || null;
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Tambah Batch Stok Gudang Manual</h3>
@@ -10827,12 +11166,12 @@
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2"><label class="font-semibold block mb-1">Produk Obat *</label>
-          <select id="mbObatInp" class="ons-select w-full">${obts.map((o) => `<option value="${S().esc(o.id_obat)}">${S().esc(o.nama_dagang)} (${S().esc(o.satuan_dasar)})</option>`).join('')}</select>
+          <select id="mbObatInp" onchange="const opt=this.options[this.selectedIndex];const h=document.getElementById('mbHppInp');if(h&&opt&&opt.dataset.hpp!==undefined)h.value=opt.dataset.hpp;" class="ons-select w-full">${obts.map((o) => `<option value="${S().esc(o.id_obat)}" data-hpp="${Number(o.hpp_terakhir || o.hpp_avg || 0)}" ${String(o.id_obat || '').trim() === targetId ? 'selected' : ''}>${S().esc(o.nama_dagang)} (${S().esc(o.satuan_dasar)})</option>`).join('')}</select>
         </div>
         <div><label class="font-semibold block mb-1">Nomor Batch *</label><input id="mbNoBatchInp" class="ons-input font-mono-num" value="B-${new Date().toISOString().slice(2, 10).replace(/-/g, '')}"/></div>
         <div><label class="font-semibold block mb-1">Tanggal Kadaluarsa *</label><input id="mbEdInp" type="date" class="ons-input font-mono-num" value="2028-12-31"/></div>
         <div><label class="font-semibold block mb-1">Qty Masuk (Satuan Dasar) *</label><input id="mbQtyInp" type="number" min="1" class="ons-input font-mono-num" value="50"/></div>
-        <div><label class="font-semibold block mb-1">HPP / Unit (Rp)</label><input id="mbHppInp" type="number" min="0" class="ons-input font-mono-num" value="${obts[0] ? (obts[0].hpp_terakhir || obts[0].hpp_avg || 0) : 0}"/></div>
+        <div><label class="font-semibold block mb-1">HPP / Unit (Rp)</label><input id="mbHppInp" type="number" min="0" class="ons-input font-mono-num" value="${selectedObat ? (selectedObat.hpp_terakhir || selectedObat.hpp_avg || 0) : 0}"/></div>
         <div><label class="font-semibold block mb-1">Referensi Faktur / Keterangan</label><input id="mbRefInp" class="ons-input font-mono-num" value="STOK-AWAL"/></div>
         <div><label class="font-semibold block mb-1">Catatan</label><input id="mbCatInp" class="ons-input" value="Input batch awal / penyesuaian gudang"/></div>
       </div>
@@ -17530,7 +17869,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.105.6')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.106.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
