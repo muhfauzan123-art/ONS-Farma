@@ -263,12 +263,81 @@
     } catch (e) {}
   }
 
+  function _getSpItemUnitList(obRef, curSat, curFaktor) {
+    if (S() && typeof S().getObatUnitOptions === 'function') {
+      return S().getObatUnitOptions(obRef, curSat, curFaktor);
+    }
+    const baseSat = (obRef && String(obRef.satuan_1 || obRef.satuan_dasar || '').trim()) || String(curSat || 'Unit').trim() || 'Unit';
+    const f = Math.max(1, Number(curFaktor || 1));
+    return [{ satuan: String(curSat || baseSat), faktor: f, tier: 'DASAR', baseSatuan: baseSat, label: String(curSat || baseSat) }];
+  }
+
+  function _resolveSpItemFaktor(it) {
+    const rawF = Number((it && it.faktor_konversi) || 0);
+    if (rawF > 0) return rawF;
+    const st = (S() && S().AppState) || {};
+    const obRef = (it && it.id_obat && Array.isArray(st.masterObat))
+      ? st.masterObat.find((m) => String(m.id_obat) === String(it.id_obat))
+      : null;
+    if (!obRef) return 1;
+    const curSat = String((it && (it.satuan_pesan || it.satuan || it.satuan_dasar)) || '').trim();
+    if (!curSat) return 1;
+    const uOpts = _getSpItemUnitList(obRef, curSat, 1);
+    const m = uOpts.find((u) => u.satuan.toLowerCase() === curSat.toLowerCase());
+    return m ? Math.max(1, Number(m.faktor || 1)) : 1;
+  }
+
+  function _buildNormalizedSpItem(rawIt, defaultGol) {
+    const st = (S() && S().AppState) || {};
+    const obRef = (rawIt && rawIt.id_obat && Array.isArray(st.masterObat))
+      ? st.masterObat.find((m) => String(m.id_obat) === String(rawIt.id_obat))
+      : null;
+    const baseSat = (obRef && String(obRef.satuan_1 || obRef.satuan_dasar || 'Unit').trim())
+      || String((rawIt && (rawIt.satuan_dasar_obat || rawIt.satuan_dasar || rawIt.satuan)) || 'Unit').trim()
+      || 'Unit';
+    const curSatRaw = String((rawIt && (rawIt.satuan_pesan || rawIt.satuan || rawIt.satuan_dasar)) || baseSat).trim() || baseSat;
+    const rawFaktorHint = Number((rawIt && rawIt.faktor_konversi) || 0);
+    const uOpts = _getSpItemUnitList(obRef, curSatRaw, rawFaktorHint > 0 ? rawFaktorHint : 1);
+    const matchedOpt = uOpts.find((u) => u.satuan.toLowerCase() === curSatRaw.toLowerCase()) || uOpts[0];
+    const chosenSat = matchedOpt ? matchedOpt.satuan : curSatRaw;
+    const faktor = Math.max(1, Number((matchedOpt && matchedOpt.faktor) || (rawFaktorHint > 0 ? rawFaktorHint : 1)));
+    const qty = Math.max(1, Number((rawIt && (rawIt.qty !== undefined ? rawIt.qty : (rawIt.qty_pesan !== undefined ? rawIt.qty_pesan : (rawIt.kuantitas !== undefined ? rawIt.kuantitas : rawIt.qty_order)))) || 1));
+    const catalogBaseHpp = obRef ? Math.max(0, Number(obRef.hpp_terakhir || obRef.hpp_avg || 0)) : 0;
+    const explicitUnitHpp = (rawIt && (rawIt.hpp_terakhir !== undefined ? rawIt.hpp_terakhir : (rawIt.hpp_unit !== undefined ? rawIt.hpp_unit : (rawIt.harga_beli !== undefined ? rawIt.harga_beli : rawIt.hpp))));
+    const rawBaseHint = (rawIt && rawIt.hpp_dasar !== undefined) ? Math.max(0, Number(rawIt.hpp_dasar || 0)) : 0;
+    const hasExplicitUnit = explicitUnitHpp !== undefined && explicitUnitHpp !== null && explicitUnitHpp !== '' && Number(explicitUnitHpp) >= 0;
+    let unitHpp = hasExplicitUnit ? Math.max(0, Number(explicitUnitHpp)) : Math.round((rawBaseHint || catalogBaseHpp) * faktor);
+    const baseHpp = rawBaseHint > 0 ? rawBaseHint : (catalogBaseHpp > 0 ? catalogBaseHpp : (faktor > 0 ? Math.round(unitHpp / faktor) : unitHpp));
+    if (!hasExplicitUnit && unitHpp === 0 && baseHpp > 0) unitHpp = Math.round(baseHpp * faktor);
+    return {
+      id_obat: (rawIt && rawIt.id_obat) || (obRef && obRef.id_obat) || ('CUSTOM-' + Date.now().toString().slice(-5)),
+      nama_dagang: (rawIt && (rawIt.nama_dagang || rawIt.nama_produk)) || (obRef && obRef.nama_dagang) || 'Produk',
+      zat_aktif: (rawIt && rawIt.zat_aktif) || (obRef && obRef.zat_aktif) || '',
+      golongan_bpom: (rawIt && rawIt.golongan_bpom) || (obRef && obRef.golongan_bpom) || defaultGol || 'REGULER',
+      satuan: chosenSat,
+      satuan_pesan: chosenSat,
+      satuan_dasar: chosenSat,
+      satuan_dasar_obat: baseSat,
+      faktor_konversi: faktor,
+      qty,
+      qty_dasar: qty * faktor,
+      hpp_dasar: baseHpp,
+      hpp_terakhir: unitHpp,
+      hpp_unit: unitHpp,
+      keterangan: (rawIt && rawIt.keterangan) || ''
+    };
+  }
+
   function buildPendingSpQtyMap(st) {
     const map = {};
     (st.suratPesanan || []).forEach((sp) => {
       const s = String(sp.status_sp || '').toUpperCase(); if (s === 'SELESAI_DITERIMA' || s === 'DIBATALKAN') return;
       parseSpItems(sp).forEach((it) => {
-        if (it.id_obat) map[it.id_obat] = (map[it.id_obat] || 0) + Number(it.qty || it.qty_pesan || it.qty_order || 0);
+        if (!it.id_obat) return;
+        const qtyOrder = Number(it.qty || it.qty_pesan || it.qty_order || 0);
+        const faktor = _resolveSpItemFaktor(it);
+        const qtyBase = Number(it.qty_dasar || 0) > 0 ? Number(it.qty_dasar) : (qtyOrder * faktor);
+        map[it.id_obat] = (map[it.id_obat] || 0) + qtyBase;
       });
     });
     return map;
@@ -815,12 +884,16 @@
             const qty = Number(it.qty || it.qty_pesan || it.qty_order || 0);
             const hpp = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp || 0)));
             const obRef = (st.masterObat || []).find((m) => m.id_obat === it.id_obat) || {};
+            const satDisp = it.satuan_pesan || it.satuan_dasar || it.satuan || obRef.satuan_dasar || 'Unit';
+            const faktor = _resolveSpItemFaktor(it);
+            const baseSat = it.satuan_dasar_obat || obRef.satuan_1 || obRef.satuan_dasar || '';
+            const showConv = faktor > 1 && baseSat && baseSat.toLowerCase() !== String(satDisp).toLowerCase();
             return `<tr>
               <td style="border:1px solid #94a3b8;padding:5px;text-align:center">${idx + 1}</td>
               <td style="border:1px solid #94a3b8;padding:5px"><b>${S().esc(it.nama_dagang || obRef.nama_dagang || it.id_obat)}</b>${it.keterangan ? `<div style="font-size:9.5px;color:#475569">Ket: ${S().esc(it.keterangan)}</div>` : ''}</td>
               ${showZat ? `<td style="border:1px solid #94a3b8;padding:5px;color:#334155">${S().esc(it.zat_aktif || obRef.zat_aktif || '-')} (${S().esc(it.golongan_bpom || obRef.golongan_bpom || gol)})</td>` : ''}
-              <td style="border:1px solid #94a3b8;padding:5px;text-align:center">${S().esc(it.satuan_dasar || it.satuan || obRef.satuan_dasar || 'Unit')}</td>
-              <td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-weight:800;font-family:monospace">${qty}</td>
+              <td style="border:1px solid #94a3b8;padding:5px;text-align:center"><div><b>${S().esc(satDisp)}</b></div>${showConv ? `<div style="font-size:9px;color:#475569">Isi ${faktor} ${S().esc(baseSat)}</div>` : ''}</td>
+              <td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-weight:800;font-family:monospace"><div>${qty}</div>${showConv ? `<div style="font-size:9px;font-weight:500;color:#475569">= ${qty * faktor} ${S().esc(baseSat)}</div>` : ''}</td>
               ${includePrice ? `<td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-family:monospace">${S().rp(hpp)}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-family:monospace;font-weight:700">${S().rp(qty * hpp)}</td>` : ''}
             </tr>`;
           }).join('') : `<tr><td colspan="${colSpanEmpty}" style="border:1px solid #94a3b8;padding:12px;text-align:center;color:#64748b">Belum ada item terlampir pada SP ini.</td></tr>`}
@@ -1192,6 +1265,9 @@
                     const sp = row.sp;
                     const qty = Number(it.qty || it.qty_pesan || 0);
                     const hpp = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || 0));
+                    const satDisp = it.satuan_pesan || it.satuan_dasar || it.satuan || 'Unit';
+                    const faktor = _resolveSpItemFaktor(it);
+                    const baseSat = it.satuan_dasar_obat || '';
                     return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')">
                       <td class="font-mono-num text-xs text-slate-400">${idx + 1}.</td>
                       <td class="text-xs">
@@ -1201,8 +1277,8 @@
                       <td class="font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">${S().esc(sp.no_sp)}</td>
                       <td class="text-xs font-mono-num whitespace-nowrap">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')}</td>
                       <td class="text-xs font-medium text-slate-700 dark:text-slate-300">${S().esc(sp.nama_pbf || '-')}</td>
-                      <td class="font-mono-num text-xs font-extrabold text-right text-slate-900 dark:text-white">${qty}</td>
-                      <td class="text-xs text-slate-500">${S().esc(it.satuan_dasar || it.satuan || 'Unit')}</td>
+                      <td class="font-mono-num text-xs font-extrabold text-right text-slate-900 dark:text-white"><div>${qty}</div>${faktor > 1 && baseSat ? `<div class="text-[10px] font-normal text-slate-400">(${qty * faktor} ${S().esc(baseSat)})</div>` : ''}</td>
+                      <td class="text-xs text-slate-500"><div>${S().esc(satDisp)}</div>${faktor > 1 && baseSat ? `<div class="text-[10px] text-slate-400">×${faktor} ${S().esc(baseSat)}</div>` : ''}</td>
                       <td class="font-mono-num text-xs text-right text-slate-600 dark:text-slate-400">${S().rp(hpp)}</td>
                       <td class="font-mono-num text-xs font-extrabold text-right text-blue-600 dark:text-blue-400">${S().rp(qty * hpp)}</td>
                       <td>${spStatusBadge(sp.status_sp)}</td>
@@ -1296,7 +1372,13 @@
                   const items = parseSpItems(sp);
                   const done = String(sp.status_sp || '').toUpperCase() === 'SELESAI_DITERIMA';
                   const isBatal = String(sp.status_sp || '').toUpperCase() === 'DIBATALKAN';
-                  const itemPreview = items.slice(0, 2).map((x) => `${x.nama_dagang || x.id_obat} (${x.qty || x.qty_pesan} ${x.satuan_dasar || x.satuan || ''})`).join(', ');
+                  const itemPreview = items.slice(0, 2).map((x) => {
+                    const q = Number(x.qty || x.qty_pesan || 0);
+                    const sLbl = x.satuan_pesan || x.satuan_dasar || x.satuan || '';
+                    const f = _resolveSpItemFaktor(x);
+                    const bSat = x.satuan_dasar_obat || '';
+                    return `${x.nama_dagang || x.id_obat} (${q} ${sLbl}${f > 1 && bSat ? ` = ${q * f} ${bSat}` : ''})`;
+                  }).join(', ');
                   const checked = spSelectedIds.has(sp.id_sp);
                   const pRef = (st.supplierPbf || []).find((x) => x.id_pbf === sp.id_pbf || x.nama_pbf === sp.nama_pbf) || {};
                   const pbfWa = pRef.kontak_wa || sp.kontak_wa || '';
@@ -1527,7 +1609,9 @@
               <div class="text-[11px] font-bold" style="color:var(--ons-text-soft)">Atau Tambah Item Manual (Belum Ada di Katalog):</div>
               <div class="grid grid-cols-12 gap-1.5">
                 <input id="spCustomNameInp" class="ons-input text-xs col-span-6" placeholder="Nama Obat / Alkes..."/>
-                <input id="spCustomUnitInp" class="ons-input text-xs col-span-3" placeholder="Satuan" value="Box"/>
+                <select id="spCustomUnitInp" aria-label="Satuan Item Manual" class="ons-select text-xs col-span-3">
+                  ${['Box', 'Strip', 'Botol', 'Tablet', 'Kapsul', 'Tube', 'Ampul', 'Pack', 'Karton', 'Unit'].map((u) => `<option value="${u}">${u}</option>`).join('')}
+                </select>
                 <button type="button" onclick="window.addSpDraftCustomItem()" class="ons-btn ons-btn-ghost text-[11px] col-span-3 px-2">+ Item</button>
               </div>
             </div>
@@ -1537,36 +1621,58 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Daftar Item Pesanan (${spDraftItems.length} Produk)</div>
-                <div class="text-[11px]" style="color:var(--ons-text-soft)">Nama item, kuantitas, satuan, harga beli satuan, dan keterangan dapat diedit langsung sebelum simpan/cetak A4.</div>
+                <div class="text-[11px]" style="color:var(--ons-text-soft)">Pilih satuan beli (Tablet/Strip/Box) sesuai konversi Master Obat, lalu sesuaikan kuantitas &amp; harga beli satuan sebelum simpan/cetak A4.</div>
               </div>
               <span id="spDraftEstTotalBadge" class="font-mono-num text-sm font-extrabold text-blue-600">TOTAL ${S().rp(estTotal)}</span>
             </div>
             <div class="ons-table-wrap flex-1">
               <table class="ons-table">
-                <thead><tr><th>No.</th><th>Produk</th><th class="text-right">Stok Sistem</th><th class="text-right">Sedang Dipesan</th><th>Kuantitas</th><th>Satuan</th><th>Harga Beli Satuan</th><th class="text-right">Sub Total</th><th>Keterangan</th><th></th></tr></thead>
+                <thead><tr><th>No.</th><th>Produk</th><th class="text-right">Stok Sistem</th><th class="text-right">Sedang Dipesan</th><th>Kuantitas</th><th>Satuan &amp; Konversi</th><th>Harga Beli Satuan</th><th class="text-right">Sub Total</th><th>Keterangan</th><th></th></tr></thead>
                 <tbody>
                   ${spDraftItems.length ? spDraftItems.map((it, idx) => {
-                    const stokSys = it.id_obat && !String(it.id_obat).startsWith('CUSTOM-') ? S().getSellableStok(it.id_obat) : '-';
+                    const obRef = (it.id_obat && !String(it.id_obat).startsWith('CUSTOM-'))
+                      ? (st.masterObat || []).find((m) => String(m.id_obat) === String(it.id_obat))
+                      : null;
+                    const stokSys = obRef ? S().getSellableStok(it.id_obat) : '-';
                     const sedangSys = it.id_obat ? Number(pendingMap[it.id_obat] || 0) : 0;
                     const hppVal = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || 0));
+                    const curSat = String(it.satuan_pesan || it.satuan || it.satuan_dasar || (obRef && (obRef.satuan_1 || obRef.satuan_dasar)) || 'Unit').trim() || 'Unit';
+                    const faktor = _resolveSpItemFaktor(it);
+                    const baseSat = String(it.satuan_dasar_obat || (obRef && (obRef.satuan_1 || obRef.satuan_dasar)) || curSat).trim();
+                    const uOpts = _getSpItemUnitList(obRef, curSat, faktor);
+                    const hppPerBase = faktor > 1 ? Math.round(hppVal / faktor) : hppVal;
+                    const qtyOrder = Math.max(1, Number(it.qty || 1));
+                    const qtyBaseTotal = qtyOrder * faktor;
+                    const showConv = faktor > 1 && baseSat && baseSat.toLowerCase() !== curSat.toLowerCase();
                     const bench = (it.id_obat && S().getObatPurchaseBenchmark) ? S().getObatPurchaseBenchmark(it.id_obat) : null;
                     const cheap = bench && bench.cheapestBuy && bench.cheapestBuy.hpp > 0 ? bench.cheapestBuy : null;
-                    const isOverCheap = cheap && hppVal > cheap.hpp;
-                    const overPct = isOverCheap ? Math.round(((hppVal - cheap.hpp) / cheap.hpp) * 100) : 0;
+                    const isOverCheap = cheap && hppPerBase > cheap.hpp;
+                    const overPct = isOverCheap ? Math.round(((hppPerBase - cheap.hpp) / cheap.hpp) * 100) : 0;
                     return `<tr>
                       <td class="font-mono-num text-xs">${idx + 1}.</td>
                       <td>
                         <input class="ons-input text-xs font-bold py-1 min-h-0 min-w-[150px]" value="${S().esc(it.nama_dagang)}" onchange="window.updateSpDraftField(${idx}, 'nama_dagang', this.value)"/>
-                        ${cheap ? `<div class="text-[10px] font-mono-num mt-0.5 ${isOverCheap ? 'text-amber-600 font-bold' : ''}" style="${isOverCheap ? '' : 'color:var(--ons-text-soft)'}">PBF Termurah: <b>${S().esc(cheap.pbf)}</b> @ ${S().rp(cheap.hpp)}${isOverCheap ? ` (+${overPct}% lebih mahal)` : ''}</div>` : ''}
+                        ${cheap ? `<div class="text-[10px] font-mono-num mt-0.5 ${isOverCheap ? 'text-amber-600 font-bold' : ''}" style="${isOverCheap ? '' : 'color:var(--ons-text-soft)'}">PBF Termurah: <b>${S().esc(cheap.pbf)}</b> @ ${S().rp(cheap.hpp)}/${S().esc(baseSat)}${showConv ? ` (saat ini ${S().rp(hppPerBase)}/${S().esc(baseSat)})` : ''}${isOverCheap ? ` (+${overPct}% lebih mahal)` : ''}</div>` : ''}
                       </td>
-                      <td class="text-right font-mono-num text-xs font-semibold">${stokSys}</td>
-                      <td class="text-right font-mono-num text-xs">${sedangSys > 0 ? `<span class="badge-bpom bpom-terbatas">${sedangSys}</span>` : '0'}</td>
-                      <td><input type="number" min="1" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0 text-right" value="${it.qty}" onchange="window.updateSpDraftQty(${idx}, this.value)"/></td>
+                      <td class="text-right font-mono-num text-xs font-semibold">${stokSys}${obRef && baseSat ? ` <span class="text-[10px] font-normal" style="color:var(--ons-text-soft)">${S().esc(baseSat)}</span>` : ''}</td>
+                      <td class="text-right font-mono-num text-xs">${sedangSys > 0 ? `<span class="badge-bpom bpom-terbatas">${sedangSys}${baseSat ? ` ${S().esc(baseSat)}` : ''}</span>` : '0'}</td>
                       <td>
-                        <input class="ons-input text-xs w-20 py-1 min-h-0" value="${S().esc(it.satuan_dasar || it.satuan || 'Unit')}" onchange="window.updateSpDraftField(${idx}, 'satuan_dasar', this.value)"/>
+                        <input type="number" min="1" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0 text-right" value="${qtyOrder}" onchange="window.updateSpDraftQty(${idx}, this.value)"/>
+                        ${showConv ? `<div class="text-[10px] font-mono-num text-blue-600 dark:text-blue-400 font-bold text-right mt-0.5 whitespace-nowrap">= ${qtyBaseTotal} ${S().esc(baseSat)}</div>` : ''}
                       </td>
-                      <td><input type="number" min="0" class="ons-input w-24 text-xs font-mono-num py-1 min-h-0 text-right" value="${hppVal}" onchange="window.updateSpDraftField(${idx}, 'hpp_terakhir', this.value)"/></td>
-                      <td class="font-mono-num text-xs font-bold text-right whitespace-nowrap">${S().rp(Number(it.qty || 0) * hppVal)}</td>
+                      <td>
+                        <select aria-label="Pilih satuan konversi pesanan" style="min-width:155px" class="ons-select text-xs py-1 min-h-0 w-full" onchange="window.changeSpDraftUnit(${idx}, this.value)">
+                          ${uOpts.map((u) => `<option value="${S().esc(u.satuan)}" ${u.satuan.toLowerCase() === curSat.toLowerCase() ? 'selected' : ''}>${S().esc(u.label)}</option>`).join('')}
+                        </select>
+                        ${showConv
+                          ? `<div class="text-[10px] font-mono-num mt-0.5 whitespace-nowrap" style="color:var(--ons-text-soft)">1 ${S().esc(curSat)} = ${faktor} ${S().esc(baseSat)}</div>`
+                          : (obRef && uOpts.length === 1 ? `<div class="text-[9.5px] mt-0.5 whitespace-nowrap" style="color:var(--ons-text-soft)">Satuan dasar obat</div>` : '')}
+                      </td>
+                      <td>
+                        <input type="number" min="0" class="ons-input w-24 text-xs font-mono-num py-1 min-h-0 text-right" value="${hppVal}" onchange="window.updateSpDraftField(${idx}, 'hpp_terakhir', this.value)"/>
+                        ${showConv ? `<div class="text-[9.5px] font-mono-num mt-0.5 text-right whitespace-nowrap" style="color:var(--ons-text-soft)">${S().rp(hppPerBase)}/${S().esc(baseSat)}</div>` : ''}
+                      </td>
+                      <td class="font-mono-num text-xs font-bold text-right whitespace-nowrap">${S().rp(qtyOrder * hppVal)}</td>
                       <td><input class="ons-input text-xs w-28 py-1 min-h-0" value="${S().esc(it.keterangan || '')}" placeholder="Catatan item..." onchange="window.updateSpDraftField(${idx}, 'keterangan', this.value)"/></td>
                       <td><button type="button" onclick="window.removeSpDraftItem(${idx})" class="text-xs text-red-600 font-bold px-1.5 py-1">Hapus</button></td>
                     </tr>`;
@@ -1690,7 +1796,13 @@
       supplier: sp.nama_pbf || '',
       metode: sp.metode_pembayaran || 'KREDIT',
       jml_item: parseSpItems(sp).length,
-      daftar_obat: parseSpItems(sp).map((x) => `${x.nama_dagang || x.id_obat} (${x.qty || x.qty_pesan || 0} ${x.satuan_dasar || x.satuan || ''})`).join('; '),
+      daftar_obat: parseSpItems(sp).map((x) => {
+        const q = Number(x.qty || x.qty_pesan || 0);
+        const sLbl = x.satuan_pesan || x.satuan_dasar || x.satuan || '';
+        const f = _resolveSpItemFaktor(x);
+        const bSat = x.satuan_dasar_obat || '';
+        return `${x.nama_dagang || x.id_obat} (${q} ${sLbl}${f > 1 && bSat ? ` = ${q * f} ${bSat}` : ''})`;
+      }).join('; '),
       status_terima: sp.status_sp || 'MENUNGGU_BARANG',
       no_faktur: sp.no_faktur_pbf || '',
       dibuat_oleh: sp.dibuat_oleh || '',
@@ -1803,7 +1915,7 @@
     spDraftPemesan = d.pemesan || '';
     spDraftCatatan = d.catatan || '';
     spDraftSearch = '';
-    spDraftItems = Array.isArray(d.items) ? d.items.slice() : [];
+    spDraftItems = Array.isArray(d.items) ? d.items.map((it) => _buildNormalizedSpItem(it, spDraftGol)) : [];
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
@@ -1840,16 +1952,16 @@
     picked.forEach((o) => {
       if (!spDraftItems.some((x) => x.id_obat === o.id_obat)) {
         const s = S().getSellableStok(o.id_obat);
-        spDraftItems.push({
+        spDraftItems.push(_buildNormalizedSpItem({
           id_obat: o.id_obat,
           nama_dagang: o.nama_dagang,
           zat_aktif: o.zat_aktif || '',
           golongan_bpom: spDraftGol,
-          satuan_dasar: o.satuan_dasar || 'Unit',
+          satuan: o.satuan_dasar || 'Unit',
           qty: S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1,
           hpp_terakhir: Number(o.hpp_terakhir || o.hpp_avg || 0),
           keterangan: 'Defecta stok tipis'
-        });
+        }, spDraftGol));
         added++;
       }
     });
@@ -1882,16 +1994,7 @@
       return itemGol === spDraftGol;
     });
 
-    spDraftItems = filteredItems.map((it) => ({
-      id_obat: it.id_obat || ('CUSTOM-' + Date.now().toString().slice(-4)),
-      nama_dagang: it.nama_dagang || it.nama_produk || 'Produk',
-      zat_aktif: it.zat_aktif || '',
-      golongan_bpom: spDraftGol,
-      satuan_dasar: it.satuan_dasar || it.satuan || 'Unit',
-      qty: Math.max(1, Number(it.qty || it.kuantitas || 1)),
-      hpp_terakhir: Math.max(0, Number(it.hpp_terakhir || it.hpp_unit || it.harga_beli || 0)),
-      keterangan: it.keterangan || ''
-    }));
+    spDraftItems = filteredItems.map((it) => _buildNormalizedSpItem(it, spDraftGol));
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
@@ -1928,19 +2031,7 @@
     spDraftPemesan = sp.dibuat_oleh || '';
     spDraftCatatan = sp.catatan || '';
     spDraftSearch = '';
-    spDraftItems = parseSpItems(sp).map((it) => {
-      const obRef = (st.masterObat || []).find((m) => m.id_obat === it.id_obat) || {};
-      return {
-        id_obat: it.id_obat || ('CUSTOM-' + Math.random().toString(36).slice(2, 6).toUpperCase()),
-        nama_dagang: it.nama_dagang || obRef.nama_dagang || it.id_obat || 'Obat',
-        zat_aktif: it.zat_aktif || obRef.zat_aktif || '',
-        golongan_bpom: it.golongan_bpom || obRef.golongan_bpom || spDraftGol,
-        satuan_dasar: it.satuan_dasar || it.satuan || obRef.satuan_dasar || 'Unit',
-        qty: Math.max(1, Number(it.qty || it.qty_pesan || 1)),
-        hpp_terakhir: Math.max(0, Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp || obRef.hpp_terakhir || obRef.hpp_avg || 0)))),
-        keterangan: it.keterangan || ''
-      };
-    });
+    spDraftItems = parseSpItems(sp).map((it) => _buildNormalizedSpItem(it, spDraftGol));
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
@@ -2002,16 +2093,16 @@
     const nm = nmEl ? String(nmEl.value || '').trim() : '';
     const unit = (unitEl ? String(unitEl.value || '').trim() : '') || 'Box';
     if (!nm) return global.toast('Isi nama obat/alkes terlebih dahulu.', 'warn');
-    spDraftItems.push({
+    spDraftItems.push(_buildNormalizedSpItem({
       id_obat: 'CUSTOM-' + Date.now().toString().slice(-5),
       nama_dagang: nm,
       zat_aktif: '-',
       golongan_bpom: spDraftGol || 'REGULER',
-      satuan_dasar: unit,
+      satuan: unit,
       qty: 1,
       hpp_terakhir: 0,
       keterangan: ''
-    });
+    }, spDraftGol));
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
@@ -2024,33 +2115,86 @@
     }
     const exist = spDraftItems.find((x) => x.id_obat === idObat);
     if (exist) {
-      exist.qty = Number(exist.qty || 0) + 10;
+      const f = _resolveSpItemFaktor(exist);
+      exist.qty = Number(exist.qty || 0) + (f > 1 ? 1 : 10);
+      exist.qty_dasar = exist.qty * f;
     } else {
-      spDraftItems.push({
+      spDraftItems.push(_buildNormalizedSpItem({
         id_obat: o.id_obat,
         nama_dagang: o.nama_dagang,
         zat_aktif: o.zat_aktif || '',
         golongan_bpom: itemGol,
-        satuan_dasar: o.satuan_dasar || 'Unit',
+        satuan: o.satuan_1 || o.satuan_dasar || 'Unit',
         qty: (S().getStokMin && S().getStokMin(o)) ? S().getStokMin(o) : 1,
         hpp_terakhir: Number(o.hpp_terakhir || o.hpp_avg || 0),
         keterangan: ''
-      });
+      }, itemGol));
     }
+    S().openModal(buildCreateSpModalHtml(), 'full');
+  };
+
+  global.changeSpDraftUnit = (idx, satVal) => {
+    const it = spDraftItems[idx];
+    if (!it) return;
+    const st = (S() && S().AppState) || {};
+    const obRef = (it.id_obat && !String(it.id_obat).startsWith('CUSTOM-') && Array.isArray(st.masterObat))
+      ? st.masterObat.find((m) => String(m.id_obat) === String(it.id_obat))
+      : null;
+    const targetSat = String(satVal || '').trim();
+    const uOpts = _getSpItemUnitList(obRef, targetSat, 1);
+    const chosen = uOpts.find((u) => u.satuan.toLowerCase() === targetSat.toLowerCase()) || uOpts[0];
+    if (!chosen) return;
+    const oldFaktor = _resolveSpItemFaktor(it);
+    const oldHpp = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || 0));
+    const catalogBase = obRef ? Math.max(0, Number(obRef.hpp_terakhir || obRef.hpp_avg || 0)) : 0;
+    const baseHpp = Number(it.hpp_dasar || 0) > 0
+      ? Number(it.hpp_dasar)
+      : (oldHpp > 0 ? Math.round(oldHpp / oldFaktor) : catalogBase);
+    const newFaktor = Math.max(1, Number(chosen.faktor || 1));
+    const newUnitHpp = Math.round(baseHpp * newFaktor);
+    const baseSat = (obRef && String(obRef.satuan_1 || obRef.satuan_dasar || 'Unit').trim()) || it.satuan_dasar_obat || chosen.baseSatuan || chosen.satuan;
+    it.satuan = chosen.satuan;
+    it.satuan_pesan = chosen.satuan;
+    it.satuan_dasar = chosen.satuan;
+    it.satuan_dasar_obat = baseSat;
+    it.faktor_konversi = newFaktor;
+    it.qty = Math.max(1, Number(it.qty || 1));
+    it.qty_dasar = it.qty * newFaktor;
+    it.hpp_dasar = baseHpp;
+    it.hpp_terakhir = newUnitHpp;
+    it.hpp_unit = newUnitHpp;
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
   global.updateSpDraftField = (idx, field, val) => {
     const it = spDraftItems[idx];
     if (!it) return;
-    if (field === 'hpp_terakhir') it.hpp_terakhir = Math.max(0, Number(val || 0));
-    else if (field === 'qty') it.qty = Math.max(1, Number(val || 1));
-    else it[field] = String(val || '');
+    const f = _resolveSpItemFaktor(it);
+    if (field === 'hpp_terakhir') {
+      const unitHpp = Math.max(0, Number(val || 0));
+      it.hpp_terakhir = unitHpp;
+      it.hpp_unit = unitHpp;
+      it.hpp_dasar = f > 0 ? Math.round(unitHpp / f) : unitHpp;
+    } else if (field === 'qty') {
+      it.qty = Math.max(1, Number(val || 1));
+      it.qty_dasar = it.qty * f;
+    } else {
+      it[field] = String(val || '');
+      if (field === 'satuan_dasar' || field === 'satuan') {
+        it.satuan = it[field];
+        it.satuan_pesan = it[field];
+        it.satuan_dasar = it[field];
+      }
+    }
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
   global.updateSpDraftQty = (idx, val) => {
-    if (spDraftItems[idx]) spDraftItems[idx].qty = Math.max(1, Number(val || 1));
+    if (spDraftItems[idx]) {
+      const f = _resolveSpItemFaktor(spDraftItems[idx]);
+      spDraftItems[idx].qty = Math.max(1, Number(val || 1));
+      spDraftItems[idx].qty_dasar = spDraftItems[idx].qty * f;
+    }
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
@@ -2154,19 +2298,7 @@
     spDraftPemesan = (st.user && st.user.nama) || 'Apoteker Penanggung Jawab';
     spDraftCatatan = sp.catatan ? 'Duplikat dari ' + (sp.no_sp || '') + ': ' + sp.catatan : '';
     spDraftSearch = '';
-    spDraftItems = parseSpItems(sp).map((it) => {
-      const obRef = (st.masterObat || []).find((m) => m.id_obat === it.id_obat) || {};
-      return {
-        id_obat: it.id_obat || ('CUSTOM-' + Math.random().toString(36).slice(2, 6).toUpperCase()),
-        nama_dagang: it.nama_dagang || obRef.nama_dagang || it.id_obat || 'Obat',
-        zat_aktif: it.zat_aktif || obRef.zat_aktif || '',
-        golongan_bpom: it.golongan_bpom || obRef.golongan_bpom || spDraftGol,
-        satuan_dasar: it.satuan_dasar || it.satuan || obRef.satuan_dasar || 'Unit',
-        qty: Math.max(1, Number(it.qty || it.qty_pesan || 1)),
-        hpp_terakhir: Math.max(0, Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp || obRef.hpp_terakhir || obRef.hpp_avg || 0)))),
-        keterangan: it.keterangan || ''
-      };
-    });
+    spDraftItems = parseSpItems(sp).map((it) => _buildNormalizedSpItem(it, spDraftGol));
     S().closeModal();
     S().openModal(buildCreateSpModalHtml(), 'full');
     global.toast('Data SP berhasil diduplikat ke draf baru dengan No. SP otomatis!', 'ok');
@@ -2539,12 +2671,15 @@
                 ${items.map((it, idx) => {
                   const qty = Number(it.qty || it.qty_pesan || 0);
                   const hpp = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || 0));
+                  const satDisp = it.satuan_pesan || it.satuan_dasar || it.satuan || 'Unit';
+                  const f = _resolveSpItemFaktor(it);
+                  const bSat = it.satuan_dasar_obat || '';
                   return `<tr>
                     <td class="font-mono-num text-xs">${idx + 1}.</td>
                     <td class="font-bold text-xs">${S().esc(it.nama_dagang || it.id_obat)}</td>
                     <td class="text-xs text-slate-500">${S().esc(it.zat_aktif || '-')}</td>
-                    <td class="font-mono-num text-xs font-bold text-right">${qty}</td>
-                    <td class="text-xs">${S().esc(it.satuan_dasar || it.satuan || 'Unit')}</td>
+                    <td class="font-mono-num text-xs font-bold text-right"><div>${qty}</div>${f > 1 && bSat ? `<div class="text-[10px] font-normal text-slate-400">= ${qty * f} ${S().esc(bSat)}</div>` : ''}</td>
+                    <td class="text-xs"><div>${S().esc(satDisp)}</div>${f > 1 && bSat ? `<div class="text-[10px] text-slate-400">Isi ${f} ${S().esc(bSat)}</div>` : ''}</td>
                     <td class="font-mono-num text-xs text-right">${S().rp(hpp)}</td>
                     <td class="font-mono-num text-xs font-bold text-right">${S().rp(qty * hpp)}</td>
                     <td class="text-xs text-slate-500">${S().esc(it.keterangan || '-')}</td>
@@ -2947,7 +3082,13 @@
     if (!phone) return global.toast('Nomor WhatsApp sales PBF belum diisi di Direktori PBF.', 'warn');
     const prof = S().getStoreProfile();
     const items = parseSpItems(sp);
-    const lines = items.map((it, i) => `${i + 1}. ${it.nama_dagang || it.id_obat} — ${it.qty || it.qty_pesan} ${it.satuan_dasar || it.satuan || 'Unit'}`).join('\n');
+    const lines = items.map((it, i) => {
+      const q = Number(it.qty || it.qty_pesan || 0);
+      const sLbl = it.satuan_pesan || it.satuan_dasar || it.satuan || 'Unit';
+      const f = _resolveSpItemFaktor(it);
+      const bSat = it.satuan_dasar_obat || '';
+      return `${i + 1}. ${it.nama_dagang || it.id_obat} — ${q} ${sLbl}${f > 1 && bSat ? ` (total ${q * f} ${bSat})` : ''}`;
+    }).join('\n');
     const msg = `Halo tim *${sp.nama_pbf}*,\nBerikut pemesanan resmi dari *${prof.nama_apotek || 'Apotek ONS Farma'}* (SIA: ${prof.no_sia || '503/001/SIA/DPMPTSP/2025'}):\n\n*No. SP:* ${sp.no_sp} (${sp.golongan_sp || 'REGULER'})\n*Daftar Item:*\n${lines}\n\nMohon konfirmasi ketersediaan & estimasi pengiriman. Terima kasih.\n_${prof.nama_apj || prof.nama_pemilik || 'Apoteker Penanggung Jawab'} (APJ)_`;
     const url = S().buildWaUrl(phone, msg);
     if (url) window.open(url, '_blank', 'noopener');

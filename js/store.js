@@ -966,6 +966,75 @@
     return 1;
   }
 
+  function getObatUnitOptions(o, extraSatuan, extraFaktor) {
+    const opts = [];
+    const seen = new Set();
+    if (o && typeof o === 'object') {
+      const sat1 = String(o.satuan_1 || o.satuan_dasar || 'Unit').trim() || 'Unit';
+      const sat2 = String(o.satuan_2 || o.satuan_sedang || '').trim();
+      const ras2 = sat2 ? Math.max(1, Number(o.rasio_2 || o.rasio_sedang || 1)) : 1;
+      const sat3 = String(o.satuan_3 || o.satuan_besar || '').trim();
+      const ras3 = sat3 ? Math.max(1, Number(o.rasio_3 || o.rasio_besar || 1)) : 1;
+      opts.push({
+        satuan: sat1,
+        faktor: 1,
+        tier: 'DASAR',
+        baseSatuan: sat1,
+        label: sat1 + ' (Dasar · 1)'
+      });
+      seen.add(sat1.toLowerCase());
+      if (sat2 && !seen.has(sat2.toLowerCase())) {
+        opts.push({
+          satuan: sat2,
+          faktor: ras2,
+          tier: 'SEDANG',
+          baseSatuan: sat1,
+          label: sat2 + ' (' + ras2 + ' ' + sat1 + ')'
+        });
+        seen.add(sat2.toLowerCase());
+      }
+      if (sat3 && !seen.has(sat3.toLowerCase())) {
+        opts.push({
+          satuan: sat3,
+          faktor: ras3,
+          tier: 'BESAR',
+          baseSatuan: sat1,
+          label: sat3 + ' (' + ras3 + ' ' + sat1 + ')'
+        });
+        seen.add(sat3.toLowerCase());
+      }
+      const ex = String(extraSatuan || '').trim();
+      if (ex && !seen.has(ex.toLowerCase())) {
+        const exF = Math.max(1, Number(extraFaktor || 1));
+        opts.push({
+          satuan: ex,
+          faktor: exF,
+          tier: 'LEGACY',
+          baseSatuan: sat1,
+          label: exF > 1 ? (ex + ' (' + exF + ' ' + sat1 + ')') : ex
+        });
+        seen.add(ex.toLowerCase());
+      }
+      return opts;
+    }
+    const baseCustom = String(extraSatuan || 'Box').trim() || 'Box';
+    const customF = Math.max(1, Number(extraFaktor || 1));
+    [baseCustom, 'Box', 'Strip', 'Botol', 'Tablet', 'Kapsul', 'Tube', 'Ampul', 'Pack', 'Karton', 'Unit'].forEach((u, i) => {
+      const k = u.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k);
+      const f = (i === 0) ? customF : 1;
+      opts.push({
+        satuan: u,
+        faktor: f,
+        tier: 'CUSTOM',
+        baseSatuan: baseCustom,
+        label: f > 1 ? (u + ' (×' + f + ')') : u
+      });
+    });
+    return opts;
+  }
+
   /**
    * Clinical Decision Support System (CDSS) Real-Time
    * Mengecek Alergi Pasien, DDI (Drug-Drug Interaction) & Golongan Keras/Prekursor/Narkotika
@@ -3637,6 +3706,7 @@
     isLowStock,
     isCriticalStock,
     calcSuggestedOrderQty,
+    getObatUnitOptions,
     checkCartCdss,
     getEffectiveObatPrice,
     getNearEdBatchInfo,

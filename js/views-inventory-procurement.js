@@ -10365,7 +10365,27 @@
    */
   let defectaTab = 'order';
   let defectaOrderQty = {};
+  let defectaOrderUnit = {};
   let defectaSelectedIds = new Set();
+
+  function _resolveDefectaUnitMeta(o) {
+    const baseSat = (o && String(o.satuan_1 || o.satuan_dasar || 'Unit').trim()) || 'Unit';
+    const curSat = String((o && defectaOrderUnit[o.id_obat]) || baseSat).trim() || baseSat;
+    const uOpts = (S() && typeof S().getObatUnitOptions === 'function')
+      ? S().getObatUnitOptions(o, curSat, 1)
+      : [{ satuan: baseSat, faktor: 1, tier: 'DASAR', baseSatuan: baseSat, label: baseSat + ' (Dasar)' }];
+    const matched = uOpts.find((u) => u.satuan.toLowerCase() === curSat.toLowerCase()) || uOpts[0];
+    const faktor = Math.max(1, Number((matched && matched.faktor) || 1));
+    const baseHpp = Number((o && (o.hpp_terakhir || o.hpp_avg)) || 0);
+    return {
+      uOpts,
+      sat: (matched && matched.satuan) || baseSat,
+      faktor,
+      baseSat,
+      baseHpp,
+      hppUnit: Math.round(baseHpp * faktor)
+    };
+  }
 
   function _renderDefectaTabContent(st) {
     const pbfLeadMap = {};
@@ -10457,7 +10477,7 @@
       return 'REGULER';
     };
 
-    const estTotalPo = lowStock.reduce((acc, o) => acc + getOrderQty(o) * Number(o.hpp_terakhir || o.hpp_avg || 0), 0);
+    const estTotalPo = lowStock.reduce((acc, o) => acc + getOrderQty(o) * _resolveDefectaUnitMeta(o).hppUnit, 0);
     let lostSalesList = [];
     try {
       const rawLs = localStorage.getItem('ons_lost_sales_v10') || localStorage.getItem('ons_dash_lost_sales_v1');
@@ -10700,14 +10720,19 @@
                       : '<span class="text-slate-400 text-[11px]">-</span>'}
                   </td>
                   <td class="text-right">
-                    <div class="flex items-center justify-end gap-1">
-                      <input type="number" min="1" value="${qtyOrder}" onchange="window.setDefectaOrderQty('${o.id_obat}', this.value)" class="ons-input font-mono-num text-right text-xs w-16 py-1 min-h-0 h-8 font-bold"/>
-                      <span class="text-[10px] text-slate-500 font-semibold">${S().esc(o.satuan_dasar)}</span>
-                    </div>
-                    <div class="text-[10px] font-mono-num text-slate-400 mt-0.5">
-                      ${S().rp(qtyOrder * Number(o.hpp_terakhir || o.hpp_avg || 0))}
-                      ${inPlan ? ` &bull; <span class="text-emerald-600 font-bold">Di Rencana (${inPlan.kuantitas})</span>` : ''}
-                    </div>
+                    ${(() => {
+                      const du = _resolveDefectaUnitMeta(o);
+                      const baseEq = qtyOrder * du.faktor;
+                      return `<div class="flex items-center justify-end gap-1">
+                        <input type="number" min="1" value="${qtyOrder}" onchange="window.setDefectaOrderQty('${o.id_obat}', this.value)" class="ons-input font-mono-num text-right text-xs w-16 py-1 min-h-0 h-8 font-bold"/>
+                        <select aria-label="Satuan pesan defecta ${S().esc(o.nama_dagang)}" onchange="window.setDefectaOrderUnit('${S().escJs(o.id_obat)}', this.value)" class="ons-select text-[11px] py-1 min-h-0 h-8 w-28">
+                          ${du.uOpts.map((u) => `<option value="${S().esc(u.satuan)}" ${u.satuan.toLowerCase() === du.sat.toLowerCase() ? 'selected' : ''}>${S().esc(u.label)}</option>`).join('')}
+                        </select>
+                      </div>
+                      <div class="text-[10px] font-mono-num text-slate-400 mt-0.5">
+                        ${du.faktor > 1 ? `<span class="text-blue-600 font-bold">= ${baseEq} ${S().esc(du.baseSat)}</span> &bull; ` : ''}${S().rp(qtyOrder * du.hppUnit)}${inPlan ? ` &bull; <span class="text-emerald-600 font-bold">Di Rencana (${inPlan.kuantitas} ${S().esc(inPlan.satuan || '')})</span>` : ''}
+                      </div>`;
+                    })()}
                   </td>
                   <td class="text-right whitespace-nowrap">
                     <div class="flex items-center justify-end gap-1">
@@ -10795,6 +10820,10 @@
   };
   global.setDefectaOrderQty = (idObat, val) => {
     defectaOrderQty[idObat] = Math.max(1, Number(val || 1));
+    global.renderActiveView();
+  };
+  global.setDefectaOrderUnit = (idObat, satVal) => {
+    defectaOrderUnit[idObat] = String(satVal || '').trim();
     global.renderActiveView();
   };
   global.setDefectaSearchQ = (v) => { defectaSearchQ = v || ''; global.renderActiveView(); };
@@ -10921,13 +10950,21 @@
       if (!groupKeyMap[key]) groupKeyMap[key] = { pbfName, jenisSp, items: [] };
       const s = S().getSellableStok(o.id_obat);
       const q = defectaOrderQty[o.id_obat] !== undefined ? Number(defectaOrderQty[o.id_obat]) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
+      const du = _resolveDefectaUnitMeta(o);
       groupKeyMap[key].items.push({
         id_obat: o.id_obat,
         nama_dagang: o.nama_dagang,
         golongan_bpom: jenisSp,
         qty: q,
-        satuan_dasar: o.satuan_dasar || 'Unit',
-        hpp_unit: Number(o.hpp_terakhir || o.hpp_avg || 0)
+        qty_dasar: q * du.faktor,
+        satuan: du.sat,
+        satuan_pesan: du.sat,
+        satuan_dasar: du.sat,
+        satuan_dasar_obat: du.baseSat,
+        faktor_konversi: du.faktor,
+        hpp_dasar: du.baseHpp,
+        hpp_terakhir: du.hppUnit,
+        hpp_unit: du.hppUnit
       });
     });
 
@@ -11013,6 +11050,7 @@
     const pbfName = o.pbf_utama || ((st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'Distributor Apotek');
     const g = String(o.golongan_bpom || '').toUpperCase();
     const golSp = ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(g) ? g : 'REGULER';
+    const du = _resolveDefectaUnitMeta(o);
     const itemObj = {
       id_obat: o.id_obat,
       nama_dagang: o.nama_dagang,
@@ -11020,12 +11058,18 @@
       zat_aktif: o.zat_aktif || '',
       golongan_bpom: o.golongan_bpom || 'BEBAS',
       jenis_sp: golSp,
-      satuan_dasar: o.satuan_dasar || 'Unit',
-      satuan: o.satuan_dasar || 'Unit',
+      satuan: du.sat,
+      satuan_pesan: du.sat,
+      satuan_dasar: du.sat,
+      satuan_dasar_obat: du.baseSat,
+      faktor_konversi: du.faktor,
       qty: q,
+      qty_dasar: q * du.faktor,
       kuantitas: q,
-      hpp_terakhir: Number(o.hpp_terakhir || o.hpp_avg || 0),
-      harga_beli: Number(o.hpp_terakhir || o.hpp_avg || 0),
+      hpp_dasar: du.baseHpp,
+      hpp_terakhir: du.hppUnit,
+      hpp_unit: du.hppUnit,
+      harga_beli: du.hppUnit,
       nama_supplier: pbfName,
       keterangan: 'Defecta Stok Tipis/Habis'
     };
@@ -11047,6 +11091,7 @@
       const q = defectaOrderQty[o.id_obat] !== undefined ? Math.max(1, Number(defectaOrderQty[o.id_obat])) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
       const g = String(o.golongan_bpom || '').toUpperCase();
       const golSp = ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(g) ? g : 'REGULER';
+      const du = _resolveDefectaUnitMeta(o);
       return {
         id_obat: o.id_obat,
         nama_dagang: o.nama_dagang,
@@ -11054,12 +11099,18 @@
         zat_aktif: o.zat_aktif || '',
         golongan_bpom: o.golongan_bpom || 'BEBAS',
         jenis_sp: golSp,
-        satuan_dasar: o.satuan_dasar || 'Unit',
-        satuan: o.satuan_dasar || 'Unit',
+        satuan: du.sat,
+        satuan_pesan: du.sat,
+        satuan_dasar: du.sat,
+        satuan_dasar_obat: du.baseSat,
+        faktor_konversi: du.faktor,
         qty: q,
+        qty_dasar: q * du.faktor,
         kuantitas: q,
-        hpp_terakhir: Number(o.hpp_terakhir || o.hpp_avg || 0),
-        harga_beli: Number(o.hpp_terakhir || o.hpp_avg || 0),
+        hpp_dasar: du.baseHpp,
+        hpp_terakhir: du.hppUnit,
+        hpp_unit: du.hppUnit,
+        harga_beli: du.hppUnit,
         nama_supplier: targetPbf,
         keterangan: 'Defecta Stok Terpilih'
       };
@@ -11086,6 +11137,7 @@
       const q = defectaOrderQty[o.id_obat] !== undefined ? Math.max(1, Number(defectaOrderQty[o.id_obat])) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
       const g = String(o.golongan_bpom || '').toUpperCase();
       const golSp = ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(g) ? g : 'REGULER';
+      const du = _resolveDefectaUnitMeta(o);
       grouped[pbf].push({
         id_obat: o.id_obat,
         nama_dagang: o.nama_dagang,
@@ -11093,12 +11145,18 @@
         zat_aktif: o.zat_aktif || '',
         golongan_bpom: o.golongan_bpom || 'BEBAS',
         jenis_sp: golSp,
-        satuan_dasar: o.satuan_dasar || 'Unit',
-        satuan: o.satuan_dasar || 'Unit',
+        satuan: du.sat,
+        satuan_pesan: du.sat,
+        satuan_dasar: du.sat,
+        satuan_dasar_obat: du.baseSat,
+        faktor_konversi: du.faktor,
         qty: q,
+        qty_dasar: q * du.faktor,
         kuantitas: q,
-        hpp_terakhir: Number(o.hpp_terakhir || o.hpp_avg || 0),
-        harga_beli: Number(o.hpp_terakhir || o.hpp_avg || 0),
+        hpp_dasar: du.baseHpp,
+        hpp_terakhir: du.hppUnit,
+        hpp_unit: du.hppUnit,
+        harga_beli: du.hppUnit,
         nama_supplier: pbf,
         keterangan: 'Defecta Stok Terpilih'
       });
@@ -11275,14 +11333,28 @@
     if (spItems.length) {
       grnItems = spItems.map((it, idx) => {
         const obat = st.masterObat.find((m) => m.id_obat === it.id_obat) || {};
-        const qtyPesan = Number(it.qty || it.qty_pesan || it.qty_order || 10);
+        const qtyPesan = Math.max(1, Number(it.qty || it.qty_pesan || it.qty_order || 10));
+        const spSat = String(it.satuan_pesan || it.satuan || it.satuan_dasar || obat.satuan_1 || obat.satuan_dasar || 'Unit').trim();
+        let faktor = Math.max(1, Number(it.faktor_konversi || 1));
+        if (faktor === 1 && obat && obat.id_obat && typeof S().getObatUnitOptions === 'function') {
+          const optMatch = S().getObatUnitOptions(obat, spSat, 1).find((u) => u.satuan.toLowerCase() === spSat.toLowerCase());
+          if (optMatch) faktor = Math.max(1, Number(optMatch.faktor || 1));
+        }
+        const qtyBase = Math.max(1, Number(it.qty_dasar || 0) > 0 ? Number(it.qty_dasar) : Math.round(qtyPesan * faktor));
+        const rawSpHpp = Number(it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp_terakhir !== undefined ? it.hpp_terakhir : 0));
+        const baseHpp = rawSpHpp > 0 ? Math.round(rawSpHpp / faktor) : Number(obat.hpp_terakhir || obat.hpp_avg || 0);
+        const baseSat = String(it.satuan_dasar_obat || obat.satuan_1 || obat.satuan_dasar || spSat).trim();
         return {
           id_obat: it.id_obat,
           no_batch: 'B-' + new Date().getFullYear() + '-SP' + (idx + 1),
           tgl_kadaluarsa: '2028-12-31',
-          qty_sp: qtyPesan,
-          qty_dasar: qtyPesan,
-          hpp_unit: Number(it.hpp_unit || it.hpp_terakhir || obat.hpp_terakhir || obat.hpp_avg || 0)
+          qty_sp: qtyBase,
+          qty_dasar: qtyBase,
+          sp_qty_order: qtyPesan,
+          sp_satuan_order: spSat,
+          sp_satuan_dasar: baseSat,
+          sp_faktor: faktor,
+          hpp_unit: baseHpp
         };
       });
     }
@@ -11908,11 +11980,18 @@
                   ${filteredPlans.length ? filteredPlans.map((p) => {
                     const sisaStok = p.id_obat ? S().getSellableStok(p.id_obat) : 0;
                     const pbfs = st.supplierPbf || [];
+                    const obPlan = (p.id_obat && Array.isArray(st.masterObat)) ? st.masterObat.find((m) => m.id_obat === p.id_obat) : null;
+                    const curPlanSat = String(p.satuan || (obPlan && (obPlan.satuan_1 || obPlan.satuan_dasar)) || 'Unit').trim();
+                    const planFaktor = Math.max(1, Number(p.faktor_konversi || 1));
+                    const planBaseSat = String(p.satuan_dasar_obat || (obPlan && (obPlan.satuan_1 || obPlan.satuan_dasar)) || curPlanSat).trim();
+                    const planOpts = (typeof S().getObatUnitOptions === 'function')
+                      ? S().getObatUnitOptions(obPlan, curPlanSat, planFaktor)
+                      : [{ satuan: curPlanSat, faktor: planFaktor, label: curPlanSat }];
                     return `<tr>
                       <td><input type="checkbox" aria-label="Pilih ${S().esc(p.nama_produk)}" ${p.selected ? 'checked' : ''} onchange="window.togglePlanSelected('${S().escJs(p.id_plan)}', this.checked)"/></td>
                       <td>
                         <div class="font-bold text-xs">${S().esc(p.nama_produk)}</div>
-                        <div class="text-[10px]" style="color:var(--ons-text-soft)">${S().esc(p.satuan || 'Unit')} &bull; Subtotal: <b class="font-mono-num">${S().rp(Number(p.kuantitas || 0) * Number(p.harga_beli || 0))}</b></div>
+                        <div class="text-[10px]" style="color:var(--ons-text-soft)">${S().esc(curPlanSat)}${planFaktor > 1 ? ` (= ${Number(p.kuantitas || 1) * planFaktor} ${S().esc(planBaseSat)})` : ''} &bull; Subtotal: <b class="font-mono-num">${S().rp(Number(p.kuantitas || 0) * Number(p.harga_beli || 0))}</b></div>
                       </td>
                       <td>
                         <select class="ons-select text-[11px] py-1 min-h-0 w-28" onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'jenis_sp', this.value)">
@@ -11925,7 +12004,14 @@
                           ${p.nama_supplier && !pbfs.some((sup) => sup.nama_pbf === p.nama_supplier) ? `<option value="${S().esc(p.nama_supplier)}" selected>${S().esc(p.nama_supplier)}</option>` : ''}
                         </select>
                       </td>
-                      <td><input type="number" min="1" class="ons-input text-xs font-mono-num text-right w-20 py-1 min-h-0" value="${Number(p.kuantitas || 1)}" onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'kuantitas', Number(this.value||1))"/></td>
+                      <td>
+                        <div class="flex items-center gap-1">
+                          <input type="number" min="1" class="ons-input text-xs font-mono-num text-right w-20 py-1 min-h-0" value="${Number(p.kuantitas || 1)}" onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'kuantitas', Number(this.value||1))"/>
+                          <select aria-label="Pilih satuan rencana ${S().esc(p.nama_produk)}" class="ons-select text-[11px] py-1 min-h-0 w-28" onchange="window.changePurchasePlanUnit('${S().escJs(p.id_plan)}', this.value)">
+                            ${planOpts.map((u) => `<option value="${S().esc(u.satuan)}" ${u.satuan.toLowerCase() === curPlanSat.toLowerCase() ? 'selected' : ''}>${S().esc(u.label)}</option>`).join('')}
+                          </select>
+                        </div>
+                      </td>
                       <td class="text-right font-mono-num text-xs font-bold ${sisaStok <= 0 ? 'text-red-600' : ''}">${sisaStok}</td>
                       <td><input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num text-right w-28 py-1 min-h-0" value="${S().formatDots(p.harga_beli || 0)}" oninput="window.maskNumberInput(this)" onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'harga_beli', window.parseNumber(this.value))"/></td>
                       <td><input class="ons-input text-xs w-36 py-1 min-h-0" value="${S().esc(p.keterangan || '')}" placeholder="Catatan..." onchange="window.updatePurchasePlanField('${S().escJs(p.id_plan)}', 'keterangan', this.value)"/></td>
@@ -12226,7 +12312,7 @@
                     <td><input type="date" class="ons-input text-xs w-32" value="${S().esc(S().normalizeDateIso ? S().normalizeDateIso(it.tgl_kadaluarsa) : (it.tgl_kadaluarsa || ''))}" onchange="window.updateGrnItem(${idx}, 'tgl_kadaluarsa', this.value)"/></td>
                     <td>
                       <input type="number" min="1" class="ons-input font-mono-num text-xs w-18 text-right" value="${it.qty_dasar}" onchange="window.updateGrnItem(${idx}, 'qty_dasar', Number(this.value||1))"/>
-                      ${Number(it.qty_sp || 0) > 0 ? `<div class="text-[10px] font-mono-num mt-0.5 ${Number(it.qty_dasar) === Number(it.qty_sp) ? 'text-emerald-600' : (Number(it.qty_dasar) < Number(it.qty_sp) ? 'text-amber-600 font-bold' : 'text-blue-600 font-bold')}">SP: ${it.qty_sp} (${Number(it.qty_dasar) === Number(it.qty_sp) ? 'Cocok' : (Number(it.qty_dasar) < Number(it.qty_sp) ? 'Kurang' : '+' + (Number(it.qty_dasar) - Number(it.qty_sp)))})</div>` : ''}
+                      ${Number(it.qty_sp || 0) > 0 ? `<div class="text-[10px] font-mono-num mt-0.5 ${Number(it.qty_dasar) === Number(it.qty_sp) ? 'text-emerald-600' : (Number(it.qty_dasar) < Number(it.qty_sp) ? 'text-amber-600 font-bold' : 'text-blue-600 font-bold')}">SP: ${it.qty_sp}${Number(it.sp_faktor || 1) > 1 ? ` (${it.sp_qty_order} ${S().esc(it.sp_satuan_order || '')})` : ''} (${Number(it.qty_dasar) === Number(it.qty_sp) ? 'Cocok' : (Number(it.qty_dasar) < Number(it.qty_sp) ? 'Kurang' : '+' + (Number(it.qty_dasar) - Number(it.qty_sp)))})</div>` : ''}
                     </td>
                     <td><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xs w-24 text-right" value="${S().formatDots(it.hpp_unit)}" oninput="window.maskNumberInput(this)" onchange="window.updateGrnItem(${idx}, 'hpp_unit', window.parseNumber(this.value))"/></td>
                     <td><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xs w-20 text-right" value="${S().formatDots(dItem)}" oninput="window.maskNumberInput(this)" onchange="window.updateGrnItem(${idx}, 'diskon_item', window.parseNumber(this.value))"/></td>
@@ -12767,6 +12853,7 @@
     if (!o) return global.toast('Produk tidak ditemukan di katalog.', 'warn');
     const plans = _readLocalList(PLANS_KEY);
     const s = S().getSellableStok(o.id_obat);
+    const du = _resolveDefectaUnitMeta(o);
     const defaultQty = qtyCustom !== undefined ? Math.max(1, Number(qtyCustom)) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
     const exist = plans.find((p) => String(p.id_obat).trim() === sId);
     if (exist) {
@@ -12781,8 +12868,11 @@
         jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
         nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
         kuantitas: defaultQty,
-        satuan: o.satuan_dasar || 'Unit',
-        harga_beli: Number(o.hpp_terakhir || o.hpp_avg || 0),
+        satuan: du.sat,
+        satuan_dasar_obat: du.baseSat,
+        faktor_konversi: du.faktor,
+        hpp_dasar: du.baseHpp,
+        harga_beli: du.hppUnit,
         keterangan: keterangan || 'Rencana dari Defecta',
         selected: true
       });
@@ -12879,6 +12969,38 @@
     const target = plans.find((p) => p.id_plan === idPlan);
     if (!target) return;
     target[field] = (field === 'harga_beli' || field === 'kuantitas') ? (window.parseNumber ? window.parseNumber(val) : Number(val || 0)) : val;
+    if (field === 'harga_beli') {
+      const f = Math.max(1, Number(target.faktor_konversi || 1));
+      target.hpp_dasar = f > 0 ? Math.round(Number(target.harga_beli || 0) / f) : Number(target.harga_beli || 0);
+    }
+    _writeLocalList(PLANS_KEY, plans);
+    global.renderActiveView();
+  };
+
+  global.changePurchasePlanUnit = (idPlan, satVal) => {
+    const st = S().AppState;
+    const plans = _readLocalList(PLANS_KEY);
+    const target = plans.find((p) => p.id_plan === idPlan);
+    if (!target) return;
+    const obRef = (target.id_obat && Array.isArray(st.masterObat)) ? st.masterObat.find((m) => m.id_obat === target.id_obat) : null;
+    const sat = String(satVal || '').trim();
+    const uOpts = (typeof S().getObatUnitOptions === 'function')
+      ? S().getObatUnitOptions(obRef, sat, 1)
+      : [{ satuan: sat || 'Unit', faktor: 1, baseSatuan: sat || 'Unit' }];
+    const chosen = uOpts.find((u) => u.satuan.toLowerCase() === sat.toLowerCase()) || uOpts[0];
+    if (!chosen) return;
+    const oldF = Math.max(1, Number(target.faktor_konversi || 1));
+    const oldHpp = Number(target.harga_beli || 0);
+    const catBase = obRef ? Math.max(0, Number(obRef.hpp_terakhir || obRef.hpp_avg || 0)) : 0;
+    const baseHpp = Number(target.hpp_dasar || 0) > 0
+      ? Number(target.hpp_dasar)
+      : (oldHpp > 0 ? Math.round(oldHpp / oldF) : catBase);
+    const newF = Math.max(1, Number(chosen.faktor || 1));
+    target.satuan = chosen.satuan;
+    target.satuan_dasar_obat = (obRef && String(obRef.satuan_1 || obRef.satuan_dasar || '').trim()) || target.satuan_dasar_obat || chosen.baseSatuan || chosen.satuan;
+    target.faktor_konversi = newF;
+    target.hpp_dasar = baseHpp;
+    target.harga_beli = Math.round(baseHpp * newF);
     _writeLocalList(PLANS_KEY, plans);
     global.renderActiveView();
   };
@@ -13045,15 +13167,26 @@
     const st = S().AppState;
     for (const grp of groups) {
       const pbfObj = (st.supplierPbf || []).find((p) => p.nama_pbf === grp.sup || p.id_pbf === grp.sup);
-      const spItems = grp.items.map((it) => ({
-        id_obat: it.id_obat || ('PLAN-' + it.id_plan),
-        nama_dagang: it.nama_produk || it.nama_dagang,
-        golongan_bpom: grp.jenis,
-        qty: Number(it.kuantitas || 1),
-        satuan_dasar: it.satuan || 'Unit',
-        hpp_unit: Number(it.harga_beli || 0),
-        keterangan: it.keterangan || ''
-      }));
+      const spItems = grp.items.map((it) => {
+        const satOrd = it.satuan || 'Unit';
+        const f = Math.max(1, Number(it.faktor_konversi || 1));
+        const q = Math.max(1, Number(it.kuantitas || 1));
+        return {
+          id_obat: it.id_obat || ('PLAN-' + it.id_plan),
+          nama_dagang: it.nama_produk || it.nama_dagang,
+          golongan_bpom: grp.jenis,
+          qty: q,
+          qty_dasar: q * f,
+          satuan: satOrd,
+          satuan_pesan: satOrd,
+          satuan_dasar: satOrd,
+          satuan_dasar_obat: it.satuan_dasar_obat || satOrd,
+          faktor_konversi: f,
+          hpp_dasar: Number(it.hpp_dasar || 0) || (f > 0 ? Math.round(Number(it.harga_beli || 0) / f) : Number(it.harga_beli || 0)),
+          hpp_unit: Number(it.harga_beli || 0),
+          keterangan: it.keterangan || ''
+        };
+      });
 
       try {
         await API().callApi('sp.save', {
@@ -16908,7 +17041,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.108.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.109.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

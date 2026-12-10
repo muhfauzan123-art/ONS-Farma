@@ -744,7 +744,7 @@
     const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
     const nowIso = new Date().toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.108.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.109.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1153,7 +1153,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.108.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.109.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -1879,6 +1879,34 @@
       // Validasi Pemisahan Regulasi BPOM CDOB:
       // Obat Bebas/Reguler, Prekursor, OOT, Psikotropika, dan Narkotika WAJIB SP terpisah!
       const resolver = (typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp : null);
+      if (hasExplicitItems) {
+        const masterMap = {};
+        (db.master_obat || []).forEach((mo) => { if (mo.id_obat) masterMap[mo.id_obat] = mo; });
+        spItems = spItems.map((it) => {
+          const clone = Object.assign({}, it);
+          const ob = clone.id_obat ? masterMap[clone.id_obat] : null;
+          const baseSat = (ob && String(ob.satuan_1 || ob.satuan_dasar || 'Unit').trim()) || String(clone.satuan_dasar_obat || clone.satuan_dasar || clone.satuan || 'Unit').trim() || 'Unit';
+          const ordSat = String(clone.satuan_pesan || clone.satuan || clone.satuan_dasar || baseSat).trim() || baseSat;
+          let f = Math.max(1, Number(clone.faktor_konversi || 1));
+          if (ob) {
+            const s2 = String(ob.satuan_2 || ob.satuan_sedang || '').trim();
+            const r2 = s2 ? Math.max(1, Number(ob.rasio_2 || ob.rasio_sedang || 1)) : 1;
+            const s3 = String(ob.satuan_3 || ob.satuan_besar || '').trim();
+            const r3 = s3 ? Math.max(1, Number(ob.rasio_3 || ob.rasio_besar || 1)) : 1;
+            if (ordSat.toLowerCase() === baseSat.toLowerCase()) f = 1;
+            else if (s2 && ordSat.toLowerCase() === s2.toLowerCase()) f = r2;
+            else if (s3 && ordSat.toLowerCase() === s3.toLowerCase()) f = r3;
+          }
+          const q = Math.max(1, Number(clone.qty || clone.qty_pesan || clone.qty_order || 1));
+          clone.satuan = ordSat;
+          clone.satuan_pesan = ordSat;
+          clone.satuan_dasar = ordSat;
+          clone.satuan_dasar_obat = baseSat;
+          clone.faktor_konversi = f;
+          clone.qty_dasar = q * f;
+          return clone;
+        });
+      }
       if (resolver && (hasExplicitItems || (d.golongan_sp && existing && String(existing.golongan_sp || '').toUpperCase() !== golSp))) {
         for (const it of spItems) {
           const itemGol = resolver(it);
@@ -1901,7 +1929,13 @@
             TANGGAL: isoToday,
             GOLONGAN_SP: golSp,
             NAMA_PBF: namaPbf,
-            DAFTAR_OBAT: spItems.map((it, idx) => (idx + 1) + '. ' + (it.nama_dagang || it.id_obat) + ' (' + (it.qty || it.qty_pesan || it.qty_order || 0) + ' ' + (it.satuan_dasar || 'Unit') + ')').join('; '),
+            DAFTAR_OBAT: spItems.map((it, idx) => {
+              const q = Number(it.qty || it.qty_pesan || it.qty_order || 0);
+              const f = Math.max(1, Number(it.faktor_konversi || 1));
+              const s = it.satuan_pesan || it.satuan_dasar || it.satuan || 'Unit';
+              const b = it.satuan_dasar_obat || '';
+              return (idx + 1) + '. ' + (it.nama_dagang || it.id_obat) + ' (' + q + ' ' + s + (f > 1 && b ? (' / ' + (q * f) + ' ' + b) : '') + ')';
+            }).join('; '),
             ESTIMASI_TOTAL: estTotal
           }),
           Status: 'MENUNGGU_TTD',
