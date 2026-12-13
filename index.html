@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.123.0"/>
+  <meta name="application-version" content="v18.126.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.123.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.126.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.123.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.123.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.126.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.126.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.123.0"></script>
-  <script src="./js/config.js?v=18.123.0"></script>
-  <script src="./js/struk-engine.js?v=18.123.0"></script>
-  <script src="./js/api-turbo.js?v=18.123.0"></script>
-  <script src="./js/store.js?v=18.123.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.123.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.126.0"></script>
+  <script src="./js/config.js?v=18.126.0"></script>
+  <script src="./js/struk-engine.js?v=18.126.0"></script>
+  <script src="./js/api-turbo.js?v=18.126.0"></script>
+  <script src="./js/store.js?v=18.126.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.126.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -122,7 +122,7 @@
           label: 'Pelayanan Apotek & Klinik',
           items: [
             {
-              viewId: 'klinis', label: 'Pelayanan Apotek', icon: 'clinical', badgeKey: 'erxPending', badgeTone: 'info',
+              viewId: 'klinis', label: 'Pelayanan Apotek', icon: 'clinical', badgeKey: 'erxPending', badgeLabel: 'Antre', badgeTitle: 'Resep antre / belum selesai validasi APJ', badgeTone: 'info',
               desc: 'Resep dokter, skrining SOAP, racikan, etiket BUD, PIO, kalkulator dosis & MESO BPOM.',
               kw: 'pelayanan apotek klinis resep dokter skrining soap racikan etiket bud kalkulator dosis pio meso',
               tabs: [
@@ -164,7 +164,7 @@
           label: 'Persediaan & Pengadaan',
           items: [
             {
-              viewId: 'gudang', label: 'Persediaan', icon: 'inventory', badgeKey: 'nearEd', badgeTone: 'danger',
+              viewId: 'gudang', label: 'Persediaan', icon: 'inventory', badgeKey: 'nearEd', badgeLabel: 'Near-ED', badgeTitle: 'Batch near-ED (<=90 hari) atau kedaluwarsa perlu tindakan', badgeTone: 'danger',
               desc: 'Stok kadaluarsa FEFO, stok opname, penyesuaian, mutasi perpindahan & kartu stok BPOM.',
               kw: 'persediaan stok gudang kadaluarsa batch fefo batas retur opname penyesuaian perpindahan kartu stok monitor suhu',
               tabs: [
@@ -177,7 +177,7 @@
               ]
             },
             {
-              viewId: 'faktur', label: 'Pembelian', icon: 'cart', badgeKey: 'lowStock', badgeTone: '',
+              viewId: 'faktur', label: 'Pembelian', icon: 'cart', badgeKey: 'lowStock', badgeLabel: 'Stok Menipis', badgeTitle: 'Produk dengan stok menipis atau habis perlu rencana pembelian', badgeTone: '',
               desc: 'Rencana pembelian, Surat Pesanan (SP) BPOM, faktur PBF, retur & pelunasan utang.',
               kw: 'pembelian pengadaan faktur defecta rencana surat pesanan sp bpom terima grn scan analisa harga retur hutang utang',
               tabs: [
@@ -188,7 +188,7 @@
               ]
             },
             {
-              viewId: 'konsinyasi', label: 'Konsinyasi', icon: 'handshake', badgeKey: 'konsinyasiUnsettled', badgeTone: 'bg-indigo-500/10 text-indigo-600',
+              viewId: 'konsinyasi', label: 'Konsinyasi', icon: 'handshake', badgeKey: 'konsinyasiUnsettled', badgeLabel: 'Belum Setor', badgeTitle: 'Nota konsinyasi belum disetor', badgeTone: 'bg-indigo-500/10 text-indigo-600',
               desc: 'Penerimaan barang titip jual (konsinyasi masuk), rekonsiliasi setoran barang laku, retur & stok fisik penitip.',
               kw: 'konsinyasi konsinyasi-masuk titip jual penitip distributor supplier bagi hasil laku bayar settlement retur konsinyasi stok konsinyasi',
               tabs: [
@@ -426,7 +426,7 @@
                   ${svgIcon(item.icon, 'ons-menu-icon')}
                   <span class="truncate ons-hide-collapsed font-semibold">${ONSStore.esc(item.label)}</span>
                 </button>
-                ${bVal > 0 ? `<span class="ons-nav-badge ons-hide-collapsed ${item.badgeTone || ''}">${bVal}</span>` : ''}
+                ${bVal > 0 ? `<span class="ons-nav-badge ons-hide-collapsed ${item.badgeTone || ''}" title="${ONSStore.esc(bVal + ' ' + (item.badgeTitle || item.badgeLabel || ''))}">${bVal}${item.badgeLabel ? ' ' + ONSStore.esc(item.badgeLabel) : ''}</span>` : ''}
                 ${hasTabs ? `<button type="button"
                   data-subcaret-id="${item.viewId}"
                   aria-label="Buka atau tutup sub-menu ${ONSStore.esc(item.label)}"
@@ -2277,10 +2277,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.123.0):
+       * Lazy Module Loader ERP (v18.126.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.123.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.126.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;

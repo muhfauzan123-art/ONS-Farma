@@ -14144,15 +14144,36 @@ S. prn 3 dd 1 tab</textarea>
     return ((parts[0] && parts[0][0]) || 'A').toUpperCase() + ((parts[1] && parts[1][0]) || '').toUpperCase();
   }
 
+  global._onProfileImgErr = (imgEl) => {
+    try {
+      if (!imgEl) return;
+      const src = String(imgEl.getAttribute('src') || imgEl.src || '');
+      const m = src.match(/(?:\/d\/|[?&]id=)([A-Za-z0-9_-]{10,})/);
+      if (m && m[1] && imgEl.dataset.fbTried !== '1') {
+        imgEl.dataset.fbTried = '1';
+        imgEl.src = 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w600';
+        return;
+      }
+      imgEl.style.display = 'none';
+      const parent = imgEl.parentElement;
+      const fb = parent && parent.querySelector('[data-ons-fallback]');
+      if (fb) {
+        fb.classList.remove('hidden');
+        fb.classList.add('flex');
+      }
+    } catch (_) {}
+  };
+
   function renderProfileMediaInner(kind, url, ownerName) {
-    const cleanUrl = String(url || '').trim();
+    const rawUrl = String(url || '').trim();
+    const cleanUrl = (S().normalizeMediaUrl ? S().normalizeMediaUrl(rawUrl) : rawUrl);
+    const fbHtml = kind === 'foto'
+      ? `<span>${S().esc(getOwnerInitials(ownerName))}</span>`
+      : `<span class="text-xs font-extrabold" style="color:var(--ons-primary)">LOGO</span>`;
     if (cleanUrl) {
-      return `<img src="${S().esc(cleanUrl)}" alt="${kind === 'foto' ? 'Foto Pemilik' : 'Logo Usaha'}" class="w-full h-full object-cover"/>`;
+      return `<img src="${S().esc(cleanUrl)}" alt="${kind === 'foto' ? 'Foto Pemilik' : 'Logo Usaha'}" class="w-full h-full object-cover" referrerpolicy="no-referrer" onerror="window._onProfileImgErr&&window._onProfileImgErr(this)"/><span data-ons-fallback class="hidden w-full h-full items-center justify-center">${fbHtml}</span>`;
     }
-    if (kind === 'foto') {
-      return `<span>${S().esc(getOwnerInitials(ownerName))}</span>`;
-    }
-    return `<span class="text-xs font-extrabold" style="color:var(--ons-primary)">LOGO</span>`;
+    return fbHtml;
   }
 
   function renderDocUploadRow(docKey, labelText, acceptTypes, currentUrl, currentName) {
@@ -14212,11 +14233,16 @@ S. prn 3 dd 1 tab</textarea>
   }
 
     function renderProfileTabHtml(prof, canEdit) {
-    const fotoUrl = profileMediaDraft.foto !== null ? profileMediaDraft.foto : (prof.foto_pemilik_url || '');
-    const logoUrl = profileMediaDraft.logo !== null ? profileMediaDraft.logo : (prof.logo_usaha_url || '');
+    const isOwner = S().getRole() === 'Pemilik';
+    const fotoUrlRaw = profileMediaDraft.foto !== null ? profileMediaDraft.foto : (prof.foto_pemilik_url || '');
+    const logoUrlRaw = profileMediaDraft.logo !== null ? profileMediaDraft.logo : (prof.logo_usaha_url || '');
+    const fotoUrl = S().normalizeMediaUrl ? S().normalizeMediaUrl(fotoUrlRaw) : fotoUrlRaw;
+    const logoUrl = S().normalizeMediaUrl ? S().normalizeMediaUrl(logoUrlRaw) : logoUrlRaw;
     const merged = Object.assign({}, prof, { foto_pemilik_url: fotoUrl, logo_usaha_url: logoUrl });
     const comp = S().getProfileCompleteness(merged);
     const ro = canEdit ? '' : 'readonly';
+    const ownerRo = isOwner ? '' : 'readonly';
+    const ownerOnlyTag = (canEdit && !isOwner) ? ' <span class="ml-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">(Khusus Pemilik)</span>' : '';
     const curTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('ons_prof_theme')) || 'royal-blue';
 
     return `<div class="space-y-6 ons-view-enter text-xs">
@@ -14585,8 +14611,8 @@ S. prn 3 dd 1 tab</textarea>
                   <span class="ons-form-sublabel block">Standar integrasi NPWP/NIK 16 digit Ditjen Pajak RI terbaru.</span>
                 </div>
                 <div>
-                  <label class="ons-form-label">No. NPWP Badan / Perusahaan</label>
-                  <input id="profNpwpUsaha" ${ro} class="ons-input font-mono-num text-xs w-full font-semibold" value="${S().esc(merged.npwp_usaha || '')}" placeholder="85.112.409.1-805.000"/>
+                  <label class="ons-form-label">No. NPWP Badan / Perusahaan${ownerOnlyTag}</label>
+                  <input id="profNpwpUsaha" ${ownerRo} class="ons-input font-mono-num text-xs w-full font-semibold ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.npwp_usaha || '')}" placeholder="85.112.409.1-805.000"/>
                   <span class="ons-form-sublabel block">NPWP resmi untuk penerbitan faktur pajak elektronik.</span>
                 </div>
               </div>
@@ -14628,26 +14654,26 @@ S. prn 3 dd 1 tab</textarea>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label class="ons-form-label text-[11px]">Nama Lengkap Pemilik / Direktur</label>
-                    <input id="profNamaPemilik" ${ro} class="ons-input text-xs w-full font-semibold" value="${S().esc(merged.nama_pemilik || '')}" placeholder="Nama Pemilik" oninput="window.refreshProfileKopPreview()"/>
+                    <label class="ons-form-label text-[11px]">Nama Lengkap Pemilik / Direktur${ownerOnlyTag}</label>
+                    <input id="profNamaPemilik" ${ownerRo} class="ons-input text-xs w-full font-semibold ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.nama_pemilik || '')}" placeholder="Nama Pemilik" oninput="window.refreshProfileKopPreview()"/>
                   </div>
                   <div>
-                    <label class="ons-form-label text-[11px]">No. WhatsApp / HP</label>
-                    <input id="profWaPemilik" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc(merged.wa_pemilik || '')}" placeholder="08xxxxxxxxxx" oninput="window.refreshProfileKopPreview()"/>
+                    <label class="ons-form-label text-[11px]">No. WhatsApp / HP${ownerOnlyTag}</label>
+                    <input id="profWaPemilik" ${ownerRo} class="ons-input font-mono-num text-xs w-full ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.wa_pemilik || '')}" placeholder="08xxxxxxxxxx" oninput="window.refreshProfileKopPreview()"/>
                   </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div class="sm:col-span-1">
-                    <label class="ons-form-label text-[11px]">Email Pemilik</label>
-                    <input id="profEmailPemilik" ${ro} class="ons-input text-xs w-full" value="${S().esc(merged.email_pemilik || '')}" placeholder="email@..."/>
+                    <label class="ons-form-label text-[11px]">Email Pemilik${ownerOnlyTag}</label>
+                    <input id="profEmailPemilik" ${ownerRo} class="ons-input text-xs w-full ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.email_pemilik || '')}" placeholder="email@..."/>
                   </div>
                   <div class="sm:col-span-1">
-                    <label class="ons-form-label text-[11px]">No. KTP Pemilik (NIK)</label>
-                    <input id="profKtpPemilik" ${ro} class="ons-input font-mono-num text-xs w-full font-semibold" value="${S().esc(merged.ktp_pemilik || '')}" placeholder="NIK KTP"/>
+                    <label class="ons-form-label text-[11px]">No. KTP Pemilik (NIK)${ownerOnlyTag}</label>
+                    <input id="profKtpPemilik" ${ownerRo} class="ons-input font-mono-num text-xs w-full font-semibold ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.ktp_pemilik || '')}" placeholder="NIK KTP"/>
                   </div>
                   <div class="sm:col-span-1">
-                    <label class="ons-form-label text-[11px]">No. NPWP Pemilik</label>
-                    <input id="profNpwpPemilik" ${ro} class="ons-input font-mono-num text-xs w-full font-semibold" value="${S().esc(merged.npwp_pemilik || '')}" placeholder="NPWP Pribadi"/>
+                    <label class="ons-form-label text-[11px]">No. NPWP Pemilik${ownerOnlyTag}</label>
+                    <input id="profNpwpPemilik" ${ownerRo} class="ons-input font-mono-num text-xs w-full font-semibold ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.npwp_pemilik || '')}" placeholder="NPWP Pribadi"/>
                   </div>
                 </div>
                 ${renderDocUploadRow('ktp_pemilik', 'Berkas KTP Pemilik (PDF/Foto) :', '.pdf,image/*', merged.file_ktp_url || '', merged.file_ktp_name || (merged.ktp_pemilik ? 'KTP_Pemilik.pdf' : ''))}
@@ -14779,23 +14805,23 @@ S. prn 3 dd 1 tab</textarea>
             <!-- Input Fields Rekening -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
               <div>
-                <label class="ons-form-label">Nama Bank Rekening <span class="text-rose-500">*</span></label>
-                <input id="profBankNama" ${ro} class="ons-input text-xs w-full font-bold" value="${S().esc(merged.bank_nama || '')}" placeholder="Nama Bank" oninput="window.refreshBankCardMockup()"/>
+                <label class="ons-form-label">Nama Bank Rekening <span class="text-rose-500">*</span>${ownerOnlyTag}</label>
+                <input id="profBankNama" ${ownerRo} class="ons-input text-xs w-full font-bold ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.bank_nama || '')}" placeholder="Nama Bank" oninput="window.refreshBankCardMockup()"/>
               </div>
               <div>
-                <label class="ons-form-label">Kantor Cabang Bank</label>
-                <input id="profBankCabang" ${ro} class="ons-input text-xs w-full font-medium" value="${S().esc(merged.bank_cabang || '')}" placeholder="Kantor Cabang" oninput="window.refreshBankCardMockup()"/>
+                <label class="ons-form-label">Kantor Cabang Bank${ownerOnlyTag}</label>
+                <input id="profBankCabang" ${ownerRo} class="ons-input text-xs w-full font-medium ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.bank_cabang || '')}" placeholder="Kantor Cabang" oninput="window.refreshBankCardMockup()"/>
               </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label class="ons-form-label">Nama Pemilik Akun Rekening <span class="text-rose-500">*</span></label>
-                <input id="profBankAkun" ${ro} class="ons-input text-xs w-full font-bold" value="${S().esc(merged.bank_akun_nama || '')}" placeholder="Nama Akun" oninput="window.refreshBankCardMockup()"/>
+                <label class="ons-form-label">Nama Pemilik Akun Rekening <span class="text-rose-500">*</span>${ownerOnlyTag}</label>
+                <input id="profBankAkun" ${ownerRo} class="ons-input text-xs w-full font-bold ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.bank_akun_nama || '')}" placeholder="Nama Akun" oninput="window.refreshBankCardMockup()"/>
               </div>
               <div>
-                <label class="ons-form-label">Nomor Rekening Bank <span class="text-rose-500">*</span></label>
-                <input id="profBankNo" ${ro} class="ons-input font-mono-num text-xs w-full font-bold" value="${S().esc(merged.bank_nomor_rekening || '')}" placeholder="Nomor Rekening" oninput="window.refreshBankCardMockup()"/>
+                <label class="ons-form-label">Nomor Rekening Bank <span class="text-rose-500">*</span>${ownerOnlyTag}</label>
+                <input id="profBankNo" ${ownerRo} class="ons-input font-mono-num text-xs w-full font-bold ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.bank_nomor_rekening || '')}" placeholder="Nomor Rekening" oninput="window.refreshBankCardMockup()"/>
               </div>
             </div>
 
@@ -15952,7 +15978,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.123.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.126.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -16365,23 +16391,79 @@ S. prn 3 dd 1 tab</textarea>
     try {
       const b64 = String(dataUrl || '').split(',')[1] || '';
       if (!b64 || typeof atob !== 'function') return '';
-      const rawBin = atob(b64.slice(0, 240000));
+      const rawBin = atob(b64.slice(0, 320000));
+      return _extractPdfTextFromBinaryStr(rawBin);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function _extractPdfTextFromBinaryStr(rawBin) {
+    try {
+      const s = String(rawBin || '');
       const chunks = [];
-      const litRe = /\(([^()]{3,160})\)/g;
+      const litRe = /\(([^()]{2,200})\)/g;
       let m;
-      while ((m = litRe.exec(rawBin)) !== null) {
-        const cleaned = m[1].replace(/\\([()\\])/g, '$1').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim();
-        if (cleaned.length >= 3 && /[A-Za-z0-9]/.test(cleaned)) {
+      while ((m = litRe.exec(s)) !== null) {
+        const cleaned = m[1]
+          .replace(/\\n/g, ' ')
+          .replace(/\\r/g, ' ')
+          .replace(/\\([()\\])/g, '$1')
+          .replace(/[^\x20-\x7E]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (cleaned.length >= 2 && /[A-Za-z0-9]/.test(cleaned)) {
           const printableRatio = cleaned.replace(/[^A-Za-z0-9 .,:;/\-@()]/g, '').length / cleaned.length;
           if (printableRatio >= 0.72) chunks.push(cleaned);
         }
-        if (chunks.length >= 160) break;
+        if (chunks.length >= 240) break;
       }
       if (chunks.length) return chunks.join('\n');
-      const plain = rawBin.replace(/[^\x20-\x7E\r\n]/g, ' ');
-      return plain.split(/\r?\n/).filter((ln) => /(SIA|NIB|NPWP|NIK|NITKU|SIPA|STRA|APOTEK|REKENING|BANK|BERLAKU|NAMA|ALAMAT)/i.test(ln)).slice(0, 60).join('\n');
+      const plain = s.replace(/[^\x20-\x7E\r\n]/g, ' ');
+      return plain.split(/\r?\n/).filter((ln) => /(SIA|NIB|NPWP|NIK|NITKU|SIPA|STRA|APOTEK|REKENING|BANK|BERLAKU|NAMA|ALAMAT|KOTA|PROVINSI|KODE\s*POS)/i.test(ln)).slice(0, 80).join('\n');
     } catch (_) {
       return '';
+    }
+  }
+
+  async function _extractPdfTextWithDecompress(rawDataUrl) {
+    try {
+      const b64 = String(rawDataUrl || '').split(',')[1] || '';
+      if (!b64 || typeof atob !== 'function') return '';
+      const rawBin = atob(b64.slice(0, 480000));
+      const directTxt = _extractPdfTextFromBinaryStr(rawBin);
+      if (directTxt && directTxt.length >= 24 && /(SIA|NIB|NPWP|NIK|NITKU|SIPA|STRA|APOTEK|REKENING|BANK|NAMA|ALAMAT)/i.test(directTxt)) {
+        return directTxt;
+      }
+      if (typeof DecompressionStream !== 'function') return directTxt;
+      const outChunks = [];
+      const stRe = /stream\r?\n([\s\S]{8,120000}?)\r?\nendstream/g;
+      let sm;
+      while ((sm = stRe.exec(rawBin)) !== null) {
+        const bodyStr = sm[1];
+        const u8 = new Uint8Array(bodyStr.length);
+        for (let i = 0; i < bodyStr.length; i++) u8[i] = bodyStr.charCodeAt(i) & 0xff;
+        const fmts = ['deflate', 'deflate-raw'];
+        for (let fi = 0; fi < fmts.length; fi++) {
+          try {
+            const ds = new DecompressionStream(fmts[fi]);
+            const writer = ds.writable.getWriter();
+            writer.write(u8);
+            writer.close();
+            const buf = await new Response(ds.readable).arrayBuffer();
+            const decBytes = new Uint8Array(buf);
+            let decStr = '';
+            for (let j = 0; j < decBytes.length; j++) decStr += String.fromCharCode(decBytes[j]);
+            const txt = _extractPdfTextFromBinaryStr(decStr);
+            if (txt) outChunks.push(txt);
+            break;
+          } catch (_) {}
+        }
+        if (outChunks.length >= 16) break;
+      }
+      return (outChunks.length ? outChunks.join('\n') : '') || directTxt;
+    } catch (_) {
+      return _extractLightweightPdfText(rawDataUrl);
     }
   }
 
@@ -16458,6 +16540,16 @@ S. prn 3 dd 1 tab</textarea>
       }
       const alamat = _extractDocLine(text, /\b(?:Alamat(?:\s+Apotek|\s+Sarana|\s+Usaha)?|Lokasi)\s*[:.]?\s*([^\n]{8,140})/i, 130);
       add('profAlamatUsaha', 'alamat_usaha', 'Alamat', alamat);
+      const kotaSia = _extractDocLine(text, /\b(?:Kabupaten\s*\/?\s*Kota|Kota|Kabupaten)\s*[:.]?\s*([A-Za-z .'-]{3,50})/i, 50);
+      add('profKota', 'kota', 'Kota', kotaSia);
+      const provSia = _extractDocLine(text, /\b(?:Provinsi|Propinsi)\s*[:.]?\s*([A-Za-z .'-]{3,50})/i, 50);
+      add('profProvinsi', 'provinsi', 'Provinsi', provSia);
+      const kdPosSia = (text.match(/\b(?:Kode\s*Pos)\s*[:.]?\s*(\d{5})\b/i) || [])[1] || '';
+      add('profKodePos', 'kode_pos', 'Kode Pos', kdPosSia);
+      const sipaInSia = _extractDocLine(text, /\b(?:No(?:mor)?\.?\s*SIPA)\s*[:.]?\s*([^\n]{5,60})/i, 60);
+      add('profSipaPemilik', 'sipa_pemilik', 'No. SIPA', sipaInSia);
+      const straInSia = _extractDocLine(text, /\b(?:No(?:mor)?\.?\s*STRA)\s*[:.]?\s*([^\n]{5,60})/i, 60);
+      add('profStraPemilik', 'stra_pemilik', 'No. STRA', straInSia);
     } else if (docKey === 'nib') {
       const nibNum = (text.match(/\b(?:NIB|Nomor\s+Induk\s+Berusaha)\s*[:.]?\s*(\d{13})\b/i) || [])[1]
         || (text.match(/\b(\d{13})\b/) || [])[1]
@@ -16483,6 +16575,14 @@ S. prn 3 dd 1 tab</textarea>
 
       const alamat = _extractDocLine(text, /\b(?:Alamat(?:\s+Kantor|\s+Usaha)?)\s*[:.]?\s*([^\n]{8,140})/i, 130);
       add('profAlamatUsaha', 'alamat_usaha', 'Alamat', alamat);
+      const kotaNib = _extractDocLine(text, /\b(?:Kabupaten\s*\/?\s*Kota|Kota|Kabupaten)\s*[:.]?\s*([A-Za-z .'-]{3,50})/i, 50);
+      add('profKota', 'kota', 'Kota', kotaNib);
+      const provNib = _extractDocLine(text, /\b(?:Provinsi|Propinsi)\s*[:.]?\s*([A-Za-z .'-]{3,50})/i, 50);
+      add('profProvinsi', 'provinsi', 'Provinsi', provNib);
+      const kdPosNib = (text.match(/\b(?:Kode\s*Pos)\s*[:.]?\s*(\d{5})\b/i) || [])[1] || '';
+      add('profKodePos', 'kode_pos', 'Kode Pos', kdPosNib);
+      const nitkuNib = (text.match(/\bNITKU\s*[:.]?\s*(\d{16,22})\b/i) || [])[1] || '';
+      add('profNitku', 'nitku', 'NITKU', nitkuNib);
     } else if (docKey === 'npwp_usaha') {
       const npwpRaw = _extractDocLine(text, /\b(?:NPWP)\s*[:.]?\s*([0-9.\-\s]{15,24})/i, 24)
         || ((text.match(/\b(\d{2}\.\d{3}\.\d{3}\.\d-\d{3}\.\d{3})\b/) || [])[1] || '')
@@ -16502,6 +16602,10 @@ S. prn 3 dd 1 tab</textarea>
       }
       const alamat = _extractDocLine(text, /\b(?:Alamat)\s*[:.]?\s*([^\n]{8,140})/i, 130);
       add('profAlamatUsaha', 'alamat_usaha', 'Alamat', alamat);
+      const npwp16 = (text.match(/\bNPWP\s*(?:16)?\s*[:.]?\s*(\d{16})\b/i) || [])[1] || '';
+      if (!nitkuRaw && npwp16) add('profNitku', 'nitku', 'NITKU', npwp16);
+      const kotaNpwp = _extractDocLine(text, /\b(?:Kota|Kabupaten|KPP\s+Pratama)\s*[:.]?\s*([A-Za-z .'-]{3,45})/i, 45);
+      add('profKota', 'kota', 'Kota', kotaNpwp);
     } else if (docKey === 'ktp_pemilik') {
       const nik = (text.match(/\b(?:NIK)\s*[:.]?\s*(\d{16})\b/i) || [])[1]
         || (text.match(/\b(\d{16})\b/) || [])[1]
@@ -16797,8 +16901,33 @@ S. prn 3 dd 1 tab</textarea>
     try {
       const res = await API().callApi('profil.save', payload, { isWrite: true, silent: true });
       const rawProf = (res && (res.profile || res.item)) || (res && res.nama_usaha ? res : null);
-      const mergedSaved = S().setStoreProfile(Object.assign({}, cur, payload, rawProf || {}));
+      const nextFoto = rawProf && rawProf.foto_pemilik_url ? rawProf.foto_pemilik_url : (payload.foto_pemilik_url || cur.foto_pemilik_url || '');
+      const nextLogo = rawProf && rawProf.logo_usaha_url ? rawProf.logo_usaha_url : (payload.logo_usaha_url || cur.logo_usaha_url || '');
+      const mergedSaved = S().setStoreProfile(Object.assign({}, cur, payload, rawProf || {}, {
+        foto_pemilik_url: nextFoto,
+        logo_usaha_url: nextLogo
+      }));
       _syncOwnerSessionSnapshot(mergedSaved);
+      window._profLastSaveTs = Date.now();
+      _setLastLoadedTs = Date.now();
+      if (typeof API().setCachedRead === 'function') {
+        try { API().setCachedRead('profil.get', {}, { profile: mergedSaved }); } catch (_) {}
+      }
+
+      if (mergedSaved.foto_pemilik_url) {
+        const fEl = document.getElementById('profFotoUrl');
+        const fNat = document.getElementById('profFotoUrlNative');
+        if (fEl) fEl.value = mergedSaved.foto_pemilik_url;
+        if (fNat) fNat.value = mergedSaved.foto_pemilik_url;
+        profileMediaDraft.foto = mergedSaved.foto_pemilik_url;
+      }
+      if (mergedSaved.logo_usaha_url) {
+        const lEl = document.getElementById('profLogoUrl');
+        const lNat = document.getElementById('profLogoUrlNative');
+        if (lEl) lEl.value = mergedSaved.logo_usaha_url;
+        if (lNat) lNat.value = mergedSaved.logo_usaha_url;
+        profileMediaDraft.logo = mergedSaved.logo_usaha_url;
+      }
 
       if (docKey && rawProf) {
         const urlMap = {
@@ -16821,8 +16950,8 @@ S. prn 3 dd 1 tab</textarea>
         }
       }
       return { cloudSynced: true, saved: mergedSaved };
-    } catch (_) {
-      return { cloudSynced: false, saved: localSaved };
+    } catch (err) {
+      return { cloudSynced: false, cloudError: (err && err.message) || 'Sinkronisasi ke server gagal.', saved: localSaved };
     }
   }
 
@@ -16830,12 +16959,20 @@ S. prn 3 dd 1 tab</textarea>
     let text = '';
     const isPdf = (file.type === 'application/pdf') || /\.pdf$/i.test(file.name || '') || /^data:application\/pdf/i.test(rawDataUrl || '');
     const isImage = /^image\//i.test(file.type || '') || /^data:image\//i.test(rawDataUrl || '');
+    const isPlainText = /^text\//i.test(file.type || '') || /\.(txt|csv|json|xml)$/i.test(file.name || '');
+
+    if (isPlainText && typeof file.text === 'function') {
+      try {
+        text = String(await file.text() || '');
+      } catch (_) {}
+      if (text && text.trim().length >= 6) return text;
+    }
 
     if ((isPdf || isImage) && !global.ONSInvoiceScanner && typeof global.ensureErpGroup === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
       try {
         await Promise.race([
           global.ensureErpGroup('scanners'),
-          new Promise((r) => setTimeout(r, 3500))
+          new Promise((r) => setTimeout(r, 8000))
         ]);
       } catch (_) {}
     }
@@ -16851,6 +16988,10 @@ S. prn 3 dd 1 tab</textarea>
             text = String(await scanner.recognizeImageText(res.pageImages[0]) || '');
           }
         } catch (_) {}
+      }
+      if (!text || text.trim().length < 6) {
+        const decompTxt = await _extractPdfTextWithDecompress(rawDataUrl);
+        if (decompTxt) text = decompTxt;
       }
       if (!text || text.trim().length < 6) {
         const fallbackTxt = _extractLightweightPdfText(rawDataUrl);
@@ -16879,7 +17020,7 @@ S. prn 3 dd 1 tab</textarea>
       let dataUrl;
       if (file.type && file.type.startsWith('image/')) {
         try {
-          dataUrl = await S().compressImageFile(file, 240, 0.85);
+          dataUrl = await S().compressImageFile(file, 260, 0.84);
         } catch (_) {
           dataUrl = await _readFileAsDataUrlPromise(file);
         }
@@ -16887,12 +17028,26 @@ S. prn 3 dd 1 tab</textarea>
         dataUrl = await _readFileAsDataUrlPromise(file);
       }
       const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
+      const natInput = document.getElementById(kind === 'foto' ? 'profFotoUrlNative' : 'profLogoUrlNative');
       if (urlInput) urlInput.value = dataUrl;
+      if (natInput) natInput.value = dataUrl;
       global.refreshProfileLivePreview(kind, dataUrl);
       const syncRes = await _syncProfileChangesSilently(null);
-      global.toast((kind === 'foto' ? 'Foto profil' : 'Logo usaha') + (syncRes.cloudSynced ? ' diunggah & langsung tersinkron ke profil!' : ' dipilih & tersimpan ke penyimpanan lokal!'), 'ok');
+      if (syncRes.cloudSynced && syncRes.saved) {
+        const syncedUrl = kind === 'foto' ? (syncRes.saved.foto_pemilik_url || dataUrl) : (syncRes.saved.logo_usaha_url || dataUrl);
+        global.refreshProfileLivePreview(kind, syncedUrl);
+        if (typeof global.syncOwnerIdentityFromProfile === 'function') global.syncOwnerIdentityFromProfile();
+      }
+      const label = kind === 'foto' ? 'Foto APJ / Pemilik' : 'Logo Usaha';
+      if (syncRes.cloudSynced) {
+        global.toast(label + ' berhasil diunggah, tampil langsung & tersimpan permanen!', 'ok');
+      } else {
+        global.toast(label + ' tampil sementara (' + (syncRes.cloudError || 'menunggu koneksi cloud') + ').', 'warn');
+      }
     } catch (e) {
-      global.toast(e.message || 'Gagal memproses gambar.', 'err');
+      global.toast((e && e.message) || 'Gagal memproses gambar.', 'err');
+    } finally {
+      try { if (inputEl) inputEl.value = ''; } catch (_) {}
     }
   };
 
@@ -17045,14 +17200,23 @@ S. prn 3 dd 1 tab</textarea>
     try {
       const res = await API().callApi('profil.save', payload, { isWrite: true });
       const rawProf = (res && (res.profile || res.item)) || (res && res.nama_usaha ? res : null);
-      const saved = S().setStoreProfile(Object.assign({}, cur, payload, rawProf || {}));
+      const nextFoto = rawProf && rawProf.foto_pemilik_url ? rawProf.foto_pemilik_url : (payload.foto_pemilik_url || cur.foto_pemilik_url || '');
+      const nextLogo = rawProf && rawProf.logo_usaha_url ? rawProf.logo_usaha_url : (payload.logo_usaha_url || cur.logo_usaha_url || '');
+      const saved = S().setStoreProfile(Object.assign({}, cur, payload, rawProf || {}, {
+        foto_pemilik_url: nextFoto,
+        logo_usaha_url: nextLogo
+      }));
+      window._profLastSaveTs = Date.now();
+      _setLastLoadedTs = Date.now();
+      if (typeof API().setCachedRead === 'function') {
+        try { API().setCachedRead('profil.get', {}, { profile: saved }); } catch (_) {}
+      }
       _syncOwnerSessionSnapshot(saved);
+      if (typeof global.syncOwnerIdentityFromProfile === 'function') global.syncOwnerIdentityFromProfile();
       profileMediaDraft = { foto: null, logo: null };
       profileDocsDraft = {};
-      settingsCache.users = [];
-      settingsCache.audit = [];
       if (typeof global.renderApp === 'function') global.renderApp();
-      global.toast('Profil Bisnis, Foto & Seluruh Berkas Legalitas berhasil disimpan!', 'ok');
+      global.toast('Profil Bisnis, Foto & Seluruh Berkas Legalitas berhasil disimpan permanen!', 'ok');
     } catch (e) {
       global.toast(e.message || 'Gagal menyimpan profil apotek.', 'err');
     }
@@ -17095,11 +17259,11 @@ S. prn 3 dd 1 tab</textarea>
           call('settings.getSecretsMasked', {}).catch(() => ({ secrets: {} })),
           call('audit.list', {}).catch(() => ({ items: [] })),
           S().getRole() === 'Pemilik' ? call('users.list', {}).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
-          call('profil.get', {}).catch(() => null),
+          (API() && typeof API().callApi === 'function' ? API().callApi('profil.get', {}, { _fresh: true }) : call('profil.get', {})).catch(() => null),
           call('audit.getChecklist', {}).catch(() => null)
         ]);
         const hasSecrets = sec && sec.secrets && Object.keys(sec.secrets).length > 0;
-        if (S().getRole() !== 'Pemilik' || hasSecrets) _setLastLoadedTs = Date.now();
+        _setLastLoadedTs = Date.now();
         if (hasSecrets && S().AppState) {
           S().AppState.vaultLinks = Object.assign({}, S().AppState.vaultLinks || {}, {
             db_id: sec.secrets.DB_ID || '',
@@ -17107,7 +17271,8 @@ S. prn 3 dd 1 tab</textarea>
           });
         }
         const rawProf = profRes && ((profRes.profile || profRes.item) || (profRes.nama_usaha ? profRes : null));
-        if (rawProf && S().setStoreProfile) {
+        const recentlySavedProfile = (Date.now() - Number(window._profLastSaveTs || 0)) < 8000;
+        if (rawProf && !recentlySavedProfile && S().setStoreProfile) {
           const curProf = S().getStoreProfile();
           S().setStoreProfile(Object.assign({}, curProf, rawProf));
           if (rawProf.config_json) {
@@ -17748,7 +17913,7 @@ S. prn 3 dd 1 tab</textarea>
       : (mobilePreviewBp === '768px'
         ? { label: 'Tablet (768px)', cols: '2–3 Kolom Adaptif', desc: 'Cocok untuk asisten apoteker cek rak gudang FEFO & stok opname berjalan.' }
         : { label: 'Mobile HP (390px)', cols: '2 Kolom + Bottom Nav', desc: 'Ergonomis di genggaman dengan tombol sentuh minimal 44px dan navigasi bawah 5 ikon.' });
-    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.123.0';
+    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.126.0';
     const isDemo = API().isDemoMode();
 
     return `<div class="space-y-4 ons-view-enter">

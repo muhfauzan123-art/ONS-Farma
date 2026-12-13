@@ -416,11 +416,21 @@
       .replace(/\u2029/g, '\\u2029');
   }
 
+  function normalizeMediaUrl(url) {
+    const s = String(url == null ? '' : url).trim();
+    if (!s) return '';
+    const m = s.match(/^https?:\/\/drive\.google\.com\/(?:uc\?(?:[^#]*&)?id=|file\/d\/|open\?id=|thumbnail\?id=)([A-Za-z0-9_-]{10,})/i);
+    if (m && m[1]) {
+      return `https://lh3.googleusercontent.com/d/${m[1]}=w800`;
+    }
+    return s;
+  }
+
   /**
    * Validasi URL aman (blokir javascript:, vbscript:, data:text/html)
    */
   function safeUrl(url, fallback) {
-    const s = String(url == null ? '' : url).trim();
+    const s = normalizeMediaUrl(url);
     if (!s) return fallback || '';
     if (s.startsWith('./') || s.startsWith('/') || /^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)) {
       return s;
@@ -1431,8 +1441,8 @@
       </div>
     `;
 
-    const closeBtn = toast.querySelector('button[title="Tutup notifikasi"]');
-    const undoBtn = toast.querySelector('.ons-toast-undo-btn');
+    const closeBtn = typeof toast.querySelector === 'function' ? toast.querySelector('button[title="Tutup notifikasi"]') : null;
+    const undoBtn = typeof toast.querySelector === 'function' ? toast.querySelector('.ons-toast-undo-btn') : null;
 
     let dismissed = false;
     let timeoutId = null;
@@ -2992,12 +3002,19 @@
     if (!AppState.storeProfile) {
       AppState.storeProfile = loadCachedProfile();
     }
-    return _normalizeProfileObject(AppState.storeProfile);
+    const out = _normalizeProfileObject(AppState.storeProfile);
+    if (out.foto_pemilik_url) out.foto_pemilik_url = normalizeMediaUrl(out.foto_pemilik_url);
+    if (out.logo_usaha_url) out.logo_usaha_url = normalizeMediaUrl(out.logo_usaha_url);
+    if (out.foto_outlet_url) out.foto_outlet_url = normalizeMediaUrl(out.foto_outlet_url);
+    return out;
   }
 
   function setStoreProfile(prof) {
     const cur = (AppState.storeProfile && typeof AppState.storeProfile === 'object') ? AppState.storeProfile : loadCachedProfile();
     const merged = _normalizeProfileObject(Object.assign({}, cur, prof || {}));
+    if (merged.foto_pemilik_url) merged.foto_pemilik_url = normalizeMediaUrl(merged.foto_pemilik_url);
+    if (merged.logo_usaha_url) merged.logo_usaha_url = normalizeMediaUrl(merged.logo_usaha_url);
+    if (merged.foto_outlet_url) merged.foto_outlet_url = normalizeMediaUrl(merged.foto_outlet_url);
     AppState.storeProfile = merged;
     try { localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(merged)); } catch (e) {}
     return merged;
@@ -3048,9 +3065,30 @@
             if (!ctx) { resolve(src); return; }
             ctx.drawImage(img, 0, 0, cw, ch);
             const isPng = String(file.type || '').toLowerCase().includes('png');
-            const mime = isPng ? 'image/png' : 'image/jpeg';
-            const out = canvas.toDataURL(mime, quality);
-            resolve(out.length > 38000 ? canvas.toDataURL('image/jpeg', 0.72) : out);
+            let mime = isPng ? 'image/png' : 'image/jpeg';
+            let out = canvas.toDataURL(mime, quality);
+            const maxSafeChars = 32000;
+            if (out.length > maxSafeChars) {
+              mime = 'image/jpeg';
+              const qSteps = [0.82, 0.72, 0.62, 0.52];
+              for (let qi = 0; qi < qSteps.length; qi++) {
+                const candidate = canvas.toDataURL('image/jpeg', qSteps[qi]);
+                out = candidate;
+                if (out.length <= maxSafeChars) break;
+              }
+            }
+            if (out.length > maxSafeChars) {
+              const shrinkScale = 0.72;
+              const c2 = document.createElement('canvas');
+              c2.width = Math.max(64, Math.round(cw * shrinkScale));
+              c2.height = Math.max(64, Math.round(ch * shrinkScale));
+              const ctx2 = c2.getContext && c2.getContext('2d');
+              if (ctx2) {
+                ctx2.drawImage(canvas, 0, 0, c2.width, c2.height);
+                out = c2.toDataURL('image/jpeg', 0.65);
+              }
+            }
+            resolve(out);
           } catch (err) {
             resolve(src);
           }
@@ -3465,7 +3503,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.123.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.126.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -3762,6 +3800,7 @@
     esc,
     escJs,
     safeUrl,
+    normalizeMediaUrl,
     formatTgl,
     daysUntil,
     bpomBadge,

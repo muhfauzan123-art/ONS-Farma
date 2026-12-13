@@ -8838,9 +8838,33 @@
         </div>
       </div>`;
 
+    const edAlertTotal = expiredCount + kritisCount;
+    const persediaanGuideStrip = `
+      <div class="ons-action-guide">
+        <div class="ons-action-guide-inner">
+          <div class="ons-action-guide-body space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${edAlertTotal > 0 ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'}">
+                ${edAlertTotal > 0 ? `${edAlertTotal} Batch Near-ED / Kedaluwarsa (${expiredCount} ED, ${kritisCount} &le;90 hari)` : 'Semua Batch Aman'}
+              </span>
+              <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${amanCount} batch stok sehat tersedia</span>
+            </div>
+            <p class="text-sm leading-relaxed" style="color:var(--ons-text-main)">
+              <b>Panduan Persediaan:</b> Pantau batch yang mendekati tanggal kadaluarsa (Near-ED) agar didahulukan saat penjualan (FEFO), karantina/retur batch ED ke PBF, atau cocokkan stok fisik rak lewat <b>Stok Opname</b>.
+            </p>
+          </div>
+          <div class="ons-action-guide-actions">
+            <button type="button" onclick="window.setGudangTab('batch')" class="ons-btn ons-btn-ghost text-xs font-semibold">1. Cek Daftar FEFO (${sorted.length})</button>
+            ${canOpname ? `<button type="button" onclick="window.setGudangTab('opname')" class="ons-btn ons-btn-ghost text-xs font-semibold">2. Stok Opname</button>` : ''}
+            ${seeCost ? `<button type="button" onclick="window.openAddManualBatchModal()" class="ons-btn ons-btn-primary text-xs font-bold">+ Tambah Batch Baru</button>` : ''}
+          </div>
+        </div>
+      </div>`;
+
     return `<div class="space-y-4 ons-view-enter">
       ${subTabHeader}
       ${subHeroBanner}
+      ${persediaanGuideStrip}
 
       ${gudangTab === 'coldchain' ? _renderSuhuMonitoringSuite(st, coldLogs) : (gudangTab === 'transfer' && canTrf ? _renderGudangTransferTab(st, seeCost)
       : (gudangTab === 'penyesuaian' && canAdj ? _renderGudangPenyesuaianTab(st, seeCost)
@@ -12247,9 +12271,33 @@
         </div>
       </div>`;
 
+    const spOpenCount = (st.suratPesanan || []).filter((s) => !s.status_sp || s.status_sp === 'MENUNGGU_BARANG' || s.status_sp === 'TERBIT').length;
+    const pembelianGuideStrip = `
+      <div class="ons-action-guide">
+        <div class="ons-action-guide-inner">
+          <div class="ons-action-guide-body space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${lowStockDefecta.length > 0 ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'}">
+                ${lowStockDefecta.length} Produk Stok Menipis / Habis
+              </span>
+              <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${spOpenCount} SP menunggu barang &bull; ${dueSoonCount} faktur jatuh tempo &le;7 hari</span>
+            </div>
+            <p class="text-sm leading-relaxed" style="color:var(--ons-text-main)">
+              <b>Alur Pembelian:</b> Pilih produk stok menipis di <b>Defecta</b> &rarr; terbitkan <b>Surat Pesanan (SP)</b> ke PBF &rarr; catat penerimaan fisik &amp; tanggal kadaluarsa saat barang datang di <b>Terima Faktur (GRN)</b>.
+            </p>
+          </div>
+          <div class="ons-action-guide-actions">
+            <button type="button" onclick="window.setFakturTab('rencana');window.setRencanaSubMode('DEFECTA');" class="ons-btn ons-btn-ghost text-xs font-semibold">1. Cek Defecta (${lowStockDefecta.length})</button>
+            <button type="button" onclick="window.setFakturTab('sp')" class="ons-btn ons-btn-ghost text-xs font-semibold">2. Buat SP (${(st.suratPesanan || []).length})</button>
+            <button type="button" onclick="window.setFakturTab('input')" class="ons-btn ons-btn-primary text-xs font-bold">3. Terima Faktur (GRN)</button>
+          </div>
+        </div>
+      </div>`;
+
     return `<div class="space-y-4 ons-view-enter">
       ${subTabHeader}
       ${subHeroBanner}
+      ${pembelianGuideStrip}
 
       ${(fakturTab === 'rencana' || fakturTab === 'defecta' || fakturTab === 'order') ? (rencanaSubMode === 'DEFECTA' ? _renderDefectaTabContent(st) : `
         <div class="space-y-4">
@@ -17491,7 +17539,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.123.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.126.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

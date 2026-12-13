@@ -10541,11 +10541,22 @@ html.dark .badge-emerald { background: rgba(16, 185, 129, 0.22); color: #6EE7B7;
 .\!min-h-\[32px\] { min-height: 32px !important; }
 .\!p-0 { padding: 0 !important; }
 .min-w-\[104px\] { min-width: 104px; }
+.min-w-\[115px\] { min-width: 115px; }
 .min-w-\[122px\] { min-width: 122px; }
 .min-w-\[128px\] { min-width: 128px; }
 .min-w-\[132px\] { min-width: 132px; }
+.min-w-\[140px\] { min-width: 140px; }
 .min-w-\[142px\] { min-width: 142px; }
 .min-w-\[148px\] { min-width: 148px; }
+.min-w-\[165px\] { min-width: 165px; }
+.max-w-\[140px\] { max-width: 140px; }
+.h-7 { height: 1.75rem; }
+.min-h-\[240px\] { min-height: 240px; }
+.max-w-\[190px\] { max-width: 190px; }
+.py-12 { padding-top: 3rem; padding-bottom: 3rem; }
+.mb-3\.5 { margin-bottom: 0.875rem; }
+.mb-5 { margin-bottom: 1.25rem; }
+.gap-x-2\.5 { column-gap: 0.625rem; }
 .bg-blue-500\/8 { background-color: rgba(59, 130, 246, 0.08); }
 .bg-emerald-500\/8 { background-color: rgba(16, 185, 129, 0.08); }
 .duration-200 { transition-duration: 200ms; }
@@ -10589,4 +10600,196 @@ html.dark .dark\:text-sky-200 { color: #BAE6FD; }
   .\32 xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .\32 xl\:col-span-1 { grid-column: span 1 / span 1; }
   .\32 xl\:inline-flex { display: inline-flex; }
+}
+
+/* ==========================================================================
+   v18.126.0 — SIDEBAR DESCRIPTIVE BADGES, ACTION GUIDANCE & GLOBAL TYPOGRAPHY
+   ========================================================================== */
+@media (min-width: 768px) {
+  .ons-sidebar:not(.collapsed) {
+    width: 318px !important;
+  }
+}
+.ons-nav-badge {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  padding: 0.18rem 0.44rem !important;
+  border-radius: 999px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  letter-spacing: 0.01em;
+}
+.ons-sidebar .ons-nav-group.is-open,
+.ons-sidebar .ons-nav-group.has-active {
+  margin: 0.25rem 0 !important;
+  padding: 0.24rem 0.2rem 0.42rem 0.22rem !important;
+}
+.ons-sidebar .ons-nav-row {
+  gap: 0.28rem;
+  min-height: 40px;
+  padding: 0.34rem 0.42rem 0.34rem 0.56rem;
+}
+.ons-sidebar .ons-nav-row-btn {
+  font-size: 0.85rem !important;
+  gap: 0.46rem;
+  min-width: 0;
+}
+
+.ons-action-guide {
+  padding: 1.05rem 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid #BFDBFE;
+  background: linear-gradient(125deg, #F8FBFF 0%, #FFFFFF 58%, #F0FDF9 100%);
+  box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.06);
+}
+.ons-action-guide-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  width: 100%;
+}
+.ons-action-guide-body {
+  width: 100%;
+  min-width: 0;
+}
+.ons-action-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+}
+@media (min-width: 1360px) {
+  .ons-action-guide-inner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+  }
+  .ons-action-guide-body {
+    flex: 1 1 auto;
+  }
+  .ons-action-guide-actions {
+    width: auto;
+    flex-shrink: 0;
+    justify-content: flex-end;
+  }
+}
+html.dark .ons-action-guide {
+  border-color: rgba(56, 189, 248, 0.28);
+  background: linear-gradient(125deg, rgba(30, 58, 138, 0.24) 0%, #0F172A 60%, rgba(6, 78, 59, 0.16) 120%);
+}
+
+/* Global Typography & Whitespace Hierarchy (App Shell Only, Not Login) */
+#mainViewSlot {
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+#mainViewSlot .ons-subhero-banner {
+  padding: 1.25rem 1.45rem !important;
+}
+#mainViewSlot .ons-subhero-banner p,
+#mainViewSlot .ons-subhero-content p {
+  display: block !important;
+  font-size: 13.5px !important;
+  line-height: 1.5 !important;
+  max-width: 70ch;
+  margin-top: 0.28rem;
+}
+#mainViewSlot .ons-form-eyebrow,
+.ons-modal .ons-form-eyebrow {
+  font-size: 11.5px !important;
+  letter-spacing: 0.06em;
+}
+#mainViewSlot .ons-form-label,
+.ons-modal .ons-form-label {
+  font-size: 13.5px !important;
+  line-height: 1.35;
+  margin-bottom: 0.42rem;
+}
+#mainViewSlot .ons-form-sublabel,
+.ons-modal .ons-form-sublabel {
+  font-size: 12px !important;
+  line-height: 1.45;
+  margin-top: 0.25rem;
+}
+#mainViewSlot .text-\[9px\],
+#mainViewSlot .text-\[9\.5px\],
+#mainViewSlot .text-\[10px\],
+#mainViewSlot .text-\[10\.5px\],
+.ons-modal .text-\[9px\],
+.ons-modal .text-\[9\.5px\],
+.ons-modal .text-\[10px\],
+.ons-modal .text-\[10\.5px\] {
+  font-size: 11.5px !important;
+  line-height: 1.38 !important;
+}
+#mainViewSlot .text-\[11px\],
+#mainViewSlot .text-\[11\.5px\],
+.ons-modal .text-\[11px\],
+.ons-modal .text-\[11\.5px\] {
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+}
+#mainViewSlot .text-xs,
+.ons-modal .text-xs {
+  font-size: 13px !important;
+  line-height: 1.48 !important;
+}
+#mainViewSlot .ons-glance-tile {
+  padding: 1.05rem 1.15rem;
+}
+#mainViewSlot .ons-glance-tile-label {
+  font-size: 12px !important;
+}
+#mainViewSlot .ons-glance-tile-badge {
+  font-size: 11.5px !important;
+  padding: 0.18rem 0.58rem;
+}
+#mainViewSlot .ons-glance-tile-value {
+  font-size: 1.45rem !important;
+}
+#mainViewSlot .ons-glance-tile-hint {
+  font-size: 12.5px !important;
+  line-height: 1.42 !important;
+}
+#mainViewSlot .ons-table {
+  font-size: 14px;
+}
+#mainViewSlot .ons-table.ons-pos-cart-table th,
+#mainViewSlot .ons-table.ons-pos-cart-table td {
+  padding: 0.58rem 0.4rem;
+}
+#mainViewSlot .ons-table th {
+  font-size: 12px;
+  padding: 0.78rem 0.95rem;
+}
+#mainViewSlot .ons-table td {
+  padding: 0.78rem 0.95rem;
+}
+#mainViewSlot .ons-input,
+#mainViewSlot .ons-select,
+#mainViewSlot .ons-textarea,
+.ons-modal .ons-input,
+.ons-modal .ons-select,
+.ons-modal .ons-textarea {
+  font-size: 14px !important;
+  min-height: 40px;
+}
+#mainViewSlot .ons-card {
+  border-radius: 1.15rem;
+}
+@media (max-width: 767px) {
+  #mainViewSlot .ons-subhero-banner {
+    padding: 0.95rem 1rem !important;
+  }
+  #mainViewSlot .ons-table th,
+  #mainViewSlot .ons-table td {
+    padding: 0.58rem 0.7rem;
+  }
+  .ons-action-guide {
+    padding: 0.85rem 1rem;
+  }
 }
