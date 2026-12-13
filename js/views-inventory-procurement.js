@@ -1788,10 +1788,6 @@
             <input type="text" value="${S().esc(mdKategoriSearchQ)}" oninput="window.setKategoriSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
-          <button type="button" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-            <span>Filter 0</span>
-          </button>
         </div>
         <div class="flex items-center gap-1.5">
           <button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-ghost text-xs p-2" title="Segarkan Data"><svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></button>
@@ -1924,10 +1920,6 @@
             <input type="text" value="${S().esc(mdSatuanSearchQ)}" oninput="window.setSatuanSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
-          <button type="button" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-            <span>Filter 0</span>
-          </button>
         </div>
         <div class="flex items-center gap-1.5">
           <button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-ghost text-xs p-2" title="Segarkan Data"><svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></button>
@@ -1998,10 +1990,6 @@
             <input type="text" value="${S().esc(mdRakSearchQ)}" oninput="window.setRakSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
-          <button type="button" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-            <span>Filter 0</span>
-          </button>
         </div>
         <div class="flex items-center gap-1.5">
           <button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-ghost text-xs p-2" title="Segarkan Data"><svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></button>
@@ -2067,10 +2055,6 @@
             <input type="text" value="${S().esc(mdGudangSearchQ)}" oninput="window.setGudangSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
-          <button type="button" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-            <span>Filter 0</span>
-          </button>
         </div>
         <div class="flex items-center gap-1.5">
           <button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-ghost text-xs p-2" title="Segarkan Data"><svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></button>
@@ -2136,10 +2120,6 @@
             <input type="text" value="${S().esc(mdKatPelangganSearchQ)}" oninput="window.setKatPelangganSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
-          <button type="button" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-            <span>Filter 0</span>
-          </button>
         </div>
         <div class="flex items-center gap-1.5">
           <button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-ghost text-xs p-2" title="Segarkan Data"><svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></button>
@@ -2207,10 +2187,6 @@
             <input type="text" value="${S().esc(mdPajakSearchQ)}" oninput="window.setPajakSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
-          <button type="button" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
-            <span>Filter 0</span>
-          </button>
         </div>
         <div class="flex items-center gap-1.5">
           <button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-ghost text-xs p-2" title="Segarkan Data"><svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg></button>
@@ -13189,6 +13165,10 @@
       if (typeof global.navigateView === 'function') global.navigateView('finance', 'hutang');
       return;
     }
+    if (t === 'konsinyasi') {
+      if (typeof global.navigateView === 'function') global.navigateView('konsinyasi', 'status');
+      return;
+    }
     if (t === 'order' || t === 'defecta') {
       t = 'rencana';
       rencanaSubMode = 'DEFECTA';
@@ -13965,8 +13945,7 @@
     grnHeader = Object.assign({}, grnHeader, d.header || {});
     grnItems = Array.isArray(d.items) && d.items.length ? d.items.slice() : [];
     S().closeModal();
-    if (typeof global.setKonsSubTab === 'function') global.setKonsSubTab('input');
-    else global.setFakturTab('input');
+    global.setFakturTab('input');
   };
 
   global.deleteGrnDraftFromLocal = (idDraft) => {
@@ -14460,7 +14439,7 @@
               <option value="faktur" ${konsEntryMode !== 'produk' ? 'selected' : ''}>Pilihan: Faktur</option>
               <option value="produk" ${konsEntryMode === 'produk' ? 'selected' : ''}>Pilihan: Produk</option>
             </select>
-            <input class="ons-input text-xs w-48" placeholder="Cari data (faktur/supplier/obat)..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
+            <input data-kons-search="1" class="ons-input text-xs w-48" placeholder="Cari data (faktur/supplier/obat)..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
             <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" title="Dari tanggal" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
             <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" title="Sampai tanggal" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
             ${(konsDateFrom || konsDateTo || konsSearchQ) ? `<button type="button" onclick="window.setKonsSearchQ('');window.setKonsDateRange('','')" class="ons-btn ons-btn-ghost text-xs">Reset</button>` : ''}
@@ -14533,7 +14512,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-sm">Retur Konsinyasi</h3>
             <div class="flex flex-wrap items-center gap-2">
-              <input class="ons-input text-xs w-48" placeholder="Cari data retur..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
+              <input data-kons-search="1" class="ons-input text-xs w-48" placeholder="Cari data retur..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
               <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
               <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
               <button type="button" onclick="window.exportKonsinyasiData('retur')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
@@ -14579,7 +14558,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-sm">Stok Konsinyasi</h3>
           <div class="flex flex-wrap items-center gap-2">
-            <input class="ons-input text-xs w-48" placeholder="Cari produk / batch..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
+            <input data-kons-search="1" class="ons-input text-xs w-48" placeholder="Cari produk / batch..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
             <select class="ons-select text-xs w-48" onchange="window.setKonsinyasiSupplierFilter(this.value)">
               <option value="">Semua Supplier (${suppliers.length})</option>
               ${suppliers.map((sup) => `<option value="${S().esc(sup)}" ${fakturKonsinyasiPbfFilter === sup ? 'selected' : ''}>${S().esc(sup)}</option>`).join('')}
@@ -14628,7 +14607,7 @@
       bodyHtml = `<div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm border" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <input class="ons-input text-xs w-48" placeholder="Cari data..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
+            <input data-kons-search="1" class="ons-input text-xs w-48" placeholder="Cari data..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
             <select class="ons-select text-xs w-56" onchange="window.setKonsinyasiSupplierFilter(this.value)">
               <option value="">Semua Supplier Konsinyasi (${suppliers.length})</option>
               ${suppliers.map((sup) => `<option value="${S().esc(sup)}" ${fakturKonsinyasiPbfFilter === sup ? 'selected' : ''}>${S().esc(sup)}</option>`).join('')}
@@ -15611,9 +15590,24 @@
     global.renderActiveView();
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
   };
+  let _konsSearchTimer = null;
   global.setKonsSearchQ = (val) => {
     konsSearchQ = val || '';
-    (global.renderActiveViewDebounced || global.renderActiveView)(90);
+    clearTimeout(_konsSearchTimer);
+    _konsSearchTimer = setTimeout(() => {
+      const ae = typeof document !== 'undefined' ? document.activeElement : null;
+      const hadFocus = ae && ae.getAttribute && ae.getAttribute('data-kons-search') === '1';
+      const sStart = hadFocus ? ae.selectionStart : null;
+      const sEnd = hadFocus ? ae.selectionEnd : null;
+      global.renderActiveView();
+      if (hadFocus && typeof document !== 'undefined') {
+        const nextEl = document.querySelector('[data-kons-search="1"]');
+        if (nextEl && typeof nextEl.focus === 'function') {
+          nextEl.focus();
+          try { if (sStart !== null) nextEl.setSelectionRange(sStart, sEnd !== null ? sEnd : sStart); } catch (_) {}
+        }
+      }
+    }, 180);
   };
   global.setKonsDateRange = (from, to) => {
     konsDateFrom = from || '';
@@ -15726,7 +15720,7 @@
     if (!row) return global.toast('Bukti retur konsinyasi tidak ditemukan.', 'warn');
     const html = `<div style="font-family:Arial,sans-serif;max-width:680px;margin:0 auto;padding:24px;border:1px solid #cbd5e1;border-radius:10px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:14px">
-        <div><h2 style="margin:0;font-size:16px">BUKTI RETUR KONSINYASI (PENARIKAN BARANG)</h2><div style="font-size:12px;color:#475569">${S().esc(S().getStoreProfile().nama_toko || 'Apotek ONS Farma')}</div></div>
+        <div><h2 style="margin:0;font-size:16px">BUKTI RETUR KONSINYASI (PENARIKAN BARANG)</h2><div style="font-size:12px;color:#475569">${S().esc(S().getStoreProfile().nama_usaha || S().getStoreProfile().nama_toko || 'Apotek ONS Farma')}</div></div>
         <div style="text-align:right;font-size:12px"><div>Ref: <b>${S().esc(row.id_mutasi)}</b></div><div>Tgl: <b>${S().esc(row.tanggal)}</b></div></div>
       </div>
       <div style="font-size:12px;margin-bottom:12px">
@@ -15888,11 +15882,11 @@
             <div class="flex items-center gap-2">
               <span class="badge-bpom bpom-bebas">KARTU STOK AUDIT BPOM</span>
               <span class="font-mono text-xs text-blue-600 font-bold">${S().esc(ob.id_obat)}</span>
-              <span class="badge-bpom bpom-prekursor">${S().esc(ob.kategori_obat || 'OBAT')}</span>
+              <span class="badge-bpom bpom-prekursor">${S().esc(ob.kategori || ob.kategori_obat || ob.golongan_bpom || 'OBAT')}</span>
             </div>
             <h2 class="text-lg font-extrabold text-slate-800 dark:text-slate-100 mt-1">${S().esc(ob.nama_dagang)}</h2>
             <div class="text-[11px] text-slate-500 mt-0.5">
-              Zat Aktif: <b>${S().esc(ob.zat_aktif || '-')}</b> &bull; Pabrik/PBF: <b>${S().esc(ob.produsen || ob.supplier_utama || '-')}</b> &bull; Satuan: <b>${S().esc(ob.satuan_dasar || 'Unit')}</b>
+              Zat Aktif: <b>${S().esc(ob.zat_aktif || '-')}</b> &bull; Pabrik/PBF: <b>${S().esc(ob.pabrikan || ob.pbf_utama || ob.produsen || ob.supplier_utama || '-')}</b> &bull; Satuan: <b>${S().esc(ob.satuan_dasar || 'Unit')}</b>
             </div>
           </div>
           <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 text-slate-400 hover:text-slate-700">&times;</button>
@@ -17539,7 +17533,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.126.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.127.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

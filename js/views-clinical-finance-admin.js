@@ -6640,7 +6640,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                     <td class="text-xs max-w-[200px] truncate" style="color:var(--ons-text-soft)" title="${S().esc(sh.catatan_handover || '-')}">${S().esc(sh.catatan_handover || '-')}</td>
                     <td class="text-right">
                       <div class="flex items-center justify-end gap-1.5">
-                        <button type="button" onclick="window.openZReportModal(${idx})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Z-Report</button>
+                        <button type="button" onclick="window.openZReportModal('${S().escJs(sh.id_shift)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Z-Report</button>
                         <button type="button" onclick="window.printShiftRowThermal(${idx})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-bold text-blue-600 dark:text-blue-400 inline-flex items-center gap-1" title="Cetak Ulang Struk Rekap Shift Thermal 58/80mm"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak</span></button>
                       </div>
                     </td>
@@ -6742,7 +6742,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.openZReportModal = (idxOrObj) => {
     const st = S().AppState;
     const hist = (st.shiftHistory || []).filter((sh) => String(sh.status_shift || '').toUpperCase() !== 'TERBUKA');
-    const sh = (typeof idxOrObj === 'object' && idxOrObj) ? idxOrObj : (hist[Number(idxOrObj) || 0] || lastClosedZReport);
+    const sh = (typeof idxOrObj === 'object' && idxOrObj)
+      ? idxOrObj
+      : (typeof idxOrObj === 'string' && !/^\d+$/.test(idxOrObj)
+        ? ((st.shiftHistory || []).find((x) => String(x.id_shift) === idxOrObj) || hist[0] || lastClosedZReport)
+        : (hist[Number(idxOrObj) || 0] || lastClosedZReport));
     if (!sh) return global.toast('Data Z-Report shift belum tersedia.', 'warn');
     lastClosedZReport = sh;
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
@@ -12787,7 +12791,7 @@ S. prn 3 dd 1 tab</textarea>
           </tbody>
         </table>
         <div style="margin-top:32px;display:flex;justify-content:space-between;font-size:11px;">
-          <div>Disetujui Oleh,<br/><br/><br/><br/><b>${S().esc(prof.nama_apj || 'Apoteker Penanggung Jawab')}</b></div>
+          <div>Disetujui Oleh,<br/><br/><br/><br/><b>${S().esc(prof.nama_apj || prof.nama_pemilik || 'Apoteker Penanggung Jawab')}</b></div>
           <div>Mengetahui,<br/><br/><br/><br/><b>${S().esc(prof.nama_pemilik || 'Pemilik Sarana Apotek')}</b></div>
         </div>
       </div>
@@ -14176,11 +14180,13 @@ S. prn 3 dd 1 tab</textarea>
     return fbHtml;
   }
 
-  function renderDocUploadRow(docKey, labelText, acceptTypes, currentUrl, currentName) {
+  function renderDocUploadRow(docKey, labelText, acceptTypes, currentUrl, currentName, ownerOnly) {
     const draft = profileDocsDraft[docKey];
     const fileUrl = draft ? draft.dataUrl : currentUrl;
     const fileName = draft ? draft.name : currentName;
     const hasFile = !!(fileName || fileUrl);
+    const curRole = S().getRole();
+    const canModifyDoc = (curRole === 'Pemilik' || curRole === 'APJ') && (!ownerOnly || curRole === 'Pemilik');
 
     return `<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
       <span class="font-semibold text-slate-700 dark:text-slate-200">${S().esc(labelText)}</span>
@@ -14196,13 +14202,15 @@ S. prn 3 dd 1 tab</textarea>
           <button type="button" onclick="window.viewOrDownloadProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           </button>
-          <button type="button" onclick="window.removeProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-          </button>
-          <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">Ganti File</button>
-        ` : `
+          ${canModifyDoc ? `
+            <button type="button" onclick="window.removeProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">Ganti File</button>
+          ` : `<span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800" style="color:var(--ons-text-soft)">${ownerOnly ? 'Khusus Pemilik' : 'Baca-saja'}</span>`}
+        ` : (canModifyDoc ? `
           <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-4 py-1.5 rounded-lg shadow-sm">Upload File</button>
-        `}
+        ` : `<span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800" style="color:var(--ons-text-soft)">${ownerOnly ? 'Khusus Pemilik' : 'Belum diunggah'}</span>`)}
       </div>
       <div id="profDocSyncMeta_${docKey}" class="w-full hidden"></div>
     </div>`;
@@ -14244,10 +14252,18 @@ S. prn 3 dd 1 tab</textarea>
     const ownerRo = isOwner ? '' : 'readonly';
     const ownerOnlyTag = (canEdit && !isOwner) ? ' <span class="ml-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">(Khusus Pemilik)</span>' : '';
     const curTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('ons_prof_theme')) || 'royal-blue';
+    const profThemeMap = {
+      'royal-blue': { bg: 'linear-gradient(135deg, #0A192F 0%, #1E3A8A 50%, #0284C7 100%)', border: 'rgba(56, 189, 248, 0.35)', cardClass: '' },
+      'clean-light': { bg: 'linear-gradient(135deg, #1E293B 0%, #334155 50%, #475569 100%)', border: 'rgba(148, 163, 184, 0.45)', cardClass: 'theme-clean-light' },
+      'fresh-emerald': { bg: 'linear-gradient(135deg, #064E3B 0%, #047857 50%, #10B981 100%)', border: 'rgba(52, 211, 153, 0.35)', cardClass: 'theme-fresh-emerald' },
+      'midnight-navy': { bg: 'linear-gradient(135deg, #050B14 0%, #0F172A 50%, #1E293B 100%)', border: 'rgba(100, 116, 139, 0.35)', cardClass: 'theme-midnight-navy' }
+    };
+    const activeHeroTheme = profThemeMap[curTheme] || profThemeMap['royal-blue'];
+    const isPubPortalOn = merged.public_access !== false && String(merged.public_access || '').toLowerCase() !== 'false' && String(merged.public_access || '').toUpperCase() !== 'TIDAK';
 
     return `<div class="space-y-6 ons-view-enter text-xs">
       <!-- Hidden Elements & Backwards-Compatibility Fields -->
-      <input type="hidden" id="profPublicAccess" value="true"/>
+      <input type="hidden" id="profPublicAccess" value="${isPubPortalOn ? 'true' : 'false'}"/>
       <input type="hidden" id="profFotoUrl" value="${S().esc(fotoUrl)}"/>
       <input type="hidden" id="profLogoUrl" value="${S().esc(logoUrl)}"/>
       <input type="hidden" id="profJabatanPemilik" value="${S().esc(merged.jabatan_pemilik || 'Pemilik Sarana Apotek & Apoteker')}"/>
@@ -14288,7 +14304,7 @@ S. prn 3 dd 1 tab</textarea>
       <!-- ========================================================
            1. EXECUTIVE HERO BRANDING & IDENTITY BANNER
            ======================================================== -->
-      <div id="profHeroBanner" class="relative overflow-hidden rounded-3xl shadow-2xl border text-white transition-all duration-300" style="background:linear-gradient(135deg, #091E3A 0%, #103766 38%, #1D4ED8 72%, #0284C7 100%);border-color:rgba(56, 189, 248, 0.35)">
+      <div id="profHeroBanner" class="relative overflow-hidden rounded-3xl shadow-2xl border text-white transition-all duration-300" style="background:${activeHeroTheme.bg};border-color:${activeHeroTheme.border}">
         <!-- Ambient Decorative Luminous Glow -->
         <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
           <div class="absolute -top-20 -right-20 w-80 h-80 rounded-full bg-sky-400/25 blur-3xl"></div>
@@ -14594,14 +14610,14 @@ S. prn 3 dd 1 tab</textarea>
                   <input id="profTglSia" ${ro} class="ons-input font-mono-num text-xs w-full font-semibold" value="${S().esc(merged.tgl_berlaku_sia || '')}" placeholder="DD/MM/YYYY"/>
                 </div>
               </div>
-              ${renderDocUploadRow('sia', 'Berkas Surat Izin Apotek (SIA PDF) :', '.pdf,image/*', merged.file_sia_url || '', merged.file_sia_name || (merged.no_sia ? 'SIA_DPMPTSP.pdf' : ''))}
+              ${renderDocUploadRow('sia', 'Berkas Surat Izin Apotek (SIA PDF) :', '.pdf,image/*', merged.file_sia_url || '', merged.file_sia_name || (merged.file_sia_url ? 'SIA_DPMPTSP.pdf' : ''))}
 
               <!-- NIB OSS -->
               <div>
                 <label class="ons-form-label">Nomor Induk Berusaha (NIB OSS 13 Digit) <span class="text-rose-500">*</span></label>
                 <input id="profNibOss" ${ro} class="ons-input font-mono-num text-xs w-full font-semibold" value="${S().esc(merged.nib_oss || '')}" placeholder="13 Digit Nomor Induk Berusaha (NIB)"/>
               </div>
-              ${renderDocUploadRow('nib', 'Berkas NIB OSS (PDF) :', '.pdf,image/*', merged.file_nib_url || '', merged.file_nib_name || (merged.nib_oss ? 'NIB_OSS_Apotek.pdf' : ''))}
+              ${renderDocUploadRow('nib', 'Berkas NIB OSS (PDF) :', '.pdf,image/*', merged.file_nib_url || '', merged.file_nib_name || (merged.file_nib_url ? 'NIB_OSS_Apotek.pdf' : ''))}
 
               <!-- NITKU & NPWP Perusahaan -->
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -14616,7 +14632,7 @@ S. prn 3 dd 1 tab</textarea>
                   <span class="ons-form-sublabel block">NPWP resmi untuk penerbitan faktur pajak elektronik.</span>
                 </div>
               </div>
-              ${renderDocUploadRow('npwp_usaha', 'Berkas NPWP Perusahaan (PDF) :', '.pdf,image/*', merged.file_npwp_usaha_url || '', merged.file_npwp_usaha_name || (merged.npwp_usaha ? 'NPWP_Perusahaan.pdf' : ''))}
+              ${renderDocUploadRow('npwp_usaha', 'Berkas NPWP Perusahaan (PDF) :', '.pdf,image/*', merged.file_npwp_usaha_url || '', merged.file_npwp_usaha_name || (merged.file_npwp_usaha_url ? 'NPWP_Perusahaan.pdf' : ''), true)}
 
               <!-- Jenis Badan Usaha -->
               <div>
@@ -14676,8 +14692,8 @@ S. prn 3 dd 1 tab</textarea>
                     <input id="profNpwpPemilik" ${ownerRo} class="ons-input font-mono-num text-xs w-full font-semibold ${!isOwner && canEdit ? 'opacity-80 bg-slate-100/70 dark:bg-slate-800/50' : ''}" value="${S().esc(merged.npwp_pemilik || '')}" placeholder="NPWP Pribadi"/>
                   </div>
                 </div>
-                ${renderDocUploadRow('ktp_pemilik', 'Berkas KTP Pemilik (PDF/Foto) :', '.pdf,image/*', merged.file_ktp_url || '', merged.file_ktp_name || (merged.ktp_pemilik ? 'KTP_Pemilik.pdf' : ''))}
-                ${renderDocUploadRow('npwp_pemilik', 'Berkas NPWP Pemilik (PDF/Foto) :', '.pdf,image/*', merged.file_npwp_pemilik_url || '', merged.file_npwp_pemilik_name || (merged.npwp_pemilik ? 'NPWP_Pemilik.pdf' : ''))}
+                ${renderDocUploadRow('ktp_pemilik', 'Berkas KTP Pemilik (PDF/Foto) :', '.pdf,image/*', merged.file_ktp_url || '', merged.file_ktp_name || (merged.file_ktp_url ? 'KTP_Pemilik.pdf' : ''), true)}
+                ${renderDocUploadRow('npwp_pemilik', 'Berkas NPWP Pemilik (PDF/Foto) :', '.pdf,image/*', merged.file_npwp_pemilik_url || '', merged.file_npwp_pemilik_name || (merged.file_npwp_pemilik_url ? 'NPWP_Pemilik.pdf' : ''), true)}
               </div>
 
               <!-- Sub 2: APJ (Apoteker Penanggung Jawab) -->
@@ -14705,7 +14721,7 @@ S. prn 3 dd 1 tab</textarea>
                   <label class="ons-form-label text-[11px]">Masa Berlaku SIPA APJ <span class="text-rose-500">*</span></label>
                   <input id="profMasaSipa" ${ro} class="ons-input font-mono-num text-xs w-full font-semibold" value="${S().esc(merged.tgl_berlaku_sipa || '')}" placeholder="DD/MM/YYYY"/>
                 </div>
-                ${renderDocUploadRow('sipa_pemilik', 'Berkas SIPA APJ (PDF/Foto) :', '.pdf,image/*', merged.file_sipa_url || '', merged.file_sipa_name || (merged.sipa_pemilik ? 'SIPA_APJ.pdf' : ''))}
+                ${renderDocUploadRow('sipa_pemilik', 'Berkas SIPA APJ (PDF/Foto) :', '.pdf,image/*', merged.file_sipa_url || '', merged.file_sipa_name || (merged.file_sipa_url ? 'SIPA_APJ.pdf' : ''))}
               </div>
 
               <!-- Sub 3: Apoteker Pendamping #1 & #2 -->
@@ -14722,15 +14738,15 @@ S. prn 3 dd 1 tab</textarea>
                     <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-sky-300 font-semibold">Shift Pagi</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input id="profAping1Nama" ${ro} class="ons-input text-xs w-full font-semibold" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].nama) || 'apt. Siti Rahma, S.Farm')}" placeholder="Nama Apoteker Pendamping"/>
-                    <input id="profAping1Telp" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].telp) || '0812-3456-7890')}" placeholder="08xxxxxxxxxx"/>
+                    <input id="profAping1Nama" ${ro} class="ons-input text-xs w-full font-semibold" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].nama) || '')}" placeholder="Cth: apt. Siti Rahma, S.Farm"/>
+                    <input id="profAping1Telp" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].telp) || '')}" placeholder="Cth: 0812-3456-7890"/>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input id="profAping1Email" ${ro} class="ons-input text-xs w-full sm:col-span-2" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].email) || 'siti.rahma@onsfarma.id')}" placeholder="Email"/>
-                    <input id="profAping1Stra" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].no_stra) || '19950817/STRA-010203/2024')}" placeholder="No. STRA"/>
-                    <input id="profAping1Sipa" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].no_sipa) || '19950817/SIPA_35.78/2025/1043')}" placeholder="No. SIPA"/>
+                    <input id="profAping1Email" ${ro} class="ons-input text-xs w-full sm:col-span-2" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].email) || '')}" placeholder="Cth: aping1@apotek.id"/>
+                    <input id="profAping1Stra" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].no_stra) || '')}" placeholder="No. STRA"/>
+                    <input id="profAping1Sipa" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].no_sipa) || '')}" placeholder="No. SIPA"/>
                   </div>
-                  ${renderDocUploadRow('sipa_pendamping_1', 'File SIPA Pendamping #1 :', '.pdf,image/*', (merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].file_sipa) || merged.file_sipa_pendamping_1_url || '', merged.file_sipa_pendamping_1_name || 'SIPA_Pendamping_1.pdf')}
+                  ${renderDocUploadRow('sipa_pendamping_1', 'File SIPA Pendamping #1 :', '.pdf,image/*', (merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].file_sipa) || merged.file_sipa_pendamping_1_url || '', merged.file_sipa_pendamping_1_name || (((merged.apoteker_pendamping && merged.apoteker_pendamping[0] && merged.apoteker_pendamping[0].file_sipa) || merged.file_sipa_pendamping_1_url) ? 'SIPA_Pendamping_1.pdf' : ''))}
                 </div>
 
                 <!-- Pendamping #2 -->
@@ -14740,15 +14756,15 @@ S. prn 3 dd 1 tab</textarea>
                     <span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-sky-300 font-semibold">Shift Malam</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input id="profAping2Nama" ${ro} class="ons-input text-xs w-full font-semibold" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].nama) || 'apt. Dewi Kartika, S.Farm')}" placeholder="Nama Apoteker Pendamping"/>
-                    <input id="profAping2Telp" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].telp) || '0813-9876-5432')}" placeholder="08xxxxxxxxxx"/>
+                    <input id="profAping2Nama" ${ro} class="ons-input text-xs w-full font-semibold" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].nama) || '')}" placeholder="Cth: apt. Dewi Kartika, S.Farm"/>
+                    <input id="profAping2Telp" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].telp) || '')}" placeholder="Cth: 0813-9876-5432"/>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input id="profAping2Email" ${ro} class="ons-input text-xs w-full sm:col-span-2" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].email) || 'dewi.kartika@onsfarma.id')}" placeholder="Email"/>
-                    <input id="profAping2Stra" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].no_stra) || '19961120/STRA-040506/2025')}" placeholder="No. STRA"/>
-                    <input id="profAping2Sipa" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].no_sipa) || '19961120/SIPA_35.78/2026/1044')}" placeholder="No. SIPA"/>
+                    <input id="profAping2Email" ${ro} class="ons-input text-xs w-full sm:col-span-2" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].email) || '')}" placeholder="Cth: aping2@apotek.id"/>
+                    <input id="profAping2Stra" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].no_stra) || '')}" placeholder="No. STRA"/>
+                    <input id="profAping2Sipa" ${ro} class="ons-input font-mono-num text-xs w-full" value="${S().esc((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].no_sipa) || '')}" placeholder="No. SIPA"/>
                   </div>
-                  ${renderDocUploadRow('sipa_pendamping_2', 'File SIPA Pendamping #2 :', '.pdf,image/*', (merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].file_sipa) || merged.file_sipa_pendamping_2_url || '', merged.file_sipa_pendamping_2_name || 'SIPA_Pendamping_2.pdf')}
+                  ${renderDocUploadRow('sipa_pendamping_2', 'File SIPA Pendamping #2 :', '.pdf,image/*', (merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].file_sipa) || merged.file_sipa_pendamping_2_url || '', merged.file_sipa_pendamping_2_name || (((merged.apoteker_pendamping && merged.apoteker_pendamping[1] && merged.apoteker_pendamping[1].file_sipa) || merged.file_sipa_pendamping_2_url) ? 'SIPA_Pendamping_2.pdf' : ''))}
                 </div>
               </div>
             </div>
@@ -14769,7 +14785,7 @@ S. prn 3 dd 1 tab</textarea>
             </div>
 
             <!-- Virtual Bank Card Mockup -->
-            <div class="ons-bank-card-mockup space-y-3.5 my-2">
+            <div class="ons-bank-card-mockup ${activeHeroTheme.cardClass || ''} space-y-3.5 my-2">
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
                   <div class="ons-bank-chip"></div>
@@ -14825,11 +14841,21 @@ S. prn 3 dd 1 tab</textarea>
               </div>
             </div>
 
-            ${renderDocUploadRow('buku_rekening', 'Foto Buku Rekening / Rekening Koran :', '.pdf,image/*', merged.file_buku_rekening_url || '', merged.file_buku_rekening_name || (merged.bank_nomor_rekening ? 'Buku_Rekening_Bank.pdf' : ''))}
+            ${renderDocUploadRow('buku_rekening', 'Foto Buku Rekening / Rekening Koran :', '.pdf,image/*', merged.file_buku_rekening_url || '', merged.file_buku_rekening_name || (merged.file_buku_rekening_url ? 'Buku_Rekening_Bank.pdf' : ''), true)}
           </div>
 
           <!-- CARD E: SKALA OUTLET & PENGATURAN MULTI-CABANG -->
           <div id="secOutlet" class="ons-card p-5 space-y-3.5">
+            ${isOwner ? `<div class="pb-3 mb-1 border-b flex items-center justify-between gap-3" style="border-color:var(--ons-border)">
+              <div>
+                <div class="font-bold text-xs text-slate-900 dark:text-slate-100">Aktifkan Portal Katalog &amp; Lacak Pesanan / QR Struk Publik</div>
+                <div class="text-[11px]" style="color:var(--ons-text-soft)">Bila dimatikan, akses link portal pelanggan &amp; API katalog publik dinonaktifkan.</div>
+              </div>
+              <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-xs shrink-0">
+                <input type="checkbox" ${isPubPortalOn ? 'checked' : ''} onchange="var h=document.getElementById('profPublicAccess');if(h)h.value=this.checked?'true':'false';" class="w-4 h-4 accent-blue-600 rounded"/>
+                <span>Aktif</span>
+              </label>
+            </div>` : ''}
             ${(() => {
               const multiOn = S().isMultiBranchEnabled ? S().isMultiBranchEnabled() : false;
               const activeBranches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
@@ -15563,7 +15589,7 @@ S. prn 3 dd 1 tab</textarea>
             </div>
             <div class="ons-cockpit-card">
               <span class="ons-cockpit-label">Pembulatan Kasir</span>
-              <span class="ons-cockpit-val text-teal-600">Rp ${cfg.pembulatan_kasir || 100}</span>
+              <span class="ons-cockpit-val text-teal-600">Rp ${cfg.pembulatan_kasir !== undefined && cfg.pembulatan_kasir !== '' ? cfg.pembulatan_kasir : 100}</span>
               
             </div>
           </div>`;
@@ -15675,7 +15701,7 @@ S. prn 3 dd 1 tab</textarea>
             </div>
             <div class="ons-cockpit-card">
               <span class="ons-cockpit-label">Apoteker PJ (APJ)</span>
-              <span class="ons-cockpit-val text-sky-600 text-sm leading-snug break-words">${S().esc(auditDraft.apj_nama || prof.nama_apj || 'apt. Dewi Kartika')}</span>
+              <span class="ons-cockpit-val text-sky-600 text-sm leading-snug break-words">${S().esc(auditDraft.apj_nama || prof.nama_apj || prof.nama_pemilik || 'Apoteker Penanggung Jawab')}</span>
               
             </div>
             <div class="ons-cockpit-card">
@@ -15978,7 +16004,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.126.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.127.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -16901,8 +16927,8 @@ S. prn 3 dd 1 tab</textarea>
     try {
       const res = await API().callApi('profil.save', payload, { isWrite: true, silent: true });
       const rawProf = (res && (res.profile || res.item)) || (res && res.nama_usaha ? res : null);
-      const nextFoto = rawProf && rawProf.foto_pemilik_url ? rawProf.foto_pemilik_url : (payload.foto_pemilik_url || cur.foto_pemilik_url || '');
-      const nextLogo = rawProf && rawProf.logo_usaha_url ? rawProf.logo_usaha_url : (payload.logo_usaha_url || cur.logo_usaha_url || '');
+      const nextFoto = (rawProf && rawProf.foto_pemilik_url !== undefined) ? rawProf.foto_pemilik_url : (payload.foto_pemilik_url !== undefined ? payload.foto_pemilik_url : (cur.foto_pemilik_url || ''));
+      const nextLogo = (rawProf && rawProf.logo_usaha_url !== undefined) ? rawProf.logo_usaha_url : (payload.logo_usaha_url !== undefined ? payload.logo_usaha_url : (cur.logo_usaha_url || ''));
       const mergedSaved = S().setStoreProfile(Object.assign({}, cur, payload, rawProf || {}, {
         foto_pemilik_url: nextFoto,
         logo_usaha_url: nextLogo
@@ -16914,19 +16940,19 @@ S. prn 3 dd 1 tab</textarea>
         try { API().setCachedRead('profil.get', {}, { profile: mergedSaved }); } catch (_) {}
       }
 
-      if (mergedSaved.foto_pemilik_url) {
+      if (mergedSaved.foto_pemilik_url !== undefined) {
         const fEl = document.getElementById('profFotoUrl');
         const fNat = document.getElementById('profFotoUrlNative');
-        if (fEl) fEl.value = mergedSaved.foto_pemilik_url;
-        if (fNat) fNat.value = mergedSaved.foto_pemilik_url;
-        profileMediaDraft.foto = mergedSaved.foto_pemilik_url;
+        if (fEl) fEl.value = mergedSaved.foto_pemilik_url || '';
+        if (fNat) fNat.value = mergedSaved.foto_pemilik_url || '';
+        profileMediaDraft.foto = mergedSaved.foto_pemilik_url || '';
       }
-      if (mergedSaved.logo_usaha_url) {
+      if (mergedSaved.logo_usaha_url !== undefined) {
         const lEl = document.getElementById('profLogoUrl');
         const lNat = document.getElementById('profLogoUrlNative');
-        if (lEl) lEl.value = mergedSaved.logo_usaha_url;
-        if (lNat) lNat.value = mergedSaved.logo_usaha_url;
-        profileMediaDraft.logo = mergedSaved.logo_usaha_url;
+        if (lEl) lEl.value = mergedSaved.logo_usaha_url || '';
+        if (lNat) lNat.value = mergedSaved.logo_usaha_url || '';
+        profileMediaDraft.logo = mergedSaved.logo_usaha_url || '';
       }
 
       if (docKey && rawProf) {
@@ -17037,6 +17063,7 @@ S. prn 3 dd 1 tab</textarea>
         const syncedUrl = kind === 'foto' ? (syncRes.saved.foto_pemilik_url || dataUrl) : (syncRes.saved.logo_usaha_url || dataUrl);
         global.refreshProfileLivePreview(kind, syncedUrl);
         if (typeof global.syncOwnerIdentityFromProfile === 'function') global.syncOwnerIdentityFromProfile();
+        if (typeof global.renderApp === 'function') global.renderApp();
       }
       const label = kind === 'foto' ? 'Foto APJ / Pemilik' : 'Logo Usaha';
       if (syncRes.cloudSynced) {
@@ -17054,13 +17081,16 @@ S. prn 3 dd 1 tab</textarea>
   global.resetProfileMedia = async (kind) => {
     const val = kind === 'logo' ? './icons/ons-farma-app-icon.png' : '';
     const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
+    const natInput = document.getElementById(kind === 'foto' ? 'profFotoUrlNative' : 'profLogoUrlNative');
     if (urlInput) urlInput.value = val;
+    if (natInput) natInput.value = val;
+    profileMediaDraft[kind] = val;
     global.refreshProfileLivePreview(kind, val);
-    if (kind === 'foto') {
-      const fileInp = document.getElementById('profFotoUploadInput');
-      if (fileInp) fileInp.value = '';
-    }
+    const fileInp = document.getElementById(kind === 'foto' ? 'profFotoUploadInput' : 'profLogoUploadInput');
+    if (fileInp) fileInp.value = '';
     await _syncProfileChangesSilently(null);
+    if (typeof global.syncOwnerIdentityFromProfile === 'function') global.syncOwnerIdentityFromProfile();
+    if (typeof global.renderApp === 'function') global.renderApp();
     global.toast((kind === 'foto' ? 'Foto profil' : 'Logo usaha') + ' dihapus & disinkronkan.', 'ok');
   };
 
@@ -17200,8 +17230,8 @@ S. prn 3 dd 1 tab</textarea>
     try {
       const res = await API().callApi('profil.save', payload, { isWrite: true });
       const rawProf = (res && (res.profile || res.item)) || (res && res.nama_usaha ? res : null);
-      const nextFoto = rawProf && rawProf.foto_pemilik_url ? rawProf.foto_pemilik_url : (payload.foto_pemilik_url || cur.foto_pemilik_url || '');
-      const nextLogo = rawProf && rawProf.logo_usaha_url ? rawProf.logo_usaha_url : (payload.logo_usaha_url || cur.logo_usaha_url || '');
+      const nextFoto = (rawProf && rawProf.foto_pemilik_url !== undefined) ? rawProf.foto_pemilik_url : (payload.foto_pemilik_url !== undefined ? payload.foto_pemilik_url : (cur.foto_pemilik_url || ''));
+      const nextLogo = (rawProf && rawProf.logo_usaha_url !== undefined) ? rawProf.logo_usaha_url : (payload.logo_usaha_url !== undefined ? payload.logo_usaha_url : (cur.logo_usaha_url || ''));
       const saved = S().setStoreProfile(Object.assign({}, cur, payload, rawProf || {}, {
         foto_pemilik_url: nextFoto,
         logo_usaha_url: nextLogo
@@ -17913,7 +17943,7 @@ S. prn 3 dd 1 tab</textarea>
       : (mobilePreviewBp === '768px'
         ? { label: 'Tablet (768px)', cols: '2–3 Kolom Adaptif', desc: 'Cocok untuk asisten apoteker cek rak gudang FEFO & stok opname berjalan.' }
         : { label: 'Mobile HP (390px)', cols: '2 Kolom + Bottom Nav', desc: 'Ergonomis di genggaman dengan tombol sentuh minimal 44px dan navigasi bawah 5 ikon.' });
-    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.126.0';
+    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.127.0';
     const isDemo = API().isDemoMode();
 
     return `<div class="space-y-4 ons-view-enter">
@@ -19344,7 +19374,7 @@ S. prn 3 dd 1 tab</textarea>
               </div>
             </label>
             <label class="flex items-start gap-2.5 cursor-pointer">
-              <input type="checkbox" id="cfg_cegah_penjualan_rugi" class="mt-0.5 rounded" ${cfg.cegah_penjualan_rugi ? 'checked' : ''} />
+              <input type="checkbox" id="cfg_cegah_penjualan_rugi" class="mt-0.5 rounded" ${cfg.cegah_penjualan_rugi !== false ? 'checked' : ''} />
               <div>
                 <span class="font-bold block">Cegah Penjualan Produk Berpotensi Rugi</span>
                 <span class="text-[11px]" style="color:var(--ons-text-soft)">Memblokir checkout kasir apabila harga jual obat di bawah Harga Pokok Pembelian (HPP).</span>
@@ -19417,7 +19447,7 @@ S. prn 3 dd 1 tab</textarea>
           </div>
           <div class="space-y-2.5">
             <label class="flex items-start gap-2.5 cursor-pointer">
-              <input type="checkbox" id="cfg_blind_cash_count" class="mt-0.5 rounded" ${cfg.blind_cash_count ? 'checked' : ''} />
+              <input type="checkbox" id="cfg_blind_cash_count" class="mt-0.5 rounded" ${(cfg.blind_cash_count !== undefined ? cfg.blind_cash_count : cfg.blind_count_tutup_shift) !== false ? 'checked' : ''} />
               <div>
                 <span class="font-bold block text-blue-700 dark:text-blue-300">Blind Cash Count saat Tutup Shift (Anti-Fraud)</span>
                 <span class="text-[11px]" style="color:var(--ons-text-soft)">Kasir wajib menghitung uang fisik laci secara jujur tanpa melihat target saldo sistem.</span>

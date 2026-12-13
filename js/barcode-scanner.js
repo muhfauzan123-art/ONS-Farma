@@ -436,7 +436,7 @@
 
   
   // Global event stubs
-  if (typeof global.__closeBarcodeScannerModal !== 'function') global.__closeBarcodeScannerModal = () => S.closeModal();
+  if (typeof global.__closeBarcodeScannerModal !== 'function') global.__closeBarcodeScannerModal = () => { if (global.ONSStore && typeof global.ONSStore.closeModal === 'function') global.ONSStore.closeModal(); };
   if (typeof global.__toggleScannerTorch !== 'function') global.__toggleScannerTorch = () => {};
   if (typeof global.__submitManualBarcodeFromModal !== 'function') global.__submitManualBarcodeFromModal = () => {};
   if (typeof global.__refreshBarcodeLabelsPreview !== 'function') global.__refreshBarcodeLabelsPreview = () => {};

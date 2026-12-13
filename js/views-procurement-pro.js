@@ -818,7 +818,7 @@
     const apotekSia = prof.no_sia || '503/001/SIA/DPMPTSP/2025';
     const baseApjName = prof.nama_pemilik || prof.nama_apj || sp.dibuat_oleh || 'Apoteker Penanggung Jawab';
     const baseApjSipa = prof.sipa_pemilik || prof.no_sipa || '-';
-    const baseApjStra = prof.no_stra || '-';
+    const baseApjStra = prof.stra_pemilik || prof.no_stra || '-';
     const baseCity = prof.kota || 'Makassar';
     const spTanggalFormatted = S().formatTgl(sp.tanggal || sp.tgl_sp || new Date().toISOString().slice(0, 10));
 
@@ -1563,8 +1563,8 @@
                     desc: 'Mulai pengadaan apotek dengan menerbitkan Surat Pesanan resmi 5 Golongan BPOM ke distributor PBF, atau konversi otomatis dari usulan Defecta Kritis.',
                     actionLabel: '+ Terbitkan SP Baru (A4)',
                     actionOnClick: 'window.openCreateSpModal()',
-                    secondaryActionLabel: 'Buat dari Defecta Kritis',
-                    secondaryActionOnClick: "window.setFakturTab('rencana');window.setRencanaSubMode('DEFECTA');",
+                    secondaryLabel: 'Buat dari Defecta Kritis',
+                    secondaryOnClick: "window.setFakturTab('rencana');window.setRencanaSubMode('DEFECTA');",
                     colspan: 10
                   })}
               </tbody>
@@ -3358,7 +3358,7 @@
       const bSat = it.satuan_dasar_obat || '';
       return `${i + 1}. ${it.nama_dagang || it.id_obat} — ${q} ${sLbl}${f > 1 && bSat ? ` (total ${q * f} ${bSat})` : ''}`;
     }).join('\n');
-    const msg = `Halo tim *${sp.nama_pbf}*,\nBerikut pemesanan resmi dari *${prof.nama_apotek || 'Apotek ONS Farma'}* (SIA: ${prof.no_sia || '503/001/SIA/DPMPTSP/2025'}):\n\n*No. SP:* ${sp.no_sp} (${sp.golongan_sp || 'REGULER'})\n*Daftar Item:*\n${lines}\n\nMohon konfirmasi ketersediaan & estimasi pengiriman. Terima kasih.\n_${prof.nama_apj || prof.nama_pemilik || 'Apoteker Penanggung Jawab'} (APJ)_`;
+    const msg = `Halo tim *${sp.nama_pbf}*,\nBerikut pemesanan resmi dari *${prof.nama_usaha || prof.nama_apotek || 'Apotek ONS Farma'}* (SIA: ${prof.no_sia || '503/001/SIA/DPMPTSP/2025'}):\n\n*No. SP:* ${sp.no_sp} (${sp.golongan_sp || 'REGULER'})\n*Daftar Item:*\n${lines}\n\nMohon konfirmasi ketersediaan & estimasi pengiriman. Terima kasih.\n_${prof.nama_pemilik || prof.nama_apj || 'Apoteker Penanggung Jawab'} (APJ)_`;
     const url = S().buildWaUrl(phone, msg);
     if (url) window.open(url, '_blank', 'noopener');
   };
@@ -3372,7 +3372,7 @@
     const html = `<style>@page{size:A4 portrait;margin:12mm;}</style>
       <div style="font-family:Arial,sans-serif;color:#0f172a;font-size:11px">
         <div style="border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:12px">
-          <div style="font-size:16px;font-weight:800">${S().esc(prof.nama_apotek || 'APOTEK ONS FARMA')}</div>
+          <div style="font-size:16px;font-weight:800">${S().esc(prof.nama_usaha || prof.nama_apotek || 'APOTEK ONS FARMA')}</div>
           <div>Laporan Kartu Stok &amp; Alur Obat Masuk / Keluar &bull; Dicetak: ${S().formatTgl(new Date().toISOString(), true)}</div>
         </div>
         <div style="margin-bottom:10px;font-weight:700">Ringkasan Arus: Total Masuk +${masuk} Unit | Total Keluar -${keluar} Unit | Net ${masuk - keluar} Unit</div>

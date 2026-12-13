@@ -1135,10 +1135,6 @@ html.dark .ons-wiz-chip:hover {
     font-size: 1.1rem !important;
     font-weight: 700 !important;
   }
-  .ons-pos-stepper input {
-    width: 2.6rem !important;
-    font-size: 0.88rem !important;
-  }
   input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea,
@@ -1146,6 +1142,11 @@ html.dark .ons-wiz-chip:hover {
   .ons-select,
   .ons-textarea {
     font-size: 16px !important;
+  }
+  .ons-pos-stepper input {
+    width: 2.6rem !important;
+    font-size: 0.88rem !important;
+    min-height: 0 !important;
   }
   .ons-ws-topbar,
   .ons-ws-header {
@@ -6671,6 +6672,7 @@ html.dark .ons-ws-modal:not(.is-full) {
     border-radius: 0 !important;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
+    font-size: 0.9rem !important;
   }
 
   /* 3. High-Contrast, Glassmorphic Mobile Bottom Navigation */
@@ -10772,9 +10774,9 @@ html.dark .ons-action-guide {
 #mainViewSlot .ons-input,
 #mainViewSlot .ons-select,
 #mainViewSlot .ons-textarea,
-.ons-modal .ons-input,
-.ons-modal .ons-select,
-.ons-modal .ons-textarea {
+.ons-modal-box .ons-input,
+.ons-modal-box .ons-select,
+.ons-modal-box .ons-textarea {
   font-size: 14px !important;
   min-height: 40px;
 }
@@ -10782,6 +10784,19 @@ html.dark .ons-action-guide {
   border-radius: 1.15rem;
 }
 @media (max-width: 767px) {
+  #mainViewSlot .ons-input,
+  #mainViewSlot .ons-select,
+  #mainViewSlot .ons-textarea,
+  .ons-modal-box .ons-input,
+  .ons-modal-box .ons-select,
+  .ons-modal-box .ons-textarea {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+  #mainViewSlot .ons-pos-stepper input {
+    font-size: 0.9rem !important;
+    min-height: 0 !important;
+  }
   #mainViewSlot .ons-subhero-banner {
     padding: 0.95rem 1rem !important;
   }

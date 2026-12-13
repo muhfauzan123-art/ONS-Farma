@@ -599,6 +599,8 @@
         if (diff === null || diff > 7) return false;
       } else if (filterMode === 'BELUM_WA' && String(r.wa_terkirim || 'BELUM').indexOf('TERKIRIM') === 0) {
         return false;
+      } else if (filterMode === 'TERKIRIM_WA' && String(r.wa_terkirim || '').indexOf('TERKIRIM') !== 0 && String(r.wa_terkirim || '').indexOf('ANTRIAN') !== 0) {
+        return false;
       }
       return true;
     });
@@ -660,7 +662,7 @@
           <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-sky-600">${kontrolDue} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Jatuh tempo kontrol &le; 7 hari</div>
         </div>
-        <div class="ons-glance-tile cursor-pointer hover:border-emerald-400" onclick="window.setPemeriksaanFilter('BELUM_WA')" title="Filter arsip WA pasien">
+        <div class="ons-glance-tile cursor-pointer hover:border-emerald-400" onclick="window.setPemeriksaanFilter('TERKIRIM_WA')" title="Filter pasien yang sudah menerima hasil WA">
           <div class="flex items-center justify-between gap-1.5">
             <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Terkirim ke WA</span>
             <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-emerald-500/10 text-emerald-600">KIE Pasien</span>
@@ -766,7 +768,7 @@
         <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${membaikCnt} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
         <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Pasien ulang hasil membaik</div>
       </div>
-      <div class="ons-glance-tile cursor-pointer hover:border-amber-400" onclick="window.setPemeriksaanFilter('BELUM_WA')" title="Filter jadwal kontrol dan status WA">
+      <div class="ons-glance-tile cursor-pointer hover:border-amber-400" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter jadwal kontrol <= 7 hari">
         <div class="flex items-center justify-between gap-1.5">
           <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Jadwal Kontrol &le;7H</span>
           <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-amber-500/10 text-amber-700 dark:text-amber-300">Follow-Up</span>
@@ -998,6 +1000,7 @@
               <option value="WASPADA" ${filterMode === 'WASPADA' ? 'selected' : ''}>Perlu Perhatian / Tinggi</option>
               <option value="HARI_INI" ${filterMode === 'HARI_INI' ? 'selected' : ''}>Pemeriksaan Hari Ini</option>
               <option value="KONTROL_DEKAT" ${filterMode === 'KONTROL_DEKAT' ? 'selected' : ''}>Jadwal Kontrol &le; 7 Hari / Lewat</option>
+              <option value="TERKIRIM_WA" ${filterMode === 'TERKIRIM_WA' ? 'selected' : ''}>Sudah Dikirim ke WA</option>
               <option value="BELUM_WA" ${filterMode === 'BELUM_WA' ? 'selected' : ''}>Belum Dikirim ke WA</option>
             </select>
             ${hasActiveFilter ? `<button onclick="window.resetPemeriksaanFilter()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 rounded-xl border">Reset</button>` : ''}
@@ -2518,8 +2521,8 @@
           <div>${S().esc(prof.kota || 'Makassar')}, ${tglSurat}</div>
           <div style="font-weight:700;margin-top:2px;">Apoteker Penanggung Jawab (APJ),</div>
           <div style="height:55px;"></div>
-          <div style="border-top:1px solid #0F172A;padding-top:3px;font-weight:700;">( ${S().esc(rec.petugas || prof.nama_apoteker || 'apt. Apoteker Penanggung Jawab')} )</div>
-          <div style="font-size:11px;color:#475569;">SIPA: ${S().esc(prof.sipa_apoteker || prof.no_sipa || '-')}</div>
+          <div style="border-top:1px solid #0F172A;padding-top:3px;font-weight:700;">( ${S().esc(rec.petugas || prof.nama_pemilik || prof.nama_apoteker || 'apt. Apoteker Penanggung Jawab')} )</div>
+          <div style="font-size:11px;color:#475569;">SIPA: ${S().esc(prof.sipa_pemilik || prof.sipa_apoteker || prof.no_sipa || '-')}</div>
         </div>
       </div>
     </div>`;

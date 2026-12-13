@@ -1126,7 +1126,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.126.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.127.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -2082,7 +2082,7 @@
         title: 'Rekap Tutup Shift Kasir',
         user: s.kasir_nama || s.kasir_id || 'Kasir',
         desc: (s.id_shift || 'Shift') + ' \u2022 Kas Fisik ' + S().rp(s.aktual_tunai !== undefined ? s.aktual_tunai : (s.kas_fisik_dihitung || 0)) + ' \u2022 Selisih ' + (selisih >= 0 ? '+' : '') + S().rp(selisih),
-        actionView: 'finance',
+        actionView: 'pos',
         actionSub: 'tutup-shift'
       });
     });
@@ -3200,7 +3200,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.126.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.127.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -6613,6 +6613,8 @@
     }
     if (targetOb) {
       S().AppState.posSearchQ = '';
+      const inp = document.getElementById('posSearchInput');
+      if (inp) inp.value = '';
       syncPosCatalogDomOnly();
       global.posSelectProduct(targetOb.id_obat);
     } else {
@@ -6803,6 +6805,8 @@
 
   global.posSelectProduct = (idObat, presetOpts) => {
     S().AppState.posSearchQ = '';
+    const inp = document.getElementById('posSearchInput');
+    if (inp) inp.value = '';
     syncPosCatalogDomOnly();
     global.openPosConfirmAddItemModal(idObat, presetOpts);
   };
@@ -7094,7 +7098,7 @@
         it.faktor_konversi = opt.faktor;
         it.qty = qty;
         it.diskon_item = discRp;
-        if (d.aturanPakai) it.aturan_pakai = d.aturanPakai;
+        if (d.aturanPakai !== undefined) it.aturan_pakai = String(d.aturanPakai || '').trim();
         const tierMode = cart.tier_harga || (cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
         _repriceCartItem(d.obat, it, tierMode);
       }
@@ -7893,7 +7897,8 @@
   global.printAllEtiketObat = () => {
     const p = global._lastStrukPayload;
     if (!p || !global.StrukEngine) return;
-    const htmlList = p.itemsForEtiket.map((it) => `<div style="margin-bottom:14px;">${global.StrukEngine.buildEtiketHtml(it, p.strukData.PELANGGAN, it.ATURAN_PAKAI || it.aturan_pakai || 'Sesuai Anjuran Apoteker', p.strukData.APJ_SIPA)}</div>`).join('');
+    const apjInfo = [p.strukData.APJ_NAMA, (p.strukData.APJ_SIPA && p.strukData.APJ_SIPA !== '-') ? ('SIPA: ' + p.strukData.APJ_SIPA) : ''].filter(Boolean).join(' • ');
+    const htmlList = p.itemsForEtiket.map((it) => `<div style="margin-bottom:14px;">${global.StrukEngine.buildEtiketHtml(it, p.strukData.PELANGGAN, it.ATURAN_PAKAI || it.aturan_pakai || 'Sesuai Anjuran Apoteker', apjInfo || p.strukData.APJ_SIPA)}</div>`).join('');
     S().printHtmlZone(htmlList);
   };
 
@@ -8478,7 +8483,7 @@
     const qSpan = document.getElementById('posQrisAmtSpan');
     if (qSpan) qSpan.textContent = S().rp(net);
     if (typeof global.updatePosTunaiChange === 'function') global.updatePosTunaiChange(baseTotal);
-    if (typeof global.updatePosPiutangSisa === 'function') global.updatePosPiutangSisa(net);
+    if (typeof global.updatePosPiutangSisa === 'function') global.updatePosPiutangSisa(baseTotal);
   };
 
   global.updatePosTunaiChange = (baseTotal) => {

@@ -593,6 +593,7 @@
   function _renderCrmBlastSubTab(st, contacts, activeOptIn, optOutCount, queue, pendingQ, sentQ, failedQ, normSeg, filteredContacts, filteredTargets) {
     const storeProf = (typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {}) || {};
     const namaUsaha = storeProf.nama_usaha || 'Apotek ONS Farma';
+    const namaUsahaAttr = S().esc(S().escJs(namaUsaha));
 
     return `
       <!-- SUBHERO BANNER: BROADCAST WA -->
@@ -607,8 +608,6 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            WhatsApp Cloud Siap Siaran
-            </span>
             <button type="button" onclick="ONSViewsOmniCrm.sendBlastNow()" class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
               <span>Kirim Siaran Massal</span>
@@ -687,13 +686,13 @@
             <div>
               <label class="text-xs font-bold block mb-1.5" style="color:var(--ons-text-soft)">Template Cepat Siaran (1-Klik Isi):</label>
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, salam sehat dari ${namaUsaha}! Apotek mengingatkan jadwal kontrol dan tebus ulang obat rutin Anda agar kondisi kesehatan tetap terjaga. Silakan balas pesan ini atau kunjungi apotek kami ya!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
+                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, salam sehat dari ${namaUsahaAttr}! Apotek mengingatkan jadwal kontrol dan tebus ulang obat rutin Anda agar kondisi kesehatan tetap terjaga. Silakan balas pesan ini atau kunjungi apotek kami ya!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Reminder Kontrol Rutin</span>
                 </button>
-                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Salam sehat Kak {nama}! Apoteker ${namaUsaha} siap melayani konsultasi penggunaan obat dan penyiapan resep dokter Anda secara langsung maupun via WhatsApp. Jangan ragu hubungi kami jika ada pertanyaan seputar obat.')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
+                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Salam sehat Kak {nama}! Apoteker ${namaUsahaAttr} siap melayani konsultasi penggunaan obat dan penyiapan resep dokter Anda secara langsung maupun via WhatsApp. Jangan ragu hubungi kami jika ada pertanyaan seputar obat.')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
                   <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span><span>Info Konsultasi Apoteker</span>
                 </button>
-                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, tips sehat hari ini dari ${namaUsaha}: Pastikan meminum obat hipertensi &amp; gula darah secara teratur di jam yang sama setiap hari untuk hasil terapi optimal. Salam sehat selalu!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
+                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, tips sehat hari ini dari ${namaUsahaAttr}: Pastikan meminum obat hipertensi &amp; gula darah secara teratur di jam yang sama setiap hari untuk hasil terapi optimal. Salam sehat selalu!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
                   <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span><span>Edukasi Kepatuhan Obat</span>
                 </button>
               </div>
@@ -781,8 +780,6 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            Antrean Non-Blocking Siaga
-            </span>
             <button type="button" onclick="ONSViewsOmniCrm.processQueueNow()" class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold" title="Kirim batch antrean sekarang">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               <span>Proses Antrean Sekarang (${pendingQ.length})</span>
@@ -838,7 +835,7 @@
       <div class="ons-card p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color:var(--ons-border)">
           <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Menampilkan <b>${Math.min(queue.length, 50)}</b> log antrean notifikasi WhatsApp terbaru (Maks. 50 entri).
+            Menampilkan <b>${Math.min(queue.length, 300)}</b> log antrean notifikasi WhatsApp terbaru (Maks. 300 entri).
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="ONSViewsOmniCrm.processQueueNow()" class="ons-btn ons-btn-primary text-xs font-bold py-1.5 px-3 flex items-center gap-1.5">

@@ -3503,7 +3503,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.126.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.127.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4120,32 +4120,33 @@ window.onsAnimateTab = function(containerEl) {
   containerEl.classList.add('ons-tab-content-enter');
 };
 
-// Auto-inject animasi ke mainViewSlot saat navigasi (patch ke renderView jika ada)
+// Auto-inject animasi ke mainViewSlot saat navigasi antar menu/subtab saja (hindari re-trigger saat update isi keranjang/tabel)
 (function patchViewTransition() {
   if (typeof window === 'undefined' || typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  var lastAnimKey = '';
+  function attachTransitionObserver(slot) {
+    if (!slot) return;
+    var obs = new MutationObserver(function() {
+      var st = window.ONSStore && window.ONSStore.AppState;
+      var curKey = st ? ((st.activeView || '') + ':' + ((st.subTabs && st.subTabs[st.activeView]) || '')) : '';
+      if (!curKey || curKey === lastAnimKey) return;
+      lastAnimKey = curKey;
+      slot.classList.remove('ons-view-enter');
+      void slot.offsetWidth;
+      slot.classList.add('ons-view-enter');
+    });
+    obs.observe(slot, { childList: true });
+  }
   var mainSlot = document.getElementById('mainViewSlot') || document.getElementById('ons-main-content');
   if (!mainSlot) {
     if (document.addEventListener) {
       document.addEventListener('DOMContentLoaded', function() {
-        var slot = document.getElementById('mainViewSlot') || document.getElementById('ons-main-content');
-        if (slot && typeof MutationObserver !== 'undefined') {
-          var obs = new MutationObserver(function() {
-            slot.classList.remove('ons-view-enter');
-            void slot.offsetWidth;
-            slot.classList.add('ons-view-enter');
-          });
-          obs.observe(slot, { childList: true });
-        }
+        attachTransitionObserver(document.getElementById('mainViewSlot') || document.getElementById('ons-main-content'));
       });
     }
     return;
   }
-  var obs = new MutationObserver(function() {
-    mainSlot.classList.remove('ons-view-enter');
-    void mainSlot.offsetWidth;
-    mainSlot.classList.add('ons-view-enter');
-  });
-  obs.observe(mainSlot, { childList: true });
+  attachTransitionObserver(mainSlot);
 })();
 
 // ===== ITEM #8: KEYBOARD SHORTCUTS =====
@@ -4178,12 +4179,14 @@ window.onsAnimateTab = function(containerEl) {
         else modal.remove();
         return;
       }
-      var openModal = document.querySelector('.ons-modal[style*="flex"]')
+      var openModal = document.querySelector('.ons-modal-backdrop')
+                   || document.querySelector('.ons-modal[style*="flex"]')
                    || document.querySelector('[id*="modal"][style*="flex"]')
                    || document.querySelector('[id*="Modal"][style*="flex"]');
       if (openModal) {
         var closeBtn = openModal.querySelector('[onclick*="close"], [onclick*="Close"], [onclick*="tutup"], .ons-modal-close, [data-dismiss]');
         if (closeBtn) closeBtn.click();
+        else if (window.ONSStore && typeof window.ONSStore.closeModal === 'function') window.ONSStore.closeModal();
       }
     }
   });
