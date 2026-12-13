@@ -89,13 +89,18 @@
   }
 
   function _todayIso() {
-    return new Date().toISOString().slice(0, 10);
+    if (S() && S().localYmd) return S().localYmd(0);
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
   function _addDaysIso(days) {
+    if (S() && S().localYmd) return S().localYmd(Number(days || 0));
     const d = new Date();
     d.setDate(d.getDate() + Number(days || 0));
-    return d.toISOString().slice(0, 10);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
   function _calcDiffDays(fromIso, toIso) {
@@ -2144,9 +2149,10 @@
     if (typeof window !== 'undefined' && window.open) {
       window.open(url, '_blank', 'noopener');
     }
+    const localStamp = (S() && S().localDateTime) ? S().localDateTime() : new Date().toISOString().slice(0, 16).replace('T', ' ');
     try {
       const res = await API().callApi('pemeriksaan.markWaSent', { id_periksa: idPeriksa, via: 'WA_ME' }, { isWrite: true });
-      rec.wa_terkirim = (res && res.wa_terkirim) || ('TERKIRIM_WA (' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ')');
+      rec.wa_terkirim = (res && res.wa_terkirim) || ('TERKIRIM_WA (' + localStamp + ')');
       global.renderActiveView();
       global.toast('WhatsApp pasien dibuka & status pengiriman ditandai TERKIRIM.', 'ok');
     } catch (e) {
@@ -2239,7 +2245,8 @@
       const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
       if (rec) {
         rec.no_wa = wa62;
-        rec.wa_terkirim = (res && res.wa_terkirim) || ('TERKIRIM_WA (' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ')');
+        const localStamp = (S() && S().localDateTime) ? S().localDateTime() : new Date().toISOString().slice(0, 16).replace('T', ' ');
+        rec.wa_terkirim = (res && res.wa_terkirim) || ('TERKIRIM_WA (' + localStamp + ')');
       }
       S().closeModal();
       global.renderActiveView();
@@ -2631,7 +2638,7 @@
     });
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
-    const dStamp = new Date().toISOString().slice(0, 10);
+    const dStamp = _todayIso();
     S().exportDataset(fmt || 'xlsx', `Rekap Pemeriksaan Kesehatan (POCT) - ${apotekName}`, `Rekap_Pemeriksaan_POCT_${subTab}_${dStamp}`, headers, rows, {
       sheetName: 'Rekap_POCT',
       subtitle: `Filter: ${subTab.toUpperCase()} • ${rows.length} pasien | Dicetak ${S().formatTgl(new Date().toISOString(), true)}`

@@ -16,11 +16,16 @@
     const usahaLogo = prof.logo_usaha_url || './icons/ons-farma-app-icon.png';
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
 
-    if (hash.startsWith('#kwitansi=') || hash.startsWith('#doc=')) {
-      const isKw = hash.startsWith('#kwitansi=');
-      const params = new URLSearchParams(hash.slice(1));
-      const id = isKw ? params.get('kwitansi') : params.get('doc');
-      const sig = params.get('sig') || '';
+    const qDoc = search.get('doc') || search.get('verify') || '';
+    const qKw = search.get('kwitansi') || '';
+    const qSig = search.get('sig') || '';
+    if (hash.startsWith('#kwitansi=') || hash.startsWith('#doc=') || hash.startsWith('#verify=') || qDoc || qKw) {
+      const hashParams = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : '');
+      const isKw = hash.startsWith('#kwitansi=') || Boolean(qKw);
+      const id = isKw
+        ? (hashParams.get('kwitansi') || qKw)
+        : (hashParams.get('doc') || hashParams.get('verify') || qDoc);
+      const sig = hashParams.get('sig') || qSig || '';
       root.innerHTML = `<div class="min-h-screen flex items-center justify-center p-4" style="background:linear-gradient(135deg,#09202A,#0F172A);">
         <div class="ons-card max-w-lg w-full p-6 text-center space-y-4">
           <img src="${S().esc(usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-14 h-14 mx-auto rounded-xl shadow object-cover bg-white"/>
@@ -1126,7 +1131,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.128.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.129.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -2365,14 +2370,19 @@
     const soldMap = {};
     (st.detailPenjualan || []).forEach((d) => {
       if (d.id_transaksi && validTrxIds.size && !validTrxIds.has(d.id_transaksi)) return;
+      const soldQ = Number(d.qty || 1);
+      const q = Math.max(0, soldQ - Number(d.qty_retur || 0));
+      if (q <= 0) return;
       const key = d.id_obat || d.nama_dagang;
       if (!key) return;
       if (!soldMap[key]) {
         const ob = d.id_obat ? (dashObatMap ? dashObatMap.get(d.id_obat) : st.masterObat.find((o) => o.id_obat === d.id_obat)) : null;
         soldMap[key] = { id_obat: d.id_obat || '', nama: d.nama_dagang || (ob && ob.nama_dagang) || key, qty: 0, omz: 0 };
       }
-      soldMap[key].qty += Number(d.qty || 1);
-      soldMap[key].omz += Number(d.subtotal_item || (Number(d.qty || 1) * Number(d.harga_jual || 0)));
+      const rawSub = Number(d.subtotal_item || (soldQ * Number(d.harga_jual || 0)));
+      const sub = soldQ > 0 ? Math.round(rawSub * (q / soldQ)) : 0;
+      soldMap[key].qty += q;
+      soldMap[key].omz += sub;
     });
     const topObatList = Object.values(soldMap).sort((a, b) => b.qty - a.qty).slice(0, 5);
     const activeUserDisplay = (S().getRole() === 'Pemilik' ? pemilikNama : ((st.user && st.user.nama_lengkap) || pemilikNama));
@@ -2481,7 +2491,7 @@
         badgeCls: seeCost && spOpenCount ? 'bpom-prekursor' : 'bpom-bebas',
         icoBg: 'bg-amber-500/10 text-amber-600',
         ico: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
-        onClick: seeCost && canDefecta ? `navigateView('faktur','sp')` : (!seeCost && canObat ? `navigateView('obat','obat')` : '')
+        onClick: seeCost && canDefecta ? `navigateView('defecta','sp')` : (!seeCost && canObat ? `navigateView('obat','obat')` : '')
       },
       {
         title: 'Monitor Suhu (Ruang &amp; Kulkas)',
@@ -2580,7 +2590,7 @@
         <div class="pt-2.5 border-t border-white/12 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex flex-wrap items-center gap-1.5">
             ${canFaktur && seeCost ? `<button type="button" onclick="navigateView('faktur','faktur')" class="ons-dash-hero-btn text-[11px] py-1 px-2.5">+ Faktur PBF</button>` : ''}
-            ${canDefecta && seeCost ? `<button type="button" onclick="navigateView('faktur','sp')" class="ons-dash-hero-btn text-[11px] py-1 px-2.5">+ Surat Pesanan</button>` : ''}
+            ${canDefecta && seeCost ? `<button type="button" onclick="navigateView('defecta','sp')" class="ons-dash-hero-btn text-[11px] py-1 px-2.5">+ Surat Pesanan</button>` : ''}
             ${canGudang ? `<button type="button" onclick="navigateView('gudang','opname')" class="ons-dash-hero-btn text-[11px] py-1 px-2.5">+ Stok Opname</button>` : ''}
             ${canPoct ? `<button type="button" onclick="navigateView('pemeriksaan','semua')" class="ons-dash-hero-btn text-[11px] py-1 px-2.5">Pemeriksaan POCT</button>` : ''}
           </div>
@@ -3200,7 +3210,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.128.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.129.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -3315,11 +3325,16 @@
     const prodMap = {};
     (st.detailPenjualan || []).forEach((d) => {
       if (d.id_transaksi && !rTrxIds.has(d.id_transaksi)) return;
+      const soldQ = Number(d.qty || 1);
+      const q = Math.max(0, soldQ - Number(d.qty_retur || 0));
+      if (q <= 0) return;
       const key = d.id_obat || d.nama_dagang;
       if (!key) return;
       if (!prodMap[key]) prodMap[key] = { nama: d.nama_dagang || key, qty: 0, total: 0 };
-      prodMap[key].qty += Number(d.qty || 1);
-      prodMap[key].total += Number(d.subtotal_item || (Number(d.qty || 1) * Number(d.harga_jual || 0)));
+      const rawSub = Number(d.subtotal_item || (soldQ * Number(d.harga_jual || 0)));
+      const sub = soldQ > 0 ? Math.round(rawSub * (q / soldQ)) : 0;
+      prodMap[key].qty += q;
+      prodMap[key].total += sub;
     });
     const top10Produk = Object.values(prodMap).sort((a, b) => b.qty - a.qty).slice(0, 10);
     const maxProdQty = top10Produk.length ? Math.max(1, top10Produk[0].qty) : 1;
@@ -3763,7 +3778,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${canDefecta ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-primary text-xs px-3.5 py-1.5 shadow-sm font-bold flex items-center gap-1.5"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg><span>Rencana Order (Defecta)</span></button>` : ''}
-            ${canDefecta ? `<button type="button" onclick="navigateView('faktur','sp')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Buka Buku SP &rsaquo;</button>` : ''}
+            ${canDefecta ? `<button type="button" onclick="navigateView('defecta','sp')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Buka Buku SP &rsaquo;</button>` : ''}
             ${canFin ? `<button type="button" onclick="navigateView('finance','hutang')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Buku Hutang PBF &rsaquo;</button>` : ''}
           </div>
         </div>
@@ -3803,7 +3818,7 @@
             <span class="ons-dash-tile-ico bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg></span>
             <div class="min-w-0 flex-1"><div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Rencana Pembelian (Defecta)</div><div class="text-lg font-extrabold font-mono-num text-emerald-600 dark:text-emerald-400 leading-tight mt-0.5">${S().rp(rencanaPembelianRp)}</div><div class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">Estimasi pengadaan stok kritis</div></div>
           </div>
-          <div class="ons-dash-stat-tile ${canDefecta ? 'is-clickable' : ''}" ${canDefecta ? `onclick="navigateView('faktur','sp')"` : ''}>
+          <div class="ons-dash-stat-tile ${canDefecta ? 'is-clickable' : ''}" ${canDefecta ? `onclick="navigateView('defecta','sp')"` : ''}>
             <span class="ons-dash-tile-ico bg-blue-500/12 text-blue-600 dark:text-blue-400"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
             <div class="min-w-0 flex-1"><div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Pesanan Aktif (${openSpList.length} SP)</div><div class="text-lg font-extrabold font-mono-num text-blue-600 dark:text-blue-400 leading-tight mt-0.5">${S().rp(pesananAktifRp)}</div><div class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">Surat Pesanan menunggu GRN</div></div>
           </div>
@@ -3851,7 +3866,7 @@
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
               <span class="leading-snug">Pesanan Aktif (SP PBF)</span>
             </span>
-            ${canDefecta ? `<button type="button" onclick="navigateView('faktur','sp')" class="text-xs font-bold underline shrink-0">Surat Pesanan &rsaquo;</button>` : ''}
+            ${canDefecta ? `<button type="button" onclick="navigateView('defecta','sp')" class="text-xs font-bold underline shrink-0">Surat Pesanan &rsaquo;</button>` : ''}
           </div>
           <div class="ons-table-wrap">
             <table class="ons-table ons-table-compact text-xs">
@@ -4294,7 +4309,7 @@
   let posCatalogView = (typeof localStorage !== 'undefined' && localStorage.getItem('ons_pos_view')) || 'GRID';
   let posBeepEnabled = typeof localStorage !== 'undefined' ? (localStorage.getItem('ons_pos_beep') !== '0') : true;
 
-  function computePosCartTotals(cart) {
+  function computePosCartTotals(cart, extraPoinDiscRp) {
     if (!cart) {
       return { subtotal: 0, itemDiscTotal: 0, subAfterItemDisc: 0, diskonGlobal: 0, biayaServis: 0, biayaEmbalase: 0, ongkosKirim: 0, biayaLainnya: 0, totalBiayaTambahan: 0, pembulatan: 0, grandTotal: 0 };
     }
@@ -4312,7 +4327,8 @@
     const ongkosKirim = Math.max(0, Number(cart.ongkos_kirim || 0));
     const biayaLainnya = Math.max(0, Number(cart.biaya_lainnya || 0));
     const totalBiayaTambahan = biayaServis + biayaEmbalase + ongkosKirim + biayaLainnya;
-    const rawTotal = Math.max(0, subAfterItemDisc - Number(cart.diskon_global || 0) + totalBiayaTambahan);
+    const extraDisc = Math.max(0, Number(extraPoinDiscRp || 0));
+    const rawTotal = Math.max(0, subAfterItemDisc - Number(cart.diskon_global || 0) - extraDisc + totalBiayaTambahan);
     const roundCfg = typeof S().getPosRoundingConfig === 'function' ? S().getPosRoundingConfig() : { nominal: 100, arah: 'terdekat' };
     const pembulatan = typeof S().calculateRounding === 'function' ? S().calculateRounding(rawTotal, roundCfg) : 0;
     const grandTotal = Math.max(0, rawTotal + pembulatan);
@@ -4445,7 +4461,11 @@
     } else {
       posCatalogLimit += (parseInt(n, 10) || 36);
     }
-    syncPosCatalogDomOnly();
+    if (document.getElementById('posCatalogGrid') && typeof global.renderActiveView === 'function') {
+      global.renderActiveView();
+    } else {
+      syncPosCatalogDomOnly();
+    }
   };
 
   function renderPosCatalogCardsHtml(catalog, cart) {
@@ -5161,7 +5181,7 @@
               </div>
             </div>
             ${['ALL', 'TODAY', '7D', '30D'].map((pr) => `<button type="button" onclick="window.setPosReturPeriod('${pr}')" class="ons-pos-chip ${!posReturStart && !posReturEnd && posReturPeriod === pr ? 'is-active' : ''}">${pr === 'ALL' ? 'Semua' : (pr === 'TODAY' ? 'Hari Ini' : pr)}</button>`).join('')}
-            <button type="button" onclick="window.setPosHistFilter('RETUR');window.exportPosHistoryExcel('xlsx');" class="ons-btn ons-btn-emerald text-xs h-9 px-3.5 rounded-xl font-semibold">Export Excel</button>
+            <button type="button" onclick="window.exportPosHistoryExcel('xlsx', { filterStatus: 'RETUR' })" class="ons-btn ons-btn-emerald text-xs h-9 px-3.5 rounded-xl font-semibold">Export Excel</button>
             <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs h-9 px-3.5 rounded-xl border" style="border-color:var(--ons-border-strong)">Segarkan</button>
           </div>
         </div>
@@ -5397,14 +5417,13 @@
           <input id="posBiayaLainnyaInp" type="number" min="0" value="${Number(cart.biaya_lainnya || 0)}" oninput="window.onPosFeeChange('biaya_lainnya', this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 rounded-xl"/>
         </div>` : ''}
 
-        ${totals.pembulatan !== 0 ? `
-        <div class="ons-pos-fee-row font-semibold" style="color:#0050CA;">
+        <div id="posPembulatanRow" class="ons-pos-fee-row font-semibold ${totals.pembulatan === 0 ? 'hidden' : ''}" style="color:#0050CA;">
           <span class="flex items-center gap-1.5">
             <span>Pembulatan Kasir</span>
             <span class="text-[9px] px-1 py-0.2 rounded bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200 font-normal">Auto</span>
           </span>
-          <span class="font-mono-num text-right text-xs font-bold">${totals.pembulatan > 0 ? '+' : ''}${S().rp(totals.pembulatan)}</span>
-        </div>` : ''}
+          <span id="posPembulatanVal" class="font-mono-num text-right text-xs font-bold">${totals.pembulatan > 0 ? '+' : ''}${S().rp(totals.pembulatan)}</span>
+        </div>
 
         ${seeCost && cart.items.length ? `<div class="flex justify-between text-[11px] font-mono-num pt-1.5 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
           <span>Est. Laba Kotor (HPP ${S().rp(estHppCart)})</span>
@@ -5501,7 +5520,7 @@
     const cart = getPosActiveCart();
     if (!cart.diskon_mode) cart.diskon_mode = 'RP';
     if (cart.diskon_input === undefined) cart.diskon_input = Number(cart.diskon_global || 0);
-    if (!cart.channel) cart.channel = 'Offline';
+    if (!cart.channel || cart.channel === 'Offline') cart.channel = 'Toko Fisik / Langsung';
     const member = st.members.find((m) => m.id_member === cart.id_member);
     const cdss = S().checkCartCdss(cart);
     const fGol = st.posFilterGol || '';
@@ -6155,6 +6174,10 @@
     if (hero) hero.textContent = S().rp(tots.grandTotal);
     const subInp = document.getElementById('posRightSubTotalInp');
     if (subInp) subInp.value = tots.subtotal;
+    const pembRow = document.getElementById('posPembulatanRow');
+    const pembVal = document.getElementById('posPembulatanVal');
+    if (pembRow) pembRow.classList.toggle('hidden', tots.pembulatan === 0);
+    if (pembVal) pembVal.textContent = (tots.pembulatan > 0 ? '+' : '') + S().rp(tots.pembulatan);
     const labaEl = document.getElementById('posRightLabaSpan');
     if (labaEl) {
       const estHppCart = (cart.items || []).reduce((s, it) => {
@@ -6262,10 +6285,17 @@
     }
   };
 
-  global.exportPosHistoryExcel = (fmt) => {
+  global.exportPosHistoryExcel = (fmt, opts) => {
     const st = S().AppState;
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    const rawList = (typeof _getFilteredPosHistoryRows === 'function' ? _getFilteredPosHistoryRows(st).filtered : (st.penjualan || [])).slice();
+    const overrideFilter = opts && opts.filterStatus ? String(opts.filterStatus).toUpperCase() : '';
+    const baseList = (typeof _getFilteredPosHistoryRows === 'function' ? _getFilteredPosHistoryRows(st).filtered : (st.penjualan || [])).slice();
+    const rawList = overrideFilter
+      ? baseList.filter((p) => {
+          const stUp = String(p.status_trx || 'LUNAS').toUpperCase();
+          return overrideFilter === 'RETUR' ? (stUp === 'RETUR' || stUp === 'RETUR_SEBAGIAN') : stUp === overrideFilter;
+        })
+      : baseList;
     const rows = rawList.map((p, idx) => {
       const mem = (st.members || []).find((m) => String(m.id_member) === String(p.id_member));
       const staff = (st.staffDirectory || []).find((u) => String(u.id_user) === String(p.kasir_id) || String(u.username || '').toLowerCase() === String(p.kasir_id || '').toLowerCase());
@@ -7314,7 +7344,7 @@
     st.carts.push({
       id: 'K' + Date.now().toString().slice(-4),
       label: customLabel || ('Pelanggan #' + (st.carts.length + 1)),
-      channel: 'Offline',
+      channel: 'Toko Fisik / Langsung',
       id_member: 'UMUM',
       tier_harga: 'UMUM',
       items: [],
@@ -8437,7 +8467,7 @@
         <div id="posTunaiNumpadBox" class="hidden pt-1">
           <div class="grid grid-cols-3 gap-1.5 max-w-[280px] mx-auto p-2 rounded-2xl border shadow-sm" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
             ${[1, 2, 3, 4, 5, 6, 7, 8, 9, '000', 0, '⌫'].map((k) => `
-              <button type="button" onclick="window.handlePosNumpadKey('${k}', ${total})" class="ons-btn font-mono-num font-bold text-sm py-2 rounded-xl border flex items-center justify-center active:scale-[0.96] transition-all" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-main)">${k}</button>
+              <button type="button" onclick="window.handlePosNumpadKey('${S().escJs(k)}', ${total})" class="ons-btn font-mono-num font-bold text-sm py-2 rounded-xl border flex items-center justify-center active:scale-[0.96] transition-all" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-main)">${k}</button>
             `).join('')}
           </div>
         </div>
@@ -8456,12 +8486,12 @@
         <div class="flex items-center justify-between gap-2">
           <span class="font-bold text-amber-700 dark:text-amber-300">Pencatatan Piutang / Tempo Pelanggan &amp; Mitra</span>
           <div class="flex gap-1">
-            ${[7, 14, 30].map((dHari) => `<button type="button" onclick="document.getElementById('posPiutangJt').value=new Date(Date.now()+${dHari}*86400000).toISOString().slice(0,10)" class="ons-quick-denom text-[10px]">+${dHari}h</button>`).join('')}
+            ${[7, 14, 30].map((dHari) => `<button type="button" onclick="document.getElementById('posPiutangJt').value=ONSStore.localYmd(${dHari})" class="ons-quick-denom text-[10px]">+${dHari}h</button>`).join('')}
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div><label class="font-semibold block mb-1">Nama Penanggung Jawab *</label><input id="posPiutangNama" class="ons-input text-xs" value="${S().esc(cart.pelanggan_nama || (member && member.nama_pasien) || '')}" placeholder="Nama pasien / klinik mitra"/></div>
-          <div><label class="font-semibold block mb-1">Tgl Jatuh Tempo *</label><input id="posPiutangJt" type="date" class="ons-input font-mono-num text-xs" value="${new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)}"/></div>
+          <div><label class="font-semibold block mb-1">Tgl Jatuh Tempo *</label><input id="posPiutangJt" type="date" class="ons-input font-mono-num text-xs" value="${S().localYmd ? S().localYmd(14) : toLocalYmd_(new Date(Date.now() + 14 * 86400000))}"/></div>
           <div><label class="font-semibold block mb-1">DP / Uang Muka Sekarang (Rp)</label><input id="posPiutangDp" type="text" inputmode="numeric" value="${S().formatDots(0)}" oninput="window.maskNumberInput(this); window.updatePosPiutangSisa(${total});" class="ons-input ons-currency-input font-mono-num text-xs"/></div>
           <div><label class="font-semibold block mb-1">Batas Plafon Kredit (Rp)</label><input id="posPiutangPlafon" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xs" value="${S().formatDots(2000000)}" oninput="window.maskNumberInput(this)"/></div>
         </div>
@@ -8487,7 +8517,9 @@
   };
 
   function _getModalNetTotal(baseTotal) {
-    const pts = Math.max(0, Number((document.getElementById('posRedeemPoinInp') || {}).value || 0));
+    const pts = Math.max(0, Math.floor(Number((document.getElementById('posRedeemPoinInp') || {}).value || 0)));
+    const cart = typeof getPosActiveCart === 'function' ? getPosActiveCart() : null;
+    if (cart && pts > 0) return computePosCartTotals(cart, pts * 100).grandTotal;
     return Math.max(0, Number(baseTotal || 0) - pts * 100);
   }
 
@@ -8693,7 +8725,8 @@
 
     const redeemPoin = Math.max(0, Math.floor(Number((document.getElementById('posRedeemPoinInp') || {}).value || 0)));
     const poinDiskonRp = redeemPoin * 100;
-    const grandTotal = Math.max(0, baseGrandTotal - poinDiskonRp);
+    const tots = computePosCartTotals(cart, poinDiskonRp);
+    const grandTotal = poinDiskonRp > 0 ? tots.grandTotal : Number(baseGrandTotal || tots.grandTotal);
     const waTarget = ((document.getElementById('posWaStrukTarget') || {}).value || (member && member.no_hp) || '').trim();
 
     let detailSplit = '';
@@ -8738,8 +8771,7 @@
       return;
     }
 
-    const itemDiscTotal = cart.items.reduce((s, it) => s + Number(it.diskon_item || 0), 0);
-    const tots = computePosCartTotals(cart);
+    const itemDiscTotal = tots.itemDiscTotal;
     const feeParts = [];
     if (tots.biayaServis > 0) feeParts.push('Servis ' + S().rp(tots.biayaServis));
     if (tots.biayaEmbalase > 0) feeParts.push('Embalase ' + S().rp(tots.biayaEmbalase));
@@ -9044,19 +9076,23 @@
       </div>
       <div class="space-y-2 max-h-60 overflow-y-auto">
         ${cart.items.map((it, idx) => {
-          const defAmbil = Math.max(1, Math.floor(Number(it.qty || 1) / 2) || Number(it.qty || 1));
+          const defResep = Number(it.qty || 1);
+          const defAmbil = Math.max(1, Math.floor(defResep / 2) || defResep);
+          const sisa = Math.max(0, defResep - defAmbil);
+          const stTxt = defAmbil <= 0 ? `nedet orig (${defResep})` : (sisa === 0 ? `det (${defAmbil})` : `det ${defAmbil} / nedet ${sisa}`);
           return `<div class="p-2.5 rounded-xl border grid grid-cols-12 gap-2 items-center" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div class="col-span-6">
               <div class="font-bold truncate">${S().esc(it.nama_dagang)}</div>
               <div class="text-[11px]" style="color:var(--ons-text-soft)">Signa: ${S().esc(it.aturan_pakai || 'Sesuai aturan pakai')}</div>
+              <div id="crRowPreview_${idx}" class="text-[11px] font-mono-num font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">${S().esc(stTxt)}</div>
             </div>
             <div class="col-span-3">
               <label class="text-[10px] block">Qty Resep</label>
-              <input id="crQtyResep_${idx}" type="number" min="1" value="${Number(it.qty || 1)}" class="ons-input font-mono-num py-1 min-h-0 h-7"/>
+              <input id="crQtyResep_${idx}" type="number" min="1" value="${defResep}" oninput="window.updateCopyResepRowPreview(${idx})" class="ons-input font-mono-num py-1 min-h-0 h-7"/>
             </div>
             <div class="col-span-3">
               <label class="text-[10px] block">Ditebus Skrg</label>
-              <input id="crQtyAmbil_${idx}" type="number" min="0" max="${Number(it.qty || 1)}" value="${defAmbil}" class="ons-input font-mono-num py-1 min-h-0 h-7"/>
+              <input id="crQtyAmbil_${idx}" type="number" min="0" max="${defResep}" value="${defAmbil}" oninput="window.updateCopyResepRowPreview(${idx})" class="ons-input font-mono-num py-1 min-h-0 h-7"/>
             </div>
           </div>`;
         }).join('')}
@@ -9067,6 +9103,26 @@
       </div>
       <button onclick="window.submitCopyResepFromPos()" class="ons-btn ons-btn-primary w-full py-2.5 text-xs">Simpan Arsip Salinan Resep &amp; Cetak Apograph (p.c.c)</button>
     </div>`, '620px');
+  };
+
+  global.updateCopyResepRowPreview = (idx) => {
+    const rEl = document.getElementById('crQtyResep_' + idx);
+    const aEl = document.getElementById('crQtyAmbil_' + idx);
+    const pEl = document.getElementById('crRowPreview_' + idx);
+    if (!rEl || !aEl) return;
+    const resep = Math.max(1, parseInt(rEl.value || 1, 10) || 1);
+    aEl.max = String(resep);
+    let ambil = Math.max(0, parseInt(aEl.value || 0, 10) || 0);
+    if (ambil > resep) {
+      ambil = resep;
+      aEl.value = String(ambil);
+    }
+    const sisa = Math.max(0, resep - ambil);
+    if (pEl) {
+      pEl.textContent = ambil <= 0
+        ? ('nedet orig (' + resep + ')')
+        : (sisa === 0 ? ('det (' + ambil + ')') : ('det ' + ambil + ' / nedet ' + sisa));
+    }
   };
 
   global.submitCopyResepFromPos = async () => {

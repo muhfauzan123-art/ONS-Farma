@@ -1,6 +1,8 @@
 
   function generateSpNumber(gol) {
-    const dStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
+    const stMod = (typeof globalThis !== 'undefined' && globalThis.ONSStore) ? globalThis.ONSStore : null;
+    const dYmd = (stMod && stMod.localYmd) ? stMod.localYmd(0) : new Date().toISOString().slice(0, 10);
+    const dStr = dYmd.slice(2, 10).replace(/-/g, '');
     const g = String(gol || 'REGULER').toUpperCase();
     const pfx = g === 'NARKOTIKA' ? 'SP-NARK' : (g === 'PSIKOTROPIKA' ? 'SP-PSI' : (g === 'PREKURSOR' ? 'SP-PREK' : (g === 'OOT' ? 'SP-OOT' : 'SP-REG')));
     return pfx + '/' + dStr + '/' + String(Math.floor(100 + Math.random() * 900));
@@ -435,7 +437,8 @@
     const termin = Number((pbf && pbf.termin_hari) || 30);
     const baseMs = baseDate ? new Date(baseDate).getTime() : Date.now();
     const validMs = Number.isFinite(baseMs) ? baseMs : Date.now();
-    return new Date(validMs + termin * 86400000).toISOString().slice(0, 10);
+    const dt = new Date(validMs + termin * 86400000);
+    return (S() && S().localYmd) ? S().localYmd(dt) : dt.toISOString().slice(0, 10);
   }
 
   let priceTargetMargin = 25;
@@ -824,7 +827,7 @@
     const baseApjSipa = prof.sipa_pemilik || prof.no_sipa || '-';
     const baseApjStra = prof.stra_pemilik || prof.no_stra || '-';
     const baseCity = prof.kota || 'Makassar';
-    const spTanggalFormatted = S().formatTgl(sp.tanggal || sp.tgl_sp || new Date().toISOString().slice(0, 10));
+    const spTanggalFormatted = S().formatTgl(sp.tanggal || sp.tgl_sp || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)));
 
     const apotekName = cfg.kop_title || baseApotekName;
     const apotekAddr = cfg.kop_address || baseApotekAddr;
@@ -1610,7 +1613,7 @@
     const prof = S().getStoreProfile();
     const pbfs = st.supplierPbf || [];
     if (!spDraftPbfId && pbfs[0]) spDraftPbfId = pbfs[0].id_pbf;
-    if (!spDraftTanggal) spDraftTanggal = new Date().toISOString().slice(0, 10);
+    if (!spDraftTanggal) spDraftTanggal = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     if (!spDraftDueDate && spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
     if (!spDraftPemesan) spDraftPemesan = prof.nama_pemilik || prof.nama_apj || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
     const isEdit = Boolean(spEditingId);
@@ -1925,7 +1928,7 @@
       catatan: sp.catatan || '',
       total: Number(sp.estimasi_total || 0)
     }));
-    S().exportDataset(fmt || 'xlsx', 'Daftar Pesanan Pembelian (SP)', `pesanan-pembelian-${new Date().toISOString().slice(0, 10)}`, [
+    S().exportDataset(fmt || 'xlsx', 'Daftar Pesanan Pembelian (SP)', `pesanan-pembelian-${S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'tanggal', label: 'Tanggal', type: 'str', width: 13 },
       { key: 'no_sp', label: 'No. SP', type: 'str', width: 22 },
@@ -2027,7 +2030,7 @@
       id_pbf: pbf.id_pbf || spDraftPbfId || '',
       nama_pbf: pbf.nama_pbf || spDraftPbfId || 'PBF Reguler',
       no_sp: spDraftNoSp,
-      tanggal: spDraftTanggal || new Date().toISOString().slice(0, 10),
+      tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
       golongan_sp: spDraftGol || 'REGULER',
       metode_pembayaran: spDraftPayMethod || 'KREDIT',
       tgl_jatuh_tempo: spDraftDueDate || '',
@@ -2050,7 +2053,7 @@
     spEditingId = d.editing_sp_id || '';
     spActiveDraftLocalId = d.id_draft;
     spDraftNoSp = d.no_sp || '';
-    spDraftTanggal = d.tanggal || new Date().toISOString().slice(0, 10);
+    spDraftTanggal = d.tanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     spDraftPbfId = d.id_pbf || '';
     spDraftGol = d.golongan_sp || 'REGULER';
     spDraftPayMethod = d.metode_pembayaran || 'KREDIT';
@@ -2120,7 +2123,7 @@
     spActiveDraftLocalId = '';
     spDraftGol = String(golSp || 'REGULER').toUpperCase();
     spDraftNoSp = generateSpNumber(spDraftGol);
-    spDraftTanggal = new Date().toISOString().slice(0, 10);
+    spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
     spDraftPbfId = matchedPbf.id_pbf || '';
     spDraftPayMethod = 'KREDIT';
     spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
@@ -2147,7 +2150,7 @@
     spActiveDraftLocalId = '';
     spDraftGol = 'REGULER';
     spDraftNoSp = generateSpNumber('REGULER');
-    spDraftTanggal = new Date().toISOString().slice(0, 10);
+    spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
     spDraftPbfId = (pbfs[0] && pbfs[0].id_pbf) || '';
     spDraftPayMethod = 'KREDIT';
     spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
@@ -2166,7 +2169,7 @@
     spEditingId = sp.id_sp;
     spActiveDraftLocalId = '';
     spDraftNoSp = sp.no_sp || '';
-    spDraftTanggal = String(sp.tanggal || sp.tgl_sp || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    spDraftTanggal = String(sp.tanggal || sp.tgl_sp || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))).slice(0, 10);
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
     spDraftGol = String(sp.golongan_sp || 'REGULER').toUpperCase();
     spDraftPayMethod = String(sp.metode_pembayaran || 'KREDIT').toUpperCase();
@@ -2300,7 +2303,7 @@
             confirmText: 'Gunakan Satuan',
             cancelText: 'Batal'
           })
-        : (typeof global.prompt === 'function' ? global.prompt('Ketik satuan pesanan (misal "Dus:12" atau "Box"):', curSat) : null);
+        : (global.toast('Dialog input kustom belum siap.', 'warn'), null);
       const cleanedAns = String(rawAns || '').trim();
       if (!cleanedAns) {
         S().openModal(buildCreateSpModalHtml(), 'full');
@@ -2407,7 +2410,7 @@
         metode_pembayaran: spDraftPayMethod || 'KREDIT',
         tgl_jatuh_tempo: spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate,
         pemesan: spDraftPemesan,
-        tanggal: spDraftTanggal || new Date().toISOString().slice(0, 10),
+        tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
         items: spDraftItems,
         create_doc: false,
         catatan: spDraftCatatan
@@ -2465,7 +2468,7 @@
     spActiveDraftLocalId = '';
     spDraftGol = String(sp.golongan_sp || 'REGULER').toUpperCase();
     spDraftNoSp = generateSpNumber(spDraftGol);
-    spDraftTanggal = new Date().toISOString().slice(0, 10);
+    spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
     spDraftPayMethod = String(sp.metode_pembayaran || 'KREDIT').toUpperCase();
     spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
@@ -2776,7 +2779,7 @@
               confirmText: 'Simpan Template',
               cancelText: 'Batal'
             })
-          : (typeof global.prompt === 'function' ? global.prompt('Nama template preview SP:', suggested.slice(0, 60)) : '');
+          : (global.toast('Dialog simpan template belum siap.', 'warn'), '');
         rawName = String(ans || '').trim();
       }
       if (!rawName) return;
@@ -3035,7 +3038,7 @@
           <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Warna Aksen Surat:</span>
           <div class="flex items-center gap-1.5">
             ${SP_PREVIEW_ACCENT_PRESETS.map((hex) => `
-              <button type="button" onclick="window.updateSpPreviewDraftField('${safeIdJs}','accent_color','${hex}','panel')" title="Pilih warna ${hex}" class="w-5 h-5 rounded-full border-2 transition" style="background:${hex};${cfg.accent_color === hex ? 'transform:scale(1.15);border-color:#0f172a;box-shadow:0 0 0 2px #fff' : 'border-color:transparent'}"></button>
+              <button type="button" onclick="window.updateSpPreviewDraftField('${safeIdJs}','accent_color','${S().escJs(hex)}','panel')" title="Pilih warna ${hex}" class="w-5 h-5 rounded-full border-2 transition" style="background:${hex};${cfg.accent_color === hex ? 'transform:scale(1.15);border-color:#0f172a;box-shadow:0 0 0 2px #fff' : 'border-color:transparent'}"></button>
             `).join('')}
           </div>
         </div>

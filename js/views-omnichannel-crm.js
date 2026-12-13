@@ -922,18 +922,23 @@
   const TELE_REFILL_KEY = 'ons_farma_tele_refill_patients_v2';
 
   function _getTeleRefillSeed() {
-    const today = new Date();
-    const dMinus1 = new Date(Date.now() - 1 * 86400000).toISOString().slice(0, 10);
-    const dPlus2 = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
-    const dPlus8 = new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10);
-    const dPlus20 = new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10);
+    const _ymd = (off) => (typeof S === 'function' && S().localYmd) ? S().localYmd(off) : toLocalYmdCrm_(off);
+    const dMinus1 = _ymd(-1);
+    const dPlus2 = _ymd(2);
+    const dPlus8 = _ymd(8);
 
     return [
       { id: 'TRF-001', nama_pasien: 'Ny. Ratna Juwita', no_wa: '08129876543', nama_obat: 'Amlodipine 10mg', aturan_pakai: '1x1 Pagi', tgl_tebus: '2026-10-18', tgl_habis: dPlus2, status_prb: 'Hipertensi', hari_sisa: 2 },
-      { id: 'TRF-002', nama_pasien: 'Tn. Hendra Gunawan', no_wa: '08134455667', nama_obat: 'Metformin 500mg & Glimepiride 2mg', aturan_pakai: '2x1 Sesudah Makan', tgl_tebus: '2026-10-16', tgl_habis: new Date().toISOString().slice(0, 10), status_prb: 'Diabetes Melitus', hari_sisa: 0 },
+      { id: 'TRF-002', nama_pasien: 'Tn. Hendra Gunawan', no_wa: '08134455667', nama_obat: 'Metformin 500mg & Glimepiride 2mg', aturan_pakai: '2x1 Sesudah Makan', tgl_tebus: '2026-10-16', tgl_habis: _ymd(0), status_prb: 'Diabetes Melitus', hari_sisa: 0 },
       { id: 'TRF-003', nama_pasien: 'Ibu Siti Aisyah', no_wa: '08198877665', nama_obat: 'Candesartan 8mg', aturan_pakai: '1x1 Malam', tgl_tebus: '2026-10-28', tgl_habis: dPlus8, status_prb: 'Hipertensi', hari_sisa: 8 },
       { id: 'TRF-004', nama_pasien: 'Bpk. Bambang Wijaya', no_wa: '08213344556', nama_obat: 'Atorvastatin 20mg', aturan_pakai: '1x1 Malam', tgl_tebus: '2026-10-14', tgl_habis: dMinus1, status_prb: 'Dislipidemia / Kolesterol', hari_sisa: -1 }
     ];
+  }
+
+  function toLocalYmdCrm_(off) {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Number(off || 0));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
   function _getTeleRefillList() {
@@ -944,6 +949,8 @@
         if (Array.isArray(arr)) return arr;
       }
     } catch (e) {}
+    const isDemo = (typeof API === 'function' && API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
+    if (!isDemo) return [];
     const seed = _getTeleRefillSeed();
     _saveTeleRefillList(seed, true);
     return seed;
@@ -963,7 +970,7 @@
 
   function _renderTeleRefillSubTab() {
     const allList = _getTeleRefillList();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalYmdCrm_(0);
     const todayMs = new Date(today + 'T00:00:00').getTime();
 
     // Recalculate countdown days
@@ -1215,7 +1222,7 @@
     const filteredTargets = contacts.filter((c) => (crmFilterSeg === 'SEMUA' || normSeg(c.segmen) === crmFilterSeg || c.segmen === crmFilterSeg) && c.status_aktif !== 'OPT_OUT');
 
     const teleList = _getTeleRefillList();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
     const todayMs = new Date(today + 'T00:00:00').getTime();
     const teleUrgent = teleList.filter((p) => {
       const diff = Math.round((new Date(String(p.tgl_habis || today) + 'T00:00:00').getTime() - todayMs) / 86400000);
@@ -1290,8 +1297,8 @@
       const list = _getTeleRefillList();
       const item = list.find((x) => x.id === id);
       if (!item) return;
-      const today = new Date().toISOString().slice(0, 10);
-      const nextHabis = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
+      const nextHabis = S().localYmd ? S().localYmd(30) : toLocalYmdCrm_(30);
       item.tgl_tebus = today;
       item.tgl_habis = nextHabis;
       _saveTeleRefillList(list);
@@ -1305,8 +1312,8 @@
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
     },
     openAddTeleRefillModal: () => {
-      const today = new Date().toISOString().slice(0, 10);
-      const nextHabis = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+      const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
+      const nextHabis = S().localYmd ? S().localYmd(30) : toLocalYmdCrm_(30);
       const members = S().AppState.members || [];
       const drugs = S().AppState.masterObat || [];
 
@@ -1398,7 +1405,7 @@
     },
     printTeleRefillReportA4: () => {
       const list = _getTeleRefillList();
-      const dateTag = new Date().toISOString().slice(0, 10);
+      const dateTag = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
       const headers = [
         { key: 'no', label: 'No.', type: 'int', width: 6 },
         { key: 'nama_pasien', label: 'Nama Pasien', width: 24 },

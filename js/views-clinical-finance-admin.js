@@ -1835,7 +1835,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
     const kq = klinisSearchQ.trim().toLowerCase();
     const filteredKlinis = (st.rekamKlinis || []).filter((k) => {
-      if (klinisFilter !== 'SEMUA' && String(k.layanan_jenis || '').toUpperCase() !== klinisFilter) return false;
+      if (klinisFilter !== 'SEMUA') {
+        const lj = String(k.layanan_jenis || '').toUpperCase();
+        if (klinisFilter === 'ERX_DOKTER') {
+          if (lj !== 'ERX_DOKTER' && lj !== 'E_RESEP_DOKTER') return false;
+        } else if (lj !== klinisFilter) return false;
+      }
       if (kq) {
         const hay = `${k.id_klinis} ${k.nama_pasien} ${k.dokter_asal} ${k.soap_notes} ${k.layanan_jenis}`.toLowerCase();
         if (!hay.includes(kq)) return false;
@@ -3005,7 +3010,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       try { arr = JSON.parse(m.riwayat_skrining_json || '[]'); } catch (e) {}
       if (!Array.isArray(arr)) arr = [];
       arr.push({
-        tgl: new Date().toISOString().slice(0, 10),
+        tgl: (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
         td: document.getElementById('skrTd')?.value || '120/80',
         gds: Number(document.getElementById('skrGds')?.value || 100),
         bmi: Number((document.getElementById('skrBmiOut') || {}).textContent || 22)
@@ -3043,7 +3048,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         program_prb: document.getElementById('mbProg')?.value || '',
         alergi_list: document.getElementById('mbAlergi')?.value || '',
         penyakit_kronis: document.getElementById('mbPenyakit')?.value || '',
-        tgl_habis_obat: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+        tgl_habis_obat: (S().localYmd ? S().localYmd(30) : new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))
       }, { isWrite: true });
       S().closeModal();
       global.toast('Data pasien baru tersimpan!', 'ok');
@@ -3080,7 +3085,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   }
   function _getKasAccountsList() {
     let list = _readFinLocalList(KAS_ACCOUNTS_KEY);
-    if (!list.length || list.length < 2) {
+    if (!Array.isArray(list) || !list.length) {
       list = [
         { id_akun: 'KAS-01', nama: 'Kas Tunai Kasir', deskripsi: 'Akun Kas Tunai Laci Kasir Utama', kode_kustom: '1-101', catatan: 'Laci Kasir Toko', jenis: 'cash', saldo_awal: 0, status: 'Aktif' },
         { id_akun: 'KAS-02', nama: 'Brankas Apotek', deskripsi: 'Kas Utama Brankas Apotek', kode_kustom: '1-102', catatan: 'Brankas Penyimpanan Pemilik', jenis: 'cash', saldo_awal: 0, status: 'Aktif' },
@@ -4079,7 +4084,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
     // Pratinjau slip gaji awal mengikuti staf pertama di dropdown (bukan teks contoh statis)
     const _sgStaffList = _getStaffList();
-    const _sgPeriode = new Date().toISOString().slice(0, 7);
+    const _sgPeriode = (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7));
     let _sgPreview = null;
     try { _sgPreview = _sgStaffList.length ? _calculateStaffPayroll(_sgStaffList[0].id_user, _sgPeriode) : null; } catch (e) { _sgPreview = null; }
 
@@ -4187,7 +4192,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const ppnRecordedFin = salesValid.reduce((s, p) => s + Number(p.pajak_ppn || 0), 0);
     const omzetForTaxFin = salesValid.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const ppnKeluaran = ppnRecordedFin > 0 ? Math.round(ppnRecordedFin) : (isPkpFin ? Math.round((omzetForTaxFin * 11) / 111) : 0);
-    const ppnMasukanFaktur = (st.fakturPbf || []).reduce((s, f) => s + Number(f.ppn_masukan || 0), 0);
+    const ppnMasukanFaktur = (st.fakturPbf || []).filter((f) => String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && inDateRange(f.tgl_terima || f.tgl_faktur || f.created_at)).reduce((s, f) => s + Number(f.ppn_masukan || 0), 0);
     const ppnKurangBayar = isPkpFin ? Math.max(0, ppnKeluaran - ppnMasukanFaktur) : 0;
     const pphFinal = Math.round(omzetForTaxFin * 0.005);
 
@@ -4895,7 +4900,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       akun: j.metode || 'Kas Utama', ref: String(j.referensi_id || '-').replace(/\s*\[AKUN:[^\]]+\]/g, '')
     }));
     if (!rows.length) return global.toast('Belum ada data Buku Kas.', 'warn');
-    S().exportDataset('xlsx', 'Buku Kas Apotek', `buku-kas-${new Date().toISOString().slice(0, 10)}`, [
+    S().exportDataset('xlsx', 'Buku Kas Apotek', `buku-kas-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'tanggal', label: 'Tanggal & Waktu', type: 'date', width: 19 },
       { key: 'jenis', label: 'Jenis Transaksi', type: 'status', width: 22 },
@@ -4913,9 +4918,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.setHutangStatusFilter = (s) => { hutangStatusFilter = s || 'SEMUA'; global.renderActiveView(); };
   global.openCatatUtangModal = () => {
     const pbfs = S().AppState.supplierPbf || [];
-    const autoNo = 'INVB' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-1';
-    const today = new Date().toISOString().slice(0, 10);
-    const dueDef = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const autoNo = 'INVB' + (S().localYmd ? S().localYmd(0).slice(2, 10) : new Date().toISOString().slice(2, 10)).replace(/-/g, '') + '-1';
+    const today = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const dueDef = (S().localYmd ? S().localYmd(30) : new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base text-blue-600 dark:text-blue-400">Detail Utang Usaha</h3>
@@ -4982,8 +4987,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       id_pbf: (document.getElementById('cuSupplier') || {}).value || 'Supplier Umum',
       jumlah_utang: amt,
       sisa_utang: amt,
-      waktu_trx: (document.getElementById('cuWaktu') || {}).value || new Date().toISOString().slice(0, 10),
-      tgl_jatuh_tempo: (document.getElementById('cuTempo') || {}).value || new Date().toISOString().slice(0, 10),
+      waktu_trx: (document.getElementById('cuWaktu') || {}).value || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
+      tgl_jatuh_tempo: (document.getElementById('cuTempo') || {}).value || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
       catatan: String((document.getElementById('cuCatatan') || {}).value || '').trim(),
       akun_lawan: (document.getElementById('cuAkunLawan') || {}).value || 'Persediaan Obat & Alkes',
       status_bayar: 'BELUM_LUNAS'
@@ -5005,7 +5010,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         nominal: Number(nom || target.sisa_utang || 0),
         metode: 'TRANSFER_BANK',
         referensi_id: target.kode_faktur,
-        periode_bulan: new Date().toISOString().slice(0, 7)
+        periode_bulan: (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7))
       }, { isWrite: true });
       target.sisa_utang = 0;
       target.status_bayar = 'LUNAS';
@@ -5022,7 +5027,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (mode === 'riwayat') {
       const rows = (st.jurnalKeuangan || []).filter((j) => String(j.jenis_trx || '').includes('PEMBAYARAN_PBF') || String(j.jenis_trx || '').includes('PEMBAYARAN_UTANG')).map((r, i) => ({ no: i + 1, tanggal: S().formatTgl(r.tanggal, false), faktur: String(r.referensi_id || '-').replace(/\s*\[AKUN:[^\]]+\]/g, ''), keterangan: r.kategori, metode: r.metode, nominal: Number(r.nominal || 0) }));
       if (!rows.length) return global.toast('Belum ada riwayat pembayaran utang.', 'warn');
-      return S().exportDataset('xlsx', 'Riwayat Pembayaran Utang', `riwayat-utang-${new Date().toISOString().slice(0, 10)}`, [
+      return S().exportDataset('xlsx', 'Riwayat Pembayaran Utang', `riwayat-utang-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
         { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
         { key: 'faktur', label: 'No. Faktur', type: 'text', width: 20 },
@@ -5033,7 +5038,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     }
     const rows = (st.fakturPbf || []).filter((f) => Number(f.sisa_hutang || 0) > 0).map((f, i) => ({ no: i + 1, faktur: f.no_faktur_pbf || f.id_beli || '-', supplier: _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf), tempo: f.tgl_jatuh_tempo || '-', sisa: Number(f.sisa_hutang || 0), status: f.status_bayar || 'BELUM_LUNAS' }));
     if (!rows.length) return global.toast('Tidak ada utang aktif.', 'warn');
-    S().exportDataset('xlsx', 'Daftar Utang Usaha PBF', `utang-usaha-${new Date().toISOString().slice(0, 10)}`, [
+    S().exportDataset('xlsx', 'Daftar Utang Usaha PBF', `utang-usaha-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'faktur', label: 'No. Faktur', type: 'text', width: 20 },
       { key: 'supplier', label: 'Supplier PBF', type: 'wrap', width: 28 },
@@ -5049,9 +5054,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.setPiutangStatusFilter = (s) => { piutangStatusFilter = s || 'SEMUA'; global.renderActiveView(); };
   global.openCatatPiutangModal = () => {
     const members = S().AppState.members || [];
-    const autoNo = 'INVP' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-1';
-    const today = new Date().toISOString().slice(0, 10);
-    const dueDef = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    const autoNo = 'INVP' + (S().localYmd ? S().localYmd(0).slice(2, 10) : new Date().toISOString().slice(2, 10)).replace(/-/g, '') + '-1';
+    const today = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const dueDef = (S().localYmd ? S().localYmd(14) : new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base text-blue-600 dark:text-blue-400">Detail Piutang Usaha</h3>
@@ -5115,8 +5120,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       total_tagihan: amt,
       total_dibayar: 0,
       sisa_piutang: amt,
-      waktu_trx: (document.getElementById('cpWaktu') || {}).value || new Date().toISOString().slice(0, 10),
-      tgl_jatuh_tempo: (document.getElementById('cpTempo') || {}).value || new Date().toISOString().slice(0, 10),
+      waktu_trx: (document.getElementById('cpWaktu') || {}).value || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
+      tgl_jatuh_tempo: (document.getElementById('cpTempo') || {}).value || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
       catatan: String((document.getElementById('cpCatatan') || {}).value || '').trim(),
       akun_lawan: (document.getElementById('cpAkunLawan') || {}).value || 'Pendapatan Penjualan Obat',
       status_piutang: 'BELUM_LUNAS'
@@ -5127,8 +5132,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     global.renderActiveView();
   };
   global.openBuatTtfModal = (kodeFaktur, namaPel, tagihan) => {
-    const autoTtf = 'TTF-' + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + Math.floor(10 + Math.random() * 89);
-    const today = new Date().toISOString().slice(0, 10);
+    const autoTtf = 'TTF-' + (S().localYmd ? S().localYmd(0).slice(2, 10) : new Date().toISOString().slice(2, 10)).replace(/-/g, '') + '-' + Math.floor(10 + Math.random() * 89);
+    const today = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)"><h3 class="font-bold text-base text-blue-600 dark:text-blue-400">Terbitkan Tanda Terima Faktur (TTF)</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button></div>
       <div class="grid grid-cols-2 gap-3">
@@ -5151,11 +5156,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const list = _readFinLocalList(TTF_PIUTANG_KEY);
     list.unshift({
       id_ttf: 'TTF-' + Date.now().toString().slice(-6),
-      waktu_terbit: new Date().toISOString().slice(0, 10),
+      waktu_terbit: (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
       no_ttf: noTtf,
       kode_faktur: kodeF,
       nama_pelanggan: String((document.getElementById('ttfPelInp') || {}).value || '').trim() || '-',
-      jadwal_serah: (document.getElementById('ttfJadwalInp') || {}).value || new Date().toISOString().slice(0, 10),
+      jadwal_serah: (document.getElementById('ttfJadwalInp') || {}).value || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
       sales: String((document.getElementById('ttfSalesInp') || {}).value || '').trim() || 'Sales Apotek',
       status: 'TERBIT',
       tagihan_awal: Number((document.getElementById('ttfTagihanInp') || {}).value || 0)
@@ -5190,7 +5195,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (mode === 'riwayat') {
       const rows = (st.jurnalKeuangan || []).filter((j) => String(j.jenis_trx || '').startsWith('MASUK_PIUTANG')).map((r, i) => ({ no: i + 1, tanggal: S().formatTgl(r.tanggal, false), no_trx: r.id_jurnal, ref: String(r.referensi_id || '-').replace(/\s*\[AKUN:[^\]]+\]/g, ''), keterangan: r.kategori, akun: r.metode, nominal: Number(r.nominal || 0) }));
       if (!rows.length) return global.toast('Belum ada riwayat pembayaran piutang.', 'warn');
-      return S().exportDataset('xlsx', 'Riwayat Pembayaran Piutang', `riwayat-piutang-${new Date().toISOString().slice(0, 10)}`, [
+      return S().exportDataset('xlsx', 'Riwayat Pembayaran Piutang', `riwayat-piutang-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
         { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
         { key: 'no_trx', label: 'No. Transaksi', type: 'text', width: 18 },
@@ -5202,7 +5207,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     }
     const rows = (st.piutangPelanggan || []).map((pt, i) => ({ no: i + 1, invoice: pt.no_invoice || pt.id_piutang, debitur: pt.nama_pelanggan || '-', tempo: pt.tgl_jatuh_tempo || '-', tagihan: Number(pt.total_tagihan || 0), sisa: Number(pt.sisa_piutang || 0), status: pt.status_piutang || 'BELUM_LUNAS' }));
     if (!rows.length) return global.toast('Belum ada data piutang.', 'warn');
-    S().exportDataset('xlsx', 'Daftar Piutang Usaha', `piutang-usaha-${new Date().toISOString().slice(0, 10)}`, [
+    S().exportDataset('xlsx', 'Daftar Piutang Usaha', `piutang-usaha-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'invoice', label: 'No. Invoice', type: 'text', width: 20 },
       { key: 'debitur', label: 'Debitur', type: 'wrap', width: 26 },
@@ -5223,7 +5228,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         jenis_trx: (document.getElementById('jrInlineJenis') || {}).value || 'KELUAR_OPERASIONAL',
         kategori: kat.trim(),
         nominal: nom,
-        periode_bulan: new Date().toISOString().slice(0, 7)
+        periode_bulan: (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7))
       }, { isWrite: true });
       global.toast('Jurnal kas tersimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -5231,11 +5236,25 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   global.exportFinancePnlExcel = (fmt) => {
+    const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    if (!seeCost) {
+      return global.toast('Akses rincian HPP & Laba Rugi dibatasi untuk peran Anda.', 'warn');
+    }
     const st = S().AppState;
-    const rows = (st.penjualan || []).map((p, idx) => ({
+    const inFinRange = (isoDate) => {
+      const d = _localYmdFin(isoDate);
+      if (financeDateFrom && (!d || d < financeDateFrom)) return false;
+      if (financeDateTo && (!d || d > financeDateTo)) return false;
+      return true;
+    };
+    const scopedSales = (st.penjualan || []).filter((p) => {
+      if (['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase())) return false;
+      return inFinRange(p.tanggal || p.created_at);
+    });
+    const rows = scopedSales.map((p, idx) => ({
       no: idx + 1,
       no_invoice: p.no_invoice || '-',
-      tanggal: String(p.tanggal || '').slice(0, 10),
+      tanggal: _localYmdFin(p.tanggal || p.created_at || ''),
       metode: p.metode_bayar || 'TUNAI',
       grand_total: Number(p.grand_total || 0),
       total_hpp: Number(p.total_hpp || 0),
@@ -5244,7 +5263,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     }));
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
-    const dStamp = new Date().toISOString().slice(0, 10);
+    const dStamp = _localYmdFin();
     S().exportDataset(fmt || 'xlsx', `Laporan Laba Rugi (P&L) - ${apotekName}`, `Laporan_PnL_${dStamp}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'no_invoice', label: 'No Invoice', type: 'text', width: 22 },
@@ -5256,7 +5275,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       { key: 'status', label: 'Status', type: 'status', width: 14 }
     ], rows, {
       sheetName: 'Laporan_PnL',
-      subtitle: `Dicetak ${S().formatTgl(new Date().toISOString(), true)} | Total ${rows.length} transaksi`,
+      subtitle: `Dicetak ${S().formatTgl(new Date().toISOString(), true)} | Periode ${financeDateFrom || '-'} s.d. ${financeDateTo || '-'} | Total ${rows.length} transaksi`,
       emptyMessage: 'Belum ada transaksi penjualan pada laporan Laba Rugi.'
     });
   };
@@ -5480,7 +5499,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         <div><label class="font-semibold block mb-1">Gaji Pokok (Rp)</label><input id="sgPokok" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(4800000)}" oninput="window.maskNumberInput(this)"/></div>
         <div><label class="font-semibold block mb-1">Tunjangan Jasa Profesi / Bonus</label><input id="sgTunj" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(1500000)}" oninput="window.maskNumberInput(this)"/></div>
         <div><label class="font-semibold block mb-1">Potongan Kasbon / Lainnya</label><input id="sgPot" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(150000)}" oninput="window.maskNumberInput(this)"/></div>
-        <div><label class="font-semibold block mb-1">Periode Bulan</label><input id="sgPer" class="ons-input font-mono-num" value="${new Date().toISOString().slice(0, 7)}"/></div>
+        <div><label class="font-semibold block mb-1">Periode Bulan</label><input id="sgPer" class="ons-input font-mono-num" value="${(S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7))}"/></div>
       </div>
       <button onclick="window.printSlipGajiPdf()" class="ons-btn ons-btn-primary w-full">Pratinjau &amp; Cetak Slip Gaji A4</button>
     </div>`, '520px');
@@ -5586,7 +5605,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <table class="ons-table">
             <thead><tr><th>ID / Periode</th><th>Pasien</th><th>Deskripsi</th><th>Netto</th><th>Terbayar</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
-              ${list.map((t) => `<tr>
+              ${list.length ? list.map((t) => `<tr>
                 <td class="font-mono-num text-xs"><b>${S().esc(t.ID)}</b><br/>${S().esc(t.Periode)}</td>
                 <td class="text-xs"><b>${S().esc(t.Nama_Pasien)}</b><br/>${S().esc(S().formatMemberProgram ? S().formatMemberProgram(t.Program) : t.Program)}</td>
                 <td class="text-xs">${S().esc(t.Deskripsi)}<br/><span style="color:var(--ons-text-soft)">JT: ${S().esc(t.JatuhTempo)}</span></td>
@@ -5594,7 +5613,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 <td class="font-mono-num text-emerald-600">${S().rp(t.Terbayar)}</td>
                 <td><span class="badge-bpom ${t.Status === 'LUNAS' ? 'bpom-bebas' : (t.Status === 'MENUNGGU_VERIFIKASI' ? 'bpom-prekursor' : 'bpom-keras')}">${S().esc(t.Status)}</span></td>
                 <td><button onclick="window.paySingleBillQuick('${S().escJs(t.ID)}', ${Math.max(0, t.Netto - t.Terbayar)})" ${t.Status === 'LUNAS' ? 'disabled' : ''} class="ons-btn ons-btn-emerald text-xs py-1 px-2">Bayar / Verif</button></td>
-              </tr>`).join('')}
+              </tr>`).join('') : '<tr><td colspan="7" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Belum ada tagihan pelanggan atau program PRB. Gunakan panel kanan untuk menerbitkan tagihan.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -5611,10 +5630,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>`).join('') : '<div class="text-xs" style="color:var(--ons-text-soft)">Tidak ada bukti transfer yang menunggu verifikasi.</div>'}
         <h3 class="font-bold text-sm pt-3 border-t" style="border-color:var(--ons-border)">Riwayat Kwitansi Terverifikasi (Siap Cetak / Verifikasi QR HMAC)</h3>
         <div class="space-y-2">
-          ${(billingCache.history || []).filter((h) => h.Status === 'TERVERIFIKASI').map((h) => `<div class="p-2.5 rounded-lg border flex justify-between items-center text-xs">
-            <div><b class="font-mono-num">${S().esc(h.NoKwitansi)}</b> (${S().esc(h.GrupBayar)}) &bull; ${S().rp(h.NominalBayar)}</div>
-            <button onclick="window.openKwitansiQrModal('${S().escJs(h.NoKwitansi)}', ${h.NominalBayar}, '${S().escJs(h.Sig || '')}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Lihat &amp; Cetak Kwitansi QR</button>
-          </div>`).join('')}
+          ${(() => {
+            const verList = (billingCache.history || []).filter((h) => h.Status === 'TERVERIFIKASI');
+            return verList.length ? verList.map((h) => `<div class="p-2.5 rounded-lg border flex justify-between items-center text-xs">
+              <div><b class="font-mono-num">${S().esc(h.NoKwitansi)}</b> (${S().esc(h.GrupBayar)}) &bull; ${S().rp(h.NominalBayar)}</div>
+              <button onclick="window.openKwitansiQrModal('${S().escJs(h.NoKwitansi)}', ${h.NominalBayar}, '${S().escJs(h.Sig || '')}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Lihat &amp; Cetak Kwitansi QR</button>
+            </div>`).join('') : '<div class="text-xs py-4 text-center rounded-xl border border-dashed" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Belum ada riwayat kwitansi terverifikasi.</div>';
+          })()}
         </div>
       </div>` : ''}
 
@@ -5689,7 +5711,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   global.openGenTagihanModal = () => {
-    const curMonth = new Date().toISOString().slice(0, 7);
+    const curMonth = (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7));
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center"><h3 class="font-bold text-base">Terbit Tagihan Massal Pasien &amp; Home Care</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button></div>
       <label class="font-semibold block">Periode (pisahkan koma untuk multi-bulan, cth: ${curMonth})</label>
@@ -5858,7 +5880,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <table class="ons-table">
             <thead><tr><th>No. Surat &amp; Templat</th><th>Judul Dokumen</th><th>Status</th><th>Kode Verifikasi QR</th><th>Aksi</th></tr></thead>
             <tbody>
-              ${docs.map((d) => `<tr>
+              ${docs.length ? docs.map((d) => `<tr>
                 <td class="font-mono-num text-xs"><b>${S().esc(d.NomorSurat)}</b><br/>${S().esc(d.KodeTemplat)}</td>
                 <td class="text-xs font-semibold">${S().esc(d.Judul)}</td>
                 <td><span class="badge-bpom ${d.Status === 'TERBIT' ? 'bpom-bebas' : 'bpom-prekursor'}">${S().esc(d.Status)}</span></td>
@@ -5866,7 +5888,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 <td>
                   ${d.Status !== 'TERBIT' ? `<button onclick="window.openSignDocPinModal('${S().escJs(d.ID)}')" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5">TTD PIN Pejabat &amp; Terbitkan</button>` : `<button onclick="window.previewDocSigned('${S().escJs(d.ID)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Pratinjau &amp; Cetak QR</button>`}
                 </td>
-              </tr>`).join('')}
+              </tr>`).join('') : '<tr><td colspan="5" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Belum ada arsip dokumen resmi. Pilih templat di tab Pemindai Templat untuk menerbitkan surat.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -5886,13 +5908,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>
         <h3 class="font-bold text-sm">Templat Terdaftar ({{...}} + Modifier |kapital, |rupiah, |terbilang, |tanggal)</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          ${tpls.map((t) => `<div class="p-3 rounded-xl border space-y-2">
+          ${tpls.length ? tpls.map((t) => `<div class="p-3 rounded-xl border space-y-2">
             <div class="flex justify-between items-start gap-2">
               <div><div class="font-bold text-sm">${S().esc(t.Nama)}</div><div class="font-mono-num text-blue-600">${S().esc(t.Kode)} &bull; ${S().esc(t.JenisFile)}</div></div>
               <button onclick="window.openCreateDocModal('${S().escJs(t.Kode)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Buat Surat &rarr;</button>
             </div>
             <div style="color:var(--ons-text-soft)">Placeholder: ${S().esc(t.PlaceholderJson)}</div>
-          </div>`).join('')}
+          </div>`).join('') : '<div class="col-span-full p-6 text-center rounded-xl border border-dashed text-xs" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Belum ada templat surat terdaftar. Tempel ID file Google Docs/Sheets/Slides di atas untuk memindai templat.</div>'}
         </div>
       </div>`}
     </div>`;
@@ -6137,7 +6159,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         time: actShift.tgl_buka ? S().formatTgl(actShift.tgl_buka, true) : 'Hari Ini',
         title: 'Shift Kasir Dibuka (Sesi Aktif)',
         user: (actShift.kasir_nama || actShift.kasir_id || 'Kasir') + ' (Kasir Jaga)',
-        desc: 'Modal awal laci disiapkan: ' + S().rp(actShift.modal_awal || 300000),
+        desc: 'Modal awal laci disiapkan: ' + S().rp(actShift.modal_awal !== undefined && actShift.modal_awal !== '' ? Number(actShift.modal_awal) : 0),
         dotColor: 'bg-emerald-500'
       });
     }
@@ -6268,7 +6290,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         sisTransfer += tot;
       }
     });
-    const modalDefault = actShift ? Number(actShift.modal_awal || 0) : 300000;
+    const modalDefault = actShift ? Number(actShift.modal_awal !== undefined && actShift.modal_awal !== '' ? actShift.modal_awal : 0) : 300000;
     const drawerTxList = (typeof global._getCashDrawerTx === 'function') ? global._getCashDrawerTx() : [];
     const todayDrawerTx = drawerTxList.filter((tx) => {
       if (actShift && shiftStartTs && (tx.tgl || tx.tanggal || tx.created_at)) {
@@ -7010,7 +7032,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
 
   global.openCreateCopyResepDirectModal = () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     const prof = (typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {}) || {};
     const doctors = S().AppState.masterDokter || [];
     const members = S().AppState.members || [];
@@ -7039,7 +7061,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>
         <div>
           <label class="font-semibold block mb-1">No. Resep Asli *</label>
-          <input id="crNoAsal" class="ons-input font-mono-num text-xs" value="RX-2026-008" placeholder="No. Resep Asal"/>
+          <input id="crNoAsal" class="ons-input font-mono-num text-xs" value="" placeholder="Contoh: R/${today.replace(/-/g, '')}/01"/>
         </div>
       </div>
 
@@ -7081,11 +7103,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <label class="font-semibold block">Daftar R/ Obat &amp; Status Penyerahan (det / ne det)</label>
           <span class="text-[10px] text-slate-500">Format: R/ [Nama Obat] No. [Qty] - [Status: det / ne det / det 10] - Signa</span>
         </div>
-        <textarea id="crRincian" rows="4" class="ons-textarea font-mono-num text-xs">R/ Cefixime 200mg No. X (det 10)
-S. 2 dd 1 tab d.c
---
-R/ Paracetamol 500mg No. X (det 10)
-S. prn 3 dd 1 tab</textarea>
+        <textarea id="crRincian" rows="4" class="ons-textarea font-mono-num text-xs" placeholder="Contoh format (pisahkan tiap R/ dengan baris --):
+R/ Nama Obat &amp; Kekuatan No. X (det 10 / nedet)
+S. 2 dd 1 tab p.c
+--"></textarea>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
@@ -7100,7 +7121,7 @@ S. prn 3 dd 1 tab</textarea>
 
   global.submitDirectCopyResep = async () => {
     const noSalinan = ((document.getElementById('crNoSalinan') || {}).value || '').trim();
-    const tgl = (document.getElementById('crTgl') || {}).value || new Date().toISOString().slice(0, 10);
+    const tgl = (document.getElementById('crTgl') || {}).value || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     const noAsal = ((document.getElementById('crNoAsal') || {}).value || '').trim();
     const pasien = ((document.getElementById('crPasien') || {}).value || '').trim();
     const umur = ((document.getElementById('crUmur') || {}).value || '').trim();
@@ -7281,6 +7302,7 @@ S. prn 3 dd 1 tab</textarea>
         totalTrx += row.frek;
       });
 
+      const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
       tableHtml = `
         <div class="ons-table-wrap">
           <table class="ons-table is-compact">
@@ -7290,7 +7312,7 @@ S. prn 3 dd 1 tab</textarea>
                 <th>Tanggal</th>
                 <th>Frek. Transaksi</th>
                 <th class="text-right">Total Penjualan</th>
-                <th class="text-right">Keuntungan</th>
+                ${seeCost ? '<th class="text-right">Keuntungan</th>' : ''}
               </tr>
             </thead>
             <tbody>
@@ -7302,9 +7324,9 @@ S. prn 3 dd 1 tab</textarea>
                   <td class="text-xs font-semibold">${_fmtDateId(d)}</td>
                   <td class="font-mono-num text-xs">${r.frek}x</td>
                   <td class="text-right font-mono-num text-xs font-bold">${S().rp(r.omzet)}</td>
-                  <td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(untung)}</td>
+                  ${seeCost ? `<td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(untung)}</td>` : ''}
                 </tr>`;
-              }).join('') : '<tr><td colspan="5" class="text-center py-8 text-xs text-slate-400">Data penjualan tidak ditemukan untuk periode tanggal ini.</td></tr>'}
+              }).join('') : `<tr><td colspan="${seeCost ? 5 : 4}" class="text-center py-8 text-xs text-slate-400">Data penjualan tidak ditemukan untuk periode tanggal ini.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -7361,6 +7383,7 @@ S. prn 3 dd 1 tab</textarea>
         totalTrx += p.qty;
       });
 
+      const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
       tableHtml = `
         <div class="ons-table-wrap">
           <table class="ons-table is-compact">
@@ -7372,7 +7395,7 @@ S. prn 3 dd 1 tab</textarea>
                 <th>Qty Terjual</th>
                 <th>Satuan</th>
                 <th class="text-right">Total Penjualan</th>
-                <th class="text-right">Keuntungan</th>
+                ${seeCost ? '<th class="text-right">Keuntungan</th>' : ''}
               </tr>
             </thead>
             <tbody>
@@ -7385,9 +7408,9 @@ S. prn 3 dd 1 tab</textarea>
                   <td class="font-mono-num text-xs font-bold">${p.qty}</td>
                   <td class="text-xs text-slate-400">${S().esc(p.satuan)}</td>
                   <td class="text-right font-mono-num text-xs font-bold">${S().rp(p.omzet)}</td>
-                  <td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(untung)}</td>
+                  ${seeCost ? `<td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(untung)}</td>` : ''}
                 </tr>`;
-              }).join('') : '<tr><td colspan="7" class="text-center py-8 text-xs text-slate-400">Data produk terjual tidak ditemukan.</td></tr>'}
+              }).join('') : `<tr><td colspan="${seeCost ? 7 : 6}" class="text-center py-8 text-xs text-slate-400">Data produk terjual tidak ditemukan.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -7404,6 +7427,7 @@ S. prn 3 dd 1 tab</textarea>
         totalTrx += 1;
       });
 
+      const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
       tableHtml = `
         <div class="ons-table-wrap">
           <table class="ons-table is-compact">
@@ -7415,7 +7439,7 @@ S. prn 3 dd 1 tab</textarea>
                 <th>Pelanggan / Pasien</th>
                 <th>Sales / Kasir</th>
                 <th class="text-right">Total</th>
-                <th class="text-right">Keuntungan</th>
+                ${seeCost ? '<th class="text-right">Keuntungan</th>' : ''}
                 <th>Metode Bayar</th>
                 <th class="text-right">Aksi</th>
               </tr>
@@ -7431,26 +7455,28 @@ S. prn 3 dd 1 tab</textarea>
                 return `<tr>
                   <td class="font-mono-num text-xs text-slate-400">${idx + 1}</td>
                   <td class="font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400">${S().esc(invNo)}</td>
-                  <td class="font-mono-num text-xs whitespace-nowrap">${S().esc(String(p.tanggal || '').slice(0, 16))}</td>
+                  <td class="font-mono-num text-xs whitespace-nowrap">${S().esc(S().formatTgl ? S().formatTgl(p.tanggal, true) : String(p.tanggal || '').slice(0, 16))}</td>
                   <td class="text-xs font-semibold">${S().esc(custNm)}</td>
                   <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(kasirNm)}</td>
                   <td class="text-right font-mono-num text-xs font-bold">${S().rp(tot)}</td>
-                  <td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(tot - hpp)}</td>
+                  ${seeCost ? `<td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(tot - hpp)}</td>` : ''}
                   <td><span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">${S().esc(p.metode_bayar || 'TUNAI')}</span></td>
                   <td class="text-right"><button type="button" onclick="window.viewPosTransactionReceipt('${S().escJs(receiptRef)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Struk</button></td>
                 </tr>`;
-              }).join('') : '<tr><td colspan="9" class="text-center py-8 text-xs text-slate-400">Data transaksi faktur tidak ditemukan.</td></tr>'}
+              }).join('') : `<tr><td colspan="${seeCost ? 9 : 8}" class="text-center py-8 text-xs text-slate-400">Data transaksi faktur tidak ditemukan.</td></tr>`}
             </tbody>
           </table>
         </div>
       `;
     }
 
-    const rekapFooter = _renderLapRekapFooter('lapJual', `Rekap dari ${_fmtDateId(lapJualDateFrom)} s.d. ${_fmtDateId(lapJualDateTo)}`, [
-      { label: 'Total Penjualan', valHtml: S().rp(totalOmzet), cls: 'text-blue-600 dark:text-blue-400' },
-      { label: 'Total Keuntungan', valHtml: S().rp(totalOmzet - totalHpp), cls: 'text-emerald-600 dark:text-emerald-400' },
-      { label: 'Frekuensi / Qty', valHtml: `${totalTrx.toLocaleString('id-ID')} unit/kali` }
-    ]);
+    const seeCostFooter = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const footerItemsJual = [
+      { label: 'Total Penjualan', valHtml: S().rp(totalOmzet), cls: 'text-blue-600 dark:text-blue-400' }
+    ];
+    if (seeCostFooter) footerItemsJual.push({ label: 'Total Keuntungan', valHtml: S().rp(totalOmzet - totalHpp), cls: 'text-emerald-600 dark:text-emerald-400' });
+    footerItemsJual.push({ label: 'Frekuensi / Qty', valHtml: `${totalTrx.toLocaleString('id-ID')} unit/kali` });
+    const rekapFooter = _renderLapRekapFooter('lapJual', `Rekap dari ${_fmtDateId(lapJualDateFrom)} s.d. ${_fmtDateId(lapJualDateTo)}`, footerItemsJual);
 
     const marginPct = totalOmzet > 0 ? Math.round(((totalOmzet - totalHpp) / totalOmzet) * 100) : 0;
     const basketSize = totalTrx > 0 ? Math.round(totalOmzet / totalTrx) : 0;
@@ -7462,6 +7488,7 @@ S. prn 3 dd 1 tab</textarea>
           <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${S().rp(totalOmzet)}</div>
           <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Total kotor pendapatan kasir</div>
         </div>
+        ${seeCostFooter ? `
         <div class="ons-cockpit-card is-emerald">
           <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Keuntungan Bersih (Gross Profit)</div>
           <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(totalOmzet - totalHpp)}</div>
@@ -7471,7 +7498,7 @@ S. prn 3 dd 1 tab</textarea>
           <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Margin Rata-Rata</div>
           <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${marginPct}% Margin</div>
           <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Tingkat profitabilitas apotek</div>
-        </div>
+        </div>` : ''}
         <div class="ons-cockpit-card is-sky">
           <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Frekuensi Transaksi</div>
           <div class="text-lg font-extrabold font-mono-num mt-0.5 text-slate-700 dark:text-slate-200 leading-tight">${totalTrx.toLocaleString('id-ID')} Trx</div>
@@ -7522,7 +7549,7 @@ S. prn 3 dd 1 tab</textarea>
 
   function _renderLapPembelianSubTab() {
     const st = S().AppState;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     const mStart = today.slice(0, 8) + '01';
     if (!lapBeliDateFrom) lapBeliDateFrom = mStart;
     if (!lapBeliDateTo) lapBeliDateTo = today;
@@ -7845,18 +7872,20 @@ S. prn 3 dd 1 tab</textarea>
       };
     });
 
-    const rekapFooter = _renderLapRekapFooter('lapStok', `Rekap dari ${_fmtDateId(lapStokDateFrom)} s.d. ${_fmtDateId(lapStokDateTo)}`, [
-      { label: 'Total Saldo Akhir', valHtml: S().rp(totalSaldoAkhir), cls: 'text-blue-600 dark:text-blue-400 font-extrabold' },
-      { label: 'Varian Produk', valHtml: `${rows.length} produk` }
-    ]);
+    const seeCostStok = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const footerStokItems = [];
+    if (seeCostStok) footerStokItems.push({ label: 'Total Saldo Akhir', valHtml: S().rp(totalSaldoAkhir), cls: 'text-blue-600 dark:text-blue-400 font-extrabold' });
+    footerStokItems.push({ label: 'Varian Produk', valHtml: `${rows.length} produk` });
+    const rekapFooter = _renderLapRekapFooter('lapStok', `Rekap dari ${_fmtDateId(lapStokDateFrom)} s.d. ${_fmtDateId(lapStokDateTo)}`, footerStokItems);
 
     const kpiStrip = `
       <div class="ons-cockpit-strip">
+        ${seeCostStok ? `
         <div class="ons-cockpit-card is-blue">
           <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Valuasi Saldo Akhir</div>
           <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${S().rp(totalSaldoAkhir)}</div>
           <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Nilai aset persediaan sediaan berjalan</div>
-        </div>
+        </div>` : ''}
         <div class="ons-cockpit-card is-emerald">
           <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Stok Masuk</div>
           <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">+${totalStokMasuk.toLocaleString('id-ID')}</div>
@@ -7925,7 +7954,7 @@ S. prn 3 dd 1 tab</textarea>
                   <th>Opname (+)</th>
                   <th>Opname (-)</th>
                   <th>Stok Akhir</th>
-                  <th class="text-right">Saldo Akhir</th>
+                  ${seeCostStok ? '<th class="text-right">Saldo Akhir</th>' : ''}
                 </tr>
               </thead>
               <tbody>
@@ -7943,8 +7972,8 @@ S. prn 3 dd 1 tab</textarea>
                   <td class="font-mono-num text-xs text-emerald-600">${r.opname_pos ? ('+' + r.opname_pos) : 0}</td>
                   <td class="font-mono-num text-xs text-red-600">${r.opname_neg ? ('-' + r.opname_neg) : 0}</td>
                   <td class="font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400">${r.akhir}</td>
-                  <td class="text-right font-mono-num text-xs font-bold">${S().rp(r.saldo)}</td>
-                </tr>`).join('') : '<tr><td colspan="14" class="text-center py-8 text-xs text-slate-400">Data mutasi persediaan tidak ditemukan.</td></tr>'}
+                  ${seeCostStok ? `<td class="text-right font-mono-num text-xs font-bold">${S().rp(r.saldo)}</td>` : ''}
+                </tr>`).join('') : `<tr><td colspan="${seeCostStok ? 14 : 13}" class="text-center py-8 text-xs text-slate-400">Data mutasi persediaan tidak ditemukan.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -8340,11 +8369,23 @@ S. prn 3 dd 1 tab</textarea>
     }
     const sipnapRows = _getSipnapRows(st);
 
+    const validParetoSalesIds = new Set();
+    (st.penjualan || []).forEach((p) => {
+      if (['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase())) return;
+      [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.no_invoice].filter(Boolean).forEach((k) => validParetoSalesIds.add(String(k)));
+    });
     const salesByObat = {};
     (st.detailPenjualan || []).forEach((d) => {
+      const detKey = d.id_transaksi || d.id_penjualan || d.kode_penjualan || d.no_invoice;
+      if (detKey && validParetoSalesIds.size && !validParetoSalesIds.has(String(detKey))) return;
+      const soldQ = Number(d.qty || 0);
+      const netQ = Math.max(0, soldQ - Number(d.qty_retur || 0));
+      if (netQ <= 0) return;
+      const rawRev = Number(d.subtotal_item || (soldQ * Number(d.harga_jual || 0)));
+      const netRev = soldQ > 0 ? Math.round(rawRev * (netQ / soldQ)) : 0;
       if (!salesByObat[d.id_obat]) salesByObat[d.id_obat] = { qty: 0, rev: 0 };
-      salesByObat[d.id_obat].qty += Number(d.qty || 0);
-      salesByObat[d.id_obat].rev += Number(d.subtotal_item || (Number(d.qty || 0) * Number(d.harga_jual || 0)));
+      salesByObat[d.id_obat].qty += netQ;
+      salesByObat[d.id_obat].rev += netRev;
     });
 
     const ranked = st.masterObat.map((o) => {
@@ -8370,17 +8411,23 @@ S. prn 3 dd 1 tab</textarea>
     const cutoffMsDead = nowMsDead - (deadThresholdDays * 86400000);
     const trxMsMap = {};
     (st.penjualan || []).forEach((p) => {
-      if (['RETUR', 'BATAL_RETUR'].includes(String(p.status_trx || 'LUNAS').toUpperCase())) return;
+      if (['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase())) return;
       const ms = new Date(p.tanggal || p.created_at || 0).getTime();
-      if (p.id_trx && isFinite(ms) && ms > 0) trxMsMap[p.id_trx] = ms;
+      if (!isFinite(ms) || ms <= 0) return;
+      [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.id_trx, p.no_invoice].filter(Boolean).forEach((k) => {
+        trxMsMap[String(k)] = ms;
+      });
     });
     const lastSaleMsByObat = {};
     const soldInWindowByObat = {};
     (st.detailPenjualan || []).forEach((d) => {
-      const tMs = trxMsMap[d.id_trx] || 0;
+      const detKeys = [d.id_transaksi, d.id_penjualan, d.id_trx, d.kode_penjualan, d.no_invoice].filter(Boolean);
+      const tMs = detKeys.reduce((found, k) => found || trxMsMap[String(k)] || 0, 0);
       if (!tMs) return;
+      const netQty = Math.max(0, Number(d.qty || 0) - Number(d.qty_retur || 0));
+      if (netQty <= 0) return;
       if (!lastSaleMsByObat[d.id_obat] || tMs > lastSaleMsByObat[d.id_obat]) lastSaleMsByObat[d.id_obat] = tMs;
-      if (tMs >= cutoffMsDead) soldInWindowByObat[d.id_obat] = (soldInWindowByObat[d.id_obat] || 0) + Number(d.qty || 0);
+      if (tMs >= cutoffMsDead) soldInWindowByObat[d.id_obat] = (soldInWindowByObat[d.id_obat] || 0) + netQty;
     });
 
     const deadBatches = st.stokBatch.filter((b) => {
@@ -8845,31 +8892,36 @@ S. prn 3 dd 1 tab</textarea>
 
   global.exportLapJual = (fmt) => {
     const st = S().AppState;
+    const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const allPenjualan = (st.penjualan || []).filter((p) => !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase()));
     const dTag = _localYmdFin();
     const rows = allPenjualan.map((p, idx) => {
       const mem = (st.members || []).find((m) => String(m.id_member) === String(p.id_member));
-      return {
+      const base = {
         no: idx + 1,
         no_faktur: p.no_invoice || p.kode_penjualan || p.id_transaksi || p.id_penjualan || '-',
         tanggal: S().formatTgl(p.tanggal, true),
         pelanggan: p.pelanggan_nama || p.nama_pasien || (mem && mem.nama_pasien) || 'Pasien Umum',
         sales: _resolveStaffNameExp(st, p.kasir_id || p.sales_nama),
         total: Number(p.grand_total || 0),
-        keuntungan: Number(p.estimasi_margin !== undefined ? p.estimasi_margin : (Number(p.grand_total || 0) - Number(p.total_hpp || 0))),
         metode: p.metode_bayar || 'TUNAI'
       };
+      if (seeCost) {
+        base.keuntungan = Number(p.estimasi_margin !== undefined ? p.estimasi_margin : (Number(p.grand_total || 0) - Number(p.total_hpp || 0)));
+      }
+      return base;
     });
-    return S().exportDataset(fmt || 'xlsx', 'Laporan Penjualan Apotek', `Laporan_Penjualan_${dTag}`, [
+    const cols = [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'no_faktur', label: 'No. Faktur', type: 'text', width: 20 },
       { key: 'tanggal', label: 'Tanggal & Waktu', type: 'date', width: 18 },
       { key: 'pelanggan', label: 'Pelanggan', type: 'wrap', width: 22 },
       { key: 'sales', label: 'Kasir / Petugas', type: 'text', width: 20 },
-      { key: 'total', label: 'Total Penjualan (Rp)', type: 'currency', sum: true, width: 18 },
-      { key: 'keuntungan', label: 'Keuntungan (Rp)', type: 'currency', sum: true, width: 18 },
-      { key: 'metode', label: 'Metode Bayar', type: 'text', width: 15 }
-    ], rows, { sheetName: 'Penjualan' });
+      { key: 'total', label: 'Total Penjualan (Rp)', type: 'currency', sum: true, width: 18 }
+    ];
+    if (seeCost) cols.push({ key: 'keuntungan', label: 'Keuntungan (Rp)', type: 'currency', sum: true, width: 18 });
+    cols.push({ key: 'metode', label: 'Metode Bayar', type: 'text', width: 15 });
+    return S().exportDataset(fmt || 'xlsx', 'Laporan Penjualan Apotek', `Laporan_Penjualan_${dTag}`, cols, rows, { sheetName: 'Penjualan' });
   };
 
   global.exportLapBeli = (fmt) => {
@@ -8899,27 +8951,34 @@ S. prn 3 dd 1 tab</textarea>
 
   global.exportLapPersediaan = (fmt) => {
     const st = S().AppState;
+    const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const dTag = _localYmdFin();
     const rows = (st.masterObat || []).map((o, idx) => {
       const akhir = S().getTotalStok(o.id_obat);
-      const hpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
-      return {
+      const item = {
         no: idx + 1,
         nama: o.nama_dagang || '-',
         satuan: o.satuan_dasar || 'Unit',
-        stok_akhir: akhir,
-        hpp,
-        saldo_akhir: akhir * hpp
+        stok_akhir: akhir
       };
+      if (seeCost) {
+        const hpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
+        item.hpp = hpp;
+        item.saldo_akhir = akhir * hpp;
+      }
+      return item;
     });
-    return S().exportDataset(fmt || 'xlsx', 'Laporan Persediaan Apotek', `Laporan_Persediaan_${dTag}`, [
+    const cols = [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'nama', label: 'Nama Produk', width: 28 },
       { key: 'satuan', label: 'Satuan', width: 12 },
-      { key: 'stok_akhir', label: 'Stok Akhir', type: 'int', width: 12 },
-      { key: 'hpp', label: 'HPP Unit', type: 'currency', width: 14 },
-      { key: 'saldo_akhir', label: 'Saldo Akhir', type: 'currency', sum: true, width: 18 }
-    ], rows, { sheetName: 'Persediaan' });
+      { key: 'stok_akhir', label: 'Stok Akhir', type: 'int', width: 12 }
+    ];
+    if (seeCost) {
+      cols.push({ key: 'hpp', label: 'HPP Unit', type: 'currency', width: 14 });
+      cols.push({ key: 'saldo_akhir', label: 'Saldo Akhir', type: 'currency', sum: true, width: 18 });
+    }
+    return S().exportDataset(fmt || 'xlsx', 'Laporan Persediaan Apotek', `Laporan_Persediaan_${dTag}`, cols, rows, { sheetName: 'Persediaan' });
   };
 
   global.exportLaporanKeuanganExcel = () => {
@@ -9065,7 +9124,7 @@ S. prn 3 dd 1 tab</textarea>
     const qty = Number((document.getElementById('lsQty') || {}).value || 1);
     if (!nama.trim()) return global.toast('Tulis nama obat yang ditanyakan pasien.', 'warn');
     const arr = _getLostSales();
-    arr.push({ tanggal: new Date().toISOString().slice(0, 10), nama_obat: nama.trim(), qty, alasan: 'Tidak tersedia saat diminta' });
+    arr.push({ tanggal: (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)), nama_obat: nama.trim(), qty, alasan: 'Tidak tersedia saat diminta' });
     const trimmed = arr.slice(-30);
     localStorage.setItem(LOST_SALES_KEY, JSON.stringify(trimmed));
     if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', trimmed, 'replace');
@@ -9079,7 +9138,7 @@ S. prn 3 dd 1 tab</textarea>
     const rows = _getSipnapRows(st).map((r, idx) => Object.assign({ no: idx + 1 }, r));
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
-    const dStamp = new Date().toISOString().slice(0, 10);
+    const dStamp = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     S().exportDataset(fmt || 'xlsx', `Laporan Bulanan SIPNAP Kemenkes - ${apotekName}`, `Laporan_SIPNAP_${periode}_${dStamp}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'kode', label: 'Kode KFA', type: 'text', width: 16 },
@@ -9159,29 +9218,35 @@ S. prn 3 dd 1 tab</textarea>
    */
   function _renderAnlParetoSubTab(hideBanner = false, hideCockpit = false) {
     const st = S().AppState;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = _localYmdFin();
     const mStart = today.slice(0, 8) + '01';
     if (!anlParetoDateFrom) anlParetoDateFrom = mStart;
     if (!anlParetoDateTo) anlParetoDateTo = today;
 
     const inRange = (dStr) => {
-      const d = String(dStr || '').slice(0, 10);
-      if (anlParetoDateFrom && d < anlParetoDateFrom) return false;
-      if (anlParetoDateTo && d > anlParetoDateTo) return false;
+      const d = _localYmdFin(dStr);
+      if (anlParetoDateFrom && (!d || d < anlParetoDateFrom)) return false;
+      if (anlParetoDateTo && (!d || d > anlParetoDateTo)) return false;
       return true;
     };
-    const validSales = (st.penjualan || []).filter((p) => String(p.status_trx || 'LUNAS').toUpperCase() !== 'RETUR' && inRange(p.tanggal || p.created_at));
-    const validSaleIds = new Set(validSales.map((p) => p.id_penjualan || p.kode_penjualan || p.id_transaksi));
+    const validSales = (st.penjualan || []).filter((p) => !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase()) && inRange(p.tanggal || p.created_at));
+    const validSaleIds = new Set();
+    validSales.forEach((p) => {
+      [p.id_penjualan, p.kode_penjualan, p.id_transaksi, p.no_invoice].filter(Boolean).forEach((k) => validSaleIds.add(String(k)));
+    });
 
     const salesMap = {};
     (st.detailPenjualan || []).forEach((d) => {
-      const detSaleId = d.id_penjualan || d.id_transaksi;
-      if (detSaleId && !validSaleIds.has(detSaleId)) return;
+      const detKeys = [d.id_penjualan, d.id_transaksi, d.kode_penjualan, d.no_invoice].filter(Boolean);
+      if (detKeys.length && !detKeys.some((k) => validSaleIds.has(String(k)))) return;
       const id = d.id_obat;
       if (!id) return;
+      const soldQ = Number(d.qty || 0);
+      const q = Math.max(0, soldQ - Number(d.qty_retur || 0));
+      if (q <= 0) return;
       if (!salesMap[id]) salesMap[id] = { qty: 0, omzet: 0, hpp: 0 };
-      const q = Number(d.qty || 0);
-      const sub = Number(d.subtotal_item || (q * Number(d.harga_jual || 0)));
+      const rawSub = Number(d.subtotal_item || (soldQ * Number(d.harga_jual || 0)));
+      const sub = soldQ > 0 ? Math.round(rawSub * (q / soldQ)) : 0;
       const hpp = Number(d.hpp_unit || 0) * q;
       salesMap[id].qty += q;
       salesMap[id].omzet += sub;
@@ -9252,6 +9317,7 @@ S. prn 3 dd 1 tab</textarea>
       return `${r.nama} ${r.id_obat} ${r.klasifikasi} ${r.golongan}`.toLowerCase().includes(sq);
     });
 
+    const seeCostPareto = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const tableHtml = `
       <div class="ons-table-wrap">
         <table class="ons-table is-compact">
@@ -9261,11 +9327,11 @@ S. prn 3 dd 1 tab</textarea>
               <th>Nama Produk</th>
               <th>Terjual</th>
               <th class="text-right">Nilai Penjualan</th>
-              <th class="text-right">Keuntungan</th>
+              ${seeCostPareto ? '<th class="text-right">Keuntungan</th>' : ''}
               <th>Persentase</th>
               <th>Klasifikasi</th>
               <th>Stok Saat Ini</th>
-              <th class="text-right">Nilai Stok</th>
+              ${seeCostPareto ? '<th class="text-right">Nilai Stok</th>' : ''}
               <th class="text-right">Aksi</th>
             </tr>
           </thead>
@@ -9279,16 +9345,16 @@ S. prn 3 dd 1 tab</textarea>
                 </td>
                 <td class="font-mono-num text-xs font-semibold">${r.terjual} ${S().esc(r.satuan)}</td>
                 <td class="text-right font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400">${S().rp(r.omzet)}</td>
-                <td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(r.keuntungan)}</td>
+                ${seeCostPareto ? `<td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(r.keuntungan)}</td>` : ''}
                 <td class="font-mono-num text-xs">${r.pct}% <span class="text-[10px] text-slate-400">(Kum. ${r.cumPct}%)</span></td>
                 <td><span class="${r.badgeCls}">Pareto ${r.klasifikasi}</span></td>
                 <td class="font-mono-num text-xs font-bold">${r.stokSaatIni}</td>
-                <td class="text-right font-mono-num text-xs">${S().rp(r.nilaiStok)}</td>
+                ${seeCostPareto ? `<td class="text-right font-mono-num text-xs">${S().rp(r.nilaiStok)}</td>` : ''}
                 <td class="text-right">
                   <button type="button" onclick="navigateView('defecta','order')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm" title="Order via Defecta">Order Defecta</button>
                 </td>
               </tr>
-            `).join('') : '<tr><td colspan="10" class="text-center py-8 text-xs text-slate-400">Data analisis Pareto tidak ditemukan.</td></tr>'}
+            `).join('') : `<tr><td colspan="${seeCostPareto ? 10 : 8}" class="text-center py-8 text-xs text-slate-400">Data analisis Pareto tidak ditemukan.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -9410,23 +9476,28 @@ S. prn 3 dd 1 tab</textarea>
     const days = anlBeliRefPeriod === '1m' ? 30 : (anlBeliRefPeriod === '6m' ? 180 : (anlBeliRefPeriod === '12m' ? 365 : 90));
     const now = new Date();
     const startDate = new Date(now.getTime() - days * 86400000);
-    const startIso = startDate.toISOString().slice(0, 10);
-    const todayIso = now.toISOString().slice(0, 10);
+    const startIso = _localYmdFin(startDate);
+    const todayIso = _localYmdFin(now);
 
     const scopedSales = (st.penjualan || []).filter((p) => {
-      const d = String(p.tanggal || p.created_at || '').slice(0, 10);
-      return d >= startIso && String(p.status_trx || 'LUNAS').toUpperCase() !== 'RETUR';
+      const d = _localYmdFin(p.tanggal || p.created_at || '');
+      return d >= startIso && !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase());
     });
-    const saleIds = new Set(scopedSales.map((p) => p.id_penjualan || p.kode_penjualan || p.id_transaksi));
+    const saleIds = new Set();
+    scopedSales.forEach((p) => {
+      [p.id_penjualan, p.kode_penjualan, p.id_transaksi, p.no_invoice].filter(Boolean).forEach((k) => saleIds.add(String(k)));
+    });
 
     const soldPeriodMap = {};
     const lastSoldMap = {};
     (st.detailPenjualan || []).forEach((d) => {
-      const detSaleId = d.id_penjualan || d.id_transaksi;
-      if (detSaleId && !saleIds.has(detSaleId)) return;
+      const detKeys = [d.id_penjualan, d.id_transaksi, d.kode_penjualan, d.no_invoice].filter(Boolean);
+      if (detKeys.length && !detKeys.some((k) => saleIds.has(String(k)))) return;
       const id = d.id_obat;
       if (!id) return;
-      soldPeriodMap[id] = (soldPeriodMap[id] || 0) + Number(d.qty || 0);
+      const netQ = Math.max(0, Number(d.qty || 0) - Number(d.qty_retur || 0));
+      if (netQ <= 0) return;
+      soldPeriodMap[id] = (soldPeriodMap[id] || 0) + netQ;
     });
 
     (st.penjualan || []).forEach((p) => {
@@ -9757,6 +9828,7 @@ S. prn 3 dd 1 tab</textarea>
 
     const allChecked = filtered.length > 0 && filtered.every((r) => anlHargaSelected.has(r.id_obat));
 
+    const seeCostHarga = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const tableHtml = `
       <div class="ons-table-wrap">
         <table class="ons-table is-compact">
@@ -9766,9 +9838,9 @@ S. prn 3 dd 1 tab</textarea>
               <th>No.</th>
               <th>Nama Produk</th>
               <th>Satuan</th>
-              <th class="text-right">Referensi HPP <span title="HPP Modal Rata-rata/Master" style="color:var(--ons-text-soft)">(i)</span></th>
-              <th class="text-right">HPP Terakhir <span title="HPP Faktur Terbaru" style="color:var(--ons-text-soft)">(i)</span></th>
-              <th>Perubahan HPP</th>
+              ${seeCostHarga ? '<th class="text-right">Referensi HPP <span title="HPP Modal Rata-rata/Master" style="color:var(--ons-text-soft)">(i)</span></th>' : ''}
+              ${seeCostHarga ? '<th class="text-right">HPP Terakhir <span title="HPP Faktur Terbaru" style="color:var(--ons-text-soft)">(i)</span></th>' : ''}
+              ${seeCostHarga ? '<th>Perubahan HPP</th>' : ''}
               <th>Target Markup</th>
               <th class="text-right">Harga Jual Saat Ini</th>
               <th class="text-right">Rekomendasi Harga Baru</th>
@@ -9784,21 +9856,21 @@ S. prn 3 dd 1 tab</textarea>
                   ? `<span class="badge-bpom bpom-bebas font-bold">${r.deltaPct}% (${S().rp(r.deltaHpp)})</span>`
                   : '<span style="color:var(--ons-text-soft)">0%</span>');
               return `<tr>
-                <td><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.toggleAnlHargaItemSelect('${r.id_obat}', this.checked)" aria-label="Pilih ${S().esc(r.nama)}"/></td>
+                <td><input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.toggleAnlHargaItemSelect('${S().escJs(r.id_obat)}', this.checked)" aria-label="Pilih ${S().esc(r.nama)}"/></td>
                 <td class="font-mono-num text-xs">${idx + 1}</td>
                 <td class="font-bold text-xs text-slate-900 dark:text-slate-100">${S().esc(r.nama)}</td>
                 <td class="text-xs" style="color:var(--ons-text-soft)">${S().esc(r.satuan)}</td>
-                <td class="text-right font-mono-num text-xs">${S().rp(r.hppRef)}</td>
-                <td class="text-right font-mono-num text-xs font-semibold">${S().rp(r.hppLast)}</td>
-                <td>${chgHtml}</td>
+                ${seeCostHarga ? `<td class="text-right font-mono-num text-xs">${S().rp(r.hppRef)}</td>` : ''}
+                ${seeCostHarga ? `<td class="text-right font-mono-num text-xs font-semibold">${S().rp(r.hppLast)}</td>` : ''}
+                ${seeCostHarga ? `<td>${chgHtml}</td>` : ''}
                 <td class="font-mono-num text-xs font-semibold">${r.markup}%</td>
                 <td class="text-right font-mono-num text-xs font-bold">${S().rp(r.hargaJual)}</td>
                 <td class="text-right font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400">${S().rp(r.rekomendasiHarga)}</td>
                 <td class="text-right">
-                  <button type="button" onclick="window.applySinglePriceFromAnalysis('${r.id_obat}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm" title="Terapkan Rekomendasi">Update</button>
+                  <button type="button" onclick="window.applySinglePriceFromAnalysis('${S().escJs(r.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 shadow-sm" title="Terapkan Rekomendasi">Update</button>
                 </td>
               </tr>`;
-            }).join('') : '<tr><td colspan="11" class="text-center py-8 text-xs text-slate-400">Data analisis harga produk tidak ditemukan.</td></tr>'}
+            }).join('') : `<tr><td colspan="${seeCostHarga ? 11 : 8}" class="text-center py-8 text-xs text-slate-400">Data analisis harga produk tidak ditemukan.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -10151,43 +10223,55 @@ S. prn 3 dd 1 tab</textarea>
 
   global.exportAnlPareto = (fmt) => {
     const st = S().AppState;
+    const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const dTag = _localYmdFin();
     const validSales = (st.penjualan || []).filter((p) => !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase()));
-    const validSaleIds = new Set(validSales.map((p) => p.id_transaksi || p.id_penjualan || p.kode_penjualan));
+    const validSaleIds = new Set();
+    validSales.forEach((p) => {
+      [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.no_invoice].filter(Boolean).forEach((k) => validSaleIds.add(String(k)));
+    });
     const salesMap = {};
     (st.detailPenjualan || []).forEach((d) => {
-      const pid = d.id_transaksi || d.id_penjualan;
-      if (pid && validSaleIds.size && !validSaleIds.has(pid)) return;
+      const detKeys = [d.id_transaksi, d.id_penjualan, d.kode_penjualan, d.no_invoice].filter(Boolean);
+      if (detKeys.length && validSaleIds.size && !detKeys.some((k) => validSaleIds.has(String(k)))) return;
       const id = String(d.id_obat || '');
       if (!id) return;
+      const soldQ = Number(d.qty || 0);
+      const q = Math.max(0, soldQ - Number(d.qty_retur || 0));
+      if (q <= 0) return;
       if (!salesMap[id]) salesMap[id] = { qty: 0, omzet: 0, hpp: 0 };
-      const q = Number(d.qty || 0);
+      const rawSub = Number(d.subtotal_item || (soldQ * Number(d.harga_jual || 0)));
+      const netSub = soldQ > 0 ? Math.round(rawSub * (q / soldQ)) : 0;
       salesMap[id].qty += q;
-      salesMap[id].omzet += Number(d.subtotal_item || (q * Number(d.harga_jual || 0)));
+      salesMap[id].omzet += netSub;
       salesMap[id].hpp += Number(d.hpp_unit || 0) * q;
     });
     const rows = (st.masterObat || []).map((o) => {
       const s = salesMap[String(o.id_obat)] || { qty: 0, omzet: 0, hpp: 0 };
       const stok = S().getTotalStok(o.id_obat);
-      const hpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
-      return {
+      const item = {
         nama: o.nama_dagang || o.id_obat,
         terjual: s.qty,
         omzet: s.omzet,
-        keuntungan: s.omzet - s.hpp,
-        stok,
-        nilai_stok: stok * hpp
+        stok
       };
+      if (seeCost) {
+        const hpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
+        item.keuntungan = s.omzet - s.hpp;
+        item.nilai_stok = stok * hpp;
+      }
+      return item;
     }).sort((a, b) => b.omzet - a.omzet || b.terjual - a.terjual).map((r, idx) => Object.assign({ no: idx + 1 }, r));
-    return S().exportDataset(fmt || 'xlsx', 'Analisis Pareto ABC Apotek', `Analisis_Pareto_${dTag}`, [
+    const cols = [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'nama', label: 'Nama Produk', type: 'wrap', width: 30 },
       { key: 'terjual', label: 'Terjual', type: 'int', sum: true, width: 12 },
-      { key: 'omzet', label: 'Nilai Penjualan (Rp)', type: 'currency', sum: true, width: 18 },
-      { key: 'keuntungan', label: 'Keuntungan (Rp)', type: 'currency', sum: true, width: 18 },
-      { key: 'stok', label: 'Stok Saat Ini', type: 'int', sum: true, width: 14 },
-      { key: 'nilai_stok', label: 'Nilai Stok (Rp)', type: 'currency', sum: true, width: 18 }
-    ], rows, { sheetName: 'Pareto' });
+      { key: 'omzet', label: 'Nilai Penjualan (Rp)', type: 'currency', sum: true, width: 18 }
+    ];
+    if (seeCost) cols.push({ key: 'keuntungan', label: 'Keuntungan (Rp)', type: 'currency', sum: true, width: 18 });
+    cols.push({ key: 'stok', label: 'Stok Saat Ini', type: 'int', sum: true, width: 14 });
+    if (seeCost) cols.push({ key: 'nilai_stok', label: 'Nilai Stok (Rp)', type: 'currency', sum: true, width: 18 });
+    return S().exportDataset(fmt || 'xlsx', 'Analisis Pareto ABC Apotek', `Analisis_Pareto_${dTag}`, cols, rows, { sheetName: 'Pareto' });
   };
 
   global.exportAnlBeli = (fmt) => {
@@ -10225,28 +10309,31 @@ S. prn 3 dd 1 tab</textarea>
 
   global.exportAnlHarga = (fmt) => {
     const st = S().AppState;
+    const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const dTag = _localYmdFin();
     const rows = (st.masterObat || []).map((o, idx) => {
       const { hppRef, hargaJual, rekomendasiHarga } = _calcAnlTargetSellPrice(o);
-      return {
+      const item = {
         no: idx + 1,
         nama: o.nama_dagang || o.id_obat,
         satuan: o.satuan_dasar || 'Unit',
-        hpp_ref: hppRef,
         harga_jual: hargaJual,
         saran_harga: rekomendasiHarga,
         status: hargaJual < rekomendasiHarga ? 'PERLU_PENYESUAIAN' : 'AMAN'
       };
+      if (seeCost) item.hpp_ref = hppRef;
+      return item;
     });
-    return S().exportDataset(fmt || 'xlsx', 'Analisis Harga Produk Apotek', `Analisis_Harga_${dTag}`, [
+    const cols = [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'nama', label: 'Nama Produk', width: 28 },
-      { key: 'satuan', label: 'Satuan', width: 12 },
-      { key: 'hpp_ref', label: 'Referensi HPP', type: 'currency', width: 16 },
-      { key: 'harga_jual', label: 'Harga Jual', type: 'currency', width: 16 },
-      { key: 'saran_harga', label: 'Rekomendasi Harga', type: 'currency', width: 18 },
-      { key: 'status', label: 'Status', width: 18 }
-    ], rows, { sheetName: 'Harga' });
+      { key: 'satuan', label: 'Satuan', width: 12 }
+    ];
+    if (seeCost) cols.push({ key: 'hpp_ref', label: 'Referensi HPP', type: 'currency', width: 16 });
+    cols.push({ key: 'harga_jual', label: 'Harga Jual', type: 'currency', width: 16 });
+    cols.push({ key: 'saran_harga', label: 'Rekomendasi Harga', type: 'currency', width: 18 });
+    cols.push({ key: 'status', label: 'Status', width: 18 });
+    return S().exportDataset(fmt || 'xlsx', 'Analisis Harga Produk Apotek', `Analisis_Harga_${dTag}`, cols, rows, { sheetName: 'Harga' });
   };
 
   /**
@@ -11233,14 +11320,13 @@ S. prn 3 dd 1 tab</textarea>
     }, allCfg[idUser] || {}, overrides || {});
 
     const logs = _getPresensiLogs();
-    const targetMonth = periodeBulan || new Date().toISOString().slice(0, 7);
+    const targetMonth = periodeBulan || (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7));
     const staffLogs = logs.filter((l) => {
       if (l.id_user !== idUser) return false;
-      const parts = String(l.tgl || '').split('-');
-      if (parts.length === 3) {
-        const ym = parts[0].length === 4 ? `${parts[0]}-${parts[1]}` : `${parts[2]}-${parts[1]}`;
-        if (ym !== targetMonth) return false;
-      }
+      const parts = String(l.tgl || '').trim().split('-');
+      if (parts.length !== 3) return false;
+      const ym = parts[0].length === 4 ? `${parts[0]}-${parts[1]}` : (parts[2].length === 4 ? `${parts[2]}-${parts[1]}` : '');
+      if (!/^\d{4}-\d{2}$/.test(ym) || ym !== targetMonth) return false;
       return true;
     });
     const activeLogs = staffLogs.filter((l) => {
@@ -12031,7 +12117,7 @@ S. prn 3 dd 1 tab</textarea>
               </tr>
             </thead>
             <tbody>
-              ${auditLogs.map((l, i) => `
+              ${auditLogs.length ? auditLogs.map((l, i) => `
                 <tr>
                   <td class="font-mono-num text-xs">${i + 1}</td>
                   <td class="font-mono-num text-[11px] text-slate-600 dark:text-slate-400">${S().esc(String(l.timestamp || '').replace('T', ' ').slice(0, 19))}</td>
@@ -12041,7 +12127,7 @@ S. prn 3 dd 1 tab</textarea>
                   <td><span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-500/10 text-slate-700 dark:text-slate-300">${S().esc(l.entitas || '-')}</span></td>
                   <td><span class="badge-bpom bpom-bebas whitespace-nowrap">Berhasil</span></td>
                 </tr>
-              `).join('')}
+              `).join('') : '<tr><td colspan="7" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Belum ada log aktivitas operasional tercatat.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -12881,7 +12967,7 @@ S. prn 3 dd 1 tab</textarea>
       ...DAYS_OF_WEEK.map((d) => ({ key: d.toLowerCase(), label: d, width: 12 })),
       { key: 'total_jam', label: 'Total Jam/Pekan', width: 16 }
     ];
-    return S().exportDataset(fmt || 'xlsx', 'Jadwal Roster Shift Staf Apotek', `Jadwal_Kerja_${new Date().toISOString().slice(0, 10)}`, headers, rows, { sheetName: 'Jadwal Kerja' });
+    return S().exportDataset(fmt || 'xlsx', 'Jadwal Roster Shift Staf Apotek', `Jadwal_Kerja_${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, headers, rows, { sheetName: 'Jadwal Kerja' });
   };
 
   // ── MODAL INPUT PRESENSI BARU ──
@@ -12890,7 +12976,7 @@ S. prn 3 dd 1 tab</textarea>
     const cfg = (typeof S().getStoreConfig === 'function' ? S().getStoreConfig() : {}) || {};
     const needFoto = Boolean(cfg.wajib_foto_presensi);
     const needGps = Boolean(cfg.wajib_gps_presensi);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     const dmy = todayStr.split('-').reverse().join('-');
     const nowH = new Date().getHours();
     const autoShift = (nowH >= 15 && nowH < 22) ? 'SORE' : 'PAGI';
@@ -13294,7 +13380,7 @@ S. prn 3 dd 1 tab</textarea>
   global.openPayrollCalculatorModal = (idUser, periodeBulan) => {
     const staffList = _getStaffList();
     const selUser = idUser ? (staffList.find((u) => u.id_user === idUser) || staffList[0]) : staffList[2] || staffList[0];
-    const targetPeriod = periodeBulan || new Date().toISOString().slice(0, 7);
+    const targetPeriod = periodeBulan || (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7));
 
     const p = _calculateStaffPayroll(selUser.id_user, targetPeriod);
 
@@ -13554,7 +13640,7 @@ S. prn 3 dd 1 tab</textarea>
   // ── EKSPOR REKAP PAYROLL EXCEL BULANAN ──
   global.exportPayrollSummaryExcel = (periodeBulan) => {
     const staffList = _getStaffList();
-    const targetPeriod = periodeBulan || new Date().toISOString().slice(0, 7);
+    const targetPeriod = periodeBulan || (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7));
     const rows = staffList.map((u, i) => {
       const p = _calculateStaffPayroll(u.id_user, targetPeriod);
       return {
@@ -13936,6 +14022,7 @@ S. prn 3 dd 1 tab</textarea>
         username,
         nama_lengkap: nama,
         role: internalRole,
+        custom_role: matchedCustom ? matchedCustom.name : '',
         jabatan,
         no_sipa: noSip,
         no_hp: noHp,
@@ -13955,6 +14042,7 @@ S. prn 3 dd 1 tab</textarea>
         username,
         nama_lengkap: nama,
         role: internalRole,
+        custom_role: matchedCustom ? matchedCustom.name : '',
         jabatan,
         no_sipa: noSip,
         no_hp: noHp,
@@ -14042,7 +14130,7 @@ S. prn 3 dd 1 tab</textarea>
                     <div class="space-y-1">
                       <div class="px-2 py-1 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
                         <span class="flex items-center gap-1.5">&#9662; ${S().esc(sub.name)}</span>
-                        ${readOnly ? '' : `<button type="button" onclick="window.toggleSubgroupPerms('${sub.id}', true)" class="text-[11px] text-blue-600 hover:underline font-semibold">Aktifkan Semua</button>`}
+                        ${readOnly ? '' : `<button type="button" onclick="window.toggleSubgroupPerms('${S().escJs(sub.id)}', true)" class="text-[11px] text-blue-600 hover:underline font-semibold">Aktifkan Semua</button>`}
                       </div>
                       <div class="space-y-1 pl-4">
                         ${sub.items.map((item) => {
@@ -14128,6 +14216,37 @@ S. prn 3 dd 1 tab</textarea>
         customRolesList = customRoles;
         try { localStorage.setItem('ons_custom_roles', JSON.stringify(customRoles)); } catch (e) {}
         if (typeof S().syncConfigPatch === 'function') S().syncConfigPatch({ custom_roles: customRoles });
+        // Propagasikan perubahan hak akses Custom Role ke pengguna terkait agar langsung aktif
+        const allStaff = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
+        const matchedStaff = allStaff.filter((u) => {
+          const cr = String(u.custom_role || u.jabatan || '').trim().toLowerCase();
+          return cr && cr === norm;
+        });
+        if (!S().AppState.rbacPermissions || typeof S().AppState.rbacPermissions !== 'object') S().AppState.rbacPermissions = {};
+        matchedStaff.forEach((u) => {
+          u.hak_akses = checkedPerms.slice();
+          if (u.id_user) S().AppState.rbacPermissions[u.id_user] = checkedPerms.slice();
+          if (u.username) S().AppState.rbacPermissions[String(u.username).toLowerCase()] = checkedPerms.slice();
+        });
+        if (S().AppState.user) {
+          const curU = S().AppState.user;
+          const curMatch = String(curU.custom_role || curU.jabatan || '').trim().toLowerCase() === norm;
+          if (curMatch) curU.hak_akses = checkedPerms.slice();
+        }
+        if (API && typeof API === 'function' && API().callApi) {
+          for (const u of matchedStaff) {
+            if (!u || !u.id_user || !u.username) continue;
+            try {
+              await API().callApi('users.save', {
+                id_user: u.id_user,
+                username: u.username,
+                nama_lengkap: u.nama_lengkap,
+                role: u.role || 'Kasir',
+                hak_akses: checkedPerms
+              }, { isWrite: true });
+            } catch (_) {}
+          }
+        }
       }
 
       S().closeModal();
@@ -14262,11 +14381,11 @@ S. prn 3 dd 1 tab</textarea>
             <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
             <span class="break-all">${S().esc(fileName || 'Berkas Terlampir')}</span>
           </span>
-          <button type="button" onclick="window.viewOrDownloadProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
+          <button type="button" onclick="window.viewOrDownloadProfileDoc('${S().escJs(docKey)}')" class="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           </button>
           ${canModifyDoc ? `
-            <button type="button" onclick="window.removeProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
+            <button type="button" onclick="window.removeProfileDoc('${S().escJs(docKey)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
             <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">Ganti File</button>
@@ -15125,13 +15244,15 @@ S. prn 3 dd 1 tab</textarea>
     const isEdit = !!target;
     activePayTypeIsAsuransi = target ? !!target.is_asuransi : false;
     activePayMdrType = target ? (target.mdr_type || '%') : '%';
-    const akunList = (S().AppState.daftarAkunKas && S().AppState.daftarAkunKas.length)
-      ? S().AppState.daftarAkunKas
-      : [
-          { id_akun: 'KAS-01', nama: 'Kas Utama', deskripsi: 'Akun Kas Utama' },
-          { id_akun: 'KAS-02', nama: 'Bank Mandiri', deskripsi: 'Rekening Operasional Apotek' },
-          { id_akun: 'KAS-03', nama: 'Bank BCA', deskripsi: 'Rekening Transaksi Kasir' }
-        ];
+    const akunList = typeof _getKasAccountsList === 'function'
+      ? _getKasAccountsList()
+      : ((S().AppState.daftarAkunKas && S().AppState.daftarAkunKas.length)
+        ? S().AppState.daftarAkunKas
+        : [
+            { id_akun: 'KAS-01', nama: 'Kas Utama', deskripsi: 'Akun Kas Utama' },
+            { id_akun: 'KAS-02', nama: 'Bank Mandiri', deskripsi: 'Rekening Operasional Apotek' },
+            { id_akun: 'KAS-03', nama: 'Bank BCA', deskripsi: 'Rekening Transaksi Kasir' }
+          ]);
 
     S().openModal(`
       <div class="rounded-xl overflow-hidden text-xs">
@@ -15168,7 +15289,7 @@ S. prn 3 dd 1 tab</textarea>
               <select id="modalPayTargetAkun" class="ons-select text-xs w-full flex-1">
                 ${akunList.map((ak) => `<option value="${S().esc(ak.nama)}" ${target && target.target_akun === ak.nama ? 'selected' : ''}>${S().esc(ak.nama)}</option>`).join('')}
               </select>
-              <button type="button" onclick="ONSStore.toast('Gunakan modul Keuangan > Daftar Akun Kas untuk menambah rekening baru.', 'info')" class="ons-btn text-white px-3 py-2 rounded-lg font-bold" style="background:#0284c7" title="Tambah Akun Kas">+</button>
+              <button type="button" onclick="window.quickAddAkunKasFromPayModal()" class="ons-btn text-white px-3 py-2 rounded-lg font-bold" style="background:#0284c7" title="Tambah Akun Kas">+</button>
             </div>
           </div>
 
@@ -15293,6 +15414,51 @@ S. prn 3 dd 1 tab</textarea>
     } catch (e) {
       ONSStore.toast(e.message, 'err');
     }
+  };
+
+  global.quickAddAkunKasFromPayModal = async () => {
+    if (S().getRole && S().getRole() !== 'Pemilik') {
+      global.toast('Penambahan akun kas & rekening baru hanya dapat dilakukan oleh Pemilik.', 'warn');
+      return;
+    }
+    const nama = typeof window.onsPromptDialog === 'function'
+      ? await window.onsPromptDialog({
+          title: 'Tambah Akun Kas / Rekening Bank Baru',
+          message: 'Masukkan nama rekening atau dompet kasir baru (contoh: Bank BRI Operasional atau QRIS EDC Mandiri).',
+          placeholder: 'Contoh: Bank BRI Operasional',
+          confirmText: 'Tambahkan Akun',
+          cancelText: 'Batal'
+        })
+      : '';
+    const clean = String(nama || '').trim();
+    if (!clean) return;
+    const list = typeof _getKasAccountsList === 'function' ? _getKasAccountsList() : [];
+    const existing = list.find((a) => String(a.nama || '').trim().toLowerCase() === clean.toLowerCase());
+    if (!existing) {
+      list.push({
+        id_akun: 'KAS-' + Date.now().toString().slice(-5),
+        nama: clean,
+        deskripsi: 'Akun Kas / Rekening ' + clean,
+        kode_kustom: '',
+        catatan: 'Ditambahkan dari Pengaturan Metode Bayar',
+        jenis: clean.toLowerCase().includes('qris') || clean.toLowerCase().includes('ewallet') ? 'ewallet' : 'bank',
+        saldo_awal: 0,
+        status: 'Aktif'
+      });
+      if (typeof _writeFinLocalList === 'function') _writeFinLocalList(KAS_ACCOUNTS_KEY, list);
+    }
+    const sel = document.getElementById('modalPayTargetAkun');
+    if (sel) {
+      const targetVal = existing ? existing.nama : clean;
+      if (!Array.from(sel.options).some((o) => o.value === targetVal)) {
+        const opt = document.createElement('option');
+        opt.value = targetVal;
+        opt.textContent = targetVal;
+        sel.appendChild(opt);
+      }
+      sel.value = targetVal;
+    }
+    global.toast('Akun "' + clean + '" siap dipilih sebagai Target Akun!', 'ok');
   };
 
   global.deletePaymentChannelConfirm = async (targetId) => {
@@ -16067,7 +16233,7 @@ S. prn 3 dd 1 tab</textarea>
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.128.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.129.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -17260,10 +17426,10 @@ S. prn 3 dd 1 tab</textarea>
           <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
           <span class="max-w-[130px] sm:max-w-[180px] truncate">${S().esc(fileName || 'Berkas Terlampir')}</span>
         </span>
-        <button type="button" onclick="window.viewOrDownloadProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
+        <button type="button" onclick="window.viewOrDownloadProfileDoc('${S().escJs(docKey)}')" class="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
         </button>
-        <button type="button" onclick="window.removeProfileDoc('${docKey}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
+        <button type="button" onclick="window.removeProfileDoc('${S().escJs(docKey)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
         <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">Ganti File</button>
@@ -17786,8 +17952,24 @@ S. prn 3 dd 1 tab</textarea>
         if (inputEl) inputEl.focus();
         return global.toast('Tempel ID atau URL Google Sheets lama terlebih dahulu. Untuk merapikan DB aktif, klik tombol "2. Perbaiki, Bersihkan & Sinkronkan DB" di kartu hijau paling atas.', 'warn');
       }
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({
+        tone: 'warning',
+        title: 'Jalankan Migrasi Data dari Spreadsheet Lama?',
+        plainText: 'Proses migrasi upsert akan menyinkronkan data dari Spreadsheet ID: ' + src + ' ke database aktif saat ini. Lanjutkan?',
+        confirmText: 'Ya, Jalankan Migrasi'
+      }))) return;
       const res = await API().callApi('migrasi.run', { source_id: src }, { isWrite: true });
-      global.toast('Migrasi Upsert selesai untuk ' + res.results.length + ' sheet!', 'ok');
+      const resultsArr = (res && Array.isArray(res.results)) ? res.results : [];
+      const box = document.getElementById('migResultBox');
+      if (box) {
+        box.classList.remove('hidden');
+        box.innerHTML = `<div class="font-bold mb-1 text-emerald-700 dark:text-emerald-300">Migrasi Selesai (${resultsArr.length} sheet):</div>` +
+          resultsArr.map((r) => `<div>&bull; <b>${S().esc(r.target_sheet || '-')}</b>: +${Number(r.inserted || 0)} ditambah, ~${Number(r.updated || 0)} diperbarui</div>`).join('');
+      }
+      if (typeof global.bootLoadState === 'function') {
+        await global.bootLoadState(true);
+      }
+      global.toast('Migrasi Upsert selesai untuk ' + resultsArr.length + ' sheet!', 'ok');
     } catch (e) { global.toast(e.message, 'err'); }
   };
 
@@ -17891,7 +18073,7 @@ S. prn 3 dd 1 tab</textarea>
           <input id="rstPin_${sfx}" type="password" maxlength="6" class="ons-input font-mono-num" placeholder="******"/>
         </div>
         <div class="md:col-span-4">
-          <button type="button" onclick="window.executeFactoryReset('${sfx}')" class="ons-btn ons-btn-danger w-full min-h-[42px]">Jalankan Reset Data Pabrik</button>
+          <button type="button" onclick="window.executeFactoryReset('${S().escJs(sfx)}')" class="ons-btn ons-btn-danger w-full min-h-[42px]">Jalankan Reset Data Pabrik</button>
         </div>
       </div>
     </div>`;
@@ -17941,7 +18123,9 @@ S. prn 3 dd 1 tab</textarea>
         'ONS_RETUR_DRAFTS_V1', 'ONS_SP_DRAFTS_V1', 'ons_sp_drafts_v1',
         'ONS_INTERNAL_TRANSFERS_V1', 'ONS_TRANSFER_DRAFTS_V1', 'ONS_ADJ_META_V1',
         'ONS_OPNAME_HIST_V1', 'ONS_SALES_STAFF_V1', 'ons_pub_recent_orders_v1',
-        'ons_pub_customer_v1', 'ons_farma_offline_queue', 'ons_farma_v10_offline_queue'
+        'ons_pub_customer_v1', 'ons_farma_offline_queue', 'ons_farma_v10_offline_queue',
+        'ons_farma_tele_refill_patients_v2', 'ons_cash_drawer_tx_v1', 'ONS_PRESENSI_LOGS_V1',
+        'ONS_TRANSFER_DRAFTS_V1', 'ons_dash_lost_sales_v1', 'ons_cash_drawer_tx_v1'
       ].forEach((k) => {
         try { localStorage.removeItem(k); } catch (_) {}
       });
@@ -17964,11 +18148,25 @@ S. prn 3 dd 1 tab</textarea>
       st.omnichannelOrders = [];
       st.crmKontak = [];
       st.antrianNotif = [];
+      st.copyResep = [];
+      st.mutasiCabang = [];
+      st.konsinyasiSummary = null;
+      if (st.sharedSync && typeof st.sharedSync === 'object') {
+        ['cash_drawer_tx', 'lost_sales', 'purchase_plans', 'manual_utang', 'manual_piutang', 'ttf_piutang', 'opname_hist', 'internal_transfers', 'presensi_logs', 'tele_refill'].forEach((kvK) => {
+          st.sharedSync[kvK] = [];
+        });
+        ['payroll_config', 'sp_preview_config', 'extra_master_meta'].forEach((kvObj) => {
+          st.sharedSync[kvObj] = {};
+        });
+      }
       if (hapusMaster) {
         st.masterObat = [];
         st.supplierPbf = [];
         st.members = [];
         st.masterDokter = [];
+      }
+      if (typeof global.bootLoadState === 'function') {
+        try { await global.bootLoadState(true); } catch (_) {}
       }
       st.carts = [{ id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }];
       st.activeCartIdx = 0;
@@ -18007,7 +18205,7 @@ S. prn 3 dd 1 tab</textarea>
       : (mobilePreviewBp === '768px'
         ? { label: 'Tablet (768px)', cols: '2–3 Kolom Adaptif', desc: 'Cocok untuk asisten apoteker cek rak gudang FEFO & stok opname berjalan.' }
         : { label: 'Mobile HP (390px)', cols: '2 Kolom + Bottom Nav', desc: 'Ergonomis di genggaman dengan tombol sentuh minimal 44px dan navigasi bawah 5 ikon.' });
-    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.128.0';
+    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.129.0';
     const isDemo = API().isDemoMode();
 
     return `<div class="space-y-4 ons-view-enter">
@@ -19367,7 +19565,9 @@ S. prn 3 dd 1 tab</textarea>
 
       // 3. Background sync to Google Sheet backend if API available
       if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
-        API().callApi('profil.save', updatedProf, { isWrite: true }).catch(() => {});
+        API().callApi('profil.save', updatedProf, { isWrite: true }).catch((err) => {
+          if (global.toast) global.toast('Titik GPS tersimpan lokal, namun gagal sinkron ke cloud: ' + ((err && err.message) || err), 'warn');
+        });
       }
     }
 
@@ -19381,7 +19581,7 @@ S. prn 3 dd 1 tab</textarea>
 
   // Helper sync preview di tab Pajak & Slip Gaji
   global.syncPajakStaffSelection = (idUser, periode) => {
-    const per = periode || (document.getElementById('sgPer') ? document.getElementById('sgPer').value : new Date().toISOString().slice(0, 7));
+    const per = periode || (document.getElementById('sgPer') ? document.getElementById('sgPer').value : (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7)));
     const p = _calculateStaffPayroll(idUser, per);
     const box = document.getElementById('sgStaffPreviewBox');
     if (!box) return;

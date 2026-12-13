@@ -512,14 +512,41 @@
   let _daysUntilNowTs = -1;
   const _DAYS_UNTIL_CACHE = new Map();
 
+  function localYmd(dtOrOffsetDays) {
+    if (typeof dtOrOffsetDays === 'number' && isFinite(dtOrOffsetDays)) {
+      const now = new Date();
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Math.trunc(dtOrOffsetDays));
+      return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())}`;
+    }
+    if (dtOrOffsetDays instanceof Date) {
+      if (isNaN(dtOrOffsetDays.getTime())) return '';
+      return `${dtOrOffsetDays.getFullYear()}-${_pad2Date(dtOrOffsetDays.getMonth() + 1)}-${_pad2Date(dtOrOffsetDays.getDate())}`;
+    }
+    if (dtOrOffsetDays) {
+      const n = normalizeDateIso(dtOrOffsetDays);
+      if (n) return n;
+    }
+    const d = new Date();
+    return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())}`;
+  }
+
+  function localYm(dt) {
+    return (dt instanceof Date && !isNaN(dt.getTime()) ? localYmd(dt) : localYmd()).slice(0, 7);
+  }
+
+  function localDateTime(dt) {
+    const d = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
+    return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())} ${_pad2Date(d.getHours())}:${_pad2Date(d.getMinutes())}`;
+  }
+
   function _normalizeDateIsoUncached(val) {
     if (val === null || val === undefined) return '';
     if (val instanceof Date) {
-      return isNaN(val.getTime()) ? '' : val.toISOString().slice(0, 10);
+      return isNaN(val.getTime()) ? '' : `${val.getFullYear()}-${_pad2Date(val.getMonth() + 1)}-${_pad2Date(val.getDate())}`;
     }
     if (typeof val === 'number' && isFinite(val) && val > 20000 && val < 90000) {
       const dt = new Date(Math.round((val - 25569) * 86400000));
-      return isNaN(dt.getTime()) ? '' : dt.toISOString().slice(0, 10);
+      return isNaN(dt.getTime()) ? '' : `${dt.getUTCFullYear()}-${_pad2Date(dt.getUTCMonth() + 1)}-${_pad2Date(dt.getUTCDate())}`;
     }
     const raw = String(val).trim();
     if (!raw || raw === '-' || raw.toLowerCase() === 'n/a' || raw.toLowerCase() === 'null') return '';
@@ -528,7 +555,14 @@
       const num = Number(raw);
       if (num > 20000 && num < 90000) {
         const dt = new Date(Math.round((num - 25569) * 86400000));
-        if (!isNaN(dt.getTime())) return dt.toISOString().slice(0, 10);
+        if (!isNaN(dt.getTime())) return `${dt.getUTCFullYear()}-${_pad2Date(dt.getUTCMonth() + 1)}-${_pad2Date(dt.getUTCDate())}`;
+      }
+    }
+    // ISO timestamp dengan Z atau offset zona waktu (konversi ke tanggal lokal apotek)
+    if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+      const dtIso = new Date(raw);
+      if (!isNaN(dtIso.getTime())) {
+        return `${dtIso.getFullYear()}-${_pad2Date(dtIso.getMonth() + 1)}-${_pad2Date(dtIso.getDate())}`;
       }
     }
     // Already YYYY-MM-DD (with optional time)
@@ -588,7 +622,7 @@
     // Native fallback
     const parsed = new Date(raw);
     if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 1970) {
-      return parsed.toISOString().slice(0, 10);
+      return `${parsed.getFullYear()}-${_pad2Date(parsed.getMonth() + 1)}-${_pad2Date(parsed.getDate())}`;
     }
     return '';
   }
@@ -680,6 +714,15 @@
       || (u && Array.isArray(u.hak_akses) ? u.hak_akses : null);
     if (custom && custom.length) return custom.slice();
     try {
+      const customRoles = JSON.parse(localStorage.getItem('ons_custom_roles') || 'null');
+      const roleMatchName = String((u && (u.custom_role || u.jabatan)) || role || '').trim().toLowerCase();
+      if (Array.isArray(customRoles) && roleMatchName) {
+        const cr = customRoles.find((x) => x && String(x.name || x.nama || '').trim().toLowerCase() === roleMatchName);
+        const crPerms = cr && (Array.isArray(cr.perms) ? cr.perms : (Array.isArray(cr.permissions) ? cr.permissions : null));
+        if (crPerms && crPerms.length) {
+          return crPerms.slice();
+        }
+      }
       const ovr = JSON.parse(localStorage.getItem('ons_role_perms_overrides') || 'null');
       const roleKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
       if (ovr && typeof ovr === 'object' && Array.isArray(ovr[roleKey]) && ovr[roleKey].length) {
@@ -761,8 +804,20 @@
   }
 
   function getAuditSystem() {
-    const def = defaultAuditSystem(AppState.cabangId || 'ONS-01');
-    const cur = AppState.auditSystem && typeof AppState.auditSystem === 'object' ? AppState.auditSystem : def;
+    const curBranch = AppState.cabangId || 'ONS-01';
+    const def = defaultAuditSystem(curBranch);
+    let cur = AppState.auditSystem && typeof AppState.auditSystem === 'object' ? AppState.auditSystem : null;
+    if (cur && cur.cabang_id && String(cur.cabang_id) !== String(curBranch)) {
+      cur = null;
+      try {
+        const rawBr = localStorage.getItem(AUDIT_SYS_KEY + '_' + curBranch);
+        if (rawBr) {
+          const parsedBr = JSON.parse(rawBr);
+          if (parsedBr && typeof parsedBr === 'object') cur = parsedBr;
+        }
+      } catch (e) {}
+    }
+    if (!cur) cur = def;
     const staff = Array.isArray(AppState.staffDirectory) ? AppState.staffDirectory : [];
     const apjUser = staff.find((u) => u.role === 'APJ' && String(u.status_aktif || 'AKTIF') === 'AKTIF') || staff.find((u) => u.role === 'APJ');
     const kasirUser = staff.find((u) => u.role === 'Kasir' && String(u.status_aktif || 'AKTIF') === 'AKTIF') || staff.find((u) => u.role === 'Kasir');
@@ -780,9 +835,17 @@
   }
 
   function setAuditSystem(nextObj) {
-    const merged = Object.assign({}, defaultAuditSystem(AppState.cabangId || 'ONS-01'), AppState.auditSystem || {}, nextObj || {});
+    const curBranch = AppState.cabangId || 'ONS-01';
+    const nextBranch = (nextObj && nextObj.cabang_id) ? String(nextObj.cabang_id) : curBranch;
+    const base = (AppState.auditSystem && AppState.auditSystem.cabang_id && String(AppState.auditSystem.cabang_id) !== nextBranch)
+      ? {}
+      : (AppState.auditSystem || {});
+    const merged = Object.assign({}, defaultAuditSystem(nextBranch), base, nextObj || {}, { cabang_id: nextBranch });
     AppState.auditSystem = merged;
-    try { localStorage.setItem(AUDIT_SYS_KEY, JSON.stringify(merged)); } catch (e) {}
+    try {
+      localStorage.setItem(AUDIT_SYS_KEY, JSON.stringify(merged));
+      localStorage.setItem(AUDIT_SYS_KEY + '_' + nextBranch, JSON.stringify(merged));
+    } catch (e) {}
     return merged;
   }
 
@@ -901,7 +964,7 @@
     }
 
     // Fallback: Sinkronisasi produk katalog master obat yang belum memiliki record batch terpisah (contoh impor dari Excel)
-    const defaultFutureEd = new Date(Date.now() + 730 * 86400000).toISOString().slice(0, 10);
+    const defaultFutureEd = localYmd(730);
     for (let i = 0; i < mList.length; i++) {
       const o = mList[i];
       if (!o || o.id_obat == null) continue;
@@ -1579,6 +1642,7 @@
     const maxWidth = isObj ? (widthOrOpts.maxWidth || '680px') : (typeof widthOrOpts === 'string' && widthOrOpts !== 'full' ? widthOrOpts : '680px');
     const back = document.createElement('div');
     back.id = 'onsModalRoot';
+    back.style.zIndex = '10010';
     if (isSpotlight) {
       back.className = 'ons-modal-backdrop is-spotlight';
       back.innerHTML = `<div class="ons-modal-box" role="dialog" aria-modal="true" style="max-width:${maxWidth};">${html}</div>`;
@@ -3851,7 +3915,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.128.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.129.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4169,6 +4233,9 @@
     setMultiBranchMode,
     isBatchExpired,
     normalizeDateIso,
+    localYmd,
+    localYm,
+    localDateTime,
     formatEd,
     invalidateStockIndex,
     getMasterObatMap,
@@ -4538,6 +4605,13 @@ window.onsAnimateTab = function(containerEl) {
         var closeBtn = openModal.querySelector('[onclick*="close"], [onclick*="Close"], [onclick*="tutup"], .ons-modal-close, [data-dismiss]');
         if (closeBtn) closeBtn.click();
         else if (window.ONSStore && typeof window.ONSStore.closeModal === 'function') window.ONSStore.closeModal();
+        return;
+      }
+      var openDrawer = document.getElementById('onsDrawerRoot');
+      if (openDrawer) {
+        if (window.ONSStore && typeof window.ONSStore.closeDrawer === 'function') window.ONSStore.closeDrawer();
+        else openDrawer.remove();
+        return;
       }
     }
   });

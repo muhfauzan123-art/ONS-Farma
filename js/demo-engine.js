@@ -9,6 +9,13 @@
 
   const STORAGE_KEY = 'ons_farma_v10_demo_db';
   const toLocalYmd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const _localYmdDemo = (val) => {
+    if (!val) return '';
+    const s = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const d = new Date(val);
+    return !isNaN(d.getTime()) ? toLocalYmd(d) : s.slice(0, 10);
+  };
   const today = new Date();
   const isoToday = toLocalYmd(today);
   const addDays = (n) => toLocalYmd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + Number(n || 0)));
@@ -120,7 +127,7 @@
 
   function _getStarterCatalogPayload(nowIsoStr) {
     const now = nowIsoStr || new Date().toISOString();
-    const addDays = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+    const addDays = (d) => toLocalYmd(new Date(Date.now() + Number(d || 0) * 86400000));
     return {
       master_obat: [
         { id_obat: 'OBT-001', kode_kfa: '93001024', nama_dagang: 'Amoxicillin Trihydrate 500mg', zat_aktif: 'Amoxicillin', kekuatan: '500 mg', golongan_bpom: 'KERAS', bentuk_sediaan: 'Kaplet', nie_bpom: 'GKL9805024104A1', suhu_simpan: 'Suhu Ruang (15-25°C)', rak_lokasi: 'RAK-K1', satuan_1: 'Kaplet', satuan_dasar: 'Kaplet', satuan_2: 'Strip', satuan_sedang: 'Strip', rasio_2: 10, rasio_sedang: 10, satuan_3: 'Box', satuan_besar: 'Box', rasio_3: 100, rasio_besar: 100, stok_min: 50, stok_max: 500, hpp_avg: 480, hpp_terakhir: 500, harga_jual_1: 900, harga_umum: 900, harga_jual_2: 9000, harga_jual_3: 85000, harga_member: 800, harga_grosir: 700, min_qty_grosir: 20, harga_faskes: 650, pbf_utama: 'PT Bina San Prima', status_aktif: 'AKTIF', substitusi_ids: 'OBT-005', updated_at: now },
@@ -161,9 +168,9 @@
   function buildDemoSampleData() {
     const db = buildSeedDb();
     const now = new Date().toISOString();
-    const todayStr = now.slice(0, 10);
-    const yesterdayStr = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    const dueStr = new Date(Date.now() + 25 * 86400000).toISOString().slice(0, 10);
+    const todayStr = toLocalYmd(new Date());
+    const yesterdayStr = toLocalYmd(new Date(Date.now() - 86400000));
+    const dueStr = toLocalYmd(new Date(Date.now() + 25 * 86400000));
     const starter = _getStarterCatalogPayload(now);
     db._sanitized_clean_slate_v2 = true;
     db._factory_reset_clean = false;
@@ -620,14 +627,17 @@
     });
     const trx30 = {};
     (db.penjualan || []).forEach((p) => {
-      if ((!p.cabang_id || p.cabang_id === branchId) && String(p.status_trx || '') !== 'RETUR' && String(p.tanggal || '').slice(0, 10) >= cut30) {
+      if ((!p.cabang_id || p.cabang_id === branchId) && !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || '').toUpperCase()) && _localYmdDemo(p.tanggal) >= cut30) {
         if (p.id_transaksi) trx30[p.id_transaksi] = true;
         if (p.no_invoice) trx30[p.no_invoice] = true;
       }
     });
     const sold30 = {};
     (db.detail_penjualan || []).forEach((dt) => {
-      if (trx30[dt.id_transaksi] || trx30[dt.no_invoice]) sold30[dt.id_obat] = (sold30[dt.id_obat] || 0) + Number(dt.qty || 0);
+      if (trx30[dt.id_transaksi] || trx30[dt.no_invoice]) {
+        const netQ = Math.max(0, Number(dt.qty || 0) - Number(dt.qty_retur || 0));
+        if (netQ > 0) sold30[dt.id_obat] = (sold30[dt.id_obat] || 0) + netQ;
+      }
     });
     const pbfLead = {};
     (db.supplier_pbf || []).forEach((p) => { if (p.nama_pbf) pbfLead[String(p.nama_pbf).toLowerCase()] = Number(p.lead_time_hari || 2); });
@@ -746,7 +756,7 @@
     const isoToday = toLocalYmd(nowDt);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.128.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.129.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1145,20 +1155,21 @@
             tele_refill: ['Pemilik', 'APJ', 'Kasir'],
             internal_transfers: ['Pemilik', 'APJ', 'Kasir'],
             opname_hist: ['Pemilik', 'APJ'],
-            sp_preview_config: ['Pemilik', 'APJ', 'Kasir']
+            sp_preview_config: ['Pemilik', 'APJ', 'Kasir'],
+            extra_master_meta: ['Pemilik', 'APJ', 'Kasir']
           };
           const src = (db.shared_sync && typeof db.shared_sync === 'object') ? db.shared_sync : {};
           const out = {};
           Object.keys(src).forEach((k) => {
             if (policy[k] && policy[k].includes(role)) {
               if (Array.isArray(src[k])) out[k] = src[k].slice();
-              else if ((k === 'payroll_config' || k === 'sp_preview_config') && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
+              else if ((k === 'payroll_config' || k === 'sp_preview_config' || k === 'extra_master_meta') && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
             }
           });
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.128.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.129.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -1572,7 +1583,7 @@
         if (!Array.isArray(db.piutang_pelanggan)) db.piutang_pelanggan = [];
         const dp = Math.min(grandTotal, Math.max(0, Number(d.dp_bayar || 0)));
         const sisa = Math.max(0, grandTotal - dp);
-        const jtDefault = new Date(Date.now() + (Number(d.tempo_hari || 14) * 86400000)).toISOString().slice(0, 10);
+        const jtDefault = toLocalYmd(new Date(Date.now() + (Number(d.tempo_hari || 14) * 86400000)));
         createdPiutang = {
           id_piutang: 'PTG-' + Date.now().toString().slice(-6),
           no_invoice: noInv,
@@ -2364,8 +2375,12 @@
     }
 
     if (action === 'klinis.save') {
-      const item = Object.assign({ id_klinis: d.id_klinis || ('KLN-' + Date.now()), tanggal: nowIso, cabang_id: 'ONS-01', apj_pin_verified_by: userNama }, d);
-      db.rekam_klinis.unshift(item);
+      const idKlinis = String((d && d.id_klinis) || ('KLN-' + Date.now()));
+      const idx = db.rekam_klinis.findIndex((x) => String(x.id_klinis || '') === idKlinis);
+      const prev = idx >= 0 ? db.rekam_klinis[idx] : {};
+      const item = Object.assign({ id_klinis: idKlinis, tanggal: nowIso, cabang_id: 'ONS-01', apj_pin_verified_by: userNama }, prev, d, { id_klinis: idKlinis });
+      if (idx >= 0) db.rekam_klinis[idx] = item;
+      else db.rekam_klinis.unshift(item);
       saveDb(db);
       return { item };
     }
@@ -3188,8 +3203,8 @@
       const scope = String(d.scope || 'ALL').toUpperCase();
       const hMinus = Math.max(0, Number(d.h_minus !== undefined ? d.h_minus : 3));
       const todayMs = Date.now();
-      const targetDue = new Date(todayMs + hMinus * 86400000).toISOString().slice(0, 10);
-      const prbDue = new Date(todayMs + 86400000).toISOString().slice(0, 10);
+      const targetDue = toLocalYmd(new Date(todayMs + hMinus * 86400000));
+      const prbDue = toLocalYmd(new Date(todayMs + 86400000));
       const cands = [];
       if (scope === 'ALL' || scope === 'TAGIHAN') {
         (db.tagihan || []).filter((t) => t.Status === 'BELUM_BAYAR' || t.Status === 'SEBAGIAN').forEach((t) => {
@@ -4452,14 +4467,15 @@
         tele_refill: ['Pemilik', 'APJ', 'Kasir'],
         internal_transfers: ['Pemilik', 'APJ', 'Kasir'],
         opname_hist: ['Pemilik', 'APJ'],
-        sp_preview_config: ['Pemilik', 'APJ', 'Kasir']
+        sp_preview_config: ['Pemilik', 'APJ', 'Kasir'],
+        extra_master_meta: ['Pemilik', 'APJ', 'Kasir']
       };
       const src = (db.shared_sync && typeof db.shared_sync === 'object') ? db.shared_sync : {};
       const out = {};
       Object.keys(src).forEach((k) => {
         if (policy[k] && policy[k].includes(role)) {
           if (Array.isArray(src[k])) out[k] = src[k].slice();
-          else if ((k === 'payroll_config' || k === 'sp_preview_config') && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
+          else if ((k === 'payroll_config' || k === 'sp_preview_config' || k === 'extra_master_meta') && src[k] && typeof src[k] === 'object') out[k] = Object.assign({}, src[k]);
         }
       });
       return { shared_sync: out };
@@ -4480,7 +4496,8 @@
         tele_refill: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], limit: 200, idKey: 'id' },
         internal_transfers: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], limit: 150, idKey: 'id' },
         opname_hist: { read: ['Pemilik', 'APJ'], write: ['Pemilik', 'APJ'], limit: 100, idKey: 'id' },
-        sp_preview_config: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ'], isObject: true, limit: 1 }
+        sp_preview_config: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ'], isObject: true, limit: 1 },
+        extra_master_meta: { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], isObject: true, limit: 1 }
       };
       const kvKey = String((d && d.kv_key) || '').trim();
       const pol = policy[kvKey];

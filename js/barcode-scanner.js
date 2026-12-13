@@ -300,7 +300,9 @@
           }
         });
       } catch (zErr) {
-        if (statusEl()) statusEl().textContent = (zErr && zErr.message) || 'Kamera aktif tanpa deteksi otomatis; ketik/scan manual di bawah.';
+        const msg = (zErr && zErr.message) || 'Kamera aktif tanpa deteksi otomatis; ketik/scan manual di bawah.';
+        if (statusEl()) statusEl().textContent = msg;
+        if (typeof global.toast === 'function') global.toast(msg, 'warn');
       }
     }).catch((err) => {
       if (statusEl()) statusEl().textContent = 'Izin kamera tidak aktif (' + ((err && err.message) || 'akses ditolak') + '). Gunakan ketik/USB scanner di bawah.';
