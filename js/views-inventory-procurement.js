@@ -11772,13 +11772,13 @@
       ...manualUtang.map((u) => ({
         is_manual: true,
         id_row: u.id_utang,
-        waktu_trx: String(u.tanggal || '').slice(0, 10),
-        kreditur: u.kreditur || '-',
-        no_faktur: u.no_referensi || u.id_utang,
+        waktu_trx: String(u.waktu_trx || u.tanggal || '').slice(0, 10),
+        kreditur: u.id_pbf || u.kreditur || '-',
+        no_faktur: u.kode_faktur || u.kode_eksternal || u.no_referensi || u.id_utang,
         no_sp: '-',
-        keterangan: u.keterangan || 'Hutang Non-Faktur',
+        keterangan: u.catatan || u.keterangan || ('Utang Non-Faktur' + (u.akun_lawan ? ' (' + u.akun_lawan + ')' : '')),
         tgl_jatuh_tempo: u.tgl_jatuh_tempo || '',
-        nominal_awal: Number(u.nominal_awal || u.sisa_utang || 0),
+        nominal_awal: Number(u.jumlah_utang || u.nominal_awal || u.sisa_utang || 0),
         nominal_sisa: Number(u.sisa_utang || 0)
       }))
     ];
@@ -11905,12 +11905,12 @@
                     <td class="text-right font-mono-num text-xs font-black text-red-600 dark:text-red-400">${S().rp(u.nominal_sisa)}</td>
                     <td>
                       <div class="flex flex-wrap gap-1.5">
-                        ${u.is_manual ? `
+                        ${S().getRole() !== 'Pemilik' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>` : (u.is_manual ? `
                           <button type="button" onclick="window.payManualUtang('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
                         ` : `
                           <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}', '${S().escJs(u.no_faktur)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-primary text-xs py-1 px-2">Cicil</button>
                           <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}', '${S().escJs(u.no_faktur)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
-                        `}
+                        `)}
                       </div>
                     </td>
                   </tr>`;
@@ -13002,7 +13002,7 @@
                     return `<tr>
                     <td class="font-mono-num text-xs">${idx + 1}.</td>
                     <td class="font-mono-num text-xs whitespace-nowrap">${S().formatTgl(f.tgl_terima || f.tgl_faktur || f.created_at || '-')}</td>
-                    <td class="text-xs">${S().esc(f.petugas || (st.user && st.user.nama) || 'APJ / Pemilik')}</td>
+                    <td class="text-xs">${S().esc(f.petugas || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'APJ / Pemilik')}</td>
                     <td class="font-mono-num text-xs"><b>${S().esc(f.no_faktur_pbf)}</b><br/><span style="color:var(--ons-text-soft)">${S().esc(f.no_sp || 'Tanpa SP')}</span></td>
                     <td class="font-semibold text-xs">${S().esc(f.id_pbf)}</td>
                     <td class="text-xs">${linkedBatches.length ? `<b>${linkedBatches.length} batch</b><div class="text-[10px] truncate max-w-[160px]" style="color:var(--ons-text-soft)">${S().esc(prodNames)}</div>` : '<span style="color:var(--ons-text-soft)">-</span>'}</td>
@@ -13017,7 +13017,7 @@
                         <button type="button" onclick="window.openFakturDetailModal('${S().escJs(f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Detail</button>
                         <button type="button" onclick="window.printFakturPembelianA4('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Cetak Bukti Penerimaan Barang Resmi (GRN A4)">Cetak GRN</button>
                         <button type="button" onclick="window.duplicateFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Duplikasi Faktur ke Form Input">Duplikat</button>
-                        ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (Number(f.sisa_hutang || 0) > 0 ? `<button type="button" onclick="window.openPayHutangModal('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '')}
+                        ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (Number(f.sisa_hutang || 0) > 0 ? (S().getRole() === 'Pemilik' ? `<button type="button" onclick="window.openPayHutangModal('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>') : '')}
                         ${f.status_bayar !== 'DIBATALKAN' ? `<button type="button" onclick="window.cancelFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-1.5 text-red-500 hover:text-red-700" title="Batalkan Faktur Pembelian" aria-label="Batalkan faktur pembelian">&times;</button>` : ''}
                       </div>
                     </td>
@@ -13151,7 +13151,7 @@
           <div style="text-align:center;width:220px;">
             <div>Petugas Gudang / APJ Penerima,</div>
             <div style="height:55px;"></div>
-            <div style="font-weight:bold;border-top:1px dotted #64748b;padding-top:4px;">(${S().esc((st.user && st.user.nama) || 'Petugas Gudang')})</div>
+            <div style="font-weight:bold;border-top:1px dotted #64748b;padding-top:4px;">(${S().esc((st.user && (st.user.nama_lengkap || st.user.nama)) || 'Petugas Gudang')})</div>
           </div>
         </div>
       </div>
@@ -14050,7 +14050,22 @@
     if (key === 'id_obat') {
       const o = S().AppState.masterObat.find((m) => m.id_obat === val);
       if (o) grnItems[idx].hpp_unit = Number(o.hpp_terakhir || o.hpp_avg || grnItems[idx].hpp_unit);
+      return global.renderActiveView();
     }
+    if (document.getElementById('knsGrnItemsTableBody')) {
+      const subEl = document.getElementById('knsGrnSub_' + idx);
+      if (subEl) {
+        const subTot = Number(grnItems[idx].qty_dasar || 0) * Number(grnItems[idx].hpp_unit || 0);
+        subEl.textContent = S().rp(subTot);
+      }
+      const totEl = document.getElementById('knsGrnFooterTotal');
+      if (totEl) {
+        const grand = grnItems.reduce((s, it) => s + (Number(it.qty_dasar || 0) * Number(it.hpp_unit || 0)), 0);
+        totEl.textContent = S().rp(grand);
+      }
+      return;
+    }
+    if (key === 'no_batch' || key === 'tgl_kadaluarsa') return;
     global.renderActiveView();
   };
   global.removeGrnItemRow = (idx) => {
@@ -16887,7 +16902,7 @@
                       <td>
                         <input type="number" min="0" oninput="window.updateGrnItemField(${idx}, 'hpp_unit', this.value)" value="${Number(it.hpp_unit || 0)}" class="ons-input text-xs font-mono-num text-right"/>
                       </td>
-                      <td class="text-right font-mono-num font-bold text-xs text-blue-600">
+                      <td id="knsGrnSub_${idx}" class="text-right font-mono-num font-bold text-xs text-blue-600">
                         ${S().rp(subTot)}
                       </td>
                       <td class="text-center">
@@ -16911,7 +16926,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t" style="border-color:var(--ons-border)">
           <div class="text-xs">
             <span class="text-slate-500">Estimasi Nilai Barang Dititipkan:</span>
-            <b class="text-sm font-mono-num text-blue-600 ml-1">
+            <b id="knsGrnFooterTotal" class="text-sm font-mono-num text-blue-600 ml-1">
               ${S().rp(grnItems.reduce((s, it) => s + (Number(it.qty_dasar || 0) * Number(it.hpp_unit || 0)), 0))}
             </b>
             <span class="text-slate-400 ml-2">(${grnItems.length} item)</span>
@@ -17038,7 +17053,7 @@
     const apotekAlamat = [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ') || 'Jl. Perintis Kemerdekaan No. 10';
     const siaNo = prof.no_sia || '-';
     const sipaPemilik = prof.sipa_pemilik || '-';
-    const apjNama = prof.nama_pemilik || (st.user && st.user.nama) || 'Apoteker Penanggung Jawab';
+    const apjNama = prof.nama_pemilik || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
 
     const supName = matchingBatches.length ? matchingBatches[0].id_pbf : 'Supplier Konsinyasi';
     const tglMasuk = matchingBatches.length ? (matchingBatches[0].tgl_terima || new Date().toISOString().slice(0, 10)) : new Date().toISOString().slice(0, 10);
@@ -17185,7 +17200,7 @@
           <div style="text-align:center;width:200px;">
             <div>Kasir / Bag. Keuangan Apotek,</div>
             <div style="height:55px;"></div>
-            <div style="font-weight:bold;border-top:1px dotted #64748b;padding-top:4px;">(${S().esc((st.user && st.user.nama) || 'Bagian Keuangan')})</div>
+            <div style="font-weight:bold;border-top:1px dotted #64748b;padding-top:4px;">(${S().esc((st.user && (st.user.nama_lengkap || st.user.nama)) || 'Bagian Keuangan')})</div>
           </div>
           <div style="text-align:center;width:200px;">
             <div>Penerima Setoran (Distributor),</div>
@@ -17282,7 +17297,7 @@
           <div style="text-align:center;width:200px;">
             <div>Penanggung Jawab Gudang,</div>
             <div style="height:50px;"></div>
-            <div style="font-weight:bold;border-top:1px dotted #64748b;padding-top:4px;">(${S().esc((st.user && st.user.nama) || 'Petugas Gudang')})</div>
+            <div style="font-weight:bold;border-top:1px dotted #64748b;padding-top:4px;">(${S().esc((st.user && (st.user.nama_lengkap || st.user.nama)) || 'Petugas Gudang')})</div>
           </div>
         </div>
       </div>
@@ -17533,7 +17548,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.127.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.128.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

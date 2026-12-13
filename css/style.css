@@ -1206,6 +1206,10 @@ html.dark .ons-wiz-chip:hover {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
+  html.dark #onsPrintZone {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+  }
 
   #onsPrintZone table { page-break-inside: auto; }
   #onsPrintZone tr { page-break-inside: avoid; break-inside: avoid; }
@@ -5244,7 +5248,7 @@ html.dark .ons-badge {
 }
 html.dark .ons-modal-content,
 html.dark [class*="modal-content"],
-html.dark [class*="ons-modal"] > div:not(.ons-cmdk-shell) {
+html.dark [class*="ons-modal"] > div:not(.ons-cmdk-shell):not(.ons-ws-header):not(.ons-ws-footer) {
   background: #0d1829 !important;
   color: #e2e8f0;
   border: 1px solid #1e3a5f;
@@ -5598,6 +5602,46 @@ html.dark .ons-confirm-btn-no:hover {
   background: linear-gradient(135deg, #020617 0%, #0B1329 50%, #1E293B 100%);
   border-color: rgba(148, 163, 184, 0.3);
   box-shadow: 0 20px 45px -10px rgba(2, 6, 23, 0.7);
+}
+#profHeroBanner.prof-hero-light {
+  color: #0F172A !important;
+  box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.12) !important;
+}
+#profHeroBanner.prof-hero-light h1,
+#profHeroBanner.prof-hero-light h2,
+#profHeroBanner.prof-hero-light h3,
+#profHeroBanner.prof-hero-light .text-white {
+  color: #0F172A !important;
+}
+#profHeroBanner.prof-hero-light button[style*="linear-gradient"],
+#profHeroBanner.prof-hero-light button[style*="linear-gradient"] * {
+  color: #FFFFFF !important;
+}
+#profHeroBanner.prof-hero-light .text-sky-100,
+#profHeroBanner.prof-hero-light .text-sky-200,
+#profHeroBanner.prof-hero-light .text-slate-200,
+#profHeroBanner.prof-hero-light .text-slate-300 {
+  color: #334155 !important;
+}
+#profHeroBanner.prof-hero-light .text-emerald-200 {
+  color: #047857 !important;
+}
+#profHeroBanner.prof-hero-light .text-amber-100 {
+  color: #B45309 !important;
+}
+#profHeroBanner.prof-hero-light .bg-slate-950\/45 {
+  background-color: rgba(255, 255, 255, 0.85) !important;
+  border-color: rgba(148, 163, 184, 0.45) !important;
+}
+#profHeroBanner.prof-hero-light .bg-white\/10,
+#profHeroBanner.prof-hero-light .bg-white\/15 {
+  background-color: rgba(15, 23, 42, 0.08) !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  color: #0F172A !important;
+}
+#profHeroBanner.prof-hero-light .border-white\/15,
+#profHeroBanner.prof-hero-light .border-white\/25 {
+  border-color: rgba(148, 163, 184, 0.35) !important;
 }
 .ons-bank-chip {
   width: 42px;

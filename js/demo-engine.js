@@ -741,10 +741,12 @@
     const role = (tokenPayload && tokenPayload.role) || 'Pemilik';
     const userNama = (tokenPayload && tokenPayload.nama) || 'Demo User';
     const userId = (tokenPayload && tokenPayload.uid) || 'USR-001';
-    const cabang = (d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || 'ONS-01';
-    const nowIso = new Date().toISOString();
+    const cabang = (d && d.cabang_id && d.cabang_id !== 'ALL') ? d.cabang_id : ((tokenPayload && tokenPayload.branch && tokenPayload.branch !== 'ALL') ? tokenPayload.branch : 'ONS-01');
+    const nowDt = new Date();
+    const isoToday = toLocalYmd(nowDt);
+    const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.127.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.128.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -807,10 +809,10 @@
             id_obat: o.id_obat, nama_dagang: o.nama_dagang, zat_aktif: o.zat_aktif, kekuatan: o.kekuatan,
             golongan_bpom: gol, kategori: classifyKat(o),
             indikasi_singkat: String(o.indikasi || o.catatan_klinis || o.zat_aktif || '').trim(),
-            bentuk_sediaan: o.bentuk_sediaan, satuan_dasar: o.satuan_dasar,
-            harga_umum: Number(o.harga_umum || 0),
-            isi_per_strip: Number(o.isi_per_strip || 0),
-            harga_strip: Number(o.harga_strip || 0),
+            bentuk_sediaan: o.bentuk_sediaan, satuan_dasar: o.satuan_1 || o.satuan_dasar,
+            harga_umum: Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0)),
+            isi_per_strip: Number(o.rasio_2 || o.rasio_sedang || o.isi_per_strip || 0),
+            harga_strip: Number(o.harga_jual_2 || o.harga_sedang || o.harga_strip || 0),
             foto_url: String(o.foto_url || o.gambar_url || '').trim(),
             stok_tersedia: publicSafeQty,
             tersedia: qty > 0,
@@ -940,7 +942,7 @@
           id_obat: dt.id_obat,
           nama_dagang: o.nama_dagang || dt.id_obat,
           qty: Number(dt.qty || 0),
-          satuan: dt.satuan || o.satuan_terkecil || 'Unit',
+          satuan: dt.satuan || o.satuan_1 || o.satuan_dasar || 'Unit',
           harga_jual: Number(dt.harga_jual || 0),
           subtotal_item: Number(dt.subtotal_item || (dt.qty * dt.harga_jual) || 0),
           aturan_pakai: dt.aturan_pakai || ''
@@ -962,7 +964,7 @@
           pajak_ppn: Number(trx.pajak_ppn || 0),
           pembulatan: Number(trx.pembulatan || 0),
           grand_total: Number(trx.grand_total || 0),
-          tunai_diterima: Number(trx.tunai_diterima || trx.grand_total || 0),
+          tunai_diterima: (trx.tunai_diterima !== undefined && trx.tunai_diterima !== '' && trx.tunai_diterima !== null) ? Number(trx.tunai_diterima) : Number(trx.grand_total || 0),
           kembalian: Number(trx.kembalian || 0),
           status_trx: trx.status_trx || 'LUNAS',
           kasir_id: 'Staf Kasir',
@@ -1156,7 +1158,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.127.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.128.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -1402,38 +1404,46 @@
           throw new Error('Limit piutang/tempo terlampaui (Terpakai Rp ' + openDebt.toLocaleString('id-ID') + ', baru Rp ' + estBill.toLocaleString('id-ID') + ', plafon Rp ' + plafon.toLocaleString('id-ID') + '). Diperlukan otorisasi PIN APJ.');
         }
       }
-      // Pra-validasi stok FEFO layak jual (hindari batch KADALUARSA)
+      // Pra-validasi stok FEFO kumulatif per id_obat layak jual (hindari batch KADALUARSA & double-claim item ganda)
+      const cumNeededByObatDemo = {};
       itemsReq.forEach((it) => {
-        const qtyNeeded = Number(it.qty || 1) * Number(it.faktor_konversi || 1);
-        const obat = db.master_obat.find((o) => o.id_obat === it.id_obat) || {};
+        const oid = String(it.id_obat || '');
+        const qtyNeeded = Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1));
+        if (!isFinite(qtyNeeded) || qtyNeeded <= 0) throw new Error('Qty item kasir tidak valid.');
+        cumNeededByObatDemo[oid] = (cumNeededByObatDemo[oid] || 0) + qtyNeeded;
+        const obat = db.master_obat.find((o) => o.id_obat === oid) || {};
         let availSellable = 0;
         let expiredQty = 0;
+        let hasAnyBatchRecordHere = false;
         db.stok_batch.forEach((b) => {
-          if ((!b.cabang_id || b.cabang_id === cabang) && b.id_obat === it.id_obat && String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0) {
-            const ed = _normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31';
-            if (ed < isoToday) expiredQty += Number(b.qty_sisa || 0);
-            else availSellable += Number(b.qty_sisa || 0);
+          if ((!b.cabang_id || b.cabang_id === cabang) && b.id_obat === oid) {
+            hasAnyBatchRecordHere = true;
+            if (String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0) {
+              const ed = _normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31';
+              if (ed < isoToday) expiredQty += Number(b.qty_sisa || 0);
+              else availSellable += Number(b.qty_sisa || 0);
+            }
           }
         });
         const mStok = Number(obat.stok !== undefined ? obat.stok : (obat.stok_akhir !== undefined ? obat.stok_akhir : (obat.stok_total || 0)));
-        if (availSellable === 0 && expiredQty === 0 && mStok > 0) {
-          // Auto-seed initial batch in demo DB dari master stok
+        if (!hasAnyBatchRecordHere && availSellable === 0 && expiredQty === 0 && mStok > 0) {
           const normOEd = _normalizeDateIsoDemo(obat.tgl_kadaluarsa);
           const initBatch = {
-            id_batch: 'BT-INIT-' + (obat.id_obat || it.id_obat),
-            id_obat: obat.id_obat || it.id_obat,
+            id_batch: 'BT-INIT-' + (obat.id_obat || oid),
+            id_obat: obat.id_obat || oid,
             cabang_id: cabang,
             no_batch: obat.no_batch || 'BATCH-AWAL',
-            tgl_kadaluarsa: (normOEd && normOEd >= isoToday) ? normOEd : new Date(Date.now() + 730 * 86400000).toISOString().slice(0, 10),
+            tgl_kadaluarsa: (normOEd && normOEd >= isoToday) ? normOEd : toLocalYmd(new Date(Date.now() + 730 * 86400000)),
             qty_sisa: mStok,
+            qty_karantina: 0,
             status_batch: 'AKTIF',
             hpp_beli: Number(obat.hpp_avg || obat.hpp_terakhir || 0)
           };
           db.stok_batch.push(initBatch);
           availSellable = mStok;
         }
-        if (availSellable < qtyNeeded) {
-          throw new Error('Stok layak jual ' + (obat.nama_dagang || it.id_obat) + ' tidak mencukupi (tersedia ' + availSellable + ', butuh ' + qtyNeeded + (expiredQty > 0 ? '; ada ' + expiredQty + ' stok KADALUARSA terblokir' : '') + ').');
+        if (availSellable < cumNeededByObatDemo[oid]) {
+          throw new Error('Stok layak jual ' + (obat.nama_dagang || oid) + ' tidak mencukupi (tersedia ' + availSellable + ', butuh ' + cumNeededByObatDemo[oid] + (expiredQty > 0 ? '; ada ' + expiredQty + ' stok KADALUARSA terblokir' : '') + ').');
         }
       });
 
@@ -2516,8 +2526,10 @@
       let calcTransfer = 0;
       if (d.sistem_tunai === undefined || d.sistem_qris === undefined || d.sistem_transfer === undefined) {
         const startTs = String((row && row.tgl_buka) || d.tgl_buka || isoToday);
+        const shiftBranch = (row && row.cabang_id) || cabang;
         (db.penjualan || []).forEach((t) => {
           if (String(t.status_trx || '').toUpperCase() === 'RETUR') return;
+          if (t.cabang_id && String(t.cabang_id) !== String(shiftBranch)) return;
           if (row && t.shift_id && String(t.shift_id) !== 'SHF-AKTIF') {
             if (String(t.shift_id) !== String(row.id_shift)) return;
           } else if (String(t.tanggal || '') < startTs) {
@@ -2534,8 +2546,8 @@
           } else if (m === 'PIUTANG') {
             const dpTunai = Math.min(g, Math.max(0, Number(t.tunai_diterima || 0)));
             if (dpTunai > 0) calcTunai += dpTunai;
-          } else if (m === 'QRIS') calcQris += g;
-          else if (m === 'TRANSFER' || m === 'EDC' || m === 'TRANSFER_BANK') calcTransfer += g;
+          } else if (/QRIS|WALLET|GOPAY|OVO|DANA|SHOPEE/.test(m)) calcQris += g;
+          else if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT/.test(m)) calcTransfer += g;
         });
       }
       const modal = d.modal_awal !== undefined ? Number(d.modal_awal || 0) : Number((row && row.modal_awal) || 0);
@@ -2908,29 +2920,48 @@
 
         if (existing) {
           targetId = existing.id_obat;
+          const impNum = (v, def) => (v === undefined || v === null || v === '' || !isFinite(Number(v))) ? def : Number(v);
+          const hasS1 = (raw.satuan_1 !== undefined && raw.satuan_1 !== '') || (raw.satuan_dasar !== undefined && raw.satuan_dasar !== '');
+          const nSat1 = hasS1 ? sat1 : String(existing.satuan_1 || existing.satuan_dasar || sat1).trim();
+          const hasS2 = raw.satuan_2 !== undefined || raw.satuan_sedang !== undefined;
+          const nSat2 = hasS2 ? sat2 : String(existing.satuan_2 || existing.satuan_sedang || '').trim();
+          const hasS3 = raw.satuan_3 !== undefined || raw.satuan_besar !== undefined;
+          const nSat3 = hasS3 ? sat3 : String(existing.satuan_3 || existing.satuan_besar || '').trim();
+          const nRas2 = nSat2 ? Math.max(1, impNum(raw.rasio_2 !== undefined ? raw.rasio_2 : raw.rasio_sedang, Number(existing.rasio_2 || existing.rasio_sedang || 1))) : 1;
+          const nRas3 = nSat3 ? Math.max(1, impNum(raw.rasio_3 !== undefined ? raw.rasio_3 : raw.rasio_besar, Number(existing.rasio_3 || existing.rasio_besar || 1))) : 1;
+          const curH1 = Number(existing.harga_jual_1 !== undefined && existing.harga_jual_1 !== '' ? existing.harga_jual_1 : (existing.harga_umum || 0));
+          const hasH1 = (raw.harga_jual_1 !== undefined && raw.harga_jual_1 !== '') || (raw.harga_umum !== undefined && raw.harga_umum !== '');
+          const nH1 = hasH1 ? Math.max(0, impNum(raw.harga_jual_1 !== undefined && raw.harga_jual_1 !== '' ? raw.harga_jual_1 : raw.harga_umum, curH1)) : curH1;
+          const curH2 = Number(existing.harga_jual_2 || existing.harga_sedang || existing.harga_strip || ((nSat2 && nRas2 > 1) ? Math.round(nH1 * nRas2) : 0));
+          const hasH2 = (raw.harga_jual_2 !== undefined && raw.harga_jual_2 !== '') || (raw.harga_sedang !== undefined && raw.harga_sedang !== '') || (raw.harga_strip !== undefined && raw.harga_strip !== '');
+          const nH2 = nSat2 ? Math.max(0, hasH2 ? impNum(raw.harga_jual_2 !== undefined && raw.harga_jual_2 !== '' ? raw.harga_jual_2 : (raw.harga_sedang || raw.harga_strip), curH2) : curH2) : 0;
+          const curH3 = Number(existing.harga_jual_3 || existing.harga_besar || existing.harga_box || ((nSat3 && nRas3 > 1) ? Math.round(nH1 * nRas3) : 0));
+          const hasH3 = (raw.harga_jual_3 !== undefined && raw.harga_jual_3 !== '') || (raw.harga_besar !== undefined && raw.harga_besar !== '') || (raw.harga_box !== undefined && raw.harga_box !== '');
+          const nH3 = nSat3 ? Math.max(0, hasH3 ? impNum(raw.harga_jual_3 !== undefined && raw.harga_jual_3 !== '' ? raw.harga_jual_3 : (raw.harga_besar || raw.harga_box), curH3) : curH3) : 0;
+
           Object.keys(raw).forEach((k) => {
             if (k === 'id_obat' || k === 'stok_awal' || k === 'no_batch' || k === 'tgl_kadaluarsa' || k === 'stok') return;
             const v = raw[k];
             if (v !== undefined && v !== null && v !== '') existing[k] = v;
           });
-          existing.satuan_1 = sat1;
-          existing.satuan_2 = sat2;
-          existing.rasio_2 = ras2;
-          existing.satuan_3 = sat3;
-          existing.rasio_3 = ras3;
-          existing.harga_jual_1 = hrg1;
-          existing.harga_jual_2 = hrg2;
-          existing.harga_jual_3 = hrg3;
-          existing.satuan_dasar = sat1;
-          existing.satuan_sedang = sat2;
-          existing.satuan_besar = sat3;
-          existing.rasio_sedang = ras2;
-          existing.rasio_besar = ras3;
-          existing.harga_umum = hrg1;
-          existing.harga_sedang = hrg2;
-          existing.harga_besar = hrg3;
-          existing.harga_strip = hrg2;
-          existing.harga_box = hrg3;
+          existing.satuan_1 = nSat1;
+          existing.satuan_2 = nSat2;
+          existing.rasio_2 = nRas2;
+          existing.satuan_3 = nSat3;
+          existing.rasio_3 = nRas3;
+          existing.harga_jual_1 = nH1;
+          existing.harga_jual_2 = nH2;
+          existing.harga_jual_3 = nH3;
+          existing.satuan_dasar = nSat1;
+          existing.satuan_sedang = nSat2;
+          existing.satuan_besar = nSat3;
+          existing.rasio_sedang = nRas2;
+          existing.rasio_besar = nRas3;
+          existing.harga_umum = nH1;
+          existing.harga_sedang = nH2;
+          existing.harga_besar = nH3;
+          existing.harga_strip = nH2;
+          existing.harga_box = nH3;
           if (raw.harga_member !== undefined) existing.harga_member = Number(raw.harga_member) || 0;
           if (raw.harga_grosir !== undefined) existing.harga_grosir = Number(raw.harga_grosir) || 0;
           if (raw.min_qty_grosir !== undefined) existing.min_qty_grosir = Number(raw.min_qty_grosir) || 10;
@@ -2984,11 +3015,11 @@
         // Jika ada stok_awal dan opsi aktif, otomatis buatkan stok_batch di gudang!
         const stokAwal = Number(raw.stok_awal || raw.stok || 0);
         if (createStok && stokAwal > 0) {
-          const defaultEd = new Date(Date.now() + 730 * 86400000).toISOString().slice(0, 10);
+          const defaultEd = toLocalYmd(new Date(Date.now() + 730 * 86400000));
           const expDate = _normalizeDateIsoDemo(raw.tgl_kadaluarsa || raw.kadaluarsa) || defaultEd;
-          const batchNo = String(raw.no_batch || ('BATCH-' + now.slice(2, 10).replace(/-/g, ''))).trim();
+          const batchNo = String(raw.no_batch || ('BATCH-' + isoToday.slice(2).replace(/-/g, ''))).trim();
           db.stok_batch = db.stok_batch || [];
-          const existingBatch = db.stok_batch.find((b) => b.id_obat === targetId && b.no_batch === batchNo);
+          const existingBatch = db.stok_batch.find((b) => (!b.cabang_id || b.cabang_id === cabang) && b.id_obat === targetId && b.no_batch === batchNo);
           let mutBatchId = existingBatch ? existingBatch.id_batch : ('BTC-' + targetId + '-' + Date.now().toString(36).slice(-4).toUpperCase());
           let mutStokAkhir = stokAwal;
           if (existingBatch) {
@@ -3086,11 +3117,18 @@
     }
     if (action === 'billing.submitProof') {
       const grup = 'GRP-' + Date.now().toString().slice(-6);
-      const bills = db.tagihan.filter((t) => (d.tagihan_ids || []).includes(t.ID));
-      let rem = Number(d.nominal_bayar || 0);
+      const tIdsReq = Array.isArray(d.tagihan_ids) ? d.tagihan_ids.map(String) : [];
+      const bills = db.tagihan.filter((t) => tIdsReq.includes(String(t.ID)) && t.Status !== 'BATAL' && t.Status !== 'LUNAS');
+      if (!bills.length) throw new Error('Tagihan aktif yang belum lunas tidak ditemukan.');
+      const totSisa = bills.reduce((s, b) => s + Math.max(0, Number(b.Netto || 0) - Number(b.Terbayar || 0)), 0);
+      const nomPay = Number(d.nominal_bayar || 0);
+      if (!isFinite(nomPay) || nomPay <= 0) throw new Error('Nominal pembayaran harus lebih dari Rp 0.');
+      if (nomPay > totSisa) throw new Error('Nominal bayar (' + nomPay + ') melebihi sisa tagihan (' + totSisa + ').');
+      let rem = nomPay;
       bills.forEach((b, idx) => {
-        const sisa = Math.max(0, b.Netto - b.Terbayar);
-        const alloc = idx === bills.length - 1 ? rem : Math.min(rem, sisa);
+        const sisa = Math.max(0, Number(b.Netto || 0) - Number(b.Terbayar || 0));
+        const alloc = idx === bills.length - 1 ? Math.min(rem, sisa) : Math.min(rem, sisa);
+        if (alloc <= 0) return;
         rem -= alloc;
         db.pembayaran.unshift({ ID: 'PAY-' + Math.random().toString(36).slice(2, 7).toUpperCase(), GrupBayar: grup, ID_Tagihan: b.ID, NominalBayar: alloc, Metode: d.metode || 'TRANSFER_BANK', BuktiURL: d.bukti_url || 'demo://bukti-transfer', NoKwitansi: '', TglBayar: nowIso, Status: 'MENUNGGU_VERIFIKASI', Verifikator: '' });
         if (!d.langsung_verif) b.Status = 'MENUNGGU_VERIFIKASI';
@@ -3244,7 +3282,26 @@
     // --- MODUL DOC ENGINE (/gas-doc-engine) ---
     if (action === 'doc.templates') return { items: db.de_templat };
     if (action === 'doc.scanTemplate') {
-      return { placeholders: ['NOMOR_SURAT', 'TANGGAL|tanggal', 'NAMA_PBF', 'TOTAL_NILAI|rupiah', 'TERBILANG|terbilang', 'NAMA_APJ', 'NO_SIPA'], blocks: ['ITEM_PESANAN'] };
+      const scanRes = { placeholders: ['NOMOR_SURAT', 'TANGGAL|tanggal', 'NAMA_PBF', 'TOTAL_NILAI|rupiah', 'TERBILANG|terbilang', 'NAMA_APJ', 'NO_SIPA'], blocks: ['ITEM_PESANAN'] };
+      if (d && d.save_template && d.file_id) {
+        const cleanSlug = String(d.nama || d.file_id).toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 20) || 'TPL_SCAN';
+        const kodeTpl = String(d.kode || ('SCAN_' + cleanSlug)).toUpperCase();
+        const rawJ = String(d.jenis_file || 'DOCS').toUpperCase();
+        const jenisFile = rawJ.includes('SHEET') ? 'SHEETS' : (rawJ.includes('SLIDE') ? 'SLIDES' : 'DOCS');
+        let tplObj = db.de_templat.find((t) => t.FileIdTemplate === d.file_id || t.Kode === kodeTpl);
+        if (tplObj) {
+          tplObj.Nama = d.nama || tplObj.Nama;
+          tplObj.JenisFile = jenisFile;
+          tplObj.PlaceholderJson = JSON.stringify(scanRes.placeholders);
+          tplObj.Diperbarui = nowIso;
+        } else {
+          tplObj = { ID: 'TPL-' + Date.now().toString().slice(-5), Kode: kodeTpl, Nama: d.nama || ('Templat Scan (' + String(d.file_id).slice(0, 8) + ')'), Kategori: d.kategori || 'UMUM', JenisFile: jenisFile, FileIdTemplate: d.file_id, PlaceholderJson: JSON.stringify(scanRes.placeholders), ButuhTtdPejabat: 'YA', Aktif: 'YA', Diperbarui: nowIso };
+          db.de_templat.push(tplObj);
+        }
+        saveDb(db);
+        scanRes.template = tplObj;
+      }
+      return scanRes;
     }
     if (action === 'doc.list') return { items: db.de_dokumen };
     if (action === 'doc.pejabatList') return { items: db.de_pejabat };
@@ -3482,6 +3539,13 @@
         trx.grand_total = nextGrand;
         trx.total_hpp = nextHpp;
         trx.estimasi_margin = nextGrand - nextHpp;
+        if (String(trx.metode_bayar || '').toUpperCase() === 'SPLIT' && trx.detail_split) {
+          const spCur = _parseDemoSplitParts(trx.detail_split, Math.max(1, oldGrand));
+          const spSumCur = spCur.cashPart + spCur.nonCashPart;
+          const newCash = spSumCur > 0 ? Math.min(nextGrand, Math.round(nextGrand * (spCur.cashPart / spSumCur))) : nextGrand;
+          const newNon = Math.max(0, nextGrand - newCash);
+          trx.detail_split = `Tunai Rp ${newCash.toLocaleString('id-ID')} + ${spCur.nonCashLabel === 'TRANSFER' ? 'Transfer/EDC' : 'QRIS'} Rp ${newNon.toLocaleString('id-ID')}`;
+        }
       }
 
       if (trx.id_member && trx.id_member !== 'UMUM' && Number(trx.poin_didapat || 0) > 0) {
@@ -4333,7 +4397,14 @@
         })
       });
 
-      db.shared_sync = {};
+      if (!db.shared_sync || typeof db.shared_sync !== 'object') db.shared_sync = {};
+      [
+        'cash_drawer_tx', 'lost_sales', 'purchase_plans',
+        'manual_utang', 'manual_piutang', 'ttf_piutang',
+        'opname_hist', 'internal_transfers', 'presensi_logs', 'tele_refill'
+      ].forEach((kvKey) => {
+        delete db.shared_sync[kvKey];
+      });
       db.epoch = Number(db.epoch || 1) + 1;
       saveDb(db);
 

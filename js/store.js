@@ -470,11 +470,17 @@
     return `${parts[2]}-${parts[1]}-${parts[0]}`;
   }
 
+  function _localYmd(dt) {
+    const d = dt instanceof Date ? dt : new Date(dt || Date.now());
+    if (isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   let _nowCache = { ts: 0, iso: '' };
   function _getNowCache() {
     const now = Date.now();
     if (!_nowCache.iso || (now - _nowCache.ts) > 10000) {
-      _nowCache = { ts: now, iso: new Date(now).toISOString().slice(0, 10) };
+      _nowCache = { ts: now, iso: _localYmd(new Date(now)) };
     }
     return _nowCache;
   }
@@ -2256,7 +2262,18 @@
 
   function getEffectiveObatPrice(obat, qtyBase = 1, tierMode = 'UMUM') {
     if (!obat) return { harga: 0, tierApplied: 'UMUM', isGrosirAuto: false };
+    const reqTier = String(tierMode || 'UMUM').toUpperCase();
     const h1 = Number(obat.harga_jual_1 !== undefined && obat.harga_jual_1 !== '' ? obat.harga_jual_1 : (obat.harga_umum || 0));
+    const q = Math.max(1, Number(qtyBase || 1));
+    if (reqTier === 'FASKES' && Number(obat.harga_faskes || 0) > 0) {
+      return { harga: Number(obat.harga_faskes), tierApplied: 'FASKES', isGrosirAuto: false };
+    }
+    if (reqTier === 'GROSIR' && Number(obat.harga_grosir || 0) > 0 && q >= Math.max(1, Number(obat.min_qty_grosir || 1))) {
+      return { harga: Number(obat.harga_grosir), tierApplied: 'GROSIR', isGrosirAuto: true };
+    }
+    if (reqTier === 'MEMBER' && Number(obat.harga_member || 0) > 0) {
+      return { harga: Number(obat.harga_member), tierApplied: 'MEMBER', isGrosirAuto: false };
+    }
     return { harga: h1, tierApplied: 'UMUM', isGrosirAuto: false };
   }
 
@@ -2346,37 +2363,360 @@
     return raw + crc16Ccitt(raw);
   }
 
-  function renderSvgQr(text, size = 180) {
-    const dim = 25;
-    let seed = 2166136261;
-    for (let i = 0; i < text.length; i++) {
-      seed = Math.imul(seed ^ text.charCodeAt(i), 16777619);
+  // Minimal self-contained ISO/IEC 18004 QR Code Matrix Encoder (Byte Mode, ECC-L, V1..V14)
+  const _QR_VERSIONS_L = [
+    null,
+    [26, 7, 1, 19, 0, 0, []],
+    [44, 10, 1, 34, 0, 0, [6, 18]],
+    [70, 15, 1, 55, 0, 0, [6, 22]],
+    [100, 20, 1, 80, 0, 0, [6, 26]],
+    [134, 26, 1, 108, 0, 0, [6, 30]],
+    [172, 18, 2, 68, 0, 0, [6, 34]],
+    [196, 20, 2, 78, 0, 0, [6, 22, 38]],
+    [242, 24, 2, 97, 0, 0, [6, 24, 42]],
+    [292, 30, 2, 116, 0, 0, [6, 26, 46]],
+    [346, 18, 2, 68, 2, 69, [6, 28, 50]],
+    [404, 20, 4, 81, 0, 0, [6, 30, 54]],
+    [466, 24, 2, 92, 2, 93, [6, 32, 58]],
+    [532, 26, 4, 107, 0, 0, [6, 34, 62]],
+    [581, 30, 3, 115, 1, 116, [6, 26, 46, 66]]
+  ];
+  const _QR_GF_EXP = new Uint8Array(512);
+  const _QR_GF_LOG = new Uint8Array(256);
+  (function _initQrGf() {
+    for (let x = 1, i = 0; i < 255; i++) {
+      _QR_GF_EXP[i] = x;
+      _QR_GF_LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11d;
     }
-    const cell = size / dim;
-    let rects = '';
-    const isFinder = (r, c) =>
-      (r < 7 && c < 7) || (r < 7 && c >= dim - 7) || (r >= dim - 7 && c < 7);
+    for (let i = 255; i < 512; i++) _QR_GF_EXP[i] = _QR_GF_EXP[i - 255];
+  })();
 
-    const drawFinder = (ox, oy) => {
-      rects += `<rect x="${ox * cell}" y="${oy * cell}" width="${7 * cell}" height="${7 * cell}" fill="#09202A"/>`;
-      rects += `<rect x="${(ox + 1) * cell}" y="${(oy + 1) * cell}" width="${5 * cell}" height="${5 * cell}" fill="#FFFFFF"/>`;
-      rects += `<rect x="${(ox + 2) * cell}" y="${(oy + 2) * cell}" width="${3 * cell}" height="${3 * cell}" fill="#09202A"/>`;
-    };
-    drawFinder(0, 0);
-    drawFinder(dim - 7, 0);
-    drawFinder(0, dim - 7);
+  function _qrGfMul(a, b) {
+    return (a === 0 || b === 0) ? 0 : _QR_GF_EXP[_QR_GF_LOG[a] + _QR_GF_LOG[b]];
+  }
 
-    let x = seed >>> 0;
-    for (let r = 0; r < dim; r++) {
-      for (let c = 0; c < dim; c++) {
-        if (isFinder(r, c)) continue;
-        x = (Math.imul(1664525, x) + 1013904223) >>> 0;
-        if ((x & 3) < 2) {
-          rects += `<rect x="${c * cell}" y="${r * cell}" width="${cell + 0.3}" height="${cell + 0.3}" fill="#09202A"/>`;
+  function _qrRsGenPoly(degree) {
+    let gen = [1];
+    for (let i = 0; i < degree; i++) {
+      const next = new Array(gen.length + 1).fill(0);
+      const root = _QR_GF_EXP[i];
+      for (let j = 0; j < gen.length; j++) {
+        next[j] ^= gen[j];
+        next[j + 1] ^= _qrGfMul(gen[j], root);
+      }
+      gen = next;
+    }
+    return gen;
+  }
+
+  function _qrRsRemainder(dataBlock, ecCount, genPoly) {
+    const rem = new Uint8Array(ecCount);
+    for (let i = 0; i < dataBlock.length; i++) {
+      const factor = dataBlock[i] ^ rem[0];
+      for (let j = 0; j < ecCount - 1; j++) rem[j] = rem[j + 1];
+      rem[ecCount - 1] = 0;
+      if (factor !== 0) {
+        for (let j = 0; j < ecCount; j++) rem[j] ^= _qrGfMul(genPoly[j + 1], factor);
+      }
+    }
+    return rem;
+  }
+
+  function _qrFormatBits(maskIdx) {
+    const data = (1 << 3) | (maskIdx & 7); // ECC-L = 01
+    let rem = data << 10;
+    for (let i = 14; i >= 10; i--) {
+      if ((rem >>> i) & 1) rem ^= (0x537 << (i - 10));
+    }
+    return ((data << 10) | rem) ^ 0x5412;
+  }
+
+  function _qrMaskBit(mask, r, c) {
+    switch (mask) {
+      case 0: return ((r + c) & 1) === 0;
+      case 1: return (r & 1) === 0;
+      case 2: return (c % 3) === 0;
+      case 3: return ((r + c) % 3) === 0;
+      case 4: return (((r >>> 1) + Math.floor(c / 3)) & 1) === 0;
+      case 5: return (((r * c) & 1) + ((r * c) % 3)) === 0;
+      case 6: return ((((r * c) & 1) + ((r * c) % 3)) & 1) === 0;
+      default: return ((((r + c) & 1) + ((r * c) % 3)) & 1) === 0;
+    }
+  }
+
+  function _qrPenalty(grid, n) {
+    let pen = 0;
+    for (let r = 0; r < n; r++) {
+      let runCol = grid[r][0], runLen = 1;
+      for (let c = 1; c < n; c++) {
+        if (grid[r][c] === runCol) runLen++;
+        else { if (runLen >= 5) pen += runLen - 2; runCol = grid[r][c]; runLen = 1; }
+      }
+      if (runLen >= 5) pen += runLen - 2;
+      for (let c = 0; c <= n - 11; c++) {
+        const a = grid[r][c], b = grid[r][c + 1], d = grid[r][c + 2], e = grid[r][c + 3], f = grid[r][c + 4], g = grid[r][c + 5], h = grid[r][c + 6];
+        if (a === 1 && b === 0 && d === 1 && e === 1 && f === 1 && g === 0 && h === 1) {
+          if (grid[r][c + 7] === 0 && grid[r][c + 8] === 0 && grid[r][c + 9] === 0 && grid[r][c + 10] === 0) pen += 40;
+          if (c >= 4 && grid[r][c - 1] === 0 && grid[r][c - 2] === 0 && grid[r][c - 3] === 0 && grid[r][c - 4] === 0) pen += 40;
         }
       }
     }
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" style="background:#fff;padding:6px;border-radius:8px;border:1px solid #cbd5e1;">${rects}</svg>`;
+    for (let c = 0; c < n; c++) {
+      let runRow = grid[0][c], runLen = 1;
+      for (let r = 1; r < n; r++) {
+        if (grid[r][c] === runRow) runLen++;
+        else { if (runLen >= 5) pen += runLen - 2; runRow = grid[r][c]; runLen = 1; }
+      }
+      if (runLen >= 5) pen += runLen - 2;
+      for (let r = 0; r <= n - 11; r++) {
+        const a = grid[r][c], b = grid[r + 1][c], d = grid[r + 2][c], e = grid[r + 3][c], f = grid[r + 4][c], g = grid[r + 5][c], h = grid[r + 6][c];
+        if (a === 1 && b === 0 && d === 1 && e === 1 && f === 1 && g === 0 && h === 1) {
+          if (grid[r + 7][c] === 0 && grid[r + 8][c] === 0 && grid[r + 9][c] === 0 && grid[r + 10][c] === 0) pen += 40;
+          if (r >= 4 && grid[r - 1][c] === 0 && grid[r - 2][c] === 0 && grid[r - 3][c] === 0 && grid[r - 4][c] === 0) pen += 40;
+        }
+      }
+    }
+    let dark = 0;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        dark += grid[r][c];
+        if (r < n - 1 && c < n - 1) {
+          const v = grid[r][c];
+          if (grid[r][c + 1] === v && grid[r + 1][c] === v && grid[r + 1][c + 1] === v) pen += 3;
+        }
+      }
+    }
+    const pctDiff = Math.abs((dark * 100) / (n * n) - 50);
+    pen += Math.floor(pctDiff / 5) * 10;
+    return pen;
+  }
+
+  function encodeQrMatrix(text) {
+    const rawStr = String(text || ' ');
+    let bytes;
+    if (typeof TextEncoder !== 'undefined') {
+      bytes = Array.from(new TextEncoder().encode(rawStr));
+    } else {
+      const bin = unescape(encodeURIComponent(rawStr));
+      bytes = [];
+      for (let i = 0; i < bin.length; i++) bytes.push(bin.charCodeAt(i));
+    }
+    let ver = 1;
+    let spec = null;
+    for (let v = 1; v < _QR_VERSIONS_L.length; v++) {
+      const sp = _QR_VERSIONS_L[v];
+      const dataCw = sp[2] * sp[3] + sp[4] * sp[5];
+      const headerBits = v <= 9 ? 12 : 20;
+      const capBytes = Math.floor((dataCw * 8 - headerBits) / 8);
+      if (bytes.length <= capBytes) {
+        ver = v;
+        spec = sp;
+        break;
+      }
+    }
+    if (!spec) {
+      ver = _QR_VERSIONS_L.length - 1;
+      spec = _QR_VERSIONS_L[ver];
+      const maxCap = Math.floor(((spec[2] * spec[3] + spec[4] * spec[5]) * 8 - 20) / 8);
+      bytes = bytes.slice(0, maxCap);
+    }
+    const [, ecPerBlk, g1Blks, g1Data, g2Blks, g2Data, alignCenters] = spec;
+    const totalDataCw = g1Blks * g1Data + g2Blks * g2Data;
+    const bitBuf = [];
+    const pushBits = (val, width) => {
+      for (let i = width - 1; i >= 0; i--) bitBuf.push((val >>> i) & 1);
+    };
+    pushBits(4, 4); // Byte mode
+    pushBits(bytes.length, ver <= 9 ? 8 : 16);
+    for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+    const maxDataBits = totalDataCw * 8;
+    const term = Math.min(4, maxDataBits - bitBuf.length);
+    for (let i = 0; i < term; i++) bitBuf.push(0);
+    while (bitBuf.length % 8 !== 0) bitBuf.push(0);
+    const padBytes = [0xec, 0x11];
+    let padIdx = 0;
+    while (bitBuf.length < maxDataBits) {
+      pushBits(padBytes[padIdx & 1], 8);
+      padIdx++;
+    }
+    const dataCw = new Uint8Array(totalDataCw);
+    for (let i = 0; i < totalDataCw; i++) {
+      let b = 0;
+      for (let k = 0; k < 8; k++) b = (b << 1) | bitBuf[i * 8 + k];
+      dataCw[i] = b;
+    }
+
+    const genPoly = _qrRsGenPoly(ecPerBlk);
+    const dataBlocks = [];
+    const ecBlocks = [];
+    let offset = 0;
+    for (let i = 0; i < g1Blks; i++) {
+      const blk = dataCw.subarray(offset, offset + g1Data);
+      offset += g1Data;
+      dataBlocks.push(blk);
+      ecBlocks.push(_qrRsRemainder(blk, ecPerBlk, genPoly));
+    }
+    for (let i = 0; i < g2Blks; i++) {
+      const blk = dataCw.subarray(offset, offset + g2Data);
+      offset += g2Data;
+      dataBlocks.push(blk);
+      ecBlocks.push(_qrRsRemainder(blk, ecPerBlk, genPoly));
+    }
+
+    const interleaved = [];
+    const maxDataLen = Math.max(g1Data, g2Data);
+    for (let c = 0; c < maxDataLen; c++) {
+      for (let b = 0; b < dataBlocks.length; b++) {
+        if (c < dataBlocks[b].length) interleaved.push(dataBlocks[b][c]);
+      }
+    }
+    for (let c = 0; c < ecPerBlk; c++) {
+      for (let b = 0; b < ecBlocks.length; b++) interleaved.push(ecBlocks[b][c]);
+    }
+
+    const dim = ver * 4 + 17;
+    const base = Array.from({ length: dim }, () => new Uint8Array(dim));
+    const isFunc = Array.from({ length: dim }, () => new Uint8Array(dim));
+    const setFunc = (r, c, dark) => {
+      if (r < 0 || r >= dim || c < 0 || c >= dim) return;
+      base[r][c] = dark ? 1 : 0;
+      isFunc[r][c] = 1;
+    };
+    const drawFinder = (r0, c0) => {
+      for (let dr = -1; dr <= 7; dr++) {
+        for (let dc = -1; dc <= 7; dc++) {
+          const inBox = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+          const dist = Math.max(Math.abs(dr - 3), Math.abs(dc - 3));
+          setFunc(r0 + dr, c0 + dc, inBox && (dist === 3 || dist <= 1));
+        }
+      }
+    };
+    drawFinder(0, 0);
+    drawFinder(0, dim - 7);
+    drawFinder(dim - 7, 0);
+
+    for (let ai = 0; ai < alignCenters.length; ai++) {
+      for (let aj = 0; aj < alignCenters.length; aj++) {
+        const ar = alignCenters[ai];
+        const ac = alignCenters[aj];
+        if ((ar <= 8 && ac <= 8) || (ar <= 8 && ac >= dim - 8) || (ar >= dim - 8 && ac <= 8)) continue;
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            setFunc(ar + dr, ac + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+          }
+        }
+      }
+    }
+
+    for (let i = 8; i < dim - 8; i++) {
+      if (!isFunc[6][i]) setFunc(6, i, (i & 1) === 0);
+      if (!isFunc[i][6]) setFunc(i, 6, (i & 1) === 0);
+    }
+    setFunc(dim - 8, 8, 1);
+
+    for (let i = 0; i <= 8; i++) {
+      if (i !== 6) {
+        setFunc(8, i, 0);
+        setFunc(i, 8, 0);
+      }
+    }
+    for (let i = dim - 7; i < dim; i++) setFunc(i, 8, 0);
+    for (let i = dim - 8; i < dim; i++) setFunc(8, i, 0);
+
+    if (ver >= 7) {
+      let remVer = ver << 12;
+      for (let i = 17; i >= 12; i--) {
+        if ((remVer >>> i) & 1) remVer ^= (0x1f25 << (i - 12));
+      }
+      const verBits = (ver << 12) | remVer;
+      for (let k = 0; k < 18; k++) {
+        const bit = (verBits >>> k) & 1;
+        const a = Math.floor(k / 3);
+        const b = k % 3;
+        setFunc(a, dim - 11 + b, bit);
+        setFunc(dim - 11 + b, a, bit);
+      }
+    }
+
+    let cwBitIdx = 0;
+    const totalCwBits = interleaved.length * 8;
+    let upward = true;
+    for (let rightCol = dim - 1; rightCol >= 1; rightCol -= 2) {
+      if (rightCol === 6) rightCol--;
+      for (let step = 0; step < dim; step++) {
+        const r = upward ? (dim - 1 - step) : step;
+        for (let side = 0; side < 2; side++) {
+          const c = rightCol - side;
+          if (!isFunc[r][c]) {
+            let bit = 0;
+            if (cwBitIdx < totalCwBits) {
+              const cw = interleaved[cwBitIdx >>> 3];
+              bit = (cw >>> (7 - (cwBitIdx & 7))) & 1;
+              cwBitIdx++;
+            }
+            base[r][c] = bit;
+          }
+        }
+      }
+      upward = !upward;
+    }
+
+    const applyFmtToGrid = (g, maskIdx) => {
+      const fmt = _qrFormatBits(maskIdx);
+      for (let i = 0; i <= 5; i++) g[8][i] = (fmt >>> (14 - i)) & 1;
+      g[8][7] = (fmt >>> 8) & 1;
+      g[8][8] = (fmt >>> 7) & 1;
+      g[7][8] = (fmt >>> 6) & 1;
+      for (let i = 0; i <= 5; i++) g[5 - i][8] = (fmt >>> (5 - i)) & 1;
+      for (let i = 0; i < 7; i++) g[dim - 1 - i][8] = (fmt >>> (14 - i)) & 1;
+      for (let i = 0; i < 8; i++) g[8][dim - 8 + i] = (fmt >>> (7 - i)) & 1;
+    };
+
+    let bestMask = 0;
+    let bestPen = Infinity;
+    let bestGrid = null;
+    for (let m = 0; m < 8; m++) {
+      const cand = base.map((row, r) => {
+        const copy = new Uint8Array(dim);
+        for (let c = 0; c < dim; c++) {
+          copy[c] = isFunc[r][c] ? row[c] : (row[c] ^ (_qrMaskBit(m, r, c) ? 1 : 0));
+        }
+        return copy;
+      });
+      applyFmtToGrid(cand, m);
+      const pen = _qrPenalty(cand, dim);
+      if (pen < bestPen) {
+        bestPen = pen;
+        bestMask = m;
+        bestGrid = cand;
+      }
+    }
+    return bestGrid;
+  }
+
+  function renderSvgQr(text, size = 180) {
+    const matrix = encodeQrMatrix(text);
+    const dim = matrix.length;
+    const quiet = 3;
+    const totalMods = dim + quiet * 2;
+    let rects = '';
+    for (let r = 0; r < dim; r++) {
+      const row = matrix[r];
+      let c = 0;
+      while (c < dim) {
+        if (row[c] === 1) {
+          let end = c + 1;
+          while (end < dim && row[end] === 1) end++;
+          rects += `<rect x="${c + quiet}" y="${r + quiet}" width="${end - c}" height="1" fill="#09202A"/>`;
+          c = end;
+        } else {
+          c++;
+        }
+      }
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalMods} ${totalMods}" width="${size}" height="${size}" shape-rendering="crispEdges" role="img" aria-label="QR Code" style="background:#ffffff;border-radius:8px;border:1px solid #cbd5e1;display:block;margin:0 auto;"><rect x="0" y="0" width="${totalMods}" height="${totalMods}" fill="#ffffff"/>${rects}</svg>`;
   }
 
   /**
@@ -2849,8 +3189,12 @@
         return;
       }
       const enc = new TextEncoder().encode('\x1B\x40' + text + '\n\n\n\x1D\x56\x42\x00');
+      const useNoResp = typeof this.characteristic.writeValueWithoutResponse === 'function'
+        && (!this.characteristic.properties || !this.characteristic.properties.write);
       for (let i = 0; i < enc.length; i += 20) {
-        await this.characteristic.writeValue(enc.slice(i, i + 20));
+        const chunk = enc.slice(i, i + 20);
+        if (useNoResp) await this.characteristic.writeValueWithoutResponse(chunk);
+        else await this.characteristic.writeValue(chunk);
       }
       showToast('Struk terkirim ke printer Bluetooth!', 'ok');
     },
@@ -2860,8 +3204,12 @@
         if (!this.characteristic) return;
       }
       const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+      const useNoResp = typeof this.characteristic.writeValueWithoutResponse === 'function'
+        && (!this.characteristic.properties || !this.characteristic.properties.write);
       for (let i = 0; i < arr.length; i += 20) {
-        await this.characteristic.writeValue(arr.slice(i, i + 20));
+        const chunk = arr.slice(i, i + 20);
+        if (useNoResp) await this.characteristic.writeValueWithoutResponse(chunk);
+        else await this.characteristic.writeValue(chunk);
       }
       showToast('Perintah ESC/POS RAW terkirim ke printer Bluetooth!', 'ok');
     }
@@ -3173,7 +3521,7 @@
    */
   function buildOwnerDailyDigestText(dateIso, shiftObj) {
     const prof = getStoreProfile();
-    const todayIso = dateIso || new Date().toISOString().slice(0, 10);
+    const todayIso = dateIso || _localYmd(new Date());
     const tglDisp = formatEd(todayIso);
     const salesToday = (AppState.penjualan || []).filter((p) => {
       const tgl = String(p.tanggal || '').slice(0, 10);
@@ -3503,7 +3851,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.127.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.128.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -3623,10 +3971,12 @@
   // ============================================================================
   function getOwnerLeakageRadar(daysWindow = 1) {
     const winDays = Math.max(1, Number(daysWindow || 1));
-    const cutoffIso = new Date(Date.now() - (winDays - 1) * 86400000).toISOString().slice(0, 10);
+    const cutDt = new Date();
+    cutDt.setDate(cutDt.getDate() - (winDays - 1));
+    const cutoffIso = _localYmd(cutDt);
     const inWindow = (rawDate) => {
       const iso = normalizeDateIso(rawDate) || String(rawDate || '').slice(0, 10);
-      if (!iso) return true;
+      if (!iso) return false;
       return iso >= cutoffIso;
     };
 
@@ -3722,7 +4072,7 @@
 
   function markObatPriceChanged(idObat, oldPrice, newPrice) {
     if (!idObat) return;
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = _localYmd(new Date());
     const log = getPriceChangedLog();
     log[idObat] = {
       id_obat: idObat,
@@ -3739,7 +4089,7 @@
   }
 
   function getTodayChangedPriceObatIds(dateIso) {
-    const targetIso = dateIso || new Date().toISOString().slice(0, 10);
+    const targetIso = dateIso || _localYmd(new Date());
     const log = getPriceChangedLog();
     return Object.keys(log).filter((id) => log[id] && log[id].date === targetIso);
   }
@@ -3847,6 +4197,7 @@
     openDrawer,
     closeDrawer,
     buildQrisEmvcoPayload,
+    encodeQrMatrix,
     renderSvgQr,
     exportDataset,
     downloadFile: _triggerDownload,

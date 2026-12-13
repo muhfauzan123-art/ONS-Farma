@@ -185,8 +185,9 @@
         return;
       }
       try {
-        torchOn = !torchOn;
-        await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+        const nextTorch = !torchOn;
+        await track.applyConstraints({ advanced: [{ torch: nextTorch }] });
+        torchOn = nextTorch;
         const floatBtn = document.getElementById('onsBarcodeTorchFloatingBtn');
         const iconEl = document.getElementById('onsTorchIcon');
         const labelEl = document.getElementById('onsTorchLabel');

@@ -734,7 +734,7 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 <span>Pratinjau Penerima &amp; Kirim Manual</span>
               </h3>
-              <span class="text-xs font-mono-num font-bold text-emerald-600">${filteredTargets.length}</span>
+              <span class="text-xs font-mono-num font-bold text-emerald-600">${filteredTargets.length}${filteredTargets.length > 40 ? ' <span class="text-[10px] font-normal text-slate-400">(menampilkan 40 teratas)</span>' : ''}</span>
             </div>
             <div class="text-xs text-slate-500">
               Anda juga dapat mengirimkan pesan langsung ke pasien satu per satu melalui tombol WhatsApp di bawah:
@@ -939,9 +939,9 @@
   function _getTeleRefillList() {
     try {
       const raw = localStorage.getItem(TELE_REFILL_KEY);
-      if (raw) {
+      if (raw !== null) {
         const arr = JSON.parse(raw);
-        if (Array.isArray(arr) && arr.length) return arr;
+        if (Array.isArray(arr)) return arr;
       }
     } catch (e) {}
     const seed = _getTeleRefillSeed();

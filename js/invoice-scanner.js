@@ -155,8 +155,8 @@
       if (mo >= 1 && mo <= 12 && y >= 2020 && y <= 2045) return `${y}-${pad2(mo)}-${lastDayOfMonth(y, mo)}`;
     }
 
-    // 6. MM/YY (farmasi ED cetak kemasan: e.g., ED 09/28)
-    m = s.match(/(?:ED|EXP|KADALUARSA)[:.\s-]*(\d{1,2})[-\/](\d{2})\b/i);
+    // 6. MM/YY (farmasi ED cetak kemasan: e.g., ED 09/28 atau bare 09/28)
+    m = s.match(/(?:ED|EXP|KADALUARSA)[:.\s-]*(\d{1,2})[-\/](\d{2})\b/i) || s.match(/\b(0?[1-9]|1[0-2])[-\/](2[4-9]|[3-4]\d)\b/);
     if (m) {
       const mo = Number(m[1]), yy = Number(m[2]);
       if (mo >= 1 && mo <= 12 && yy >= 24 && yy <= 45) return `${2000 + yy}-${pad2(mo)}-${lastDayOfMonth(2000 + yy, mo)}`;
@@ -166,11 +166,15 @@
   }
 
   function addDaysToIso(baseIso, days) {
-    const start = baseIso && /^\d{4}-\d{2}-\d{2}$/.test(baseIso)
-      ? new Date(baseIso + 'T00:00:00Z')
-      : new Date();
-    start.setUTCDate(start.getUTCDate() + Number(days || 0));
-    return start.toISOString().slice(0, 10);
+    let dt;
+    if (baseIso && /^\d{4}-\d{2}-\d{2}$/.test(baseIso)) {
+      const parts = baseIso.split('-').map(Number);
+      dt = new Date(parts[0], parts[1] - 1, parts[2] + Number(days || 0));
+    } else {
+      dt = new Date();
+      dt.setDate(dt.getDate() + Number(days || 0));
+    }
+    return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
   }
 
   function parseIdMoney(numStr) {
@@ -421,7 +425,9 @@
     }
 
     let activeStream = null;
+    let camModalClosed = false;
     const stopCam = () => {
+      camModalClosed = true;
       if (activeStream) {
         activeStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} });
         activeStream = null;
@@ -472,6 +478,10 @@
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
       audio: false
     }).then((stream) => {
+      if (camModalClosed) {
+        try { stream.getTracks().forEach((t) => { try { t.stop(); } catch (_) {} }); } catch (_) {}
+        return;
+      }
       activeStream = stream;
       const vid = document.getElementById('onsCamPreviewVideo');
       const st = document.getElementById('onsCamStatusTxt');
@@ -662,6 +672,7 @@
     // Bersihkan tanggal, batch & qty agar angka pada tanggal tidak terbaca sebagai rupiah
     let moneyScope = cleanChunk
       .replace(/\b(?:20\d{2}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.](?:20)?\d{2})\b/g, ' ')
+      .replace(/\b(?:0?[1-9]|1[0-2])[-\/](?:20\d{2}|2[4-9]|[3-4]\d)\b/g, ' ')
       .replace(/\b\d+\s*(?:mg|ml|mcg|gr)\b/gi, ' ');
     if (noBatch) moneyScope = moneyScope.split(noBatch).join(' ');
 

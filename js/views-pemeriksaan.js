@@ -2445,7 +2445,7 @@
 
       <div style="font-size:12.5px;margin-bottom:10px;text-align:justify;">
         Dengan hormat,<br/>
-        Bersama ini kami menghadapkan pasien dari fasilitas pelayanan kefarmasian kami (Apotek ONS Farma) untuk mendapatkan evaluasi klinis dan penatalaksanaan medis lebih lanjut:
+        Bersama ini kami menghadapkan pasien dari fasilitas pelayanan kefarmasian kami (${S().esc(prof.nama_usaha || 'Apotek ONS Farma')}) untuk mendapatkan evaluasi klinis dan penatalaksanaan medis lebih lanjut:
       </div>
 
       <!-- DATA PASIEN -->

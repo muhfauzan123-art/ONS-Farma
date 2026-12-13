@@ -64,7 +64,9 @@
 [-]
 [LR]Subtotal||{{SUBTOTAL|rp}}
 {{?DISKON}}[LR]Diskon||-{{DISKON|rp}}
-{{/DISKON}}{{?PPN}}[LR]PPN/Pajak||{{PPN|rp}}
+{{/DISKON}}{{?TUSLAH}}[LR]Jasa Racik/Tuslah||{{TUSLAH|rp}}
+{{/TUSLAH}}{{?EMBALASE}}[LR]Embalase/Kemasan||{{EMBALASE|rp}}
+{{/EMBALASE}}{{?PPN}}[LR]PPN/Pajak||{{PPN|rp}}
 {{/PPN}}{{?PEMBULATAN}}[LR]Pembulatan||{{PEMBULATAN|rp}}
 {{/PEMBULATAN}}[LR][B][2]TOTAL BAYAR||{{TOTAL|rp}}[/2][/B]
 [LR]Dibayar||{{DIBAYAR|rp}}
@@ -215,9 +217,12 @@
     out.PELANGGAN = src.PELANGGAN || 'Pasien Umum';
     out.METODE = src.METODE || 'TUNAI';
     out.CHANNEL = src.CHANNEL || 'Toko Fisik';
-    out.STATUS = src.STATUS || (Number(src.KEMBALI || 0) >= 0 ? 'LUNAS' : 'TEMPO');
+    out.STATUS = src.STATUS || (String(out.METODE).toUpperCase() === 'PIUTANG' || Number(dibayar) < Number(src.TOTAL || 0) ? 'BELUM LUNAS' : 'LUNAS');
     out.TUSLAH = Number(src.TUSLAH !== undefined ? src.TUSLAH : (src.biaya_servis !== undefined ? src.biaya_servis : (src.tuslah !== undefined ? src.tuslah : 0)));
     out.EMBALASE = Number(src.EMBALASE !== undefined ? src.EMBALASE : (src.biaya_embalase !== undefined ? src.biaya_embalase : (src.embalase !== undefined ? src.embalase : 0)));
+    out.ONGKIR = Number(src.ONGKIR !== undefined ? src.ONGKIR : (src.ongkos_kirim !== undefined ? src.ongkos_kirim : 0));
+    out.BIAYA_LAIN = Number(src.BIAYA_LAIN !== undefined ? src.BIAYA_LAIN : (src.biaya_lainnya !== undefined ? src.biaya_lainnya : 0));
+    out.PEMBULATAN = Number(src.PEMBULATAN !== undefined ? src.PEMBULATAN : (src.pembulatan !== undefined ? src.pembulatan : 0));
 
     const rawItems = Array.isArray(src.ITEM) ? src.ITEM : (Array.isArray(src.items) ? src.items : []);
     out.ITEM = rawItems.map((it) => {
@@ -584,7 +589,23 @@
     const logicalW = mm === 80 ? 440 : 320;
     const padX = 18;
     const lineH = 20;
-    const logicalH = Math.max(240, parsedLines.length * lineH + 44);
+    const qrImgSize = mm === 80 ? 132 : 112;
+    let totalLogicalH = 44;
+    parsedLines.forEach((p) => {
+      if (p.type === 'feed') totalLogicalH += 10;
+      else if (p.type === 'hr') totalLogicalH += lineH - 4;
+      else if (p.type === 'box') totalLogicalH += lineH + 2;
+      else if (p.type === 'qr') {
+        const qv = p.value || norm.QR_URL || norm.URL_VERIFIKASI || '';
+        if (qv) totalLogicalH += (global.ONSStore && typeof global.ONSStore.encodeQrMatrix === 'function') ? (qrImgSize + 28) : (lineH - 2);
+      } else if (p.type === 'bar') {
+        const bv = p.value || norm.NOTA || '';
+        if (bv) totalLogicalH += (global.ONSCode128 && typeof global.ONSCode128.encode === 'function') ? 48 : lineH;
+      } else {
+        totalLogicalH += p.dbl ? lineH + 4 : lineH;
+      }
+    });
+    const logicalH = Math.max(240, totalLogicalH);
     const canvas = document.createElement('canvas');
     canvas.width = logicalW * scale;
     canvas.height = logicalH * scale;
@@ -638,21 +659,64 @@
       if (p.type === 'qr') {
         const qv = p.value || norm.QR_URL || norm.URL_VERIFIKASI || '';
         if (qv) {
-          ctx.font = '600 10px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#334155';
-          ctx.fillText('[QR Verifikasi Nota]', logicalW / 2, y);
-          y += lineH - 2;
+          if (global.ONSStore && typeof global.ONSStore.encodeQrMatrix === 'function') {
+            const mat = global.ONSStore.encodeQrMatrix(qv);
+            const dim = mat.length;
+            const modPx = Math.max(2, Math.floor(qrImgSize / (dim + 4)));
+            const boxPx = (dim + 4) * modPx;
+            const x0 = Math.round((logicalW - boxPx) / 2);
+            const y0 = y - 10;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(x0, y0, boxPx, boxPx);
+            ctx.fillStyle = '#0f172a';
+            for (let r = 0; r < dim; r++) {
+              for (let c = 0; c < dim; c++) {
+                if (mat[r][c] === 1) ctx.fillRect(x0 + (c + 2) * modPx, y0 + (r + 2) * modPx, modPx, modPx);
+              }
+            }
+            ctx.font = '600 9.5px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#475569';
+            ctx.fillText('Scan QR untuk Verifikasi Keaslian Struk', logicalW / 2, y0 + boxPx + 12);
+            y += qrImgSize + 28;
+          } else {
+            ctx.font = '600 10px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#334155';
+            ctx.fillText('[QR Verifikasi Nota]', logicalW / 2, y);
+            y += lineH - 2;
+          }
         }
         return;
       }
       if (p.type === 'bar') {
         const bv = p.value || norm.NOTA || '';
         if (bv) {
-          ctx.font = '700 11px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText('Ref: ' + bv, logicalW / 2, y);
-          y += lineH;
+          let drewBar = false;
+          if (global.ONSCode128 && typeof global.ONSCode128.encode === 'function') {
+            try {
+              const bits = global.ONSCode128.encode(bv);
+              const barW = Math.min(logicalW - padX * 2, bits.length * 1.3);
+              const modW = barW / bits.length;
+              const startX = (logicalW - barW) / 2;
+              const topY = y - 12;
+              ctx.fillStyle = '#0f172a';
+              for (let bi = 0; bi < bits.length; bi++) {
+                if (bits[bi] === '1') ctx.fillRect(startX + bi * modW, topY, Math.ceil(modW), 26);
+              }
+              ctx.font = '700 10px monospace';
+              ctx.textAlign = 'center';
+              ctx.fillText(bv, logicalW / 2, topY + 38);
+              y += 48;
+              drewBar = true;
+            } catch (_) {}
+          }
+          if (!drewBar) {
+            ctx.font = '700 11px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('Ref: ' + bv, logicalW / 2, y);
+            y += lineH;
+          }
         }
         return;
       }

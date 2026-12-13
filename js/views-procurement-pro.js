@@ -529,8 +529,12 @@
     const targetRatio = Math.min(0.85, Math.max(0.05, targetPct / 100));
     const rawTarget = hppRef > 0 ? (hppRef / (1 - targetRatio)) : hargaJual1;
     const saranHarga1 = hppRef > 0 ? Math.max(ceilToStep(rawTarget, roundStep), hppRef + (roundStep || 100)) : hargaJual1;
-    const saranHarga2 = valid2 ? Math.round(saranHarga1 * ras2) : 0;
-    const saranHarga3 = valid3 ? Math.round(saranHarga1 * ras3) : 0;
+    const scaleTier2 = (valid2 && hargaJual1 > 0 && hargaJual2 > 0) ? (hargaJual2 / (hargaJual1 * ras2)) : 1;
+    const scaleTier3 = (valid3 && hargaJual1 > 0 && hargaJual3 > 0) ? (hargaJual3 / (hargaJual1 * ras3)) : 1;
+    const rawSaran2 = valid2 ? (scaleTier2 > 0 && scaleTier2 < 0.99 ? Math.round(saranHarga1 * ras2 * scaleTier2) : Math.round(saranHarga1 * ras2)) : 0;
+    const rawSaran3 = valid3 ? (scaleTier3 > 0 && scaleTier3 < 0.99 ? Math.round(saranHarga1 * ras3 * scaleTier3) : Math.round(saranHarga1 * ras3)) : 0;
+    const saranHarga2 = valid2 ? Math.max(hppRef > 0 ? Math.round(hppRef * ras2) : 0, ceilToStep(rawSaran2, roundStep)) : 0;
+    const saranHarga3 = valid3 ? Math.max(hppRef > 0 ? Math.round(hppRef * ras3) : 0, ceilToStep(rawSaran3, roundStep)) : 0;
     const saranUmum = saranHarga1;
 
     const isAlerted = Boolean(alertMap[obat.id_obat]) || hppDiffPct >= 2;
@@ -758,10 +762,10 @@
                       ${!calc.valid2 && !calc.valid3 ? `<div class="text-[9.5px] text-slate-400 italic">Satuan 1 Tunggal (${S().esc(calc.sat1)})</div>` : ''}
                     </div>
                   </td>
-                  <td class="font-mono-num text-xs">
-                    <div class="font-extrabold ${newMarginPct >= priceTargetMargin ? 'text-emerald-600' : (newMarginPct > 0 ? 'text-amber-600' : 'text-red-600')}">${newMarginPct}%</div>
-                    <div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(curH1 - calc.hppRef)}</div>
-                  </td>
+                    <td id="paMarginCell_${S().esc(o.id_obat)}" class="font-mono-num text-xs">
+                      <div class="font-extrabold ${newMarginPct >= priceTargetMargin ? 'text-emerald-600' : (newMarginPct > 0 ? 'text-amber-600' : 'text-red-600')}">${newMarginPct}%</div>
+                      <div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(curH1 - calc.hppRef)}</div>
+                    </td>
                   <td>
                     <div class="flex flex-col gap-1">
                       <button type="button" onclick="window.fillSuggestedPriceRow('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pakai Saran</button>
@@ -1608,7 +1612,7 @@
     if (!spDraftPbfId && pbfs[0]) spDraftPbfId = pbfs[0].id_pbf;
     if (!spDraftTanggal) spDraftTanggal = new Date().toISOString().slice(0, 10);
     if (!spDraftDueDate && spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
-    if (!spDraftPemesan) spDraftPemesan = prof.nama_pemilik || prof.nama_apj || (st.user && st.user.nama) || 'Apoteker Penanggung Jawab';
+    if (!spDraftPemesan) spDraftPemesan = prof.nama_pemilik || prof.nama_apj || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
     const isEdit = Boolean(spEditingId);
     const dq = spDraftSearch.trim().toLowerCase();
     const resolver = typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp : null;
@@ -2465,7 +2469,7 @@
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
     spDraftPayMethod = String(sp.metode_pembayaran || 'KREDIT').toUpperCase();
     spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
-    spDraftPemesan = (st.user && st.user.nama) || 'Apoteker Penanggung Jawab';
+    spDraftPemesan = (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
     spDraftCatatan = sp.catatan ? 'Duplikat dari ' + (sp.no_sp || '') + ': ' + sp.catatan : '';
     spDraftSearch = '';
     spDraftItems = parseSpItems(sp).map((it) => _buildNormalizedSpItem(it, spDraftGol));
@@ -3404,6 +3408,18 @@
   global.setPriceDraftField = (idObat, field, val) => {
     if (!priceDraftEdits[idObat]) priceDraftEdits[idObat] = {};
     priceDraftEdits[idObat][field] = Math.max(0, window.parseNumber ? window.parseNumber(val || 0) : Number(val || 0));
+    const marginCell = document.getElementById('paMarginCell_' + idObat);
+    if (marginCell) {
+      const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
+      if (o) {
+        const h1 = priceDraftEdits[idObat].harga_jual_1 !== undefined ? Number(priceDraftEdits[idObat].harga_jual_1) : Number(o.harga_jual_1 || o.harga_umum || 0);
+        const hppRef = Math.max(Number(o.hpp_terakhir || 0), Number(o.hpp_avg || 0));
+        const pct = h1 > 0 ? Math.round(((h1 - hppRef) / h1) * 1000) / 10 : 0;
+        const cls = pct >= priceTargetMargin ? 'text-emerald-600' : (pct > 0 ? 'text-amber-600' : 'text-red-600');
+        marginCell.innerHTML = `<div class="font-extrabold ${cls}">${pct}%</div><div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(h1 - hppRef)}</div>`;
+        return;
+      }
+    }
     global.renderActiveView();
   };
 
