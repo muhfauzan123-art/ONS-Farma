@@ -147,7 +147,7 @@
     }
     if (currentCart && currentCart.items.length > 0 && typeof window.onsConfirmAction === 'function') {
       return window.onsConfirmAction({
-        tone: 'warn',
+        tone: 'warning',
         title: 'Ganti Isi Keranjang Aktif?',
         plainText: 'Semua 4 keranjang kasir sedang terisi item. Timpa keranjang aktif dengan Order #' + (ord.no_order || ord.id_order) + '?',
         confirmText: 'Ya, Timpa Keranjang'
@@ -198,7 +198,7 @@
   async function submitNewOmni() {
     const nama = (document.getElementById('omNama')?.value || '').trim();
     const wa = (document.getElementById('omWa')?.value || '').trim();
-    if (!nama || !wa) { global.toast('Nama & nomor WA wajib diisi.', 'warn'); return; }
+    if (!nama || !wa) { global.toast('Nama & nomor WA wajib diisi.', 'warning'); return; }
     const idObat = document.getElementById('omObatPick')?.value || '';
     const qty = Math.max(1, Number(document.getElementById('omQtyPick')?.value || 1));
     const obat = S().AppState.masterObat.find((o) => o.id_obat === idObat);
@@ -394,7 +394,9 @@
       S().AppState.crmKontak = cRes.items || [];
       S().AppState.antrianNotif = qRes.items || [];
       if (S().AppState.activeView === 'crm-wa' && typeof global.renderActiveView === 'function') global.renderActiveView();
-    } catch (e) {}
+    } catch (e) {
+      renderCrmWaView._autoFetched = false;
+    }
   }
 
   async function syncCrmNow() {
@@ -448,7 +450,7 @@
   async function sendBlastNow() {
     const pesan = (document.getElementById('blastPesanTxt')?.value || '').trim();
     const seg = document.getElementById('blastSegmen')?.value || 'SEMUA';
-    if (!pesan) { global.toast('Tulis isi pesan broadcast terlebih dahulu.', 'warn'); return; }
+    if (!pesan) { global.toast('Tulis isi pesan broadcast terlebih dahulu.', 'warning'); return; }
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Broadcast WhatsApp', message: 'Kirim pesan siaran massal ke seluruh kontak segmen <b>' + S().esc(seg) + '</b>?', plainText: 'Konfirmasi Broadcast WhatsApp:\nKirim pesan siaran massal ke seluruh kontak segmen "' + seg + '"?', confirmText: 'Ya, Antrikan Broadcast' }))) return;
     try {
       const res = await API().callApi('crm.blastWa', { segmen: seg, pesan }, { isWrite: true });
@@ -1018,7 +1020,9 @@
         const arr = JSON.parse(raw);
         if (Array.isArray(arr)) return arr;
       }
-    } catch (e) {}
+    } catch (e) {
+      renderCrmWaView._autoFetched = false;
+    }
     const isDemo = (typeof API === 'function' && API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
     if (!isDemo) return [];
     const seed = _getTeleRefillSeed();
@@ -1032,7 +1036,9 @@
       if (!skipSync && typeof global.onsSyncSharedList === 'function') {
         global.onsSyncSharedList('tele_refill', list || [], 'replace');
       }
-    } catch (e) {}
+    } catch (e) {
+      renderCrmWaView._autoFetched = false;
+    }
   }
 
   let teleRefillSearchQ = '';
@@ -1376,7 +1382,10 @@
       global.toast('Jadwal refill ' + item.nama_pasien + ' diperbarui +30 hari!', 'ok');
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
     },
-    deleteTeleRefill: (id) => {
+    deleteTeleRefill: async (id) => {
+      const target = _getTeleRefillList().find((x) => x.id === id);
+      const nameLbl = target ? target.nama_pasien : id;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Hapus Pantauan Terapi Rutin', plainText: 'Hapus pasien "' + nameLbl + '" dari pantauan terapi rutin?', confirmText: 'Ya, Hapus' }))) return;
       const list = _getTeleRefillList().filter((x) => x.id !== id);
       _saveTeleRefillList(list);
       global.toast('Pasien dihapus dari pantauan terapi rutin.', 'ok');
@@ -1455,7 +1464,7 @@
       const tglHabis = (document.getElementById('trfTglHabis') || {}).value || '';
       const prog = (document.getElementById('trfProg') || {}).value || 'Hipertensi';
 
-      if (!nama || !wa || !obat) return global.toast('Nama pasien, nomor WA, dan obat wajib diisi!', 'warn');
+      if (!nama || !wa || !obat) return global.toast('Nama pasien, nomor WA, dan obat wajib diisi!', 'warning');
 
       const list = _getTeleRefillList();
       const newId = 'TRF-' + Date.now().toString(36).toUpperCase();

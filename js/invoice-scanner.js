@@ -112,10 +112,15 @@
     if (!s) return '';
 
     // 1. ISO YYYY-MM-DD or YYYY/MM/DD
+    const isValidYmd = (y, mo, d) => {
+      const dt = new Date(Date.UTC(y, mo - 1, d));
+      return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+    };
     let m = s.match(/\b(20\d{2})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/);
     if (m) {
       const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${pad2(mo)}-${pad2(d)}`;
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && isValidYmd(y, mo, d)) return `${y}-${pad2(mo)}-${pad2(d)}`;
+      return '';
     }
 
     // 2. DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
@@ -124,15 +129,18 @@
       let a = Number(m[1]), b = Number(m[2]);
       const y = Number(m[3]);
       if (b > 12 && a <= 12) { const tmp = a; a = b; b = tmp; } // fallback MM/DD/YYYY
-      if (b >= 1 && b <= 12 && a >= 1 && a <= 31) return `${y}-${pad2(b)}-${pad2(a)}`;
+      if (b >= 1 && b <= 12 && a >= 1 && a <= 31 && isValidYmd(y, b, a)) return `${y}-${pad2(b)}-${pad2(a)}`;
+      return '';
     }
 
     // 3. DD/MM/YY (when ED like 30/09/28)
     m = s.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2})\b/);
     if (m) {
-      const a = Number(m[1]), b = Number(m[2]), yy = Number(m[3]);
+      let a = Number(m[1]), b = Number(m[2]);
+      const yy = Number(m[3]);
+      if (b > 12 && a <= 12) { const tmp = a; a = b; b = tmp; }
       const y = 2000 + yy;
-      if (yy >= 24 && yy <= 45 && b >= 1 && b <= 12 && a >= 1 && a <= 31) {
+      if (yy >= 20 && yy <= 45 && b >= 1 && b <= 12 && a >= 1 && a <= 31 && isValidYmd(y, b, a)) {
         return `${y}-${pad2(b)}-${pad2(a)}`;
       }
     }
@@ -322,22 +330,31 @@
     const buf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
     try {
-      const totalPages = Math.min(pdf.numPages || 1, 5);
+      const maxScanPages = 5;
+      const numTotal = pdf.numPages || 1;
+      const totalPages = Math.min(numTotal, maxScanPages);
       const textLinesAll = [];
+      const imagePageNums = [];
 
       for (let p = 1; p <= totalPages; p++) {
         progress(20 + Math.round((p / totalPages) * 45), `Membaca teks halaman ${p}/${totalPages}...`);
         const page = await pdf.getPage(p);
         const tc = await page.getTextContent();
         const rowsByY = {};
+        let pageTextLen = 0;
         (tc.items || []).forEach((it) => {
           const str = String(it.str || '').trim();
           if (!str) return;
+          pageTextLen += str.length;
           const y = Math.round((it.transform && it.transform[5] ? it.transform[5] : 0) / 5) * 5;
           const x = it.transform && it.transform[4] ? it.transform[4] : 0;
           if (!rowsByY[y]) rowsByY[y] = [];
           rowsByY[y].push({ x, str });
         });
+        if (pageTextLen < 15) {
+          imagePageNums.push(p);
+          continue;
+        }
         // Urutkan Y dari atas ke bawah, lalu X dari kiri ke kanan
         Object.keys(rowsByY)
           .map(Number)
@@ -352,16 +369,13 @@
       }
 
       const joined = textLinesAll.join('\n').trim();
-      if (joined.length >= 35) {
-        progress(100, `Teks digital PDF berhasil diekstrak (${totalPages} halaman)!`);
-        return { source: 'PDF_TEXT', text: joined, pageImages: [] };
-      }
-
-      // PDF hasil scan kamera/mesin -> render max 2 halaman pertama ke gambar Canvas
       const pageImages = [];
-      const scanPages = Math.min(pdf.numPages || 1, 2);
-      for (let p = 1; p <= scanPages; p++) {
-        progress(65 + Math.round((p / scanPages) * 20), `Merender halaman scan PDF ${p}/${scanPages}...`);
+      const pagesToRender = (joined.length >= 35 && !imagePageNums.length)
+        ? []
+        : (imagePageNums.length ? imagePageNums : Array.from({ length: totalPages }, (_, idx) => idx + 1));
+      for (let i = 0; i < pagesToRender.length; i++) {
+        const p = pagesToRender[i];
+        progress(65 + Math.round(((i + 1) / pagesToRender.length) * 20), `Merender halaman scan PDF ${p}/${totalPages}...`);
         const page = await pdf.getPage(p);
         const viewport = page.getViewport({ scale: 2.0 });
         const canvas = document.createElement('canvas');
@@ -371,7 +385,14 @@
         await page.render({ canvasContext: ctx, viewport }).promise;
         pageImages.push(canvas.toDataURL('image/png'));
       }
-      return { source: 'PDF_IMAGE', text: '', pageImages };
+      if (numTotal > maxScanPages && typeof global.toast === 'function') {
+        global.toast(`PDF memiliki ${numTotal} halaman; sistem memindai ${maxScanPages} halaman pertama.`, 'warn');
+      }
+      if (joined.length >= 35 && !pageImages.length) {
+        progress(100, `Teks digital PDF berhasil diekstrak (${totalPages} halaman)!`);
+        return { source: 'PDF_TEXT', text: joined, pageImages: [], totalPages: numTotal, truncatedPages: numTotal > maxScanPages };
+      }
+      return { source: pageImages.length && joined.length ? 'PDF_HYBRID' : 'PDF_IMAGE', text: joined, pageImages, totalPages: numTotal, truncatedPages: numTotal > maxScanPages };
     } finally {
       if (pdf && typeof pdf.destroy === 'function') {
         try { await pdf.destroy(); } catch (_) {}
@@ -625,7 +646,7 @@
 
     // 2. Nomor Batch
     let noBatch = '';
-    const batM = cleanChunk.match(/(?:NO\.?\s*BATCH|BATCH|LOT|BN|B\.N)\s*[:.#-]?\s*([A-Z0-9][A-Z0-9\-\/]{2,18})/i);
+    const batM = cleanChunk.match(/(?:NO\.?\s*BATCH|BATCH(?:\s*NO)?|LOT|BN|B\.N)\s*[:.#-]?\s*(?!(?:EXP|ED|TGL|QTY|RP)\b)([A-Z0-9][A-Z0-9\-\/]{2,18})/i);
     if (batM) {
       noBatch = batM[1].toUpperCase();
     } else {
@@ -638,13 +659,15 @@
     // 3. Qty & Konversi Satuan (Box / Strip -> Satuan Dasar)
     let rawQty = 0;
     let detectedUnit = '';
-    const unitRx = /(\d+(?:[.,]\d+)?)\s*(BOX|KOTAK|KTK|DUS|CARTON|STRIP|STR|BLISTER|TUBE|BOTOL|BTL|FLS|VIAL|AMPUL|SACHET|PCS|TAB(?:LET)?|KAP(?:SUL|LET)?)\b/i;
-    const qtyExplicit = cleanChunk.match(/(?:QTY|JUMLAH|JML)\s*[:=]?\s*(\d+)(?:\s*([A-Za-z]+))?/i);
+    const unitWordPat = '(?:BOX|KOTAK|KTK|DUS|CARTON|STRIP|STR|BLISTER|TUBE|BOTOL|BTL|FLS|VIAL|AMPUL|SACHET|PCS|TAB(?:LET)?|KAP(?:SUL|LET)?)';
+    const unitRx = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${unitWordPat}\\b`, 'i');
+    const qtyExplicit = cleanChunk.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*(\\d+)(?:\\s*${unitWordPat}\\b)?`, 'i'));
     const unitMatch = cleanChunk.match(unitRx);
 
     if (qtyExplicit) {
       rawQty = Number(qtyExplicit[1] || 0);
-      detectedUnit = (qtyExplicit[2] || (unitMatch ? unitMatch[2] : '') || '').toUpperCase();
+      const rawUnitPart = cleanChunk.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*\\d+\\s*(${unitWordPat})\\b`, 'i'));
+      detectedUnit = ((rawUnitPart && rawUnitPart[1]) || (unitMatch ? unitMatch[2] : '') || '').toUpperCase();
     } else if (unitMatch) {
       rawQty = Math.round(Number(String(unitMatch[1]).replace(',', '.')) || 0);
       detectedUnit = String(unitMatch[2] || '').toUpperCase();
@@ -701,12 +724,13 @@
     if (noBatch) moneyScope = moneyScope.split(noBatch).join(' ');
 
     const moneyMatches = [];
-    const moneyRx = /(?:(?:RP\.?|HRG|HARGA|@|SUBTOTAL|TOTAL|NETTO)\s*[:.]?\s*)(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{3,9})|(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,9})/gi;
+    const moneyRx = /(?:(?:RP\.?|HRG|HARGA|@|SUBTOTAL|TOTAL|NETTO)\s*[:.]?\s*)(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{2,9})|(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,9})/gi;
     let mm;
     while ((mm = moneyRx.exec(moneyScope)) !== null) {
       const rawNumToken = mm[1] || mm[2];
       const val = parseIdMoney(rawNumToken);
-      if (val >= 100 && val <= 500000000) {
+      const minMoney = mm[1] ? 10 : 100;
+      if (val >= minMoney && val <= 500000000) {
         const prefix = (mm[0] || '').toUpperCase();
         moneyMatches.push({
           val,
@@ -833,10 +857,12 @@
     const discM = text.match(/(?:DISKON\s*(?:FAKTUR|PBF|TOTAL)?|POTONGAN)\s*[:.]?\s*(?:RP\.?\s*)?([\d.,]{3,})/i);
     if (discM) result.header.diskon_pbf = parseIdMoney(discM[1]);
 
-    const ppnM = text.match(/PPN(?:\s*MASUKAN|\s*\d+%)?\s*[:.]?\s*(?:RP\.?\s*)?([\d.,]{4,})/i);
+    const ppnM = text.match(/PPN(?:\s*MASUKAN)?(?:\s*\d+\s*%)?\s*[:.]?\s*(?:RP\.?\s*)?([\d.,]+)/i);
     if (ppnM) {
-      result.header.ppn_masukan = parseIdMoney(ppnM[1]);
-    } else if (/PPN\s*(?:11|12)\s*%/i.test(text)) {
+      const parsedPpn = parseIdMoney(ppnM[1]);
+      if (parsedPpn > 0) result.header.ppn_masukan = parsedPpn;
+    }
+    if (!result.header.ppn_masukan && /PPN\s*(?:11|12)\s*%/i.test(text)) {
       result.meta.autoPpn11 = true;
     }
 

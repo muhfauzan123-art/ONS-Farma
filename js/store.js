@@ -43,15 +43,14 @@
     { key: 'users:jadwal', label: 'Isi & Atur Jadwal Kerja 2-Shift Staf (Delegasi)', group: 'Sistem' },
     { key: 'users:presensi', label: 'Riwayat Presensi & Jam Masuk', group: 'Sistem' },
     { key: 'settings', label: 'Pengaturan Apotek & Akun', group: 'Sistem' },
-    { key: 'settings:audit', label: 'Edit Sistem Audit & Log Audit', group: 'Sistem' },
-    { key: 'mobile-preview', label: 'Tampilan Mode HP', group: 'Sistem' }
+    { key: 'settings:audit', label: 'Edit Sistem Audit & Log Audit', group: 'Sistem' }
   ];
 
   const ALL_PERM_KEYS = RBAC_MODULE_CATALOG.map((m) => m.key);
   const DEFAULT_ROLE_PERMS = {
     Pemilik: ALL_PERM_KEYS.slice(),
     APJ: ALL_PERM_KEYS.slice(),
-    Kasir: ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'omnichannel', 'tutup-shift', 'mobile-preview', 'kontak']
+    Kasir: ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'omnichannel', 'tutup-shift', 'kontak']
   };
 
   function _safeB64(s) {
@@ -533,9 +532,13 @@
       if (isNaN(dtOrOffsetDays.getTime())) return '';
       return `${dtOrOffsetDays.getFullYear()}-${_pad2Date(dtOrOffsetDays.getMonth() + 1)}-${_pad2Date(dtOrOffsetDays.getDate())}`;
     }
-    if (dtOrOffsetDays) {
-      const n = normalizeDateIso(dtOrOffsetDays);
-      if (n) return n;
+    if (typeof dtOrOffsetDays === 'string') {
+      const trimmed = dtOrOffsetDays.trim();
+      if (!trimmed) {
+        const d = new Date();
+        return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())}`;
+      }
+      return normalizeDateIso(trimmed) || '';
     }
     const d = new Date();
     return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())}`;
@@ -576,11 +579,15 @@
         return `${dtIso.getFullYear()}-${_pad2Date(dtIso.getMonth() + 1)}-${_pad2Date(dtIso.getDate())}`;
       }
     }
+    const isCalYmd = (yr, mo, dy) => {
+      const c = new Date(Date.UTC(yr, mo - 1, dy));
+      return c.getUTCFullYear() === yr && c.getUTCMonth() === mo - 1 && c.getUTCDate() === dy;
+    };
     // Already YYYY-MM-DD (with optional time)
     let m = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
     if (m) {
       const yr = Number(m[1]), mo = Number(m[2]), dy = Number(m[3]);
-      if (yr >= 1900 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+      if (yr >= 1900 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 && isCalYmd(yr, mo, dy)) {
         return `${yr}-${_pad2Date(mo)}-${_pad2Date(dy)}`;
       }
     }
@@ -589,16 +596,19 @@
     if (m) {
       let dy = Number(m[1]), mo = Number(m[2]), yr = Number(m[3]);
       if (mo > 12 && dy <= 12) { const tmp = dy; dy = mo; mo = tmp; }
-      if (yr >= 1900 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+      if (yr >= 1900 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 && isCalYmd(yr, mo, dy)) {
         return `${yr}-${_pad2Date(mo)}-${_pad2Date(dy)}`;
       }
     }
     // DD-MM-YY or DD/MM/YY
     m = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2})$/);
     if (m) {
-      let dy = Number(m[1]), mo = Number(m[2]), yr = 2000 + Number(m[3]);
+      let dy = Number(m[1]), mo = Number(m[2]);
+      const yy = Number(m[3]);
+      const curYy = new Date().getFullYear() % 100;
+      const yr = yy <= (curYy + 15) ? (2000 + yy) : (1900 + yy);
       if (mo > 12 && dy <= 12) { const tmp = dy; dy = mo; mo = tmp; }
-      if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+      if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 && isCalYmd(yr, mo, dy)) {
         return `${yr}-${_pad2Date(mo)}-${_pad2Date(dy)}`;
       }
     }
@@ -665,13 +675,27 @@
     let res = 9999;
     if (iso) {
       const ms = new Date(iso + 'T00:00:00').getTime() - nowTs;
-      if (!isNaN(ms)) res = Math.ceil(ms / 86400000);
+      if (!isNaN(ms)) {
+        res = Math.ceil(ms / 86400000);
+        if (Object.is(res, -0) || res === 0) res = 0;
+      }
     }
     if (isPrim) {
       if (_DAYS_UNTIL_CACHE.size > 4000) _DAYS_UNTIL_CACHE.clear();
       _DAYS_UNTIL_CACHE.set(dateStr, res);
     }
     return res;
+  }
+
+  function yearsOld(dateStr) {
+    const iso = normalizeDateIso(dateStr);
+    if (!iso) return null;
+    const p = iso.split('-').map(Number);
+    if (p.length !== 3 || !p[0] || !p[1] || !p[2]) return null;
+    const nowP = localYmd(0).split('-').map(Number);
+    let age = nowP[0] - p[0];
+    if (nowP[1] < p[1] || (nowP[1] === p[1] && nowP[2] < p[2])) age--;
+    return Math.max(0, age);
   }
 
   function bpomBadge(gol) {
@@ -744,11 +768,13 @@
   }
 
   function canAccessView(viewId) {
+    if (viewId === 'mobile-preview') return false;
     const r = getRole();
     if (r === 'Pemilik') return true;
     const perms = getUserPermissions(AppState.user);
     const hasMod = (m) => perms.includes(m) || perms.some((p) => String(p).startsWith(m + ':'));
-    if (viewId === 'billing' || viewId === 'doc-engine') return canSeeFinancialCost();
+    if (viewId === 'billing') return canSeeFinancialCost() && (r === 'Pemilik' || hasMod('billing'));
+    if (viewId === 'doc-engine') return canSeeFinancialCost();
     if (viewId === 'konsinyasi') return hasMod('konsinyasi') || perms.some((p) => String(p).startsWith('faktur:konsinyasi'));
     if (viewId === 'faktur') {
       return perms.includes('faktur') || hasMod('defecta') || perms.some((p) => String(p).startsWith('faktur:') && !String(p).startsWith('faktur:konsinyasi'));
@@ -3957,7 +3983,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.136.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.137.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4260,6 +4286,7 @@
     normalizeMediaUrl,
     formatTgl,
     daysUntil,
+    yearsOld,
     bpomBadge,
     getRole,
     RBAC_MODULE_CATALOG,

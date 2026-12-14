@@ -262,7 +262,8 @@
       out.SUBTOTAL = out.ITEM.reduce((s, it) => s + Number(it.SUBTOTAL || 0), 0) || Number(out.TOTAL || 0);
     }
     if (out.TOTAL === undefined) {
-      out.TOTAL = Math.max(0, Number(out.SUBTOTAL || 0) - Number(out.DISKON || 0) + Number(out.PPN || 0));
+      const extraFeeSum = Number(out.TUSLAH || 0) + Number(out.EMBALASE || 0) + Number(out.ONGKIR || 0) + Number(out.BIAYA_LAIN || 0) + Number(out.PEMBULATAN || 0);
+      out.TOTAL = Math.max(0, Number(out.SUBTOTAL || 0) - Number(out.DISKON || 0) + Number(out.PPN || 0) + extraFeeSum);
     }
     return out;
   }

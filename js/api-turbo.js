@@ -390,7 +390,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.136.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.137.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -431,7 +431,7 @@
             if (sameAuthScope && !global._isScreenLocked && typeof global._onApiWriteSuccess === 'function') {
               try { global._onApiWriteSuccess(action, data || {}, json.data); } catch (_) {}
             }
-          } else if (sameAuthScope && !global._isScreenLocked && _cacheGen === callGen) {
+          } else if (action !== 'batch' && sameAuthScope && !global._isScreenLocked && _cacheGen === callGen) {
             setCachedRead(action, data, json.data, callScopeTag);
           }
 
@@ -472,27 +472,31 @@
   /**
    * Tick Batcher: Menggabungkan beberapa panggilan paralel dalam satu event-loop tick
    */
-  function callBatched(action, data) {
-    if (isDemoMode()) return callApi(action, data);
+  function callBatched(action, data, opts) {
+    if (isDemoMode()) return callApi(action, data, opts);
     return new Promise((resolve, reject) => {
-      _batchQueue.push({ action, data, resolve, reject });
+      _batchQueue.push({ action, data, opts: opts || null, resolve, reject });
       if (!_batchScheduled) {
         _batchScheduled = true;
         queueMicrotask(async () => {
           const jobs = _batchQueue.splice(0, _batchQueue.length);
           _batchScheduled = false;
           if (jobs.length === 1) {
-            try { resolve(await callApi(jobs[0].action, jobs[0].data)); } catch (e) { jobs[0].reject(e); }
+            try { resolve(await callApi(jobs[0].action, jobs[0].data, jobs[0].opts)); } catch (e) { jobs[0].reject(e); }
             return;
           }
           const batchHadToken = Boolean(getSession() && getSession().token);
           const batchScopeTag = _getCacheScopeTag();
           const batchGen = _cacheGen;
           const _isReadOnlyBatchAction = (act) => !/(\.save|\.create|\.update|\.delete|\.approve|\.reject|\.cancel|\.checkout|\.voidReturn|\.syncOfflineQueue|\.settle|\.returnUnsold|\.pay|\.log|\.upload|\.backup|\.restore|\.reset|Receive|Send|Approve|Terbit|Potongan|Ubah|Bulk)/i.test(String(act || ''));
+          const batchHasWrite = jobs.some((j) => (j.opts && j.opts.isWrite) || !_isReadOnlyBatchAction(j.action));
+          const maxBatchTimeout = jobs.reduce((mx, j) => Math.max(mx, Number(j.opts && j.opts.timeoutMs) || 0), 0);
           try {
+            const batchCallOpts = { isWrite: batchHasWrite };
+            if (maxBatchTimeout > 0) batchCallOpts.timeoutMs = maxBatchTimeout;
             const batchRes = await callApi('batch', {
               calls: jobs.map((j) => ({ action: j.action, data: j.data }))
-            });
+            }, batchCallOpts);
             const list = (batchRes && batchRes.calls) || [];
             const postSes = getSession();
             const sameAuthScope = !batchHadToken || (Boolean(postSes && postSes.token) && _getCacheScopeTag() === batchScopeTag);
@@ -544,8 +548,8 @@
 
   function _matchesCurrentOfflineScope(it) {
     if (!it || typeof it !== 'object') return false;
-    const ses = getSession();
-    if (!ses || !ses.user) return true;
+    const ses = getSession() || (global._isScreenLocked && typeof global._getLockedOfflineScope === 'function' ? global._getLockedOfflineScope() : null);
+    if (!ses || !ses.user) return false;
     const curUid = String(ses.user.id_user || ses.user.username || '').trim();
     const curBr = String(ses.cabang_id || (ses.user && ses.user.cabang_id) || '').trim();
     if (it._queued_uid && curUid && String(it._queued_uid) !== curUid) return false;

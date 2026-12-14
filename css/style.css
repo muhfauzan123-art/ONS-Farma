@@ -2613,7 +2613,7 @@ html.dark .ons-scan-zone {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.58);
-  z-index: 9980;
+  z-index: 10025;
   display: flex;
   justify-content: flex-end;
   animation: onsBackdropFade 0.1s ease-out both;
@@ -8406,10 +8406,6 @@ html.dark .ons-subhero-banner .w-12.h-12.rounded-2xl {
   .ons-shortcut-kbd {
     display: none !important;
   }
-  /* Sembunyikan menu "Tampilan Mode HP" saat aplikasi sudah dibuka di HP */
-  [data-nav-group-id="mobile-preview"] {
-    display: none !important;
-  }
   /* Perlebar area kolom kanan panel Kasir HP agar dropdown Kanal Penjualan & Kode Eksternal lega */
   .ons-pos-fee-row {
     grid-template-columns: minmax(96px, 0.9fr) minmax(156px, 1.35fr) !important;
@@ -8418,7 +8414,7 @@ html.dark .ons-subhero-banner .w-12.h-12.rounded-2xl {
     max-width: 175px;
   }
   /* Ruang ekstra bawah saat sticky quick-checkout POS mobile tampil */
-  #mainViewSlot:has(.ons-pos-mobile-checkout-dock) {
+  #mainViewSlot:has(.ons-pos-mobile-checkout-dock:not(.hidden)) {
     padding-bottom: calc(9.2rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
@@ -10346,12 +10342,12 @@ html.dark .ons-glance-tile {
     margin: 0 !important;
     box-shadow: 0 -6px 24px -6px rgba(15, 23, 42, 0.22), 0 8px 20px -6px rgba(0, 80, 202, 0.28) !important;
   }
-  #mainViewSlot:has(.ons-pos-mobile-checkout-dock) {
+  #mainViewSlot:has(.ons-pos-mobile-checkout-dock:not(.hidden)) {
     padding-bottom: calc(11.6rem + env(safe-area-inset-bottom, 16px)) !important;
   }
 }
 @media (min-width: 768px) and (max-width: 1023.98px) {
-  #mainViewSlot:has(.ons-pos-mobile-checkout-dock) {
+  #mainViewSlot:has(.ons-pos-mobile-checkout-dock:not(.hidden)) {
     padding-bottom: 1.5rem !important;
   }
 }
@@ -10367,7 +10363,7 @@ html.dark .ons-glance-tile {
   #mainViewSlot {
     padding: 0.72rem 0.65rem calc(5.85rem + env(safe-area-inset-bottom, 16px)) !important;
   }
-  #mainViewSlot:has(.ons-pos-mobile-checkout-dock) {
+  #mainViewSlot:has(.ons-pos-mobile-checkout-dock:not(.hidden)) {
     padding-bottom: calc(12rem + env(safe-area-inset-bottom, 18px)) !important;
   }
 
@@ -10950,4 +10946,95 @@ html.dark .ons-action-guide {
   .ons-action-guide {
     padding: 0.85rem 1rem;
   }
+}
+
+/* ============================================================================
+   v18.137.0 Dashboard Upgrade + Table Compact Alignment + Mobile Polish
+   ============================================================================ */
+#mainViewSlot .ons-table.is-compact th {
+  padding: 0.56rem 0.64rem !important;
+}
+#mainViewSlot .ons-table.is-compact td {
+  padding: 0.56rem 0.64rem !important;
+}
+.ons-dash-pill-cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1rem 0.42rem;
+  border-radius: 9999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1.2;
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--ons-text-main, #0F172A);
+}
+.ons-dash-pill-cnt.is-emerald {
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+}
+.ons-dash-pill-cnt.is-amber {
+  background: rgba(245, 158, 11, 0.16);
+  color: #B45309;
+}
+.ons-dash-pill-cnt.is-rose {
+  background: rgba(244, 63, 94, 0.16);
+  color: #BE123C;
+}
+.ons-dash-pill-cnt.is-blue {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1D4ED8;
+}
+html.dark .ons-dash-pill-cnt {
+  background: rgba(148, 163, 184, 0.2);
+  color: #E2E8F0;
+}
+html.dark .ons-dash-pill-cnt.is-emerald {
+  background: rgba(16, 185, 129, 0.24);
+  color: #6EE7B7;
+}
+html.dark .ons-dash-pill-cnt.is-amber {
+  background: rgba(245, 158, 11, 0.24);
+  color: #FCD34D;
+}
+html.dark .ons-dash-pill-cnt.is-rose {
+  background: rgba(244, 63, 94, 0.24);
+  color: #FDA4AF;
+}
+html.dark .ons-dash-pill-cnt.is-blue {
+  background: rgba(56, 189, 248, 0.24);
+  color: #7DD3FC;
+}
+.ons-dash-tab-btn.is-active .ons-dash-pill-cnt,
+.ons-dash-tab-btn.active .ons-dash-pill-cnt {
+  background: rgba(255, 255, 255, 0.24) !important;
+  color: #FFFFFF !important;
+}
+.ons-hero-pulse-pill {
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(8px);
+  transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.ons-hero-pulse-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.34);
+  transform: translateY(-1px);
+}
+.ons-kpi-meter {
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+html.dark .ons-kpi-meter {
+  background: rgba(148, 163, 184, 0.22);
+}
+.ons-kpi-meter-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }

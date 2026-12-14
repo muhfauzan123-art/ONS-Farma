@@ -589,9 +589,26 @@
     global.renderActiveView();
   };
 
+  let _pemSearchTimer = null;
   global.setPemeriksaanSearch = (val) => {
     searchQ = String(val || '');
-    global.renderActiveView();
+    if (_pemSearchTimer) clearTimeout(_pemSearchTimer);
+    _pemSearchTimer = setTimeout(() => {
+      _pemSearchTimer = null;
+      const el = document.activeElement;
+      const wasSearch = el && el.id === 'pemSearchInput';
+      const selStart = wasSearch ? el.selectionStart : null;
+      global.renderActiveView();
+      if (wasSearch) {
+        const nextEl = document.getElementById('pemSearchInput');
+        if (nextEl) {
+          nextEl.focus();
+          if (selStart !== null) {
+            try { nextEl.setSelectionRange(selStart, selStart); } catch (_) {}
+          }
+        }
+      }
+    }, 200);
   };
 
   global.setPemeriksaanFilter = (mode) => {
@@ -654,8 +671,16 @@
 
     if (subTab === 'semua') {
       const tensiHigh = allRows.filter((r) => Number(r.tensi_sistol || 0) >= 130 || Number(r.tensi_diastol || 0) >= 80).length;
-      const gulaHigh = allRows.filter((r) => r.status_gula && r.status_gula !== 'NORMAL').length;
-      const lipidAuHigh = allRows.filter((r) => (r.status_kolesterol && r.status_kolesterol !== 'NORMAL') || (r.status_asam_urat && r.status_asam_urat !== 'NORMAL')).length;
+      const gulaHigh = allRows.filter((r) => {
+        const sg = r.status_gula || evalPemeriksaanStatus(r).status_gula;
+        return sg && sg !== 'NORMAL';
+      }).length;
+      const lipidAuHigh = allRows.filter((r) => {
+        const ev = (r.status_kolesterol && r.status_asam_urat) ? r : evalPemeriksaanStatus(r);
+        const sk = r.status_kolesterol || ev.status_kolesterol;
+        const sa = r.status_asam_urat || ev.status_asam_urat;
+        return (sk && sk !== 'NORMAL') || (sa && sa !== 'NORMAL');
+      }).length;
       return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
         <div class="ons-glance-tile">
           <div class="flex items-center justify-between gap-1.5">
@@ -1028,7 +1053,7 @@
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-2 w-full sm:flex-1 sm:min-w-0">
-            <input type="text" value="${S().esc(searchQ)}" oninput="window.setPemeriksaanSearch(this.value)" class="ons-input w-full sm:max-w-xs text-xs rounded-xl" placeholder="Cari pasien, No. WA, terapi, atau kode cek..."/>
+            <input id="pemSearchInput" type="text" value="${S().esc(searchQ)}" oninput="window.setPemeriksaanSearch(this.value)" class="ons-input w-full sm:max-w-xs text-xs rounded-xl" placeholder="Cari pasien, No. WA, terapi, atau kode cek..."/>
             <select onchange="window.setPemeriksaanFilter(this.value)" class="ons-select w-full sm:w-56 text-xs rounded-xl">
               <option value="SEMUA" ${filterMode === 'SEMUA' ? 'selected' : ''}>Semua Status Pemeriksaan</option>
               <option value="KRISIS" ${filterMode === 'KRISIS' ? 'selected' : ''}>Prioritas Kritis / Rujuk Dokter</option>
