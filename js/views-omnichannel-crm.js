@@ -285,8 +285,8 @@
       <div class="ons-card p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="ons-tab-bar">
-            ${['SEMUA', 'BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SELESAI'].map((st) =>
-              `<button onclick="ONSViewsOmniCrm.setOmniFilter('${st}')" class="ons-tab-btn ${omniFilterStatus === st ? 'active' : ''}">${st.replace('_', ' ')}</button>`
+            ${['SEMUA', 'BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SIAP_KIRIM', 'DIKIRIM_KURIR', 'SELESAI', 'BATAL'].map((st) =>
+              `<button onclick="ONSViewsOmniCrm.setOmniFilter('${st}')" class="ons-tab-btn ${omniFilterStatus === st ? 'active' : ''}">${st.replace(/_/g, ' ')}</button>`
             ).join('')}
           </div>
           <div class="flex gap-2">
@@ -300,6 +300,9 @@
             const items = parseItemsJson(o.items_json);
             const flow = OMNI_STATUS_FLOW[o.status_order] || OMNI_STATUS_FLOW.BARU;
             const grandEst = Number(o.total_estimasi || 0);
+            const metodeHtml = (o.kurir && !/^(PICKUP|AMBIL|-)$/i.test(String(o.kurir).trim()))
+              ? `<b>Kirim Kurir (${S().esc(o.kurir)})</b>${o.alamat_kirim ? ` &bull; ${S().esc(o.alamat_kirim)}` : ''}`
+              : '<b>Ambil Langsung di Apotek (Pick Up)</b>';
             return `<div class="p-3.5 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div class="space-y-1 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
@@ -309,7 +312,7 @@
                   <span class="text-[11px]" style="color:var(--ons-text-soft)">${S().formatTgl(o.tanggal, true)}</span>
                 </div>
                 <div class="text-sm font-bold">${S().esc(o.nama_pelanggan)} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">&bull; ${S().esc(o.no_wa)}</span></div>
-                <div class="text-xs" style="color:var(--ons-text-soft)">Metode: <b>Ambil Langsung di Apotek (Pick Up)</b></div>
+                <div class="text-xs" style="color:var(--ons-text-soft)">Metode: ${metodeHtml}</div>
                 <div class="text-xs">
                   Item: ${items.map((it) => `${S().esc(it.nama || it.id_obat)} x${it.qty}`).join(', ') || 'Lihat catatan resep'}
                   ${o.no_invoice_pos ? ` &bull; Nota POS: <span class="font-mono-num text-emerald-600 font-bold">${S().esc(o.no_invoice_pos)}</span>` : ''}

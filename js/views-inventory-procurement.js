@@ -13710,6 +13710,13 @@
     global.renderActiveView();
   };
 
+  global.removeConvertedPlans = (planIds) => {
+    const idSet = new Set((Array.isArray(planIds) ? planIds : []).map(String).filter(Boolean));
+    if (!idSet.size) return;
+    const plans = _readLocalList(PLANS_KEY);
+    _writeLocalList(PLANS_KEY, plans.filter((x) => !idSet.has(String(x.id_plan))));
+  };
+
   global.convertSinglePlanToSp = (idPlan) => {
     const plans = _readLocalList(PLANS_KEY);
     const p = plans.find((x) => x.id_plan === idPlan);
@@ -13717,8 +13724,7 @@
     const jenis = typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp(p) : (p.jenis_sp || 'REGULER');
     p.jenis_sp = jenis;
     if (typeof global.openSpModalFromPlans === 'function') {
-      _writeLocalList(PLANS_KEY, plans.filter((x) => x.id_plan !== idPlan));
-      global.openSpModalFromPlans(p.nama_supplier, jenis, [p], 'Dari Rencana Pembelian: ' + (p.keterangan || ''));
+      global.openSpModalFromPlans(p.nama_supplier, jenis, [p], 'Dari Rencana Pembelian: ' + (p.keterangan || ''), [idPlan]);
     }
   };
 
@@ -13740,12 +13746,11 @@
 
     const groups = Object.values(groupKeyMap);
 
-    // Jika seluruh produk yang dipilih adalah 1 PBF dan 1 Jenis SP yang sama: buka editor modal
+    // Jika seluruh produk yang dipilih adalah 1 PBF dan 1 Jenis SP yang sama: buka editor modal tanpa menghapus rencana sebelum SP tersimpan
     if (groups.length === 1) {
       const grp = groups[0];
-      _writeLocalList(PLANS_KEY, plans.filter((p) => !p.selected));
       if (typeof global.openSpModalFromPlans === 'function') {
-        global.openSpModalFromPlans(grp.sup, grp.jenis, grp.items, 'Konversi ' + grp.items.length + ' item Rencana Pembelian [' + grp.jenis + ']');
+        global.openSpModalFromPlans(grp.sup, grp.jenis, grp.items, 'Konversi ' + grp.items.length + ' item Rencana Pembelian [' + grp.jenis + ']', grp.items.map((x) => x.id_plan));
       }
       return;
     }
@@ -13763,6 +13768,7 @@
     if (!okSplit) return;
 
     let createdCount = 0;
+    const convertedPlanIds = new Set();
     const st = S().AppState;
     for (const grp of groups) {
       const pbfObj = (st.supplierPbf || []).find((p) => p.nama_pbf === grp.sup || p.id_pbf === grp.sup);
@@ -13796,14 +13802,24 @@
           create_doc: false,
           catatan: 'Dikonversi otomatis dari Rencana Pembelian [' + grp.jenis + ']'
         }, { isWrite: true });
+        grp.items.forEach((it) => convertedPlanIds.add(String(it.id_plan)));
         createdCount++;
       } catch (err) {
         console.error('Gagal membuat SP untuk ' + grp.sup + ' [' + grp.jenis + ']', err);
       }
     }
 
-    _writeLocalList(PLANS_KEY, plans.filter((p) => !p.selected));
-    global.toast(`Berhasil menerbitkan ${createdCount} Surat Pesanan resmi terpisah sesuai regulasi BPOM!`, 'ok');
+    if (convertedPlanIds.size > 0) {
+      _writeLocalList(PLANS_KEY, plans.filter((p) => !convertedPlanIds.has(String(p.id_plan))));
+    }
+    if (createdCount === groups.length) {
+      global.toast(`Berhasil menerbitkan ${createdCount} Surat Pesanan resmi terpisah sesuai regulasi BPOM!`, 'ok');
+    } else if (createdCount > 0) {
+      global.toast(`${createdCount} dari ${groups.length} SP terbit; item SP yang gagal tetap tersimpan di Rencana Pembelian.`, 'warn');
+    } else {
+      global.toast('Gagal menerbitkan Surat Pesanan. Rencana pembelian tetap tersimpan.', 'err');
+      return;
+    }
     await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
   };
@@ -15024,11 +15040,13 @@
         jenis_penerimaan: jenisPenerimaan,
         status_bayar: jenisPenerimaan === 'KONSINYASI' ? 'KONSINYASI' : (grnHeader.status_bayar || 'BELUM_LUNAS'),
         catatan: grnHeader.catatan || '',
+        items_hpp_net: true,
         items: (() => {
           const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
           const isNonPkp = String(prof.status_pkp || 'NON_PKP').toUpperCase() !== 'PKP';
           const ppnVal = Number(grnHeader.ppn_masukan || 0);
           const netAfterHdrDisc = Math.max(0, totalBruto - diskonTotal);
+          const hdrDiscRatioSubmit = (totalBruto > 0 && diskonTotal > 0) ? (netAfterHdrDisc / totalBruto) : 1;
           const taxFactor = isInclTaxSubmit
             ? ((!isNonPkp && ppnVal > 0 && ppnVal < netAfterHdrDisc) ? (1 - (ppnVal / netAfterHdrDisc)) : 1)
             : ((isNonPkp && ppnVal > 0 && netAfterHdrDisc > 0) ? (1 + (ppnVal / netAfterHdrDisc)) : 1);
@@ -15047,7 +15065,7 @@
               };
             }
             const netRowUnit = Math.max(0, Number(it.hpp_unit || 0) - (Number(it.diskon_item || 0) / q));
-            const finalHpp = Math.round(netRowUnit * taxFactor);
+            const finalHpp = Math.round(netRowUnit * hdrDiscRatioSubmit * taxFactor);
             return {
               id_obat: it.id_obat,
               no_batch: String(it.no_batch || '').trim(),
@@ -17845,7 +17863,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.132.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.133.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

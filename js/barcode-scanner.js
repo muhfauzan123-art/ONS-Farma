@@ -294,11 +294,15 @@
         const reader = new ZXing.BrowserMultiFormatReader();
         zxingReader = reader;
         if (statusEl()) statusEl().textContent = 'Kamera aktif (ZXing) — arahkan ke barcode/QR';
-        zxingControls = reader.decodeFromStream(stream, vid, (result) => {
+        zxingControls = await reader.decodeFromStream(stream, vid, (result) => {
           if (result && typeof result.getText === 'function' && result.getText()) {
             handleDetected(result.getText());
           }
         });
+        if (stopped && zxingControls && typeof zxingControls.stop === 'function') {
+          try { zxingControls.stop(); } catch (_) {}
+          zxingControls = null;
+        }
       } catch (zErr) {
         const msg = (zErr && zErr.message) || 'Kamera aktif tanpa deteksi otomatis; ketik/scan manual di bawah.';
         if (statusEl()) statusEl().textContent = msg;

@@ -326,6 +326,7 @@
 
   let spEditingId = '';
   let spActiveDraftLocalId = '';
+  let spDraftPlanIds = [];
   let spDraftTanggal = '';
   let spDraftPbfId = '';
   let spDraftGol = 'REGULER';
@@ -1608,15 +1609,8 @@
     </div>`;
   }
 
-  function buildCreateSpModalHtml() {
+  function _renderSpCatalogCandidatesHtml() {
     const st = S().AppState;
-    const prof = S().getStoreProfile();
-    const pbfs = st.supplierPbf || [];
-    if (!spDraftPbfId && pbfs[0]) spDraftPbfId = pbfs[0].id_pbf;
-    if (!spDraftTanggal) spDraftTanggal = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
-    if (!spDraftDueDate && spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
-    if (!spDraftPemesan) spDraftPemesan = prof.nama_pemilik || prof.nama_apj || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
-    const isEdit = Boolean(spEditingId);
     const dq = spDraftSearch.trim().toLowerCase();
     const resolver = typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp : null;
     const candidates = (st.masterObat || []).filter((o) => {
@@ -1627,6 +1621,66 @@
       const bMatch = resolver && resolver(b) === spDraftGol ? 0 : 1;
       return aMatch - bMatch;
     }).slice(0, 16);
+    const pendingMap = buildPendingSpQtyMap(st);
+    return candidates.length ? candidates.map((o) => {
+      const stok = S().getSellableStok(o.id_obat);
+      const sedang = Number(pendingMap[o.id_obat] || 0);
+      const oGol = resolver ? resolver(o) : (o.golongan_bpom || 'REGULER');
+      const isMatch = oGol === spDraftGol;
+      return `<div class="p-2 rounded-lg border flex items-center justify-between gap-2 text-xs" style="border-color:${isMatch ? 'var(--ons-border)' : 'rgba(239, 68, 68, 0.35)'};background:var(--ons-bg-subtle)">
+        <div class="min-w-0">
+          <div class="font-bold truncate flex items-center gap-1.5">
+            <span class="truncate">${S().esc(o.nama_dagang)}</span>
+            <span class="badge-bpom ${isMatch ? (oGol === 'REGULER' ? 'bpom-bebas' : 'bpom-keras') : 'bpom-terbatas'} text-[9px] shrink-0">${oGol}</span>
+          </div>
+          <div class="text-[10px]" style="color:var(--ons-text-soft)">Stok: <b>${stok}</b> &bull; Dipesan: <b>${sedang}</b> &bull; HPP: ${S().rp(o.hpp_terakhir || o.hpp_avg || 0)}</div>
+        </div>
+        ${isMatch ? `
+          <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 shrink-0">+ Tambah</button>
+        ` : `
+          <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" aria-label="Beda Golongan SP" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2 text-rose-600 border border-rose-300 dark:border-rose-800 shrink-0 font-semibold" title="Obat ${oGol} tidak boleh masuk ke SP ${spDraftGol}">Beda SP</button>
+        `}
+      </div>`;
+    }).join('') : '<div class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Produk tidak ditemukan.</div>';
+  }
+
+  function _syncSpDraftDomInputs(skipKey) {
+    if (typeof document === 'undefined') return;
+    if (skipKey !== 'no_sp') {
+      const noEl = document.getElementById('spDraftNoInp');
+      if (noEl) spDraftNoSp = noEl.value;
+    }
+    if (skipKey !== 'tanggal') {
+      const tglEl = document.getElementById('spDraftTglInp');
+      if (tglEl && tglEl.value) spDraftTanggal = tglEl.value;
+    }
+    if (skipKey !== 'due_date' && spDraftPayMethod !== 'TUNAI') {
+      const dueEl = document.getElementById('spDraftDueInp');
+      if (dueEl && dueEl.value) spDraftDueDate = dueEl.value;
+    }
+    if (skipKey !== 'pemesan') {
+      const pemEl = document.getElementById('spDraftPemesanInp');
+      if (pemEl) spDraftPemesan = pemEl.value;
+    }
+    if (skipKey !== 'catatan') {
+      const catEl = document.getElementById('spDraftCatatanInp');
+      if (catEl) spDraftCatatan = catEl.value;
+    }
+    if (skipKey !== 'search') {
+      const srcEl = document.getElementById('spDraftSearchInp');
+      if (srcEl) spDraftSearch = srcEl.value;
+    }
+  }
+
+  function buildCreateSpModalHtml() {
+    const st = S().AppState;
+    const prof = S().getStoreProfile();
+    const pbfs = st.supplierPbf || [];
+    if (!spDraftPbfId && pbfs[0]) spDraftPbfId = pbfs[0].id_pbf;
+    if (!spDraftTanggal) spDraftTanggal = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    if (!spDraftDueDate && spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
+    if (!spDraftPemesan) spDraftPemesan = prof.nama_pemilik || prof.nama_apj || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
+    const isEdit = Boolean(spEditingId);
     const pendingMap = buildPendingSpQtyMap(st);
     const estTotal = spDraftItems.reduce((s, x) => s + (Number(x.qty || 0) * Number(x.hpp_terakhir || x.hpp_unit || 0)), 0);
 
@@ -1700,27 +1754,8 @@
               <button type="button" onclick="window.addSpBulkLowStockItems()" class="text-[11px] font-bold text-blue-600 hover:underline">&#9889; Tambah Produk Sekaligus</button>
             </div>
             <input id="spDraftSearchInp" class="ons-input text-xs" value="${S().esc(spDraftSearch)}" placeholder="Cari produk, zat aktif, supplier..." oninput="window.setSpDraftField('search', this.value)"/>
-            <div class="max-h-56 overflow-y-auto space-y-1.5 pr-1">
-              ${candidates.map((o) => {
-                const stok = S().getSellableStok(o.id_obat);
-                const sedang = Number(pendingMap[o.id_obat] || 0);
-                const oGol = resolver ? resolver(o) : (o.golongan_bpom || 'REGULER');
-                const isMatch = oGol === spDraftGol;
-                return `<div class="p-2 rounded-lg border flex items-center justify-between gap-2 text-xs" style="border-color:${isMatch ? 'var(--ons-border)' : 'rgba(239, 68, 68, 0.35)'};background:var(--ons-bg-subtle)">
-                  <div class="min-w-0">
-                    <div class="font-bold truncate flex items-center gap-1.5">
-                      <span class="truncate">${S().esc(o.nama_dagang)}</span>
-                      <span class="badge-bpom ${isMatch ? (oGol === 'REGULER' ? 'bpom-bebas' : 'bpom-keras') : 'bpom-terbatas'} text-[9px] shrink-0">${oGol}</span>
-                    </div>
-                    <div class="text-[10px]" style="color:var(--ons-text-soft)">Stok: <b>${stok}</b> &bull; Dipesan: <b>${sedang}</b> &bull; HPP: ${S().rp(o.hpp_terakhir || o.hpp_avg || 0)}</div>
-                  </div>
-                  ${isMatch ? `
-                    <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 shrink-0">+ Tambah</button>
-                  ` : `
-                    <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" aria-label="Beda Golongan SP" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2 text-rose-600 border border-rose-300 dark:border-rose-800 shrink-0 font-semibold" title="Obat ${oGol} tidak boleh masuk ke SP ${spDraftGol}">Beda SP</button>
-                  `}
-                </div>`;
-              }).join('')}
+            <div id="spDraftCatalogList" class="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+              ${_renderSpCatalogCandidatesHtml()}
             </div>
             <div class="pt-2 border-t space-y-1.5" style="border-color:var(--ons-border)">
               <div class="text-[11px] font-bold" style="color:var(--ons-text-soft)">Atau Tambah Item Manual (Belum Ada di Katalog):</div>
@@ -2115,12 +2150,13 @@
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
-  global.openSpModalFromPlans = (pbfName, golSp, itemsArr, catatan) => {
+  global.openSpModalFromPlans = (pbfName, golSp, itemsArr, catatan, planIds) => {
     const st = S().AppState;
     const pbfs = st.supplierPbf || [];
     const matchedPbf = pbfs.find((p) => p.nama_pbf === pbfName || p.id_pbf === pbfName) || pbfs[0] || {};
     spEditingId = '';
     spActiveDraftLocalId = '';
+    spDraftPlanIds = Array.isArray(planIds) ? planIds.map(String).filter(Boolean) : (itemsArr || []).map((x) => x.id_plan).filter(Boolean).map(String);
     spDraftGol = String(golSp || 'REGULER').toUpperCase();
     spDraftNoSp = generateSpNumber(spDraftGol);
     spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
@@ -2148,6 +2184,7 @@
     const pbfs = S().AppState.supplierPbf || [];
     spEditingId = '';
     spActiveDraftLocalId = '';
+    spDraftPlanIds = [];
     spDraftGol = 'REGULER';
     spDraftNoSp = generateSpNumber('REGULER');
     spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
@@ -2168,6 +2205,7 @@
     const pbf = (st.supplierPbf || []).find((p) => p.id_pbf === sp.id_pbf || p.nama_pbf === sp.nama_pbf);
     spEditingId = sp.id_sp;
     spActiveDraftLocalId = '';
+    spDraftPlanIds = [];
     spDraftNoSp = sp.no_sp || '';
     spDraftTanggal = String(sp.tanggal || sp.tgl_sp || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))).slice(0, 10);
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
@@ -2182,6 +2220,15 @@
   };
 
   global.setSpDraftField = async (key, val) => {
+    if (key === 'search') {
+      spDraftSearch = val;
+      const listEl = document.getElementById('spDraftCatalogList');
+      if (listEl) {
+        listEl.innerHTML = _renderSpCatalogCandidatesHtml();
+        return;
+      }
+    }
+    _syncSpDraftDomInputs(key);
     if (key === 'no_sp') spDraftNoSp = val;
     else if (key === 'tanggal') {
       spDraftTanggal = val;
@@ -2219,17 +2266,8 @@
     } else if (key === 'due_date') spDraftDueDate = val;
     else if (key === 'pemesan') spDraftPemesan = val;
     else if (key === 'catatan') spDraftCatatan = val;
-    else if (key === 'search') spDraftSearch = val;
     if (!['catatan', 'no_sp', 'pemesan'].includes(key)) {
       S().openModal(buildCreateSpModalHtml(), 'full');
-      if (key === 'search') {
-        const inp = document.getElementById('spDraftSearchInp');
-        if (inp) {
-          const len = (inp.value || '').length;
-          inp.focus();
-          try { inp.setSelectionRange(len, len); } catch (_) {}
-        }
-      }
     }
   };
 
@@ -2454,6 +2492,10 @@
         : ('Konfirmasi: Terbitkan Surat Pesanan (SP) baru untuk ' + (pbf.nama_pbf || 'PBF') + ' (' + spDraftItems.length + ' item)?');
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmSpMsg))) return;
       const res = await API().callApi('sp.save', payload, { isWrite: true });
+      if (spDraftPlanIds.length && typeof global.removeConvertedPlans === 'function') {
+        global.removeConvertedPlans(spDraftPlanIds);
+      }
+      spDraftPlanIds = [];
       if (spActiveDraftLocalId) {
         saveSpLocalDrafts(loadSpLocalDrafts().filter((x) => x.id_draft !== spActiveDraftLocalId));
         spActiveDraftLocalId = '';

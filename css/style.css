@@ -10816,18 +10816,18 @@ html.dark .ons-action-guide {
   margin-top: 0.28rem;
 }
 #mainViewSlot .ons-form-eyebrow,
-.ons-modal .ons-form-eyebrow {
+.ons-modal-box .ons-form-eyebrow {
   font-size: 11.5px !important;
   letter-spacing: 0.06em;
 }
 #mainViewSlot .ons-form-label,
-.ons-modal .ons-form-label {
+.ons-modal-box .ons-form-label {
   font-size: 13.5px !important;
   line-height: 1.35;
   margin-bottom: 0.42rem;
 }
 #mainViewSlot .ons-form-sublabel,
-.ons-modal .ons-form-sublabel {
+.ons-modal-box .ons-form-sublabel {
   font-size: 12px !important;
   line-height: 1.45;
   margin-top: 0.25rem;
@@ -10836,22 +10836,22 @@ html.dark .ons-action-guide {
 #mainViewSlot .text-\[9\.5px\],
 #mainViewSlot .text-\[10px\],
 #mainViewSlot .text-\[10\.5px\],
-.ons-modal .text-\[9px\],
-.ons-modal .text-\[9\.5px\],
-.ons-modal .text-\[10px\],
-.ons-modal .text-\[10\.5px\] {
+.ons-modal-box .text-\[9px\],
+.ons-modal-box .text-\[9\.5px\],
+.ons-modal-box .text-\[10px\],
+.ons-modal-box .text-\[10\.5px\] {
   font-size: 11.5px !important;
   line-height: 1.38 !important;
 }
 #mainViewSlot .text-\[11px\],
 #mainViewSlot .text-\[11\.5px\],
-.ons-modal .text-\[11px\],
-.ons-modal .text-\[11\.5px\] {
+.ons-modal-box .text-\[11px\],
+.ons-modal-box .text-\[11\.5px\] {
   font-size: 12.5px !important;
   line-height: 1.45 !important;
 }
 #mainViewSlot .text-xs,
-.ons-modal .text-xs {
+.ons-modal-box .text-xs {
   font-size: 13px !important;
   line-height: 1.48 !important;
 }

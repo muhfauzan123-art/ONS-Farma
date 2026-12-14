@@ -2506,7 +2506,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (!m) return;
     let skr = [];
     try { skr = JSON.parse(m.riwayat_skrining_json || '[]'); } catch (e) {}
-    const klinisLogs = (S().AppState.rekamKlinis || []).filter((k) => k.id_member === m.id_member || String(k.nama_pasien || '').toLowerCase() === String(m.nama_pasien || '').toLowerCase());
+    const klinisLogs = (S().AppState.rekamKlinis || []).filter((k) => k.pasien_id === m.id_member || k.id_member === m.id_member || String(k.nama_pasien || '').toLowerCase() === String(m.nama_pasien || '').toLowerCase());
     S().openDrawer(`<div class="p-5 space-y-4 text-xs">
       <div class="flex items-start justify-between gap-2 pb-3 border-b" style="border-color:var(--ons-border)">
         <div>
@@ -3745,7 +3745,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <tbody>
             ${filteredPiutang.length ? filteredPiutang.map((pt, idx) => {
               const days = S().daysUntil(pt.tgl_jatuh_tempo);
-              const isPaid = String(pt.status_piutang || '').toUpperCase() === 'LUNAS';
+              const ptStatusUp = String(pt.status_piutang || '').toUpperCase();
+              const isPaid = ptStatusUp === 'LUNAS';
+              const isVoided = ptStatusUp === 'BATAL_RETUR' || ptStatusUp === 'VOID' || ptStatusUp === 'DIBATALKAN';
+              const isClosedPt = isPaid || isVoided;
               const invNo = pt.no_invoice || pt.kode_faktur || pt.id_piutang;
               const waMsg = 'Yth. ' + (pt.nama_pelanggan || 'Pelanggan') + ', pengingat tagihan tempo Apotek ONS Farma untuk nota ' + invNo + ' jatuh tempo ' + (pt.tgl_jatuh_tempo || '-') + ' sebesar ' + S().rp(pt.sisa_piutang || 0) + '. Terima kasih.';
               const custMbr = (S().AppState.members || []).find((m) => (pt.id_member && String(m.id_member) === String(pt.id_member)) || (pt.nama_pelanggan && String(m.nama_pasien || '').toLowerCase() === String(pt.nama_pelanggan || '').toLowerCase()));
@@ -3761,20 +3764,20 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 <td class="font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400">${S().esc(invNo)}</td>
                 <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(pt.metode_bayar || 'TEMPO')}</td>
                 <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(pt.catatan || '-')}</td>
-                <td class="font-mono-num text-xs ${!isPaid && days < 0 ? 'text-red-600 font-bold' : (days <= 3 ? 'text-amber-600 font-semibold' : '')}">
+                <td class="font-mono-num text-xs ${!isClosedPt && days < 0 ? 'text-red-600 font-bold' : (!isClosedPt && days <= 3 ? 'text-amber-600 font-semibold' : '')}">
                   ${S().esc(pt.tgl_jatuh_tempo || '-')}
-                  ${!isPaid && days < 0 ? ' (Lewat ' + Math.abs(days) + 'h)' : ''}
+                  ${!isClosedPt && days < 0 ? ' (Lewat ' + Math.abs(days) + 'h)' : ''}
                 </td>
                 <td class="text-right font-mono-num text-xs text-slate-500">${S().rp(pt.total_tagihan)}</td>
-                <td class="text-right font-mono-num text-xs font-bold ${isPaid ? 'text-emerald-600' : 'text-amber-600 dark:text-amber-400'}">${S().rp(pt.sisa_piutang || 0)}</td>
+                <td class="text-right font-mono-num text-xs font-bold ${isPaid ? 'text-emerald-600' : (isVoided ? 'text-slate-400 line-through' : 'text-amber-600 dark:text-amber-400')}">${S().rp(pt.sisa_piutang || 0)}</td>
                 <td>
-                  <span class="ons-status-badge ${isPaid ? 'ons-status-success' : 'ons-status-warning'} text-[10px]">${S().esc(pt.status_piutang)}</span>
+                  <span class="ons-status-badge ${isPaid ? 'ons-status-success' : (isVoided ? 'ons-status-danger' : 'ons-status-warning')} text-[10px]">${S().esc(pt.status_piutang)}</span>
                 </td>
                 <td class="text-right">
                   <div class="inline-flex items-center gap-1">
-                    ${!isPaid ? `<button type="button" onclick="window.openPayPiutangModal('${S().escJs(pt.id_piutang)}','${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Cicil / Lunas</button>` : ''}
-                    ${!isPaid ? `<button type="button" onclick="window.openBuatTtfModal('${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.total_tagihan || 0)})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">TTF</button>` : ''}
-                    ${!isPaid ? (hasWaPhone && waUrl
+                    ${!isClosedPt ? `<button type="button" onclick="window.openPayPiutangModal('${S().escJs(pt.id_piutang)}','${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Cicil / Lunas</button>` : ''}
+                    ${!isClosedPt ? `<button type="button" onclick="window.openBuatTtfModal('${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.total_tagihan || 0)})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">TTF</button>` : ''}
+                    ${!isClosedPt ? (hasWaPhone && waUrl
                       ? `<a target="_blank" rel="noopener" href="${S().esc(waUrl)}" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-emerald-600 dark:text-emerald-400 font-semibold inline-flex items-center gap-1" title="Kirim Tagihan WA ke ${S().esc(rawWa)}"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>`
                       : `<button type="button" onclick="window.toast('Nomor WhatsApp debitur belum diisi. Lengkapi data nomor HP/WA pelanggan terlebih dahulu.','warn')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-slate-400 font-semibold inline-flex items-center gap-1" title="Nomor WA debitur belum terdaftar"><span>WA Kosong</span></button>`) : ''}
                   </div>
@@ -13972,6 +13975,40 @@ S. 2 dd 1 tab p.c
   };
 
   // Modal Tambah & Edit Data User (Images 4 & 5)
+  global.renderUserRolePermPreview = (forceOpen) => {
+    const box = document.getElementById('modalUsrRolePermPreview');
+    const sel = document.getElementById('modalUsrRole');
+    if (!box || !sel) return;
+    if (forceOpen === true) box.classList.toggle('hidden');
+    if (box.classList.contains('hidden')) return;
+    const targetRole = sel.value || 'cashier';
+    const norm = String(targetRole).toLowerCase().trim();
+    const isAdmin = norm === 'admin' || norm === 'pemilik';
+    const isApj = norm === 'apj' || norm === 'apoteker penanggung jawab';
+    const isKasir = norm === 'kasir' || norm === 'cashier';
+    let roleOvr = {};
+    try { roleOvr = JSON.parse(localStorage.getItem('ons_role_perms_overrides') || '{}') || {}; } catch (_) {}
+    let keys = [];
+    if (isAdmin) keys = S().DEFAULT_ROLE_PERMS ? S().DEFAULT_ROLE_PERMS.Pemilik : [];
+    else if (isApj) keys = Array.isArray(roleOvr['apoteker penanggung jawab']) ? roleOvr['apoteker penanggung jawab'] : (S().DEFAULT_ROLE_PERMS ? S().DEFAULT_ROLE_PERMS.APJ : []);
+    else if (isKasir) keys = Array.isArray(roleOvr['cashier']) ? roleOvr['cashier'] : (S().DEFAULT_ROLE_PERMS ? S().DEFAULT_ROLE_PERMS.Kasir : []);
+    else {
+      const custom = getCustomRoles().find((r) => r.name === targetRole);
+      keys = (custom && custom.perms) ? custom.perms : [];
+    }
+    const labels = [];
+    ROLE_TREE_GROUPS.forEach((grp) => grp.subgroups.forEach((sub) => sub.items.forEach((it) => {
+      const strictCompound = it.key === 'gudang:opname' || it.key === 'gudang:penyesuaian' || it.key === 'gudang:transfer' || it.key === 'settings:audit';
+      if (isAdmin || keys.includes(it.key) || (!strictCompound && keys.includes(it.key.split(':')[0]))) {
+        labels.push(it.label);
+      }
+    })));
+    box.innerHTML = `<div class="font-bold text-[11px] text-slate-700 dark:text-slate-200 mb-1.5">Ringkasan Hak Akses (${S().esc(targetRole)} &bull; ${labels.length} izin)</div>
+      <div class="flex flex-wrap gap-1 max-h-32 overflow-y-auto">${labels.length
+        ? labels.map((l) => `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-700 dark:text-sky-300 border border-blue-500/20">${S().esc(l)}</span>`).join('')
+        : '<span class="text-[11px] text-slate-400">Belum ada hak akses khusus terpilih.</span>'}</div>`;
+  };
+
   global.openAddUserModal = (targetIdOrUsername) => {
     const allUsers = (settingsCache.users && settingsCache.users.length) ? settingsCache.users : (S().AppState.staffDirectory || []);
     const target = targetIdOrUsername
@@ -13980,6 +14017,8 @@ S. 2 dd 1 tab p.c
     const isEdit = !!target;
     const curRoleDisplay = target ? (typeof formatRoleDisplay === 'function' ? (String(target.role) === 'Pemilik' ? 'admin' : (String(target.role) === 'APJ' ? 'apoteker penanggung jawab' : 'cashier')) : target.role) : 'cashier';
     const customRoles = getCustomRoles();
+    const targetCustomRoleName = target ? (target.custom_role || target.jabatan || '') : '';
+    const hasMatchedCustomRole = Boolean(targetCustomRoleName && customRoles.some((r) => r.name === targetCustomRoleName));
     const targetPerms = target && S().getUserPermissions ? S().getUserPermissions(target) : (S().DEFAULT_ROLE_PERMS ? S().DEFAULT_ROLE_PERMS.Kasir : []);
     const hasJadwalDelegated = !target || String(target.role) !== 'Kasir' ? true : (Array.isArray(targetPerms) && (targetPerms.includes('users:jadwal') || targetPerms.includes('users')));
 
@@ -13999,15 +14038,16 @@ S. 2 dd 1 tab p.c
 
           <div>
             <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Peran *</label>
-            <select id="modalUsrRole" class="ons-select text-xs w-full" onchange="const row=document.getElementById('modalUsrPinRow'); if(row) row.classList.toggle('opacity-75', this.value === 'cashier');">
-              <option value="cashier" ${curRoleDisplay === 'cashier' ? 'selected' : ''}>cashier (Kasir / TTK)</option>
-              <option value="apoteker penanggung jawab" ${curRoleDisplay === 'apoteker penanggung jawab' ? 'selected' : ''}>apoteker penanggung jawab (APJ)</option>
-              <option value="admin" ${curRoleDisplay === 'admin' ? 'selected' : ''}>admin (Pemilik)</option>
-              ${customRoles.map((r) => `<option value="${S().esc(r.name)}" ${target && target.jabatan === r.name ? 'selected' : ''}>${S().esc(r.name)}</option>`).join('')}
+            <select id="modalUsrRole" class="ons-select text-xs w-full" onchange="const row=document.getElementById('modalUsrPinRow'); if(row) row.classList.toggle('opacity-75', this.value === 'cashier'); if(window.renderUserRolePermPreview) window.renderUserRolePermPreview(false);">
+              <option value="cashier" ${!hasMatchedCustomRole && curRoleDisplay === 'cashier' ? 'selected' : ''}>cashier (Kasir / TTK)</option>
+              <option value="apoteker penanggung jawab" ${!hasMatchedCustomRole && curRoleDisplay === 'apoteker penanggung jawab' ? 'selected' : ''}>apoteker penanggung jawab (APJ)</option>
+              <option value="admin" ${!hasMatchedCustomRole && curRoleDisplay === 'admin' ? 'selected' : ''}>admin (Pemilik)</option>
+              ${customRoles.map((r) => `<option value="${S().esc(r.name)}" ${target && (target.custom_role === r.name || (!target.custom_role && target.jabatan === r.name)) ? 'selected' : ''}>${S().esc(r.name)}</option>`).join('')}
             </select>
             <div class="mt-1">
-              <button type="button" onclick="window.openAddRoleModal(document.getElementById('modalUsrRole').value, true)" class="text-[11px] text-blue-600 dark:text-sky-400 hover:underline bg-transparent border-0 p-0 cursor-pointer">Lihat Hak Akses (Matriks Hak Akses)</button>
+              <button type="button" onclick="window.renderUserRolePermPreview(true)" class="text-[11px] text-blue-600 dark:text-sky-400 hover:underline bg-transparent border-0 p-0 cursor-pointer">Lihat Hak Akses (Matriks Hak Akses)</button>
             </div>
+            <div id="modalUsrRolePermPreview" class="hidden mt-2 p-2.5 rounded-lg border bg-slate-50 dark:bg-slate-800/50" style="border-color:var(--ons-border)"></div>
           </div>
 
           <div>
@@ -16347,7 +16387,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.132.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.133.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -18320,7 +18360,7 @@ S. 2 dd 1 tab p.c
       : (mobilePreviewBp === '768px'
         ? { label: 'Tablet (768px)', cols: '2–3 Kolom Adaptif', desc: 'Cocok untuk asisten apoteker cek rak gudang FEFO & stok opname berjalan.' }
         : { label: 'Mobile HP (390px)', cols: '2 Kolom + Bottom Nav', desc: 'Ergonomis di genggaman dengan tombol sentuh minimal 44px dan navigasi bawah 5 ikon.' });
-    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.132.0';
+    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.133.0';
     const isDemo = API().isDemoMode();
 
     return `<div class="space-y-4 ons-view-enter">

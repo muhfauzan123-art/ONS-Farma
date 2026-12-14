@@ -170,9 +170,20 @@
     return (hash >>> 0).toString(36);
   }
 
+  function _getCacheScopeTag() {
+    const ses = getSession();
+    const u = ses && ses.user ? ses.user : null;
+    const uid = u && (u.id_user || u.username) ? String(u.id_user || u.username).trim() : '';
+    const role = u && u.role ? String(u.role).trim() : '';
+    const br = ses ? String(ses.cabang_id || (u && u.cabang_id) || '') : '';
+    return uid ? (uid + '|' + role + '|' + br) : 'anon';
+  }
+
   function _cacheKey(action, data) {
     const raw = JSON.stringify(data || {});
-    return 'ons_swr_' + action + '_e' + _writeEpoch + '_' + _hashStr(raw);
+    const isPublicAction = String(action || '').indexOf('public.') === 0 || action === 'ping' || action === 'auth.erxLinkPreview';
+    const scopePart = isPublicAction ? 'pub' : _hashStr(_getCacheScopeTag());
+    return 'ons_swr_' + action + '_u' + scopePart + '_e' + _writeEpoch + '_' + _hashStr(raw);
   }
 
   function _wrapEntry(parsed) {
@@ -300,7 +311,9 @@
     const o = opts || {};
     const ses = getSession();
     const token = o.token !== undefined ? o.token : (ses && ses.token ? ses.token : '');
-    const cabang = (ses && (ses.cabang_id || (ses.user && ses.user.cabang_id))) || (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01';
+    const cabang = o.cabang_id !== undefined
+      ? o.cabang_id
+      : ((ses && (ses.cabang_id || (ses.user && ses.user.cabang_id))) || (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01');
 
     if (isDemoMode()) {
       if (!global.ONSDemoEngine && typeof global._ensureDemoEngineLoaded === 'function') {
@@ -326,7 +339,8 @@
       return demoRes;
     }
 
-    const reqKey = (!o.isWrite && !o._fresh && !o.sesudah) ? (action + ':' + JSON.stringify(data || {})) : null;
+    const inflightScope = _hashStr(_getCacheScopeTag());
+    const reqKey = (!o.isWrite && !o._fresh && !o.sesudah) ? (inflightScope + ':' + action + ':' + JSON.stringify(data || {})) : null;
     if (reqKey && _inflight.has(reqKey)) {
       return _inflight.get(reqKey);
     }
@@ -367,7 +381,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.132.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.133.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -376,7 +390,11 @@
             if (json.code === 401) {
               setSession(null);
               clearCachedReads();
-              if (typeof global.renderApp === 'function') global.renderApp();
+              if (global._isScreenLocked && typeof global.logoutFromPinLock === 'function') {
+                global.logoutFromPinLock('Sesi telah berakhir atau dicabut. Silakan login ulang.');
+              } else if (typeof global.renderApp === 'function') {
+                global.renderApp();
+              }
             }
             const apiErr = new Error(json.error || 'Terjadi kesalahan pada server GAS.');
             apiErr.code = json.code || 500;
@@ -385,6 +403,9 @@
 
           if (json.meta && json.meta.token_baru) {
             try {
+              if (typeof o.onRenewedToken === 'function') {
+                o.onRenewedToken(json.meta.token_baru);
+              }
               const curSes = getSession();
               if (curSes && curSes.token) {
                 curSes.token = json.meta.token_baru;
@@ -496,7 +517,10 @@
   async function flushOfflineQueue() {
     if (_isFlushingOfflineQueue) return { synced: 0, failed: 0, busy: true };
     const snapshot = getOfflineQueue();
-    if (!snapshot.length || !navigator.onLine) return { synced: 0, failed: 0 };
+    const sesNow = getSession();
+    if (!snapshot.length || !navigator.onLine || global._isScreenLocked || !sesNow || !sesNow.token) {
+      return { synced: 0, failed: 0 };
+    }
     _isFlushingOfflineQueue = true;
     try {
       const res = await callApi('pos.syncOfflineQueue', { items: snapshot }, { isWrite: true });
@@ -542,6 +566,8 @@
   }
 
   global.addEventListener('online', () => {
+    const sesOn = getSession();
+    if (global._isScreenLocked || !sesOn || !sesOn.token) return;
     flushOfflineQueue().then((res) => {
       if (typeof global.toast !== 'function') return;
       if (res && res.error) {

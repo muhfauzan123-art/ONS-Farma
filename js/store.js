@@ -3257,19 +3257,30 @@
         showToast('Koneksi printer dibatalkan atau gagal: ' + e.message, 'warn');
       }
     },
+    async _writeBytesChunked(uint8Arr) {
+      if (!this.characteristic) return;
+      const props = this.characteristic.properties || {};
+      const useNoResp = typeof this.characteristic.writeValueWithoutResponse === 'function'
+        && (props.writeWithoutResponse || !props.write);
+      try {
+        for (let i = 0; i < uint8Arr.length; i += 20) {
+          const chunk = uint8Arr.slice(i, i + 20);
+          if (useNoResp) await this.characteristic.writeValueWithoutResponse(chunk);
+          else if (typeof this.characteristic.writeValueWithResponse === 'function') await this.characteristic.writeValueWithResponse(chunk);
+          else await this.characteristic.writeValue(chunk);
+        }
+      } catch (err) {
+        this.characteristic = null;
+        throw err;
+      }
+    },
     async printReceiptText(text) {
       if (!this.characteristic) {
         printHtmlZone(`<div style="width:58mm;font-family:monospace;font-size:11px;white-space:pre-wrap;line-height:1.35;">${esc(text)}</div>`);
         return;
       }
       const enc = new TextEncoder().encode('\x1B\x40' + text + '\n\n\n\x1D\x56\x42\x00');
-      const useNoResp = typeof this.characteristic.writeValueWithoutResponse === 'function'
-        && (!this.characteristic.properties || !this.characteristic.properties.write);
-      for (let i = 0; i < enc.length; i += 20) {
-        const chunk = enc.slice(i, i + 20);
-        if (useNoResp) await this.characteristic.writeValueWithoutResponse(chunk);
-        else await this.characteristic.writeValue(chunk);
-      }
+      await this._writeBytesChunked(enc);
       showToast('Struk terkirim ke printer Bluetooth!', 'ok');
     },
     async printRawBytes(bytes) {
@@ -3278,13 +3289,7 @@
         if (!this.characteristic) return;
       }
       const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
-      const useNoResp = typeof this.characteristic.writeValueWithoutResponse === 'function'
-        && (!this.characteristic.properties || !this.characteristic.properties.write);
-      for (let i = 0; i < arr.length; i += 20) {
-        const chunk = arr.slice(i, i + 20);
-        if (useNoResp) await this.characteristic.writeValueWithoutResponse(chunk);
-        else await this.characteristic.writeValue(chunk);
-      }
+      await this._writeBytesChunked(arr);
       showToast('Perintah ESC/POS RAW terkirim ke printer Bluetooth!', 'ok');
     }
   };
@@ -3929,7 +3934,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.132.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.133.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

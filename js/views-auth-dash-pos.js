@@ -1143,7 +1143,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.132.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.133.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1522,13 +1522,18 @@
       btn.innerHTML = `<span class="ons-spinner-sm inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span><span>Memverifikasi akun...</span>`;
     }
     try {
-      // 1. Cek local SWR boot cache lebih dulu: jika kosong (cold login), kirim include_boot: true agar 1 roundtrip saja!
-      let cachedBoot = (API() && typeof API().getCachedRead === 'function')
+      // 1. Hanya gunakan SWR boot cache bila pemilik cache sama persis dengan akun login (anti-keracunan cache lintas user di PC bersama)
+      const prevSes = (API() && typeof API().getSession === 'function') ? API().getSession() : null;
+      const canReuseBootCache = Boolean(prevSes && prevSes.user && String(prevSes.user.username || '').toLowerCase() === username.toLowerCase());
+      let cachedBoot = (canReuseBootCache && API() && typeof API().getCachedRead === 'function')
         ? API().getCachedRead('boot.getState', { cabang_id: branch })
         : null;
-      if (!cachedBoot && API() && typeof API().getCachedReadEntryAsync === 'function') {
+      if (!cachedBoot && canReuseBootCache && API() && typeof API().getCachedReadEntryAsync === 'function') {
         const idbEntry = await API().getCachedReadEntryAsync('boot.getState', { cabang_id: branch });
         cachedBoot = idbEntry ? idbEntry.data : null;
+      }
+      if (cachedBoot && cachedBoot.user && String(cachedBoot.user.username || '').toLowerCase() !== username.toLowerCase()) {
+        cachedBoot = null;
       }
       const hasLocalBoot = Boolean(cachedBoot && typeof global.applyBootPayload === 'function');
 
@@ -1542,7 +1547,15 @@
       const passEl = document.getElementById('loginPass');
       if (passEl) passEl.value = '';
 
-      // 2. Set Session & Active User State immediately
+      // 2. Bersihkan cache SWR sisa akun lain sebelum menyimpan sesi user baru
+      try {
+        const lastUid = localStorage.getItem('ons_last_session_uid');
+        const nextUid = String((res.user && (res.user.id_user || res.user.username)) || '');
+        if (lastUid && nextUid && lastUid !== nextUid && API() && typeof API().clearCachedReads === 'function') {
+          API().clearCachedReads();
+        }
+        if (nextUid) localStorage.setItem('ons_last_session_uid', nextUid);
+      } catch (_) {}
       API().setSession({ token: res.token, user: res.user, cabang_id: branch, shift });
       S().AppState.user = res.user;
       S().AppState.cabangId = branch;
@@ -3231,7 +3244,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.132.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.133.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5887,8 +5900,8 @@
       <!-- Mobile Floating Quick-Checkout Dock (Sticky di atas Mobile Bottom Nav) -->
       <aside aria-label="Ringkasan Cepat Kasir Mobile" class="ons-pos-mobile-checkout-dock lg:hidden fixed z-30 bottom-[4.35rem] inset-x-2 p-2.5 rounded-2xl flex items-center justify-between gap-2 shadow-2xl backdrop-blur-xl border border-blue-500/30" style="background:rgba(15, 23, 42, 0.94); color:#FFFFFF;">
         <div class="min-w-0 flex-1 pl-1">
-          <div class="text-[9.5px] uppercase tracking-wider font-extrabold text-blue-300 truncate">${cart.items.length ? `${cart.items.length} ITEM &bull; ${totals.pembulatan !== 0 ? 'PEMBULATAN AKTIF' : 'FEFO'}` : 'KASIR CEPAT FEFO'}</div>
-          <div class="text-base font-black text-white font-mono-num leading-tight truncate">${S().rp(grandTotal)}</div>
+          <div id="posMobileDockMeta" class="text-[9.5px] uppercase tracking-wider font-extrabold text-blue-300 truncate">${cart.items.length ? `${cart.items.length} ITEM &bull; ${totals.pembulatan !== 0 ? 'PEMBULATAN AKTIF' : 'FEFO'}` : 'KASIR CEPAT FEFO'}</div>
+          <div id="posMobileDockTotal" class="text-base font-black text-white font-mono-num leading-tight truncate">${S().rp(grandTotal)}</div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           ${cart.items.length
@@ -6229,6 +6242,10 @@
     const pembVal = document.getElementById('posPembulatanVal');
     if (pembRow) pembRow.classList.toggle('hidden', tots.pembulatan === 0);
     if (pembVal) pembVal.textContent = (tots.pembulatan > 0 ? '+' : '') + S().rp(tots.pembulatan);
+    const mobTotal = document.getElementById('posMobileDockTotal');
+    if (mobTotal) mobTotal.textContent = S().rp(tots.grandTotal);
+    const mobMeta = document.getElementById('posMobileDockMeta');
+    if (mobMeta) mobMeta.textContent = (cart.items && cart.items.length) ? (cart.items.length + ' ITEM • ' + (tots.pembulatan !== 0 ? 'PEMBULATAN AKTIF' : 'FEFO')) : 'KASIR CEPAT FEFO';
     const labaEl = document.getElementById('posRightLabaSpan');
     if (labaEl) {
       const estHppCart = (cart.items || []).reduce((s, it) => {
@@ -7985,11 +8002,15 @@
   global.printStrukWebBt = async () => {
     const p = global._lastStrukPayload;
     if (!p) return;
-    if (global.StrukEngine && S().ThermalPrinter && typeof S().ThermalPrinter.printRawBytes === 'function') {
-      const bytes = global.StrukEngine.buildEscPosBytes(p.tplText, p.strukData, p.lebarMm);
-      await S().ThermalPrinter.printRawBytes(bytes);
-    } else if (S().ThermalPrinter) {
-      await S().ThermalPrinter.printReceiptText(p.plainTxt);
+    try {
+      if (global.StrukEngine && S().ThermalPrinter && typeof S().ThermalPrinter.printRawBytes === 'function') {
+        const bytes = global.StrukEngine.buildEscPosBytes(p.tplText, p.strukData, p.lebarMm);
+        await S().ThermalPrinter.printRawBytes(bytes);
+      } else if (S().ThermalPrinter) {
+        await S().ThermalPrinter.printReceiptText(p.plainTxt);
+      }
+    } catch (err) {
+      global.toast('Gagal mencetak ke printer Bluetooth: ' + ((err && err.message) || 'periksa sambungan printer.'), 'err');
     }
   };
   global.printStrukRawBt = () => {
@@ -9920,36 +9941,36 @@
           if (inp) { e.preventDefault(); inp.focus(); inp.select(); }
         }
       } else if (e.key === 'F2') {
-        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
+        if (S().AppState && S().AppState.activeView === 'pos' && posSubTab === 'kasir' && !isEditingNonSearch) {
           e.preventDefault();
           const bayarBtn = document.getElementById('posBayarPrimaryBtn');
           if (bayarBtn) bayarBtn.click();
           else if (window.posQuickCheckoutShortcut) window.posQuickCheckoutShortcut('TUNAI');
         }
       } else if (e.key === 'F4') {
-        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
+        if (S().AppState && S().AppState.activeView === 'pos' && posSubTab === 'kasir' && !isEditingNonSearch) {
           e.preventDefault();
           const tundaBtn = document.getElementById('posTundaPrimaryBtn');
           if (tundaBtn) tundaBtn.click();
           else if (window.openHoldCartModal) window.openHoldCartModal();
         }
       } else if (e.key === 'F6') {
-        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
+        if (S().AppState && S().AppState.activeView === 'pos' && posSubTab === 'kasir' && !isEditingNonSearch) {
           e.preventDefault();
           if (window.openPosQuickAddDoctorModal) window.openPosQuickAddDoctorModal();
         }
       } else if (e.key === 'F7') {
-        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
+        if (S().AppState && S().AppState.activeView === 'pos' && posSubTab === 'kasir' && !isEditingNonSearch) {
           e.preventDefault();
           if (window.openPosQuickAddCustomerModal) window.openPosQuickAddCustomerModal();
         }
       } else if (e.key === 'F8') {
-        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
+        if (S().AppState && S().AppState.activeView === 'pos' && posSubTab === 'kasir' && !isEditingNonSearch) {
           e.preventDefault();
           if (window.posQuickCheckoutShortcut) window.posQuickCheckoutShortcut('QRIS');
         }
       } else if (e.key === 'F9') {
-        if (S().AppState && S().AppState.activeView === 'pos' && !isEditingNonSearch) {
+        if (S().AppState && S().AppState.activeView === 'pos' && posSubTab === 'kasir' && !isEditingNonSearch) {
           e.preventDefault();
           if (window.openRacikanModalFromPos) window.openRacikanModalFromPos();
         }
