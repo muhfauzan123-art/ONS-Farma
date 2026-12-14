@@ -3923,6 +3923,34 @@ html.dark .ons-denom-row.is-nonzero {
 .ons-denom-stepbtn:active {
   transform: scale(0.97);
 }
+@media (max-width: 480px) {
+  .ons-denom-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.4rem;
+    padding: 0.5rem 0.55rem;
+  }
+  .ons-denom-row > :last-child {
+    grid-column: 1 / -1;
+    text-align: right;
+    border-top: 1px dashed var(--ons-border);
+    padding-top: 0.3rem;
+  }
+  .ons-denom-pill {
+    min-width: 0;
+    justify-self: start;
+    padding: 0.32rem 0.55rem;
+    font-size: 0.72rem;
+  }
+  .ons-denom-ctrl input.ons-input {
+    width: 3.6rem;
+    min-width: 3.6rem;
+    min-height: 34px;
+  }
+  .ons-denom-stepbtn {
+    min-width: 30px;
+    min-height: 34px;
+  }
+}
 .ons-shift-split-card {
   border-radius: 1rem;
   border: 1px solid var(--ons-border);

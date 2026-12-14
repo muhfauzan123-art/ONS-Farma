@@ -390,7 +390,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.135.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.136.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -485,20 +485,45 @@
             try { resolve(await callApi(jobs[0].action, jobs[0].data)); } catch (e) { jobs[0].reject(e); }
             return;
           }
+          const batchHadToken = Boolean(getSession() && getSession().token);
+          const batchScopeTag = _getCacheScopeTag();
+          const batchGen = _cacheGen;
+          const _isReadOnlyBatchAction = (act) => !/(\.save|\.create|\.update|\.delete|\.approve|\.reject|\.cancel|\.checkout|\.voidReturn|\.syncOfflineQueue|\.settle|\.returnUnsold|\.pay|\.log|\.upload|\.backup|\.restore|\.reset|Receive|Send|Approve|Terbit|Potongan|Ubah|Bulk)/i.test(String(act || ''));
           try {
             const batchRes = await callApi('batch', {
               calls: jobs.map((j) => ({ action: j.action, data: j.data }))
             });
             const list = (batchRes && batchRes.calls) || [];
+            const postSes = getSession();
+            const sameAuthScope = !batchHadToken || (Boolean(postSes && postSes.token) && _getCacheScopeTag() === batchScopeTag);
+            let sawUnauthorized = false;
             jobs.forEach((j, idx) => {
               const r = list[idx];
               if (r && r.ok) {
-                try { setCachedRead(j.action, j.data, r.data); } catch (_) {}
+                if (sameAuthScope && !global._isScreenLocked && _cacheGen === batchGen && _isReadOnlyBatchAction(j.action)) {
+                  try { setCachedRead(j.action, j.data, r.data, batchScopeTag); } catch (_) {}
+                }
                 j.resolve(r.data);
               } else {
-                j.reject(new Error((r && r.error) || 'Batch call failed'));
+                const errCode = Number((r && r.code) || 0);
+                const errMsg = String((r && r.error) || 'Batch call failed');
+                if (errCode === 401 || /sesi tidak valid|telah berakhir/i.test(errMsg)) {
+                  sawUnauthorized = true;
+                }
+                const subErr = new Error(errMsg);
+                subErr.code = errCode || 500;
+                j.reject(subErr);
               }
             });
+            if (sawUnauthorized) {
+              setSession(null);
+              clearCachedReads();
+              if (global._isScreenLocked && typeof global.logoutFromPinLock === 'function') {
+                global.logoutFromPinLock('Sesi telah berakhir atau dicabut. Silakan login ulang.');
+              } else if (typeof global.renderApp === 'function') {
+                global.renderApp();
+              }
+            }
           } catch (err) {
             jobs.forEach((j) => j.reject(err));
           }
@@ -508,7 +533,7 @@
   }
 
   /**
-   * Offline Emergency POS Queue Manager (v18.135.0: Terikat scope user & cabang agar aman di PC kasir bersama)
+   * Offline Emergency POS Queue Manager (v18.136.0: Terikat scope user & cabang agar aman di PC kasir bersama)
    */
   function _readRawOfflineQueue() {
     try {

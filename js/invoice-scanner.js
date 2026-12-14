@@ -667,11 +667,26 @@
     const midRatio = Number(matchedObat.rasio_2 !== undefined && matchedObat.rasio_2 !== '' ? matchedObat.rasio_2 : (matchedObat.rasio_sedang || 1));
 
     if (detectedUnit) {
-      if (bigRatio > 1 && (/^(BOX|KOTAK|KTK|DUS|CARTON)$/.test(detectedUnit) || (bigUnit && detectedUnit.startsWith(bigUnit.slice(0, 3))))) {
+      const detLow = detectedUnit.toLowerCase();
+      const baseMatch = baseUnit && (detLow === baseUnit.toLowerCase() || (baseUnit.length >= 3 && detLow.startsWith(baseUnit.slice(0, 3).toLowerCase())));
+      const midMatch = midRatio > 1 && midUnit && (detLow === midUnit.toLowerCase() || (midUnit.length >= 3 && detLow.startsWith(midUnit.slice(0, 3).toLowerCase())));
+      const bigMatch = bigRatio > 1 && bigUnit && (detLow === bigUnit.toLowerCase() || (bigUnit.length >= 3 && detLow.startsWith(bigUnit.slice(0, 3).toLowerCase())));
+      if (baseMatch && !midMatch && !bigMatch) {
+        multiplier = 1;
+      } else if (midMatch && !bigMatch) {
+        multiplier = midRatio;
+        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
+      } else if (bigMatch && !midMatch) {
         multiplier = bigRatio;
         unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
-      } else if (midRatio > 1 && (/^(STRIP|STR|BLISTER|PACK)$/.test(detectedUnit) || (midUnit && detectedUnit.startsWith(midUnit.slice(0, 3))))) {
+      } else if (bigMatch && midMatch) {
+        multiplier = detLow === midUnit.toLowerCase() ? midRatio : bigRatio;
+        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
+      } else if (midRatio > 1 && /^(STRIP|STR|BLISTER|PACK)$/.test(detectedUnit)) {
         multiplier = midRatio;
+        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
+      } else if (bigRatio > 1 && /^(BOX|KOTAK|KTK|DUS|CARTON)$/.test(detectedUnit)) {
+        multiplier = bigRatio;
         unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
       }
     }
@@ -686,10 +701,11 @@
     if (noBatch) moneyScope = moneyScope.split(noBatch).join(' ');
 
     const moneyMatches = [];
-    const moneyRx = /(?:(?:RP\.?|HRG|HARGA|@|SUBTOTAL|TOTAL|NETTO)\s*[:.]?\s*)?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,9})/gi;
+    const moneyRx = /(?:(?:RP\.?|HRG|HARGA|@|SUBTOTAL|TOTAL|NETTO)\s*[:.]?\s*)(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{3,9})|(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,9})/gi;
     let mm;
     while ((mm = moneyRx.exec(moneyScope)) !== null) {
-      const val = parseIdMoney(mm[1]);
+      const rawNumToken = mm[1] || mm[2];
+      const val = parseIdMoney(rawNumToken);
       if (val >= 100 && val <= 500000000) {
         const prefix = (mm[0] || '').toUpperCase();
         moneyMatches.push({
@@ -855,7 +871,7 @@
         }
         i += (look - 1);
         chunks.push({ text: combined, obat: match.obat });
-      } else if (/\b(?:BATCH|LOT|ED|EXP)\b/i.test(line) && /\d{3,}/.test(line) && chunks.length === 0) {
+      } else if (/\b(?:BATCH|LOT|ED|EXP)\b/i.test(line) && /\d{3,}/.test(line)) {
         result.meta.unmatchedLines.push(line);
       }
     }

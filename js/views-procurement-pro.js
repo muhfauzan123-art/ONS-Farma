@@ -1039,7 +1039,7 @@
     const matchSpQuery = (sp, tokens) => {
       if (!tokens.length) return true;
       const itemsText = parseSpItems(sp).map((x) => `${x.nama_dagang || ''} ${x.zat_aktif || ''} ${x.golongan_bpom || ''} ${x.satuan_dasar || ''} ${x.id_obat || ''} ${x.keterangan || ''}`).join(' ');
-      const isoDate = String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
+      const isoDate = (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
       const dispDate = isoDate ? S().formatTgl(isoDate) : '';
       const hay = `${sp.id_sp || ''} ${sp.no_sp || ''} ${sp.nama_pbf || ''} ${sp.id_pbf || ''} ${sp.no_faktur_pbf || ''} ${sp.golongan_sp || ''} ${sp.metode_pembayaran || ''} ${sp.status_sp || ''} ${sp.dibuat_oleh || ''} ${sp.catatan || ''} ${sp.tgl_diterima || ''} ${isoDate} ${dispDate} ${itemsText}`.toLowerCase();
       return tokens.every((tok) => hay.includes(tok));
@@ -1053,7 +1053,7 @@
       if (spFilterStatus !== 'BATAL' && spFilterStatus !== 'SEMUA' && s === 'DIBATALKAN') return false;
       if (spFilterPbf && sp.id_pbf !== spFilterPbf && sp.nama_pbf !== spFilterPbf) return false;
       if (spFilterGol && spFilterGol !== 'SEMUA' && String(sp.golongan_sp || 'REGULER').toUpperCase() !== spFilterGol) return false;
-      const tStr = String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
+      const tStr = (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
       if (spDateFrom && tStr && tStr < spDateFrom) return false;
       if (spDateTo && tStr && tStr > spDateTo) return false;
       if (!matchSpQuery(sp, qTokens)) return false;
@@ -1085,7 +1085,7 @@
     const matchSpQuery = (sp, tokens) => {
       if (!tokens.length) return true;
       const itemsText = parseSpItems(sp).map((x) => `${x.nama_dagang || ''} ${x.zat_aktif || ''} ${x.golongan_bpom || ''} ${x.satuan_dasar || ''} ${x.id_obat || ''} ${x.keterangan || ''}`).join(' ');
-      const isoDate = String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
+      const isoDate = (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
       const dispDate = isoDate ? S().formatTgl(isoDate) : '';
       const hay = `${sp.id_sp || ''} ${sp.no_sp || ''} ${sp.nama_pbf || ''} ${sp.id_pbf || ''} ${sp.no_faktur_pbf || ''} ${sp.golongan_sp || ''} ${sp.metode_pembayaran || ''} ${sp.status_sp || ''} ${sp.dibuat_oleh || ''} ${sp.catatan || ''} ${sp.tgl_diterima || ''} ${isoDate} ${dispDate} ${itemsText}`.toLowerCase();
       return tokens.every((tok) => hay.includes(tok));
@@ -1944,7 +1944,7 @@
     const allSp = baseList.filter((sp) => !spSelectedIds.size || spSelectedIds.has(sp.id_sp));
     const rows = allSp.map((sp, i) => ({
       no: i + 1,
-      tanggal: String(sp.tanggal || sp.tgl_sp || '').slice(0, 10),
+      tanggal: (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || String(sp.tanggal || sp.tgl_sp || '').slice(0, 10),
       no_sp: sp.no_sp || '',
       golongan: sp.golongan_sp || 'REGULER',
       supplier: sp.nama_pbf || '',
@@ -2210,7 +2210,7 @@
     spActiveDraftLocalId = '';
     spDraftPlanIds = [];
     spDraftNoSp = sp.no_sp || '';
-    spDraftTanggal = String(sp.tanggal || sp.tgl_sp || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))).slice(0, 10);
+    spDraftTanggal = (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
     spDraftGol = String(sp.golongan_sp || 'REGULER').toUpperCase();
     spDraftPayMethod = String(sp.metode_pembayaran || 'KREDIT').toUpperCase();

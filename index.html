@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.135.0"/>
+  <meta name="application-version" content="v18.136.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.135.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.136.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.135.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.135.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.136.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.136.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.135.0"></script>
-  <script src="./js/config.js?v=18.135.0"></script>
-  <script src="./js/struk-engine.js?v=18.135.0"></script>
-  <script src="./js/api-turbo.js?v=18.135.0"></script>
-  <script src="./js/store.js?v=18.135.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.135.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.136.0"></script>
+  <script src="./js/config.js?v=18.136.0"></script>
+  <script src="./js/struk-engine.js?v=18.136.0"></script>
+  <script src="./js/api-turbo.js?v=18.136.0"></script>
+  <script src="./js/store.js?v=18.136.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.136.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -300,7 +300,7 @@
               ]
             },
             {
-              viewId: 'mobile-preview', label: 'Tampilan Mode HP', icon: 'smartphone',
+              viewId: 'mobile-preview', label: 'Tampilan Mode HP', icon: 'smartphone', hidden: true,
               desc: 'Pratinjau antarmuka aplikasi apotek di layar smartphone kasir/mobile.',
               kw: 'mode hp mobile preview simulasi pwa android responsive'
             }
@@ -331,6 +331,7 @@
         MENU_TREE.forEach((sect) => {
           const allowedItems = [];
           (sect.items || []).forEach((item) => {
+            if (item.hidden) return;
             if (!ONSStore.canAccessView(item.viewId)) return;
             if (item.roles && !item.roles.includes(curRole)) return;
             const multiOn = ONSStore.isMultiBranchEnabled ? ONSStore.isMultiBranchEnabled() : false;
@@ -1152,7 +1153,8 @@
         tele_refill: 'ons_farma_tele_refill_patients_v2',
         internal_transfers: 'ONS_INTERNAL_TRANSFERS_V1',
         opname_hist: 'ONS_OPNAME_HIST_V1',
-        sp_preview_config: 'ONS_SP_PREVIEW_CONFIG_V1'
+        sp_preview_config: 'ONS_SP_PREVIEW_CONFIG_V1',
+        adj_meta: 'ONS_ADJ_META_V1'
       };
 
       function _applySharedKvToLocal(kvKey, val) {
@@ -1212,7 +1214,13 @@
           case 'pos.checkout': {
             const affectedObatIds = [];
             let missingInitBatch = false;
-            if (resData.penjualan) _upsertByKey(st.penjualan, 'id_transaksi', resData.penjualan, true);
+            if (resData.penjualan) {
+              const offSyncId = String(resData.penjualan.offline_sync_id || d.offline_sync_id || '').trim();
+              if (offSyncId && Array.isArray(st.penjualan)) {
+                st.penjualan = st.penjualan.filter((p) => !(p && p._offlinePendingSync && (String(p.id_transaksi) === offSyncId || String(p.no_invoice) === String(resData.penjualan.no_invoice))));
+              }
+              _upsertByKey(st.penjualan, 'id_transaksi', resData.penjualan, true);
+            }
             if (Array.isArray(resData.detail)) {
               const trxIdRef = resData.penjualan && resData.penjualan.id_transaksi;
               const invRef = (resData.penjualan && resData.penjualan.no_invoice) || resData.no_invoice || '';
@@ -1287,6 +1295,7 @@
               trx.status_trx = nextStatus;
               if (resData.grand_total_baru !== undefined) trx.grand_total = Number(resData.grand_total_baru);
               if (resData.subtotal_baru !== undefined) trx.subtotal = Number(resData.subtotal_baru);
+              if (resData.diskon_total_baru !== undefined) trx.diskon_total = Number(resData.diskon_total_baru);
               if (resData.pajak_ppn_baru !== undefined) trx.pajak_ppn = Number(resData.pajak_ppn_baru);
               if (resData.total_hpp_baru !== undefined) trx.total_hpp = Number(resData.total_hpp_baru);
               if (resData.estimasi_margin_baru !== undefined) trx.estimasi_margin = Number(resData.estimasi_margin_baru);
@@ -2609,10 +2618,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.135.0):
+       * Lazy Module Loader ERP (v18.136.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.135.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.136.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3781,7 +3790,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.135.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.136.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

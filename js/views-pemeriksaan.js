@@ -1728,7 +1728,7 @@
           <div class="font-bold text-sm">A. Tensi Darah</div>
           <div class="flex items-center gap-1.5">${clearBtn('tensi')}<span id="chkBadgeTensi" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-500/10 text-slate-500">Belum diisi</span></div>
         </div>
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div>
             <label class="font-semibold block mb-1 text-[11px]">Sistol (Atas)</label>
             <input id="chkSistol" type="number" min="50" max="300" oninput="window.updatePemeriksaanPreview()" class="ons-input font-mono-num font-bold" value="${S().esc((rec && rec.tensi_sistol) || '')}" placeholder="120"/>

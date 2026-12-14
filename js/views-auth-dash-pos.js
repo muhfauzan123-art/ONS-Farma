@@ -307,6 +307,18 @@
       </div>`;
 
       if (!sigParam) {
+        if (search.get('offline') === '1') {
+          root.innerHTML = `<div class="min-h-screen py-8 px-4 flex items-center justify-center" style="background: radial-gradient(circle at 50% 10%, #0d2331 0%, #061117 100%);">
+            <div class="ons-card max-w-md w-full p-6 text-center space-y-4 border border-amber-500/40 bg-slate-900/95 text-slate-100 rounded-2xl">
+              <div class="text-3xl">&#128246;</div>
+              <h1 class="text-base font-extrabold text-amber-400">Struk Dicetak Saat Mode Offline</h1>
+              <p class="text-xs text-slate-300 leading-relaxed">Nota ini dicetak ketika kasir sedang offline sehingga tanda tangan QR HMAC belum dapat diterbitkan. Setelah sistem kembali online, silakan minta cetak ulang nota dari Kasir untuk verifikasi QR resmi.</p>
+              <div class="text-[11px] font-mono-num text-slate-400">Nota: ${S().esc(notaNo)}</div>
+              <a href="./index.html" class="ons-btn ons-btn-primary w-full text-xs">Kembali ke Portal Apotek</a>
+            </div>
+          </div>`;
+          return true;
+        }
         root.innerHTML = _renderInvalidPublicStruk('Tautan struk tidak memiliki tanda tangan verifikasi HMAC (sig). Pindai ulang kode QR pada struk resmi.');
         return true;
       }
@@ -1186,7 +1198,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.135.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.136.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1918,13 +1930,15 @@
     if (!p) return 0;
     if (String(p.status_trx || '').toUpperCase() === 'RETUR') return 0;
     const grand = Number(p.grand_total || 0);
+    const ppn = Math.max(0, Number(p.pajak_ppn || 0));
+    const netRev = Math.max(0, grand - ppn);
     const hpp = _calcPosTrxHpp(st, p);
-    if (hpp > 0) return grand - hpp;
+    if (hpp > 0) return netRev - hpp;
     if (p.estimasi_margin !== undefined && p.estimasi_margin !== null && p.estimasi_margin !== '') {
       const em = Number(p.estimasi_margin);
       if (em !== grand) return em;
     }
-    return grand - hpp;
+    return netRev - hpp;
   }
 
   function _compactNumLabel(v) {
@@ -3306,7 +3320,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.135.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.136.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5563,10 +5577,14 @@
           <span id="posPembulatanVal" class="font-mono-num text-right text-xs font-bold">${totals.pembulatan > 0 ? '+' : ''}${S().rp(totals.pembulatan)}</span>
         </div>
 
-        ${seeCost && cart.items.length ? `<div class="flex justify-between text-[11px] font-mono-num pt-1.5 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
+        ${seeCost && cart.items.length ? (() => {
+          const prevNetRev = Math.max(0, Number(totals.grandTotal || 0) - Number(cart.pajak_ppn || 0));
+          const prevLaba = prevNetRev - estHppCart;
+          return `<div class="flex justify-between text-[11px] font-mono-num pt-1.5 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
           <span>Est. Laba Kotor (HPP ${S().rp(estHppCart)})</span>
-          <span id="posRightLabaSpan" class="${(totals.grandTotal - estHppCart) >= 0 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold'}">${S().rp(totals.grandTotal - estHppCart)}</span>
-        </div>` : ''}
+          <span id="posRightLabaSpan" class="${prevLaba >= 0 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold'}">${S().rp(prevLaba)}</span>
+        </div>`;
+        })() : ''}
 
         <!-- CTA Utama: Bayar & Tunda -->
         <div class="grid grid-cols-2 gap-2 pt-2">
@@ -6328,8 +6346,10 @@
         const hppBase = Number((nb && nb.hpp_beli) || (ob && ob.hpp_avg) || 0);
         return s + (hppBase * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)));
       }, 0);
-      labaEl.textContent = S().rp(tots.grandTotal - estHppCart);
-      labaEl.className = (tots.grandTotal - estHppCart) >= 0 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold';
+      const prevNetRev = Math.max(0, Number(tots.grandTotal || 0) - Number(cart.pajak_ppn || 0));
+      const prevLaba = prevNetRev - estHppCart;
+      labaEl.textContent = S().rp(prevLaba);
+      labaEl.className = prevLaba >= 0 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold';
     }
   };
 
@@ -8189,12 +8209,21 @@
               </tr>
             </thead>
             <tbody>
-              ${items.length ? items.map((it, idx) => {
-                const qtyOrig = Number(it.qty || 1);
-                const harga = Number(it.harga_jual || 0);
-                const disc = Number(it.diskon_item || 0);
-                const sub = Number(it.subtotal_item || (qtyOrig * harga - disc));
-                return `
+              ${(() => {
+                const isPartialA4 = String(trx.status_trx || '').toUpperCase() === 'RETUR_SEBAGIAN';
+                const activeA4 = (items || []).map((it) => {
+                  const qtyOrig = Number(it.qty || 1);
+                  const qtyRet = Number(it.qty_retur || 0);
+                  const qtyAktif = isPartialA4 ? Math.max(0, qtyOrig - qtyRet) : qtyOrig;
+                  if (isPartialA4 && qtyOrig > 0 && qtyAktif <= 0) return null;
+                  const harga = Number(it.harga_jual || 0);
+                  const disc = Number(it.diskon_item || 0);
+                  const rawSub = Number(it.subtotal_item !== undefined && it.subtotal_item !== '' ? it.subtotal_item : Math.max(0, qtyOrig * harga - disc));
+                  const sub = (isPartialA4 && qtyOrig > 0) ? Math.round((qtyAktif / qtyOrig) * rawSub) : rawSub;
+                  const discAktif = (isPartialA4 && qtyOrig > 0) ? Math.round((qtyAktif / qtyOrig) * disc) : disc;
+                  return { it, qtyAktif, harga, discAktif, sub };
+                }).filter(Boolean);
+                return activeA4.length ? activeA4.map(({ it, qtyAktif, harga, discAktif, sub }, idx) => `
                   <tr style="border-bottom:1px solid #e2e8f0;">
                     <td style="padding:8px 6px;color:#64748b;">${idx + 1}</td>
                     <td style="padding:8px 6px;">
@@ -8205,13 +8234,13 @@
                       <div>${S().esc(it.no_batch || it.id_batch || '-')}</div>
                       ${it.tgl_kadaluarsa ? `<div style="color:#64748b;">ED: ${S().esc(S().formatEd(it.tgl_kadaluarsa))}</div>` : ''}
                     </td>
-                    <td style="padding:8px 6px;text-align:center;font-weight:bold;">${qtyOrig} ${S().esc(it.satuan || '')}</td>
+                    <td style="padding:8px 6px;text-align:center;font-weight:bold;">${qtyAktif} ${S().esc(it.satuan || '')}</td>
                     <td style="padding:8px 6px;text-align:right;font-family:monospace;">${S().rp(harga)}</td>
-                    <td style="padding:8px 6px;text-align:right;font-family:monospace;color:#10b981;">${disc > 0 ? '-' + S().rp(disc) : '-'}</td>
+                    <td style="padding:8px 6px;text-align:right;font-family:monospace;color:#10b981;">${discAktif > 0 ? '-' + S().rp(discAktif) : '-'}</td>
                     <td style="padding:8px 6px;text-align:right;font-family:monospace;font-weight:bold;color:#0f172a;">${S().rp(sub)}</td>
                   </tr>
-                `;
-              }).join('') : `<tr><td colspan="7" style="text-align:center;padding:16px;color:#64748b;">Rincian transaksi POS ${S().esc(noInvoice)}</td></tr>`}
+                `).join('') : `<tr><td colspan="7" style="text-align:center;padding:16px;color:#64748b;">Rincian transaksi POS ${S().esc(noInvoice)}</td></tr>`;
+              })()}
             </tbody>
           </table>
 
@@ -8299,17 +8328,23 @@
     try {
       const res = await API().callApi('pos.details', { no_invoice: noInvoice });
       const trx = res.penjualan || {};
+      const isPartialRe = String(trx.status_trx || '').toUpperCase() === 'RETUR_SEBAGIAN';
       const items = (res.items || []).map((it) => {
-        const q = Number(it.qty || 1);
+        const qtyOrig = Number(it.qty || 1);
+        const qtyRet = Number(it.qty_retur || 0);
+        const q = isPartialRe ? Math.max(0, qtyOrig - qtyRet) : qtyOrig;
+        if (isPartialRe && qtyOrig > 0 && q <= 0) return null;
         const h = Number(it.harga_jual || 0);
         const dItem = Number(it.diskon_item || 0);
+        const rawSub = Number(it.subtotal_item !== undefined && it.subtotal_item !== '' ? it.subtotal_item : Math.max(0, qtyOrig * h - dItem));
+        const subAktif = (isPartialRe && qtyOrig > 0) ? Math.round((q / qtyOrig) * rawSub) : rawSub;
         return {
           NAMA: it.nama_dagang || it.id_obat, QTY: q, SATUAN: it.satuan || 'Tab',
-          HARGA: h, SUBTOTAL: Number(it.subtotal_item !== undefined && it.subtotal_item !== '' ? it.subtotal_item : Math.max(0, q * h - dItem)),
+          HARGA: h, SUBTOTAL: subAktif,
           ATURAN_PAKAI: it.aturan_pakai || '',
           nama: it.nama_dagang || it.id_obat, qty: q, satuan: it.satuan, aturan_pakai: it.aturan_pakai || ''
         };
-      });
+      }).filter(Boolean);
       const prof = S().getStoreProfile ? S().getStoreProfile() : {};
       const mem = (S().AppState.members || []).find((m) => m.id_member === trx.id_member);
       const stTrxUp = String(trx.status_trx || 'LUNAS').toUpperCase();
@@ -8577,10 +8612,10 @@
         })()}
       </div>
 
-      ${isBelowHpp ? `<div class="p-3 rounded-xl border border-red-500 bg-red-500/15 text-xs space-y-1 text-red-700 dark:text-red-300">
+      <div id="posBelowHppAlertBox" data-est-hpp="${estHppCart}" data-cegah-rugi="${cegahRugi ? '1' : '0'}" data-see-cost="${seeCost ? '1' : '0'}" class="p-3 rounded-xl border border-red-500 bg-red-500/15 text-xs space-y-1 text-red-700 dark:text-red-300 ${isBelowHpp ? '' : 'hidden'}">
         <div class="font-extrabold">&#9888;&#65039; GUARD ANTI-RUGI: HARGA JUAL DI BAWAH HPP MODAL!</div>
-        <div>Total Jual: <b class="font-mono-num">${S().rp(total)}</b>${seeCost ? ` &bull; Modal HPP: <b class="font-mono-num">${S().rp(estHppCart)}</b> (Selisih Rugi: <b class="font-mono-num">${S().rp(estHppCart - total)}</b>)` : ' &bull; Di bawah batas minimum modal'}. Wajib otorisasi PIN APJ/Pemilik.</div>
-      </div>` : ''}
+        <div id="posBelowHppAlertDetail">Total Jual: <b class="font-mono-num">${S().rp(total)}</b>${seeCost ? ` &bull; Modal HPP: <b class="font-mono-num">${S().rp(estHppCart)}</b> (Selisih Rugi: <b class="font-mono-num">${S().rp(Math.max(0, estHppCart - total))}</b>)` : ' &bull; Di bawah batas minimum modal'}. Wajib otorisasi PIN APJ/Pemilik.</div>
+      </div>
 
       ${isOverKasirDisc ? `<div class="p-3 rounded-xl border border-amber-500 bg-amber-500/15 text-xs space-y-1 text-amber-800 dark:text-amber-200">
         <div class="font-extrabold">GUARD BATAS DISKON KASIR (${discPctCart}% &gt; Maks ${maxKasirDiscPct}%)</div>
@@ -8723,10 +8758,10 @@
         </div>
       </div>` : ''}
 
-      ${requiresApjAuth ? `<div class="p-3 rounded-xl border border-red-500/40 bg-red-500/10 space-y-2">
-        <div class="text-xs font-bold text-red-600">&#128274; OTORISASI PIN PEMILIK / APJ DIPERLUKAN (${hasOverdueDebt ? 'Piutang Jatuh Tempo Belum Lunas' : (isBelowHpp ? 'Guard Anti-Rugi Jual < HPP' : (isOverKasirDisc ? `Diskon ${discPctCart}% > Batas Kasir ${maxKasirDiscPct}%` : 'Obat Keras / Narkotika / Peringatan CDSS'))})</div>
+      <div id="posApjAuthSection" data-base-req="${Boolean(cdss.needsApjPin || isOverKasirDisc || hasOverdueDebt || forceSupervisorPin) ? '1' : '0'}" data-base-reason="${S().esc(hasOverdueDebt ? 'Piutang Jatuh Tempo Belum Lunas' : (isOverKasirDisc ? `Diskon ${discPctCart}% > Batas Kasir ${maxKasirDiscPct}%` : 'Obat Keras / Narkotika / Peringatan CDSS'))}" class="p-3 rounded-xl border border-red-500/40 bg-red-500/10 space-y-2 ${requiresApjAuth ? '' : 'hidden'}">
+        <div class="text-xs font-bold text-red-600">&#128274; OTORISASI PIN PEMILIK / APJ DIPERLUKAN (<span id="posApjAuthReason">${hasOverdueDebt ? 'Piutang Jatuh Tempo Belum Lunas' : (isBelowHpp ? 'Guard Anti-Rugi Jual < HPP' : (isOverKasirDisc ? `Diskon ${discPctCart}% > Batas Kasir ${maxKasirDiscPct}%` : 'Obat Keras / Narkotika / Peringatan CDSS'))}</span>)</div>
         <input id="posApjPinInput" type="password" maxlength="6" autocomplete="off" class="ons-input font-mono-num" placeholder="Masukkan 6 Digit PIN Pemilik / APJ${API().isDemoMode() ? ' (Demo: 123456)' : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('posModalConfirmBtn')?.click();}"/>
-      </div>` : ''}
+      </div>
 
       <div>
         <label class="text-xs font-semibold block mb-1">Nomor WA Pembeli (Opsional — untuk Kirim Struk Gratis)</label>
@@ -8895,6 +8930,27 @@
     if (qrisBox && S().buildQrisEmvcoPayload && S().renderSvgQr) {
       qrisBox.innerHTML = S().renderSvgQr(S().buildQrisEmvcoPayload(net, invPreview || 'INV-POS'), 175);
     }
+    const hppBox = document.getElementById('posBelowHppAlertBox');
+    const authSec = document.getElementById('posApjAuthSection');
+    if (hppBox) {
+      const estHpp = Number(hppBox.getAttribute('data-est-hpp') || 0);
+      const cegahRugi = hppBox.getAttribute('data-cegah-rugi') !== '0';
+      const seeCost = hppBox.getAttribute('data-see-cost') === '1';
+      const isNowBelowHpp = cegahRugi && estHpp > 0 && net < estHpp;
+      hppBox.classList.toggle('hidden', !isNowBelowHpp);
+      const detEl = document.getElementById('posBelowHppAlertDetail');
+      if (detEl && isNowBelowHpp) {
+        detEl.innerHTML = `Total Jual: <b class="font-mono-num">${S().rp(net)}</b>${seeCost ? ` &bull; Modal HPP: <b class="font-mono-num">${S().rp(estHpp)}</b> (Selisih Rugi: <b class="font-mono-num">${S().rp(Math.max(0, estHpp - net))}</b>)` : ' &bull; Di bawah batas minimum modal'}. Wajib otorisasi PIN APJ/Pemilik.`;
+      }
+      if (authSec) {
+        const baseReq = authSec.getAttribute('data-base-req') === '1';
+        authSec.classList.toggle('hidden', !(baseReq || isNowBelowHpp));
+        const reasonEl = document.getElementById('posApjAuthReason');
+        if (reasonEl) {
+          reasonEl.textContent = isNowBelowHpp ? 'Guard Anti-Rugi Jual < HPP (Setelah Poin)' : (authSec.getAttribute('data-base-reason') || 'Otorisasi');
+        }
+      }
+    }
     global.updatePosTunaiChange(baseTotal);
     global.updatePosPiutangSisa(baseTotal);
     if (document.getElementById('posSplitTunai')) global.syncSplitOther(baseTotal);
@@ -8915,13 +8971,30 @@
     let apjOverride = '';
     let verifiedSupervisorPin = '';
 
+    const rawCartTotals = computePosCartTotals(cart, 0);
+    const maxAllowedPoin = member ? Math.min(Math.max(0, Number(member.poin_loyalitas || 0)), Math.floor(rawCartTotals.grandTotal / 100)) : 0;
+    const redeemPoin = Math.min(maxAllowedPoin, Math.max(0, Math.floor(Number((document.getElementById('posRedeemPoinInp') || {}).value || 0))));
+    const poinDiskonRp = redeemPoin * 100;
+    const tots = computePosCartTotals(cart, poinDiskonRp);
+    const grandTotal = poinDiskonRp > 0 ? tots.grandTotal : Number(baseGrandTotal || tots.grandTotal);
+    const waTarget = ((document.getElementById('posWaStrukTarget') || {}).value || (member && member.no_hp) || '').trim();
+
     const seeCostChk = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const cfgChk = S().getStoreSettings ? S().getStoreSettings() : {};
     const maxDiscChk = Number(cfgChk.max_kasir_discount_pct !== undefined ? cfgChk.max_kasir_discount_pct : 10);
+    const cegahRugiChk = cfgChk.cegah_penjualan_rugi !== false;
+    const estHppChk = (cart.items || []).reduce((s, it) => {
+      const ob = (st.masterObat || []).find((o) => o.id_obat === it.id_obat);
+      const nb = S().getNearestSellableBatch(it.id_obat);
+      const hppBase = Number((nb && nb.hpp_beli) || (ob && ob.hpp_avg) || 0);
+      return s + (hppBase * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)));
+    }, 0);
+    const netRevChk = Math.max(0, grandTotal - Number(cart.pajak_ppn || 0));
+    const isBelowHppPostPoin = cegahRugiChk && estHppChk > 0 && netRevChk < estHppChk;
     const brutoChk = (cart.items || []).reduce((s, it) => s + (Number(it.harga_jual || 0) * Number(it.qty || 0)), 0);
     const totDiscChk = Number(cart.diskon_global || 0) + (cart.items || []).reduce((s, it) => s + Number(it.diskon_item || 0), 0);
     const discPctChk = brutoChk > 0 ? Math.round((totDiscChk / brutoChk) * 1000) / 10 : 0;
-    const mustVerifyPin = Boolean(needsPin || (!seeCostChk && maxDiscChk >= 0 && discPctChk > maxDiscChk));
+    const mustVerifyPin = Boolean(needsPin || isBelowHppPostPoin || (!seeCostChk && maxDiscChk >= 0 && discPctChk > maxDiscChk));
 
     if (mustVerifyPin) {
       const pinVal = String((document.getElementById('posApjPinInput') || {}).value || '').trim();
@@ -8943,14 +9016,6 @@
         }
       }
     }
-
-    const rawCartTotals = computePosCartTotals(cart, 0);
-    const maxAllowedPoin = member ? Math.min(Math.max(0, Number(member.poin_loyalitas || 0)), Math.floor(rawCartTotals.grandTotal / 100)) : 0;
-    const redeemPoin = Math.min(maxAllowedPoin, Math.max(0, Math.floor(Number((document.getElementById('posRedeemPoinInp') || {}).value || 0))));
-    const poinDiskonRp = redeemPoin * 100;
-    const tots = computePosCartTotals(cart, poinDiskonRp);
-    const grandTotal = poinDiskonRp > 0 ? tots.grandTotal : Number(baseGrandTotal || tots.grandTotal);
-    const waTarget = ((document.getElementById('posWaStrukTarget') || {}).value || (member && member.no_hp) || '').trim();
 
     let detailSplit = '';
     if (metode === 'SPLIT') {
@@ -9057,15 +9122,46 @@
       let res;
       let queuedOffline = false;
       if (!navigator.onLine && !API().isDemoMode()) {
+        const offlineInvNo = 'INV-' + toLocalYmd_(new Date()).replace(/-/g, '') + '-O' + String(Date.now()).slice(-4) + Math.random().toString(36).slice(2, 4).toUpperCase();
+        payload.no_invoice = offlineInvNo;
         const queued = API().pushOfflineQueue(payload);
-        queuedOffline = true;
         // Kurangi stok lokal (FEFO) & poin member secara optimistik agar tidak terpakai berulang selama offline.
         global.applyOfflineLocalStockDeduction(payload.items);
         if (member && redeemPoin > 0) {
           member.poin_loyalitas = Math.max(0, Number(member.poin_loyalitas || 0) - redeemPoin);
         }
-        global.toast('Mode Offline Aktif: Transaksi tersimpan di Antrean Darurat (' + queued.offline_sync_id + ').', 'warn');
-        res = { no_invoice: queued.offline_sync_id, penjualan: payload };
+        const offTrxRow = Object.assign({}, payload, {
+          id_transaksi: queued.offline_sync_id,
+          no_invoice: offlineInvNo,
+          tanggal: payload.tgl_transaksi || new Date().toISOString(),
+          kasir_id: (st.user && (st.user.id_user || st.user.username)) || 'Kasir',
+          total_hpp: estHppChk,
+          estimasi_margin: Math.max(0, netRevChk - estHppChk),
+          poin_didapat: Math.floor(grandTotal / 10000),
+          status_trx: (metode === 'PIUTANG' && piutangDp < grandTotal) ? (piutangDp > 0 ? 'SEBAGIAN' : 'BELUM_LUNAS') : 'LUNAS',
+          _offlinePendingSync: true
+        });
+        if (!Array.isArray(st.penjualan)) st.penjualan = [];
+        st.penjualan.unshift(offTrxRow);
+        if (!Array.isArray(st.detailPenjualan)) st.detailPenjualan = [];
+        (payload.items || []).forEach((it, dIdx) => {
+          st.detailPenjualan.push({
+            id_detail: queued.offline_sync_id + '-D' + dIdx,
+            id_transaksi: queued.offline_sync_id,
+            no_invoice: offlineInvNo,
+            id_obat: it.id_obat,
+            nama_dagang: it.nama_dagang,
+            qty: Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)),
+            satuan: it.satuan || 'Unit',
+            harga_jual: Number(it.harga_jual || 0) / Math.max(1, Number(it.faktor_konversi || 1)),
+            diskon_item: Number(it.diskon_item || 0),
+            subtotal_item: Math.max(0, (Number(it.qty || 1) * Number(it.harga_jual || 0)) - Number(it.diskon_item || 0)),
+            aturan_pakai: it.aturan_pakai || ''
+          });
+        });
+        queuedOffline = true;
+        global.toast('Mode Offline Aktif: Transaksi tersimpan di Antrean Darurat (' + offlineInvNo + ').', 'warn');
+        res = { no_invoice: offlineInvNo, penjualan: offTrxRow };
       } else {
         res = await API().callApi('pos.checkout', payload, { isWrite: true, requestId: cart._activeCheckoutId });
       }
@@ -9089,6 +9185,8 @@
       const statusStrukVal = (metode === 'PIUTANG' && dibayarVal < grandTotal)
         ? (dibayarVal > 0 ? 'DP / TEMPO' : 'BELUM LUNAS')
         : 'LUNAS';
+      const resSig = (res && (res.struk_sig || (res.penjualan && res.penjualan.struk_sig))) || '';
+      const offlineNote = queuedOffline ? 'Dicetak Offline (QR verifikasi terbit setelah sinkron)' : '';
       buildAndShowStrukModal({
         NAMA_TOKO: (prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase(),
         ALAMAT_TOKO: [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ') || 'Jl. Kesehatan Raya No. 88',
@@ -9117,9 +9215,9 @@
         DIBAYAR: dibayarVal,
         KEMBALI: kembaliRp,
         POIN: Number((res && res.penjualan && res.penjualan.poin_didapat) || 0),
-        CATATAN: [apjOverride ? ('Diverifikasi APJ: ' + apjOverride) : '', catatanGabung || 'Konsultasi obat GRATIS bersama Apoteker kami.'].filter(Boolean).join(' • '),
-        STRUK_SIG: (res && (res.struk_sig || (res.penjualan && res.penjualan.struk_sig))) || '',
-        QR_URL: global.location.origin + global.location.pathname + '?nota=' + encodeURIComponent(notaNo) + ((res && (res.struk_sig || (res.penjualan && res.penjualan.struk_sig))) ? ('&sig=' + encodeURIComponent(res.struk_sig || res.penjualan.struk_sig)) : '') + '&tot=' + encodeURIComponent(String(grandTotal || 0))
+        CATATAN: [apjOverride ? ('Diverifikasi APJ: ' + apjOverride) : '', offlineNote, catatanGabung || 'Konsultasi obat GRATIS bersama Apoteker kami.'].filter(Boolean).join(' • '),
+        STRUK_SIG: resSig,
+        QR_URL: resSig ? (global.location.origin + global.location.pathname + '?nota=' + encodeURIComponent(notaNo) + '&sig=' + encodeURIComponent(resSig) + '&tot=' + encodeURIComponent(String(grandTotal || 0))) : ''
       }, 58, waTarget, itemsCopy);
 
       cart.items = [];
@@ -9130,6 +9228,7 @@
       cart.biaya_embalase = 0;
       cart.ongkos_kirim = 0;
       cart.biaya_lainnya = 0;
+      cart.pajak_ppn = 0;
       cart.dokter_nama = '';
       cart.sales_nama = '';
       cart.kode_eksternal = '';
