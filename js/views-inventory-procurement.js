@@ -7956,10 +7956,12 @@
       const firstLn = trLines[0] || {};
       const totQty = tr.total_qty_dasar !== undefined ? Number(tr.total_qty_dasar) : Number(tr.qty_kirim || 0);
       const totVal = trLines.reduce((sum, ln) => sum + (Number(ln.qty || 0) * Number(ln.hpp_beli || 0)), 0);
+      const rawTgl = tr.tanggal_kirim || tr.tgl_kirim || '';
+      const isoTr = (rawTgl && S().normalizeDateIso) ? (S().normalizeDateIso(rawTgl) || String(rawTgl).slice(0, 10)) : String(rawTgl).slice(0, 10);
       return {
         kind: 'CABANG',
         id: tr.id_transfer,
-        isoDate: String(tr.tanggal_kirim || tr.tgl_kirim || '').slice(0, 10),
+        isoDate: isoTr,
         timestamp: tr.tanggal_kirim || tr.tgl_kirim || '',
         no_transaksi: tr.no_surat_jalan || tr.id_transfer,
         asal: tr.cabang_asal || 'ONS-01',
@@ -7972,10 +7974,12 @@
         catatan: tr.catatan || '-'
       };
     });
-    const internalRows = (Array.isArray(internalList) ? internalList : []).map((it) => ({
+    const internalRows = (Array.isArray(internalList) ? internalList : []).map((it) => {
+      const isoInt = (it.timestamp && S().normalizeDateIso) ? (S().normalizeDateIso(it.timestamp) || String(it.timestamp).slice(0, 10)) : String(it.timestamp || '').slice(0, 10);
+      return {
       kind: 'INTERNAL',
       id: it.id,
-      isoDate: String(it.timestamp || '').slice(0, 10),
+      isoDate: isoInt,
       timestamp: it.timestamp || '',
       no_transaksi: it.no_transaksi || it.id,
       asal: it.asal || 'Gudang Utama',
@@ -7986,7 +7990,7 @@
       status: 'SELESAI',
       diterima_oleh: it.petugas || 'APJ',
       catatan: it.catatan || '-'
-    }));
+    }; });
     return internalRows.concat(branches).sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
   }
 
@@ -9801,11 +9805,11 @@
       matrixRowsHtml += `<tr style="border-bottom:1px solid #E2E8F0;${dayAlarm ? 'background:#FEF2F2;' : ''}">
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;">${day}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-family:monospace;">${pJam}</td>
-        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${pagi && ((isKulkas && (pagi.suhu_celcius < 2 || pagi.suhu_celcius > 8)) || (!isKulkas && pagi.suhu_celcius > 30)) ? 'color:#DC2626;' : ''}">${pSuhu}</td>
+        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${pagi && ((isKulkas && (pagi.suhu_celcius < 2 || pagi.suhu_celcius > 8)) || (!isKulkas && (pagi.suhu_celcius < 15 || pagi.suhu_celcius > 25))) ? 'color:#DC2626;' : ''}">${pSuhu}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-family:monospace;">${pRh}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-size:9px;">${pParaf}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-family:monospace;">${sJam}</td>
-        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${sore && ((isKulkas && (sore.suhu_celcius < 2 || sore.suhu_celcius > 8)) || (!isKulkas && sore.suhu_celcius > 30)) ? 'color:#DC2626;' : ''}">${sSuhu}</td>
+        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${sore && ((isKulkas && (sore.suhu_celcius < 2 || sore.suhu_celcius > 8)) || (!isKulkas && (sore.suhu_celcius < 15 || sore.suhu_celcius > 25))) ? 'color:#DC2626;' : ''}">${sSuhu}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-family:monospace;">${sRh}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-size:9px;">${sParaf}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${dayAlarm ? 'color:#DC2626;' : 'color:#059669;'}">${dayLogs.length ? (dayAlarm ? 'ALARM' : 'NORMAL') : '-'}</td>
@@ -10333,16 +10337,25 @@
         entries: [{ id_batch: idBatch, qty_fisik: qtyFisik, penyebab, catatan: note, alasan: note }]
       }, { isWrite: true });
       const userObj = S().AppState.user || {};
+      const metaEntry = { penyebab, catatan: note, petugas: userObj.nama_lengkap || 'Pemilik' };
       const metaMap = _readJsonLs('ONS_ADJ_META_V1', {});
-      (S().AppState.mutasiStok || []).slice(0, 5).forEach((m) => {
-        if (m.id_batch === idBatch) {
-          metaMap[m.id_mutasi] = { penyebab, catatan: note, petugas: userObj.nama_lengkap || 'Pemilik' };
-        }
-      });
+      if (Array.isArray(res && res.mutasi)) {
+        res.mutasi.forEach((m) => {
+          if (m && m.id_mutasi && (!m.id_batch || m.id_batch === idBatch)) metaMap[m.id_mutasi] = metaEntry;
+        });
+      }
       _writeJsonLs('ONS_ADJ_META_V1', metaMap);
       S().closeModal();
       global.toast('Penyesuaian stok berhasil disimpan (' + (res.adjusted || 1) + ' batch)!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      const refreshedMeta = _readJsonLs('ONS_ADJ_META_V1', {});
+      let changedPostSync = false;
+      (S().AppState.mutasiStok || []).forEach((m) => {
+        if (m && m.id_mutasi && m.id_batch === idBatch && ((res && res.ref_id && m.referensi_id === res.ref_id) || !res || !res.ref_id) && !refreshedMeta[m.id_mutasi]) {
+          if (res && res.ref_id) { refreshedMeta[m.id_mutasi] = metaEntry; changedPostSync = true; }
+        }
+      });
+      if (changedPostSync) _writeJsonLs('ONS_ADJ_META_V1', refreshedMeta);
       return true;
     } catch (e) {
       global.toast(e.message, 'err');
@@ -11629,10 +11642,12 @@
 
   global.toggleDefectaSelectAll = (isChecked) => {
     const st = S().AppState;
+    const { forecastMap } = _computeDefectaForecastMeta(st);
     const dq = defectaSearchQ.trim().toLowerCase();
     const lowStock = st.masterObat.filter((o) => {
+      const fc = forecastMap[o.id_obat];
+      if (!fc || !fc.perlu_order) return false;
       const s = S().getSellableStok(o.id_obat);
-      if (!(S().isCriticalStock ? S().isCriticalStock(o, s) : s <= 0)) return false;
       if (defectaStatusFilter === 'KOSONG' && s > 0) return false;
       if (defectaStatusFilter === 'DIBAWAH_MIN' && !(S().isLowStock ? S().isLowStock(o, s) : false)) return false;
       if (dq && !`${o.nama_dagang} ${o.zat_aktif || ''} ${o.pbf_utama || ''} ${o.golongan_bpom || ''}`.toLowerCase().includes(dq)) return false;
@@ -13575,8 +13590,11 @@
   global.pullLowStockToPlans = () => {
     const st = S().AppState;
     const plans = _readLocalList(PLANS_KEY);
-    const lowAll = (st.masterObat || []).filter((o) => S().isCriticalStock ? S().isCriticalStock(o) : S().getSellableStok(o.id_obat) <= 0);
-    const candidates = lowAll.length ? lowAll : (st.masterObat || []).slice(0, 3);
+    const candidates = (st.masterObat || []).filter((o) => S().isCriticalStock ? S().isCriticalStock(o) : S().getSellableStok(o.id_obat) <= 0);
+    if (!candidates.length) {
+      global.toast('Semua produk masih berstok aman (tidak ada item kritis/defecta).', 'info');
+      return;
+    }
     let added = 0;
     candidates.forEach((o) => {
       if (!plans.some((p) => p.id_obat === o.id_obat)) {
@@ -14702,7 +14720,7 @@
   };
 
   function _konsMatchDate(isoStr) {
-    const d = String(isoStr || '').slice(0, 10);
+    const d = (isoStr && S().normalizeDateIso) ? (S().normalizeDateIso(isoStr) || String(isoStr).slice(0, 10)) : String(isoStr || '').slice(0, 10);
     if (konsDateFrom && (!d || d < konsDateFrom)) return false;
     if (konsDateTo && (!d || d > konsDateTo)) return false;
     return true;
@@ -14718,10 +14736,12 @@
       const matchBatches = allItems.filter((it) => String(it.no_faktur_pbf || '') === String(noFak));
       const prodNames = matchBatches.map((it) => it.nama_dagang).filter(Boolean);
       const totalVal = Number(f.total_bruto || f.netto_hutang || 0) || matchBatches.reduce((s, it) => s + (Number(it.qty_awal || it.qty_sisa || 0) * Number(it.hpp_beli || 0)), 0);
+      const rawTglF = f.tgl_terima || f.tgl_faktur || '';
+      const isoF = (rawTglF && S().normalizeDateIso) ? (S().normalizeDateIso(rawTglF) || String(rawTglF).slice(0, 10)) : String(rawTglF).slice(0, 10);
       return {
         key: f.id_beli || f.id_faktur || noFak,
         id_faktur: f.id_beli || f.id_faktur || '',
-        tanggal: String(f.tgl_terima || f.tgl_faktur || '').slice(0, 10),
+        tanggal: isoF,
         no_faktur_pbf: noFak,
         id_pbf: f.id_pbf || (matchBatches[0] && matchBatches[0].id_pbf) || '-',
         produk_label: prodNames.length ? `${prodNames.slice(0, 2).join(', ')}${prodNames.length > 2 ? ` (+${prodNames.length - 2})` : ''}` : `${matchBatches.length} item`,
@@ -14786,9 +14806,11 @@
         const b = batchMap.get(String(m.id_batch || '')) || {};
         const qty = Math.abs(Number(m.qty_ubah || 0));
         const hpp = Number(b.hpp_beli || 0);
+        const rawRetTgl = m.timestamp || m.tanggal || '';
+        const isoRetTgl = (rawRetTgl && S().normalizeDateIso) ? (S().normalizeDateIso(rawRetTgl) || String(rawRetTgl).slice(0, 10)) : String(rawRetTgl).slice(0, 10);
         return {
           id_mutasi: m.id_mutasi || ('KRT-' + (i + 1)),
-          tanggal: String(m.timestamp || m.tanggal || '').slice(0, 10),
+          tanggal: isoRetTgl,
           no_faktur_pbf: m.referensi_id || b.no_faktur_pbf || b.no_batch || '-',
           id_pbf: b.id_pbf || '-',
           nama_dagang: b.nama_dagang || m.id_obat || '-',
@@ -16224,9 +16246,47 @@
     const st = S().AppState;
     const allItems = ((st.konsinyasiSummary || {}).items || []);
     const dt = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const qLower = String(konsSearchQ || '').trim().toLowerCase();
+    const filteredItems = allItems.filter((it) => {
+      if (fakturKonsinyasiPbfFilter && String(it.id_pbf || '') !== fakturKonsinyasiPbfFilter) return false;
+      if (qLower) {
+        const hay = `${it.nama_dagang || ''} ${it.no_batch || ''} ${it.id_pbf || ''} ${it.no_faktur_pbf || ''}`.toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    });
     if (mode === 'masuk') {
-      const rows = _getKonsinyasiMasukRows(st, allItems).map((r, i) => ({ no: i + 1, tanggal: r.tanggal, no_faktur: r.no_faktur_pbf, supplier: _resolvePbfNameInv(st, r.id_pbf), produk: r.produk_label, qty: r.qty_total, total: r.total_masuk }));
-      if (!rows.length) return global.toast('Belum ada data konsinyasi masuk.', 'warn');
+      if (konsEntryMode === 'produk') {
+        const prodRows = filteredItems.filter((it) => _konsMatchDate(it.tgl_terima || it.tgl_faktur || dt)).map((it, i) => ({
+          no: i + 1,
+          tanggal: S().formatEd(it.tgl_terima || dt),
+          no_faktur: it.no_faktur_pbf || '-',
+          supplier: _resolvePbfNameInv(st, it.id_pbf),
+          produk: `${it.nama_dagang} (${it.no_batch})`,
+          qty: Number(it.qty_awal || 0),
+          total: Number(it.qty_awal || 0) * Number(it.hpp_beli || 0)
+        }));
+        if (!prodRows.length) return global.toast('Belum ada data konsinyasi masuk yang cocok dengan filter.', 'warn');
+        return S().exportDataset('xlsx', 'Daftar Konsinyasi Masuk (Per Produk)', `konsinyasi-masuk-produk-${dt}`, [
+          { key: 'no', label: 'No', type: 'int', width: 6 },
+          { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
+          { key: 'no_faktur', label: 'No. Faktur', type: 'text', width: 20 },
+          { key: 'supplier', label: 'Supplier', type: 'wrap', width: 26 },
+          { key: 'produk', label: 'Produk & Batch', type: 'wrap', width: 28 },
+          { key: 'qty', label: 'Qty Masuk', type: 'int', sum: true, width: 10 },
+          { key: 'total', label: 'Total Konsinyasi Masuk', type: 'currency', sum: true, width: 20 }
+        ], prodRows, { sheetName: 'KonsinyasiMasuk' });
+      }
+      const rows = _getKonsinyasiMasukRows(st, allItems).filter((r) => {
+        if (!_konsMatchDate(r.tanggal)) return false;
+        if (fakturKonsinyasiPbfFilter && r.id_pbf !== fakturKonsinyasiPbfFilter) return false;
+        if (qLower) {
+          const hay = `${r.no_faktur_pbf} ${r.id_pbf} ${r.produk_label}`.toLowerCase();
+          if (!hay.includes(qLower)) return false;
+        }
+        return true;
+      }).map((r, i) => ({ no: i + 1, tanggal: r.tanggal, no_faktur: r.no_faktur_pbf, supplier: _resolvePbfNameInv(st, r.id_pbf), produk: r.produk_label, qty: r.qty_total, total: r.total_masuk }));
+      if (!rows.length) return global.toast('Belum ada data konsinyasi masuk yang cocok dengan filter.', 'warn');
       return S().exportDataset('xlsx', 'Daftar Konsinyasi Masuk', `konsinyasi-masuk-${dt}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
         { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
@@ -16238,8 +16298,16 @@
       ], rows, { sheetName: 'KonsinyasiMasuk' });
     }
     if (mode === 'retur') {
-      const rows = _getKonsinyasiReturRows(st, allItems).map((r, i) => ({ no: i + 1, tanggal: r.tanggal, no_faktur: r.no_faktur_pbf, supplier: _resolvePbfNameInv(st, r.id_pbf), produk: r.nama_dagang, batch: r.no_batch, qty_retur: r.qty_retur, total_retur: r.total_retur }));
-      if (!rows.length) return global.toast('Belum ada data retur konsinyasi.', 'warn');
+      const rows = _getKonsinyasiReturRows(st, allItems).filter((r) => {
+        if (!_konsMatchDate(r.tanggal)) return false;
+        if (fakturKonsinyasiPbfFilter && r.id_pbf !== fakturKonsinyasiPbfFilter) return false;
+        if (qLower) {
+          const hay = `${r.no_faktur_pbf} ${r.id_pbf} ${r.nama_dagang} ${r.no_batch}`.toLowerCase();
+          if (!hay.includes(qLower)) return false;
+        }
+        return true;
+      }).map((r, i) => ({ no: i + 1, tanggal: r.tanggal, no_faktur: r.no_faktur_pbf, supplier: _resolvePbfNameInv(st, r.id_pbf), produk: r.nama_dagang, batch: r.no_batch, qty_retur: r.qty_retur, total_retur: r.total_retur }));
+      if (!rows.length) return global.toast('Belum ada data retur konsinyasi yang cocok dengan filter.', 'warn');
       return S().exportDataset('xlsx', 'Retur Konsinyasi', `retur-konsinyasi-${dt}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
         { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
@@ -16252,8 +16320,8 @@
       ], rows, { sheetName: 'ReturKonsinyasi' });
     }
     if (mode === 'stok') {
-      const rows = allItems.filter((it) => Number(it.qty_sisa || 0) > 0).map((it, i) => ({ no: i + 1, produk: it.nama_dagang, batch: it.no_batch, ed: S().formatEd(it.tgl_kadaluarsa), faktur: it.no_faktur_pbf || '-', supplier: _resolvePbfNameInv(st, it.id_pbf), kuantitas: Number(it.qty_sisa || 0), satuan: it.satuan_dasar || 'unit' }));
-      if (!rows.length) return global.toast('Belum ada stok konsinyasi aktif.', 'warn');
+      const rows = filteredItems.filter((it) => Number(it.qty_sisa || 0) > 0 && _konsMatchDate(it.tgl_kadaluarsa || it.tgl_terima || dt)).map((it, i) => ({ no: i + 1, produk: it.nama_dagang, batch: it.no_batch, ed: S().formatEd(it.tgl_kadaluarsa), faktur: it.no_faktur_pbf || '-', supplier: _resolvePbfNameInv(st, it.id_pbf), kuantitas: Number(it.qty_sisa || 0), satuan: it.satuan_dasar || 'unit' }));
+      if (!rows.length) return global.toast('Belum ada stok konsinyasi aktif yang cocok dengan filter.', 'warn');
       return S().exportDataset('xlsx', 'Stok Konsinyasi', `stok-konsinyasi-${dt}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
         { key: 'produk', label: 'Nama Produk', type: 'wrap', width: 28 },
@@ -16265,8 +16333,8 @@
         { key: 'satuan', label: 'Satuan', type: 'text', width: 12 }
       ], rows, { sheetName: 'StokKonsinyasi' });
     }
-    const rows = allItems.map((it, i) => ({ no: i + 1, penitip: _resolvePbfNameInv(st, it.id_pbf), produk: it.nama_dagang, batch: it.no_batch, masuk: Number(it.qty_awal || 0), laku: Number(it.qty_terjual || 0), retur: Number(it.qty_retur_supplier || 0), sisa: Number(it.qty_sisa || 0), belum_disetor: Number(it.tagihan_belum_bayar || 0) }));
-    if (!rows.length) return global.toast('Belum ada data status konsinyasi.', 'warn');
+    const rows = filteredItems.map((it, i) => ({ no: i + 1, penitip: _resolvePbfNameInv(st, it.id_pbf), produk: it.nama_dagang, batch: it.no_batch, masuk: Number(it.qty_awal || 0), laku: Number(it.qty_terjual || 0), retur: Number(it.qty_retur_supplier || 0), sisa: Number(it.qty_sisa || 0), belum_disetor: Number(it.tagihan_belum_bayar || 0) }));
+    if (!rows.length) return global.toast('Belum ada data status konsinyasi yang cocok dengan filter.', 'warn');
     return S().exportDataset('xlsx', 'Status Konsinyasi', `status-konsinyasi-${dt}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'penitip', label: 'Penitip / Supplier', type: 'wrap', width: 26 },
@@ -18030,7 +18098,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.134.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.135.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

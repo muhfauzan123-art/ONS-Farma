@@ -1284,12 +1284,14 @@
       aturanText = `Minum 1 kali sehari ${spoonMin} selama 10 HARI PENUH.`;
     }
 
-    // Schedule Times helper
+    // Schedule Times helper (sesuai zona waktu lokal perangkat apotek)
+    const _tzOffMin = -new Date().getTimezoneOffset();
+    const _tzLbl = _tzOffMin === 480 ? 'WITA' : (_tzOffMin === 540 ? 'WIT' : 'WIB');
     let jadwalWaktu = [];
-    if (freq === 1) jadwalWaktu = ['Malam (20:00 WIB)'];
-    else if (freq === 2) jadwalWaktu = ['Pagi (07:00 WIB)', 'Malam (19:00 WIB)'];
-    else if (freq === 3) jadwalWaktu = ['Pagi (07:00 WIB)', 'Siang (15:00 WIB)', 'Malam (23:00 WIB)'];
-    else if (freq === 4) jadwalWaktu = ['06:00 WIB', '12:00 WIB', '18:00 WIB', '24:00 WIB'];
+    if (freq === 1) jadwalWaktu = [`Malam (20:00 ${_tzLbl})`];
+    else if (freq === 2) jadwalWaktu = [`Pagi (07:00 ${_tzLbl})`, `Malam (19:00 ${_tzLbl})`];
+    else if (freq === 3) jadwalWaktu = [`Pagi (07:00 ${_tzLbl})`, `Siang (15:00 ${_tzLbl})`, `Malam (23:00 ${_tzLbl})`];
+    else if (freq === 4) jadwalWaktu = [`06:00 ${_tzLbl}`, `12:00 ${_tzLbl}`, `18:00 ${_tzLbl}`, `24:00 ${_tzLbl}`];
     else jadwalWaktu = [`Tiap ${Math.round(24/freq)} jam secara teratur`];
 
     return {
@@ -2176,15 +2178,15 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <div class="grid grid-cols-3 gap-2.5 text-xs">
                 <div>
                   <label class="font-bold text-[10px] block mb-1" style="color:var(--ons-text-soft)">Jumlah Bungkus / Kapsul</label>
-                  <input type="number" min="1" value="${racikanState.jumlahBungkus}" oninput="window.setRacikanMeta('jumlahBungkus', Number(this.value||1))" class="ons-input font-mono-num rounded-xl"/>
+                  <input type="number" min="1" value="${racikanState.jumlahBungkus}" oninput="window.setRacikanMeta('jumlahBungkus', this.value, true)" onchange="window.setRacikanMeta('jumlahBungkus', Math.max(1, Number(this.value||1)))" class="ons-input font-mono-num rounded-xl"/>
                 </div>
                 <div>
                   <label class="font-bold text-[10px] block mb-1" style="color:var(--ons-text-soft)">Jasa Racik / Tuslah (Rp)</label>
-                  <input type="number" min="0" value="${racikanState.jasaRacik}" oninput="window.setRacikanMeta('jasaRacik', Number(this.value||0))" class="ons-input font-mono-num rounded-xl"/>
+                  <input type="number" min="0" value="${racikanState.jasaRacik}" oninput="window.setRacikanMeta('jasaRacik', this.value, true)" onchange="window.setRacikanMeta('jasaRacik', Math.max(0, Number(this.value||0)))" class="ons-input font-mono-num rounded-xl"/>
                 </div>
                 <div>
                   <label class="font-bold text-[10px] block mb-1" style="color:var(--ons-text-soft)">Embalase / Kemasan (Rp)</label>
-                  <input type="number" min="0" value="${racikanState.embalase}" oninput="window.setRacikanMeta('embalase', Number(this.value||0))" class="ons-input font-mono-num rounded-xl"/>
+                  <input type="number" min="0" value="${racikanState.embalase}" oninput="window.setRacikanMeta('embalase', this.value, true)" onchange="window.setRacikanMeta('embalase', Math.max(0, Number(this.value||0)))" class="ons-input font-mono-num rounded-xl"/>
                 </div>
               </div>
               <div class="space-y-2.5">
@@ -2201,19 +2203,19 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                       <button type="button" onclick="window.removeRacikanIng(${row.idx})" ${ingRows.length <= 1 ? 'disabled' : ''} class="ons-btn ons-btn-danger text-xs px-2.5 py-1.5 rounded-lg" title="Hapus bahan" aria-label="Hapus bahan">&times;</button>
                     </div>
                     <div class="grid grid-cols-3 gap-2.5">
-                      <div><label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Dosis/Bungkus (mg)</label><input type="number" min="1" value="${row.dosis_mg}" oninput="window.updateRacikanIng(${row.idx}, 'dosis_mg', Number(this.value||1))" class="ons-input font-mono-num rounded-xl"/></div>
-                      <div><label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Kekuatan Sediaan (mg)</label><input type="number" min="1" value="${row.kekuatan_mg}" oninput="window.updateRacikanIng(${row.idx}, 'kekuatan_mg', Number(this.value||1))" class="ons-input font-mono-num rounded-xl"/></div>
+                      <div><label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Dosis/Bungkus (mg)</label><input type="number" min="1" step="any" value="${row.dosis_mg}" oninput="window.updateRacikanIng(${row.idx}, 'dosis_mg', this.value, true)" onchange="window.updateRacikanIng(${row.idx}, 'dosis_mg', Math.max(1, Number(this.value||1)))" class="ons-input font-mono-num rounded-xl"/></div>
+                      <div><label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Kekuatan Sediaan (mg)</label><input type="number" min="1" step="any" value="${row.kekuatan_mg}" oninput="window.updateRacikanIng(${row.idx}, 'kekuatan_mg', this.value, true)" onchange="window.updateRacikanIng(${row.idx}, 'kekuatan_mg', Math.max(1, Number(this.value||1)))" class="ons-input font-mono-num rounded-xl"/></div>
                       <div class="flex flex-col justify-end font-mono-num text-right">
-                        <span class="font-extrabold text-blue-600">${row.exactTabs.toFixed(2)} &rarr; ${row.bulat} unit</span>
-                        <span class="text-[11px]" style="color:var(--ons-text-soft)">${S().rp(row.subHarga)}</span>
+                        <span id="klinisRacikanNeed_${row.idx}" class="font-extrabold text-blue-600">${row.exactTabs.toFixed(2)} &rarr; ${row.bulat} unit</span>
+                        <span id="klinisRacikanSub_${row.idx}" class="text-[11px]" style="color:var(--ons-text-soft)">${S().rp(row.subHarga)}</span>
                       </div>
                     </div>
                   </div>`).join('')}
               </div>
               <div class="p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 text-xs bg-emerald-500/5" style="border-color:var(--ons-border)">
                 <div>
-                  <div style="color:var(--ons-text-soft)">Bahan: <b class="font-mono-num text-slate-800 dark:text-slate-200">${S().rp(totalBahanRp)}</b> + Tuslah/Embalase: <b class="font-mono-num text-slate-800 dark:text-slate-200">${S().rp(Number(racikanState.jasaRacik) + Number(racikanState.embalase))}</b></div>
-                  <div class="text-base font-black text-emerald-600 font-mono-num mt-0.5">Estimasi Total Resep: ${S().rp(totalRacikanRp)}</div>
+                  <div id="klinisRacikanBreakdown" style="color:var(--ons-text-soft)">Bahan: <b class="font-mono-num text-slate-800 dark:text-slate-200">${S().rp(totalBahanRp)}</b> + Tuslah/Embalase: <b class="font-mono-num text-slate-800 dark:text-slate-200">${S().rp(Number(racikanState.jasaRacik) + Number(racikanState.embalase))}</b></div>
+                  <div id="klinisRacikanTotalRp" class="text-base font-black text-emerald-600 font-mono-num mt-0.5">Estimasi Total Resep: ${S().rp(totalRacikanRp)}</div>
                 </div>
                 <button type="button" onclick="window.addRacikanToPos()" class="ons-btn ons-btn-emerald text-xs py-2 px-4 rounded-xl font-bold shadow-sm">Masukkan Semua Bahan ke POS (${ingRows.length}) &rarr;</button>
               </div>
@@ -2402,14 +2404,60 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
   global.setKlinisFilter = (v) => { klinisFilter = v || 'SEMUA'; global.renderActiveView(); };
   global.setKlinisSearchQ = (v) => { klinisSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
-  global.setRacikanMeta = (k, v) => { racikanState[k] = v; global.renderActiveView(); };
+  function _refreshKlinisRacikanTotalsDom() {
+    const st = S().AppState;
+    let totalBahanRp = 0;
+    const jmlBungkus = Math.max(1, Number(racikanState.jumlahBungkus || 1));
+    racikanState.ingredients.forEach((ing, idx) => {
+      const ob = (st.masterObat || []).find((o) => o.id_obat === ing.id_obat) || {};
+      const dosis = Math.max(0.1, Number(ing.dosis_mg || 1));
+      const kekuatan = Math.max(0.1, Number(ing.kekuatan_mg || 1));
+      const exactTabs = (jmlBungkus * dosis) / kekuatan;
+      const bulat = Math.max(1, Math.ceil(exactTabs));
+      const h1 = Number(ob.harga_jual_1 !== undefined && ob.harga_jual_1 !== '' ? ob.harga_jual_1 : (ob.harga_umum || 0));
+      const subHarga = bulat * h1;
+      totalBahanRp += subHarga;
+      const needEl = document.getElementById('klinisRacikanNeed_' + idx);
+      if (needEl) needEl.textContent = `${exactTabs.toFixed(2)} \u2192 ${bulat} unit`;
+      const subEl = document.getElementById('klinisRacikanSub_' + idx);
+      if (subEl) subEl.textContent = S().rp(subHarga);
+    });
+    const jasa = Math.max(0, Number(racikanState.jasaRacik || 0));
+    const emb = Math.max(0, Number(racikanState.embalase || 0));
+    const brkEl = document.getElementById('klinisRacikanBreakdown');
+    if (brkEl) brkEl.innerHTML = `Bahan: <b class="font-mono-num text-slate-800 dark:text-slate-200">${S().rp(totalBahanRp)}</b> + Tuslah/Embalase: <b class="font-mono-num text-slate-800 dark:text-slate-200">${S().rp(jasa + emb)}</b>`;
+    const totEl = document.getElementById('klinisRacikanTotalRp');
+    if (totEl) totEl.textContent = `Estimasi Total Resep: ${S().rp(totalBahanRp + jasa + emb)}`;
+  }
+  global.setRacikanMeta = (k, v, inPlace) => {
+    if (inPlace) {
+      if (v !== '' && v !== null && v !== undefined) {
+        const n = Number(v);
+        if (isFinite(n)) racikanState[k] = k === 'jumlahBungkus' ? Math.max(1, n) : Math.max(0, n);
+      }
+      _refreshKlinisRacikanTotalsDom();
+      return;
+    }
+    racikanState[k] = k === 'jumlahBungkus' ? Math.max(1, Number(v || 1)) : Math.max(0, Number(v || 0));
+    global.renderActiveView();
+  };
   global.addRacikanIngredient = () => {
     const first = S().AppState.masterObat[0];
     racikanState.ingredients.push({ id_obat: first ? first.id_obat : '', dosis_mg: 250, kekuatan_mg: 500 });
     global.renderActiveView();
   };
-  global.updateRacikanIng = (idx, k, v) => {
-    if (racikanState.ingredients[idx]) { racikanState.ingredients[idx][k] = v; global.renderActiveView(); }
+  global.updateRacikanIng = (idx, k, v, inPlace) => {
+    if (!racikanState.ingredients[idx]) return;
+    if (inPlace) {
+      if (v !== '' && v !== null && v !== undefined) {
+        const n = Number(v);
+        if (isFinite(n)) racikanState.ingredients[idx][k] = Math.max(0.1, n);
+      }
+      _refreshKlinisRacikanTotalsDom();
+      return;
+    }
+    racikanState.ingredients[idx][k] = v;
+    global.renderActiveView();
   };
   global.removeRacikanIng = (idx) => {
     if (racikanState.ingredients.length > 1) { racikanState.ingredients.splice(idx, 1); global.renderActiveView(); }
@@ -2559,25 +2607,34 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (!cart) return;
     let addedCount = 0;
     const skippedNames = [];
+    const usedBaseMap = Object.create(null);
+    (cart.items || []).forEach((it) => {
+      if (!it || !it.id_obat) return;
+      const f = Math.max(1, Number(it.faktor_konversi || 1));
+      usedBaseMap[it.id_obat] = (usedBaseMap[it.id_obat] || 0) + (Math.max(0, Number(it.qty || 0)) * f);
+    });
+    const tierMode = cart.tier_harga || (cart.id_member && cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
     racikanState.ingredients.forEach((ing) => {
       if (!ing.id_obat) return;
       const qtyBulat = Math.max(1, Math.ceil((Number(racikanState.jumlahBungkus || 1) * Number(ing.dosis_mg || 0)) / Math.max(1, Number(ing.kekuatan_mg || 1))));
       const obat = (st.masterObat || []).find((o) => o.id_obat === ing.id_obat);
       const avail = typeof S().getSellableStok === 'function' ? S().getSellableStok(ing.id_obat) : Number((obat && obat.stok) || 0);
-      if (!allowNeg && avail < qtyBulat) {
+      const curUsed = usedBaseMap[ing.id_obat] || 0;
+      if (!allowNeg && (curUsed + qtyBulat) > avail) {
         skippedNames.push((obat && obat.nama_dagang) || ing.nama || ing.id_obat);
         return;
       }
       if (global.posAddToCart) {
-        const prevItem = cart.items.find((i) => i.id_obat === ing.id_obat && Number(i.faktor_konversi || 1) === 1);
+        const prevItem = cart.items.find((i) => !i.racikan_nama && i.id_obat === ing.id_obat && Number(i.faktor_konversi || 1) === 1);
         const prevQty = prevItem ? Number(prevItem.qty || 0) : 0;
         global.posAddToCart(ing.id_obat);
-        const added = cart.items.find((i) => i.id_obat === ing.id_obat && Number(i.faktor_konversi || 1) === 1);
+        const added = cart.items.find((i) => !i.racikan_nama && i.id_obat === ing.id_obat && Number(i.faktor_konversi || 1) === 1);
         if (added) {
           added.qty = prevQty + qtyBulat;
           if (obat && typeof global._repriceCartItem === 'function') {
-            global._repriceCartItem(obat, added, cart.tier_harga || 'UMUM');
+            global._repriceCartItem(obat, added, tierMode);
           }
+          usedBaseMap[ing.id_obat] = curUsed + qtyBulat;
           addedCount++;
         }
       }
@@ -5382,17 +5439,40 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   let _payHutangMultiTargets = null;
   global.paySupplierAllOpenFaktur = (supplierName) => {
     const st = S().AppState;
-    const allFaktur = (st.fakturPbf || []).filter((f) => (f.id_pbf === supplierName || f.nama_pbf === supplierName) && Number(f.sisa_hutang || 0) > 0);
-    if (!allFaktur.length) return global.toast('Tidak ada tagihan aktif untuk supplier ' + supplierName, 'info');
-    if (allFaktur.length === 1) {
-      _payHutangMultiTargets = null;
-      global.openPayHutangModal(allFaktur[0].id_beli, allFaktur[0].no_faktur_pbf || allFaktur[0].id_beli, Number(allFaktur[0].sisa_hutang || 0));
+    const allFaktur = (st.fakturPbf || []).filter((f) =>
+      (f.id_pbf === supplierName || f.nama_pbf === supplierName) &&
+      Number(f.sisa_hutang || 0) > 0 &&
+      String(f.status_bayar || '').toUpperCase() !== 'KONSINYASI' &&
+      String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI'
+    );
+    const allManual = _readFinLocalList(MANUAL_UTANG_KEY).filter((u) =>
+      (u.id_pbf === supplierName || u.nama_supplier === supplierName || u.kreditur === supplierName) &&
+      Number(u.sisa_utang || 0) > 0
+    );
+    const allTargets = allFaktur.map((f) => ({
+      is_manual: false,
+      id_beli: f.id_beli,
+      no_faktur_pbf: f.no_faktur_pbf || f.id_beli,
+      id_pbf: f.id_pbf || f.nama_pbf || supplierName,
+      sisa: Number(f.sisa_hutang || 0)
+    })).concat(allManual.map((u) => ({
+      is_manual: true,
+      id_utang: u.id_utang,
+      id_beli: u.id_utang,
+      no_faktur_pbf: u.kode_faktur || u.id_utang,
+      id_pbf: u.id_pbf || u.nama_supplier || supplierName,
+      sisa: Number(u.sisa_utang || 0)
+    })));
+    if (!allTargets.length) return global.toast('Tidak ada tagihan aktif untuk supplier ' + supplierName, 'info');
+    if (allTargets.length === 1) {
+      _payHutangMultiTargets = allTargets[0].is_manual ? [allTargets[0]] : null;
+      global.openPayHutangModal(allTargets[0].id_beli, allTargets[0].no_faktur_pbf, allTargets[0].sisa);
       return;
     }
-    const totSisa = allFaktur.reduce((s, f) => s + Number(f.sisa_hutang || 0), 0);
-    const fakIds = allFaktur.map((f) => f.no_faktur_pbf || f.id_beli).join(', ');
-    _payHutangMultiTargets = allFaktur.map((f) => ({ id_beli: f.id_beli, no_faktur_pbf: f.no_faktur_pbf, sisa: Number(f.sisa_hutang || 0) }));
-    global.openPayHutangModal(allFaktur[0].id_beli, fakIds, totSisa);
+    const totSisa = allTargets.reduce((s, t) => s + Number(t.sisa || 0), 0);
+    const fakIds = allTargets.map((t) => t.no_faktur_pbf || t.id_beli).join(', ');
+    _payHutangMultiTargets = allTargets;
+    global.openPayHutangModal(allTargets[0].id_beli, fakIds, totSisa);
   };
   global.printKuitansiPembayaranUtangA4 = (idJurnalOrRef) => {
     const st = S().AppState;
@@ -5464,9 +5544,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.openPayHutangModal = (idBeli, noFak, sisaMax) => {
     if (S().getRole() !== 'Pemilik') return global.toast('Akses dibatasi: hanya Pemilik yang berwenang melakukan pelunasan hutang PBF.', 'warn');
     const st = S().AppState;
-    const f = (st.fakturPbf || []).find((x) => x.id_beli === idBeli || x.no_faktur_pbf === noFak || x.no_faktur_pbf === idBeli) || {};
+    const f = (st.fakturPbf || []).find((x) => x.id_beli === idBeli || x.no_faktur_pbf === noFak || x.no_faktur_pbf === idBeli) ||
+              _readFinLocalList(MANUAL_UTANG_KEY).find((u) => u.id_utang === idBeli || u.kode_faktur === noFak) || {};
     const supplier = f.id_pbf || f.nama_pbf || 'Distributor PBF';
-    const sisa = Number(sisaMax !== undefined ? sisaMax : (f.sisa_hutang || 0));
+    const sisa = Number(sisaMax !== undefined ? sisaMax : (f.sisa_hutang !== undefined ? f.sisa_hutang : (f.sisa_utang || 0)));
     const kasAccList = _getKasAccountsList();
     const kasOptHtml = (kasAccList && kasAccList.length)
       ? kasAccList.map((a) => `<option value="${S().esc(a.id_akun)}">${S().esc(a.nama)}</option>`).join('')
@@ -5541,18 +5622,41 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const met = metEl ? (metEl.value || 'TRANSFER_BANK') : 'TRANSFER_BANK';
       const ref = (document.getElementById('payHutangRef') || {}).value || '';
       if (amt <= 0) throw new Error('Nominal bayar harus > 0.');
-      const targets = (Array.isArray(_payHutangMultiTargets) && _payHutangMultiTargets.length > 1 && _payHutangMultiTargets[0].id_beli === idBeli)
+      const targets = (Array.isArray(_payHutangMultiTargets) && _payHutangMultiTargets.length >= 1 && _payHutangMultiTargets[0].id_beli === idBeli)
         ? _payHutangMultiTargets.slice()
-        : [{ id_beli: idBeli, sisa: amt }];
-      const confirmLabel = targets.length > 1 ? (targets.length + ' faktur PBF') : ('faktur ' + idBeli);
+        : [{ is_manual: false, id_beli: idBeli, sisa: amt }];
+      const confirmLabel = targets.length > 1 ? (targets.length + ' tagihan supplier') : ('faktur ' + idBeli);
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Bayar hutang ' + confirmLabel + ' sebesar ' + S().rp(amt) + ' (' + met + ')?'))) return;
       let remAmt = amt;
+      let manualDirty = false;
+      const manualList = _readFinLocalList(MANUAL_UTANG_KEY);
       for (let i = 0; i < targets.length && remAmt > 0; i++) {
-        const payPiece = targets.length > 1 ? Math.min(remAmt, targets[i].sisa) : remAmt;
+        const t = targets[i];
+        const payPiece = targets.length > 1 ? Math.min(remAmt, t.sisa) : remAmt;
         if (payPiece <= 0) continue;
-        await API().callApi('finance.payHutangPbf', { id_beli: targets[i].id_beli, nominal_bayar: payPiece, metode: met, id_akun: akunKas, ref_no: ref }, { isWrite: true });
+        if (t.is_manual) {
+          const mIdx = manualList.findIndex((u) => u.id_utang === (t.id_utang || t.id_beli));
+          const mRow = mIdx >= 0 ? manualList[mIdx] : null;
+          await API().callApi('finance.saveJurnal', {
+            jenis_trx: 'KELUAR_PEMBAYARAN_UTANG',
+            kategori: `Bayar Utang ${t.no_faktur_pbf || t.id_beli} (${t.id_pbf || 'Supplier'})`,
+            nominal: payPiece,
+            metode: met,
+            id_akun: akunKas,
+            referensi_id: `${t.no_faktur_pbf || t.id_beli} [AKUN:${akunKas}]`,
+            periode_bulan: _localYmdFin().slice(0, 7)
+          }, { isWrite: true });
+          if (mRow) {
+            mRow.sisa_utang = Math.max(0, Number(mRow.sisa_utang || 0) - payPiece);
+            mRow.status_bayar = mRow.sisa_utang <= 0 ? 'LUNAS' : 'SEBAGIAN';
+            manualDirty = true;
+          }
+        } else {
+          await API().callApi('finance.payHutangPbf', { id_beli: t.id_beli, nominal_bayar: payPiece, metode: met, id_akun: akunKas, ref_no: ref }, { isWrite: true });
+        }
         remAmt -= payPiece;
       }
+      if (manualDirty) _writeFinLocalList(MANUAL_UTANG_KEY, manualList);
       _payHutangMultiTargets = null;
       S().closeModal();
       global.toast('Pembayaran hutang PBF sebesar ' + S().rp(amt) + ' berhasil dibukukan!', 'ok');
@@ -7087,10 +7191,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       <div><label class="font-semibold block mb-1">Nominal Diterima (Rp) *</label><input id="payPiutangAmt" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(sisaMax)}" oninput="window.maskNumberInput(this)"/></div>
       <div><label class="font-semibold block mb-1">Akun Kas / Metode Penerimaan</label>
         <select id="payPiutangMetode" class="ons-select w-full">
-          ${kasAccounts.map((a) => `<option value="${S().esc(a.nama)}">${S().esc(a.nama)}</option>`).join('')}
-          <option value="TRANSFER_BANK">TRANSFER_BANK</option>
-          <option value="TUNAI">KAS TUNAI</option>
-          <option value="QRIS">QRIS</option>
+          ${kasAccounts.map((a) => `<option value="${S().esc(a.nama)}" data-id-akun="${S().esc(a.id_akun || '')}">${S().esc(a.nama)}</option>`).join('')}
+          <option value="TRANSFER_BANK" data-id-akun="BANK-01">TRANSFER_BANK</option>
+          <option value="TUNAI" data-id-akun="KAS-01">KAS TUNAI</option>
+          <option value="QRIS" data-id-akun="WALLET-01">QRIS</option>
         </select>
       </div>
       <div><label class="font-semibold block mb-1">Catatan</label><input id="payPiutangNote" class="ons-input" placeholder="Opsional: transfer BCA an ..."/></div>
@@ -7101,7 +7205,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.submitPayPiutang = async (idPiutang, isManual) => {
     try {
       const nom = window.parseNumber ? window.parseNumber((document.getElementById('payPiutangAmt') || {}).value || 0) : Number((document.getElementById('payPiutangAmt') || {}).value || 0);
-      const met = (document.getElementById('payPiutangMetode') || {}).value || 'TRANSFER_BANK';
+      const metEl = document.getElementById('payPiutangMetode');
+      const met = (metEl && metEl.value) || 'TRANSFER_BANK';
+      const selOpt = (metEl && metEl.options && metEl.selectedIndex >= 0) ? metEl.options[metEl.selectedIndex] : null;
+      const optAkunAttr = selOpt && selOpt.getAttribute ? selOpt.getAttribute('data-id-akun') : '';
+      const matchedKas = _getKasAccountsList().find((a) => a.nama === met || a.id_akun === met);
+      const resolvedPayAkunTag = optAkunAttr || (matchedKas && matchedKas.id_akun) || (String(met).toUpperCase().includes('QRIS') ? 'WALLET-01' : (String(met).toUpperCase().includes('TUNAI') ? 'KAS-01' : 'BANK-01'));
       const cat = (document.getElementById('payPiutangNote') || {}).value || '';
       if (nom <= 0) throw new Error('Nominal bayar harus lebih dari 0.');
       if (isManual) {
@@ -7111,13 +7220,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         if (!target) throw new Error('Data piutang manual tidak ditemukan.');
         const sisa = Math.max(0, Number(target.sisa_piutang || 0));
         if (nom > sisa) throw new Error('Nominal bayar melebihi sisa piutang (' + sisa + ').');
-        const payAkunTag = String(met).toUpperCase().includes('QRIS') ? 'WALLET-01' : (String(met).toUpperCase().includes('TUNAI') ? 'KAS-01' : 'BANK-01');
         await API().callApi('finance.saveJurnal', {
           jenis_trx: 'MASUK_PIUTANG',
           kategori: `Pelunasan Piutang ${target.nama_pelanggan} (${target.kode_faktur})${cat ? ' - ' + cat : ''}`,
           nominal: nom,
           metode: met,
-          referensi_id: `${target.kode_faktur || target.id_piutang} [AKUN:${payAkunTag}]`,
+          id_akun: resolvedPayAkunTag,
+          referensi_id: `${target.kode_faktur || target.id_piutang} [AKUN:${resolvedPayAkunTag}]`,
           periode_bulan: _localYmdFin().slice(0, 7)
         }, { isWrite: true });
         target.total_dibayar = Number(target.total_dibayar || 0) + nom;
@@ -7129,8 +7238,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
         return;
       }
-      const payAkunTag = String(met).toUpperCase().includes('QRIS') ? 'WALLET-01' : (String(met).toUpperCase().includes('TUNAI') ? 'KAS-01' : 'BANK-01');
-      const res = await API().callApi('piutang.pay', { id_piutang: idPiutang, nominal_bayar: nom, metode: met, id_akun: payAkunTag, catatan: cat }, { isWrite: true });
+      const res = await API().callApi('piutang.pay', { id_piutang: idPiutang, nominal_bayar: nom, metode: met, id_akun: resolvedPayAkunTag, catatan: cat }, { isWrite: true });
       S().closeModal();
       global.toast('Pembayaran piutang dicatat! Status: ' + res.item.status_piutang, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -7608,47 +7716,6 @@ S. 2 dd 1 tab p.c
     const marginPct = totalOmzet > 0 ? Math.round(((totalOmzet - totalHpp) / totalOmzet) * 100) : 0;
     const basketSize = totalTrx > 0 ? Math.round(totalOmzet / totalTrx) : 0;
 
-    const showPct = Boolean(lapKeuShowPct);
-    const pctTag = (nom) => {
-      if (!showPct) return '';
-      const p = omzet > 0 ? ((Number(nom || 0) / omzet) * 100).toFixed(1) : '0.0';
-      return `<span class="text-[11px] font-mono-num font-semibold text-slate-500 ml-2">(${p}%)</span>`;
-    };
-    const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
-    let intervalHtml = '';
-    if (lapKeuInterval === 'harian' || lapKeuInterval === 'mingguan') {
-      const buckets = {};
-      validSales.forEach((p) => {
-        const ymd = _localYmdFin(p.tanggal || p.created_at);
-        if (!ymd) return;
-        const key = lapKeuInterval === 'mingguan'
-          ? `${ymd.slice(0, 7)} M${Math.min(5, Math.floor((Math.max(1, Number(ymd.slice(8, 10))) - 1) / 7) + 1)}`
-          : ymd;
-        if (!buckets[key]) buckets[key] = { label: key, omzet: 0, hpp: 0, kasMasuk: 0, kasKeluar: 0 };
-        buckets[key].omzet += Number(p.grand_total || 0);
-        buckets[key].hpp += Number(p.total_hpp || 0);
-      });
-      jurnalPeriod.forEach((j) => {
-        if (_isNonKasJurnal(j)) return;
-        const ymd = _localYmdFin(j.tanggal || j.created_at);
-        if (!ymd) return;
-        const key = lapKeuInterval === 'mingguan'
-          ? `${ymd.slice(0, 7)} M${Math.min(5, Math.floor((Math.max(1, Number(ymd.slice(8, 10))) - 1) / 7) + 1)}`
-          : ymd;
-        if (!buckets[key]) buckets[key] = { label: key, omzet: 0, hpp: 0, kasMasuk: 0, kasKeluar: 0 };
-        if (String(j.jenis_trx || '').includes('MASUK')) buckets[key].kasMasuk += Number(j.nominal || 0);
-        else buckets[key].kasKeluar += Number(j.nominal || 0);
-      });
-      const bRows = Object.values(buckets).sort((a, b) => a.label.localeCompare(b.label));
-      intervalHtml = bRows.length ? `
-        <div class="pt-4 border-t space-y-2 text-xs" style="border-color:var(--ons-border)">
-          <div class="font-bold text-slate-700 dark:text-slate-200">Rincian Interval ${lapKeuInterval === 'mingguan' ? 'Mingguan' : 'Harian'}</div>
-          <div class="ons-table-wrap"><table class="ons-table is-compact">
-            <thead><tr><th>Periode</th><th class="text-right">Omzet POS</th><th class="text-right">Laba Kotor</th><th class="text-right">Kas Masuk</th><th class="text-right">Kas Keluar</th></tr></thead>
-            <tbody>${bRows.map((b) => `<tr><td class="font-mono-num font-semibold">${S().esc(b.label)}</td><td class="text-right font-mono-num">${S().rp(b.omzet)}</td><td class="text-right font-mono-num text-emerald-600">${S().rp(b.omzet - b.hpp)}</td><td class="text-right font-mono-num text-emerald-600">+${S().rp(b.kasMasuk)}</td><td class="text-right font-mono-num text-red-600">-${S().rp(b.kasKeluar)}</td></tr>`).join('')}</tbody>
-          </table></div>
-        </div>` : '';
-    }
 
     const kpiStrip = `
       <div class="ons-cockpit-strip">
@@ -7900,47 +7967,6 @@ S. 2 dd 1 tab p.c
       { label: 'Faktur Pembelian', valHtml: `${fakturCount} faktur` }
     ]);
 
-    const showPct = Boolean(lapKeuShowPct);
-    const pctTag = (nom) => {
-      if (!showPct) return '';
-      const p = omzet > 0 ? ((Number(nom || 0) / omzet) * 100).toFixed(1) : '0.0';
-      return `<span class="text-[11px] font-mono-num font-semibold text-slate-500 ml-2">(${p}%)</span>`;
-    };
-    const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
-    let intervalHtml = '';
-    if (lapKeuInterval === 'harian' || lapKeuInterval === 'mingguan') {
-      const buckets = {};
-      validSales.forEach((p) => {
-        const ymd = _localYmdFin(p.tanggal || p.created_at);
-        if (!ymd) return;
-        const key = lapKeuInterval === 'mingguan'
-          ? `${ymd.slice(0, 7)} M${Math.min(5, Math.floor((Math.max(1, Number(ymd.slice(8, 10))) - 1) / 7) + 1)}`
-          : ymd;
-        if (!buckets[key]) buckets[key] = { label: key, omzet: 0, hpp: 0, kasMasuk: 0, kasKeluar: 0 };
-        buckets[key].omzet += Number(p.grand_total || 0);
-        buckets[key].hpp += Number(p.total_hpp || 0);
-      });
-      jurnalPeriod.forEach((j) => {
-        if (_isNonKasJurnal(j)) return;
-        const ymd = _localYmdFin(j.tanggal || j.created_at);
-        if (!ymd) return;
-        const key = lapKeuInterval === 'mingguan'
-          ? `${ymd.slice(0, 7)} M${Math.min(5, Math.floor((Math.max(1, Number(ymd.slice(8, 10))) - 1) / 7) + 1)}`
-          : ymd;
-        if (!buckets[key]) buckets[key] = { label: key, omzet: 0, hpp: 0, kasMasuk: 0, kasKeluar: 0 };
-        if (String(j.jenis_trx || '').includes('MASUK')) buckets[key].kasMasuk += Number(j.nominal || 0);
-        else buckets[key].kasKeluar += Number(j.nominal || 0);
-      });
-      const bRows = Object.values(buckets).sort((a, b) => a.label.localeCompare(b.label));
-      intervalHtml = bRows.length ? `
-        <div class="pt-4 border-t space-y-2 text-xs" style="border-color:var(--ons-border)">
-          <div class="font-bold text-slate-700 dark:text-slate-200">Rincian Interval ${lapKeuInterval === 'mingguan' ? 'Mingguan' : 'Harian'}</div>
-          <div class="ons-table-wrap"><table class="ons-table is-compact">
-            <thead><tr><th>Periode</th><th class="text-right">Omzet POS</th><th class="text-right">Laba Kotor</th><th class="text-right">Kas Masuk</th><th class="text-right">Kas Keluar</th></tr></thead>
-            <tbody>${bRows.map((b) => `<tr><td class="font-mono-num font-semibold">${S().esc(b.label)}</td><td class="text-right font-mono-num">${S().rp(b.omzet)}</td><td class="text-right font-mono-num text-emerald-600">${S().rp(b.omzet - b.hpp)}</td><td class="text-right font-mono-num text-emerald-600">+${S().rp(b.kasMasuk)}</td><td class="text-right font-mono-num text-red-600">-${S().rp(b.kasKeluar)}</td></tr>`).join('')}</tbody>
-          </table></div>
-        </div>` : '';
-    }
 
     const kpiStrip = `
       <div class="ons-cockpit-strip">
@@ -8016,47 +8042,6 @@ S. 2 dd 1 tab p.c
     footerStokItems.push({ label: 'Varian Produk', valHtml: `${rows.length} produk` });
     const rekapFooter = _renderLapRekapFooter('lapStok', `Rekap dari ${_fmtDateId(lapStokDateFrom)} s.d. ${_fmtDateId(lapStokDateTo)}`, footerStokItems);
 
-    const showPct = Boolean(lapKeuShowPct);
-    const pctTag = (nom) => {
-      if (!showPct) return '';
-      const p = omzet > 0 ? ((Number(nom || 0) / omzet) * 100).toFixed(1) : '0.0';
-      return `<span class="text-[11px] font-mono-num font-semibold text-slate-500 ml-2">(${p}%)</span>`;
-    };
-    const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
-    let intervalHtml = '';
-    if (lapKeuInterval === 'harian' || lapKeuInterval === 'mingguan') {
-      const buckets = {};
-      validSales.forEach((p) => {
-        const ymd = _localYmdFin(p.tanggal || p.created_at);
-        if (!ymd) return;
-        const key = lapKeuInterval === 'mingguan'
-          ? `${ymd.slice(0, 7)} M${Math.min(5, Math.floor((Math.max(1, Number(ymd.slice(8, 10))) - 1) / 7) + 1)}`
-          : ymd;
-        if (!buckets[key]) buckets[key] = { label: key, omzet: 0, hpp: 0, kasMasuk: 0, kasKeluar: 0 };
-        buckets[key].omzet += Number(p.grand_total || 0);
-        buckets[key].hpp += Number(p.total_hpp || 0);
-      });
-      jurnalPeriod.forEach((j) => {
-        if (_isNonKasJurnal(j)) return;
-        const ymd = _localYmdFin(j.tanggal || j.created_at);
-        if (!ymd) return;
-        const key = lapKeuInterval === 'mingguan'
-          ? `${ymd.slice(0, 7)} M${Math.min(5, Math.floor((Math.max(1, Number(ymd.slice(8, 10))) - 1) / 7) + 1)}`
-          : ymd;
-        if (!buckets[key]) buckets[key] = { label: key, omzet: 0, hpp: 0, kasMasuk: 0, kasKeluar: 0 };
-        if (String(j.jenis_trx || '').includes('MASUK')) buckets[key].kasMasuk += Number(j.nominal || 0);
-        else buckets[key].kasKeluar += Number(j.nominal || 0);
-      });
-      const bRows = Object.values(buckets).sort((a, b) => a.label.localeCompare(b.label));
-      intervalHtml = bRows.length ? `
-        <div class="pt-4 border-t space-y-2 text-xs" style="border-color:var(--ons-border)">
-          <div class="font-bold text-slate-700 dark:text-slate-200">Rincian Interval ${lapKeuInterval === 'mingguan' ? 'Mingguan' : 'Harian'}</div>
-          <div class="ons-table-wrap"><table class="ons-table is-compact">
-            <thead><tr><th>Periode</th><th class="text-right">Omzet POS</th><th class="text-right">Laba Kotor</th><th class="text-right">Kas Masuk</th><th class="text-right">Kas Keluar</th></tr></thead>
-            <tbody>${bRows.map((b) => `<tr><td class="font-mono-num font-semibold">${S().esc(b.label)}</td><td class="text-right font-mono-num">${S().rp(b.omzet)}</td><td class="text-right font-mono-num text-emerald-600">${S().rp(b.omzet - b.hpp)}</td><td class="text-right font-mono-num text-emerald-600">+${S().rp(b.kasMasuk)}</td><td class="text-right font-mono-num text-red-600">-${S().rp(b.kasKeluar)}</td></tr>`).join('')}</tbody>
-          </table></div>
-        </div>` : '';
-    }
 
     const kpiStrip = `
       <div class="ons-cockpit-strip">
@@ -8313,47 +8298,6 @@ S. 2 dd 1 tab p.c
       arusKasBersih, periodLabel, reportTitle
     } = keu;
 
-    const showPct = Boolean(lapKeuShowPct);
-    const pctTag = (nom) => {
-      if (!showPct) return '';
-      const p = omzet > 0 ? ((Number(nom || 0) / omzet) * 100).toFixed(1) : '0.0';
-      return `<span class="text-[11px] font-mono-num font-semibold text-slate-500 ml-2">(${p}%)</span>`;
-    };
-    const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
-    let intervalHtml = '';
-    if (lapKeuInterval === 'harian' || lapKeuInterval === 'mingguan') {
-      const buckets = {};
-      validSales.forEach((p) => {
-        const ymd = _localYmdFin(p.tanggal || p.created_at);
-        if (!ymd) return;
-        const key = lapKeuInterval === 'mingguan'
-          ? `${ymd.slice(0, 7)} M${Math.min(5, Math.floor((Math.max(1, Number(ymd.slice(8, 10))) - 1) / 7) + 1)}`
-          : ymd;
-        if (!buckets[key]) buckets[key] = { label: key, omzet: 0, hpp: 0, kasMasuk: 0, kasKeluar: 0 };
-        buckets[key].omzet += Number(p.grand_total || 0);
-        buckets[key].hpp += Number(p.total_hpp || 0);
-      });
-      jurnalPeriod.forEach((j) => {
-        if (_isNonKasJurnal(j)) return;
-        const ymd = _localYmdFin(j.tanggal || j.created_at);
-        if (!ymd) return;
-        const key = lapKeuInterval === 'mingguan'
-          ? `${ymd.slice(0, 7)} M${Math.min(5, Math.floor((Math.max(1, Number(ymd.slice(8, 10))) - 1) / 7) + 1)}`
-          : ymd;
-        if (!buckets[key]) buckets[key] = { label: key, omzet: 0, hpp: 0, kasMasuk: 0, kasKeluar: 0 };
-        if (String(j.jenis_trx || '').includes('MASUK')) buckets[key].kasMasuk += Number(j.nominal || 0);
-        else buckets[key].kasKeluar += Number(j.nominal || 0);
-      });
-      const bRows = Object.values(buckets).sort((a, b) => a.label.localeCompare(b.label));
-      intervalHtml = bRows.length ? `
-        <div class="pt-4 border-t space-y-2 text-xs" style="border-color:var(--ons-border)">
-          <div class="font-bold text-slate-700 dark:text-slate-200">Rincian Interval ${lapKeuInterval === 'mingguan' ? 'Mingguan' : 'Harian'}</div>
-          <div class="ons-table-wrap"><table class="ons-table is-compact">
-            <thead><tr><th>Periode</th><th class="text-right">Omzet POS</th><th class="text-right">Laba Kotor</th><th class="text-right">Kas Masuk</th><th class="text-right">Kas Keluar</th></tr></thead>
-            <tbody>${bRows.map((b) => `<tr><td class="font-mono-num font-semibold">${S().esc(b.label)}</td><td class="text-right font-mono-num">${S().rp(b.omzet)}</td><td class="text-right font-mono-num text-emerald-600">${S().rp(b.omzet - b.hpp)}</td><td class="text-right font-mono-num text-emerald-600">+${S().rp(b.kasMasuk)}</td><td class="text-right font-mono-num text-red-600">-${S().rp(b.kasKeluar)}</td></tr>`).join('')}</tbody>
-          </table></div>
-        </div>` : '';
-    }
 
     const kpiStrip = `
       <div class="ons-cockpit-strip">
@@ -8671,7 +8615,7 @@ S. 2 dd 1 tab p.c
     }
     const sipnapRows = _getSipnapRows(st);
 
-    const paretoAnalysis = _computeAnlParetoDataset(st, { ignoreSearch: true, ignoreDateRange: true });
+    const paretoAnalysis = _computeAnlParetoDataset(st, sipnapTab === 'pareto' ? {} : { ignoreSearch: true, ignoreDateRange: true });
     const countA = paretoAnalysis.countA;
     const countB = paretoAnalysis.countB;
     const countC = paretoAnalysis.countC;
@@ -12501,22 +12445,35 @@ S. 2 dd 1 tab p.c
 
   global.exportShiftHistory = (fmt) => {
     const st = S().AppState;
-    const list = (Array.isArray(st.shiftHistory) && st.shiftHistory.length)
-      ? st.shiftHistory
-      : (Array.isArray(st.shiftArchive) && st.shiftArchive.length ? st.shiftArchive : []);
+    const rawCands = [];
+    if (st.activeShift && typeof st.activeShift === 'object') rawCands.push(st.activeShift);
+    if (Array.isArray(st.shiftHistory)) rawCands.push(...st.shiftHistory);
+    if (Array.isArray(st.shiftArchive)) rawCands.push(...st.shiftArchive);
+    const seenIds = new Set();
+    const list = [];
+    rawCands.forEach((s) => {
+      if (!s || typeof s !== 'object') return;
+      const kode = String(s.id_shift || s.kode || '').trim();
+      if (!kode || seenIds.has(kode)) return;
+      seenIds.add(kode);
+      const rawYmd = _localYmdFin(s.tgl_buka || s.tgl_tutup || s.buka_waktu || '');
+      if (shiftDateFrom && (!rawYmd || rawYmd < shiftDateFrom)) return;
+      if (shiftDateTo && (!rawYmd || rawYmd > shiftDateTo)) return;
+      list.push(s);
+    });
     const dTag = _localYmdFin();
     const rows = list.map((s, i) => ({
       no: i + 1,
       kode: s.id_shift || s.kode || '-',
       jenis: s.jenis || 'Shift Kasir',
-      buka: S().formatTgl(s.tgl_buka || s.buka_waktu, true),
-      tutup: (s.tgl_tutup || s.tutup) ? S().formatTgl(s.tgl_tutup || s.tutup, true) : 'Masih Terbuka',
+      buka: _localYmdFin(s.tgl_buka || s.buka_waktu || '') || '',
+      tutup: (s.tgl_tutup || s.tutup) ? (_localYmdFin(s.tgl_tutup || s.tutup) || '') : '',
       modal_awal: Number(s.modal_awal || 0),
       sistem_tunai: Number(s.sistem_tunai || 0),
       aktual_tunai: Number(s.aktual_tunai || 0),
       selisih: Number(s.selisih_kas !== undefined ? s.selisih_kas : (s.selisih || 0)),
-      anggota: _resolveStaffNameExp(st, s.kasir_id || s.anggota),
-      status: s.status_shift || s.status || 'TERBUKA'
+      anggota: _resolveStaffNameExp(st, s.kasir_id || s.kasir_nama || s.anggota || s.buka_oleh),
+      status: s.status_shift || s.status || ((s.tgl_tutup || s.tutup) ? 'DITUTUP' : 'TERBUKA')
     }));
     return S().exportDataset(fmt || 'xlsx', 'Daftar Shift dan Sesi Kasir Apotek', `Riwayat_Shift_${dTag}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
@@ -16583,7 +16540,7 @@ S. 2 dd 1 tab p.c
           <div class="lg:col-span-5 space-y-3">
             <div class="flex items-center justify-between">
               <span class="font-bold text-xs">Simulasi Kertas Thermal Realistis:</span>
-              <span id="strukPreviewWidthPill" class="text-[11px] font-mono-num px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-semibold">${widthNum} mm &bull; ${widthNum === 80 ? '46' : '32'} Kolom</span>
+              <span id="strukPreviewWidthPill" class="text-[11px] font-mono-num px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 font-semibold">${widthNum} mm &bull; ${widthNum === 80 ? '48' : '32'} Kolom</span>
             </div>
             <div id="strukEditorLivePreview" class="ons-thermal-paper-box">
               ${previewHtml}
@@ -16607,6 +16564,7 @@ S. 2 dd 1 tab p.c
                     <label class="font-semibold block mb-1">Nilai Pembulatan:</label>
                     <select id="cfgRoundNominal" onchange="window.simulasiPosRounding();window.savePosRoundingSettings()" class="ons-select w-full text-xs">
                       <option value="0" ${rNom === 0 ? 'selected' : ''}>Tanpa Pembulatan</option>
+                      <option value="10" ${rNom === 10 ? 'selected' : ''}>Kelipatan Rp 10</option>
                       <option value="50" ${rNom === 50 ? 'selected' : ''}>Kelipatan Rp 50</option>
                       <option value="100" ${rNom === 100 ? 'selected' : ''}>Kelipatan Rp 100</option>
                       <option value="500" ${rNom === 500 ? 'selected' : ''}>Kelipatan Rp 500</option>
@@ -16674,7 +16632,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.134.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.135.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -18647,7 +18605,7 @@ S. 2 dd 1 tab p.c
       : (mobilePreviewBp === '768px'
         ? { label: 'Tablet (768px)', cols: '2–3 Kolom Adaptif', desc: 'Cocok untuk asisten apoteker cek rak gudang FEFO & stok opname berjalan.' }
         : { label: 'Mobile HP (390px)', cols: '2 Kolom + Bottom Nav', desc: 'Ergonomis di genggaman dengan tombol sentuh minimal 44px dan navigasi bawah 5 ikon.' });
-    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.134.0';
+    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.135.0';
     const isDemo = API().isDemoMode();
 
     return `<div class="space-y-4 ons-view-enter">
@@ -18822,22 +18780,65 @@ S. 2 dd 1 tab p.c
     }
     let cart = st.carts[st.activeCartIdx];
     const mem = (st.members || []).find((m) => m.id_member === rx.pasien_id || m.nama_pasien === rx.nama_pasien);
-    const builtItems = cartEntries.map(({ obat: o, qty, aturan_pakai }) => {
+    const erxTier = mem ? 'MEMBER' : 'UMUM';
+    const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
+    const availByObat = Object.create(null);
+    const builtItems = [];
+    const lowStockErx = [];
+    cartEntries.forEach(({ obat: o, qty, aturan_pakai }) => {
+      let addQty = Math.max(1, Number(qty || 1));
+      if (!allowNeg && typeof S().getSellableStok === 'function') {
+        const prevRem = availByObat[o.id_obat] !== undefined ? availByObat[o.id_obat] : S().getSellableStok(o.id_obat);
+        if (prevRem <= 0) {
+          lowStockErx.push(o.nama_dagang);
+          return;
+        }
+        if (addQty > prevRem) {
+          lowStockErx.push(`${o.nama_dagang} (disesuaikan ${addQty} -> ${prevRem})`);
+          addQty = prevRem;
+        }
+        availByObat[o.id_obat] = prevRem - addQty;
+      }
       const itemObj = {
         id_obat: o.id_obat,
         nama_dagang: o.nama_dagang,
-        qty: qty,
+        qty: addQty,
         satuan: o.satuan_1 || o.satuan_dasar || 'Unit',
         faktor_konversi: 1,
         harga_jual: Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0)),
+        diskon_item: 0,
         aturan_pakai: aturan_pakai || '',
+        golongan_bpom: o.golongan_bpom || 'BEBAS',
         unitOptions: []
       };
       if (typeof window._repriceCartItem === 'function') {
-        window._repriceCartItem(o, itemObj, mem ? 'MEMBER' : 'UMUM');
+        window._repriceCartItem(o, itemObj, erxTier);
       }
-      return itemObj;
+      builtItems.push(itemObj);
     });
+    if (!builtItems.length) {
+      return global.toast('Stok seluruh obat dari E-Resep ' + idKlinis + ' sedang kosong/habis.', 'warn');
+    }
+    const applyErxCart = (targetCart) => {
+      targetCart.label = 'E-Resep ' + String(idKlinis).slice(-4);
+      targetCart.channel = 'Resep WA';
+      targetCart.id_member = mem ? mem.id_member : 'UMUM';
+      targetCart.tier_harga = erxTier;
+      targetCart.pelanggan_nama = rx.nama_pasien;
+      targetCart.no_wa = rx.no_wa_pasien || (mem && mem.no_hp) || '';
+      targetCart.kode_eksternal = idKlinis;
+      targetCart.items = builtItems;
+      targetCart.diskon_global = 0;
+      targetCart.diskon_input = 0;
+      targetCart.diskon_mode = 'RP';
+      targetCart.biaya_servis = 0;
+      targetCart.biaya_embalase = 0;
+      targetCart.ongkos_kirim = 0;
+      targetCart.biaya_lainnya = 0;
+      targetCart.dokter_nama = rx.dokter_asal || '';
+      targetCart.sales_nama = '';
+      targetCart.notes = '';
+    };
     if (cart && cart.items && cart.items.length > 0) {
       const emptyIdx = st.carts.findIndex((c) => !c.items || c.items.length === 0);
       if (emptyIdx >= 0) {
@@ -18849,8 +18850,18 @@ S. 2 dd 1 tab p.c
           label: 'E-Resep ' + String(idKlinis).slice(-4),
           channel: 'Resep WA',
           id_member: mem ? mem.id_member : 'UMUM',
+          tier_harga: erxTier,
           items: [],
-          diskon_global: 0
+          diskon_global: 0,
+          diskon_input: 0,
+          diskon_mode: 'RP',
+          biaya_servis: 0,
+          biaya_embalase: 0,
+          ongkos_kirim: 0,
+          biaya_lainnya: 0,
+          dokter_nama: rx.dokter_asal || '',
+          sales_nama: '',
+          notes: ''
         });
         st.activeCartIdx = st.carts.length - 1;
         cart = st.carts[st.activeCartIdx];
@@ -18862,28 +18873,16 @@ S. 2 dd 1 tab p.c
           confirmText: 'Ya, Timpa Keranjang'
         }).then((ok) => {
           if (!ok) return;
-          cart.label = 'E-Resep ' + String(idKlinis).slice(-4);
-          cart.channel = 'Resep WA';
-          cart.id_member = mem ? mem.id_member : 'UMUM';
-          cart.pelanggan_nama = rx.nama_pasien;
-          cart.no_wa = rx.no_wa_pasien || (mem && mem.no_hp) || '';
-          cart.kode_eksternal = idKlinis;
-          cart.items = builtItems;
-          global.toast(cartEntries.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
+          applyErxCart(cart);
+          if (lowStockErx.length) global.toast('Perhatian stok E-Resep: ' + lowStockErx.join(', '), 'warn');
+          global.toast(builtItems.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
           global.navigateView('pos');
         });
       }
     }
-    if (cart) {
-      cart.label = 'E-Resep ' + String(idKlinis).slice(-4);
-      cart.channel = 'Resep WA';
-      cart.id_member = mem ? mem.id_member : 'UMUM';
-      cart.pelanggan_nama = rx.nama_pasien;
-      cart.no_wa = rx.no_wa_pasien || (mem && mem.no_hp) || '';
-      cart.kode_eksternal = idKlinis;
-      cart.items = builtItems;
-    }
-    global.toast(cartEntries.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
+    if (cart) applyErxCart(cart);
+    if (lowStockErx.length) global.toast('Perhatian stok E-Resep: ' + lowStockErx.join(', '), 'warn');
+    global.toast(builtItems.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
     global.navigateView('pos');
   };
   global.verifyErxWithPin = (idKlinis) => global.approveErxWithPinModal(idKlinis);

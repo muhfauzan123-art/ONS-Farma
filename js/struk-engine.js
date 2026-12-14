@@ -483,7 +483,7 @@
   }
 
   function formatPlainText(templateText, data, lebarMm) {
-    const cols = Number(lebarMm) === 80 ? 46 : 32;
+    const cols = Number(lebarMm) === 80 ? 48 : 32;
     const norm = enrichStrukData(data);
     const compiled = interpolateVars(templateText, norm);
     const lines = compiled.split(/\r?\n/);
@@ -572,9 +572,19 @@
             pushStr(qv.slice(qi, qi + cols) + '\n');
           }
         }
-      } else if (p.type === 'bar' || p.type === 'box') {
+      } else if (p.type === 'bar') {
+        const bv = String(p.value || norm.NOTA || '').replace(/[^\x20-\x7E]/g, '').slice(0, 32);
+        pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
+        if (bv) {
+          const codeB = '{B' + bv;
+          const bBytes = Array.from(enc.encode(codeB));
+          pushBytes([0x1D, 0x48, 0x02, 0x1D, 0x68, 48, 0x1D, 0x77, 0x02, 0x1D, 0x6B, 0x49, bBytes.length]);
+          pushBytes(bBytes);
+          pushStr('\n');
+        }
+      } else if (p.type === 'box') {
         pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01, 0x1D, 0x21, 0x00]);
-        if (p.value) pushStr(p.value + '\n');
+        if (p.value) pushStr('[ ' + p.value + ' ]\n');
       } else if (p.text.trim()) {
         const alignByte = p.align === 'center' ? 0x01 : (p.align === 'right' ? 0x02 : 0x00);
         const boldByte = p.bold ? 0x01 : 0x00;
@@ -597,10 +607,9 @@
   }
 
   function openRawBtAndroid(templateText, data, lebarMm) {
-    const plain = formatPlainText(templateText, data, lebarMm);
-    const bytes = new TextEncoder().encode(plain + '\n\n\n');
+    const bytes = buildEscPosBytes(templateText, data, lebarMm);
     let bin = '';
-    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     const b64 = btoa(bin);
     const href = 'rawbt:base64,' + b64;
     const a = document.createElement('a');
@@ -683,8 +692,19 @@
         const qv = p.value || norm.QR_URL || norm.URL_VERIFIKASI || '';
         if (qv) {
           const hasQr = Boolean(global.ONSStore && typeof global.ONSStore.encodeQrMatrix === 'function');
-          totalLogicalH += hasQr ? (qrImgSize + 28) : (lineH - 2);
-          drawOps.push({ type: 'qr', value: qv, hasQr });
+          let mat = null;
+          let modPx = 2;
+          let boxPx = qrImgSize;
+          let blockH = lineH - 2;
+          if (hasQr) {
+            mat = global.ONSStore.encodeQrMatrix(qv);
+            const dim = mat.length;
+            modPx = Math.max(2, Math.floor(qrImgSize / (dim + 4)));
+            boxPx = (dim + 4) * modPx;
+            blockH = Math.max(qrImgSize + 28, boxPx + 26);
+          }
+          totalLogicalH += blockH;
+          drawOps.push({ type: 'qr', value: qv, hasQr, mat, modPx, boxPx, blockH });
         }
       } else if (p.type === 'bar') {
         const bv = p.value || norm.NOTA || '';
@@ -789,12 +809,11 @@
         return;
       }
       if (op.type === 'qr') {
-        const qv = op.value;
-        if (op.hasQr && global.ONSStore && typeof global.ONSStore.encodeQrMatrix === 'function') {
-          const mat = global.ONSStore.encodeQrMatrix(qv);
+        if (op.hasQr && Array.isArray(op.mat) && op.mat.length) {
+          const mat = op.mat;
           const dim = mat.length;
-          const modPx = Math.max(2, Math.floor(qrImgSize / (dim + 4)));
-          const boxPx = (dim + 4) * modPx;
+          const modPx = op.modPx || Math.max(2, Math.floor(qrImgSize / (dim + 4)));
+          const boxPx = op.boxPx || ((dim + 4) * modPx);
           const x0 = Math.round((logicalW - boxPx) / 2);
           const y0 = y - 10;
           ctx.fillStyle = '#ffffff';
@@ -809,13 +828,13 @@
           ctx.textAlign = 'center';
           ctx.fillStyle = '#475569';
           ctx.fillText('Scan QR untuk Verifikasi Keaslian Struk', logicalW / 2, y0 + boxPx + 12);
-          y += qrImgSize + 28;
+          y += op.blockH || Math.max(qrImgSize + 28, boxPx + 26);
         } else {
           ctx.font = '600 10px monospace';
           ctx.textAlign = 'center';
           ctx.fillStyle = '#334155';
           ctx.fillText('[QR Verifikasi Nota]', logicalW / 2, y);
-          y += lineH - 2;
+          y += op.blockH || (lineH - 2);
         }
         return;
       }

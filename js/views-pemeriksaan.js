@@ -1196,7 +1196,7 @@
           ptsDia.push(`${x},${yd}`);
           dots += `<circle cx="${x}" cy="${yd}" r="3.5" fill="#0EA5E9"/><text x="${x}" y="${yd + 12}" font-size="9" text-anchor="middle" fill="currentColor">${dVal}</text>`;
         }
-        dots += `<text x="${x}" y="${h - 2}" font-size="9" text-anchor="middle" fill="currentColor" opacity="0.65">${String(item.tanggal || '').slice(5, 10)}</text>`;
+        dots += `<text x="${x}" y="${h - 2}" font-size="9" text-anchor="middle" fill="currentColor" opacity="0.65">${String((item.tanggal && S().normalizeDateIso ? S().normalizeDateIso(item.tanggal) : item.tanggal) || '').slice(5, 10)}</text>`;
       });
       if (ptsSis.length > 1) paths += `<polyline fill="none" stroke="#2563EB" stroke-width="2.2" points="${ptsSis.join(' ')}"/>`;
       if (ptsDia.length > 1) paths += `<polyline fill="none" stroke="#0EA5E9" stroke-width="1.8" stroke-dasharray="4,2" points="${ptsDia.join(' ')}"/>`;
@@ -1212,7 +1212,7 @@
           pts.push(`${x},${y}`);
           dots += `<circle cx="${x}" cy="${y}" r="4" fill="${color}"/><text x="${x}" y="${y - 7}" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">${val}</text>`;
         }
-        dots += `<text x="${x}" y="${h - 2}" font-size="9" text-anchor="middle" fill="currentColor" opacity="0.65">${String(item.tanggal || '').slice(5, 10)}</text>`;
+        dots += `<text x="${x}" y="${h - 2}" font-size="9" text-anchor="middle" fill="currentColor" opacity="0.65">${String((item.tanggal && S().normalizeDateIso ? S().normalizeDateIso(item.tanggal) : item.tanggal) || '').slice(5, 10)}</text>`;
       });
       if (pts.length > 1) paths += `<polyline fill="none" stroke="${color}" stroke-width="2.2" points="${pts.join(' ')}"/>`;
     }
@@ -1258,7 +1258,7 @@
       </div>
 
       ${histDesc.length > 1 ? `<div class="p-3 rounded-xl border space-y-1.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-        <div class="font-bold text-[11px] uppercase tracking-wide opacity-80">Perbandingan Kunjungan Terakhir vs Sebelumnya (${String(histDesc[1].tanggal || '').slice(0, 10)})</div>
+        <div class="font-bold text-[11px] uppercase tracking-wide opacity-80">Perbandingan Kunjungan Terakhir vs Sebelumnya (${String((histDesc[1].tanggal && S().normalizeDateIso ? S().normalizeDateIso(histDesc[1].tanggal) : histDesc[1].tanggal) || '').slice(0, 10)})</div>
         <div class="flex flex-wrap gap-2">
           ${overallDeltas.tensi ? renderDeltaChip(overallDeltas.tensi, 'mmHg Tensi') : ''}
           ${overallDeltas.gula ? renderDeltaChip(overallDeltas.gula, 'mg/dL Gula') : ''}
@@ -1369,7 +1369,7 @@
     return `<div class="p-2.5 rounded-xl border text-[11px] flex flex-wrap items-center justify-between gap-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
       <div>
         <span class="font-bold text-blue-600 dark:text-blue-400">Pasien Kunjungan Ulang (${hist.length}x tercatat):</span>
-        <span>Terakhir ${String(prev.tanggal || '').slice(0, 10)}:</span>
+        <span>Terakhir ${String((prev.tanggal && S().normalizeDateIso ? S().normalizeDateIso(prev.tanggal) : prev.tanggal) || '').slice(0, 10)}:</span>
         <span class="font-mono-num font-semibold">
           ${prev.tensi_sistol ? ('TD ' + prev.tensi_sistol + '/' + prev.tensi_diastol) : ''}
           ${prev.gula_darah ? (' · Gula ' + prev.gula_darah) : ''}
@@ -1629,19 +1629,24 @@
     setV('chkMemberId', obj.id_member || '');
     setV('chkNamaPasien', obj.nama_pasien || '');
     setV('chkNoWa', obj.no_wa || obj.no_hp || '');
-    if (obj.jenis_kelamin) setV('chkJk', obj.jenis_kelamin);
-    if (obj.usia_tahun) setV('chkUsia', String(obj.usia_tahun));
-    if (obj.berat_badan) setV('chkBb', String(obj.berat_badan));
-    if (obj.tinggi_badan) setV('chkTb', String(obj.tinggi_badan));
-    if (obj.riwayat_terapi) setV('chkTerapi', obj.riwayat_terapi);
+    setV('chkJk', obj.jenis_kelamin || 'L');
+    setV('chkUsia', obj.usia_tahun ? String(obj.usia_tahun) : '');
+    setV('chkBb', obj.berat_badan ? String(obj.berat_badan) : '');
+    setV('chkTb', obj.tinggi_badan ? String(obj.tinggi_badan) : '');
+    setV('chkTerapi', obj.riwayat_terapi || '');
+    if (obj.keluhan !== undefined) setV('chkKeluhan', obj.keluhan || '');
   }
 
   global.onSelectMemberPemeriksaan = (val) => {
-    if (!val) return;
+    if (!val) {
+      _fillPatientIdentity({ id_member: '', nama_pasien: '', no_wa: '', jenis_kelamin: 'L', usia_tahun: '', berat_badan: '', tinggi_badan: '', riwayat_terapi: '', keluhan: '' });
+      global.updatePemeriksaanPreview();
+      return;
+    }
     if (val.startsWith('HIST:')) {
       const idChk = val.slice(5);
       const prev = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idChk);
-      if (prev) _fillPatientIdentity(prev);
+      if (prev) _fillPatientIdentity(Object.assign({ keluhan: '' }, prev));
       global.updatePemeriksaanPreview();
       return;
     }
@@ -1652,7 +1657,12 @@
       id_member: mbr.id_member,
       nama_pasien: mbr.nama_pasien,
       no_hp: mbr.no_hp,
-      riwayat_terapi: mbr.penyakit_kronis && mbr.penyakit_kronis !== '-' ? ('Terapi Rutin: ' + mbr.penyakit_kronis) : ''
+      jenis_kelamin: mbr.jenis_kelamin || 'L',
+      usia_tahun: '',
+      berat_badan: '',
+      tinggi_badan: '',
+      riwayat_terapi: mbr.penyakit_kronis && mbr.penyakit_kronis !== '-' ? ('Terapi Rutin: ' + mbr.penyakit_kronis) : '',
+      keluhan: mbr.penyakit_kronis && mbr.penyakit_kronis !== '-' ? ('Kontrol rutin: ' + mbr.penyakit_kronis) : ''
     });
     if (mbr.tgl_lahir && /^\d{4}-\d{2}-\d{2}/.test(mbr.tgl_lahir)) {
       const age = Math.max(1, new Date().getFullYear() - Number(mbr.tgl_lahir.slice(0, 4)));
@@ -1673,10 +1683,6 @@
         const tbEl = document.getElementById('chkTb');
         if (tbEl) tbEl.value = String(past.tinggi_badan);
       }
-    }
-    if (mbr.penyakit_kronis) {
-      const kelEl = document.getElementById('chkKeluhan');
-      if (kelEl && !kelEl.value) kelEl.value = 'Kontrol rutin: ' + mbr.penyakit_kronis;
     }
     global.updatePemeriksaanPreview();
   };

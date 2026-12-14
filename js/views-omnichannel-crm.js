@@ -56,31 +56,57 @@
     const st = S().AppState;
     const ord = (st.omnichannelOrders || []).find((x) => x.id_order === idOrder);
     if (!ord) return;
+    const cleanPhone = String(ord.no_wa || '').replace(/[^0-9]/g, '');
+    const tailPhone = cleanPhone.length >= 6 ? cleanPhone.slice(-8) : '';
+    const matchedMember = (st.members || []).find((m) =>
+      (ord.id_member && String(m.id_member) === String(ord.id_member)) ||
+      (tailPhone && String(m.no_hp || '').replace(/[^0-9]/g, '').endsWith(tailPhone))
+    );
+    const targetMemberId = matchedMember ? matchedMember.id_member : 'UMUM';
+    const targetTier = matchedMember ? 'MEMBER' : 'UMUM';
     const parsedItems = parseItemsJson(ord.items_json);
     const cartItems = parsedItems.map((it) => {
       const obat = st.masterObat.find((o) => o.id_obat === it.id_obat) || {};
       const h1 = Number(obat.harga_jual_1 !== undefined && obat.harga_jual_1 !== '' ? obat.harga_jual_1 : (obat.harga_umum || 0));
       const s1 = String(obat.satuan_1 || obat.satuan_dasar || 'Unit').trim();
       const harga = Number(it.harga || it.harga_jual || h1 || 0);
-      return {
+      const itemObj = {
         id_obat: it.id_obat || obat.id_obat || '',
         nama_dagang: it.nama || obat.nama_dagang || 'Produk E-Apotek',
         qty: Math.max(1, Number(it.qty || 1)),
         satuan: it.satuan || s1,
         faktor_konversi: Number(it.faktor_konversi || 1),
         harga_asli: harga,
-        harga_jual: harga
+        harga_jual: harga,
+        diskon_item: 0,
+        golongan_bpom: obat.golongan_bpom || 'BEBAS'
       };
+      if (obat.id_obat && typeof global._repriceCartItem === 'function') {
+        global._repriceCartItem(obat, itemObj, targetTier);
+      }
+      return itemObj;
     }).filter((x) => x.id_obat);
 
     const applyToCart = (targetCart) => {
       targetCart.label = 'Online #' + String(ord.no_order || '').slice(-4);
       targetCart.channel = ord.channel || 'E-Apotek Web';
+      targetCart.id_member = targetMemberId;
+      targetCart.tier_harga = targetTier;
       targetCart.id_order = ord.id_order;
+      targetCart.kode_eksternal = ord.no_order || ord.id_order;
       targetCart.pelanggan_nama = ord.nama_pelanggan;
       targetCart.no_wa = ord.no_wa;
       targetCart.items = cartItems;
       targetCart.diskon_global = 0;
+      targetCart.diskon_input = 0;
+      targetCart.diskon_mode = 'RP';
+      targetCart.biaya_servis = 0;
+      targetCart.biaya_embalase = 0;
+      targetCart.ongkos_kirim = Number(ord.ongkir || ord.biaya_kirim || 0);
+      targetCart.biaya_lainnya = 0;
+      targetCart.dokter_nama = '';
+      targetCart.sales_nama = '';
+      targetCart.notes = ord.catatan || '';
       global.toast('Order ' + ord.no_order + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
       if (typeof global.navigateView === 'function') global.navigateView('pos');
     };
@@ -96,12 +122,23 @@
         id: 'K' + (st.carts.length + 1),
         label: 'Online #' + String(ord.no_order || '').slice(-4),
         channel: ord.channel || 'E-Apotek Web',
-        id_member: 'UMUM',
+        id_member: targetMemberId,
+        tier_harga: targetTier,
         id_order: ord.id_order,
+        kode_eksternal: ord.no_order || ord.id_order,
         pelanggan_nama: ord.nama_pelanggan,
         no_wa: ord.no_wa,
         items: cartItems,
-        diskon_global: 0
+        diskon_global: 0,
+        diskon_input: 0,
+        diskon_mode: 'RP',
+        biaya_servis: 0,
+        biaya_embalase: 0,
+        ongkos_kirim: Number(ord.ongkir || ord.biaya_kirim || 0),
+        biaya_lainnya: 0,
+        dokter_nama: '',
+        sales_nama: '',
+        notes: ord.catatan || ''
       });
       st.activeCartIdx = st.carts.length - 1;
       global.toast('Order ' + ord.no_order + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
@@ -904,9 +941,9 @@
                 </tr>
               ` : queue.slice(0, 300).map((q) => {
                 const stUp = String(q.status || 'ANTRI').trim().toUpperCase();
-                const isSent = stUp === 'TERKIRIM';
-                const isFailed = stUp === 'GAGAL' || stUp === 'TUNDA_TOKEN_KOSONG';
-                const isPending = stUp === 'ANTRI' || stUp === 'PROSES';
+                const isSent = stUp === 'TERKIRIM' || stUp === 'SENT';
+                const isFailed = stUp === 'GAGAL' || stUp === 'TUNDA_TOKEN_KOSONG' || stUp === 'FAILED' || stUp === 'ERROR';
+                const isPending = stUp === 'ANTRI' || stUp === 'PROSES' || stUp === 'PENDING';
                 const statusBadgeCls = isSent ? 'bpom-bebas' : (isFailed ? 'bpom-keras' : 'bpom-terbatas');
                 const statusLabel = stUp === 'TUNDA_TOKEN_KOSONG' ? 'TUNDA (TOKEN KOSONG)' : (stUp || 'ANTRI');
                 return `
@@ -1235,9 +1272,10 @@
     const queue = st.antrianNotif || [];
     const activeOptIn = contacts.filter((c) => c.status_aktif !== 'OPT_OUT');
     const optOutCount = contacts.length - activeOptIn.length;
-    const pendingQ = queue.filter((q) => q.status === 'ANTRI');
-    const sentQ = queue.filter((q) => q.status === 'TERKIRIM');
-    const failedQ = queue.filter((q) => q.status === 'GAGAL');
+    const _normQSt = (q) => String((q && q.status) || 'ANTRI').trim().toUpperCase();
+    const pendingQ = queue.filter((q) => ['ANTRI', 'PROSES', 'PENDING'].includes(_normQSt(q)));
+    const sentQ = queue.filter((q) => ['TERKIRIM', 'SENT'].includes(_normQSt(q)));
+    const failedQ = queue.filter((q) => ['GAGAL', 'TUNDA_TOKEN_KOSONG', 'FAILED', 'ERROR'].includes(_normQSt(q)));
 
     const normSeg = (s) => {
       const u = String(s || '').toUpperCase();

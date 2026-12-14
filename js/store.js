@@ -33,6 +33,7 @@
     { key: 'konsinyasi', label: 'Konsinyasi (Titip Jual, Setoran, Retur)', group: 'Pengadaan & PBF' },
     { key: 'pemeriksaan', label: 'Pemeriksaan Pasien (POCT)', group: 'Klinis & Pasien' },
     { key: 'klinis', label: 'Pelayanan Klinis & E-Resep (SOAP/Racikan/PIO/MESO)', group: 'Klinis & Pasien' },
+    { key: 'omnichannel', label: 'Order Online & Delivery Hub', group: 'Klinis & Pasien' },
     { key: 'crm-wa', label: 'CRM & Broadcast WA', group: 'Klinis & Pasien' },
     { key: 'finance', label: 'Keuangan & Kas (P&L, Piutang, Hutang, Pajak)', group: 'Keuangan & Laporan' },
     { key: 'billing', label: 'Tagihan & Kwitansi QR', group: 'Keuangan & Laporan' },
@@ -50,7 +51,7 @@
   const DEFAULT_ROLE_PERMS = {
     Pemilik: ALL_PERM_KEYS.slice(),
     APJ: ALL_PERM_KEYS.slice(),
-    Kasir: ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'tutup-shift', 'mobile-preview', 'kontak']
+    Kasir: ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'omnichannel', 'tutup-shift', 'mobile-preview', 'kontak']
   };
 
   function _safeB64(s) {
@@ -1625,17 +1626,19 @@
     if (!container || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
     const focusSel = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
     const handler = function (e) {
-      if (e.key !== 'Tab' || typeof container.querySelectorAll !== 'function') return;
-      const list = Array.from(container.querySelectorAll(focusSel)).filter((el) => el.offsetParent !== null);
+      const topOverlay = (typeof document.querySelector === 'function') ? document.querySelector('.ons-confirm-overlay') : null;
+      const trapTarget = topOverlay || container;
+      if (e.key !== 'Tab' || typeof trapTarget.querySelectorAll !== 'function') return;
+      const list = Array.from(trapTarget.querySelectorAll(focusSel)).filter((el) => el.offsetParent !== null);
       if (!list.length) return;
       const first = list[0];
       const last = list[list.length - 1];
       if (e.shiftKey) {
-        if (document.activeElement === first || !container.contains(document.activeElement)) {
+        if (document.activeElement === first || !trapTarget.contains(document.activeElement)) {
           e.preventDefault();
           last.focus();
         }
-      } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+      } else if (document.activeElement === last || !trapTarget.contains(document.activeElement)) {
         e.preventDefault();
         first.focus();
       }
@@ -3954,7 +3957,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.134.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.135.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4527,7 +4530,7 @@ window.onsPromptDialog = function(opts) {
     const finish = (val) => {
       if (finished) return;
       finished = true;
-      document.removeEventListener('keydown', keyHandler);
+      document.removeEventListener('keydown', keyHandler, true);
       overlay.style.opacity = '0';
       overlay.style.transition = 'opacity 0.14s ease';
       setTimeout(() => { try { overlay.remove(); } catch (_) {} }, 140);
@@ -4538,10 +4541,18 @@ window.onsPromptDialog = function(opts) {
     if (btnOk) btnOk.onclick = () => finish(inp ? inp.value : '');
     overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(null); });
     function keyHandler(e) {
-      if (e.key === 'Escape') finish(null);
-      else if (e.key === 'Enter') { e.preventDefault(); finish(inp ? inp.value : ''); }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        finish(null);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(inp ? inp.value : '');
+      }
     }
-    document.addEventListener('keydown', keyHandler);
+    document.addEventListener('keydown', keyHandler, true);
     if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 50);
   });
 };

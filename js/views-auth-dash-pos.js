@@ -75,14 +75,14 @@
           const raw = global.sessionStorage.getItem('ons_pub_receipt_' + notaNo);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed && (!parsed.STRUK_SIG || parsed.STRUK_SIG === sigParam)) cachedReceipt = parsed;
+            if (parsed && parsed.STRUK_SIG && String(parsed.STRUK_SIG) === String(sigParam)) cachedReceipt = parsed;
           }
         }
       } catch (_) {}
 
       // 2. Fallback cek di AppState.penjualan (wajib sertakan sig HMAC yang cocok)
       if (!cachedReceipt && sigParam && S().AppState && Array.isArray(S().AppState.penjualan)) {
-        const found = S().AppState.penjualan.find((p) => p && p.no_invoice === notaNo && (!p.struk_sig || String(p.struk_sig) === String(sigParam)));
+        const found = S().AppState.penjualan.find((p) => p && p.no_invoice === notaNo && p.struk_sig && String(p.struk_sig) === String(sigParam));
         if (found) {
           const items = _getPosItemsForTrx ? _getPosItemsForTrx(S().AppState, found) : [];
           cachedReceipt = {
@@ -1102,6 +1102,10 @@
   }
 
   global.submitDoctorErx = async function (tok) {
+    if (global.submitDoctorErx._busy) return;
+    global.submitDoctorErx._busy = true;
+    const btn = (typeof document !== 'undefined') ? document.querySelector('[onclick*="submitDoctorErx"]') : null;
+    if (btn) btn.disabled = true;
     try {
       const payload = {
         e_resep_token: tok,
@@ -1114,7 +1118,12 @@
       };
       const res = await API().callApi('auth.erxSubmitDoctor', payload, { isWrite: true, token: '' });
       global.toast(res.pesan || 'E-Resep terkirim!', 'ok');
-    } catch (e) { global.toast(e.message, 'err'); }
+    } catch (e) {
+      global.toast(e.message, 'err');
+    } finally {
+      global.submitDoctorErx._busy = false;
+      if (btn) btn.disabled = false;
+    }
   };
 
   /**
@@ -1177,7 +1186,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.134.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.135.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3297,7 +3306,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.134.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.135.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -8469,6 +8478,11 @@
         payload.retur_items = returItems;
       }
       const res = await API().callApi('pos.voidReturn', payload, { isWrite: true });
+      try {
+        if (global.sessionStorage && res && res.no_invoice) {
+          global.sessionStorage.removeItem('ons_pub_receipt_' + res.no_invoice);
+        }
+      } catch (_) {}
       S().closeModal();
       const labelMode = res.is_partial ? 'Retur Sebagian' : 'Retur Penuh / Void';
       global.toast(`${labelMode} ${res.no_invoice} disahkan (${res.restored_qty || res.restored_items} unit stok kembali).`, 'ok');
@@ -9172,6 +9186,28 @@
       if (!it || !it.id_obat) return;
       let need = Math.max(0, Number(it.qty || 0)) * Math.max(1, Number(it.faktor_konversi || 1));
       if (need <= 0) return;
+      const hasAnyBatchHere = st.stokBatch.some((b) => b && String(b.id_obat) === String(it.id_obat) && (!b.cabang_id || !st.cabangId || String(b.cabang_id) === String(st.cabangId)));
+      if (!hasAnyBatchHere) {
+        const obSyn = (st.masterObat || []).find((o) => o && String(o.id_obat) === String(it.id_obat));
+        const rawMStok = obSyn ? ((obSyn.stok !== undefined && obSyn.stok !== '') ? obSyn.stok : ((obSyn.stok_akhir !== undefined && obSyn.stok_akhir !== '') ? obSyn.stok_akhir : (obSyn.stok_total || 0))) : 0;
+        const mStok = Math.max(0, Number(rawMStok || 0));
+        if (obSyn && mStok > 0) {
+          const rawEd = normIso(obSyn.tgl_kadaluarsa);
+          const defEd = (rawEd && rawEd >= todayIso) ? rawEd : toLocalYmd_(new Date(Date.now() + 730 * 86400000));
+          st.stokBatch.push({
+            id_batch: 'BT-INIT-' + obSyn.id_obat,
+            id_obat: obSyn.id_obat,
+            cabang_id: st.cabangId || 'ONS-01',
+            no_batch: obSyn.no_batch || 'BATCH-AWAL',
+            tgl_kadaluarsa: defEd,
+            qty_sisa: mStok,
+            qty_awal: mStok,
+            qty_karantina: 0,
+            status_batch: 'AKTIF',
+            hpp_beli: Number(obSyn.hpp_avg || obSyn.hpp_terakhir || 0)
+          });
+        }
+      }
       const pool = st.stokBatch.filter((b) => {
         if (!b || String(b.id_obat) !== String(it.id_obat)) return false;
         if (b.cabang_id && st.cabangId && String(b.cabang_id) !== String(st.cabangId)) return false;
@@ -9391,14 +9427,32 @@
       }, { isWrite: true });
 
       if (syncCart) {
-        cart.items = cart.items.reduce((acc, it, idx) => {
+        const tierMode = cart.tier_harga || (cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
+        const nextItems = [];
+        const usedBaseByObat = Object.create(null);
+        cart.items.forEach((it, idx) => {
           const ci = copyItems[idx];
           if (!ci || ci.qty_ambil > 0) {
-            if (ci && ci.qty_ambil > 0) it.qty = ci.qty_ambil;
-            acc.push(it);
+            if (ci && ci.qty_ambil > 0) {
+              const oldQty = Math.max(1, Number(it.qty || 1));
+              const ob = (S().AppState.masterObat || []).find((o) => o.id_obat === it.id_obat);
+              const fKonv = Math.max(1, Number(it.faktor_konversi || 1));
+              const availBase = it.id_obat ? Math.max(0, S().getSellableStok(it.id_obat) - (usedBaseByObat[it.id_obat] || 0)) : Infinity;
+              const maxUnits = isFinite(availBase) ? Math.floor(availBase / fKonv) : Number(ci.qty_ambil);
+              const targetQty = Math.max(0, Math.min(Number(ci.qty_ambil), maxUnits));
+              if (targetQty <= 0) return;
+              it.qty = targetQty;
+              if (ob) _repriceCartItem(ob, it, tierMode);
+              const maxLineTotal = Math.max(0, Number(it.harga_jual || 0) * targetQty);
+              it.diskon_item = Math.min(maxLineTotal, Math.round(Number(it.diskon_item || 0) * (targetQty / oldQty)));
+              if (it.id_obat) usedBaseByObat[it.id_obat] = (usedBaseByObat[it.id_obat] || 0) + (targetQty * fKonv);
+            } else if (it.id_obat) {
+              usedBaseByObat[it.id_obat] = (usedBaseByObat[it.id_obat] || 0) + (Math.max(1, Number(it.qty || 1)) * Math.max(1, Number(it.faktor_konversi || 1)));
+            }
+            nextItems.push(it);
           }
-          return acc;
-        }, []);
+        });
+        cart.items = nextItems;
         cart.pelanggan_nama = namaPasien;
         if (dokter) cart.dokter_nama = dokter;
       }
@@ -9674,11 +9728,11 @@
     renderPosModalRacikanDialog();
   };
 
-  function renderPosModalRacikanDialog() {
+  function _calcRacikanModalMetrics() {
     const st = S().AppState;
     const s = posModalRacikanState;
-
-    // Hitung pemakaian bahan & subtotal harga
+    const cart = (st.carts && st.carts[st.activeCartIdx]) || (st.carts && st.carts[0]) || {};
+    const tierMode = cart.tier_harga || (cart.id_member && cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
     let totalBahanRp = 0;
     const calculatedIngs = s.ingredients.map((ing, idx) => {
       const ob = st.masterObat.find((o) => o.id_obat === ing.id_obat) || {};
@@ -9686,14 +9740,18 @@
       const kekuatan = Math.max(0.1, Number(ing.kekuatan_mg || 1));
       const exactNeed = (Number(s.jumlahBungkus || 1) * dosis) / kekuatan;
       const roundedQty = Math.max(1, Math.ceil(exactNeed));
-      const hargaSatuan = Number(ob.harga_jual_1 !== undefined && ob.harga_jual_1 !== '' ? ob.harga_jual_1 : (ob.harga_umum || 0));
+      const sat1 = String(ob.satuan_1 || ob.satuan_dasar || 'Tablet').trim();
+      const baseP = Number(ob.harga_jual_1 !== undefined && ob.harga_jual_1 !== '' ? ob.harga_jual_1 : (ob.harga_umum || 0));
+      const probeIt = { satuan: sat1, qty: roundedQty, faktor_konversi: 1, harga_jual: baseP };
+      if (ob.id_obat) _repriceCartItem(ob, probeIt, tierMode);
+      const hargaSatuan = Number(probeIt.harga_jual || baseP);
       const subHarga = roundedQty * hargaSatuan;
       totalBahanRp += subHarga;
       return {
         idx,
         id_obat: ing.id_obat,
         nama_dagang: ob.nama_dagang || 'Obat',
-        satuan_dasar: ob.satuan_dasar || 'Tablet',
+        satuan_dasar: sat1,
         dosis_mg: dosis,
         kekuatan_mg: kekuatan,
         exactNeed,
@@ -9703,13 +9761,36 @@
         stokAda: S().getSellableStok(ing.id_obat)
       };
     });
-
     const totalJasaEmbalase = Number(s.jasaRacik || 0) + Number(s.embalase || 0);
     const totalGrandRacikan = totalBahanRp + totalJasaEmbalase;
     const estPerBungkus = Math.round(totalGrandRacikan / Math.max(1, Number(s.jumlahBungkus || 1)));
+    return { tierMode, calculatedIngs, totalBahanRp, totalGrandRacikan, estPerBungkus };
+  }
+
+  function _updateRacikanSummaryDom() {
+    const s = posModalRacikanState;
+    const m = _calcRacikanModalMetrics();
+    m.calculatedIngs.forEach((ing) => {
+      const needEl = document.getElementById('posRacikanNeed_' + ing.idx);
+      if (needEl) needEl.innerHTML = `${ing.exactNeed.toFixed(2)} &rarr; <b>${ing.roundedQty} ${S().esc(ing.satuan_dasar)}</b>`;
+      const subEl = document.getElementById('posRacikanSub_' + ing.idx);
+      if (subEl) subEl.textContent = S().rp(ing.subHarga);
+    });
+    const totEl = document.getElementById('posRacikanTotalRp');
+    if (totEl) totEl.textContent = S().rp(m.totalGrandRacikan);
+    const perEl = document.getElementById('posRacikanPerUnitRp');
+    if (perEl) perEl.textContent = `(${S().rp(m.estPerBungkus)} / ${s.bentukSediaan})`;
+    const embNoteEl = document.getElementById('posRacikanEmbalaseNote');
+    if (embNoteEl) embNoteEl.textContent = `Bahan kemasan (${s.bentukSediaan}, kapsul/kertas)`;
+  }
+
+  function renderPosModalRacikanDialog() {
+    const st = S().AppState;
+    const s = posModalRacikanState;
+    const { tierMode, calculatedIngs, totalGrandRacikan, estPerBungkus } = _calcRacikanModalMetrics();
 
     const bodyHtml = `
-      <div class="p-5 space-y-4 text-xs">
+      <div id="onsRacikanModalWrap" class="p-5 space-y-4 text-xs">
         <div class="flex items-start justify-between gap-2 border-b pb-3" style="border-color:var(--ons-border)">
           <div>
             <div class="flex items-center gap-2">
@@ -9756,7 +9837,7 @@
           </div>
           <div>
             <label class="font-bold block mb-1">Jumlah Jadi (${S().esc(s.bentukSediaan)}) *</label>
-            <input type="number" min="1" max="100" class="ons-input font-mono-num text-xs font-extrabold text-blue-600" value="${s.jumlahBungkus}" onchange="posModalRacikanState.jumlahBungkus=Math.max(1, Number(this.value||1));renderPosModalRacikanDialog();"/>
+            <input type="number" min="1" max="100" class="ons-input font-mono-num text-xs font-extrabold text-blue-600" value="${s.jumlahBungkus}" oninput="posModalRacikanState.jumlahBungkus=Math.max(1, Number(this.value||1));" onchange="posModalRacikanState.jumlahBungkus=Math.max(1, Number(this.value||1));renderPosModalRacikanDialog();"/>
           </div>
           <div class="sm:col-span-4">
             <label class="font-bold block mb-1">Signa / Aturan Pakai</label>
@@ -9789,28 +9870,34 @@
               <div class="p-3 rounded-xl border space-y-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
                 <div class="flex items-center gap-2">
                   <select class="ons-select text-xs font-semibold flex-1 min-w-[220px]" onchange="window.updatePosModalRacikanIng(${ing.idx}, 'id_obat', this.value)">
-                    ${st.masterObat.map((o) => `<option value="${o.id_obat}" ${o.id_obat === ing.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)} (${S().rp(o.harga_umum)}/${S().esc(o.satuan_dasar)}) - Stok: ${S().getSellableStok(o.id_obat)}</option>`).join('')}
+                    ${st.masterObat.map((o) => {
+                      const _s1 = String(o.satuan_1 || o.satuan_dasar || 'Tablet').trim();
+                      const _p0 = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
+                      const _tmp = { satuan: _s1, qty: 1, faktor_konversi: 1, harga_jual: _p0 };
+                      _repriceCartItem(o, _tmp, tierMode);
+                      return `<option value="${o.id_obat}" ${o.id_obat === ing.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)} (${S().rp(_tmp.harga_jual || _p0)}/${S().esc(_s1)}) - Stok: ${S().getSellableStok(o.id_obat)}</option>`;
+                    }).join('')}
                   </select>
                   <button type="button" onclick="window.removePosModalRacikanIng(${ing.idx})" ${calculatedIngs.length <= 1 ? 'disabled' : ''} class="ons-btn ons-btn-danger text-xs px-2 py-1 min-h-0 h-7" title="Hapus bahan" aria-label="Hapus bahan">&times;</button>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center">
                   <div>
                     <label class="text-[10px] font-semibold block text-slate-500">Dosis / ${S().esc(s.bentukSediaan)} (mg)</label>
-                    <input type="number" min="0.1" step="any" class="ons-input font-mono-num text-xs py-1" value="${ing.dosis_mg}" onchange="window.updatePosModalRacikanIng(${ing.idx}, 'dosis_mg', this.value)"/>
+                    <input type="number" min="0.1" step="any" class="ons-input font-mono-num text-xs py-1" value="${ing.dosis_mg}" oninput="window.updatePosModalRacikanIng(${ing.idx}, 'dosis_mg', this.value, true)"/>
                   </div>
                   <div>
                     <label class="text-[10px] font-semibold block text-slate-500">Kekuatan Sediaan (mg)</label>
-                    <input type="number" min="0.1" step="any" class="ons-input font-mono-num text-xs py-1" value="${ing.kekuatan_mg}" onchange="window.updatePosModalRacikanIng(${ing.idx}, 'kekuatan_mg', this.value)"/>
+                    <input type="number" min="0.1" step="any" class="ons-input font-mono-num text-xs py-1" value="${ing.kekuatan_mg}" oninput="window.updatePosModalRacikanIng(${ing.idx}, 'kekuatan_mg', this.value, true)"/>
                   </div>
                   <div>
                     <label class="text-[10px] font-semibold block text-slate-500">Kebutuhan Bahan</label>
-                    <div class="font-mono-num font-bold text-blue-700 dark:text-blue-300 text-xs mt-1">
+                    <div id="posRacikanNeed_${ing.idx}" class="font-mono-num font-bold text-blue-700 dark:text-blue-300 text-xs mt-1">
                       ${ing.exactNeed.toFixed(2)} &rarr; <b>${ing.roundedQty} ${S().esc(ing.satuan_dasar)}</b>
                     </div>
                   </div>
                   <div class="text-right sm:text-right">
                     <label class="text-[10px] font-semibold block text-slate-500">Subtotal Bahan</label>
-                    <div class="font-mono-num font-extrabold text-xs text-slate-800 dark:text-slate-100 mt-1">${S().rp(ing.subHarga)}</div>
+                    <div id="posRacikanSub_${ing.idx}" class="font-mono-num font-extrabold text-xs text-slate-800 dark:text-slate-100 mt-1">${S().rp(ing.subHarga)}</div>
                   </div>
                 </div>
               </div>
@@ -9822,18 +9909,18 @@
         <div class="p-3.5 rounded-xl border grid grid-cols-1 sm:grid-cols-3 gap-3" style="border-color:var(--ons-border)">
           <div>
             <label class="font-bold block mb-1">Jasa Racik / Tuslah (Rp)</label>
-            <input type="number" min="0" step="500" class="ons-input font-mono-num text-xs" value="${s.jasaRacik}" onchange="posModalRacikanState.jasaRacik=Number(this.value||0);renderPosModalRacikanDialog();"/>
+            <input type="number" min="0" step="500" class="ons-input font-mono-num text-xs" value="${s.jasaRacik}" oninput="posModalRacikanState.jasaRacik=Math.max(0, Number(this.value||0));window._updateRacikanSummaryDom && window._updateRacikanSummaryDom();"/>
             <div class="text-[10px] text-slate-500 mt-0.5">Jasa keahlian peracikan farmasi</div>
           </div>
           <div>
             <label class="font-bold block mb-1">Embalase / Kemasan (Rp)</label>
-            <input type="number" min="0" step="500" class="ons-input font-mono-num text-xs" value="${s.embalase}" onchange="posModalRacikanState.embalase=Number(this.value||0);renderPosModalRacikanDialog();"/>
-            <div class="text-[10px] text-slate-500 mt-0.5">Bahan kemasan (${S().esc(s.bentukSediaan)}, kapsul/kertas)</div>
+            <input type="number" min="0" step="500" class="ons-input font-mono-num text-xs" value="${s.embalase}" oninput="posModalRacikanState.embalase=Math.max(0, Number(this.value||0));window._updateRacikanSummaryDom && window._updateRacikanSummaryDom();"/>
+            <div id="posRacikanEmbalaseNote" class="text-[10px] text-slate-500 mt-0.5">Bahan kemasan (${S().esc(s.bentukSediaan)}, kapsul/kertas)</div>
           </div>
           <div class="bg-blue-50/60 dark:bg-slate-800/60 p-2.5 rounded-lg border border-blue-200 dark:border-blue-800 flex flex-col justify-center">
             <div class="text-[11px] text-slate-600 dark:text-slate-300">Estimasi Total Resep Racikan:</div>
-            <div class="text-lg font-extrabold font-mono-num text-emerald-600 mt-0.5">${S().rp(totalGrandRacikan)}</div>
-            <div class="text-[10px] font-mono-num text-slate-500">(${S().rp(estPerBungkus)} / ${S().esc(s.bentukSediaan)})</div>
+            <div id="posRacikanTotalRp" class="text-lg font-extrabold font-mono-num text-emerald-600 mt-0.5">${S().rp(totalGrandRacikan)}</div>
+            <div id="posRacikanPerUnitRp" class="text-[10px] font-mono-num text-slate-500">(${S().rp(estPerBungkus)} / ${S().esc(s.bentukSediaan)})</div>
           </div>
         </div>
 
@@ -9853,8 +9940,17 @@
       </div>
     `;
 
-    S().openModal(bodyHtml, '680px');
+    const existingWrap = (typeof document !== 'undefined') ? document.getElementById('onsRacikanModalWrap') : null;
+    if (existingWrap && existingWrap.parentElement) {
+      const tmpBox = document.createElement('div');
+      tmpBox.innerHTML = bodyHtml;
+      const freshWrap = tmpBox.firstElementChild;
+      if (freshWrap) existingWrap.replaceWith(freshWrap);
+    } else {
+      S().openModal(bodyHtml, '680px');
+    }
   }
+  global._updateRacikanSummaryDom = _updateRacikanSummaryDom;
 
   global.addPosModalRacikanIng = () => {
     const st = S().AppState;
@@ -9875,7 +9971,7 @@
     }
   };
 
-  global.updatePosModalRacikanIng = (idx, field, val) => {
+  global.updatePosModalRacikanIng = (idx, field, val, inPlace) => {
     const ing = posModalRacikanState.ingredients[idx];
     if (ing) {
       if (field === 'id_obat') {
@@ -9885,9 +9981,16 @@
         if (isFinite(kekNum) && kekNum > 0) ing.kekuatan_mg = kekNum;
         if (ob) ing.satuan_pakai = String(ob.satuan_1 || ob.satuan_dasar || 'Tablet').trim();
       } else {
+        if ((field === 'dosis_mg' || field === 'kekuatan_mg') && inPlace && (val === '' || val === undefined)) {
+          return;
+        }
         ing[field] = (field === 'dosis_mg' || field === 'kekuatan_mg') ? Math.max(0.1, Number(val || 1)) : val;
       }
-      renderPosModalRacikanDialog();
+      if (inPlace) {
+        _updateRacikanSummaryDom();
+      } else {
+        renderPosModalRacikanDialog();
+      }
     }
   };
 

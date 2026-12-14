@@ -756,7 +756,7 @@
     const isoToday = toLocalYmd(nowDt);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.134.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.135.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1169,7 +1169,7 @@
           return out;
         })(),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.134.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.135.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -1396,8 +1396,30 @@
       if (hppEstCheck.estHpp > 0 && preNetRev < hppEstCheck.estHpp && !d.apj_override_id && !verifiedDemoPinName && !(isSupv && d.allow_below_hpp === true)) {
         throw new Error('GUARD ANTI-RUGI: Harga jual bersih (Rp ' + preNetRev + ') di bawah HPP modal (Rp ' + hppEstCheck.estHpp + '). Diperlukan otorisasi PIN APJ/Pemilik.');
       }
+      let demoStoreCfg = {};
+      try { demoStoreCfg = (db.profil_usaha && db.profil_usaha.config_json) ? JSON.parse(db.profil_usaha.config_json) : {}; } catch (_) {}
+      const maxKasirDiscDemo = demoStoreCfg.max_kasir_discount_pct !== undefined ? Number(demoStoreCfg.max_kasir_discount_pct) : 10;
+      const totalItemDiscDemo = itemsReq.reduce((s, it) => s + Math.max(0, Number((it && it.diskon_item) || 0)), 0);
+      const reqRedeemPoinDemo = Math.max(0, Math.floor(Number(d.redeem_poin || 0)));
+      const poinDiscDemo = reqRedeemPoinDemo * 100;
+      const rawClientDiscDemo = Math.max(0, Number(d.diskon_total || 0));
+      const nonPointDiscDemo = Math.max(totalItemDiscDemo, Math.max(0, rawClientDiscDemo - (rawClientDiscDemo >= poinDiscDemo ? poinDiscDemo : 0)));
+      const estBrutoPre = hppEstCheck.estBruto > 0 ? hppEstCheck.estBruto : itemsReq.reduce((s, it) => s + (Math.max(1, Number((it && it.qty) || 1)) * Math.max(0, Number((it && it.harga_jual) || 0))), 0);
+      const discPctDemo = estBrutoPre > 0 ? ((nonPointDiscDemo / estBrutoPre) * 100) : 0;
+      if (!isSupv && maxKasirDiscDemo >= 0 && discPctDemo > maxKasirDiscDemo && !d.apj_override_id && !verifiedDemoPinName) {
+        throw new Error('BATAS DISKON KASIR: Diskon (' + discPctDemo.toFixed(1) + '%) melebihi batas maksimal (' + maxKasirDiscDemo + '%). Diperlukan PIN APJ/Pemilik.');
+      }
       const metodeBayar = String(d.metode_bayar || 'TUNAI').toUpperCase();
       const isPiutang = metodeBayar === 'PIUTANG';
+      if (!isPiutang && metodeBayar === 'TUNAI' && d.tunai_diterima !== undefined && d.tunai_diterima !== '') {
+        const preExtra = Math.max(0, Number(d.biaya_servis || 0)) + Math.max(0, Number(d.biaya_embalase || 0)) + Math.max(0, Number(d.ongkos_kirim || 0)) + Math.max(0, Number(d.biaya_lainnya || 0)) + Math.max(0, Number(d.pajak_ppn || 0)) + Number(d.pembulatan || 0);
+        const preGrandEst = d.grand_total !== undefined ? Math.max(0, Number(d.grand_total)) : Math.max(0, Math.round(estBrutoPre - rawClientDiscDemo + preExtra));
+        const preTunaiNum = Number(d.tunai_diterima);
+        if (!isFinite(preTunaiNum) || preTunaiNum < 0) throw new Error('Nominal tunai diterima tidak valid.');
+        if (preTunaiNum < preGrandEst) {
+          throw new Error('Uang tunai diterima (Rp ' + preTunaiNum.toLocaleString('id-ID') + ') kurang dari total tagihan (Rp ' + preGrandEst.toLocaleString('id-ID') + ').');
+        }
+      }
 
       if (isPiutang) {
         const custNameKey = String(d.pelanggan_nama || '').trim().toLowerCase();
@@ -1533,9 +1555,13 @@
         ? Math.max(0, Number(d.grand_total))
         : Math.max(0, Math.round(subCalc - diskonTotal + biayaServis + biayaEmbalase + ongkosKirim + biayaLainnya + pajakPpn + pembulatan));
       const poinDidapat = Math.floor(grandTotal / 10000);
+      const rawTunaiDemo = d.tunai_diterima !== undefined && d.tunai_diterima !== '' ? Number(d.tunai_diterima) : grandTotal;
+      if (!isPiutang && metodeBayar === 'TUNAI' && (!isFinite(rawTunaiDemo) || rawTunaiDemo < grandTotal)) {
+        throw new Error('Uang tunai diterima (Rp ' + (Number(rawTunaiDemo) || 0).toLocaleString('id-ID') + ') kurang dari total tagihan (Rp ' + grandTotal.toLocaleString('id-ID') + ').');
+      }
       const tunaiDiterima = isPiutang
         ? Math.min(grandTotal, Math.max(0, Number(d.dp_bayar || 0)))
-        : Math.max(grandTotal, Number(d.tunai_diterima !== undefined ? d.tunai_diterima : grandTotal));
+        : (metodeBayar === 'TUNAI' ? rawTunaiDemo : grandTotal);
       const finalSisa = isPiutang ? Math.max(0, grandTotal - tunaiDiterima) : 0;
       const kembalianRp = metodeBayar === 'TUNAI' ? Math.max(0, tunaiDiterima - grandTotal) : 0;
       const detailSplit = typeof d.detail_split === 'object' && d.detail_split !== null ? JSON.stringify(d.detail_split) : (d.detail_split || '');
@@ -3195,9 +3221,14 @@
       return { no_kwitansi: kw, sig: btoa(kw).slice(0, 12).toUpperCase(), keputusan: 'TERIMA', total_bayar: totalGrup };
     }
     if (action === 'kwitansi.verify') {
-      const pays = db.pembayaran.filter((p) => p.NoKwitansi === d.id && p.Status === 'TERVERIFIKASI');
-      if (!pays.length) return { valid: false, no_kwitansi: d.id, alasan: 'Kwitansi tidak ditemukan atau belum lunas.' };
-      return { valid: true, no_kwitansi: d.id, total_terbayar: pays.reduce((s, x) => s + x.NominalBayar, 0), tgl_verifikasi: pays[0].TglVerifikasi, verifikator: pays[0].Verifikator, metode: pays[0].Metode };
+      const qId = String((d && d.id) || '').trim();
+      const qSig = String((d && d.sig) || '').trim().toUpperCase();
+      if (!qId || !qSig) return { valid: false, no_kwitansi: qId, alasan: 'Parameter nomor kwitansi dan signature QR dibutuhkan.' };
+      const expSig = btoa(qId).slice(0, 12).toUpperCase();
+      if (qSig !== expSig) return { valid: false, no_kwitansi: qId, alasan: 'Tanda tangan digital QR tidak cocok (Dokumen tidak sah / dimodifikasi).' };
+      const pays = db.pembayaran.filter((p) => p.NoKwitansi === qId && p.Status === 'TERVERIFIKASI');
+      if (!pays.length) return { valid: false, no_kwitansi: qId, alasan: 'Kwitansi tidak ditemukan atau belum lunas.' };
+      return { valid: true, no_kwitansi: qId, total_terbayar: pays.reduce((s, x) => s + x.NominalBayar, 0), tgl_verifikasi: pays[0].TglVerifikasi, verifikator: pays[0].Verifikator, metode: pays[0].Metode };
     }
     if (action === 'reminder.preview') {
       const scope = String(d.scope || 'ALL').toUpperCase();

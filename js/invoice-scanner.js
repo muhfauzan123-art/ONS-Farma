@@ -658,20 +658,21 @@
     if (!rawQty || rawQty <= 0) rawQty = 10;
 
     // Hitung rasio ke satuan dasar jika faktur menyebut Box/Strip
+    const baseUnit = String(matchedObat.satuan_1 || matchedObat.satuan_dasar || 'Tab').trim() || 'Tab';
     let multiplier = 1;
-    let unitNote = matchedObat.satuan_dasar || 'Tab';
-    const bigUnit = String(matchedObat.satuan_besar || '').toUpperCase();
-    const midUnit = String(matchedObat.satuan_sedang || '').toUpperCase();
-    const bigRatio = Number(matchedObat.rasio_besar || 1);
-    const midRatio = Number(matchedObat.rasio_sedang || 1);
+    let unitNote = baseUnit;
+    const bigUnit = String(matchedObat.satuan_3 !== undefined && matchedObat.satuan_3 !== '' ? matchedObat.satuan_3 : (matchedObat.satuan_besar || '')).toUpperCase();
+    const midUnit = String(matchedObat.satuan_2 !== undefined && matchedObat.satuan_2 !== '' ? matchedObat.satuan_2 : (matchedObat.satuan_sedang || '')).toUpperCase();
+    const bigRatio = Number(matchedObat.rasio_3 !== undefined && matchedObat.rasio_3 !== '' ? matchedObat.rasio_3 : (matchedObat.rasio_besar || 1));
+    const midRatio = Number(matchedObat.rasio_2 !== undefined && matchedObat.rasio_2 !== '' ? matchedObat.rasio_2 : (matchedObat.rasio_sedang || 1));
 
     if (detectedUnit) {
       if (bigRatio > 1 && (/^(BOX|KOTAK|KTK|DUS|CARTON)$/.test(detectedUnit) || (bigUnit && detectedUnit.startsWith(bigUnit.slice(0, 3))))) {
         multiplier = bigRatio;
-        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${matchedObat.satuan_dasar || 'Unit'}`;
+        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
       } else if (midRatio > 1 && (/^(STRIP|STR|BLISTER|PACK)$/.test(detectedUnit) || (midUnit && detectedUnit.startsWith(midUnit.slice(0, 3))))) {
         multiplier = midRatio;
-        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${matchedObat.satuan_dasar || 'Unit'}`;
+        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
       }
     }
     const qtyDasar = Math.max(1, rawQty * multiplier);
