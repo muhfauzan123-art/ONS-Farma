@@ -632,7 +632,7 @@
         if (!r.tgl_kontrol) return false;
         const diff = _calcDiffDays(todayIso, r.tgl_kontrol);
         if (diff === null || diff > 7) return false;
-      } else if (filterMode === 'BELUM_WA' && String(r.wa_terkirim || 'BELUM').indexOf('TERKIRIM') === 0) {
+      } else if (filterMode === 'BELUM_WA' && (String(r.wa_terkirim || 'BELUM').indexOf('TERKIRIM') === 0 || String(r.wa_terkirim || '').indexOf('ANTRIAN') === 0)) {
         return false;
       } else if (filterMode === 'TERKIRIM_WA' && String(r.wa_terkirim || '').indexOf('TERKIRIM') !== 0 && String(r.wa_terkirim || '').indexOf('ANTRIAN') !== 0) {
         return false;
@@ -2282,7 +2282,7 @@
     }
     window.open(S().buildWaUrl(wa62, txt), '_blank', 'noopener');
     try {
-      const res = await API().callApi('pemeriksaan.markWaSent', { id_periksa: idPeriksa, via: 'WA_ME' }, { isWrite: true });
+      const res = await API().callApi('pemeriksaan.markWaSent', { id_periksa: idPeriksa, via: 'WA_ME', no_wa: wa62 }, { isWrite: true });
       const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
       if (rec) {
         rec.no_wa = wa62;

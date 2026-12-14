@@ -1,12 +1,12 @@
 /**
- * Service Worker PWA - Apotek ONS Farma Enterprise v18.133.0
+ * Service Worker PWA - Apotek ONS Farma Enterprise v18.134.0
  * Aturan Emas /gas-pwa-github:
  * - Path aset selalu relatif (./)
  * - Jangan pernah cache endpoint Google Apps Script (script.google.com / script.googleusercontent.com)
  * - Selalu sajikan UI instan dari cache untuk pengalaman bebas lag (<50ms)
  */
 
-const CACHE_VER = '18.133.0';
+const CACHE_VER = '18.134.0';
 const CACHE_NAME = 'ons-farma-pwa-v' + CACHE_VER;
 // Precache tepat sesuai URL ber-versi (?v=...) yang dimuat index.html (menghilangkan double-download 100%)
 const CORE_ASSETS = [
@@ -90,11 +90,14 @@ self.addEventListener('fetch', (event) => {
           }
           return resp;
         });
+        netPromise.catch(() => {});
         const timeoutFallback = new Promise((resolve, reject) => {
           setTimeout(() => reject(new Error('sw-nav-timeout')), 1800);
         });
         return Promise.race([netPromise, timeoutFallback]).catch(() =>
-          cache.match(event.request).then((m) => m || cache.match('./index.html')).then((m) => m || netPromise)
+          cache.match(event.request)
+            .then((m) => m || cache.match('./index.html'))
+            .then((m) => m || netPromise.catch(() => new Response('Offline', { status: 503, statusText: 'Offline', headers: { 'Content-Type': 'text/plain' } })))
         );
       })
     );
@@ -113,13 +116,7 @@ self.addEventListener('fetch', (event) => {
               cache.put(event.request, resp.clone());
             }
             return resp;
-          }).catch(() => {
-            if (matched) return matched;
-            if (event.request.mode === 'navigate') {
-              return cache.match('./index.html').then((idxResp) => idxResp || new Response('Offline', { status: 503, statusText: 'Offline', headers: { 'Content-Type': 'text/plain' } }));
-            }
-            return new Response('', { status: 503, statusText: 'Offline' });
-          });
+          }).catch(() => matched || new Response('', { status: 503, statusText: 'Offline' }));
           return matched || networkFetch;
         });
       })

@@ -24,6 +24,11 @@
   let crmFilterSeg = 'SEMUA';
   let crmSearchQ = '';
 
+  function _isPickupKurir(k) {
+    const s = String(k || '').trim();
+    return !s || /^(PICKUP|PICK[\s_-]*UP|AMBIL(?:\s+.*)?|-)$/i.test(s);
+  }
+
   function parseItemsJson(raw) {
     try {
       const parsed = typeof raw === 'string' ? JSON.parse(raw || '[]') : raw;
@@ -192,7 +197,7 @@
     const flowOrder = ['BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SIAP_KIRIM', 'DIKIRIM_KURIR', 'SELESAI', 'BATAL'];
     const curIdx = flowOrder.indexOf(ord.status_order);
     const nextSuggested = (curIdx >= 0 && curIdx < flowOrder.indexOf('SELESAI')) ? flowOrder[curIdx + 1] : ord.status_order;
-    const metodeLabel = ord.kurir ? ('Kirim (' + S().esc(ord.kurir) + ')') : 'Ambil di Apotek';
+    const metodeLabel = !_isPickupKurir(ord.kurir) ? ('Kirim (' + S().esc(ord.kurir) + ')') : 'Ambil di Apotek';
     S().openModal(`<div class="p-6 space-y-4 text-sm">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Perbarui Status Pesanan — ${S().esc(ord.no_order)}</h3>
@@ -300,7 +305,7 @@
             const items = parseItemsJson(o.items_json);
             const flow = OMNI_STATUS_FLOW[o.status_order] || OMNI_STATUS_FLOW.BARU;
             const grandEst = Number(o.total_estimasi || 0);
-            const metodeHtml = (o.kurir && !/^(PICKUP|AMBIL|-)$/i.test(String(o.kurir).trim()))
+            const metodeHtml = !_isPickupKurir(o.kurir)
               ? `<b>Kirim Kurir (${S().esc(o.kurir)})</b>${o.alamat_kirim ? ` &bull; ${S().esc(o.alamat_kirim)}` : ''}`
               : '<b>Ambil Langsung di Apotek (Pick Up)</b>';
             return `<div class="p-3.5 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -898,9 +903,12 @@
                   </td>
                 </tr>
               ` : queue.slice(0, 300).map((q) => {
-                const isSent = q.status === 'TERKIRIM';
-                const isFailed = q.status === 'GAGAL';
-                const isPending = q.status === 'ANTRI';
+                const stUp = String(q.status || 'ANTRI').trim().toUpperCase();
+                const isSent = stUp === 'TERKIRIM';
+                const isFailed = stUp === 'GAGAL' || stUp === 'TUNDA_TOKEN_KOSONG';
+                const isPending = stUp === 'ANTRI' || stUp === 'PROSES';
+                const statusBadgeCls = isSent ? 'bpom-bebas' : (isFailed ? 'bpom-keras' : 'bpom-terbatas');
+                const statusLabel = stUp === 'TUNDA_TOKEN_KOSONG' ? 'TUNDA (TOKEN KOSONG)' : (stUp || 'ANTRI');
                 return `
                   <tr>
                     <td class="text-xs font-mono-num whitespace-nowrap text-slate-600 dark:text-slate-400">
@@ -918,7 +926,7 @@
                       </span>
                     </td>
                     <td>
-                      <span class="badge-bpom ${isSent ? 'bpom-bebas' : (isFailed ? 'bpom-keras' : 'bpom-terbatas')}">${isSent ? 'TERKIRIM' : (isFailed ? 'GAGAL' : 'ANTRI')}</span>
+                      <span class="badge-bpom ${statusBadgeCls}">${S().esc(statusLabel)}</span>
                     </td>
                     <td class="text-xs max-w-xs truncate text-slate-600 dark:text-slate-400" title="${S().esc(q.pesan || q.catatan_error || '')}">
                       ${S().esc((q.pesan || q.catatan_error || '-').slice(0, 65))}

@@ -2062,6 +2062,7 @@
       id_draft: draftId,
       saved_at: new Date().toISOString(),
       editing_sp_id: spEditingId || '',
+      plan_ids: spDraftPlanIds.slice(),
       id_pbf: pbf.id_pbf || spDraftPbfId || '',
       nama_pbf: pbf.nama_pbf || spDraftPbfId || 'PBF Reguler',
       no_sp: spDraftNoSp,
@@ -2077,6 +2078,7 @@
     if (idx >= 0) drafts[idx] = entry; else drafts.unshift(entry);
     saveSpLocalDrafts(drafts);
     spActiveDraftLocalId = '';
+    spDraftPlanIds = [];
     S().closeModal();
     global.toast('Draft Pesanan Pembelian tersimpan di browser.', 'ok');
     global.renderActiveView();
@@ -2087,6 +2089,7 @@
     if (!d) return global.toast('Draft pesanan tidak ditemukan.', 'warn');
     spEditingId = d.editing_sp_id || '';
     spActiveDraftLocalId = d.id_draft;
+    spDraftPlanIds = Array.isArray(d.plan_ids) ? d.plan_ids.map(String).filter(Boolean) : [];
     spDraftNoSp = d.no_sp || '';
     spDraftTanggal = d.tanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     spDraftPbfId = d.id_pbf || '';
@@ -2540,6 +2543,7 @@
     const pbf = (st.supplierPbf || []).find((p) => p.id_pbf === sp.id_pbf || p.nama_pbf === sp.nama_pbf);
     spEditingId = '';
     spActiveDraftLocalId = '';
+    spDraftPlanIds = [];
     spDraftGol = String(sp.golongan_sp || 'REGULER').toUpperCase();
     spDraftNoSp = generateSpNumber(spDraftGol);
     spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);

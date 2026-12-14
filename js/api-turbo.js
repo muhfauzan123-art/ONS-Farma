@@ -16,6 +16,7 @@
 
   const _inflight = new Map();
   let _writeEpoch = Number(localStorage.getItem('ons_v10_epoch') || '1');
+  let _cacheGen = 0;
   let _lastLatencyMs = 0;
   let _batchQueue = [];
   let _batchScheduled = false;
@@ -179,10 +180,10 @@
     return uid ? (uid + '|' + role + '|' + br) : 'anon';
   }
 
-  function _cacheKey(action, data) {
+  function _cacheKey(action, data, scopeTagOverride) {
     const raw = JSON.stringify(data || {});
     const isPublicAction = String(action || '').indexOf('public.') === 0 || action === 'ping' || action === 'auth.erxLinkPreview';
-    const scopePart = isPublicAction ? 'pub' : _hashStr(_getCacheScopeTag());
+    const scopePart = isPublicAction ? 'pub' : _hashStr(scopeTagOverride !== undefined ? scopeTagOverride : _getCacheScopeTag());
     return 'ons_swr_' + action + '_u' + scopePart + '_e' + _writeEpoch + '_' + _hashStr(raw);
   }
 
@@ -216,13 +217,18 @@
     return entry ? entry.data : null;
   }
 
-  function setCachedRead(action, data, val) {
-    const key = _cacheKey(action, data);
+  function setCachedRead(action, data, val, scopeTagOverride) {
+    const genAtCall = _cacheGen;
+    const epochAtCall = _writeEpoch;
+    const key = _cacheKey(action, data, scopeTagOverride);
     const entry = { ts: Date.now(), data: val };
     const scheduleIdb = () => {
       if (typeof setTimeout === 'function') {
-        setTimeout(() => { try { _idbPut(key, entry); } catch (_) {} }, 25);
-      } else {
+        setTimeout(() => {
+          if (_cacheGen !== genAtCall || _writeEpoch !== epochAtCall) return;
+          try { _idbPut(key, entry); } catch (_) {}
+        }, 25);
+      } else if (_cacheGen === genAtCall && _writeEpoch === epochAtCall) {
         _idbPut(key, entry);
       }
     };
@@ -339,7 +345,10 @@
       return demoRes;
     }
 
-    const inflightScope = _hashStr(_getCacheScopeTag());
+    const callScopeTag = _getCacheScopeTag();
+    const callGen = _cacheGen;
+    const hadTokenAtStart = Boolean(token);
+    const inflightScope = _hashStr(callScopeTag);
     const reqKey = (!o.isWrite && !o._fresh && !o.sesudah) ? (inflightScope + ':' + action + ':' + JSON.stringify(data || {})) : null;
     if (reqKey && _inflight.has(reqKey)) {
       return _inflight.get(reqKey);
@@ -381,7 +390,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.133.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.134.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -414,22 +423,25 @@
             } catch (_) {}
           }
 
+          const postSes = getSession();
+          const postScopeTag = _getCacheScopeTag();
+          const sameAuthScope = !hadTokenAtStart || (Boolean(postSes && postSes.token) && postScopeTag === callScopeTag);
           if (o.isWrite) {
             bumpClientEpoch();
-            if (typeof global._onApiWriteSuccess === 'function') {
+            if (sameAuthScope && !global._isScreenLocked && typeof global._onApiWriteSuccess === 'function') {
               try { global._onApiWriteSuccess(action, data || {}, json.data); } catch (_) {}
             }
-          } else {
-            setCachedRead(action, data, json.data);
+          } else if (sameAuthScope && !global._isScreenLocked && _cacheGen === callGen) {
+            setCachedRead(action, data, json.data, callScopeTag);
           }
 
-          if (json.sesudah && typeof json.sesudah === 'object') {
+          if (json.sesudah && typeof json.sesudah === 'object' && sameAuthScope && !global._isScreenLocked) {
             Object.keys(json.sesudah).forEach((sAct) => {
               const sVal = json.sesudah[sAct];
               if (sVal === null || sVal === undefined) return;
               try {
                 const sParam = sAct === 'boot.getState' ? { cabang_id: cabang } : {};
-                setCachedRead(sAct, sParam, sVal);
+                setCachedRead(sAct, sParam, sVal, postScopeTag);
                 if (sAct === 'boot.getState' && typeof global.applyBootPayload === 'function') {
                   global.applyBootPayload(sVal);
                 }
@@ -496,17 +508,42 @@
   }
 
   /**
-   * Offline Emergency POS Queue Manager
+   * Offline Emergency POS Queue Manager (v18.134.0: Terikat scope user & cabang agar aman di PC kasir bersama)
    */
-  function getOfflineQueue() {
+  function _readRawOfflineQueue() {
     try {
-      return JSON.parse(localStorage.getItem(OFFLINE_Q_KEY) || '[]');
+      const parsed = JSON.parse(localStorage.getItem(OFFLINE_Q_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
     } catch (e) { return []; }
   }
 
+  function _matchesCurrentOfflineScope(it) {
+    if (!it || typeof it !== 'object') return false;
+    const ses = getSession();
+    if (!ses || !ses.user) return true;
+    const curUid = String(ses.user.id_user || ses.user.username || '').trim();
+    const curBr = String(ses.cabang_id || (ses.user && ses.user.cabang_id) || '').trim();
+    if (it._queued_uid && curUid && String(it._queued_uid) !== curUid) return false;
+    if (it._queued_branch && curBr && curBr.toUpperCase() !== 'ALL' && String(it._queued_branch) !== curBr) return false;
+    return true;
+  }
+
+  function getOfflineQueue(includeAll) {
+    const raw = _readRawOfflineQueue();
+    return includeAll ? raw : raw.filter(_matchesCurrentOfflineScope);
+  }
+
   function pushOfflineQueue(txPayload) {
-    const q = getOfflineQueue();
-    const item = Object.assign({ offline_sync_id: 'OFF-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), saved_at: new Date().toISOString() }, txPayload);
+    const q = _readRawOfflineQueue();
+    const sesNow = getSession();
+    const qUid = (txPayload && txPayload._queued_uid) || (sesNow && sesNow.user ? String(sesNow.user.id_user || sesNow.user.username || '').trim() : '');
+    const qBr = (txPayload && txPayload._queued_branch) || (sesNow ? String(sesNow.cabang_id || (sesNow.user && sesNow.user.cabang_id) || '').trim() : '') || String((txPayload && txPayload.cabang_id) || '').trim();
+    const item = Object.assign({
+      offline_sync_id: 'OFF-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      saved_at: new Date().toISOString(),
+      _queued_uid: qUid,
+      _queued_branch: qBr
+    }, txPayload);
     q.push(item);
     localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(q));
     return item;
@@ -516,11 +553,12 @@
 
   async function flushOfflineQueue() {
     if (_isFlushingOfflineQueue) return { synced: 0, failed: 0, busy: true };
-    const snapshot = getOfflineQueue();
+    const snapshot = getOfflineQueue(false);
     const sesNow = getSession();
     if (!snapshot.length || !navigator.onLine || global._isScreenLocked || !sesNow || !sesNow.token) {
       return { synced: 0, failed: 0 };
     }
+    const snapshotIds = new Set(snapshot.map((it) => String(it.offline_sync_id)));
     _isFlushingOfflineQueue = true;
     try {
       const res = await callApi('pos.syncOfflineQueue', { items: snapshot }, { isWrite: true });
@@ -537,8 +575,12 @@
       });
       const nowIso = new Date().toISOString();
       const remainingQ = [];
-      getOfflineQueue().forEach((it) => {
+      _readRawOfflineQueue().forEach((it) => {
         const id = String(it.offline_sync_id);
+        if (!snapshotIds.has(id)) {
+          remainingQ.push(it);
+          return;
+        }
         if (okIds.has(id)) return;
         if (Object.prototype.hasOwnProperty.call(failedMap, id)) {
           it.sync_error = failedMap[id];
@@ -559,7 +601,7 @@
 
   function discardOfflineQueueItem(offlineSyncId) {
     const id = String(offlineSyncId || '');
-    const q = getOfflineQueue();
+    const q = _readRawOfflineQueue();
     const next = q.filter((it) => String(it.offline_sync_id) !== id);
     localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(next));
     return q.length - next.length;
@@ -585,6 +627,7 @@
   });
 
   function clearCachedReads() {
+    _cacheGen++;
     try {
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -594,6 +637,18 @@
         }
       }
       toRemove.forEach((k) => localStorage.removeItem(k));
+    } catch (e) {}
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const sRemove = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k && (k.indexOf('ons_pub_receipt_') === 0 || k.indexOf('ons_swr_') === 0)) {
+            sRemove.push(k);
+          }
+        }
+        sRemove.forEach((k) => sessionStorage.removeItem(k));
+      }
     } catch (e) {}
     _idbPrune(null);
   }

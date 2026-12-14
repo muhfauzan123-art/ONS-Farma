@@ -58,26 +58,38 @@
     if (!code) return null;
     const low = code.toLowerCase();
     const list = Array.isArray(masterObat) ? masterObat : [];
+    const activeList = list.filter((o) => o && String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF');
     const batches = Array.isArray(stokBatch) ? stokBatch : [];
+    const curBranch = (global.ONSStore && global.ONSStore.AppState && global.ONSStore.AppState.cabangId) || '';
+    const isAllBr = !curBranch || String(curBranch).toUpperCase() === 'ALL';
 
-    // 1. Cek Barcode EAN / KFA / ID / NIE pada Master Obat
-    const byObat = list.find((o) =>
+    // 1. Cek Barcode EAN / KFA / ID / NIE pada Master Obat Aktif
+    const byObat = activeList.find((o) =>
       [o.barcode_ean, o.kode_kfa, o.id_obat, o.nie_bpom]
         .some((v) => v && String(v).trim().toLowerCase() === low)
     );
     if (byObat) return { obat: byObat, batch: null, matchedBy: 'KODE_OBAT', code };
 
-    // 2. Cek Nomor Batch pada Stok Batch (QR batch / botol)
-    const byBatch = batches.find((b) =>
+    // 2. Cek Nomor Batch pada Stok Batch (prioritaskan cabang aktif + batch AKTIF ber-stok)
+    const activeMap = new Map();
+    activeList.forEach((o) => {
+      if (o && o.id_obat != null) activeMap.set(String(o.id_obat).trim(), o);
+    });
+    const matchedBatches = batches.filter((b) =>
+      b &&
+      (isAllBr || !b.cabang_id || String(b.cabang_id) === String(curBranch)) &&
       [b.no_batch, b.id_batch].some((v) => v && String(v).trim().toLowerCase() === low)
     );
+    const byBatch = matchedBatches.find((b) => String(b.status_batch || 'AKTIF').toUpperCase() === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && activeMap.has(String(b.id_obat || '').trim()))
+      || matchedBatches.find((b) => activeMap.has(String(b.id_obat || '').trim()))
+      || null;
     if (byBatch) {
-      const ob = list.find((o) => o.id_obat === byBatch.id_obat) || null;
+      const ob = activeMap.get(String(byBatch.id_obat || '').trim()) || null;
       return { obat: ob, batch: byBatch, matchedBy: 'BATCH', code };
     }
 
-    // 3. Partial fallback nama/kode
-    const partial = list.find((o) =>
+    // 3. Partial fallback nama/kode produk aktif
+    const partial = activeList.find((o) =>
       String(o.barcode_ean || '').toLowerCase().includes(low) ||
       String(o.kode_kfa || '').toLowerCase().includes(low) ||
       String(o.nama_dagang || '').toLowerCase().includes(low)

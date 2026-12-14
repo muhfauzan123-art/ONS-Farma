@@ -4287,9 +4287,12 @@
         <div style="font-size:9pt;font-weight:bold;line-height:1.2;margin-bottom:1mm;text-align:left;">${S().esc(o.nama_dagang)}</div>
         <div style="font-size:7pt;color:#555;margin-bottom:1.5mm;text-align:left;">${S().esc(o.zat_aktif || '')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''}</div>
         <div style="padding:2mm 0;text-align:center;">
-          ${(global.ONSCode128 && typeof global.ONSCode128.toSvg === 'function')
-            ? `<div style="display:flex;justify-content:center;">${global.ONSCode128.toSvg(codeVal, { height: 34, width: 1.4 })}</div>`
-            : '<div style="font-family:monospace;font-size:16pt;font-weight:bold;letter-spacing:2px;line-height:1;">||| |||| || ||||| |||</div>'}
+          ${(() => {
+            const svgStr = _safeCode128SvgInv(codeVal, { height: 34, width: 1.4 });
+            return svgStr
+              ? `<div style="display:flex;justify-content:center;">${svgStr}</div>`
+              : '<div style="font-family:monospace;font-size:16pt;font-weight:bold;letter-spacing:2px;line-height:1;">||| |||| || ||||| |||</div>';
+          })()}
           <div style="font-family:monospace;font-size:8pt;font-weight:bold;letter-spacing:1px;margin-top:1mm;">${S().esc(codeVal)}</div>
         </div>
         <div style="display:flex;justify-content:center;align-items:center;border-top:1px solid #ccc;padding-top:1.5mm;margin-top:1.5mm;font-size:8pt;">
@@ -4308,6 +4311,15 @@
       S().printHtml(stickerHtml, { widthMm: 58 });
     }
   };
+
+  function _safeCode128SvgInv(codeVal, opts) {
+    if (!global.ONSCode128 || typeof global.ONSCode128.toSvg !== 'function') return '';
+    try {
+      return global.ONSCode128.toSvg(codeVal, opts);
+    } catch (_) {
+      return '';
+    }
+  }
 
   global.openProductBarcodeModal = (idObat) => {
     const sId = String(idObat != null ? idObat : '').trim();
@@ -4334,9 +4346,12 @@
             <div class="font-extrabold text-sm text-slate-900">${S().esc(o.nama_dagang)}</div>
             <div class="text-[10px] text-slate-500">${S().esc(o.zat_aktif || '')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''}</div>
             <div class="py-2 flex flex-col items-center justify-center">
-              ${(global.ONSCode128 && typeof global.ONSCode128.toSvg === 'function')
-                ? `<div class="p-2 bg-white border rounded">${global.ONSCode128.toSvg(codeVal, { height: 38, width: 1.5 })}</div>`
-                : '<div class="font-mono text-xl font-bold tracking-widest px-3 py-1 bg-slate-50 border rounded text-slate-800">||| |||| || ||||| |||</div>'}
+              ${(() => {
+                const svgStr = _safeCode128SvgInv(codeVal, { height: 38, width: 1.5 });
+                return svgStr
+                  ? `<div class="p-2 bg-white border rounded">${svgStr}</div>`
+                  : '<div class="font-mono text-xl font-bold tracking-widest px-3 py-1 bg-slate-50 border rounded text-slate-800">||| |||| || ||||| |||</div>';
+              })()}
               <div class="font-mono text-[11px] font-bold mt-1 tracking-widest text-slate-700">${S().esc(codeVal)}</div>
             </div>
             <div class="flex items-center justify-center pt-1 border-t border-slate-200 text-[11px]">
@@ -5867,7 +5882,11 @@
       </div>
     </div>`, '420px');
     setTimeout(() => {
-      if (global.ONSCode128) global.ONSCode128.render('#obatBarcodeSvg', o.kode_kfa || o.id_obat, { width: 1.8, height: 48 });
+      try {
+        if (global.ONSCode128 && typeof global.ONSCode128.render === 'function') {
+          global.ONSCode128.render('#obatBarcodeSvg', o.kode_kfa || o.id_obat, { width: 1.8, height: 48 });
+        }
+      } catch (_) {}
     }, 30);
   };
 
@@ -9720,7 +9739,8 @@
     const ym = monthYear || suhuSelectedMonth || _curYm();
 
     const allLogs = (st.coldChain || []).filter((l) => {
-      if (l.timestamp && !l.timestamp.startsWith(ym)) return false;
+      const logYm = l.timestamp ? _localYmdInv(l.timestamp).slice(0, 7) : '';
+      if (ym && logYm && logYm !== ym) return false;
       return isKulkas ? _isKulkasLog(l) : !_isKulkasLog(l);
     });
 
@@ -9928,7 +9948,11 @@
 
   global.exportTemperatureLogs = (fmt, category) => {
     const st = S().AppState;
+    const targetYm = suhuSelectedMonth || _curYm();
     const allLogs = (st.coldChain || []).filter((l) => {
+      const logYm = l.timestamp ? _localYmdInv(l.timestamp).slice(0, 7) : '';
+      if (targetYm && logYm && logYm !== targetYm) return false;
+      if (suhuUnitFilter && String(l.id_kulkas || '') !== String(suhuUnitFilter)) return false;
       if (category === 'kulkas') return _isKulkasLog(l);
       if (category === 'ruangan') return !_isKulkasLog(l);
       return true;
@@ -9949,7 +9973,7 @@
 
     const prof = (typeof S().getStoreProfile === 'function') ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
-    const fileBase = `log-suhu-${category || 'semua'}-${suhuSelectedMonth || _curYm()}`;
+    const fileBase = `log-suhu-${category || 'semua'}-${targetYm}`;
 
     S().exportDataset(fmt || 'xlsx', `Monitoring Suhu & Kelembapan CDOB - ${apotekName}`, fileBase, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
@@ -9964,7 +9988,7 @@
       { key: 'tindakan_korektif', label: 'Tindakan Korektif', type: 'wrap', width: 35 }
     ], rows, {
       sheetName: 'Log_Suhu_CDOB',
-      subtitle: `Periode: ${suhuSelectedMonth} | Dicetak: ${S().formatTgl(new Date().toISOString(), true)} | Total ${rows.length} catatan`,
+      subtitle: `Periode: ${targetYm}${suhuUnitFilter ? ' | Unit: ' + suhuUnitFilter : ''} | Dicetak: ${S().formatTgl(new Date().toISOString(), true)} | Total ${rows.length} catatan`,
       emptyMessage: 'Belum ada log suhu pada filter yang dipilih.'
     });
   };
@@ -10058,14 +10082,39 @@
     const st = S().AppState;
     const seeCost = S().canSeeFinancialCost();
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
-    const rows = (st.stokBatch || []).map((b, idx) => {
+    const fkMaps = _buildFakturSupplierMaps(st.fakturPbf);
+    const gq = gudangBatchQ.trim().toLowerCase();
+    const br = st.cabangId || 'ONS-01';
+    const isAllBr = String(br).toUpperCase() === 'ALL';
+    const baseBatches = (st.stokBatch || []).filter((b) => isAllBr || !b.cabang_id || String(b.cabang_id) === String(br))
+      .slice()
+      .sort((a, b) => String(a.tgl_kadaluarsa || '9999-12-31').localeCompare(String(b.tgl_kadaluarsa || '9999-12-31')));
+    const filteredBatches = baseBatches.filter((b) => {
+      const o = _getOb(b.id_obat);
+      const d = S().daysUntil(b.tgl_kadaluarsa);
+      const activeQty = String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0;
+      if (gudangBatchFilter === 'KADALUARSA' && !(activeQty && d < 0)) return false;
+      if (gudangBatchFilter === 'KRITIS' && !(activeQty && d >= 0 && d <= 90)) return false;
+      if (gudangBatchFilter === 'KARANTINA' && !(String(b.status_batch || 'AKTIF') === 'KARANTINA_RECALL' || Number(b.qty_karantina || 0) > 0 || String(b.status_batch) === 'RETUR_PBF')) return false;
+      if (gudangBatchFilter === 'AMAN' && !(activeQty && d > 90)) return false;
+      const edIso = String(b.tgl_kadaluarsa || '').slice(0, 10);
+      if (edDateFrom && edIso && edIso < edDateFrom) return false;
+      if (edDateTo && edIso && edIso > edDateTo) return false;
+      if (gq) {
+        const supName = _resolveBatchSupplier(st, b, o, fkMaps);
+        const hay = `${b.no_batch} ${b.no_faktur_pbf} ${b.no_sp || ''} ${o ? o.nama_dagang : b.id_obat} ${supName} ${o ? (o.rak_lokasi || '') : ''}`.toLowerCase();
+        if (!hay.includes(gq)) return false;
+      }
+      return true;
+    });
+    const rows = filteredBatches.map((b, idx) => {
       const o = (st.masterObat || []).find((m) => m.id_obat === b.id_obat) || {};
       return {
         no: idx + 1,
         nama_produk: o.nama_dagang || b.id_obat,
         no_batch: b.no_batch || '-',
         rak: b.rak_penyimpanan || o.rak_lokasi || '-',
-        supplier: _resolveBatchSupplier(st, b, o),
+        supplier: _resolveBatchSupplier(st, b, o, fkMaps),
         gudang: b.gudang || (b.cabang_id && b.cabang_id !== 'ONS-01' ? b.cabang_id : 'Gudang Utama'),
         tgl_kadaluarsa: S().formatEd(b.tgl_kadaluarsa),
         batas_retur: S().formatEd(_calcBatasReturIso(b.tgl_kadaluarsa)),
@@ -10087,7 +10136,7 @@
       { key: 'kuantitas', label: 'Kuantitas', type: 'int', sum: true, width: 11 },
       { key: 'status', label: 'Status', type: 'status', width: 12 }
     ];
-    S().exportDataset(fmt || 'xlsx', `Stok Kadaluarsa & Batch FEFO - ${prof.nama_usaha || 'Apotek ONS Farma'}`, `stok-kadaluarsa-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, hdr, rows, { sheetName: 'Stok_Kadaluarsa' });
+    S().exportDataset(fmt || 'xlsx', `Stok Kadaluarsa & Batch FEFO - ${prof.nama_usaha || 'Apotek ONS Farma'}`, `stok-kadaluarsa-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, hdr, rows, { sheetName: 'Stok_Kadaluarsa', subtitle: `Filter: ${gudangBatchFilter}${gq ? ' • Cari: ' + gq : ''} | Total ${rows.length} batch` });
   };
 
   global.startNewOpnameSession = () => {
@@ -10303,7 +10352,19 @@
   global.exportPenyesuaianStok = (fmt) => {
     const st = S().AppState;
     const seeCost = S().canSeeFinancialCost();
-    const rows = _getAdjustmentRows(st).map((r, i) => ({
+    const q = adjSearchQ.trim().toLowerCase();
+    const filteredAdj = _getAdjustmentRows(st).filter((r) => {
+      if (adjFilterType === 'POSITIF' && r.qty_ubah <= 0) return false;
+      if (adjFilterType === 'NEGATIF' && r.qty_ubah >= 0) return false;
+      if (adjDateFrom && r.isoDate && r.isoDate < adjDateFrom) return false;
+      if (adjDateTo && r.isoDate && r.isoDate > adjDateTo) return false;
+      if (q) {
+        const hay = `${r.nama_dagang} ${r.no_batch} ${r.petugas} ${r.penyebab} ${r.catatan}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    const rows = filteredAdj.map((r, i) => ({
       no: i + 1,
       tanggal: S().formatTgl(r.timestamp, true),
       nama_dagang: r.nama_dagang,
@@ -10325,7 +10386,7 @@
       { key: 'penyebab', label: 'Penyebab Selisih', width: 20 },
       { key: 'catatan', label: 'Catatan', type: 'wrap', width: 28 }
     ];
-    S().exportDataset(fmt || 'xlsx', 'Laporan Penyesuaian Stok Apotek', `penyesuaian-stok-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, hdr, rows, { sheetName: 'Penyesuaian_Stok' });
+    S().exportDataset(fmt || 'xlsx', 'Laporan Penyesuaian Stok Apotek', `penyesuaian-stok-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, hdr, rows, { sheetName: 'Penyesuaian_Stok', subtitle: `Filter: ${adjFilterType} | Total ${rows.length} penyesuaian` });
   };
 
   global.setTrfSearchQ = (v) => { trfSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
@@ -10562,7 +10623,15 @@
   };
   global.exportPerpindahanStok = (fmt) => {
     const seeCost = S().canSeeFinancialCost();
-    const rows = _getCombinedTransferRows(S().AppState).map((r, i) => ({
+    const tq = trfSearchQ.trim().toLowerCase();
+    const filteredTrf = _getCombinedTransferRows(S().AppState).filter((r) => {
+      if (trfFilterMode !== 'SEMUA' && r.kind !== trfFilterMode) return false;
+      if (trfDateFrom && r.isoDate && r.isoDate < trfDateFrom) return false;
+      if (trfDateTo && r.isoDate && r.isoDate > trfDateTo) return false;
+      if (tq && !`${r.no_transaksi} ${r.produkLabel} ${r.asal} ${r.tujuan} ${r.catatan}`.toLowerCase().includes(tq)) return false;
+      return true;
+    });
+    const rows = filteredTrf.map((r, i) => ({
       no: i + 1,
       tanggal: S().formatTgl(r.timestamp, true),
       no_transaksi: r.no_transaksi,
@@ -10584,7 +10653,7 @@
       ...(seeCost ? [{ key: 'nilai', label: 'Total Nilai Stok', type: 'currency', sum: true, width: 16 }] : []),
       { key: 'status', label: 'Status', type: 'status', width: 12 }
     ];
-    S().exportDataset(fmt || 'xlsx', 'Laporan Perpindahan Stok Apotek', `perpindahan-stok-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, hdr, rows, { sheetName: 'Perpindahan_Stok' });
+    S().exportDataset(fmt || 'xlsx', 'Laporan Perpindahan Stok Apotek', `perpindahan-stok-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, hdr, rows, { sheetName: 'Perpindahan_Stok', subtitle: `Mode: ${trfFilterMode} | Total ${rows.length} mutasi` });
   };
   global.openAddManualBatchModal = (preselectedId) => {
     const obts = S().AppState.masterObat || [];
@@ -10864,7 +10933,7 @@
     };
   }
 
-  function _renderDefectaTabContent(st) {
+  function _computeDefectaForecastMeta(st) {
     const pbfLeadMap = {};
     (st.supplierPbf || []).forEach((p) => { pbfLeadMap[String(p.nama_pbf || '').trim().toUpperCase()] = Number(p.lead_time_hari || 3); });
     const nowMs = Date.now();
@@ -10889,7 +10958,7 @@
       }
     });
     const forecastMap = {};
-    st.masterObat.forEach((o) => {
+    (st.masterObat || []).forEach((o) => {
       const s = S().getSellableStok(o.id_obat);
       const qty30 = Number(sold30Map[o.id_obat] || 0);
       const avgHarian = Math.max(0.2, Math.round((qty30 > 0 ? qty30 / 30 : Number(o.stok_min || 10) / 14) * 10) / 10);
@@ -10908,6 +10977,11 @@
         perlu_order: (rop > 0 && s <= rop) || (S().isCriticalStock ? S().isCriticalStock(o, s) : s <= 0)
       };
     });
+    return { forecastMap, pbfLeadMap };
+  }
+
+  function _renderDefectaTabContent(st) {
+    const { forecastMap } = _computeDefectaForecastMeta(st);
     const pendingOrderMap = {};
     (st.suratPesanan || []).forEach((sp) => {
       const spSt = String(sp.status_sp || '').toUpperCase();
@@ -11337,37 +11411,12 @@
     const st = S().AppState;
     const sq = String(defectaSearchQ || '').trim().toLowerCase();
     const statusFilt = defectaStatusFilter || 'SEMUA';
-    const pbfLeadMap = {};
-    (st.supplierPbf || []).forEach((p) => { pbfLeadMap[String(p.nama_pbf || '').trim().toUpperCase()] = Number(p.lead_time_hari || 3); });
-    const nowMs = Date.now();
-    const trx30Ids = {};
-    (st.penjualan || []).forEach((p) => {
-      if (['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase())) return;
-      const tMs = new Date(p.tanggal || nowMs).getTime();
-      if (isFinite(tMs) && (nowMs - tMs) <= 30 * 86400000) {
-        [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.no_invoice].filter(Boolean).forEach((k) => {
-          trx30Ids[String(k)] = true;
-        });
-      }
-    });
-    const sold30Map = {};
-    (st.detailPenjualan || []).forEach((d) => {
-      const detKeys = [d.id_transaksi, d.id_penjualan, d.kode_penjualan, d.no_invoice].filter(Boolean);
-      if (detKeys.some((k) => trx30Ids[String(k)])) {
-        const netQty = Math.max(0, Number(d.qty || 0) - Number(d.qty_retur || 0));
-        if (netQty <= 0) return;
-        const fk = Math.max(1, Number(d.faktor_konversi || 1));
-        sold30Map[d.id_obat] = (sold30Map[d.id_obat] || 0) + (netQty * fk);
-      }
-    });
+    const { forecastMap } = _computeDefectaForecastMeta(st);
     const rows = (st.masterObat || []).filter((o) => {
       const s = S().getSellableStok(o.id_obat);
-      const qty30 = Number(sold30Map[o.id_obat] || 0);
-      const avgHarian = Math.max(0.2, Math.round((qty30 > 0 ? qty30 / 30 : Number(o.stok_min || 10) / 14) * 10) / 10);
-      const leadHari = pbfLeadMap[String(o.pbf_utama || '').trim().toUpperCase()] || 3;
-      const safetyStock = Math.max(Number(o.stok_min || 10), Math.ceil(avgHarian * 5));
-      const rop = Math.ceil(avgHarian * leadHari) + safetyStock;
-      const isCrit = (rop > 0 && s <= rop) || (S().isCriticalStock ? S().isCriticalStock(o, s) : s <= 0);
+      const sMin = S().getStokMin ? S().getStokMin(o) : null;
+      const fc = forecastMap[o.id_obat];
+      const isCrit = Boolean(fc && fc.perlu_order);
       if ((statusFilt === 'KOSONG' || statusFilt === 'CRITICAL') && s > 0) return false;
       if ((statusFilt === 'DIBAWAH_MIN' || statusFilt === 'LOW') && !(S().isLowStock ? S().isLowStock(o, s) : (s > 0 && sMin !== null && s <= sMin))) return false;
       if (statusFilt === 'SEMUA' && !isCrit) return false;
@@ -11377,27 +11426,23 @@
       const sMin = S().getStokMin ? S().getStokMin(o) : null;
       const sMax = S().getStokMax ? S().getStokMax(o) : null;
       const s = S().getSellableStok(o.id_obat);
-      const qty30 = Number(sold30Map[o.id_obat] || 0);
-      const avgHarian = Math.max(0.2, Math.round((qty30 > 0 ? qty30 / 30 : Number(o.stok_min || 10) / 14) * 10) / 10);
-      const leadHari = pbfLeadMap[String(o.pbf_utama || '').trim().toUpperCase()] || 3;
-      const safetyStock = Math.max(Number(o.stok_min || 10), Math.ceil(avgHarian * 5));
-      const rop = Math.ceil(avgHarian * leadHari) + safetyStock;
-      const dos = Math.max(0, Math.round(s / Math.max(0.2, avgHarian)));
-      const target14d = Math.ceil(avgHarian * (14 + leadHari)) + safetyStock;
-      const rekOrder = Math.max(1, target14d - s);
+      const fc = forecastMap[o.id_obat] || { reorder_point: 0, dos: 0, rekomendasi_order: 1 };
+      const sug = (fc && fc.rekomendasi_order > 0)
+        ? fc.rekomendasi_order
+        : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
       return {
         no: i + 1,
         nama: o.nama_dagang,
         stok_min: sMin !== null ? sMin : '',
         stok_max: sMax !== null ? sMax : '',
-        rop,
-        dos,
+        rop: fc.reorder_point || 0,
+        dos: fc.dos || 0,
         stok: s,
         supplier: o.pbf_utama || '-',
-        qty_order: defectaOrderQty[o.id_obat] !== undefined ? Number(defectaOrderQty[o.id_obat]) : (S().calcSuggestedOrderQty ? Math.max(rekOrder, S().calcSuggestedOrderQty(o, s)) : rekOrder)
+        qty_order: defectaOrderQty[o.id_obat] !== undefined ? Number(defectaOrderQty[o.id_obat]) : sug
       };
     });
-    const dStamp = S().localYmd ? S().localYmd(0) : (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const dStamp = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
     S().exportDataset(fmt || 'xlsx', 'Daftar Defecta & Forecast ROP Apotek', `defecta-${dStamp}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'nama', label: 'Nama Produk', type: 'wrap', width: 28 },
@@ -11479,9 +11524,16 @@
 
   global.generateSpFromDefecta = async (targetPbf) => {
     const st = S().AppState;
-    const lowAll = st.masterObat.filter((o) => {
+    const { forecastMap } = _computeDefectaForecastMeta(st);
+    const sq = String(defectaSearchQ || '').trim().toLowerCase();
+    const lowAll = (st.masterObat || []).filter((o) => {
+      const fc = forecastMap[o.id_obat];
+      if (!fc || !fc.perlu_order) return false;
       const s = S().getSellableStok(o.id_obat);
-      return S().isCriticalStock ? S().isCriticalStock(o, s) : s <= 0;
+      if (defectaStatusFilter === 'KOSONG' && s > 0) return false;
+      if (defectaStatusFilter === 'DIBAWAH_MIN' && !(S().isLowStock && S().isLowStock(o, s))) return false;
+      if (!targetPbf && sq && !`${o.nama_dagang || ''} ${o.zat_aktif || ''} ${o.pbf_utama || ''} ${o.golongan_bpom || ''}`.toLowerCase().includes(sq)) return false;
+      return true;
     });
 
     if (!lowAll.length) {
@@ -11491,7 +11543,7 @@
     // MULTI-SUPPLIER & REGULATION BATCH ENGINE (STANDAR BPOM CDOB)
     // Obat Bebas/Reguler, Prekursor, OOT, Psikotropika, dan Narkotika WAJIB SP terpisah!
     const targetItems = targetPbf
-      ? lowAll.filter((o) => (o.pbf_utama || 'PBF Reguler') === targetPbf)
+      ? lowAll.filter((o) => (o.pbf_utama || 'PBF Reguler Lainnya') === targetPbf || (o.pbf_utama || 'PBF Reguler') === targetPbf)
       : lowAll;
 
     if (!targetItems.length) {
@@ -11505,7 +11557,9 @@
       const key = pbfName + '|||' + jenisSp;
       if (!groupKeyMap[key]) groupKeyMap[key] = { pbfName, jenisSp, items: [] };
       const s = S().getSellableStok(o.id_obat);
-      const q = defectaOrderQty[o.id_obat] !== undefined ? Number(defectaOrderQty[o.id_obat]) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
+      const fc = forecastMap[o.id_obat];
+      const defQty = (fc && fc.rekomendasi_order > 0) ? fc.rekomendasi_order : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
+      const q = defectaOrderQty[o.id_obat] !== undefined ? Math.max(1, Number(defectaOrderQty[o.id_obat] || 1)) : defQty;
       const du = _resolveDefectaUnitMeta(o);
       groupKeyMap[key].items.push({
         id_obat: o.id_obat,
@@ -11820,6 +11874,34 @@
   };
   let grnItems = [];
 
+  function _resetGrnHeader(overrides) {
+    const today = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
+    const due30 = S().localYmd ? S().localYmd(30) : new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    grnHeader = Object.assign({
+      id_sp: '',
+      sp_status: '',
+      no_faktur_pbf: '',
+      no_sp: '',
+      id_pbf: '',
+      tgl_faktur: today,
+      tgl_terima: today,
+      tgl_jatuh_tempo: due30,
+      tempo_hari: 30,
+      jenis_faktur: 'BELUM_PAJAK',
+      gudang: 'Gudang Utama',
+      metode_pembayaran: 'KREDIT',
+      diskon_mode: 'RP',
+      diskon_pct: 0,
+      diskon_pbf: 0,
+      ppn_masukan: 0,
+      cashback: 0,
+      biaya_lainnya: 0,
+      jenis_penerimaan: 'BELI_PUTUS',
+      status_bayar: 'BELUM_LUNAS',
+      catatan: ''
+    }, overrides || {});
+  }
+
   function _readLocalList(key) {
     try {
       const raw = global.localStorage ? global.localStorage.getItem(key) : null;
@@ -11878,12 +11960,20 @@
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
     const termin = _getPbfTerminDays(sp.nama_pbf || sp.id_pbf);
-    grnHeader.id_sp = sp.id_sp;
-    grnHeader.no_sp = sp.no_sp;
-    grnHeader.id_pbf = sp.nama_pbf || sp.id_pbf || grnHeader.id_pbf;
-    grnHeader.sp_status = 'SELESAI_DITERIMA';
-    grnHeader.tgl_jatuh_tempo = _dueDateFromTermin(termin);
-    if (!grnHeader.no_faktur_pbf) grnHeader.no_faktur_pbf = 'FK-PBF-' + (S().localYmd ? S().localYmd(0).slice(2, 10) : new Date().toISOString().slice(2, 10)).replace(/-/g, '') + '-01';
+    grnActiveDraftId = '';
+    const todaySlice = (S().localYmd ? S().localYmd(0).slice(2, 10) : new Date().toISOString().slice(2, 10)).replace(/-/g, '');
+    _resetGrnHeader({
+      id_sp: sp.id_sp,
+      no_sp: sp.no_sp,
+      id_pbf: sp.nama_pbf || sp.id_pbf || '',
+      sp_status: 'SELESAI_DITERIMA',
+      tempo_hari: termin,
+      tgl_jatuh_tempo: _dueDateFromTermin(termin),
+      no_faktur_pbf: 'FK-PBF-' + todaySlice + '-01',
+      metode_pembayaran: String(sp.metode_pembayaran || 'KREDIT').toUpperCase(),
+      jenis_penerimaan: 'BELI_PUTUS',
+      status_bayar: String(sp.metode_pembayaran || '').toUpperCase() === 'TUNAI' ? 'LUNAS' : 'BELUM_LUNAS'
+    });
     let spItems = [];
     try { spItems = JSON.parse(sp.items_json || '[]'); } catch (e) {}
     if (spItems.length) {
@@ -13556,9 +13646,25 @@
     global.renderActiveView();
   };
 
+  function _filterPurchasePlansList(plans) {
+    const pSearch = planSearchQ.trim().toLowerCase();
+    return (plans || []).filter((p) => {
+      if (planSupplierFilter && String(p.nama_supplier || '') !== planSupplierFilter) return false;
+      if (planJenisSpFilter && String(p.jenis_sp || '') !== planJenisSpFilter) return false;
+      if (pSearch) {
+        const hay = `${p.nama_produk || ''} ${p.nama_supplier || ''} ${p.jenis_sp || ''} ${p.keterangan || ''}`.toLowerCase();
+        if (!hay.includes(pSearch)) return false;
+      }
+      return true;
+    });
+  }
+
   global.toggleAllPlansSelected = (checked) => {
     const plans = _readLocalList(PLANS_KEY);
-    plans.forEach((p) => { p.selected = Boolean(checked); });
+    const visibleIds = new Set(_filterPurchasePlansList(plans).map((p) => p.id_plan));
+    plans.forEach((p) => {
+      if (visibleIds.has(p.id_plan)) p.selected = Boolean(checked);
+    });
     _writeLocalList(PLANS_KEY, plans);
     global.renderActiveView();
   };
@@ -14055,7 +14161,7 @@
   };
 
   global.exportPurchasePlans = (fmt) => {
-    const plans = _readLocalList(PLANS_KEY);
+    const plans = _filterPurchasePlansList(_readLocalList(PLANS_KEY));
     const rows = plans.map((p, i) => ({
       no: i + 1,
       nama: p.nama_produk,
@@ -14090,7 +14196,35 @@
   global.exportFakturList = (fmt) => {
     const st = S().AppState;
     const allFaktur = st.fakturPbf || [];
-    const rows = allFaktur.map((f, i) => ({
+    const todayRef = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const isKonsF = (f) => String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(f.status_bayar || '').toUpperCase() === 'KONSINYASI';
+    const isDueF = (f) => {
+      if (f.status_bayar === 'LUNAS' || isKonsF(f) || Number(f.sisa_hutang || 0) <= 0) return false;
+      const d = S().daysUntil ? S().daysUntil(f.tgl_jatuh_tempo) : 999;
+      return d <= 7 || (f.tgl_jatuh_tempo && f.tgl_jatuh_tempo <= todayRef);
+    };
+    const fq = fakturListQ.trim().toLowerCase();
+    const filteredF = allFaktur.filter((f) => {
+      const kons = isKonsF(f);
+      if (fakturListFilter === 'BELUM_LUNAS' && (f.status_bayar === 'LUNAS' || kons)) return false;
+      if (fakturListFilter === 'LUNAS' && f.status_bayar !== 'LUNAS') return false;
+      if (fakturListFilter === 'JATUH_TEMPO' && !isDueF(f)) return false;
+      if (fakturListFilter === 'KONSINYASI' && !kons) return false;
+      if (fakturListPbfFilter && String(f.id_pbf || '') !== fakturListPbfFilter) return false;
+      const tTerima = String(f.tgl_faktur || f.created_at || '').slice(0, 10);
+      if (fakturDateFrom && tTerima && tTerima < fakturDateFrom) return false;
+      if (fakturDateTo && tTerima && tTerima > fakturDateTo) return false;
+      if (fq) {
+        const linkedProd = (st.stokBatch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf).map((b) => {
+          const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
+          return ob ? ob.nama_dagang : b.id_obat;
+        }).join(' ');
+        const hay = `${f.no_faktur_pbf} ${f.no_sp} ${f.id_pbf} ${f.petugas || ''} ${linkedProd}`.toLowerCase();
+        if (!hay.includes(fq)) return false;
+      }
+      return true;
+    });
+    const rows = filteredF.map((f, i) => ({
       no: i + 1,
       tgl_terima: String(f.tgl_terima || f.tgl_faktur || f.created_at || '').slice(0, 10),
       no_faktur: f.no_faktur_pbf || '',
@@ -14111,7 +14245,7 @@
       { key: 'netto', label: 'Total Pembelian', type: 'currency', sum: true, width: 18 },
       { key: 'sisa_hutang', label: 'Sisa Hutang', type: 'currency', sum: true, width: 18 },
       { key: 'status', label: 'Status', type: 'status', width: 14 }
-    ], rows, { sheetName: 'FakturPembelian' });
+    ], rows, { sheetName: 'FakturPembelian', subtitle: `Filter: ${fakturListFilter} | Total ${rows.length} faktur` });
   };
 
   global.openFakturDraftModal = () => {
@@ -15688,22 +15822,40 @@
 
   global.exportReturHistory = (fmt) => {
     const st = S().AppState;
-    const rows = (st.mutasiStok || []).filter((m) => String(m.jenis_mutasi || '').toUpperCase() === 'RETUR_PBF').map((m, i) => {
+    const rq = returSearchQ.trim().toLowerCase();
+    const rawRows = (st.mutasiStok || []).filter((m) => String(m.jenis_mutasi || '').toUpperCase() === 'RETUR_PBF').map((m) => {
       const b = (st.stokBatch || []).find((x) => x.id_batch === m.id_batch) || {};
       const qty = Math.abs(Number(m.qty_ubah || 0));
       const lineVal = _resolveReturPbfLineVal(st, m, b);
+      const tglIso = (S().normalizeDateIso && m.timestamp) ? S().normalizeDateIso(m.timestamp) : (m.timestamp ? _localYmdInv(m.timestamp) : '');
+      const supName = _resolvePbfNameInv(st, b.id_pbf);
       return {
-        no: i + 1,
-        tanggal: (S().normalizeDateIso && m.timestamp) ? S().normalizeDateIso(m.timestamp) : String(m.timestamp || '').slice(0, 10),
+        tanggal: tglIso,
         no_bar: m.referensi_id || m.id_mutasi,
         no_faktur_asal: b.no_faktur_pbf || '-',
-        supplier: _resolvePbfNameInv(st, b.id_pbf),
+        supplier: supName,
         produk: m.nama_dagang || m.id_obat,
+        catatan: m.catatan || '',
         qty,
         total_retur: lineVal
       };
     });
-    const dStamp = S().localYmd ? S().localYmd(0) : (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const rows = rawRows.filter((r) => {
+      if (returDateFrom && r.tanggal && r.tanggal < returDateFrom) return false;
+      if (returDateTo && r.tanggal && r.tanggal > returDateTo) return false;
+      if (rq && !`${r.no_bar} ${r.no_faktur_asal} ${r.supplier} ${r.produk} ${r.catatan}`.toLowerCase().includes(rq)) return false;
+      return true;
+    }).map((r, i) => ({
+      no: i + 1,
+      tanggal: r.tanggal,
+      no_bar: r.no_bar,
+      no_faktur_asal: r.no_faktur_asal,
+      supplier: r.supplier,
+      produk: r.produk,
+      qty: r.qty,
+      total_retur: r.total_retur
+    }));
+    const dStamp = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
     S().exportDataset(fmt || 'xlsx', 'Riwayat Retur Pembelian BAR-PBF', `retur-pembelian-${dStamp}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'tanggal', label: 'Tanggal', type: 'date', width: 14 },
@@ -15713,7 +15865,7 @@
       { key: 'produk', label: 'Produk', type: 'wrap', width: 28 },
       { key: 'qty', label: 'Qty', type: 'int', sum: true, width: 10 },
       { key: 'total_retur', label: 'Total Retur', type: 'currency', sum: true, width: 18 }
-    ], rows, { sheetName: 'ReturPembelian' });
+    ], rows, { sheetName: 'ReturPembelian', subtitle: `Total ${rows.length} item retur` });
   };
 
   /**
@@ -15880,14 +16032,19 @@
   };
 
   global.openInputKonsinyasi = () => {
-    grnHeader.jenis_penerimaan = 'KONSINYASI';
-    grnHeader.status_bayar = 'KONSINYASI';
-    grnHeader.tgl_terima = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
-    grnHeader.tgl_jatuh_tempo = S().localYmd ? S().localYmd(30) : new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-    if (!grnHeader.no_faktur_pbf) {
-      grnHeader.no_faktur_pbf = 'KNS/' + (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7)).replace('-', '') + '/' + Math.floor(100 + Math.random() * 900);
-    }
     const st = S().AppState;
+    if (grnHeader.jenis_penerimaan !== 'KONSINYASI') {
+      grnActiveDraftId = '';
+      grnItems = [];
+    }
+    const ymStr = (S().localYm ? S().localYm() : _localYmdInv(new Date()).slice(0, 7)).replace('-', '');
+    _resetGrnHeader({
+      jenis_penerimaan: 'KONSINYASI',
+      status_bayar: 'KONSINYASI',
+      no_faktur_pbf: (grnHeader.jenis_penerimaan === 'KONSINYASI' && grnHeader.no_faktur_pbf)
+        ? grnHeader.no_faktur_pbf
+        : ('KNS/' + ymStr + '/' + Math.floor(100 + Math.random() * 900))
+    });
     if (st) {
       st.activeView = 'konsinyasi';
       if (!st.subTabs) st.subTabs = {};
@@ -17726,14 +17883,24 @@
     const st = S().AppState;
     const f = (st.fakturPbf || []).find((x) => x.id_beli === idBeliOrNoFaktur || x.no_faktur_pbf === idBeliOrNoFaktur || x.id_faktur === idBeliOrNoFaktur);
     if (!f) return global.toast('Faktur tidak ditemukan.', 'warn');
+    grnActiveDraftId = '';
+    const isKons = String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(f.status_bayar || '').toUpperCase() === 'KONSINYASI';
+    _resetGrnHeader({
+      id_pbf: f.id_pbf || '',
+      no_sp: f.no_sp || '',
+      no_faktur_pbf: (f.no_faktur_pbf || '') + '-COPY',
+      diskon_pbf: Number(f.diskon_pbf || 0),
+      ppn_masukan: Number(f.ppn_masukan || 0),
+      cashback: Number(f.cashback || 0),
+      biaya_lainnya: Number(f.biaya_lainnya || 0),
+      gudang: f.gudang || 'Gudang Utama',
+      jenis_faktur: f.jenis_faktur || 'BELUM_PAJAK',
+      metode_pembayaran: f.metode_pembayaran || 'KREDIT',
+      jenis_penerimaan: isKons ? 'KONSINYASI' : 'BELI_PUTUS',
+      status_bayar: isKons ? 'KONSINYASI' : (String(f.metode_pembayaran || '').toUpperCase() === 'TUNAI' ? 'LUNAS' : 'BELUM_LUNAS'),
+      catatan: (f.catatan ? f.catatan + ' ' : '') + '(Duplikasi dari ' + f.no_faktur_pbf + ')'
+    });
     ensureGrnInitialized();
-    grnHeader.id_pbf = f.id_pbf || '';
-    grnHeader.no_sp = f.no_sp || '';
-    grnHeader.no_faktur_pbf = (f.no_faktur_pbf || '') + '-COPY';
-    grnHeader.diskon_pbf = Number(f.diskon_pbf || 0);
-    grnHeader.ppn_masukan = Number(f.ppn_masukan || 0);
-    grnHeader.gudang = f.gudang || 'Gudang Utama';
-    grnHeader.catatan = (f.catatan ? f.catatan + ' ' : '') + '(Duplikasi dari ' + f.no_faktur_pbf + ')';
     const linkedBatches = (st.stokBatch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf);
     if (linkedBatches.length) {
       grnItems = linkedBatches.map((b) => ({
@@ -17863,7 +18030,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.133.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.134.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

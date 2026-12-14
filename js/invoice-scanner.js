@@ -321,56 +321,62 @@
     progress(20, 'Membuka dokumen PDF faktur...');
     const buf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-    const totalPages = Math.min(pdf.numPages || 1, 5);
-    const textLinesAll = [];
+    try {
+      const totalPages = Math.min(pdf.numPages || 1, 5);
+      const textLinesAll = [];
 
-    for (let p = 1; p <= totalPages; p++) {
-      progress(20 + Math.round((p / totalPages) * 45), `Membaca teks halaman ${p}/${totalPages}...`);
-      const page = await pdf.getPage(p);
-      const tc = await page.getTextContent();
-      const rowsByY = {};
-      (tc.items || []).forEach((it) => {
-        const str = String(it.str || '').trim();
-        if (!str) return;
-        const y = Math.round((it.transform && it.transform[5] ? it.transform[5] : 0) / 5) * 5;
-        const x = it.transform && it.transform[4] ? it.transform[4] : 0;
-        if (!rowsByY[y]) rowsByY[y] = [];
-        rowsByY[y].push({ x, str });
-      });
-      // Urutkan Y dari atas ke bawah, lalu X dari kiri ke kanan
-      Object.keys(rowsByY)
-        .map(Number)
-        .sort((a, b) => b - a)
-        .forEach((y) => {
-          const line = rowsByY[y]
-            .sort((a, b) => a.x - b.x)
-            .map((c) => c.str)
-            .join('  ');
-          if (line.trim()) textLinesAll.push(line.trim());
+      for (let p = 1; p <= totalPages; p++) {
+        progress(20 + Math.round((p / totalPages) * 45), `Membaca teks halaman ${p}/${totalPages}...`);
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        const rowsByY = {};
+        (tc.items || []).forEach((it) => {
+          const str = String(it.str || '').trim();
+          if (!str) return;
+          const y = Math.round((it.transform && it.transform[5] ? it.transform[5] : 0) / 5) * 5;
+          const x = it.transform && it.transform[4] ? it.transform[4] : 0;
+          if (!rowsByY[y]) rowsByY[y] = [];
+          rowsByY[y].push({ x, str });
         });
-    }
+        // Urutkan Y dari atas ke bawah, lalu X dari kiri ke kanan
+        Object.keys(rowsByY)
+          .map(Number)
+          .sort((a, b) => b - a)
+          .forEach((y) => {
+            const line = rowsByY[y]
+              .sort((a, b) => a.x - b.x)
+              .map((c) => c.str)
+              .join('  ');
+            if (line.trim()) textLinesAll.push(line.trim());
+          });
+      }
 
-    const joined = textLinesAll.join('\n').trim();
-    if (joined.length >= 35) {
-      progress(100, `Teks digital PDF berhasil diekstrak (${totalPages} halaman)!`);
-      return { source: 'PDF_TEXT', text: joined, pageImages: [] };
-    }
+      const joined = textLinesAll.join('\n').trim();
+      if (joined.length >= 35) {
+        progress(100, `Teks digital PDF berhasil diekstrak (${totalPages} halaman)!`);
+        return { source: 'PDF_TEXT', text: joined, pageImages: [] };
+      }
 
-    // PDF hasil scan kamera/mesin -> render max 2 halaman pertama ke gambar Canvas
-    const pageImages = [];
-    const scanPages = Math.min(pdf.numPages || 1, 2);
-    for (let p = 1; p <= scanPages; p++) {
-      progress(65 + Math.round((p / scanPages) * 20), `Merender halaman scan PDF ${p}/${scanPages}...`);
-      const page = await pdf.getPage(p);
-      const viewport = page.getViewport({ scale: 2.0 });
-      const canvas = document.createElement('canvas');
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      const ctx = canvas.getContext('2d');
-      await page.render({ canvasContext: ctx, viewport }).promise;
-      pageImages.push(canvas.toDataURL('image/png'));
+      // PDF hasil scan kamera/mesin -> render max 2 halaman pertama ke gambar Canvas
+      const pageImages = [];
+      const scanPages = Math.min(pdf.numPages || 1, 2);
+      for (let p = 1; p <= scanPages; p++) {
+        progress(65 + Math.round((p / scanPages) * 20), `Merender halaman scan PDF ${p}/${scanPages}...`);
+        const page = await pdf.getPage(p);
+        const viewport = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d');
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        pageImages.push(canvas.toDataURL('image/png'));
+      }
+      return { source: 'PDF_IMAGE', text: '', pageImages };
+    } finally {
+      if (pdf && typeof pdf.destroy === 'function') {
+        try { await pdf.destroy(); } catch (_) {}
+      }
     }
-    return { source: 'PDF_IMAGE', text: '', pageImages };
   }
 
   /**

@@ -908,7 +908,17 @@
       AppState.branchesList = ['ONS-01'];
       AppState.cabangId = 'ONS-01';
       try { localStorage.setItem(EXTRA_BRANCHES_KEY, JSON.stringify(['ONS-01'])); } catch (e) {}
+      try {
+        if (global.ONSApi && typeof global.ONSApi.getSession === 'function') {
+          const curSes = global.ONSApi.getSession();
+          if (curSes && curSes.cabang_id !== 'ONS-01') {
+            curSes.cabang_id = 'ONS-01';
+            global.ONSApi.setSession(curSes);
+          }
+        }
+      } catch (e) {}
     }
+    invalidateStockIndex();
     return { multi_cabang: on, branches: getActiveBranches() };
   }
 
@@ -922,7 +932,10 @@
     _batchIdx.dirty = true;
     _batchIdx.arr = null;
     _batchIdx.version = (_batchIdx.version || 0) + 1;
-    if (AppState) AppState._stockVersion = _batchIdx.version;
+    if (AppState) {
+      AppState._stockVersion = _batchIdx.version;
+      AppState._obatVersion = (Number(AppState._obatVersion || 0) + 1);
+    }
   }
 
   function _getBatchIndex() {
@@ -930,6 +943,7 @@
     const arr = AppState.stokBatch || [];
     const mList = AppState.masterObat || [];
     const br = AppState.cabangId || 'ONS-01';
+    const isAllBranch = String(br).toUpperCase() === 'ALL';
     if (
       !_batchIdx.dirty &&
       _batchIdx.arr === arr &&
@@ -945,7 +959,7 @@
     for (let i = 0; i < arr.length; i++) {
       const b = arr[i];
       if (!b || b.id_obat == null || String(b.status_batch || 'AKTIF') !== 'AKTIF') continue;
-      if (b.cabang_id && b.cabang_id !== br) continue;
+      if (!isAllBranch && b.cabang_id && String(b.cabang_id) !== String(br)) continue;
       const bId = String(b.id_obat).trim();
       b.id_obat = bId;
       let ent = map.get(bId);
@@ -1024,7 +1038,7 @@
       }
     }
 
-    _batchIdx = { arr, len: arr.length, mLen: mList.length, br, day: nc.iso, dirty: false, ts: Date.now(), byId: map };
+    _batchIdx = { arr, len: arr.length, mLen: mList.length, br, day: nc.iso, dirty: false, ts: Date.now(), version: _batchIdx.version || 0, byId: map };
     return map;
   }
 
@@ -1036,7 +1050,8 @@
 
   function _isActiveBranchBatch(b, branchOverride) {
     const br = branchOverride || AppState.cabangId || 'ONS-01';
-    return !b.cabang_id || b.cabang_id === br;
+    if (String(br).toUpperCase() === 'ALL') return true;
+    return !b.cabang_id || String(b.cabang_id) === String(br);
   }
 
   function getTotalStok(idObat) {
@@ -1063,10 +1078,11 @@
     return ent ? ent.nearestSellable : null;
   }
 
-  let _obatMapCache = { arr: null, len: -1, map: new Map() };
+  let _obatMapCache = { arr: null, len: -1, ver: -1, map: new Map() };
   function getMasterObatMap() {
     const list = AppState.masterObat || [];
-    if (_obatMapCache.arr === list && _obatMapCache.len === list.length) {
+    const ver = Number(AppState._obatVersion || 0);
+    if (_obatMapCache.arr === list && _obatMapCache.len === list.length && _obatMapCache.ver === ver) {
       return _obatMapCache.map;
     }
     const map = new Map();
@@ -1078,7 +1094,7 @@
         map.set(sId, o);
       }
     }
-    _obatMapCache = { arr: list, len: list.length, map };
+    _obatMapCache = { arr: list, len: list.length, ver, map };
     return map;
   }
 
@@ -1600,14 +1616,15 @@
    * kecuali mode: 'spotlight' untuk pencarian cepat Ctrl+K.
    */
   let _modalPrevFocus = null;
-  let _modalTrapHandler = null;
   let _drawerPrevFocus = null;
+  const _focusTraps = { modal: null, drawer: null };
 
-  function _attachFocusTrap(container) {
-    _detachFocusTrap();
+  function _attachFocusTrap(container, kind) {
+    const trapKind = kind === 'drawer' ? 'drawer' : 'modal';
+    _detachFocusTrap(trapKind);
     if (!container || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
     const focusSel = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-    _modalTrapHandler = function (e) {
+    const handler = function (e) {
       if (e.key !== 'Tab' || typeof container.querySelectorAll !== 'function') return;
       const list = Array.from(container.querySelectorAll(focusSel)).filter((el) => el.offsetParent !== null);
       if (!list.length) return;
@@ -1623,7 +1640,8 @@
         first.focus();
       }
     };
-    document.addEventListener('keydown', _modalTrapHandler, true);
+    _focusTraps[trapKind] = handler;
+    document.addEventListener('keydown', handler, true);
     setTimeout(() => {
       try {
         if (!document.body || !document.body.contains || !document.body.contains(container)) return;
@@ -1636,11 +1654,13 @@
     }, 30);
   }
 
-  function _detachFocusTrap() {
-    if (_modalTrapHandler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-      document.removeEventListener('keydown', _modalTrapHandler, true);
+  function _detachFocusTrap(kind) {
+    const trapKind = kind === 'drawer' ? 'drawer' : 'modal';
+    const handler = _focusTraps[trapKind];
+    if (handler && typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('keydown', handler, true);
     }
-    _modalTrapHandler = null;
+    _focusTraps[trapKind] = null;
   }
 
   function openModal(html, widthOrOpts = 'full') {
@@ -1689,7 +1709,7 @@
     }
     document.body.appendChild(back);
     if (typeof global.onsEnsureTableScroll === 'function') global.onsEnsureTableScroll(back);
-    _attachFocusTrap(back);
+    _attachFocusTrap(back, 'modal');
   }
 
   function isModalOpen() {
@@ -1699,7 +1719,7 @@
   }
 
   function closeModal() {
-    _detachFocusTrap();
+    _detachFocusTrap('modal');
     const hook = _modalCloseHook;
     _modalCloseHook = null;
     if (typeof hook === 'function') {
@@ -1730,11 +1750,11 @@
     });
     document.body.appendChild(back);
     if (typeof global.onsEnsureTableScroll === 'function') global.onsEnsureTableScroll(back);
-    _attachFocusTrap(back);
+    _attachFocusTrap(back, 'drawer');
   }
 
   function closeDrawer() {
-    _detachFocusTrap();
+    _detachFocusTrap('drawer');
     const el = document.getElementById('onsDrawerRoot');
     if (el) el.remove();
     const toRestore = _drawerPrevFocus;
@@ -3934,7 +3954,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.133.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.134.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4591,12 +4611,17 @@ window.onsAnimateTab = function(containerEl) {
 (function initOnsKeyboardShortcuts() {
   if (typeof window === 'undefined' || typeof document === 'undefined' || !document.addEventListener) return;
   document.addEventListener('keydown', function(e) {
+    if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
     // Jangan aktif saat mengetik di form
     var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.target && e.target.isContentEditable) return;
 
     var key = e.key;
+    var consumeEvt = function () {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+    };
 
     // F1 (di luar Kasir POS) — Fokus ke kotak pencarian halaman aktif; F2 di-handle terpusat oleh Kasir/Navigasi
     if (key === 'F1' && (!window.ONSStore || !window.ONSStore.AppState || window.ONSStore.AppState.activeView !== 'pos')) {
@@ -4605,16 +4630,22 @@ window.onsAnimateTab = function(containerEl) {
             || document.querySelector('[placeholder*="Cari"]')
             || document.querySelector('[placeholder*="cari"]')
             || document.querySelector('[placeholder*="Search"]');
-      if (el) { e.preventDefault(); el.focus(); el.select && el.select(); }
+      if (el) { consumeEvt(); el.focus(); el.select && el.select(); }
     }
 
-    // Escape — Tutup modal/dialog
+    // Escape — Tutup hanya 1 layer teratas
     if (key === 'Escape') {
       var modal = document.querySelector('.ons-confirm-overlay');
       if (modal) {
-        var cBtn = modal.querySelector('#ons-confirm-cancel');
+        consumeEvt();
+        var cBtn = modal.querySelector('#ons-prompt-cancel, #ons-confirm-cancel');
         if (cBtn) cBtn.click();
         else modal.remove();
+        return;
+      }
+      if (document.getElementById('headerAlertPopover') && typeof window.closeHeaderAlerts === 'function') {
+        consumeEvt();
+        window.closeHeaderAlerts();
         return;
       }
       var openModal = document.querySelector('.ons-modal-backdrop')
@@ -4622,13 +4653,20 @@ window.onsAnimateTab = function(containerEl) {
                    || document.querySelector('[id*="modal"][style*="flex"]')
                    || document.querySelector('[id*="Modal"][style*="flex"]');
       if (openModal) {
+        consumeEvt();
         var closeBtn = openModal.querySelector('[onclick*="close"], [onclick*="Close"], [onclick*="tutup"], .ons-modal-close, [data-dismiss]');
         if (closeBtn) closeBtn.click();
         else if (window.ONSStore && typeof window.ONSStore.closeModal === 'function') window.ONSStore.closeModal();
         return;
       }
+      if (document.getElementById('mobileNavDrawer') && typeof window.closeMobileDrawer === 'function') {
+        consumeEvt();
+        window.closeMobileDrawer();
+        return;
+      }
       var openDrawer = document.getElementById('onsDrawerRoot');
       if (openDrawer) {
+        consumeEvt();
         if (window.ONSStore && typeof window.ONSStore.closeDrawer === 'function') window.ONSStore.closeDrawer();
         else openDrawer.remove();
         return;

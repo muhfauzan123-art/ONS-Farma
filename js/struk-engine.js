@@ -610,6 +610,40 @@
     a.remove();
   }
 
+  function _wrapPngCanvasLines(ctx, text, maxW) {
+    const raw = String(text || '');
+    if (!raw) return [''];
+    if (!ctx || typeof ctx.measureText !== 'function' || maxW <= 20) return [raw];
+    const words = raw.split(/\s+/);
+    const out = [];
+    let cur = '';
+    const pushLongToken = (tok) => {
+      let chunk = '';
+      for (let i = 0; i < tok.length; i++) {
+        const next = chunk + tok[i];
+        if (chunk && ctx.measureText(next).width > maxW) {
+          out.push(chunk);
+          chunk = tok[i];
+        } else {
+          chunk = next;
+        }
+      }
+      return chunk;
+    };
+    words.forEach((w) => {
+      if (!w) return;
+      const candidate = cur ? (cur + ' ' + w) : w;
+      if (ctx.measureText(candidate).width <= maxW) {
+        cur = candidate;
+      } else {
+        if (cur) out.push(cur);
+        cur = ctx.measureText(w).width > maxW ? pushLongToken(w) : w;
+      }
+    });
+    if (cur) out.push(cur);
+    return out.length ? out : [''];
+  }
+
   function downloadStrukPng(templateText, data, lebarMm) {
     const mm = Number(lebarMm) === 80 ? 80 : 58;
     const norm = enrichStrukData(data);
@@ -623,28 +657,87 @@
     const scale = 2;
     const logicalW = mm === 80 ? 440 : 320;
     const padX = 18;
+    const maxLineW = logicalW - padX * 2;
     const lineH = 20;
     const qrImgSize = mm === 80 ? 132 : 112;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const drawOps = [];
     let totalLogicalH = 44;
     parsedLines.forEach((p) => {
-      if (p.type === 'feed') totalLogicalH += 10;
-      else if (p.type === 'hr') totalLogicalH += lineH - 4;
-      else if (p.type === 'box') totalLogicalH += lineH + 2;
-      else if (p.type === 'qr') {
+      if (p.type === 'feed') {
+        totalLogicalH += 10;
+        drawOps.push({ type: 'feed' });
+      } else if (p.type === 'hr') {
+        totalLogicalH += lineH - 4;
+        drawOps.push({ type: 'hr', char: p.char });
+      } else if (p.type === 'box') {
+        const fontStr = '700 11px monospace';
+        ctx.font = fontStr;
+        const wrapped = _wrapPngCanvasLines(ctx, p.value, maxLineW - 10);
+        const hBox = Math.max(lineH + 2, wrapped.length * (lineH - 2) + 4);
+        totalLogicalH += hBox;
+        drawOps.push({ type: 'box', lines: wrapped, font: fontStr, height: hBox });
+      } else if (p.type === 'qr') {
         const qv = p.value || norm.QR_URL || norm.URL_VERIFIKASI || '';
-        if (qv) totalLogicalH += (global.ONSStore && typeof global.ONSStore.encodeQrMatrix === 'function') ? (qrImgSize + 28) : (lineH - 2);
+        if (qv) {
+          const hasQr = Boolean(global.ONSStore && typeof global.ONSStore.encodeQrMatrix === 'function');
+          totalLogicalH += hasQr ? (qrImgSize + 28) : (lineH - 2);
+          drawOps.push({ type: 'qr', value: qv, hasQr });
+        }
       } else if (p.type === 'bar') {
         const bv = p.value || norm.NOTA || '';
-        if (bv) totalLogicalH += (global.ONSCode128 && typeof global.ONSCode128.encode === 'function') ? 48 : lineH;
+        if (bv) {
+          const hasBar = Boolean(global.ONSCode128 && typeof global.ONSCode128.encode === 'function');
+          totalLogicalH += hasBar ? 48 : lineH;
+          drawOps.push({ type: 'bar', value: bv, hasBar });
+        }
+      } else if (p.type === 'lr') {
+        const fontStr = (p.bold ? '700 ' : '400 ') + (p.dbl ? '14px' : '11.5px') + ' monospace';
+        ctx.font = fontStr;
+        const rightW = ctx.measureText(p.right || '').width;
+        const leftMaxW = Math.max(60, maxLineW - rightW - 10);
+        const leftLines = _wrapPngCanvasLines(ctx, p.left || '', leftMaxW);
+        const stackSplit = rightW > maxLineW * 0.68;
+        if (stackSplit) {
+          const fullLeft = _wrapPngCanvasLines(ctx, p.left || '', maxLineW);
+          const fullRight = _wrapPngCanvasLines(ctx, p.right || '', maxLineW);
+          fullLeft.forEach((ln) => {
+            totalLogicalH += lineH;
+            drawOps.push({ type: 'text', text: ln, font: fontStr, align: 'left', yStep: lineH });
+          });
+          fullRight.forEach((ln) => {
+            totalLogicalH += lineH;
+            drawOps.push({ type: 'text', text: ln, font: fontStr, align: 'right', yStep: lineH });
+          });
+        } else {
+          leftLines.forEach((ln, li) => {
+            totalLogicalH += lineH;
+            drawOps.push({
+              type: 'lr',
+              font: fontStr,
+              left: ln,
+              right: li === 0 ? (p.right || '') : ''
+            });
+          });
+        }
       } else {
-        totalLogicalH += p.dbl ? lineH + 4 : lineH;
+        const fontSize = p.dbl ? 14.5 : (p.tall ? 13 : 11.5);
+        const fontStr = (p.bold ? '700 ' : '400 ') + fontSize + 'px monospace';
+        ctx.font = fontStr;
+        const yStep = p.dbl ? lineH + 4 : lineH;
+        const wrapped = _wrapPngCanvasLines(ctx, p.text || '', maxLineW);
+        wrapped.forEach((ln) => {
+          totalLogicalH += yStep;
+          drawOps.push({ type: 'text', text: ln, font: fontStr, align: p.align || 'left', yStep });
+        });
       }
     });
+
     const logicalH = Math.max(240, totalLogicalH);
-    const canvas = document.createElement('canvas');
     canvas.width = logicalW * scale;
     canvas.height = logicalH * scale;
-    const ctx = canvas.getContext('2d');
     ctx.scale(scale, scale);
 
     ctx.fillStyle = '#ffffff';
@@ -653,17 +746,17 @@
     ctx.fillRect(0, 0, logicalW, 4);
 
     let y = 26;
-    parsedLines.forEach((p) => {
+    drawOps.forEach((op) => {
       ctx.fillStyle = '#0f172a';
-      if (p.type === 'feed') {
+      if (op.type === 'feed') {
         y += 10;
         return;
       }
-      if (p.type === 'hr') {
+      if (op.type === 'hr') {
         ctx.save();
-        ctx.strokeStyle = p.char === '=' ? '#0f172a' : '#64748b';
-        ctx.lineWidth = p.char === '=' ? 1.8 : 1;
-        if (p.char !== '=') ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = op.char === '=' ? '#0f172a' : '#64748b';
+        ctx.lineWidth = op.char === '=' ? 1.8 : 1;
+        if (op.char !== '=') ctx.setLineDash([4, 3]);
         ctx.beginPath();
         ctx.moveTo(padX, y - 5);
         ctx.lineTo(logicalW - padX, y - 5);
@@ -672,103 +765,102 @@
         y += lineH - 4;
         return;
       }
-      if (p.type === 'lr') {
-        ctx.font = (p.bold ? '700 ' : '400 ') + (p.dbl ? '14px' : '11.5px') + ' monospace';
+      if (op.type === 'lr') {
+        ctx.font = op.font;
         ctx.textAlign = 'left';
-        ctx.fillText(p.left, padX, y);
-        ctx.textAlign = 'right';
-        ctx.fillText(p.right, logicalW - padX, y);
+        ctx.fillText(op.left, padX, y);
+        if (op.right) {
+          ctx.textAlign = 'right';
+          ctx.fillText(op.right, logicalW - padX, y);
+        }
         y += lineH;
         return;
       }
-      if (p.type === 'box') {
+      if (op.type === 'box') {
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(padX, y - 13, logicalW - padX * 2, 18);
+        ctx.fillRect(padX, y - 13, logicalW - padX * 2, op.height - 2);
         ctx.fillStyle = '#ffffff';
-        ctx.font = '700 11px monospace';
+        ctx.font = op.font;
         ctx.textAlign = 'center';
-        ctx.fillText(p.value, logicalW / 2, y);
-        y += lineH + 2;
+        op.lines.forEach((ln, li) => {
+          ctx.fillText(ln, logicalW / 2, y + li * (lineH - 2));
+        });
+        y += op.height;
         return;
       }
-      if (p.type === 'qr') {
-        const qv = p.value || norm.QR_URL || norm.URL_VERIFIKASI || '';
-        if (qv) {
-          if (global.ONSStore && typeof global.ONSStore.encodeQrMatrix === 'function') {
-            const mat = global.ONSStore.encodeQrMatrix(qv);
-            const dim = mat.length;
-            const modPx = Math.max(2, Math.floor(qrImgSize / (dim + 4)));
-            const boxPx = (dim + 4) * modPx;
-            const x0 = Math.round((logicalW - boxPx) / 2);
-            const y0 = y - 10;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(x0, y0, boxPx, boxPx);
-            ctx.fillStyle = '#0f172a';
-            for (let r = 0; r < dim; r++) {
-              for (let c = 0; c < dim; c++) {
-                if (mat[r][c] === 1) ctx.fillRect(x0 + (c + 2) * modPx, y0 + (r + 2) * modPx, modPx, modPx);
-              }
+      if (op.type === 'qr') {
+        const qv = op.value;
+        if (op.hasQr && global.ONSStore && typeof global.ONSStore.encodeQrMatrix === 'function') {
+          const mat = global.ONSStore.encodeQrMatrix(qv);
+          const dim = mat.length;
+          const modPx = Math.max(2, Math.floor(qrImgSize / (dim + 4)));
+          const boxPx = (dim + 4) * modPx;
+          const x0 = Math.round((logicalW - boxPx) / 2);
+          const y0 = y - 10;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(x0, y0, boxPx, boxPx);
+          ctx.fillStyle = '#0f172a';
+          for (let r = 0; r < dim; r++) {
+            for (let c = 0; c < dim; c++) {
+              if (mat[r][c] === 1) ctx.fillRect(x0 + (c + 2) * modPx, y0 + (r + 2) * modPx, modPx, modPx);
             }
-            ctx.font = '600 9.5px monospace';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#475569';
-            ctx.fillText('Scan QR untuk Verifikasi Keaslian Struk', logicalW / 2, y0 + boxPx + 12);
-            y += qrImgSize + 28;
-          } else {
-            ctx.font = '600 10px monospace';
-            ctx.textAlign = 'center';
-            ctx.fillStyle = '#334155';
-            ctx.fillText('[QR Verifikasi Nota]', logicalW / 2, y);
-            y += lineH - 2;
           }
+          ctx.font = '600 9.5px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#475569';
+          ctx.fillText('Scan QR untuk Verifikasi Keaslian Struk', logicalW / 2, y0 + boxPx + 12);
+          y += qrImgSize + 28;
+        } else {
+          ctx.font = '600 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#334155';
+          ctx.fillText('[QR Verifikasi Nota]', logicalW / 2, y);
+          y += lineH - 2;
         }
         return;
       }
-      if (p.type === 'bar') {
-        const bv = p.value || norm.NOTA || '';
-        if (bv) {
-          let drewBar = false;
-          if (global.ONSCode128 && typeof global.ONSCode128.encode === 'function') {
-            try {
-              const bits = global.ONSCode128.encode(bv);
-              const barW = Math.min(logicalW - padX * 2, bits.length * 1.3);
-              const modW = barW / bits.length;
-              const startX = (logicalW - barW) / 2;
-              const topY = y - 12;
-              ctx.fillStyle = '#0f172a';
-              for (let bi = 0; bi < bits.length; bi++) {
-                if (bits[bi] === '1') ctx.fillRect(startX + bi * modW, topY, Math.ceil(modW), 26);
-              }
-              ctx.font = '700 10px monospace';
-              ctx.textAlign = 'center';
-              ctx.fillText(bv, logicalW / 2, topY + 38);
-              y += 48;
-              drewBar = true;
-            } catch (_) {}
-          }
-          if (!drewBar) {
-            ctx.font = '700 11px monospace';
+      if (op.type === 'bar') {
+        const bv = op.value;
+        let drewBar = false;
+        if (op.hasBar && global.ONSCode128 && typeof global.ONSCode128.encode === 'function') {
+          try {
+            const bits = global.ONSCode128.encode(bv);
+            const barW = Math.min(logicalW - padX * 2, bits.length * 1.3);
+            const modW = barW / bits.length;
+            const startX = (logicalW - barW) / 2;
+            const topY = y - 12;
+            ctx.fillStyle = '#0f172a';
+            for (let bi = 0; bi < bits.length; bi++) {
+              if (bits[bi] === '1') ctx.fillRect(startX + bi * modW, topY, Math.ceil(modW), 26);
+            }
+            ctx.font = '700 10px monospace';
             ctx.textAlign = 'center';
-            ctx.fillText('Ref: ' + bv, logicalW / 2, y);
-            y += lineH;
-          }
+            ctx.fillText(bv, logicalW / 2, topY + 38);
+            y += 48;
+            drewBar = true;
+          } catch (_) {}
+        }
+        if (!drewBar) {
+          ctx.font = '700 11px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('Ref: ' + bv, logicalW / 2, y);
+          y += lineH;
         }
         return;
       }
 
-      const fontSize = p.dbl ? 14.5 : (p.tall ? 13 : 11.5);
-      ctx.font = (p.bold ? '700 ' : '400 ') + fontSize + 'px monospace';
-      if (p.align === 'center') {
+      ctx.font = op.font;
+      if (op.align === 'center') {
         ctx.textAlign = 'center';
-        ctx.fillText(p.text, logicalW / 2, y);
-      } else if (p.align === 'right') {
+        ctx.fillText(op.text, logicalW / 2, y);
+      } else if (op.align === 'right') {
         ctx.textAlign = 'right';
-        ctx.fillText(p.text, logicalW - padX, y);
+        ctx.fillText(op.text, logicalW - padX, y);
       } else {
         ctx.textAlign = 'left';
-        ctx.fillText(p.text, padX, y);
+        ctx.fillText(op.text, padX, y);
       }
-      y += p.dbl ? lineH + 4 : lineH;
+      y += op.yStep;
     });
 
     const url = canvas.toDataURL('image/png');

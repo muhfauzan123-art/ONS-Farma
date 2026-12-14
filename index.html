@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.133.0"/>
+  <meta name="application-version" content="v18.134.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.133.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.134.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.133.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.133.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.134.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.134.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.133.0"></script>
-  <script src="./js/config.js?v=18.133.0"></script>
-  <script src="./js/struk-engine.js?v=18.133.0"></script>
-  <script src="./js/api-turbo.js?v=18.133.0"></script>
-  <script src="./js/store.js?v=18.133.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.133.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.134.0"></script>
+  <script src="./js/config.js?v=18.134.0"></script>
+  <script src="./js/struk-engine.js?v=18.134.0"></script>
+  <script src="./js/api-turbo.js?v=18.134.0"></script>
+  <script src="./js/store.js?v=18.134.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.134.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1038,12 +1038,15 @@
         const val = String(row[keyName] || '').trim();
         if (!val) {
           if (prepend) arr.unshift(row); else arr.push(row);
-          return;
+        } else {
+          const idx = arr.findIndex((x) => x && String(x[keyName] || '').trim() === val);
+          if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], row);
+          else if (prepend) arr.unshift(row);
+          else arr.push(row);
         }
-        const idx = arr.findIndex((x) => x && String(x[keyName] || '').trim() === val);
-        if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], row);
-        else if (prepend) arr.unshift(row);
-        else arr.push(row);
+        if (typeof ONSStore !== 'undefined' && ONSStore.AppState && arr === ONSStore.AppState.masterObat) {
+          ONSStore.AppState._obatVersion = (Number(ONSStore.AppState._obatVersion || 0) + 1);
+        }
       }
 
       function _syncUiMasterObatFromBatches(obatIds) {
@@ -1209,6 +1212,7 @@
         switch (action) {
           case 'pos.checkout': {
             const affectedObatIds = [];
+            let missingInitBatch = false;
             if (resData.penjualan) _upsertByKey(st.penjualan, 'id_transaksi', resData.penjualan, true);
             if (Array.isArray(resData.detail)) {
               const trxIdRef = resData.penjualan && resData.penjualan.id_transaksi;
@@ -1217,14 +1221,28 @@
                 if (dt && typeof dt === 'object') {
                   if (!dt.id_transaksi && trxIdRef) dt.id_transaksi = trxIdRef;
                   if (!dt.no_invoice && invRef) dt.no_invoice = invRef;
-                  if (dt.id_obat) affectedObatIds.push(dt.id_obat);
                 }
                 _upsertByKey(st.detailPenjualan, 'id_detail', dt, false);
                 const bt = (st.stokBatch || []).find((b) => dt.id_batch && String(b.id_batch) === String(dt.id_batch));
                 if (bt) {
                   bt.qty_sisa = Math.max(0, Number(bt.qty_sisa || 0) - Number(dt.qty || 0));
                   if (bt.qty_sisa === 0 && String(bt.status_batch || 'AKTIF') === 'AKTIF') bt.status_batch = 'HABIS';
-                  if (bt.id_obat) affectedObatIds.push(bt.id_obat);
+                  if (bt.id_obat || dt.id_obat) affectedObatIds.push(bt.id_obat || dt.id_obat);
+                } else if (dt.id_batch && String(dt.id_batch).indexOf('BT-INIT-') === 0) {
+                  missingInitBatch = true;
+                  if (dt.id_obat && Array.isArray(st.masterObat)) {
+                    const oFallback = st.masterObat.find((m) => m && String(m.id_obat) === String(dt.id_obat));
+                    if (oFallback) {
+                      const nextStk = Math.max(0, Number(oFallback.stok || 0) - Number(dt.qty || 0));
+                      oFallback.stok = nextStk;
+                      oFallback.stok_akhir = nextStk;
+                      oFallback.stok_total = nextStk;
+                      _indexObatItem(oFallback);
+                      st._obatVersion = (Number(st._obatVersion || 0) + 1);
+                    }
+                  }
+                } else if (dt.id_obat) {
+                  affectedObatIds.push(dt.id_obat);
                 }
               });
             }
@@ -1257,6 +1275,7 @@
             }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(affectedObatIds);
+            if (missingInitBatch) touched = false;
             break;
           }
           case 'pos.voidReturn': {
@@ -1264,6 +1283,7 @@
             const invNo = String(resData.no_invoice || d.no_invoice || '').trim();
             const trx = Array.isArray(st.penjualan) ? st.penjualan.find((p) => (d.id_transaksi && String(p.id_transaksi) === String(d.id_transaksi)) || (invNo && String(p.no_invoice) === invNo)) : null;
             const nextStatus = resData.status_trx || (resData.is_partial ? 'RETUR_SEBAGIAN' : 'RETUR');
+            const oldGrandTotalRet = Number((trx && trx.grand_total) || 0);
             if (trx) {
               trx.status_trx = nextStatus;
               if (resData.grand_total_baru !== undefined) trx.grand_total = Number(resData.grand_total_baru);
@@ -1275,6 +1295,20 @@
               if (resData.authorized_by) trx.apj_override_id = resData.authorized_by;
               if (resData.retur_alasan) trx.retur_alasan = resData.retur_alasan;
               if (resData.tgl_retur) trx.tgl_retur = resData.tgl_retur;
+              if (resData.detail_split_baru !== undefined) {
+                trx.detail_split = resData.detail_split_baru;
+              } else if (resData.is_partial && String(trx.metode_bayar || '').toUpperCase() === 'SPLIT' && trx.detail_split) {
+                const nextG = Number(trx.grand_total || 0);
+                const mCash = String(trx.detail_split || '').match(/Tunai\s*(?:Rp\.?\s*)?([\d.,]+)/i);
+                const oldCash = mCash ? Number(String(mCash[1]).replace(/\D/g, '') || 0) : Math.round(oldGrandTotalRet / 2);
+                const ratio = oldGrandTotalRet > 0 ? (nextG / oldGrandTotalRet) : 1;
+                const nextCash = Math.min(nextG, Math.round(oldCash * ratio));
+                const nextNon = Math.max(0, nextG - nextCash);
+                const nonCashLbl = /transfer|edc/i.test(String(trx.detail_split || '')) ? 'Transfer/EDC' : 'QRIS';
+                trx.detail_split = 'Tunai Rp ' + nextCash.toLocaleString('id-ID') + ' + ' + nonCashLbl + ' Rp ' + nextNon.toLocaleString('id-ID');
+              } else if (resData.is_partial && String(trx.metode_bayar || '').toUpperCase() === 'PIUTANG' && Number(trx.tunai_diterima || 0) > Number(trx.grand_total || 0)) {
+                trx.tunai_diterima = Number(trx.grand_total || 0);
+              }
             }
             if (resData.id_member && resData.member_poin_baru !== null && resData.member_poin_baru !== undefined && Array.isArray(st.members)) {
               const mbVoid = st.members.find((m) => String(m.id_member) === String(resData.id_member));
@@ -1282,23 +1316,28 @@
             }
             // Kembalikan qty_sisa ke st.stokBatch secara optimistik untuk Gudang & POS
             let optimisticRestored = false;
+            const dets = Array.isArray(st.detailPenjualan)
+              ? st.detailPenjualan.filter((dt) => (trx && trx.id_transaksi && String(dt.id_transaksi) === String(trx.id_transaksi)) || (invNo && String(dt.no_invoice || '') === invNo))
+              : [];
+            const reqItems = Array.isArray(d.retur_items) ? d.retur_items : [];
+            const reqPool = reqItems.map((r) => Object.assign({}, r, { _rem: Number(r.qty || 0) }));
             if (Array.isArray(st.stokBatch)) {
-              const dets = Array.isArray(st.detailPenjualan)
-                ? st.detailPenjualan.filter((dt) => (trx && trx.id_transaksi && String(dt.id_transaksi) === String(trx.id_transaksi)) || (invNo && String(dt.no_invoice || '') === invNo))
-                : [];
-              const reqItems = Array.isArray(d.retur_items) ? d.retur_items : [];
               if (dets.length) {
                 let restoredFromDets = false;
                 dets.forEach((dt) => {
                   let restoreQ = 0;
-                  if (reqItems.length) {
-                    const found = reqItems.find((r) => (r.id_detail && String(r.id_detail) === String(dt.id_detail)) || (!r.id_detail && r.id_batch && String(r.id_batch) === String(dt.id_batch)) || (!r.id_detail && !r.id_batch && r.id_obat && String(r.id_obat) === String(dt.id_obat)));
-                    restoreQ = found ? Number(found.qty || 0) : 0;
+                  const availRet = Math.max(0, Number(dt.qty || 0) - Number(dt.qty_retur || 0));
+                  if (reqPool.length) {
+                    const found = reqPool.find((r) => r._rem > 0 && ((r.id_detail && String(r.id_detail) === String(dt.id_detail)) || (!r.id_detail && r.id_batch && String(r.id_batch) === String(dt.id_batch)) || (!r.id_detail && !r.id_batch && r.id_obat && String(r.id_obat) === String(dt.id_obat))));
+                    if (found) {
+                      restoreQ = Math.min(availRet, found._rem);
+                      found._rem = Math.max(0, found._rem - restoreQ);
+                    }
                   } else {
-                    restoreQ = Math.max(0, Number(dt.qty || 0) - Number(dt.qty_retur || 0));
+                    restoreQ = availRet;
                   }
                   if (restoreQ > 0) {
-                    dt.qty_retur = Number(dt.qty_retur || 0) + restoreQ;
+                    dt.qty_retur = Math.min(Number(dt.qty || 0), Number(dt.qty_retur || 0) + restoreQ);
                     if (dt.id_obat) affectedObatIds.push(dt.id_obat);
                     const bt = st.stokBatch.find((b) => dt.id_batch && String(b.id_batch) === String(dt.id_batch));
                     if (bt) {
@@ -1371,7 +1410,7 @@
             }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(affectedObatIds);
-            if (!optimisticRestored && Number(resData.restored_qty || 0) > 0) touched = false;
+            if ((!optimisticRestored && Number(resData.restored_qty || 0) > 0) || (resData.is_partial && !dets.length)) touched = false;
             break;
           }
           case 'shift.open':
@@ -1868,8 +1907,6 @@
             applyBootPayload(cached);
             st.booted = true;
             window.renderApp();
-          } else {
-            renderedDigest = _computeBootDigest(cached);
           }
           if (cachedEntry && cachedEntry.ageMs < 90000) {
             return;
@@ -2161,6 +2198,14 @@
         if (ov) ov.remove();
         const rootEl = document.getElementById('appRoot');
         if (rootEl) rootEl.style.visibility = '';
+        ['onsModalRoot', 'onsDrawerRoot'].forEach((lid) => {
+          const el = document.getElementById(lid);
+          if (el && el.getAttribute('data-locked-hidden') === '1') {
+            el.removeAttribute('data-locked-hidden');
+            el.style.visibility = '';
+            try { el.inert = false; } catch (_) {}
+          }
+        });
       }
 
       window.logoutFromPinLock = function (reasonMsg) {
@@ -2189,6 +2234,15 @@
 
         const rootEl = document.getElementById('appRoot');
         if (rootEl) rootEl.style.visibility = 'hidden';
+        try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
+        ['onsModalRoot', 'onsDrawerRoot'].forEach((lid) => {
+          const el = document.getElementById(lid);
+          if (el) {
+            el.setAttribute('data-locked-hidden', '1');
+            el.style.visibility = 'hidden';
+            try { el.inert = true; } catch (_) {}
+          }
+        });
 
         const ov = document.createElement('div');
         ov.id = 'onsPinLockOverlay';
@@ -2219,12 +2273,19 @@
         </div>`;
         document.body.appendChild(ov);
 
-        // Deteksi manipulasi DOM overlay (anti-bypass DevTools): jika overlay dihapus/disembunyikan tanpa verifikasi PIN, langsung logout penuh!
+        // Deteksi manipulasi DOM/CSS overlay (anti-bypass DevTools): jika overlay dihapus/disembunyikan tanpa verifikasi PIN, langsung logout penuh!
         if (typeof MutationObserver === 'function') {
           _lockTamperObserver = new MutationObserver(() => {
             if (!window._isScreenLocked) return;
             const cur = document.getElementById('onsPinLockOverlay');
-            const hidden = !cur || cur.style.display === 'none' || cur.style.visibility === 'hidden' || cur.hidden;
+            let comp = null;
+            if (cur && typeof window.getComputedStyle === 'function') {
+              try { comp = window.getComputedStyle(cur); } catch (_) { comp = null; }
+            }
+            const hidden = !cur || cur.hidden || (cur.classList && cur.classList.contains('hidden'))
+              || cur.style.display === 'none' || cur.style.visibility === 'hidden'
+              || (cur.style.opacity !== '' && parseFloat(cur.style.opacity) === 0)
+              || (comp && (comp.display === 'none' || comp.visibility === 'hidden' || parseFloat(comp.opacity || '1') === 0));
             if (hidden) {
               _lockedSessionStash = null;
               _teardownLockOverlayInternal();
@@ -2298,6 +2359,31 @@
           return { cls: 'is-offline', dotCls: 'bg-red-400', label: 'Offline (Antre)', desc: 'Koneksi internet terputus. Transaksi disimpan ke antrean offline dan otomatis disinkron saat online.' };
         }
         return { cls: 'is-cloud', dotCls: 'bg-emerald-400 animate-pulse', label: 'Cloud Sheets', desc: 'Tersambung langsung ke Google Sheets Cloud Apotek ONS Farma secara real-time.' };
+      };
+
+      window.switchActiveBranch = function (nextBranch) {
+        const br = String(nextBranch || 'ONS-01').trim() || 'ONS-01';
+        const st = ONSStore.AppState;
+        if (!st || !st.user) return;
+        st.cabangId = br;
+        if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
+        try {
+          const ses = ONSApi && ONSApi.getSession ? ONSApi.getSession() : null;
+          if (ses) {
+            ses.cabang_id = br;
+            ONSApi.setSession(ses);
+          }
+        } catch (_) {}
+        if (typeof window.renderApp === 'function') window.renderApp();
+        if (ONSApi && ONSApi.isDemoMode && ONSApi.isDemoMode()) {
+          if (typeof toast === 'function') toast('Cabang aktif: ' + (ONSStore.getBranchLabel ? ONSStore.getBranchLabel(br) : br), 'ok');
+          return;
+        }
+        if (typeof window.bootLoadState === 'function') {
+          window.bootLoadState({ force: true, background: true }).then(() => {
+            if (typeof toast === 'function') toast('Data cabang disinkronkan: ' + (ONSStore.getBranchLabel ? ONSStore.getBranchLabel(br) : br), 'ok');
+          }).catch(() => {});
+        }
       };
 
       window.syncConnStatusPill = function () {
@@ -2478,10 +2564,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.133.0):
+       * Lazy Module Loader ERP (v18.134.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.133.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.134.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -2839,12 +2925,23 @@
       (function () {
         const _pagerState = Object.create(null);
 
+        function _clearTablePager(table) {
+          if (!table) return;
+          const tbody = table.tBodies && table.tBodies[0];
+          if (tbody) {
+            Array.from(tbody.rows).forEach((tr) => { if (tr.hidden) tr.hidden = false; });
+          }
+          const wrap = table.closest('.ons-table-wrap, .ons-auto-scroll-x') || table.parentElement;
+          const bar = wrap && wrap.nextElementSibling;
+          if (bar && bar.classList && bar.classList.contains('ons-tbl-pager')) bar.remove();
+        }
+
         function _renderTablePage(table, key) {
           const tbody = table.tBodies && table.tBodies[0];
-          if (!tbody) return;
+          if (!tbody) { _clearTablePager(table); return; }
           const rows = Array.from(tbody.rows).filter((tr) => !tr.hasAttribute('data-ons-empty-row'));
           const total = rows.length;
-          if (total <= 25) return;
+          if (total <= 25) { _clearTablePager(table); return; }
 
           const st = _pagerState[key] || (_pagerState[key] = { page: 1, size: 25 });
           const size = st.size <= 0 ? total : st.size;
@@ -2902,7 +2999,10 @@
           tables.forEach((t, idx) => {
             if (t.closest('#onsPrintZone, .ons-thermal-paper-box')) return;
             const tbody = t.tBodies && t.tBodies[0];
-            if (!tbody || tbody.rows.length <= 25) return;
+            if (!tbody || tbody.rows.length <= 25) {
+              _clearTablePager(t);
+              return;
+            }
             // Skip tables whose surrounding card already has custom built-in pagination (e.g. Master Obat)
             const card = t.closest('.ons-card');
             if (card && card.querySelector('[data-built-in-pager], #obatPageSelect, #masterObatPager')) return;
@@ -3561,6 +3661,17 @@
                     const cm = window.getConnStatusMeta ? window.getConnStatusMeta() : { cls: 'is-cloud', dotCls: 'bg-emerald-500', label: 'Cloud Sheets', desc: '' };
                     return `<button id="topbarConnPill" type="button" onclick="window.showConnStatusToast()" class="ons-conn-pill ${cm.cls} shrink-0 hidden lg:inline-flex" title="${ONSStore.esc(cm.desc)}"><span class="w-2 h-2 rounded-full ${cm.dotCls || 'bg-emerald-500'} shrink-0 inline-block"></span><span>${cm.label}</span></button>`;
                   })()}
+                  ${(() => {
+                    const roleNow = ONSStore.getRole ? ONSStore.getRole() : '';
+                    const multiOn = ONSStore.isMultiBranchEnabled ? ONSStore.isMultiBranchEnabled() : false;
+                    if (roleNow !== 'Pemilik' || !multiOn) return '';
+                    const list = (ONSStore.getActiveBranches && ONSStore.getActiveBranches()) || ['ONS-01'];
+                    const curBr = st.cabangId || 'ONS-01';
+                    return `<select id="topbarBranchSelect" aria-label="Pilih Cabang Aktif" onchange="window.switchActiveBranch && window.switchActiveBranch(this.value)" class="ons-input text-[11px] font-bold py-1 px-2 h-8 w-auto max-w-[140px] shrink-0 hidden sm:inline-block" title="Pindah Cabang Aktif (Pemilik)">
+                      ${list.map((b) => `<option value="${ONSStore.esc(b)}" ${curBr === b ? 'selected' : ''}>${ONSStore.esc(ONSStore.getBranchLabel ? ONSStore.getBranchLabel(b) : b)}</option>`).join('')}
+                      <option value="ALL" ${curBr === 'ALL' ? 'selected' : ''}>Semua Cabang (ALL)</option>
+                    </select>`;
+                  })()}
                 </div>
                 <div class="flex items-center gap-1 sm:gap-2 shrink-0">
                   <button id="onsMobileScannerBtn" type="button" onclick="window.triggerGlobalMobileScanner()" aria-label="Pindai Barcode Obat dengan Kamera" title="Pindai Barcode / QR Obat Cepat" class="ons-topbar-icon-btn w-9 h-9 rounded-xl md:hidden flex items-center justify-center transition-all">
@@ -3624,15 +3735,19 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.70.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.134.0)
       window.addEventListener('keydown', (e) => {
+        if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
         if (e.key === 'Escape') {
           if (document.querySelector('.ons-confirm-overlay')) return;
           if (document.getElementById('headerAlertPopover')) { window.closeHeaderAlerts(); return; }
-          ONSStore.closeModal();
-          if (typeof window.closeMobileDrawer === 'function') window.closeMobileDrawer();
-          ONSStore.closeDrawer();
+          if (ONSStore.isModalOpen && ONSStore.isModalOpen()) { ONSStore.closeModal(); return; }
+          if (document.getElementById('mobileNavDrawer') && typeof window.closeMobileDrawer === 'function') {
+            window.closeMobileDrawer();
+            return;
+          }
+          if (document.getElementById('onsDrawerRoot')) { ONSStore.closeDrawer(); return; }
           return;
         }
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -3716,6 +3831,15 @@
         if (typeof navigator.serviceWorker.addEventListener === 'function') {
           navigator.serviceWorker.addEventListener('controllerchange', () => {
             if (swReloading) return;
+            const stNow = window.ONSStore && window.ONSStore.AppState;
+            const hasCart = Boolean(stNow && Array.isArray(stNow.cart) && stNow.cart.length > 0);
+            const hasOpenUi = Boolean((window.ONSStore && window.ONSStore.isModalOpen && window.ONSStore.isModalOpen()) || document.getElementById('onsDrawerRoot') || document.querySelector('.ons-confirm-overlay'));
+            if (window._isScreenLocked || hasCart || hasOpenUi) {
+              if (typeof window.toast === 'function') {
+                window.toast('Pembaruan aplikasi siap diterapkan. Selesaikan pekerjaan Anda lalu muat ulang halaman.', 'info');
+              }
+              return;
+            }
             swReloading = true;
             location.reload();
           });
