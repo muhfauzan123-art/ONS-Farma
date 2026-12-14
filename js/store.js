@@ -310,7 +310,17 @@
     if (typeof val === 'number') return isNaN(val) ? 0 : val;
     if (val === null || val === undefined || val === '') return 0;
     const str = String(val).trim();
-    const cleaned = str.replace(/\./g, '').replace(/,/g, '.').replace(/[^0-9.-]/g, '');
+    const rawNumeric = str.replace(/[^\d.,-]/g, '');
+    // Preserve standard HTML5 <input type="number"> decimal dots (e.g. "480.5", "1.5", "0.25")
+    // while treating strict 3-digit grouped dots without commas (e.g. "1.000", "1.250.000") as thousands.
+    const dotCount = (rawNumeric.match(/\./g) || []).length;
+    const hasComma = rawNumeric.indexOf(',') !== -1;
+    let cleaned;
+    if (!hasComma && dotCount === 1 && !/^-?\d{1,3}\.\d{3}$/.test(rawNumeric)) {
+      cleaned = rawNumeric;
+    } else {
+      cleaned = rawNumeric.replace(/\./g, '').replace(/,/g, '.');
+    }
     const n = parseFloat(cleaned);
     return isNaN(n) ? 0 : n;
   }
@@ -3915,7 +3925,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.129.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.130.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4184,6 +4194,7 @@
     setStoreProfile,
     defaultStoreSettings,
     getStoreSettings,
+    getStoreConfig: getStoreSettings,
     setStoreSettings,
     applySyncedConfigExtras,
     syncConfigPatch,

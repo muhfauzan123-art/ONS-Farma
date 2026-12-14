@@ -63,11 +63,29 @@
         qty: Math.max(1, Number(it.qty || 1)),
         satuan: it.satuan || s1,
         faktor_konversi: Number(it.faktor_konversi || 1),
+        harga_asli: harga,
         harga_jual: harga
       };
     }).filter((x) => x.id_obat);
 
+    const applyToCart = (targetCart) => {
+      targetCart.label = 'Online #' + String(ord.no_order || '').slice(-4);
+      targetCart.channel = ord.channel || 'E-Apotek Web';
+      targetCart.id_order = ord.id_order;
+      targetCart.pelanggan_nama = ord.nama_pelanggan;
+      targetCart.no_wa = ord.no_wa;
+      targetCart.items = cartItems;
+      targetCart.diskon_global = 0;
+      global.toast('Order ' + ord.no_order + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
+      if (typeof global.navigateView === 'function') global.navigateView('pos');
+    };
+
     const currentCart = st.carts[st.activeCartIdx];
+    const emptyIdx = st.carts.findIndex((c) => !c.items || c.items.length === 0);
+    if (currentCart && currentCart.items.length > 0 && emptyIdx >= 0) {
+      st.activeCartIdx = emptyIdx;
+      return applyToCart(st.carts[emptyIdx]);
+    }
     if (currentCart && currentCart.items.length > 0 && st.carts.length < 4) {
       st.carts.push({
         id: 'K' + (st.carts.length + 1),
@@ -81,18 +99,19 @@
         diskon_global: 0
       });
       st.activeCartIdx = st.carts.length - 1;
-    } else if (currentCart) {
-      currentCart.label = 'Online #' + String(ord.no_order || '').slice(-4);
-      currentCart.channel = ord.channel || 'E-Apotek Web';
-      currentCart.id_order = ord.id_order;
-      currentCart.pelanggan_nama = ord.nama_pelanggan;
-      currentCart.no_wa = ord.no_wa;
-      currentCart.items = cartItems;
-      currentCart.diskon_global = 0;
+      global.toast('Order ' + ord.no_order + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
+      if (typeof global.navigateView === 'function') global.navigateView('pos');
+      return;
     }
-
-    global.toast('Order ' + ord.no_order + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
-    if (typeof global.navigateView === 'function') global.navigateView('pos');
+    if (currentCart && currentCart.items.length > 0 && typeof window.onsConfirmAction === 'function') {
+      return window.onsConfirmAction({
+        tone: 'warn',
+        title: 'Ganti Isi Keranjang Aktif?',
+        plainText: 'Semua 4 keranjang kasir sedang terisi item. Timpa keranjang aktif dengan Order #' + (ord.no_order || ord.id_order) + '?',
+        confirmText: 'Ya, Timpa Keranjang'
+      }).then((ok) => { if (ok) applyToCart(currentCart); });
+    }
+    if (currentCart) applyToCart(currentCart);
   }
 
   function openNewOmniOrderModal() {

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.129.0"/>
+  <meta name="application-version" content="v18.130.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.129.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.130.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.129.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.129.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.130.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.130.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.129.0"></script>
-  <script src="./js/config.js?v=18.129.0"></script>
-  <script src="./js/struk-engine.js?v=18.129.0"></script>
-  <script src="./js/api-turbo.js?v=18.129.0"></script>
-  <script src="./js/store.js?v=18.129.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.129.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.130.0"></script>
+  <script src="./js/config.js?v=18.130.0"></script>
+  <script src="./js/struk-engine.js?v=18.130.0"></script>
+  <script src="./js/api-turbo.js?v=18.130.0"></script>
+  <script src="./js/store.js?v=18.130.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.130.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -2051,7 +2051,29 @@
         st.supplierPbf = [];
         st.masterDokter = [];
         st.staffDirectory = [];
+        st.masterObat = [];
+        st.stokBatch = [];
+        st.mutasiStok = [];
+        st.piutangPelanggan = [];
+        st.suratPesanan = [];
+        st.deDokumen = [];
+        st.shiftHistory = [];
+        st.activeShift = null;
+        st.coldChain = [];
+        st.copyResep = [];
+        st.omnichannelOrders = [];
+        st.mutasiCabang = [];
+        st.branchStockCompare = null;
+        st.rbacPermissions = {};
+        st.auditSystem = null;
         st.vaultLinks = null;
+        try {
+          if (typeof localStorage !== 'undefined') {
+            Object.values(_SHARED_LS_MIRROR).forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
+            localStorage.removeItem('ons_dash_lost_sales_v1');
+          }
+        } catch (_) {}
+        if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
         if (typeof ONSStore.closeModal === 'function') ONSStore.closeModal();
         if (typeof ONSStore.closeDrawer === 'function') ONSStore.closeDrawer();
         window.renderApp();
@@ -2390,10 +2412,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.129.0):
+       * Lazy Module Loader ERP (v18.130.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.129.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.130.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -2950,7 +2972,7 @@
           { show: true, title: 'Pintasan Keyboard (Cheat Sheet)', sub: 'Panduan lengkap tombol hotkey POS & navigasi sistem', kbd: '?', tone: 'bg-indigo-500/10 text-indigo-600', icon: 'settings', run: () => { ONSStore.closeModal(); setTimeout(() => window.showShortcutCheatSheet && window.showShortcutCheatSheet(), 50); } },
           { show: ONSStore.canAccessView('pos'), title: 'Kasir POS FEFO', sub: 'Transaksi cepat & scan barcode', kbd: 'F2', tone: 'bg-blue-500/10 text-blue-600', icon: 'pos', run: () => { ONSStore.closeModal(); navigateView('pos', 'kasir'); setTimeout(() => document.getElementById('posSearchInput')?.focus(), 40); } },
           { show: ONSStore.canAccessView('pemeriksaan'), title: 'Pemeriksaan Pasien', sub: 'Tensi, Gula, Kolesterol & Asam Urat', kbd: 'POCT', tone: 'bg-emerald-500/10 text-emerald-600', icon: 'activity', run: () => { ONSStore.closeModal(); navigateView('pemeriksaan', 'semua'); } },
-          { show: seeCost && ONSStore.canAccessView('obat'), title: 'Tambah Produk Obat', sub: 'Buka Studio Wizard 5 Langkah', kbd: '+OBT', tone: 'bg-amber-500/10 text-amber-600', icon: 'pill', run: () => { ONSStore.closeModal(); navigateView('obat', 'obat'); setTimeout(() => window.openObatWizardModal && window.openObatWizardModal(), 40); } },
+          { show: seeCost && ONSStore.canAccessView('obat'), title: 'Tambah Produk Obat', sub: 'Buka Studio Wizard 5 Langkah', kbd: '+OBT', tone: 'bg-amber-500/10 text-amber-600', icon: 'pill', run: () => { ONSStore.closeModal(); navigateView('obat', 'obat'); (window.ensureErpGroup ? window.ensureErpGroup('inventory') : Promise.resolve()).then(() => setTimeout(() => window.openObatWizardModal && window.openObatWizardModal(), 40)).catch(() => {}); } },
           { show: seeCost && ONSStore.canAccessView('defecta'), title: 'Surat Pesanan & Faktur', sub: 'Buat SP A4 atau Scan Faktur PBF', kbd: 'PBF', tone: 'bg-blue-500/10 text-blue-600', icon: 'truck', run: () => { ONSStore.closeModal(); navigateView('defecta', 'sp'); } },
           { show: ONSStore.canAccessView('gudang'), title: 'Cek Batch & Kadaluarsa', sub: 'Pantau FEFO & kartu stok gudang', kbd: 'FEFO', tone: 'bg-red-500/10 text-red-600', icon: 'inventory', run: () => { ONSStore.closeModal(); navigateView('gudang', 'batch'); } },
           { show: ONSStore.canAccessView('gudang'), title: 'Monitor Suhu (Ruang & Kulkas)', sub: 'Catat & pantau suhu ruangan serta kulkas/chiller CDOB', kbd: 'Suhu', tone: 'bg-sky-500/10 text-sky-600', icon: 'inventory', run: () => { ONSStore.closeModal(); navigateView('gudang', 'coldchain'); } },

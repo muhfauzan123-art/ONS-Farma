@@ -1070,6 +1070,8 @@ html.dark .ons-wiz-chip:hover {
   #mainViewSlot .w-56,
   #mainViewSlot .w-64,
   #mainViewSlot .w-72,
+  .ons-modal-box .w-64,
+  .ons-modal-box .w-72,
   #mainViewSlot .min-w-\[260px\],
   #mainViewSlot .min-w-\[220px\],
   #mainViewSlot .min-w-\[200px\],
@@ -5790,8 +5792,19 @@ html.dark .ons-kpi-card {
   border: 1px solid rgba(226, 232, 240, 0.9) !important;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 6px 16px -4px rgba(15, 23, 42, 0.04) !important;
   overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
+  max-height: min(74vh, 820px);
   background-color: var(--ons-bg-card, #FFFFFF) !important;
+}
+@media print {
+  .ons-table-wrap {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+.ons-kop-preprinted {
+  background: rgba(248, 250, 252, 0.7);
+  page-break-inside: avoid;
 }
 html.dark .ons-table-wrap {
   background-color: #0B1322 !important;
@@ -10449,12 +10462,14 @@ html.dark .ons-glance-tile {
     padding: 0.5rem 0.55rem !important;
   }
 
-  /* Modal Dialog Standar */
-  .ons-modal-box:not(.is-full) {
-    width: calc(100vw - 0.9rem) !important;
-    max-width: none !important;
-    max-height: calc(100dvh - 1.25rem) !important;
-    border-radius: 1rem !important;
+  /* Modal Dialog Standar (hanya >= 640px agar bottom-sheet mobile <640px tetap utuh) */
+  @media (min-width: 640px) {
+    .ons-modal-box:not(.is-full) {
+      width: calc(100vw - 0.9rem) !important;
+      max-width: none !important;
+      max-height: calc(100dvh - 1.25rem) !important;
+      border-radius: 1rem !important;
+    }
   }
 }
 

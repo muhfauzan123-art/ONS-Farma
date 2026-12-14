@@ -1903,10 +1903,10 @@
                 </span>
               </td>
               <td style="text-align:center">
-                <div class="inline-flex items-center justify-center gap-2">
+                ${S().canSeeFinancialCost() ? `<div class="inline-flex items-center justify-center gap-2">
                   <button type="button" onclick="window.openAddKategoriModal('${S().escJs(k.id_kategori)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
                   <button type="button" onclick="window.deleteKategoriConfirm('${S().escJs(k.id_kategori)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus kategori"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
-                </div>
+                </div>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Baca saja</span>'}
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
           </tbody>
@@ -1973,10 +1973,10 @@
                 </span>
               </td>
               <td style="text-align:center">
-                <div class="inline-flex items-center justify-center gap-2">
+                ${S().canSeeFinancialCost() ? `<div class="inline-flex items-center justify-center gap-2">
                   <button type="button" onclick="window.openAddSatuanModal('${S().escJs(s.id_satuan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
                   <button type="button" onclick="window.deleteSatuanConfirm('${S().escJs(s.id_satuan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus satuan"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
-                </div>
+                </div>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Baca saja</span>'}
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
           </tbody>
@@ -2043,10 +2043,10 @@
                 </span>
               </td>
               <td style="text-align:center">
-                <div class="inline-flex items-center justify-center gap-2">
+                ${S().canSeeFinancialCost() ? `<div class="inline-flex items-center justify-center gap-2">
                   <button type="button" onclick="window.openAddRakModal('${S().escJs(r.id_rak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
                   <button type="button" onclick="window.deleteRakConfirm('${S().escJs(r.id_rak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus rak"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
-                </div>
+                </div>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Baca saja</span>'}
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
           </tbody>
@@ -2108,10 +2108,10 @@
                 </span>
               </td>
               <td style="text-align:center">
-                <div class="inline-flex items-center justify-center gap-2">
+                ${S().canSeeFinancialCost() ? `<div class="inline-flex items-center justify-center gap-2">
                   <button type="button" onclick="window.openAddGudangModal('${S().escJs(g.id_gudang)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
                   <button type="button" onclick="window.deleteGudangConfirm('${S().escJs(g.id_gudang)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus gudang"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
-                </div>
+                </div>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Baca saja</span>'}
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
           </tbody>
@@ -2175,10 +2175,10 @@
                 </span>
               </td>
               <td style="text-align:center">
-                <div class="inline-flex items-center justify-center gap-2">
+                ${S().canSeeFinancialCost() ? `<div class="inline-flex items-center justify-center gap-2">
                   <button type="button" onclick="window.openAddKatPelangganModal('${S().escJs(kp.id_kat_pelanggan)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
                   <button type="button" onclick="window.deleteKatPelangganConfirm('${S().escJs(kp.id_kat_pelanggan)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus kategori pelanggan"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
-                </div>
+                </div>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Baca saja</span>'}
               </td>
             </tr>`).join('') : '<tr><td colspan="5" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
           </tbody>
@@ -2236,10 +2236,10 @@
               <td class="font-medium text-slate-800 dark:text-slate-100">${S().esc(p.nama_pajak)}</td>
               <td class="text-right font-mono-num font-semibold text-slate-700 dark:text-slate-200">${Number(p.nilai_pajak || 0)}%</td>
               <td style="text-align:center">
-                <div class="inline-flex items-center justify-center gap-2">
+                ${S().canSeeFinancialCost() ? `<div class="inline-flex items-center justify-center gap-2">
                   <button type="button" onclick="window.openAddPajakModal('${S().escJs(p.id_pajak)}')" class="px-3 py-1 rounded text-xs border border-blue-500 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-medium">Edit</button>
                   <button type="button" onclick="window.deletePajakConfirm('${S().escJs(p.id_pajak)}')" class="p-1 text-red-500 hover:text-red-700 transition" title="Hapus" aria-label="Hapus pajak"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
-                </div>
+                </div>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Baca saja</span>'}
               </td>
             </tr>`).join('') : '<tr><td colspan="4" class="text-center py-8 text-xs text-slate-400">Data tidak ditemukan</td></tr>'}
           </tbody>
@@ -2366,57 +2366,63 @@
         ${syncBtn}
       `;
     } else if (masterTab === 'kategori') {
+      const canWriteRef = S().canSeeFinancialCost();
       pageTitle = 'Master Kategori Produk Farmasi';
       pageBadge = 'Klasifikasi Etalase';
       pageDesc = 'Pengelompokan sediaan farmasi (Obat Bebas, Keras, Herbal, Kosmetika, Alkes) untuk mempermudah klasifikasi etalase dan POS.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.openAddKategoriModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Kategori Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Kategori</span></button>
+        ${canWriteRef ? `<button type="button" onclick="window.openAddKategoriModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Kategori Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Kategori</span></button>` : ''}
         ${syncBtn}
       `;
     } else if (masterTab === 'satuan') {
+      const canWriteRef = S().canSeeFinancialCost();
       pageTitle = 'Master Satuan Kemasan & Konversi Multi-Tingkat';
       pageBadge = 'Konversi Kemasan';
       pageDesc = 'Standardisasi satuan kemasan dasar dan tingkat lanjut (Box, Strip, Botol, Vial, Tablet) untuk konversi POS dan pengadaan.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.openAddSatuanModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Satuan Kemasan"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Satuan Kemasan</span></button>
+        ${canWriteRef ? `<button type="button" onclick="window.openAddSatuanModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Satuan Kemasan"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Satuan Kemasan</span></button>` : ''}
         ${syncBtn}
       `;
     } else if (masterTab === 'rak') {
+      const canWriteRef = S().canSeeFinancialCost();
       pageTitle = 'Master Rak & Lokasi Penyimpanan Fisik';
       pageBadge = 'Tata Letak Apotek';
       pageDesc = 'Pemetaan lokasi rak penyimpanan fisik obat di ruang peracikan, etalase depan, atau chiller agar pengambilan obat cepat dan akurat.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.openAddRakModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Rak Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Rak</span></button>
+        ${canWriteRef ? `<button type="button" onclick="window.openAddRakModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Rak Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Rak</span></button>` : ''}
         ${syncBtn}
       `;
     } else if (masterTab === 'gudang') {
+      const canWriteRef = S().canSeeFinancialCost();
       pageTitle = 'Master Gudang & Cabang Penyimpanan Stok';
       pageBadge = 'Multi-Gudang Sediaan';
       pageDesc = 'Pengelolaan instalasi farmasi, gudang utama, gudang karantina, dan ruang penyimpanan khusus untuk pengendalian persediaan.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.openAddGudangModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Gudang Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Gudang</span></button>
+        ${canWriteRef ? `<button type="button" onclick="window.openAddGudangModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Gudang Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Gudang</span></button>` : ''}
         ${syncBtn}
       `;
     } else if (masterTab === 'kategori-pelanggan') {
+      const canWriteRef = S().canSeeFinancialCost();
       pageTitle = 'Kategori Pelanggan & Margin Khusus';
       pageBadge = 'Segmentasi Pasien';
       pageDesc = 'Klasifikasi kelompok pelanggan (Umum, Terapi Rutin, Pasien Mitra, Karyawan, VIP) dengan kebijakan diskon dan margin harga khusus.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.openAddKatPelangganModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Kategori Pelanggan"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Kategori</span></button>
+        ${canWriteRef ? `<button type="button" onclick="window.openAddKatPelangganModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Kategori Pelanggan"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Kategori</span></button>` : ''}
         ${syncBtn}
       `;
     } else if (masterTab === 'pajak') {
+      const canWriteRef = S().canSeeFinancialCost();
       pageTitle = 'Master Tarif Pajak Pertambahan Nilai (PPN)';
       pageBadge = 'Fiskal & PPN 11%';
       pageDesc = 'Konfigurasi tarif PPN transaksi penjualan dan faktur pembelian, pembebasan pajak untuk sediaan tertentu, dan kepatuhan faktur pajak.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 6v12"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.openAddPajakModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Tarif Pajak"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Pajak</span></button>
+        ${canWriteRef ? `<button type="button" onclick="window.openAddPajakModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Tambah Tarif Pajak"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Tambah Pajak</span></button>` : ''}
         ${syncBtn}
       `;
     }
@@ -2640,8 +2646,44 @@
   /* ==========================================================================
      MASTER DATA: KATEGORI, SATUAN, RAK, GUDANG, KATEGORI PELANGGAN & PAJAK CRUD
      ========================================================================== */
+  global._callClinicalAction = (fnName, args) => {
+    const argArr = Array.isArray(args) ? args : [];
+    const fn = global[fnName];
+    if (typeof fn === 'function') return fn.apply(global, argArr);
+    if (typeof window.ensureErpGroup === 'function') {
+      if (global.toast) global.toast('Menyiapkan modul keuangan/utang...', 'info');
+      return window.ensureErpGroup('clinical').then(() => {
+        const loaded = global[fnName];
+        if (typeof loaded === 'function') return loaded.apply(global, argArr);
+        if (global.toast) global.toast('Fitur belum tersedia: ' + fnName, 'warn');
+      }).catch(() => {
+        if (global.toast) global.toast('Gagal memuat modul keuangan.', 'err');
+      });
+    }
+    if (global.toast) global.toast('Modul keuangan belum dimuat.', 'warn');
+  };
+
+  function _assertMasterRefWrite() {
+    if (S().canSeeFinancialCost()) return true;
+    if (global.toast) global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak mengubah data master.', 'warn');
+    return false;
+  }
+  function _nextMasterRefId(prefix, list, keyField) {
+    let maxNum = 0;
+    const re = new RegExp('^' + prefix + '-(\\d+)$', 'i');
+    (list || []).forEach((it) => {
+      const m = String((it && it[keyField]) || '').match(re);
+      if (m) {
+        const n = Number(m[1]);
+        if (isFinite(n) && n > maxNum) maxNum = n;
+      }
+    });
+    return prefix + '-' + String(Math.max(maxNum, (list || []).length) + 1).padStart(3, '0');
+  }
+
   global.setKategoriSearch = (v) => { mdKategoriSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.openAddKategoriModal = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterKategoriList();
     const existing = list.find((k) => k.id_kategori === id);
     S().openModal(`<div class="p-6 space-y-4 text-xs">
@@ -2669,6 +2711,7 @@
     </div>`, '440px');
   };
   global.saveKategoriFromModal = async (id) => {
+    if (!_assertMasterRefWrite()) return;
     const nama = ((document.getElementById('kategoriNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('kategoriStatusInp') || {}).value || 'Aktif').trim();
     if (!nama) return global.toast('Nama kategori wajib diisi!', 'warn');
@@ -2678,7 +2721,7 @@
       const idx = list.findIndex((k) => k.id_kategori === id);
       if (idx >= 0) list[idx] = { ...list[idx], nama_kategori: nama, status };
     } else {
-      const newId = 'KAT-' + String(list.length + 1).padStart(3, '0');
+      const newId = _nextMasterRefId('KAT', list, 'id_kategori');
       list.push({ id_kategori: newId, nama_kategori: nama, status });
     }
     _persistMasterRefList(MASTER_KATEGORI_KEY, 'masterKategori', list);
@@ -2687,6 +2730,7 @@
     global.renderActiveView();
   };
   global.deleteKategoriConfirm = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterKategoriList();
     const item = list.find((k) => k.id_kategori === id);
     if (!item) return;
@@ -2699,6 +2743,7 @@
     });
   };
   global.confirmDeleteKategori = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterKategoriList().filter((k) => k.id_kategori !== id);
     _persistMasterRefList(MASTER_KATEGORI_KEY, 'masterKategori', list);
     S().closeModal();
@@ -2720,6 +2765,7 @@
 
   global.setSatuanSearch = (v) => { mdSatuanSearchQ = v || ''; global.renderActiveView(); };
   global.openAddSatuanModal = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterSatuanList();
     const existing = list.find((s) => s.id_satuan === id);
     S().openModal(`<div class="p-6 space-y-4 text-xs">
@@ -2747,6 +2793,7 @@
     </div>`, '440px');
   };
   global.saveSatuanFromModal = async (id) => {
+    if (!_assertMasterRefWrite()) return;
     const nama = ((document.getElementById('satuanNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('satuanStatusInp') || {}).value || 'Aktif').trim();
     if (!nama) return global.toast('Nama satuan kemasan wajib diisi!', 'warn');
@@ -2756,7 +2803,7 @@
       const idx = list.findIndex((s) => s.id_satuan === id);
       if (idx >= 0) list[idx] = { ...list[idx], nama_satuan: nama, status };
     } else {
-      const newId = 'SAT-' + String(list.length + 1).padStart(3, '0');
+      const newId = _nextMasterRefId('SAT', list, 'id_satuan');
       list.push({ id_satuan: newId, nama_satuan: nama, status });
     }
     _persistMasterRefList(MASTER_SATUAN_KEY, 'masterSatuan', list);
@@ -2765,6 +2812,7 @@
     global.renderActiveView();
   };
   global.deleteSatuanConfirm = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterSatuanList();
     const item = list.find((s) => s.id_satuan === id);
     if (!item) return;
@@ -2777,6 +2825,7 @@
     });
   };
   global.confirmDeleteSatuan = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterSatuanList().filter((s) => s.id_satuan !== id);
     _persistMasterRefList(MASTER_SATUAN_KEY, 'masterSatuan', list);
     S().closeModal();
@@ -2798,6 +2847,7 @@
 
   global.setRakSearch = (v) => { mdRakSearchQ = v || ''; global.renderActiveView(); };
   global.openAddRakModal = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterRakList();
     const existing = list.find((r) => r.id_rak === id);
     S().openModal(`<div class="p-6 space-y-4 text-xs">
@@ -2825,6 +2875,7 @@
     </div>`, '440px');
   };
   global.saveRakFromModal = async (id) => {
+    if (!_assertMasterRefWrite()) return;
     const nama = ((document.getElementById('rakNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('rakStatusInp') || {}).value || 'Aktif').trim();
     if (!nama) return global.toast('Nama rak wajib diisi!', 'warn');
@@ -2834,7 +2885,7 @@
       const idx = list.findIndex((r) => r.id_rak === id);
       if (idx >= 0) list[idx] = { ...list[idx], nama_rak: nama, status };
     } else {
-      const newId = 'RAK-' + String(list.length + 1).padStart(3, '0');
+      const newId = _nextMasterRefId('RAK', list, 'id_rak');
       list.push({ id_rak: newId, nama_rak: nama, status });
     }
     _persistMasterRefList(MASTER_RAK_KEY, 'masterRak', list);
@@ -2843,6 +2894,7 @@
     global.renderActiveView();
   };
   global.deleteRakConfirm = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterRakList();
     const item = list.find((r) => r.id_rak === id);
     if (!item) return;
@@ -2855,6 +2907,7 @@
     });
   };
   global.confirmDeleteRak = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterRakList().filter((r) => r.id_rak !== id);
     _persistMasterRefList(MASTER_RAK_KEY, 'masterRak', list);
     S().closeModal();
@@ -2876,6 +2929,7 @@
 
   global.setGudangSearch = (v) => { mdGudangSearchQ = v || ''; global.renderActiveView(); };
   global.openAddGudangModal = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterGudangList();
     const existing = list.find((g) => g.id_gudang === id);
     S().openModal(`<div class="p-6 space-y-4 text-xs">
@@ -2903,6 +2957,7 @@
     </div>`, '440px');
   };
   global.saveGudangFromModal = async (id) => {
+    if (!_assertMasterRefWrite()) return;
     const nama = ((document.getElementById('gudangNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('gudangStatusInp') || {}).value || 'Aktif').trim();
     if (!nama) return global.toast('Nama gudang wajib diisi!', 'warn');
@@ -2912,7 +2967,7 @@
       const idx = list.findIndex((g) => g.id_gudang === id);
       if (idx >= 0) list[idx] = { ...list[idx], nama_gudang: nama, status };
     } else {
-      const newId = 'GDG-' + String(list.length + 1).padStart(3, '0');
+      const newId = _nextMasterRefId('GDG', list, 'id_gudang');
       list.push({ id_gudang: newId, nama_gudang: nama, status });
     }
     _persistMasterRefList(MASTER_GUDANG_KEY, 'masterGudang', list);
@@ -2921,6 +2976,7 @@
     global.renderActiveView();
   };
   global.deleteGudangConfirm = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterGudangList();
     const item = list.find((g) => g.id_gudang === id);
     if (!item) return;
@@ -2933,6 +2989,7 @@
     });
   };
   global.confirmDeleteGudang = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterGudangList().filter((g) => g.id_gudang !== id);
     _persistMasterRefList(MASTER_GUDANG_KEY, 'masterGudang', list);
     S().closeModal();
@@ -2954,6 +3011,7 @@
 
   global.setKatPelangganSearch = (v) => { mdKatPelangganSearchQ = v || ''; global.renderActiveView(); };
   global.openAddKatPelangganModal = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterKatPelangganList();
     const existing = list.find((kp) => kp.id_kat_pelanggan === id);
     S().openModal(`<div class="p-6 space-y-4 text-xs">
@@ -2985,6 +3043,7 @@
     </div>`, '440px');
   };
   global.saveKatPelangganFromModal = async (id) => {
+    if (!_assertMasterRefWrite()) return;
     const nama = ((document.getElementById('katPelangganNamaInp') || {}).value || '').trim();
     const kode = (((document.getElementById('katPelangganKodeInp') || {}).value || '').trim() || 'REG').toUpperCase();
     const status = ((document.getElementById('katPelangganStatusInp') || {}).value || 'Aktif').trim();
@@ -2995,7 +3054,7 @@
       const idx = list.findIndex((kp) => kp.id_kat_pelanggan === id);
       if (idx >= 0) list[idx] = { ...list[idx], nama_kategori: nama, kode, status };
     } else {
-      const newId = 'KPEL-' + String(list.length + 1).padStart(3, '0');
+      const newId = _nextMasterRefId('KPEL', list, 'id_kat_pelanggan');
       list.push({ id_kat_pelanggan: newId, nama_kategori: nama, kode, status });
     }
     _persistMasterRefList(MASTER_KAT_PELANGGAN_KEY, 'masterKategoriPelanggan', list);
@@ -3004,6 +3063,7 @@
     global.renderActiveView();
   };
   global.deleteKatPelangganConfirm = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterKatPelangganList();
     const item = list.find((kp) => kp.id_kat_pelanggan === id);
     if (!item) return;
@@ -3016,6 +3076,7 @@
     });
   };
   global.confirmDeleteKatPelanggan = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterKatPelangganList().filter((kp) => kp.id_kat_pelanggan !== id);
     _persistMasterRefList(MASTER_KAT_PELANGGAN_KEY, 'masterKategoriPelanggan', list);
     S().closeModal();
@@ -3038,6 +3099,7 @@
 
   global.setPajakSearch = (v) => { mdPajakSearchQ = v || ''; global.renderActiveView(); };
   global.openAddPajakModal = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterPajakList();
     const existing = list.find((p) => p.id_pajak === id);
     S().openModal(`<div class="p-6 space-y-4 text-xs">
@@ -3062,6 +3124,7 @@
     </div>`, '440px');
   };
   global.savePajakFromModal = async (id) => {
+    if (!_assertMasterRefWrite()) return;
     const nama = ((document.getElementById('pajakNamaInp') || {}).value || '').trim();
     const nilai = Number((document.getElementById('pajakNilaiInp') || {}).value || 0);
     if (!nama) return global.toast('Nama pajak wajib diisi!', 'warn');
@@ -3071,7 +3134,7 @@
       const idx = list.findIndex((p) => p.id_pajak === id);
       if (idx >= 0) list[idx] = { ...list[idx], nama_pajak: nama, nilai_pajak: nilai };
     } else {
-      const newId = 'TAX-' + String(list.length + 1).padStart(3, '0');
+      const newId = _nextMasterRefId('TAX', list, 'id_pajak');
       list.push({ id_pajak: newId, nama_pajak: nama, nilai_pajak: nilai });
     }
     _persistMasterRefList(MASTER_PAJAK_KEY, 'masterPajak', list);
@@ -3080,6 +3143,7 @@
     global.renderActiveView();
   };
   global.deletePajakConfirm = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterPajakList();
     const item = list.find((p) => p.id_pajak === id);
     if (!item) return;
@@ -3092,6 +3156,7 @@
     });
   };
   global.confirmDeletePajak = (id) => {
+    if (!_assertMasterRefWrite()) return;
     const list = _getMasterPajakList().filter((p) => p.id_pajak !== id);
     _persistMasterRefList(MASTER_PAJAK_KEY, 'masterPajak', list);
     S().closeModal();
@@ -4448,8 +4513,8 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="font-semibold block mb-1">Target Persentase Margin (%)</label>
-            <input id="bulkMarginPct" type="number" min="5" max="100" class="ons-input text-xs font-mono-num font-bold" value="25" oninput="window.updateBulkMarginPreview()"/>
+            <label class="font-semibold block mb-1">Target Gross Margin Penjualan (%)</label>
+            <input id="bulkMarginPct" type="number" min="5" max="85" class="ons-input text-xs font-mono-num font-bold" value="25" oninput="window.updateBulkMarginPreview()"/>
           </div>
           <div>
             <label class="font-semibold block mb-1">Pembulatan Harga Jual</label>
@@ -4466,7 +4531,7 @@
           <div id="bulkMarginPreviewList">
           ${all.slice(0, 3).map((o) => {
             const hpp = Number(o.hpp_avg || o.hpp_terakhir || 1000);
-            const simJual = Math.round((hpp * 1.25) / 100) * 100;
+            const simJual = Math.max(100, Math.round((hpp / (1 - 0.25)) / 100) * 100);
             return `<div class="flex justify-between items-center text-[11px] py-1 border-b last:border-0 border-slate-200 dark:border-slate-700">
               <span class="font-medium">${S().esc(o.nama_dagang)} (HPP ${S().rp(hpp)})</span>
               <span class="font-mono-num font-bold text-blue-600">${S().rp(o.harga_umum || 0)} &rarr; ${S().rp(simJual)}</span>
@@ -4476,7 +4541,7 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
-          <span class="text-[11px] text-slate-500">Total ${all.length} produk akan dievaluasi</span>
+          <span class="text-[11px] text-slate-500">Total ${all.length} produk akan dievaluasi (rumus Gross Margin: HPP / (1 &minus; Margin%))</span>
           <div class="flex gap-2">
             <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
             <button type="button" onclick="window.applyBulkMarginSimulation()" class="ons-btn ons-btn-primary text-xs font-bold px-4 py-2">Terapkan Margin Baru</button>
@@ -4489,12 +4554,13 @@
   global.updateBulkMarginPreview = () => {
     const box = document.getElementById('bulkMarginPreviewList');
     if (!box) return;
-    const pct = Number((document.getElementById('bulkMarginPct') || {}).value || 25);
+    const pct = Math.min(85, Math.max(1, Number((document.getElementById('bulkMarginPct') || {}).value || 25)));
+    const ratio = pct / 100;
     const rnd = Math.max(1, Number((document.getElementById('bulkMarginRound') || {}).value || 100));
     const all = (S().AppState && S().AppState.masterObat) || [];
     box.innerHTML = all.slice(0, 3).map((o) => {
       const hpp = Number(o.hpp_avg || o.hpp_terakhir || 1000);
-      const simJual = Math.round((hpp * (1 + pct / 100)) / rnd) * rnd;
+      const simJual = Math.max(rnd, Math.round((hpp / (1 - ratio)) / rnd) * rnd);
       return `<div class="flex justify-between items-center text-[11px] py-1 border-b last:border-0 border-slate-200 dark:border-slate-700">
         <span class="font-medium">${S().esc(o.nama_dagang)} (HPP ${S().rp(hpp)})</span>
         <span class="font-mono-num font-bold text-blue-600">${S().rp(o.harga_umum || 0)} &rarr; ${S().rp(simJual)}</span>
@@ -4503,7 +4569,8 @@
   };
 
   global.applyBulkMarginSimulation = async () => {
-    const pct = Number((document.getElementById('bulkMarginPct') || {}).value || 25);
+    const pct = Math.min(85, Math.max(1, Number((document.getElementById('bulkMarginPct') || {}).value || 25)));
+    const targetRatio = pct / 100;
     const rnd = Math.max(1, Number((document.getElementById('bulkMarginRound') || {}).value || 100));
     const st = S().AppState;
     const all = st.masterObat || [];
@@ -4512,12 +4579,16 @@
       const hpp = Number(o.hpp_avg || o.hpp_terakhir || 0);
       if (hpp > 0) {
         const oldH1 = Number(o.harga_umum || o.harga_jual_1 || 0);
-        let calc = hpp * (1 + pct / 100);
-        calc = Math.max(100, Math.round(calc / rnd) * rnd);
+        const oldH2 = Number(o.harga_jual_2 || o.harga_sedang || o.harga_strip || 0);
+        const oldH3 = Number(o.harga_jual_3 || o.harga_besar || o.harga_box || 0);
+        const rawCalc = hpp / (1 - targetRatio);
+        const calc = Math.max(100, Math.round(rawCalc / rnd) * rnd);
         const r2 = Number(o.rasio_2 || o.rasio_sedang || 1);
         const r3 = Number(o.rasio_3 || o.rasio_besar || 1);
-        const h2 = (o.satuan_2 && r2 > 1) ? (calc * r2) : Number(o.harga_jual_2 || o.harga_sedang || 0);
-        const h3 = (o.satuan_3 && r3 > 1) ? (calc * r3) : Number(o.harga_jual_3 || o.harga_besar || 0);
+        const scale2 = (oldH1 > 0 && oldH2 > 0 && r2 > 1) ? (oldH2 / (oldH1 * r2)) : 1;
+        const scale3 = (oldH1 > 0 && oldH3 > 0 && r3 > 1) ? (oldH3 / (oldH1 * r3)) : 1;
+        const h2 = (o.satuan_2 && r2 > 1) ? Math.max(calc, Math.round((calc * r2 * scale2) / rnd) * rnd) : oldH2;
+        const h3 = (o.satuan_3 && r3 > 1) ? Math.max(calc, Math.round((calc * r3 * scale3) / rnd) * rnd) : oldH3;
         o.harga_jual_1 = calc;
         o.harga_umum = calc;
         if (o.satuan_2 && r2 > 1) {
@@ -4728,7 +4799,7 @@
         no_faktur: b.no_faktur_pbf || fak.no_faktur_pbf || '-',
         tanggal: tgl,
         pbf: pbfName,
-        qty: Number(b.qty_masuk || b.qty_sisa || 0),
+        qty: Number(b.qty_awal || b.qty_masuk || b.qty_sisa || 0),
         hpp_unit: hpp,
         status_batch: b.status_batch || 'AKTIF',
         is_konsinyasi: Boolean(b.is_konsinyasi),
@@ -4738,19 +4809,21 @@
 
     (st.mutasiStok || []).forEach((m) => {
       if (String(m.id_obat).trim() === sId && (m.jenis_mutasi === 'PEMBELIAN_PBF' || m.jenis_mutasi === 'KONSINYASI_MASUK')) {
-        const exists = purchases.find((p) => p.no_faktur === m.referensi_id && p.hpp_unit === Number(m.hpp_unit || 0));
+        const batchRef = batches.find((b) => String(b.id_batch || '') === String(m.id_batch || '')) || null;
+        const resolvedHpp = Number((batchRef && batchRef.hpp_beli) || m.hpp_unit || o.hpp_terakhir || o.hpp_avg || 0);
+        const exists = purchases.find((p) => (m.id_batch && p.id_batch === m.id_batch) || (p.no_faktur === m.referensi_id && p.hpp_unit === resolvedHpp));
         if (!exists) {
           purchases.push({
             id_batch: m.id_batch || '-',
-            no_batch: m.no_batch || '-',
+            no_batch: (batchRef && batchRef.no_batch) || m.no_batch || '-',
             no_faktur: m.referensi_id || '-',
             tanggal: (m.timestamp || '').slice(0, 10) || '2026-10-01',
-            pbf: resolvePbfName(null, m.referensi_id),
-            qty: Number(m.jumlah_masuk || m.jumlah || 0),
-            hpp_unit: Number(m.hpp_unit || o.hpp_avg || 0),
+            pbf: resolvePbfName((batchRef && batchRef.id_pbf) || null, m.referensi_id),
+            qty: Math.abs(Number(m.qty_ubah || m.jumlah_masuk || m.jumlah || 0)),
+            hpp_unit: resolvedHpp,
             status_batch: 'MUTASI',
             is_konsinyasi: m.jenis_mutasi === 'KONSINYASI_MASUK',
-            no_sp: '-'
+            no_sp: (batchRef && batchRef.no_sp) || '-'
           });
         }
       }
@@ -4758,11 +4831,11 @@
 
     purchases.sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
 
-    const rasioBesar = Number(o.rasio_besar || 100);
-    const rasioSedang = Number(o.rasio_sedang || 10);
-    const satDasar = o.satuan_dasar || 'Unit';
-    const satBesar = o.satuan_besar || 'Box';
-    const satSedang = o.satuan_sedang || 'Strip';
+    const satDasar = o.satuan_1 || o.satuan_dasar || 'Unit';
+    const satSedang = String(o.satuan_2 || o.satuan_sedang || '').trim();
+    const satBesar = String(o.satuan_3 || o.satuan_besar || '').trim();
+    const rasioSedang = satSedang ? Math.max(1, Number(o.rasio_2 || o.rasio_sedang || 1)) : 1;
+    const rasioBesar = satBesar ? Math.max(1, Number(o.rasio_3 || o.rasio_besar || 1)) : 1;
 
     for (let i = 0; i < purchases.length; i++) {
       const cur = purchases[i];
@@ -5420,7 +5493,7 @@
           </div>
           <div class="p-2.5 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div style="color:var(--ons-text-soft)">${seeCost ? 'HPP Modal Beli (Satuan 1)' : 'Batas Buffer Min.'}</div>
-            <div class="text-sm font-extrabold font-mono-num">${seeCost ? S().rp(o.hpp_avg) : (m.min + ' ' + S().esc(s1))}</div>
+            <div class="text-sm font-extrabold font-mono-num">${seeCost ? S().rp(o.hpp_avg) : ((m.min !== null ? m.min : '-') + ' ' + S().esc(s1))}</div>
             <div class="text-[10px] ${m.marginPct !== null ? 'text-emerald-600 font-bold' : 'text-slate-400'}">${seeCost && m.marginPct !== null ? ('Markup +' + m.marginPct + '%') : 'Ambang Restok'}</div>
           </div>
           <div class="p-2.5 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
@@ -5538,7 +5611,7 @@
         <div class="p-3.5 rounded-xl border space-y-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
           <div class="flex items-center justify-between text-xs font-semibold">
             <span>Buffer Stok &amp; Ambang Restok</span>
-            <span class="font-mono-num font-bold" style="color:${m.stokTone.color}">${m.stok} / Min: ${m.min} (Max: ${m.max})</span>
+            <span class="font-mono-num font-bold" style="color:${m.stokTone.color}">${m.stok} / Min: ${m.min !== null ? m.min : '-'} (Max: ${m.max !== null ? m.max : '-'})</span>
           </div>
           <div class="ons-stock-track"><div class="ons-stock-fill ${m.stokTone.fillCls || ''}" style="width:${Math.max(m.isZero ? 0 : 4, Math.min(100, m.pct))}%;background:${m.stokTone.bar}"></div></div>
           <div class="flex justify-between text-[10.5px] text-slate-400 font-mono-num">
@@ -6841,6 +6914,10 @@
         const v = el.value;
         if (typeof v === 'number') return isNaN(v) ? def : v;
         if (v === null || v === undefined || v === '') return def;
+        if (el.type === 'number') {
+          const n = parseFloat(String(v));
+          return isNaN(n) ? def : n;
+        }
         if (typeof window.parseNumber === 'function') return window.parseNumber(v);
         const cleaned = String(v).replace(/\./g, '').replace(/,/g, '.').replace(/[^0-9.-]/g, '');
         const n = parseFloat(cleaned);
@@ -8605,7 +8682,7 @@
         </div>
       </div>` : `<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl border text-xs" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
         <span><b>Mode 1 Apotek Tunggal (${S().esc(st.cabangId || 'ONS-01')})</b> aktif — mendukung pemindahan stok antar gudang, rak &amp; chiller.</span>
-        ${S().getRole() === 'Pemilik' ? `<button type="button" onclick="window.toggleMultiBranchMode(true)" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Aktifkan Mutasi Multi-Cabang</button>` : ''}
+        ${S().getRole() === 'Pemilik' ? `<button type="button" onclick="window._callClinicalAction('toggleMultiBranchMode',[true])" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Aktifkan Mutasi Multi-Cabang</button>` : ''}
       </div>`}
     </div>`;
   }
@@ -8973,8 +9050,17 @@
   }
 
   global.setGudangTab = (t) => {
-    gudangTab = t || 'batch';
+    const req = t || 'batch';
+    const seeCost = S().canSeeFinancialCost();
+    const guarded = ['opname', 'penyesuaian', 'transfer'];
+    if (guarded.includes(req) && !seeCost && !(S().canAccessSubTab && S().canAccessSubTab('gudang', req))) {
+      if (global.toast) global.toast('Tab ini memerlukan hak akses Gudang (' + req + ').', 'warn');
+      gudangTab = 'batch';
+    } else {
+      gudangTab = req;
+    }
     if (S().AppState.subTabs) S().AppState.subTabs.gudang = gudangTab;
+    S().AppState.activeSubTab = gudangTab;
     global.renderActiveView();
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
   };
@@ -9659,12 +9745,12 @@
       const pSuhu = pagi ? Number(pagi.suhu_celcius).toFixed(1) : '-';
       const pRh = pagi ? pagi.kelembapan + '%' : '-';
       const pJam = pagi ? S().formatTgl(pagi.timestamp, true).slice(11, 16) : '-';
-      const pParaf = pagi ? (pagi.petugas_id ? pagi.petugas_id.split(' ')[0] : 'OK') : '-';
+      const pParaf = S().esc(pagi ? (pagi.petugas_id ? pagi.petugas_id.split(' ')[0] : 'OK') : '-');
 
       const sSuhu = sore ? Number(sore.suhu_celcius).toFixed(1) : '-';
       const sRh = sore ? sore.kelembapan + '%' : '-';
       const sJam = sore ? S().formatTgl(sore.timestamp, true).slice(11, 16) : '-';
-      const sParaf = sore ? (sore.petugas_id ? sore.petugas_id.split(' ')[0] : 'OK') : '-';
+      const sParaf = S().esc(sore ? (sore.petugas_id ? sore.petugas_id.split(' ')[0] : 'OK') : '-');
 
       const dayAlarm = (pagi && String(pagi.status_alarm || 'NORMAL') !== 'NORMAL') || (sore && String(sore.status_alarm || 'NORMAL') !== 'NORMAL');
       const dayKorektif = (sore && sore.tindakan_korektif && sore.tindakan_korektif !== '-') ? sore.tindakan_korektif : (pagi && pagi.tindakan_korektif && pagi.tindakan_korektif !== '-' ? pagi.tindakan_korektif : '-');
@@ -9714,8 +9800,8 @@
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:6px;padding:8px 12px;margin-bottom:14px;font-size:11px;">
-        <div><span style="color:#64748B;">Unit / Lokasi:</span><br/><b>${selectedUnit}</b></div>
-        <div><span style="color:#64748B;">Periode Pemantauan:</span><br/><b>${monthLabel}</b></div>
+        <div><span style="color:#64748B;">Unit / Lokasi:</span><br/><b>${S().esc(selectedUnit)}</b></div>
+        <div><span style="color:#64748B;">Periode Pemantauan:</span><br/><b>${S().esc(monthLabel)}</b></div>
         <div><span style="color:#64748B;">Standar Rentang:</span><br/><b style="color:${isKulkas ? '#1D4ED8' : '#059669'};">${isKulkas ? '2.0°C – 8.0°C (Cold Chain)' : '15.0°C – 25.0°C (RH ≤ 70%)'}</b></div>
         <div><span style="color:#64748B;">Alat Thermohygrometer:</span><br/><b>Digital Calibrated (TH-2025-081)</b></div>
       </div>
@@ -11259,8 +11345,8 @@
       const safetyStock = Math.max(Number(o.stok_min || 10), Math.ceil(avgHarian * 5));
       const rop = Math.ceil(avgHarian * leadHari) + safetyStock;
       const isCrit = (rop > 0 && s <= rop) || (S().isCriticalStock ? S().isCriticalStock(o, s) : s <= 0);
-      if (statusFilt === 'CRITICAL' && s > 0) return false;
-      if (statusFilt === 'LOW' && !(S().isLowStock && S().isLowStock(o, s))) return false;
+      if ((statusFilt === 'KOSONG' || statusFilt === 'CRITICAL') && s > 0) return false;
+      if ((statusFilt === 'DIBAWAH_MIN' || statusFilt === 'LOW') && !(S().isLowStock ? S().isLowStock(o, s) : (s > 0 && sMin !== null && s <= sMin))) return false;
       if (statusFilt === 'SEMUA' && !isCrit) return false;
       if (sq && !`${o.nama_dagang || ''} ${o.zat_aktif || ''} ${o.pbf_utama || ''} ${o.id_obat || ''}`.toLowerCase().includes(sq)) return false;
       return true;
@@ -11945,7 +12031,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="if(window.exportUtangUsahaExcel) window.exportUtangUsahaExcel('list')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
-            <button type="button" onclick="window.openCatatUtangModal()" class="ons-btn ons-btn-emerald text-xs font-bold shadow-sm">+ Catat Utang Manual</button>
+            <button type="button" onclick="window._callClinicalAction('openCatatUtangModal',[])" class="ons-btn ons-btn-emerald text-xs font-bold shadow-sm">+ Catat Utang Manual</button>
           </div>
         </div>
 
@@ -12003,10 +12089,10 @@
                     <td>
                       <div class="flex flex-wrap gap-1.5">
                         ${S().getRole() !== 'Pemilik' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>` : (u.is_manual ? `
-                          <button type="button" onclick="window.payManualUtang('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
+                          <button type="button" onclick="window._callClinicalAction('payManualUtang',['${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)}])" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
                         ` : `
-                          <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}', '${S().escJs(u.no_faktur)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-primary text-xs py-1 px-2">Cicil</button>
-                          <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}', '${S().escJs(u.no_faktur)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
+                          <button type="button" onclick="window._callClinicalAction('openPayHutangModal',['${S().escJs(u.id_row)}', '${S().escJs(u.no_faktur)}', ${Number(u.nominal_sisa || 0)}])" class="ons-btn ons-btn-primary text-xs py-1 px-2">Cicil</button>
+                          <button type="button" onclick="window._callClinicalAction('openPayHutangModal',['${S().escJs(u.id_row)}', '${S().escJs(u.no_faktur)}', ${Number(u.nominal_sisa || 0)}])" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Lunas</button>
                         `)}
                       </div>
                     </td>
@@ -12038,18 +12124,24 @@
                 </tr>
               </thead>
               <tbody>
-                ${payHistory.length ? payHistory.map((p, idx) => `<tr>
+                ${payHistory.length ? payHistory.map((p, idx) => {
+                  const rawRef = String(p.referensi_id || p.no_referensi || '');
+                  const akMatch = rawRef.match(/\[AKUN:([^\]]+)\]/i);
+                  const refClean = rawRef.replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
+                  const akunLabel = (akMatch && akMatch[1]) || p.akun_kas || p.metode || 'Kas Operasional Toko';
+                  return `<tr>
                   <td class="font-mono-num text-xs">${idx + 1}.</td>
-                  <td class="font-mono-num text-xs whitespace-nowrap">${S().formatTgl(p.timestamp || p.created_at || '-')}</td>
-                  <td class="font-mono-num text-xs font-bold">${S().esc(p.no_voucher || p.id_mutasi || 'KK-' + (idx + 1))}</td>
+                  <td class="font-mono-num text-xs whitespace-nowrap">${S().formatTgl(p.tanggal || p.timestamp || p.created_at || '-', true)}</td>
+                  <td class="font-mono-num text-xs font-bold">${S().esc(p.id_jurnal || p.no_voucher || p.id_mutasi || 'KK-' + (idx + 1))}</td>
                   <td class="text-xs">
-                    <div class="font-semibold">${S().esc(p.keterangan || 'Pelunasan Faktur PBF')}</div>
-                    ${p.no_referensi ? `<div class="text-[10px] font-mono-num text-slate-400">Ref: ${S().esc(p.no_referensi)}</div>` : ''}
+                    <div class="font-semibold">${S().esc(p.kategori || p.keterangan || 'Pelunasan Faktur PBF')}</div>
+                    ${refClean ? `<div class="text-[10px] font-mono-num text-slate-400">Ref: ${S().esc(refClean)}</div>` : ''}
                   </td>
-                  <td class="text-xs font-medium">${S().esc(p.akun_kas || p.metode || 'Kas Operasional Toko')}</td>
+                  <td class="text-xs font-medium">${S().esc(akunLabel)}</td>
                   <td class="text-right font-mono-num text-xs font-bold text-emerald-600">${S().rp(p.nominal || p.kredit || p.debet || 0)}</td>
                   <td><span class="badge-bpom bpom-bebas">TERBAYAR</span></td>
-                </tr>`).join('') : '<tr><td colspan="7" class="text-center py-8 text-xs">Belum ada riwayat pembayaran hutang tercatat.</td></tr>'}
+                </tr>`;
+                }).join('') : '<tr><td colspan="7" class="text-center py-8 text-xs">Belum ada riwayat pembayaran hutang tercatat.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -12212,7 +12304,8 @@
       const key = String(m.referensi_id || m.id_mutasi || 'BAR');
       const qtyAbs = Math.abs(Number(m.qty_ubah || 0));
       const obRef = (st.masterObat || []).find((o) => o.id_obat === m.id_obat) || {};
-      const hpp = Number(bRef.hpp_beli || obRef.hpp_terakhir || obRef.hpp_avg || 0);
+      const lineVal = _resolveReturPbfLineVal(st, m, bRef);
+      const hpp = (lineVal > 0 && qtyAbs > 0) ? Math.round(lineVal / qtyAbs) : Number(bRef.hpp_beli || obRef.hpp_terakhir || obRef.hpp_avg || 0);
       if (!returByNoBar[key]) {
         returByNoBar[key] = {
           no_bar: key,
@@ -12228,7 +12321,7 @@
       }
       returByNoBar[key].items.push({ nama: m.nama_dagang || obRef.nama_dagang || m.id_obat, qty: qtyAbs, batch: m.no_batch || bRef.no_batch || '-', hpp });
       returByNoBar[key].total_qty += qtyAbs;
-      returByNoBar[key].total_retur += qtyAbs * hpp;
+      returByNoBar[key].total_retur += (lineVal > 0 ? lineVal : qtyAbs * hpp);
     });
     const filteredReturHistory = returHistory.filter((r) => {
       if (returDateFrom && r.tanggal && r.tanggal < returDateFrom) return false;
@@ -12704,7 +12797,7 @@
                   <button type="button" onclick="window.toggleGrnDiskonMode()" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600">${grnHeader.diskon_mode === 'PCT' ? 'Ubah ke Rp' : 'Ubah ke %'}</button>
                 </div>
                 ${grnHeader.diskon_mode === 'PCT'
-                  ? `<input type="number" min="0" max="100" step="0.5" class="ons-input font-mono-num" value="${Number(grnHeader.diskon_pct || 0)}" oninput="window.setGrnField('diskon_pct', Number(this.value||0), true)"/>`
+                  ? `<input type="number" min="0" max="100" step="0.5" class="ons-input font-mono-num" value="${Number(grnHeader.diskon_pct || 0)}" oninput="window.setGrnField('diskon_pct', this.value, false)" onchange="window.setGrnField('diskon_pct', this.value, true)"/>`
                   : `<input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.diskon_pbf)}" oninput="window.maskNumberInput(this); window.setGrnField('diskon_pbf', window.parseNumber(this.value), true)"/>`}
               </div>
               <div>
@@ -13112,10 +13205,10 @@
                     <td><span class="badge-bpom ${isKons ? 'bpom-terbatas' : (f.status_bayar === 'LUNAS' ? 'bpom-bebas' : 'bpom-prekursor')}">${S().esc(f.status_bayar)}</span></td>
                     <td>
                       <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="window.openFakturDetailModal('${S().escJs(f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Detail</button>
+                        <button type="button" onclick="window.openFakturDetailModal('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Detail</button>
                         <button type="button" onclick="window.printFakturPembelianA4('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Cetak Bukti Penerimaan Barang Resmi (GRN A4)">Cetak GRN</button>
                         <button type="button" onclick="window.duplicateFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Duplikasi Faktur ke Form Input">Duplikat</button>
-                        ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (Number(f.sisa_hutang || 0) > 0 ? (S().getRole() === 'Pemilik' ? `<button type="button" onclick="window.openPayHutangModal('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>') : '')}
+                        ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (Number(f.sisa_hutang || 0) > 0 ? (S().getRole() === 'Pemilik' ? `<button type="button" onclick="window._callClinicalAction('openPayHutangModal',['${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)}])" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>') : '')}
                         ${f.status_bayar !== 'DIBATALKAN' ? `<button type="button" onclick="window.cancelFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-1.5 text-red-500 hover:text-red-700" title="Batalkan Faktur Pembelian" aria-label="Batalkan faktur pembelian">&times;</button>` : ''}
                       </div>
                     </td>
@@ -13199,7 +13292,7 @@
           <tbody>
             ${items.length ? items.map((b, idx) => {
               const obat = (st.masterObat || []).find((o) => o.id_obat === b.id_obat) || {};
-              const q = Number(b.qty_awal || b.qty_masuk || b.qty_sisa || 0);
+              const q = Number((b.qty_awal !== undefined && b.qty_awal !== '') ? b.qty_awal : (b.qty_masuk || b.qty_sisa || 0));
               const hpp = Number(b.hpp_beli || 0);
               return `
                 <tr style="border-bottom:1px solid #e2e8f0;">
@@ -13334,7 +13427,7 @@
     const s = S().getSellableStok(o.id_obat);
     const du = _resolveDefectaUnitMeta(o);
     const defaultQty = qtyCustom !== undefined ? Math.max(1, Number(qtyCustom)) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
-    const exist = plans.find((p) => String(p.id_obat).trim() === sId);
+    const exist = plans.find((p) => String(p.id_obat).trim() === sId && String(p.satuan || '').trim().toLowerCase() === String(du.sat || '').trim().toLowerCase());
     if (exist) {
       exist.kuantitas = Number(exist.kuantitas || 0) + defaultQty;
       exist.selected = true;
@@ -14141,6 +14234,8 @@
     const o = S().AppState.masterObat[0] || { id_obat: 'OBT-001', hpp_avg: 5000 };
     grnItems.push({
       id_obat: o.id_obat,
+      nama_dagang: o.nama_dagang || '',
+      satuan: o.satuan_1 || o.satuan_dasar || 'Unit',
       no_batch: 'B-' + new Date().getFullYear() + '-R' + (grnItems.length + 1),
       tgl_kadaluarsa: '2028-12-31',
       qty_dasar: 20,
@@ -14151,11 +14246,15 @@
   global.updateGrnItem = (idx, key, val) => {
     if (!grnItems[idx]) return;
     grnItems[idx][key] = ['hpp_unit', 'diskon_item', 'qty_dasar'].includes(key)
-      ? (window.parseNumber ? window.parseNumber(val) : Number(val || 0))
+      ? (typeof val === 'number' ? val : (window.parseNumber ? window.parseNumber(val) : Number(val || 0)))
       : val;
     if (key === 'id_obat') {
       const o = S().AppState.masterObat.find((m) => m.id_obat === val);
-      if (o) grnItems[idx].hpp_unit = Number(o.hpp_terakhir || o.hpp_avg || grnItems[idx].hpp_unit);
+      if (o) {
+        grnItems[idx].nama_dagang = o.nama_dagang || '';
+        grnItems[idx].satuan = o.satuan_1 || o.satuan_dasar || 'Unit';
+        grnItems[idx].hpp_unit = Number(o.hpp_terakhir || o.hpp_avg || grnItems[idx].hpp_unit);
+      }
       return global.renderActiveView();
     }
     if (document.getElementById('knsGrnItemsTableBody')) {
@@ -14416,20 +14515,20 @@
     const fakList = Array.isArray(st.fakturPbf) ? st.fakturPbf : [];
     const isK = (f) => String(f.status_bayar || '').toUpperCase() === 'KONSINYASI' || String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI';
     const knsFakturs = fakList.filter(isK);
-    const seenNos = new Set(knsFakturs.map((f) => String(f.no_faktur_pbf || f.id_faktur || '').trim()).filter(Boolean));
+    const seenNos = new Set(knsFakturs.map((f) => String(f.no_faktur_pbf || f.id_beli || f.id_faktur || '').trim()).filter(Boolean));
     const rows = knsFakturs.map((f) => {
-      const noFak = f.no_faktur_pbf || f.id_faktur || '-';
+      const noFak = f.no_faktur_pbf || f.id_beli || f.id_faktur || '-';
       const matchBatches = allItems.filter((it) => String(it.no_faktur_pbf || '') === String(noFak));
       const prodNames = matchBatches.map((it) => it.nama_dagang).filter(Boolean);
-      const totalVal = Number(f.total_bruto || f.netto_hutang || 0) || matchBatches.reduce((s, it) => s + (Number(it.qty_awal || 0) * Number(it.hpp_beli || 0)), 0);
+      const totalVal = Number(f.total_bruto || f.netto_hutang || 0) || matchBatches.reduce((s, it) => s + (Number(it.qty_awal || it.qty_sisa || 0) * Number(it.hpp_beli || 0)), 0);
       return {
-        key: f.id_faktur || noFak,
-        id_faktur: f.id_faktur || '',
+        key: f.id_beli || f.id_faktur || noFak,
+        id_faktur: f.id_beli || f.id_faktur || '',
         tanggal: String(f.tgl_terima || f.tgl_faktur || '').slice(0, 10),
         no_faktur_pbf: noFak,
         id_pbf: f.id_pbf || (matchBatches[0] && matchBatches[0].id_pbf) || '-',
         produk_label: prodNames.length ? `${prodNames.slice(0, 2).join(', ')}${prodNames.length > 2 ? ` (+${prodNames.length - 2})` : ''}` : `${matchBatches.length} item`,
-        qty_total: matchBatches.reduce((s, it) => s + Number(it.qty_awal || 0), 0),
+        qty_total: matchBatches.reduce((s, it) => s + Number(it.qty_awal || it.qty_sisa || 0), 0),
         total_masuk: totalVal,
         tagihan_belum_bayar: matchBatches.reduce((s, it) => s + Number(it.tagihan_belum_bayar || 0), 0),
         batches: matchBatches
@@ -14492,7 +14591,7 @@
         const hpp = Number(b.hpp_beli || 0);
         return {
           id_mutasi: m.id_mutasi || ('KRT-' + (i + 1)),
-          tanggal: String(m.tanggal || '').slice(0, 10),
+          tanggal: String(m.timestamp || m.tanggal || '').slice(0, 10),
           no_faktur_pbf: m.referensi_id || b.no_faktur_pbf || b.no_batch || '-',
           id_pbf: b.id_pbf || '-',
           nama_dagang: b.nama_dagang || m.id_obat || '-',
@@ -14501,7 +14600,7 @@
           satuan: b.satuan_dasar || 'unit',
           total_retur: qty * hpp,
           catatan: m.catatan || 'Retur barang konsinyasi tak laku',
-          petugas: m.petugas || 'Apoteker'
+          petugas: m.user_id || m.petugas || 'Apoteker'
         };
       });
     return rows;
@@ -14968,15 +15067,17 @@
 
   global.openFakturDetailModal = (idOrNo) => {
     const st = S().AppState;
-    const f = (st.fakturPbf || []).find((x) => x.id_faktur === idOrNo || x.no_faktur_pbf === idOrNo);
+    const f = (st.fakturPbf || []).find((x) => x.id_beli === idOrNo || x.id_faktur === idOrNo || x.no_faktur_pbf === idOrNo);
     if (!f) return global.toast('Data faktur tidak ditemukan.', 'warn');
     const isKons = String(f.status_bayar || '').toUpperCase() === 'KONSINYASI' || String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI';
     const dTempo = f.tgl_jatuh_tempo ? S().daysUntil(f.tgl_jatuh_tempo) : 999;
     const linkedSp = f.no_sp ? (st.suratPesanan || []).find((sp) => sp.no_sp === f.no_sp || sp.id_sp === f.id_sp) : null;
-    const linkedBatches = (st.stokBatch || []).filter((b) => (f.id_faktur && b.id_faktur === f.id_faktur) || (b.no_faktur_pbf && b.no_faktur_pbf === f.no_faktur_pbf));
+    const linkedBatches = (st.stokBatch || []).filter((b) => ((f.id_faktur && b.id_faktur === f.id_faktur) || (b.no_faktur_pbf && b.no_faktur_pbf === f.no_faktur_pbf)) && (!f.cabang_id || !b.cabang_id || String(b.cabang_id) === String(f.cabang_id)));
     const bruto = Number(f.total_bruto || f.netto_hutang || 0);
     const diskon = Number(f.diskon_pbf || 0);
     const ppn = Number(f.ppn_masukan || 0);
+    const cashback = Number(f.cashback || 0);
+    const biayaLain = Number(f.biaya_lainnya || 0);
     const netto = Number(f.netto_hutang || 0);
     const sisa = Number(f.sisa_hutang || 0);
     const terbayar = isKons ? 0 : Math.max(0, netto - sisa);
@@ -15002,6 +15103,8 @@
           <div class="flex justify-between"><span>Total Bruto</span><span class="font-mono-num font-semibold">${S().rp(bruto)}</span></div>
           <div class="flex justify-between"><span>Diskon Faktur PBF</span><span class="font-mono-num text-emerald-600">- ${S().rp(diskon)}</span></div>
           <div class="flex justify-between"><span>PPN Masukan</span><span class="font-mono-num">+ ${S().rp(ppn)}</span></div>
+          ${cashback > 0 ? `<div class="flex justify-between"><span>Cashback PBF</span><span class="font-mono-num text-emerald-600">- ${S().rp(cashback)}</span></div>` : ''}
+          ${biayaLain > 0 ? `<div class="flex justify-between"><span>Biaya Lainnya</span><span class="font-mono-num">+ ${S().rp(biayaLain)}</span></div>` : ''}
           <div class="flex justify-between pt-1.5 border-t font-bold" style="border-color:var(--ons-border)"><span>Netto Tagihan Faktur</span><span class="font-mono-num">${isKons ? 'Titip Jual (Rp 0 Hutang Awal)' : S().rp(netto)}</span></div>
           ${!isKons ? `
             <div class="flex justify-between"><span>Sudah Dibayar / Retur</span><span class="font-mono-num text-emerald-600">${S().rp(terbayar)}</span></div>
@@ -15015,7 +15118,8 @@
             <div class="max-h-40 overflow-y-auto border rounded-xl divide-y text-xs" style="border-color:var(--ons-border)">
               ${linkedBatches.map((b) => {
                 const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
-                return `<div class="p-2 flex items-center justify-between gap-2"><div><b>${S().esc(ob ? ob.nama_dagang : b.id_obat)}</b> <span class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${S().esc(b.no_batch)} &bull; ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))}</span></div><span class="font-mono-num font-bold">Sisa ${b.qty_sisa}/${b.qty_awal}</span></div>`;
+                const qAwal = (b.qty_awal !== undefined && b.qty_awal !== '') ? b.qty_awal : b.qty_sisa;
+                return `<div class="p-2 flex items-center justify-between gap-2"><div><b>${S().esc(ob ? ob.nama_dagang : b.id_obat)}</b> <span class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${S().esc(b.no_batch)} &bull; ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))}</span></div><span class="font-mono-num font-bold">Sisa ${b.qty_sisa}/${qAwal}</span></div>`;
               }).join('')}
             </div>
           </div>
@@ -15209,8 +15313,8 @@
         <div class="ons-card p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="font-bold text-xs">Pilih Batch Stok Aktif untuk Diretur (${poolBatches.length} batch tersedia)</div>
-            <div class="flex items-center gap-2">
-              <select id="returAddBatchSel" class="ons-select text-xs w-72">
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <select id="returAddBatchSel" class="ons-select text-xs w-full sm:w-72">
                 ${poolBatches.map((b) => {
                   const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat) || {};
                   return `<option value="${S().esc(b.id_batch)}">${S().esc(ob.nama_dagang || b.id_obat)} | ${S().esc(b.no_batch)} | ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))} (Sisa ${b.qty_sisa})</option>`;
@@ -15234,7 +15338,7 @@
                   <td class="text-right font-mono-num text-xs">${S().rp(it.hpp)}</td>
                   <td><input type="number" min="0" class="ons-input text-xs font-mono-num text-right w-24 py-1 min-h-0" value="${it.harga_retur}" onchange="window.updateReturFormItem(${idx}, 'harga_retur', Number(this.value||0))"/></td>
                   <td class="text-right font-mono-num text-xs font-bold">${it.stok_gudang}</td>
-                  <td class="text-right font-mono-num text-xs font-bold">${S().rp(Number(it.qty_retur || 0) * Number(it.harga_retur || 0))}</td>
+                  <td id="returLineSub_${idx}" class="text-right font-mono-num text-xs font-bold">${S().rp(Number(it.qty_retur || 0) * Number(it.harga_retur || 0))}</td>
                   <td><button type="button" onclick="window.removeReturFormItem(${idx})" aria-label="Hapus item retur" class="text-xs text-red-600 font-bold px-1.5">&times;</button></td>
                 </tr>`).join('') : '<tr><td colspan="11" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Pilih batch stok di atas lalu klik <b>+ Tambah Produk</b>.</td></tr>'}
               </tbody>
@@ -15243,7 +15347,7 @@
         </div>
       </div>
       <div class="ons-ws-footer flex flex-wrap items-center justify-between gap-2">
-        <div class="text-xs font-extrabold text-blue-600 font-mono-num">TOTAL RETUR: ${S().rp(totalReturRp)}</div>
+        <div id="returGrandTotalText" class="text-xs font-extrabold text-blue-600 font-mono-num">TOTAL RETUR: ${S().rp(totalReturRp)}</div>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
           <button type="button" onclick="window.saveReturDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
@@ -15329,7 +15433,14 @@
     if (!it) return;
     if (field === 'qty_retur') it.qty_retur = Math.min(it.stok_gudang, Math.max(1, Number(val || 1)));
     else if (field === 'harga_retur') it.harga_retur = Math.max(0, Number(val || 0));
-    S().openModal(_renderCreateReturModalHtml(), 'full');
+    const subEl = document.getElementById('returLineSub_' + idx);
+    if (subEl) subEl.textContent = S().rp(Number(it.qty_retur || 0) * Number(it.harga_retur || 0));
+    const totEl = document.getElementById('returGrandTotalText');
+    if (totEl) {
+      const grand = returFormState.items.reduce((s, r) => s + (Number(r.qty_retur || 0) * Number(r.harga_retur || 0)), 0);
+      totEl.textContent = 'TOTAL RETUR: ' + S().rp(grand);
+    }
+    if (!subEl || !totEl) S().openModal(_renderCreateReturModalHtml(), 'full');
   };
 
   global.removeReturFormItem = (idx) => {
@@ -15420,8 +15531,12 @@
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Pembelian ke PBF', plainText: 'Konfirmasi Retur Pembelian ke PBF (' + returFormState.metode + '):\nProses retur ' + returFormState.items.length + ' item produk (No. BAR: ' + noBar + ')?', confirmText: 'Ya, Proses Retur' }))) return;
       const fullAlasan = `${returFormState.alasan} [${returFormState.metode}] ${returFormState.catatan || ''}`.trim();
       let totalVal = 0;
+      const baseRepBatch = String(returFormState.no_batch_pengganti || '').trim();
       for (let i = 0; i < returFormState.items.length; i++) {
         const it = returFormState.items[i];
+        const repBatchItem = (returFormState.metode === 'TUKAR_BARANG' && baseRepBatch && returFormState.items.length > 1)
+          ? `${baseRepBatch}-${i + 1}`
+          : baseRepBatch;
         const res = await API().callApi('pengadaan.returBar', {
           id_batch: it.id_batch,
           qty_retur: Number(it.qty_retur || 1),
@@ -15431,7 +15546,7 @@
           tanggal: returFormState.tanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
           supplier: returFormState.supplier || '',
           gudang: returFormState.gudang || 'Gudang Utama',
-          no_batch_pengganti: returFormState.no_batch_pengganti || '',
+          no_batch_pengganti: repBatchItem,
           ed_pengganti: returFormState.ed_pengganti || '',
           no_bar: noBar,
           alasan: fullAlasan
@@ -16467,8 +16582,8 @@
           <div style="width:38%;">
             <div>Mengetahui &amp; Menyetujui,<br/>Apoteker Penanggung Jawab (APJ)</div>
             <div style="height:35px;"></div>
-            <div style="font-weight:bold;text-decoration:underline;">${prof.nama_pemilik || 'Apoteker Penanggung Jawab'}</div>
-            <div>SIPA: ${prof.sipa_pemilik || '-'}</div>
+            <div style="font-weight:bold;text-decoration:underline;">${S().esc(prof.nama_pemilik || 'Apoteker Penanggung Jawab')}</div>
+            <div>SIPA: ${S().esc(prof.sipa_pemilik || '-')}</div>
           </div>
         </div>
       </div>
@@ -16953,7 +17068,7 @@
           </div>
           <div>
             <label class="font-bold block mb-1">Tanggal Jatuh Tempo Setoran</label>
-            <input type="date" id="knsInpTglTempo" class="ons-input text-xs" value="${S().esc(grnHeader.tgl_jatuh_tempo || S().localYmd ? S().localYmd(30) : new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))}" onchange="window.setGrnField('tgl_jatuh_tempo', this.value, false)"/>
+            <input type="date" id="knsInpTglTempo" class="ons-input text-xs" value="${S().esc(grnHeader.tgl_jatuh_tempo || (S().localYmd ? S().localYmd(30) : new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)))}" onchange="window.setGrnField('tgl_jatuh_tempo', this.value, false)"/>
           </div>
         </div>
 
@@ -17016,13 +17131,13 @@
                         <input type="date" onchange="window.updateGrnItemField(${idx}, 'tgl_kadaluarsa', this.value)" value="${S().esc(S().normalizeDateIso ? S().normalizeDateIso(it.tgl_kadaluarsa) : (it.tgl_kadaluarsa || ''))}" class="ons-input text-xs"/>
                       </td>
                       <td>
-                        <input type="number" min="1" oninput="window.updateGrnItemField(${idx}, 'qty_dasar', this.value)" value="${Number(it.qty_dasar || 1)}" class="ons-input text-xs font-mono-num text-right"/>
+                        <input type="number" min="1" oninput="window.updateGrnItemField(${idx}, 'qty_dasar', Number(this.value||0))" value="${Number(it.qty_dasar || 1)}" class="ons-input text-xs font-mono-num text-right"/>
                       </td>
                       <td>
                         <input type="text" value="${S().esc(it.satuan || 'Unit')}" readonly class="ons-input text-xs bg-slate-100 dark:bg-slate-800 text-slate-500"/>
                       </td>
                       <td>
-                        <input type="number" min="0" oninput="window.updateGrnItemField(${idx}, 'hpp_unit', this.value)" value="${Number(it.hpp_unit || 0)}" class="ons-input text-xs font-mono-num text-right"/>
+                        <input type="number" min="0" oninput="window.updateGrnItemField(${idx}, 'hpp_unit', Number(this.value||0))" value="${Number(it.hpp_unit || 0)}" class="ons-input text-xs font-mono-num text-right"/>
                       </td>
                       <td id="knsGrnSub_${idx}" class="text-right font-mono-num font-bold text-xs text-blue-600">
                         ${S().rp(subTot)}
@@ -17140,18 +17255,19 @@
         grnActiveDraftId = '';
       }
 
-      // Set subtab to 'masuk'
-      konsSubTab = 'masuk';
       const st = S().AppState;
-      if (st) {
-        st.activeView = 'konsinyasi';
-        if (!st.subTabs) st.subTabs = {};
-        st.subTabs.konsinyasi = 'masuk';
-        st.activeSubTab = 'masuk';
+      const redirectedToHarga = Boolean(st && Array.isArray(st._lastHppAlerts) && st._lastHppAlerts.length);
+      if (!redirectedToHarga) {
+        konsSubTab = 'masuk';
+        if (st) {
+          st.activeView = 'konsinyasi';
+          if (!st.subTabs) st.subTabs = {};
+          st.subTabs.konsinyasi = 'masuk';
+          st.activeSubTab = 'masuk';
+        }
+        global.toast('Penerimaan Konsinyasi ' + noFaktur + ' sukses masuk stok!', 'ok');
+        global.renderActiveView();
       }
-
-      global.toast('Penerimaan Konsinyasi ' + noFaktur + ' sukses masuk stok!', 'ok');
-      global.renderActiveView();
 
       // Offer print
       setTimeout(() => {
@@ -17670,7 +17786,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.129.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.130.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

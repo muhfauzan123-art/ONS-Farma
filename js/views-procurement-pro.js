@@ -1305,9 +1305,9 @@
             <!-- Date Range Picker with Quick Presets -->
             <div class="w-full sm:w-auto inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs shadow-xs">
               <svg class="w-3.5 h-3.5 ml-1 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              <input type="date" aria-label="Filter Tanggal SP Dari" class="ons-input !min-h-0 h-7 border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" value="${S().esc(spDateFrom)}" onchange="window.setSpDateRange('from', this.value)"/>
+              <input type="date" aria-label="Filter Tanggal SP Dari" class="ons-input min-h-0 h-7 border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" style="min-height:0" value="${S().esc(spDateFrom)}" onchange="window.setSpDateRange('from', this.value)"/>
               <span class="text-slate-300 dark:text-slate-600">&ndash;</span>
-              <input type="date" aria-label="Filter Tanggal SP Sampai" class="ons-input !min-h-0 h-7 border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" value="${S().esc(spDateTo)}" onchange="window.setSpDateRange('to', this.value)"/>
+              <input type="date" aria-label="Filter Tanggal SP Sampai" class="ons-input min-h-0 h-7 border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" style="min-height:0" value="${S().esc(spDateTo)}" onchange="window.setSpDateRange('to', this.value)"/>
               ${(spDateFrom || spDateTo) ? `<button type="button" onclick="window.setSpQuickDate('ALL')" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 font-bold" title="Reset Rentang Tanggal">&times;</button>` : ''}
             </div>
 
@@ -1775,7 +1775,7 @@
                       <td class="text-right font-mono-num text-xs">${sedangSys > 0 ? `<span class="badge-bpom bpom-terbatas">${sedangSys}${baseSat ? ` ${S().esc(baseSat)}` : ''}</span>` : '0'}</td>
                       <td>
                         <input type="number" min="1" data-sp-row="${idx}" data-sp-field="qty" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0 text-right" value="${qtyOrder}" onchange="window.updateSpDraftQty(${idx}, this.value)"/>
-                        ${showConv ? `<div class="text-[10px] font-mono-num text-blue-600 dark:text-blue-400 font-bold text-right mt-0.5 whitespace-nowrap">= ${qtyBaseTotal} ${S().esc(baseSat)}</div>` : ''}
+                        <div id="spDraftBaseQty_${idx}" class="text-[10px] font-mono-num text-blue-600 dark:text-blue-400 font-bold text-right mt-0.5 whitespace-nowrap ${showConv ? '' : 'hidden'}">= ${qtyBaseTotal} ${S().esc(baseSat)}</div>
                       </td>
                       <td>
                         <select aria-label="Pilih satuan konversi pesanan" style="min-width:155px" class="ons-select text-xs py-1 min-h-0 w-full" onchange="window.changeSpDraftUnit(${idx}, this.value)">
@@ -1788,9 +1788,9 @@
                       </td>
                       <td>
                         <input type="number" min="0" data-sp-row="${idx}" data-sp-field="hpp_terakhir" class="ons-input w-24 text-xs font-mono-num py-1 min-h-0 text-right" value="${hppVal}" onchange="window.updateSpDraftField(${idx}, 'hpp_terakhir', this.value)"/>
-                        ${showConv ? `<div class="text-[9.5px] font-mono-num mt-0.5 text-right whitespace-nowrap" style="color:var(--ons-text-soft)">${S().rp(hppPerBase)}/${S().esc(baseSat)}</div>` : ''}
+                        <div id="spDraftBaseHpp_${idx}" class="text-[9.5px] font-mono-num mt-0.5 text-right whitespace-nowrap ${showConv ? '' : 'hidden'}" style="color:var(--ons-text-soft)">${S().rp(hppPerBase)}/${S().esc(baseSat)}</div>
                       </td>
-                      <td class="font-mono-num text-xs font-bold text-right whitespace-nowrap">${S().rp(qtyOrder * hppVal)}</td>
+                      <td id="spDraftSubCell_${idx}" class="font-mono-num text-xs font-bold text-right whitespace-nowrap">${S().rp(qtyOrder * hppVal)}</td>
                       <td><input data-sp-row="${idx}" data-sp-field="keterangan" class="ons-input text-xs w-28 py-1 min-h-0" value="${S().esc(it.keterangan || '')}" placeholder="Catatan item..." onchange="window.updateSpDraftField(${idx}, 'keterangan', this.value)"/></td>
                       <td><button type="button" onclick="window.removeSpDraftItem(${idx})" class="text-xs text-red-600 font-bold px-1.5 py-1">Hapus</button></td>
                     </tr>`;
@@ -1813,7 +1813,7 @@
         </div>
       </div>
       <div class="ons-ws-footer flex flex-wrap items-center justify-between gap-2">
-        <div class="text-xs font-extrabold text-blue-600 font-mono-num">TOTAL PESANAN: ${S().rp(estTotal)}</div>
+        <div id="spDraftFooterTotal" class="text-xs font-extrabold text-blue-600 font-mono-num">TOTAL PESANAN: ${S().rp(estTotal)}</div>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
           <button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
@@ -2136,7 +2136,7 @@
       const o = (st.masterObat || []).find((m) => m.id_obat === it.id_obat);
       const itemGol = o && typeof global.resolveObatJenisSp === 'function'
         ? global.resolveObatJenisSp(o)
-        : (it.golongan_bpom || it.jenis_sp || spDraftGol);
+        : (it.jenis_sp || (typeof global.resolveObatJenisSp === 'function' && it.golongan_bpom ? global.resolveObatJenisSp(it) : spDraftGol));
       return itemGol === spDraftGol;
     });
 
@@ -2342,10 +2342,35 @@
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
+  function _refreshSpDraftRowTotalsDom(idx) {
+    const it = spDraftItems[idx];
+    if (it) {
+      const f = _resolveSpItemFaktor(it);
+      const q = Math.max(1, Number(it.qty || 1));
+      const h = Math.max(0, Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || 0)));
+      const obRef = (it.id_obat && !String(it.id_obat).startsWith('CUSTOM-'))
+        ? (S().AppState.masterObat || []).find((m) => String(m.id_obat) === String(it.id_obat))
+        : null;
+      const baseSat = String(it.satuan_dasar_obat || (obRef && (obRef.satuan_1 || obRef.satuan_dasar)) || it.satuan || 'Unit').trim();
+      const subEl = document.getElementById('spDraftSubCell_' + idx);
+      if (subEl) subEl.textContent = S().rp(q * h);
+      const baseQtyEl = document.getElementById('spDraftBaseQty_' + idx);
+      if (baseQtyEl && f > 1) baseQtyEl.textContent = '= ' + (q * f) + ' ' + baseSat;
+      const baseHppEl = document.getElementById('spDraftBaseHpp_' + idx);
+      if (baseHppEl && f > 1) baseHppEl.textContent = S().rp(Math.round(h / f)) + '/' + baseSat;
+    }
+    const grand = spDraftItems.reduce((s, r) => s + (Math.max(1, Number(r.qty || 1)) * Math.max(0, Number(r.hpp_terakhir !== undefined ? r.hpp_terakhir : (r.hpp_unit || 0)))), 0);
+    const hdrBadge = document.getElementById('spDraftEstTotalBadge');
+    if (hdrBadge) hdrBadge.textContent = 'TOTAL ' + S().rp(grand);
+    const ftrTotal = document.getElementById('spDraftFooterTotal');
+    if (ftrTotal) ftrTotal.textContent = 'TOTAL PESANAN: ' + S().rp(grand);
+  }
+
   global.updateSpDraftField = (idx, field, val) => {
     const it = spDraftItems[idx];
     if (!it) return;
     const f = _resolveSpItemFaktor(it);
+    let needModalRebuild = false;
     if (field === 'hpp_terakhir') {
       const unitHpp = Math.max(0, Number(val || 0));
       it.hpp_terakhir = unitHpp;
@@ -2360,9 +2385,14 @@
         it.satuan = it[field];
         it.satuan_pesan = it[field];
         it.satuan_dasar = it[field];
+        needModalRebuild = true;
       }
     }
-    S().openModal(buildCreateSpModalHtml(), 'full');
+    if (needModalRebuild) {
+      S().openModal(buildCreateSpModalHtml(), 'full');
+    } else {
+      _refreshSpDraftRowTotalsDom(idx);
+    }
   };
 
   global.updateSpDraftQty = (idx, val) => {
@@ -2371,7 +2401,7 @@
       spDraftItems[idx].qty = Math.max(1, Number(val || 1));
       spDraftItems[idx].qty_dasar = spDraftItems[idx].qty * f;
     }
-    S().openModal(buildCreateSpModalHtml(), 'full');
+    _refreshSpDraftRowTotalsDom(idx);
   };
 
   global.removeSpDraftItem = (idx) => {
@@ -2390,7 +2420,9 @@
       // BPOM CDOB Segregation check: All items must match spDraftGol
       for (const it of spDraftItems) {
         const o = (S().AppState.masterObat || []).find((m) => m.id_obat === it.id_obat);
-        const itemGol = o && typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp(o) : (it.golongan_bpom || 'REGULER');
+        const itemGol = o && typeof global.resolveObatJenisSp === 'function'
+          ? global.resolveObatJenisSp(o)
+          : (it.jenis_sp || (typeof global.resolveObatJenisSp === 'function' && it.golongan_bpom ? global.resolveObatJenisSp(it) : 'REGULER'));
         if (itemGol !== spDraftGol) {
           throw new Error(`Pelanggaran Regulasi BPOM: Obat "${it.nama_dagang}" terdeteksi golongan ${itemGol}, TIDAK BOLEH dicampur ke dalam SP ${spDraftGol}. Harap hapus item tersebut dan terbitkan SP tersendiri.`);
         }
@@ -2500,6 +2532,7 @@
     if (alasan === null) return;
     try {
       await API().callApi('sp.cancel', { id_sp: idSp, alasan: (alasan || '').trim() || 'Dibatalkan oleh staf apotek' }, { isWrite: true });
+      if (typeof S().closeModal === 'function') S().closeModal();
       global.toast('Surat Pesanan ' + (sp.no_sp || idSp) + ' berhasil dibatalkan.', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
@@ -3416,7 +3449,9 @@
       const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
       if (o) {
         const h1 = priceDraftEdits[idObat].harga_jual_1 !== undefined ? Number(priceDraftEdits[idObat].harga_jual_1) : Number(o.harga_jual_1 || o.harga_umum || 0);
-        const hppRef = Math.max(Number(o.hpp_terakhir || 0), Number(o.hpp_avg || 0));
+        const hppLast = Number(o.hpp_terakhir || 0);
+        const hppAvg = Number(o.hpp_avg || 0);
+        const hppRef = priceHppBasis === 'AVG' ? (hppAvg || hppLast) : (hppLast || hppAvg);
         const pct = h1 > 0 ? Math.round(((h1 - hppRef) / h1) * 1000) / 10 : 0;
         const cls = pct >= priceTargetMargin ? 'text-emerald-600' : (pct > 0 ? 'text-amber-600' : 'text-red-600');
         marginCell.innerHTML = `<div class="font-extrabold ${cls}">${pct}%</div><div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(h1 - hppRef)}</div>`;

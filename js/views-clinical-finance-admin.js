@@ -2553,7 +2553,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.addRacikanToPos = () => {
     ensureRacikanInit();
     const st = S().AppState;
-    const cfg = (typeof S().getStoreConfig === 'function' ? S().getStoreConfig() : {}) || {};
+    const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
     const allowNeg = !!cfg.allow_negative_stock;
     const cart = st.carts[st.activeCartIdx] || st.carts[0];
     if (!cart) return;
@@ -6293,10 +6293,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const modalDefault = actShift ? Number(actShift.modal_awal !== undefined && actShift.modal_awal !== '' ? actShift.modal_awal : 0) : 300000;
     const drawerTxList = (typeof global._getCashDrawerTx === 'function') ? global._getCashDrawerTx() : [];
     const todayDrawerTx = drawerTxList.filter((tx) => {
-      if (actShift && shiftStartTs && (tx.tgl || tx.tanggal || tx.created_at)) {
-        return String(tx.tgl || tx.tanggal || tx.created_at) >= shiftStartTs.slice(0, 10);
+      if (actShift && tx.shift_id && String(tx.shift_id) !== 'SHF-AKTIF') {
+        return String(tx.shift_id) === String(actShift.id_shift);
       }
       const rawTgl = tx.tgl || tx.tanggal || tx.created_at || '';
+      if (actShift && shiftStartTs && rawTgl) {
+        const txS = String(rawTgl);
+        return (txS.length > 10 && shiftStartTs.length > 10)
+          ? txS >= shiftStartTs
+          : txS.slice(0, 10) >= shiftStartTs.slice(0, 10);
+      }
       const tgl = rawTgl ? _localYmdFin(rawTgl) : '';
       return !tgl || tgl === todayIso;
     });
@@ -7132,16 +7138,36 @@ S. 2 dd 1 tab p.c
     if (!noSalinan || !pasien || !dokter) return global.toast('No. Salinan, nama pasien, dan dokter wajib diisi!', 'warn');
 
     const prof = (typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {}) || {};
+    const parseRomanSimple = (tok) => {
+      const m = { I: 1, V: 5, X: 10, L: 50, C: 100 };
+      const s = String(tok || '').toUpperCase().trim();
+      if (!s || !/^[IVXLC]+$/.test(s)) return 0;
+      let total = 0;
+      for (let i = 0; i < s.length; i++) {
+        const cur = m[s[i]] || 0;
+        const nxt = m[s[i + 1]] || 0;
+        total += cur < nxt ? -cur : cur;
+      }
+      return total > 0 && total <= 500 ? total : 0;
+    };
     const items = rincian.split('--').map((block, idx) => {
-      const lines = block.trim().split('\n');
+      const lines = block.trim().split('\n').filter(Boolean);
       const firstLine = lines[0] || ('Obat ' + (idx + 1));
       const secondLine = lines.slice(1).join(' ') || '-';
+      const numMatch = firstLine.match(/\b(?:No\.?\s*|Qty\.?\s*)(\d+)\b/i);
+      const romanMatch = !numMatch ? firstLine.match(/\bNo\.?\s*([IVXLC]+)\b/i) : null;
+      const qtyResep = numMatch
+        ? Math.max(1, Number(numMatch[1]))
+        : (romanMatch ? Math.max(1, parseRomanSimple(romanMatch[1]) || 10) : 10);
+      const isNeDet = /\bne\s*det\b|\bnedet\b/i.test(firstLine);
+      const detCountMatch = firstLine.match(/\bdet\s+(\d+)\b/i);
+      const qtyAmbil = isNeDet ? 0 : (detCountMatch ? Math.max(0, Number(detCountMatch[1])) : qtyResep);
       return {
         nama_dagang: firstLine.replace(/^R\/\s*/i, ''),
-        qty_resep: 10,
-        qty_ambil: 10,
+        qty_resep: qtyResep,
+        qty_ambil: qtyAmbil,
         signa: secondLine.replace(/^S\.\s*/i, ''),
-        flag: firstLine.includes('ne det') ? 'ne det' : 'det'
+        flag: isNeDet ? 'ne det' : (detCountMatch ? ('det ' + qtyAmbil) : 'det')
       };
     });
 
@@ -10117,8 +10143,13 @@ S. 2 dd 1 tab p.c
     global.toast('Memproses ' + underItems.length + ' produk understock ke Surat Pesanan otomatis...', 'ok');
     if (typeof global.navigateView === 'function') {
       global.navigateView('defecta', 'order');
-      if (typeof global.generateSpFromDefecta === 'function') {
-        global.generateSpFromDefecta();
+      const triggerSp = () => {
+        if (typeof global.generateSpFromDefecta === 'function') global.generateSpFromDefecta();
+      };
+      if (typeof window.ensureErpGroup === 'function') {
+        window.ensureErpGroup('inventory').then(triggerSp).catch(() => {});
+      } else {
+        triggerSp();
       }
     }
   };
@@ -12973,7 +13004,7 @@ S. 2 dd 1 tab p.c
   // ── MODAL INPUT PRESENSI BARU ──
   global.openInputPresensiModal = () => {
     const staffList = _getStaffList();
-    const cfg = (typeof S().getStoreConfig === 'function' ? S().getStoreConfig() : {}) || {};
+    const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
     const needFoto = Boolean(cfg.wajib_foto_presensi);
     const needGps = Boolean(cfg.wajib_gps_presensi);
     const todayStr = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
@@ -13081,7 +13112,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.saveInputPresensi = () => {
-    const cfg = (typeof S().getStoreConfig === 'function' ? S().getStoreConfig() : {}) || {};
+    const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
     const fotoEl = document.getElementById('inpPrsFoto');
     const gpsEl = document.getElementById('inpPrsGps');
     if (cfg.wajib_foto_presensi && fotoEl && (!fotoEl.files || !fotoEl.files.length)) {
@@ -16233,7 +16264,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.129.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.130.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -18205,7 +18236,7 @@ S. 2 dd 1 tab p.c
       : (mobilePreviewBp === '768px'
         ? { label: 'Tablet (768px)', cols: '2–3 Kolom Adaptif', desc: 'Cocok untuk asisten apoteker cek rak gudang FEFO & stok opname berjalan.' }
         : { label: 'Mobile HP (390px)', cols: '2 Kolom + Bottom Nav', desc: 'Ergonomis di genggaman dengan tombol sentuh minimal 44px dan navigasi bawah 5 ikon.' });
-    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.129.0';
+    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.130.0';
     const isDemo = API().isDemoMode();
 
     return `<div class="space-y-4 ons-view-enter">
@@ -18378,8 +18409,60 @@ S. 2 dd 1 tab p.c
     if (!cartEntries.length) {
       return global.toast('Tidak ada obat dari E-Resep ini yang cocok dengan Master Obat. Pilih manual di Kasir POS.', 'warn');
     }
-    const cart = st.carts[st.activeCartIdx];
+    let cart = st.carts[st.activeCartIdx];
     const mem = (st.members || []).find((m) => m.id_member === rx.pasien_id || m.nama_pasien === rx.nama_pasien);
+    const builtItems = cartEntries.map(({ obat: o, qty, aturan_pakai }) => {
+      const itemObj = {
+        id_obat: o.id_obat,
+        nama_dagang: o.nama_dagang,
+        qty: qty,
+        satuan: o.satuan_1 || o.satuan_dasar || 'Unit',
+        faktor_konversi: 1,
+        harga_jual: Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0)),
+        aturan_pakai: aturan_pakai || '',
+        unitOptions: []
+      };
+      if (typeof window._repriceCartItem === 'function') {
+        window._repriceCartItem(o, itemObj, mem ? 'MEMBER' : 'UMUM');
+      }
+      return itemObj;
+    });
+    if (cart && cart.items && cart.items.length > 0) {
+      const emptyIdx = st.carts.findIndex((c) => !c.items || c.items.length === 0);
+      if (emptyIdx >= 0) {
+        st.activeCartIdx = emptyIdx;
+        cart = st.carts[emptyIdx];
+      } else if (st.carts.length < 4) {
+        st.carts.push({
+          id: 'K' + (st.carts.length + 1),
+          label: 'E-Resep ' + String(idKlinis).slice(-4),
+          channel: 'Resep WA',
+          id_member: mem ? mem.id_member : 'UMUM',
+          items: [],
+          diskon_global: 0
+        });
+        st.activeCartIdx = st.carts.length - 1;
+        cart = st.carts[st.activeCartIdx];
+      } else if (typeof window.onsConfirmAction === 'function') {
+        return window.onsConfirmAction({
+          tone: 'warn',
+          title: 'Ganti Isi Keranjang Aktif?',
+          plainText: 'Semua 4 keranjang kasir sedang terisi item. Timpa keranjang aktif dengan obat dari E-Resep ' + idKlinis + '?',
+          confirmText: 'Ya, Timpa Keranjang'
+        }).then((ok) => {
+          if (!ok) return;
+          cart.label = 'E-Resep ' + String(idKlinis).slice(-4);
+          cart.channel = 'Resep WA';
+          cart.id_member = mem ? mem.id_member : 'UMUM';
+          cart.pelanggan_nama = rx.nama_pasien;
+          cart.no_wa = rx.no_wa_pasien || (mem && mem.no_hp) || '';
+          cart.kode_eksternal = idKlinis;
+          cart.items = builtItems;
+          global.toast(cartEntries.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
+          global.navigateView('pos');
+        });
+      }
+    }
     if (cart) {
       cart.label = 'E-Resep ' + String(idKlinis).slice(-4);
       cart.channel = 'Resep WA';
@@ -18387,22 +18470,7 @@ S. 2 dd 1 tab p.c
       cart.pelanggan_nama = rx.nama_pasien;
       cart.no_wa = rx.no_wa_pasien || (mem && mem.no_hp) || '';
       cart.kode_eksternal = idKlinis;
-      cart.items = cartEntries.map(({ obat: o, qty, aturan_pakai }) => {
-        const itemObj = {
-          id_obat: o.id_obat,
-          nama_dagang: o.nama_dagang,
-          qty: qty,
-          satuan: o.satuan_1 || o.satuan_dasar || 'Unit',
-          faktor_konversi: 1,
-          harga_jual: Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0)),
-          aturan_pakai: aturan_pakai || '',
-          unitOptions: []
-        };
-        if (typeof window._repriceCartItem === 'function') {
-          window._repriceCartItem(o, itemObj, cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
-        }
-        return itemObj;
-      });
+      cart.items = builtItems;
     }
     global.toast(cartEntries.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
     global.navigateView('pos');
@@ -18479,13 +18547,17 @@ S. 2 dd 1 tab p.c
     u.status_aktif = nextStatus;
     if (typeof S().saveState === 'function') S().saveState();
     if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
+      const branchFallback = u.role === 'Pemilik'
+        ? (st.cabangId || 'ONS-01')
+        : ((st.cabangId && st.cabangId !== 'ALL') ? st.cabangId : 'ONS-01');
+      const safeBranch = (u.cabang_id && (u.role === 'Pemilik' || u.cabang_id !== 'ALL')) ? u.cabang_id : branchFallback;
       try {
         await API().callApi('users.save', {
           id_user: u.id_user,
           username: u.username,
           nama_lengkap: u.nama_lengkap,
           role: u.role,
-          cabang_id: u.cabang_id || st.cabangId,
+          cabang_id: safeBranch,
           status_aktif: nextStatus
         }, { isWrite: true });
       } catch (e) {
