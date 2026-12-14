@@ -5334,16 +5334,15 @@ html.dark .ons-alert-warning {
   to   { opacity: 1; transform: translateX(0); }
 }
 
-/* ---- 4. MOBILE RESPONSIVE FIXES (768px) ---- */
-@media (max-width: 768px) {
+/* ---- 4. MOBILE RESPONSIVE FIXES (< 768px) ---- */
+@media (max-width: 767.98px) {
   /* Tabel bisa scroll horizontal */
   .ons-table-wrap,
   .overflow-x-auto {
     overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
     -webkit-overflow-scrolling: touch;
   }
-  .ons-table {
+  .ons-table:not(.ons-table-compact):not(.is-compact) {
     min-width: 560px;
   }
 
@@ -6926,6 +6925,7 @@ html.dark .ons-ws-modal:not(.is-full) {
     padding: 0.6rem 0.75rem !important;
   }
 
+@media (max-width: 639.98px) {
   /* 8. Mobile Bottom-Sheet Modal */
   .modal-backdrop,
   .ons-ws-modal-backdrop {
@@ -6944,7 +6944,9 @@ html.dark .ons-ws-modal:not(.is-full) {
     margin: 0 !important;
     animation: onsBottomSheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
   }
+}
 
+@media (max-width: 767.98px) {
   /* 9. Mobile Safe Bottom Scroll Space */
   #mainViewSlot,
   .ons-main-scroll {
@@ -9211,11 +9213,10 @@ html, body {
     max-width: 100% !important;
   }
   .ons-dash-tab-nav > div:first-child {
-    overflow-x: auto !important;
-    flex-wrap: nowrap !important;
+    overflow-x: visible !important;
+    flex-wrap: wrap !important;
     width: 100% !important;
-    scrollbar-width: none !important;
-    -webkit-overflow-scrolling: touch !important;
+    gap: 0.35rem !important;
   }
   .ons-dash-tab-nav > div:first-child::-webkit-scrollbar {
     display: none !important;
@@ -10496,15 +10497,21 @@ html.dark .ons-glance-tile {
     white-space: normal !important;
     padding: 0.5rem 0.55rem !important;
   }
+}
 
-  /* Modal Dialog Standar (hanya >= 640px agar bottom-sheet mobile <640px tetap utuh) */
-  @media (min-width: 640px) {
-    .ons-modal-box:not(.is-full) {
-      width: calc(100vw - 0.9rem) !important;
-      max-width: none !important;
-      max-height: calc(100dvh - 1.25rem) !important;
-      border-radius: 1rem !important;
-    }
+/* Modal Dialog Standar >= 640px (Centered Dialog) */
+@media (min-width: 640px) {
+  .ons-modal-backdrop:not(.is-full):not(.is-spotlight),
+  .modal-backdrop:not(.is-full):not(.is-spotlight) {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 1rem !important;
+  }
+  .ons-modal-box:not(.is-full) {
+    margin: auto !important;
+    max-width: min(calc(100vw - 2rem), 92vw);
+    max-height: calc(100dvh - 2rem) !important;
+    border-radius: 1.15rem !important;
   }
 }
 
@@ -10646,6 +10653,8 @@ html.dark .badge-emerald { background: rgba(16, 185, 129, 0.22); color: #6EE7B7;
 .min-w-\[142px\] { min-width: 142px; }
 .min-w-\[148px\] { min-width: 148px; }
 .min-w-\[165px\] { min-width: 165px; }
+.min-w-\[195px\] { min-width: 195px; }
+.max-h-32 { max-height: 8rem; }
 .max-w-\[140px\] { max-width: 140px; }
 .h-7 { height: 1.75rem; }
 .min-h-\[240px\] { min-height: 240px; }
@@ -10718,7 +10727,9 @@ html.dark .dark\:bg-teal-950\/60 { background-color: rgba(4, 47, 46, 0.60); }
 html.dark .dark\:border-blue-600 { border-color: #2563EB; }
 html.dark .dark\:border-emerald-800\/60 { border-color: rgba(6, 95, 70, 0.60); }
 html.dark .dark\:border-indigo-700 { border-color: #4338CA; }
+html.dark .dark\:border-indigo-800 { border-color: #3730A3; }
 html.dark .dark\:border-indigo-900\/50 { border-color: rgba(49, 46, 129, 0.50); }
+html.dark .dark\:hover\:bg-blue-900\/40:hover { background-color: rgba(30, 58, 138, 0.40); }
 html.dark .dark\:hover\:bg-amber-950\/40:hover { background-color: rgba(69, 26, 3, 0.40); }
 html.dark .dark\:hover\:bg-blue-950\/50:hover { background-color: rgba(23, 37, 84, 0.50); }
 html.dark .dark\:hover\:bg-emerald-950\/40:hover { background-color: rgba(2, 44, 34, 0.40); }
@@ -10731,9 +10742,24 @@ html.dark .dark\:text-sky-200 { color: #BAE6FD; }
 @media (min-width: 640px) {
   .sm\:col-span-1 { grid-column: span 1 / span 1; }
   .sm\:inline-block { display: inline-block; }
+  .sm\:items-end { align-items: flex-end; }
   .sm\:tracking-wide { letter-spacing: 0.025em; }
   .sm\:w-22 { width: 5.5rem; }
   .sm\:h-22 { height: 5.5rem; }
+  .sm\:line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+@media (min-width: 1024px) {
+  .lg\:flex-wrap { flex-wrap: wrap; }
+  .lg\:items-end { align-items: flex-end; }
+  .lg\:w-28 { width: 7rem; }
+  .lg\:w-32 { width: 8rem; }
+  .lg\:w-36 { width: 9rem; }
+  .lg\:w-44 { width: 11rem; }
 }
 @media (min-width: 1536px) {
   .ons-shift-kpi-grid,

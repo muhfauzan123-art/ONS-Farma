@@ -29,13 +29,14 @@
   function parseSheet(xml,shared){
     const rows=[]; if(!xml)return rows;
     for(const rm of xml.matchAll(/<(?:\w+:)?row\b[^>]*>([\s\S]*?)<\/(?:\w+:)?row>/gi)){
-      const row=[];
+      const row=[];let nextCol=0;
       for(const cm of rm[1].matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?c>)/gi)){
         const attrs=cm[1]||'',body=cm[2]||'',ref=attr(attrs,'r'),type=attr(attrs,'t');let value='';
         const vm=body.match(/<(?:\w+:)?v\b[^>]*>([\s\S]*?)<\/(?:\w+:)?v>/i),inline=[...body.matchAll(/<(?:\w+:)?t\b[^>]*>([\s\S]*?)<\/(?:\w+:)?t>/gi)].map(x=>decodeXml(x[1])).join('');
         const raw=vm?decodeXml(vm[1]):inline;
         if(type==='s')value=shared[Number(raw)]??'';else if(type==='b')value=raw==='1'?'TRUE':'FALSE';else value=raw;
-        row[colIndex(ref)]=value;
+        const idx=ref?colIndex(ref):nextCol;
+        row[idx]=value;nextCol=idx+1;
       }
       while(row.length&&row[row.length-1]===undefined)row.pop();for(let i=0;i<row.length;i++)if(row[i]===undefined)row[i]='';rows.push(row);
     }

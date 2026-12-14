@@ -143,9 +143,13 @@
 
   function formatTglMod(val) {
     if (!val) return '';
+    if (global.ONSStore && typeof global.ONSStore.formatTgl === 'function') {
+      const formatted = global.ONSStore.formatTgl(val, false);
+      if (formatted && formatted !== '-') return formatted;
+    }
     const d = new Date(val);
     if (isNaN(d.getTime())) return String(val);
-    return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
   }
 
   function applySingleModifier(val, mod) {
@@ -200,7 +204,10 @@
     const siaToko = src.SIA_TOKO || prof.no_sia || '';
     const apjNama = src.APJ_NAMA || prof.nama_pemilik || '';
     const apjSipa = src.APJ_SIPA || prof.sipa_pemilik || '';
-    const logoUrl = src.LOGO_URL || prof.logo_usaha_url || prof.logo_url || '';
+    const rawLogo = src.LOGO_URL || prof.logo_usaha_url || prof.logo_url || '';
+    const logoUrl = (rawLogo && global.ONSStore && typeof global.ONSStore.normalizeMediaUrl === 'function')
+      ? global.ONSStore.normalizeMediaUrl(rawLogo)
+      : rawLogo;
     const qrUrl = src.QR_URL || src.URL_VERIFIKASI || '';
     const dibayar = src.DIBAYAR !== undefined ? src.DIBAYAR : (src.DITERIMA !== undefined ? src.DITERIMA : (src.TOTAL || 0));
     const ppn = src.PPN !== undefined ? src.PPN : (src.PAJAK !== undefined ? src.PAJAK : 0);
@@ -263,7 +270,9 @@
     }
     if (out.TOTAL === undefined) {
       const extraFeeSum = Number(out.TUSLAH || 0) + Number(out.EMBALASE || 0) + Number(out.ONGKIR || 0) + Number(out.BIAYA_LAIN || 0) + Number(out.PEMBULATAN || 0);
-      out.TOTAL = Math.max(0, Number(out.SUBTOTAL || 0) - Number(out.DISKON || 0) + Number(out.PPN || 0) + extraFeeSum);
+      const discBase = Number(out.DISKON || 0);
+      const discPoinExtra = (discBase === 0) ? Math.max(0, Number(out.DISKON_POIN || out.POIN_DISKON || 0)) : 0;
+      out.TOTAL = Math.max(0, Number(out.SUBTOTAL || 0) - discBase - discPoinExtra + Number(out.PPN || 0) + extraFeeSum);
     }
     return out;
   }
@@ -324,8 +333,17 @@
     return out;
   }
 
+  function _markTemplateDirectives(tpl) {
+    return String(tpl || '').replace(/\[(\/?(?:B|2|H|C|L|R|LR|CUT|FEED|LOGO|QR|BAR|BOX|-|=))\]/gi, '\uE090$1\uE091');
+  }
+
+  function _compileTemplateText(tpl, norm) {
+    const marked = _markTemplateDirectives(tpl);
+    return interpolateVars(marked, norm);
+  }
+
   function stripInlineTags(str) {
-    return String(str || '').replace(/\[(\/?)(B|2|H|C|L|R)\]/gi, '');
+    return String(str || '').replace(/\uE090(\/?)(B|2|H|C|L|R|LR|CUT|FEED|LOGO|QR|BAR|BOX|-|=)\uE091/gi, '');
   }
 
   function escHtml(s) {
@@ -338,31 +356,34 @@
 
   function parseLineDirective(rawLine) {
     let line = String(rawLine || '').trimEnd();
+    // Jika parseLineDirective dipanggil langsung tanpa _compileTemplateText, tandai directive hanya di awal baris
+    if (!/\uE090/.test(line)) {
+      line = line.replace(/^((?:\s*\[(?:\/?(?:B|2|H|C|L|R|LR|CUT|FEED|LOGO|QR|BAR|BOX|-|=))\])+)/i, (grp) => _markTemplateDirectives(grp));
+    }
     let align = 'left';
     let bold = false;
     let dbl = false;
     let tall = false;
 
     if (/^\s*\/\//.test(line)) return { type: 'comment' };
-    if (/^\[CUT\]$/i.test(line.trim())) return { type: 'cut' };
-    if (/^\[FEED\]$/i.test(line.trim())) return { type: 'feed' };
-    if (/^\[LOGO\]/i.test(line.trim())) return { type: 'logo', value: stripInlineTags(line.trim().slice(6)).trim() };
+    if (/^\uE090CUT\uE091$/i.test(line.trim())) return { type: 'cut' };
+    if (/^\uE090FEED\uE091$/i.test(line.trim())) return { type: 'feed' };
+    if (/^\uE090LOGO\uE091/i.test(line.trim())) return { type: 'logo', value: stripInlineTags(line.trim().slice(6)).trim() };
 
     const trimmed = line.trim();
-    if (trimmed === '[-]' || trimmed === '-') return { type: 'hr', char: '-' };
-    if (trimmed === '[=]' || trimmed === '=') return { type: 'hr', char: '=' };
-    if (/^\[QR\]/i.test(line)) return { type: 'qr', value: stripInlineTags(line.replace(/^\[QR\]/i, '').trim()) };
-    if (/^\[BAR\]/i.test(line)) return { type: 'bar', value: stripInlineTags(line.replace(/^\[BAR\]/i, '').trim()) };
-    if (/^\[BOX\]/i.test(line)) return { type: 'box', value: stripInlineTags(line.replace(/^\[BOX\]/i, '').trim()) };
+    if (trimmed === '\uE090-\uE091' || trimmed === '-') return { type: 'hr', char: '-' };
+    if (trimmed === '\uE090=\uE091' || trimmed === '=') return { type: 'hr', char: '=' };
+    if (/^\uE090QR\uE091/i.test(line)) return { type: 'qr', value: stripInlineTags(line.replace(/^\uE090QR\uE091/i, '').trim()) };
+    if (/^\uE090BAR\uE091/i.test(line)) return { type: 'bar', value: stripInlineTags(line.replace(/^\uE090BAR\uE091/i, '').trim()) };
+    if (/^\uE090BOX\uE091/i.test(line)) return { type: 'box', value: stripInlineTags(line.replace(/^\uE090BOX\uE091/i, '').trim()) };
 
-    // Cek flag gaya di seluruh baris
-    if (/\[B\]/i.test(line)) bold = true;
-    if (/\[2\]/i.test(line)) dbl = true;
-    if (/\[H\]/i.test(line)) tall = true;
+    // Cek flag gaya dari token template yang telah ditandai (data produk seperti "Vitamin [C]" aman tidak ikut terhapus)
+    if (/\uE090B\uE091/i.test(line)) bold = true;
+    if (/\uE0902\uE091/i.test(line)) dbl = true;
+    if (/\uE090H\uE091/i.test(line)) tall = true;
 
-    // Ekstrak perataan depan ([C], [R], [L], [LR]) — mendukung kombinasi urutan seperti [B][C] atau [LR][B]
-    if (/\[LR\]/i.test(line)) {
-      const rest = line.replace(/\[LR\]/gi, '');
+    if (/\uE090LR\uE091/i.test(line)) {
+      const rest = line.replace(/\uE090LR\uE091/gi, '');
       const clean = stripInlineTags(rest);
       const dblIdx = clean.indexOf('||');
       const sngIdx = clean.indexOf('|');
@@ -378,9 +399,9 @@
       return { type: 'lr', left, right, bold, dbl, tall };
     }
 
-    if (/\[C\]/i.test(line)) align = 'center';
-    else if (/\[R\]/i.test(line)) align = 'right';
-    else if (/\[L\]/i.test(line)) align = 'left';
+    if (/\uE090C\uE091/i.test(line)) align = 'center';
+    else if (/\uE090R\uE091/i.test(line)) align = 'right';
+    else if (/\uE090L\uE091/i.test(line)) align = 'left';
 
     return { type: 'text', align, text: stripInlineTags(line), bold, dbl, tall };
   }
@@ -388,7 +409,7 @@
   function isSafeLogoUrl(url) {
     const s = String(url || '').trim();
     if (!s || /^\/\//.test(s)) return false;
-    return /^https?:\/\//i.test(s) || /^data:image\//i.test(s) || /^(?:\.?\.?\/)[^\/]/i.test(s);
+    return /^https?:\/\//i.test(s) || /^data:image\/(?:png|jpeg|jpg|webp|gif|bmp|avif);base64,/i.test(s) || /^(?:\.?\.?\/)[^\/]/i.test(s);
   }
 
   function renderHtml(templateText, data, lebarMm) {
@@ -396,7 +417,7 @@
     const maxWidthPx = mm === 80 ? 344 : 256;
     const cols = mm === 80 ? 46 : 32;
     const norm = enrichStrukData(data);
-    const compiled = interpolateVars(templateText, norm);
+    const compiled = _compileTemplateText(templateText, norm);
     const lines = compiled.split(/\r?\n/);
 
     const parts = [];
@@ -486,7 +507,7 @@
   function formatPlainText(templateText, data, lebarMm) {
     const cols = Number(lebarMm) === 80 ? 48 : 32;
     const norm = enrichStrukData(data);
-    const compiled = interpolateVars(templateText, norm);
+    const compiled = _compileTemplateText(templateText, norm);
     const lines = compiled.split(/\r?\n/);
     const out = [];
     for (const raw of lines) {
@@ -522,7 +543,7 @@
   function buildEscPosBytes(templateText, data, lebarMm) {
     const cols = Number(lebarMm) === 80 ? 48 : 32;
     const norm = enrichStrukData(data);
-    const compiled = interpolateVars(templateText, norm);
+    const compiled = _compileTemplateText(templateText, norm);
     const lines = compiled.split(/\r?\n/);
     const chunks = [];
     const enc = new TextEncoder();
@@ -657,7 +678,7 @@
   function downloadStrukPng(templateText, data, lebarMm) {
     const mm = Number(lebarMm) === 80 ? 80 : 58;
     const norm = enrichStrukData(data);
-    const compiled = interpolateVars(templateText, norm);
+    const compiled = _compileTemplateText(templateText, norm);
     const parsedLines = compiled.split(/\r?\n/).map(parseLineDirective).filter((p) => {
       if (p.type === 'comment' || p.type === 'cut' || p.type === 'logo') return false;
       if (p.type === 'text' && !p.text.trim()) return false;

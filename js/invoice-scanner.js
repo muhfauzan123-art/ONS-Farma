@@ -145,14 +145,20 @@
       }
     }
 
-    // 4. Named months: "15 Agu 2028" or "Sep 2028"
-    m = s.match(/\b(?:(\d{1,2})\s+)?([A-Za-z]{3,9})[-\s,]+(20\d{2}|\d{2})\b/);
+    // 4. Named months: "15 Agu 2028", "15-Agu-2028" or "Sep 2028"
+    m = s.match(/\b(?:(\d{1,2})(?:\s*[- ]\s*|\s+))?([A-Za-z]{3,9})[-\s,]+(20\d{2}|\d{2})\b/);
     if (m) {
       const mo = MONTH_MAP[m[2].toLowerCase()];
       if (mo) {
         const y = m[3].length === 2 ? (2000 + Number(m[3])) : Number(m[3]);
-        const d = m[1] ? pad2(Number(m[1])) : lastDayOfMonth(y, mo);
-        if (y >= 2020 && y <= 2045) return `${y}-${pad2(mo)}-${d}`;
+        if (y >= 2020 && y <= 2045) {
+          if (m[1]) {
+            const dyNum = Number(m[1]);
+            if (dyNum < 1 || dyNum > 31 || !isValidYmd(y, mo, dyNum)) return '';
+            return `${y}-${pad2(mo)}-${pad2(dyNum)}`;
+          }
+          return `${y}-${pad2(mo)}-${lastDayOfMonth(y, mo)}`;
+        }
       }
     }
 
@@ -657,43 +663,71 @@
     }
 
     // 3. Qty & Konversi Satuan (Box / Strip -> Satuan Dasar)
+    // Hilangkan nama dagang / kekuatan dosis dari scope qty agar mis. "Amox Box 100" di nama katalog tidak terhitung sebagai qty
+    let qtyScope = cleanChunk;
+    const drugNameEsc = String((matchedObat && matchedObat.nama_dagang) || '').trim();
+    if (drugNameEsc.length >= 4) {
+      qtyScope = qtyScope.replace(new RegExp(drugNameEsc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' ');
+    }
     let rawQty = 0;
+    let qtyConfident = false;
     let detectedUnit = '';
     const unitWordPat = '(?:BOX|KOTAK|KTK|DUS|CARTON|STRIP|STR|BLISTER|TUBE|BOTOL|BTL|FLS|VIAL|AMPUL|SACHET|PCS|TAB(?:LET)?|KAP(?:SUL|LET)?)';
-    const unitRx = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${unitWordPat}\\b`, 'i');
-    const qtyExplicit = cleanChunk.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*(\\d+)(?:\\s*${unitWordPat}\\b)?`, 'i'));
-    const unitMatch = cleanChunk.match(unitRx);
+    const unitRx = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${unitWordPat})\\b`, 'i');
+    const qtyExplicit = qtyScope.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*(\\d+)(?:\\s*${unitWordPat}\\b)?`, 'i'));
+    const unitMatch = qtyScope.match(unitRx);
 
     if (qtyExplicit) {
       rawQty = Number(qtyExplicit[1] || 0);
-      const rawUnitPart = cleanChunk.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*\\d+\\s*(${unitWordPat})\\b`, 'i'));
+      qtyConfident = rawQty > 0;
+      const rawUnitPart = qtyScope.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*\\d+\\s*(${unitWordPat})\\b`, 'i'));
       detectedUnit = ((rawUnitPart && rawUnitPart[1]) || (unitMatch ? unitMatch[2] : '') || '').toUpperCase();
     } else if (unitMatch) {
       rawQty = Math.round(Number(String(unitMatch[1]).replace(',', '.')) || 0);
+      qtyConfident = rawQty > 0;
       detectedUnit = String(unitMatch[2] || '').toUpperCase();
     } else {
       // Cari angka integer qty yang wajar (1..5000) bukan bagian dari nama dosis 500mg
-      const withoutDose = cleanChunk.replace(/\b\d+\s*(?:mg|ml|mcg|gr|g|%)\b/gi, ' ').replace(/\b20\d{2}[-\/.]\d{1,2}[-\/.]\d{1,2}\b/g, ' ');
+      const withoutDose = qtyScope.replace(/\b\d+\s*(?:mg|ml|mcg|gr|g|%)\b/gi, ' ').replace(/\b20\d{2}[-\/.]\d{1,2}[-\/.]\d{1,2}\b/g, ' ');
       const ints = withoutDose.match(/(?:^|\s)(\d{1,4})(?=\s|$)/g) || [];
       const qCand = ints.map((x) => Number(x.trim())).find((n) => n >= 1 && n <= 2000 && (!noBatch || !noBatch.includes(String(n))));
-      if (qCand) rawQty = qCand;
+      if (qCand) {
+        rawQty = qCand;
+        qtyConfident = true;
+      }
     }
-    if (!rawQty || rawQty <= 0) rawQty = 10;
+    if (!rawQty || rawQty <= 0) rawQty = 1;
 
-    // Hitung rasio ke satuan dasar jika faktur menyebut Box/Strip
+    // Hitung rasio ke satuan dasar jika faktur menyebut Box/Strip menggunakan sinonim eksak (hindari tabrakan 3-huruf Kaplet vs Kapsul)
+    const UNIT_NORM_MAP = {
+      tab: 'tablet', tablet: 'tablet', tabs: 'tablet',
+      kap: 'kapsul', kaps: 'kapsul', kapsul: 'kapsul', cap: 'kapsul', caps: 'kapsul', capsule: 'kapsul',
+      kapl: 'kaplet', kaplet: 'kaplet',
+      str: 'strip', strip: 'strip', stp: 'strip', bls: 'blister', blister: 'blister', pack: 'pack',
+      box: 'box', ktk: 'kotak', kotak: 'kotak', dus: 'dus', ktn: 'karton', carton: 'karton', karton: 'karton',
+      btl: 'botol', botol: 'botol', fls: 'fls', tube: 'tube', tub: 'tube', sac: 'sachet', sachet: 'sachet',
+      amp: 'ampul', ampul: 'ampul', vial: 'vial', via: 'vial', pcs: 'pcs', pc: 'pcs'
+    };
+    const normUnit = (u) => {
+      const k = String(u || '').trim().toLowerCase();
+      return UNIT_NORM_MAP[k] || k;
+    };
     const baseUnit = String(matchedObat.satuan_1 || matchedObat.satuan_dasar || 'Tab').trim() || 'Tab';
     let multiplier = 1;
-    let unitNote = baseUnit;
+    let unitNote = qtyConfident ? baseUnit : `${baseUnit} (perlu cek qty)`;
     const bigUnit = String(matchedObat.satuan_3 !== undefined && matchedObat.satuan_3 !== '' ? matchedObat.satuan_3 : (matchedObat.satuan_besar || '')).toUpperCase();
     const midUnit = String(matchedObat.satuan_2 !== undefined && matchedObat.satuan_2 !== '' ? matchedObat.satuan_2 : (matchedObat.satuan_sedang || '')).toUpperCase();
     const bigRatio = Number(matchedObat.rasio_3 !== undefined && matchedObat.rasio_3 !== '' ? matchedObat.rasio_3 : (matchedObat.rasio_besar || 1));
     const midRatio = Number(matchedObat.rasio_2 !== undefined && matchedObat.rasio_2 !== '' ? matchedObat.rasio_2 : (matchedObat.rasio_sedang || 1));
 
     if (detectedUnit) {
-      const detLow = detectedUnit.toLowerCase();
-      const baseMatch = baseUnit && (detLow === baseUnit.toLowerCase() || (baseUnit.length >= 3 && detLow.startsWith(baseUnit.slice(0, 3).toLowerCase())));
-      const midMatch = midRatio > 1 && midUnit && (detLow === midUnit.toLowerCase() || (midUnit.length >= 3 && detLow.startsWith(midUnit.slice(0, 3).toLowerCase())));
-      const bigMatch = bigRatio > 1 && bigUnit && (detLow === bigUnit.toLowerCase() || (bigUnit.length >= 3 && detLow.startsWith(bigUnit.slice(0, 3).toLowerCase())));
+      const detCan = normUnit(detectedUnit);
+      const baseCan = normUnit(baseUnit);
+      const midCan = normUnit(midUnit);
+      const bigCan = normUnit(bigUnit);
+      const baseMatch = baseCan && detCan === baseCan;
+      const midMatch = midRatio > 1 && midCan && detCan === midCan;
+      const bigMatch = bigRatio > 1 && bigCan && detCan === bigCan;
       if (baseMatch && !midMatch && !bigMatch) {
         multiplier = 1;
       } else if (midMatch && !bigMatch) {
@@ -703,12 +737,12 @@
         multiplier = bigRatio;
         unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
       } else if (bigMatch && midMatch) {
-        multiplier = detLow === midUnit.toLowerCase() ? midRatio : bigRatio;
+        multiplier = detCan === midCan ? midRatio : bigRatio;
         unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
-      } else if (midRatio > 1 && /^(STRIP|STR|BLISTER|PACK)$/.test(detectedUnit)) {
+      } else if (midRatio > 1 && /^(strip|blister|pack)$/.test(detCan)) {
         multiplier = midRatio;
         unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
-      } else if (bigRatio > 1 && /^(BOX|KOTAK|KTK|DUS|CARTON)$/.test(detectedUnit)) {
+      } else if (bigRatio > 1 && /^(box|kotak|dus|karton)$/.test(detCan)) {
         multiplier = bigRatio;
         unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
       }
@@ -857,7 +891,8 @@
     const discM = text.match(/(?:DISKON\s*(?:FAKTUR|PBF|TOTAL)?|POTONGAN)\s*[:.]?\s*(?:RP\.?\s*)?([\d.,]{3,})/i);
     if (discM) result.header.diskon_pbf = parseIdMoney(discM[1]);
 
-    const ppnM = text.match(/PPN(?:\s*MASUKAN)?(?:\s*\d+\s*%)?\s*[:.]?\s*(?:RP\.?\s*)?([\d.,]+)/i);
+    const ppnM = text.match(/PPN(?:\s*MASUKAN)?(?:\s*\(?\s*\d+\s*%\s*\)?)?\s*[:.]?\s*RP\.?\s*([\d.,]+)/i)
+      || text.match(/PPN(?:\s*MASUKAN)?(?:\s*\(?\s*\d+\s*%\s*\)?)?\s*[:.]\s*([\d.,]{3,})/i);
     if (ppnM) {
       const parsedPpn = parseIdMoney(ppnM[1]);
       if (parsedPpn > 0) result.header.ppn_masukan = parsedPpn;
@@ -888,7 +923,7 @@
           const nxt = lines[i + look];
           if (/^(?:SUBTOTAL|PPN|TOTAL|DISKON|HORMAT|TERBILANG)/i.test(nxt)) break;
           if (matchObatInLine(nxt, obatList)) break;
-          if (/(?:BATCH|LOT|ED|EXP|QTY|RP|\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/20\d{2})/i.test(nxt)) {
+          if (/(?:BATCH|LOT|ED|EXP|QTY|RP|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/20\d{2}|\d{1,2}[-\/]20\d{2}|\b(?:0?[1-9]|1[0-2])[-\/](?:2[4-9]|[3-4]\d)\b|@\s*[\d.,]+)/i.test(nxt)) {
             combined += ' ' + nxt;
             look++;
           } else {

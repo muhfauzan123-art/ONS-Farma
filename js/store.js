@@ -553,6 +553,28 @@
     return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())} ${_pad2Date(d.getHours())}:${_pad2Date(d.getMinutes())}`;
   }
 
+  function witaIsoNow(dt) {
+    const d = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+      const hh = parts.hour === '24' ? '00' : (parts.hour || '00');
+      return `${parts.year}-${parts.month}-${parts.day}T${hh}:${parts.minute}:${parts.second}+08:00`;
+    } catch (_) {
+      const w = new Date(d.getTime() + (8 * 3600000));
+      return `${w.getUTCFullYear()}-${_pad2Date(w.getUTCMonth() + 1)}-${_pad2Date(w.getUTCDate())}T${_pad2Date(w.getUTCHours())}:${_pad2Date(w.getUTCMinutes())}:${_pad2Date(w.getUTCSeconds())}+08:00`;
+    }
+  }
+
   function _normalizeDateIsoUncached(val) {
     if (val === null || val === undefined) return '';
     if (val instanceof Date) {
@@ -747,20 +769,20 @@
     const custom = (uid && Array.isArray(map[uid]) ? map[uid] : null)
       || (uname && Array.isArray(map[uname]) ? map[uname] : null)
       || (u && Array.isArray(u.hak_akses) ? u.hak_akses : null);
-    if (custom && custom.length) return custom.slice();
+    if (Array.isArray(custom)) return custom.slice();
     try {
       const customRoles = JSON.parse(localStorage.getItem('ons_custom_roles') || 'null');
       const roleMatchName = String((u && (u.custom_role || u.jabatan)) || role || '').trim().toLowerCase();
       if (Array.isArray(customRoles) && roleMatchName) {
         const cr = customRoles.find((x) => x && String(x.name || x.nama || '').trim().toLowerCase() === roleMatchName);
         const crPerms = cr && (Array.isArray(cr.perms) ? cr.perms : (Array.isArray(cr.permissions) ? cr.permissions : null));
-        if (crPerms && crPerms.length) {
+        if (Array.isArray(crPerms)) {
           return crPerms.slice();
         }
       }
       const ovr = JSON.parse(localStorage.getItem('ons_role_perms_overrides') || 'null');
       const roleKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
-      if (ovr && typeof ovr === 'object' && Array.isArray(ovr[roleKey]) && ovr[roleKey].length) {
+      if (ovr && typeof ovr === 'object' && Array.isArray(ovr[roleKey])) {
         return ovr[roleKey].slice();
       }
     } catch (_) {}
@@ -830,6 +852,9 @@
     }
     if (viewId === 'settings') {
       return perms.includes('settings') || perms.includes(compound) || ((subTab === 'konfigurasi' || subTab === 'metode-bayar' || subTab === 'akun') && perms.includes('settings:profil'));
+    }
+    if (viewId === 'dashboard' && subTab === 'pembelian') {
+      return canSeeFinancialCost() && (perms.includes('dashboard') || perms.includes(compound));
     }
     if (viewId === 'dashboard' || viewId === 'pos' || viewId === 'analisis') {
       return perms.includes(viewId) || perms.includes(compound);
@@ -3655,9 +3680,17 @@
     const prof = getStoreProfile();
     const todayIso = dateIso || _localYmd(new Date());
     const tglDisp = formatEd(todayIso);
+    const activeCab = AppState.cabangId || 'ONS-01';
+    const inBr = (rec) => !rec || activeCab === 'ALL' || !rec.cabang_id || String(rec.cabang_id) === activeCab;
+    const pbfNameMap = {};
+    (AppState.supplierPbf || []).forEach((s) => {
+      if (s && s.id_pbf) pbfNameMap[String(s.id_pbf)] = s.nama_pbf || s.id_pbf;
+    });
     const salesToday = (AppState.penjualan || []).filter((p) => {
-      const tgl = String(p.tanggal || '').slice(0, 10);
-      return (!tgl || tgl === todayIso) && String(p.status_trx || '').toUpperCase() !== 'RETUR' && String(p.status_trx || '').toUpperCase() !== 'VOID';
+      if (!inBr(p)) return false;
+      const tgl = normalizeDateIso(p.tanggal);
+      const stUpper = String(p.status_trx || '').toUpperCase();
+      return tgl === todayIso && stUpper !== 'RETUR' && stUpper !== 'VOID' && stUpper !== 'BATAL_RETUR';
     });
     let omzet = 0;
     let totalLaba = 0;
@@ -3668,16 +3701,24 @@
     salesToday.forEach((p) => {
       const gt = Number(p.grand_total || 0);
       const hpp = Number(p.total_hpp || 0);
+      const ppn = Math.max(0, Number(p.pajak_ppn || 0));
       const laba = (p.estimasi_margin !== undefined && p.estimasi_margin !== null && p.estimasi_margin !== '')
         ? Number(p.estimasi_margin)
-        : (gt - hpp);
+        : (Math.max(0, gt - ppn) - hpp);
       omzet += gt;
       totalLaba += laba;
       const met = String(p.metode_bayar || 'TUNAI').toUpperCase();
       if (met === 'TUNAI') tunai += gt;
       else if (met === 'QRIS') qris += gt;
       else if (met === 'PIUTANG' || met === 'TEMPO') piutangHariIni += gt;
-      else transfer += gt;
+      else if (met === 'SPLIT') {
+        const sp = parseSplitPaymentParts(p.detail_split, gt);
+        tunai += sp.cashPart;
+        qris += sp.qrisPart;
+        transfer += sp.transferPart;
+      } else {
+        transfer += gt;
+      }
     });
     const marginPct = omzet > 0 ? Math.round((totalLaba / omzet) * 1000) / 10 : 0;
 
@@ -3690,6 +3731,7 @@
 
     // Faktur PBF jatuh tempo <= 7 hari atau lewat tempo
     const duePbf = (AppState.fakturPbf || []).filter((f) => {
+      if (!inBr(f)) return false;
       const sisa = Number(f.sisa_hutang || 0);
       const stBayar = String(f.status_bayar || '').toUpperCase();
       if (sisa <= 0 || stBayar === 'LUNAS' || stBayar === 'KONSINYASI' || stBayar === 'DIBATALKAN') return false;
@@ -3700,13 +3742,15 @@
     const duePbfTop = duePbf.slice(0, 4).map((f) => {
       const dL = daysUntil(f.tgl_jatuh_tempo);
       const tag = dL < 0 ? `TERLAMBAT ${Math.abs(dL)}h` : (dL === 0 ? 'HARI INI' : `H-${dL}`);
-      return `  • ${f.id_pbf || 'PBF'} (${f.no_faktur_pbf || '-'}) ${rp(f.sisa_hutang)} [${tag}, JT ${formatEd(f.tgl_jatuh_tempo)}]`;
+      const pbfNama = pbfNameMap[String(f.id_pbf || '')] || f.nama_pbf || f.id_pbf || 'PBF';
+      return `  • ${pbfNama} (${f.no_faktur_pbf || '-'}) ${rp(f.sisa_hutang)} [${tag}, JT ${formatEd(f.tgl_jatuh_tempo)}]`;
     });
 
     // Status shift & selisih kas laci
-    const closedToday = (AppState.shiftHistory || []).filter((s) => String(s.status_shift || '').toUpperCase() !== 'TERBUKA' && String(s.tgl_tutup || '').slice(0, 10) === todayIso);
+    const closedToday = (AppState.shiftHistory || []).filter((s) => inBr(s) && String(s.status_shift || '').toUpperCase() !== 'TERBUKA' && normalizeDateIso(s.tgl_tutup) === todayIso);
     const refShift = shiftObj || closedToday[0] || null;
-    const actShift = AppState.activeShift || (AppState.shiftHistory || []).find((s) => String(s.status_shift || '').toUpperCase() === 'TERBUKA');
+    const actShift = (AppState.activeShift && inBr(AppState.activeShift) ? AppState.activeShift : null)
+      || (AppState.shiftHistory || []).find((s) => inBr(s) && String(s.status_shift || '').toUpperCase() === 'TERBUKA');
     let shiftLine = actShift ? ('TERBUKA (' + actShift.id_shift + ')') : 'Semua shift tertutup';
     let selisihLine = '';
     if (refShift) {
@@ -3715,7 +3759,7 @@
       selisihLine = 'Selisih Laci   : ' + (sel === 0 ? 'PAS / KLOP (Rp 0)' : ((sel > 0 ? 'LEBIH +' : 'KURANG -') + rp(Math.abs(sel))));
     }
 
-    const nearEdCount = (AppState.stokBatch || []).filter((b) => String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && daysUntil(b.tgl_kadaluarsa) <= 90).length;
+    const nearEdCount = (AppState.stokBatch || []).filter((b) => inBr(b) && String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && daysUntil(b.tgl_kadaluarsa) <= 90).length;
 
     const lines = [
       '*REKAP HARIAN ' + String(prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase() + '*',
@@ -3983,7 +4027,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.137.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.138.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4306,6 +4350,7 @@
     localYmd,
     localYm,
     localDateTime,
+    witaIsoNow,
     formatEd,
     invalidateStockIndex,
     getMasterObatMap,
@@ -4460,14 +4505,16 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
     if (btnOk) btnOk.onclick = () => finish(true);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(false); });
 
+    const isDangerConfirm = config.tone === 'danger' || config.type === 'danger';
     function escHandler(e) {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
         finish(false);
-      } else if (e.key === 'Enter' && document.activeElement !== btnCancel) {
+      } else if (e.key === 'Enter' && (document.activeElement === btnOk || (!isDangerConfirm && document.activeElement !== btnCancel))) {
         e.preventDefault();
+        e.stopPropagation();
         finish(true);
       }
     }
@@ -4650,16 +4697,56 @@ window.onsAnimateTab = function(containerEl) {
   if (typeof window === 'undefined' || typeof document === 'undefined' || !document.addEventListener) return;
   document.addEventListener('keydown', function(e) {
     if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
-    // Jangan aktif saat mengetik di form
-    var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (e.target && e.target.isContentEditable) return;
-
     var key = e.key;
     var consumeEvt = function () {
       if (typeof e.preventDefault === 'function') e.preventDefault();
       if (typeof e.stopPropagation === 'function') e.stopPropagation();
     };
+    // Escape tetap diizinkan menutup dialog/modal teratas walau fokus di dalam input (mis. halaman login/portal)
+    if (key === 'Escape') {
+      var modal = document.querySelector('.ons-confirm-overlay');
+      if (modal) {
+        consumeEvt();
+        var cBtn = modal.querySelector('#ons-prompt-cancel, #ons-confirm-cancel');
+        if (cBtn) cBtn.click();
+        else modal.remove();
+        return;
+      }
+      if (document.getElementById('headerAlertPopover') && typeof window.closeHeaderAlerts === 'function') {
+        consumeEvt();
+        window.closeHeaderAlerts();
+        return;
+      }
+      var openModal = document.querySelector('.ons-modal-backdrop')
+                   || document.querySelector('.ons-modal[style*="flex"]')
+                   || document.querySelector('[id*="modal"][style*="flex"]')
+                   || document.querySelector('[id*="Modal"][style*="flex"]');
+      if (openModal) {
+        consumeEvt();
+        var closeBtn = openModal.querySelector('[onclick*="close"], [onclick*="Close"], [onclick*="tutup"], .ons-modal-close, [data-dismiss]');
+        if (closeBtn) closeBtn.click();
+        else if (window.ONSStore && typeof window.ONSStore.closeModal === 'function') window.ONSStore.closeModal();
+        return;
+      }
+      if (document.getElementById('mobileNavDrawer') && typeof window.closeMobileDrawer === 'function') {
+        consumeEvt();
+        window.closeMobileDrawer();
+        return;
+      }
+      var openDrawer = document.getElementById('onsDrawerRoot');
+      if (openDrawer) {
+        consumeEvt();
+        if (window.ONSStore && typeof window.ONSStore.closeDrawer === 'function') window.ONSStore.closeDrawer();
+        else openDrawer.remove();
+        return;
+      }
+      return;
+    }
+
+    // Jangan aktif saat mengetik di form untuk shortcut lain (F1)
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.target && e.target.isContentEditable) return;
 
     // F1 (di luar Kasir POS) — Fokus ke kotak pencarian halaman aktif; F2 di-handle terpusat oleh Kasir/Navigasi
     if (key === 'F1' && (!window.ONSStore || !window.ONSStore.AppState || window.ONSStore.AppState.activeView !== 'pos')) {

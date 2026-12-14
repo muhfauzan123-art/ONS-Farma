@@ -195,7 +195,9 @@
     </div>`, '580px');
   }
 
+  let _omniSubmitting = false;
   async function submitNewOmni() {
+    if (_omniSubmitting) return;
     const nama = (document.getElementById('omNama')?.value || '').trim();
     const wa = (document.getElementById('omWa')?.value || '').trim();
     if (!nama || !wa) { global.toast('Nama & nomor WA wajib diisi.', 'warning'); return; }
@@ -206,6 +208,7 @@
     const s1 = obat ? String(obat.satuan_1 || obat.satuan_dasar || 'Unit').trim() : 'Unit';
     const itemArr = obat ? [{ id_obat: obat.id_obat, nama: obat.nama_dagang, qty, satuan: s1, harga: h1 }] : [];
     const estTotal = obat ? (qty * h1) : 0;
+    _omniSubmitting = true;
     try {
       const res = await API().callApi('omni.save', {
         nama_pelanggan: nama,
@@ -226,6 +229,7 @@
         global.renderActiveView();
       }
     } catch (e) { global.toast(e.message, 'err'); }
+    finally { _omniSubmitting = false; }
   }
 
   function openUpdateOmniModal(idOrder) {

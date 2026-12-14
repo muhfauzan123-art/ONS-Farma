@@ -6,6 +6,18 @@
   'use strict';
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
+  const _invInflightLocks = Object.create(null);
+  function withInvLock(key, fn) {
+    const k = String(key || 'inv');
+    if (_invInflightLocks[k]) return Promise.resolve();
+    _invInflightLocks[k] = true;
+    try {
+      return Promise.resolve(fn()).finally(() => { _invInflightLocks[k] = false; });
+    } catch (e) {
+      _invInflightLocks[k] = false;
+      return Promise.reject(e);
+    }
+  }
   const _getOb = (id) => {
     if (!id) return null;
     return (S().getObatById ? S().getObatById(id) : null) || (S().AppState.masterObat || []).find((m) => m.id_obat === id) || null;
@@ -5745,8 +5757,11 @@
     </div>`, '680px');
   };
 
-  global.exportMasterObat = (fmt) => {
+  global.exportMasterObat = async (fmt) => {
     const mode = String(fmt || 'xlsx').toLowerCase();
+    if (mode === 'xlsx' && !global.ONSXlsxExport && typeof window.ensureErpGroup === 'function') {
+      try { await window.ensureErpGroup('xlsx'); } catch (_) {}
+    }
     const seeCost = S().canSeeFinancialCost();
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
@@ -5902,12 +5917,16 @@
   global.printCode128Obat = (idObat) => {
     const o = S().AppState.masterObat.find((x) => x.id_obat === idObat);
     if (!o) return;
+    const hDisp = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
+    const sDisp = String(o.satuan_1 || o.satuan_dasar || 'Unit');
+    const codeDisp = String(o.kode_kfa || o.id_obat || '');
     S().openModal(`<div class="p-6 text-center space-y-4">
       <h3 class="font-bold">Label Rak Barcode Code-128</h3>
       <div class="p-4 border rounded-xl inline-block bg-white text-black">
         <div class="font-bold text-xs mb-1">${S().esc(o.nama_dagang)}</div>
         <svg id="obatBarcodeSvg"></svg>
-        <div class="text-xs font-bold mt-1">${S().rp(o.harga_umum)} / ${S().esc(o.satuan_dasar)}</div>
+        <div class="text-[10px] font-mono-num text-slate-600 mt-0.5">${S().esc(codeDisp || '-')}</div>
+        <div class="text-xs font-bold mt-1">${S().rp(hDisp)} / ${S().esc(sDisp)}</div>
       </div>
       <div class="flex gap-2 justify-center">
         <button onclick="ONSStore.printHtmlZone(document.getElementById('obatBarcodeSvg').parentElement.outerHTML)" class="ons-btn ons-btn-primary text-xs">Cetak Label</button>
@@ -7617,7 +7636,10 @@
     return csv;
   };
 
-  global.downloadTemplateImportObatXlsx = () => {
+  global.downloadTemplateImportObatXlsx = async () => {
+    if (!global.ONSXlsxExport && typeof window.ensureErpGroup === 'function') {
+      try { await window.ensureErpGroup('xlsx'); } catch (_) {}
+    }
     if (!global.ONSXlsxExport) {
       return global.downloadTemplateImportObat();
     }
@@ -10962,10 +10984,11 @@
     });
     const rows = filtered.map((m, idx) => {
       const q = Number(m.qty_ubah || 0);
+      const ob = _getOb(m.id_obat);
       return {
         no: idx + 1,
         waktu: S().formatTgl(m.timestamp, true),
-        nama_dagang: m.nama_dagang || m.id_obat || '-',
+        nama_dagang: m.nama_dagang || (ob && ob.nama_dagang) || m.id_obat || '-',
         no_batch: m.no_batch || m.id_batch || '-',
         arah: q >= 0 ? 'MASUK' : 'KELUAR',
         jenis_mutasi: m.jenis_mutasi || '-',
@@ -11218,7 +11241,10 @@
     let lostSalesList = [];
     try {
       const rawLs = localStorage.getItem('ons_lost_sales_v10') || localStorage.getItem('ons_dash_lost_sales_v1');
-      if (rawLs) lostSalesList = JSON.parse(rawLs) || [];
+      if (rawLs) {
+        const parsedLs = JSON.parse(rawLs);
+        if (Array.isArray(parsedLs)) lostSalesList = parsedLs;
+      }
     } catch (e) {}
 
     return `
@@ -12261,8 +12287,9 @@
 
     const allKasMutasi = st.jurnalKeuangan || st.mutasiKas || [];
     const payHistory = allKasMutasi.filter((m) => {
-      const j = String(m.jenis_trx || m.jenis_transaksi || m.kategori || m.keterangan || '').toUpperCase();
-      return j.includes('PELUNASAN') || j.includes('HUTANG') || j.includes('BAYAR_UTANG') || j.includes('PEMBELIAN_PBF') || j.includes('PEMBAYARAN_PBF') || j.includes('PBF');
+      const j = String(m.jenis_trx || m.jenis_transaksi || '').toUpperCase();
+      if (!j || j.includes('PEMBELIAN')) return false;
+      return j.includes('PEMBAYARAN_PBF') || j.includes('PEMBAYARAN_UTANG') || j.includes('BAYAR_UTANG') || j.includes('PELUNASAN_HUTANG');
     });
 
     const q = (hutangProcSearchQ || '').trim().toLowerCase();
@@ -16596,8 +16623,9 @@
     const totalMasuk = filteredMutasi.filter((m) => Number(m.qty_ubah || 0) > 0).reduce((sum, m) => sum + Number(m.qty_ubah || 0), 0);
     const totalKeluar = filteredMutasi.filter((m) => Number(m.qty_ubah || 0) < 0).reduce((sum, m) => sum + Math.abs(Number(m.qty_ubah || 0)), 0);
     const stokSekarang = S().getSellableStok(ob.id_obat);
-    const hppSatuan = Number(ob.hpp_avg || ob.harga_pokok || 0);
-    const nilaiAset = stokSekarang * hppSatuan;
+    const seeCostKs = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const hppSatuan = seeCostKs ? Number(ob.hpp_avg || ob.harga_pokok || 0) : 0;
+    const nilaiAset = seeCostKs ? (stokSekarang * hppSatuan) : 0;
 
     const modalHtml = `
       <div class="p-5 space-y-4 text-xs">
@@ -16635,9 +16663,9 @@
             <div class="text-[10px] text-slate-500 mt-0.5">Penjualan kasir &amp; racikan</div>
           </div>
           <div class="p-3 rounded-xl border bg-amber-50/60 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800">
-            <div class="text-[10px] font-bold text-slate-500 uppercase">Nilai Aset Stok (HPP)</div>
-            <div class="text-xl font-extrabold font-mono-num text-amber-700 dark:text-amber-400 mt-0.5">${S().rp(nilaiAset)}</div>
-            <div class="text-[10px] text-slate-500 mt-0.5">HPP: ${S().rp(hppSatuan)} / ${S().esc(ob.satuan_dasar)}</div>
+            <div class="text-[10px] font-bold text-slate-500 uppercase">${seeCostKs ? 'Nilai Aset Stok (HPP)' : 'Batch Aktif Produk'}</div>
+            <div class="text-xl font-extrabold font-mono-num text-amber-700 dark:text-amber-400 mt-0.5">${seeCostKs ? S().rp(nilaiAset) : `${availableBatches.length} Batch`}</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">${seeCostKs ? `HPP: ${S().rp(hppSatuan)} / ${S().esc(ob.satuan_dasar)}` : 'Audit mutasi stok BPOM'}</div>
           </div>
         </div>
 
@@ -16680,7 +16708,7 @@
                 <th>Gudang</th>
                 <th>Kode Batch</th>
                 <th>Expired Date</th>
-                <th class="text-right">Harga Pokok</th>
+                ${seeCostKs ? '<th class="text-right">Harga Pokok</th>' : ''}
                 <th>Petugas</th>
                 <th class="text-right text-emerald-600">Masuk (+)</th>
                 <th class="text-right text-red-600">Keluar (-)</th>
@@ -16690,13 +16718,13 @@
             <tbody>
               ${filteredMutasi.length === 0 ? `
                 <tr>
-                  <td colspan="11" class="text-center py-8 text-slate-400">
+                  <td colspan="${seeCostKs ? 11 : 10}" class="text-center py-8 text-slate-400">
                     Belum ada catatan mutasi kartu stok untuk produk ini pada filter yang dipilih.
                   </td>
                 </tr>
               ` : filteredMutasi.map((m, idx) => {
                 const q = Number(m.qty_ubah || 0);
-                const hppLine = Number(m.hpp_beli || ob.hpp_avg || 0);
+                const hppLine = seeCostKs ? Number(m.hpp_beli || ob.hpp_avg || 0) : 0;
                 return `
                   <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <td class="font-mono text-slate-400 text-xs">${idx + 1}</td>
@@ -16708,7 +16736,7 @@
                     <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(m.gudang || m.cabang_id || 'Gudang Utama')}</td>
                     <td class="font-mono text-xs font-semibold">${S().esc(m.no_batch || m.id_batch || '-')}</td>
                     <td class="font-mono text-xs whitespace-nowrap ${m.tgl_kadaluarsa && (S().normalizeDateIso ? S().normalizeDateIso(m.tgl_kadaluarsa) : m.tgl_kadaluarsa) < (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)) ? 'text-red-600 font-bold' : 'text-slate-500'}">${m.tgl_kadaluarsa ? S().formatEd(m.tgl_kadaluarsa) : '-'}</td>
-                    <td class="font-mono text-xs text-right">${hppLine > 0 ? S().rp(hppLine) : '-'}</td>
+                    ${seeCostKs ? `<td class="font-mono text-xs text-right">${hppLine > 0 ? S().rp(hppLine) : '-'}</td>` : ''}
                     <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(m.user_id || 'Apoteker')}</td>
                     <td class="font-mono font-bold text-xs text-right text-emerald-600">${q > 0 ? ('+' + q) : '-'}</td>
                     <td class="font-mono font-bold text-xs text-right text-red-600">${q < 0 ? Math.abs(q) : '-'}</td>
@@ -16951,15 +16979,20 @@
   global.printBeritaAcaraOpname = () => {
     const st = S().AppState;
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
+    const cfgBa = S().getStoreSettings ? S().getStoreSettings() : {};
+    const seeCostBa = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const canRevealBa = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '') || seeCostBa;
+    const blindPolicyBa = Boolean(cfgBa.blind_stock_opname);
+    const isBlindBa = blindPolicyBa && !(canRevealBa && typeof opnameRevealSystem !== 'undefined' && opnameRevealSystem);
     const sessionRef = 'SO-' + (S().localYmd ? S().localYmd(0).slice(2, 10) : new Date().toISOString().slice(2, 10)).replace(/-/g, '') + '-01';
     const activeEntries = Object.keys(opnameDraftQty || {}).map((idBatch) => {
       const b = (st.stokBatch || []).find((x) => x.id_batch === idBatch);
       const o = b ? (st.masterObat || []).find((m) => m.id_obat === b.id_obat) : null;
       const fisik = Number(opnameDraftQty[idBatch] || 0);
-      const sistem = b ? Number(b.qty_sisa || 0) : 0;
-      const selisih = fisik - sistem;
+      const sistem = isBlindBa ? null : (b ? Number(b.qty_sisa || 0) : 0);
+      const selisih = isBlindBa ? null : (fisik - sistem);
       const sat1 = String(o ? (o.satuan_1 || o.satuan_dasar || 'Unit') : 'Unit').trim();
-      const hpp = b ? Number(b.hpp_beli || (o && o.hpp_avg) || 0) : 0;
+      const hpp = seeCostBa && b ? Number(b.hpp_beli || (o && o.hpp_avg) || 0) : 0;
       return {
         nama: o ? o.nama_dagang : idBatch,
         batch: b ? b.no_batch : '-',
@@ -16969,13 +17002,14 @@
         fisik,
         selisih,
         hpp,
-        nilaiSelisih: selisih * hpp
+        nilaiSelisih: (seeCostBa && !isBlindBa && selisih !== null) ? (selisih * hpp) : 0
       };
     });
 
-    const totalSurplusUnit = activeEntries.filter((e) => e.selisih > 0).reduce((s, e) => s + e.selisih, 0);
-    const totalDefisitUnit = activeEntries.filter((e) => e.selisih < 0).reduce((s, e) => s + Math.abs(e.selisih), 0);
-    const netDampakRp = activeEntries.reduce((s, e) => s + e.nilaiSelisih, 0);
+    const totalSurplusUnit = isBlindBa ? 0 : activeEntries.filter((e) => e.selisih > 0).reduce((s, e) => s + e.selisih, 0);
+    const totalDefisitUnit = isBlindBa ? 0 : activeEntries.filter((e) => e.selisih < 0).reduce((s, e) => s + Math.abs(e.selisih), 0);
+    const netDampakRp = (seeCostBa && !isBlindBa) ? activeEntries.reduce((s, e) => s + e.nilaiSelisih, 0) : 0;
+    const colSpanBa = 6 + (isBlindBa ? 0 : 1) + (seeCostBa ? 2 : 0);
 
     const rowsHtml = activeEntries.length ? activeEntries.map((e, idx) => `
       <tr>
@@ -16983,13 +17017,13 @@
         <td style="border:1px solid #333;padding:4px;font-weight:bold;">${S().esc(e.nama)}</td>
         <td style="border:1px solid #333;padding:4px;text-align:center;">${S().esc(e.batch)}</td>
         <td style="border:1px solid #333;padding:4px;text-align:center;">${S().esc(e.ed)}</td>
-        <td style="border:1px solid #333;padding:4px;text-align:right;">${e.sistem} ${S().esc(e.satuan)}</td>
+        <td style="border:1px solid #333;padding:4px;text-align:right;">${isBlindBa ? 'Blind' : `${e.sistem} ${S().esc(e.satuan)}`}</td>
         <td style="border:1px solid #333;padding:4px;text-align:right;font-weight:bold;">${e.fisik} ${S().esc(e.satuan)}</td>
-        <td style="border:1px solid #333;padding:4px;text-align:right;font-weight:bold;color:${e.selisih >= 0 ? '#059669' : '#DC2626'};">${e.selisih > 0 ? '+' : ''}${e.selisih} ${S().esc(e.satuan)}</td>
-        <td style="border:1px solid #333;padding:4px;text-align:right;">${S().rp(e.hpp)}</td>
-        <td style="border:1px solid #333;padding:4px;text-align:right;font-weight:bold;color:${e.nilaiSelisih >= 0 ? '#059669' : '#DC2626'};">${S().rp(e.nilaiSelisih)}</td>
+        ${isBlindBa ? '' : `<td style="border:1px solid #333;padding:4px;text-align:right;font-weight:bold;color:${e.selisih >= 0 ? '#059669' : '#DC2626'};">${e.selisih > 0 ? '+' : ''}${e.selisih} ${S().esc(e.satuan)}</td>`}
+        ${seeCostBa ? `<td style="border:1px solid #333;padding:4px;text-align:right;">${S().rp(e.hpp)}</td>
+        <td style="border:1px solid #333;padding:4px;text-align:right;font-weight:bold;color:${e.nilaiSelisih >= 0 ? '#059669' : '#DC2626'};">${isBlindBa ? 'Blind' : S().rp(e.nilaiSelisih)}</td>` : ''}
       </tr>
-    `).join('') : `<tr><td colspan="9" style="border:1px solid #333;padding:8px;text-align:center;">Belum ada item yang diinput hitungan fisiknya pada sesi aktif ini.</td></tr>`;
+    `).join('') : `<tr><td colspan="${colSpanBa}" style="border:1px solid #333;padding:8px;text-align:center;">Belum ada item yang diinput hitungan fisiknya pada sesi aktif ini.</td></tr>`;
 
     S().printHtmlZone(`
       <div style="font-family:Arial,sans-serif;font-size:10px;padding:12px;color:#000;line-height:1.35;">
@@ -17009,7 +17043,7 @@
           <div style="text-align:right;">
             <div><b>Total Item Dihitung:</b> ${activeEntries.length} Batch</div>
             <div><b>Satuan Dasar Acuan:</b> Satuan 1 (Terendah)</div>
-            <div><b>Status Pelaksanaan:</b> LENGKAP &amp; TERVERIFIKASI</div>
+            <div><b>Status Pelaksanaan:</b> ${isBlindBa ? 'BLIND COUNT AKTIF' : 'LENGKAP &amp; TERVERIFIKASI'}</div>
           </div>
         </div>
 
@@ -17022,18 +17056,18 @@
               <th style="border:1px solid #333;padding:4px;">ED</th>
               <th style="border:1px solid #333;padding:4px;">Sistem (Satuan 1)</th>
               <th style="border:1px solid #333;padding:4px;">Fisik (Satuan 1)</th>
-              <th style="border:1px solid #333;padding:4px;">Selisih (&Delta;)</th>
-              <th style="border:1px solid #333;padding:4px;">HPP (Satuan 1)</th>
-              <th style="border:1px solid #333;padding:4px;">Dampak Nilai (Rp)</th>
+              ${isBlindBa ? '' : '<th style="border:1px solid #333;padding:4px;">Selisih (&Delta;)</th>'}
+              ${seeCostBa ? `<th style="border:1px solid #333;padding:4px;">HPP (Satuan 1)</th>
+              <th style="border:1px solid #333;padding:4px;">Dampak Nilai (Rp)</th>` : ''}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
           <tfoot>
             <tr style="background:#F1F5F9;font-weight:bold;">
               <td colspan="6" style="border:1px solid #333;padding:4px;text-align:right;">TOTAL REKAPITULASI SELISIH OPNAME:</td>
-              <td style="border:1px solid #333;padding:4px;text-align:right;">+${totalSurplusUnit} / -${totalDefisitUnit} unit dasar</td>
-              <td style="border:1px solid #333;padding:4px;text-align:right;">NET IMPACT:</td>
-              <td style="border:1px solid #333;padding:4px;text-align:right;color:${netDampakRp >= 0 ? '#059669' : '#DC2626'};">${S().rp(netDampakRp)}</td>
+              ${isBlindBa ? '' : `<td style="border:1px solid #333;padding:4px;text-align:right;">+${totalSurplusUnit} / -${totalDefisitUnit} unit dasar</td>`}
+              ${seeCostBa ? `<td style="border:1px solid #333;padding:4px;text-align:right;">NET IMPACT:</td>
+              <td style="border:1px solid #333;padding:4px;text-align:right;color:${netDampakRp >= 0 ? '#059669' : '#DC2626'};">${isBlindBa ? 'Blind' : S().rp(netDampakRp)}</td>` : ''}
             </tr>
           </tfoot>
         </table>
@@ -17258,7 +17292,7 @@
         st.activeSubTab = konsSubTab;
       }
     } else {
-      konsSubTab = (st && st.activeSubTab) || (st && st.subTabs && st.subTabs.konsinyasi) || konsSubTab || 'masuk';
+      konsSubTab = (st && st.subTabs && st.subTabs.konsinyasi) || (st && st.activeSubTab) || konsSubTab || 'masuk';
       if (konsSubTab === 'konsinyasi') konsSubTab = 'masuk';
     }
 
@@ -18187,7 +18221,7 @@
     `);
   };
 
-  global.confirmCancelFaktur = async (idBeliOrNoFaktur) => {
+  global.confirmCancelFaktur = (idBeliOrNoFaktur) => withInvLock('confirmCancelFaktur:' + idBeliOrNoFaktur, async () => {
     try {
       const reasonInp = document.getElementById('cancelFakturReason');
       const reason = (reasonInp && reasonInp.value) ? reasonInp.value.trim() : 'Faktur dibatalkan';
@@ -18216,7 +18250,7 @@
     } catch (e) {
       global.toast(e.message || 'Gagal membatalkan faktur.', 'err');
     }
-  };
+  });
 
   // ===== ITEM #3: EXPORT PDF & CSV GLOBAL =====
 
@@ -18279,7 +18313,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.137.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.138.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

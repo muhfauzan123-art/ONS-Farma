@@ -18,6 +18,18 @@
 
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
+  const _proInflightLocks = Object.create(null);
+  function withProLock(key, fn) {
+    const k = String(key || 'pro');
+    if (_proInflightLocks[k]) return Promise.resolve();
+    _proInflightLocks[k] = true;
+    try {
+      return Promise.resolve(fn()).finally(() => { _proInflightLocks[k] = false; });
+    } catch (e) {
+      _proInflightLocks[k] = false;
+      return Promise.reject(e);
+    }
+  }
 
   // ==========================
   // STATE INTERNAL MODUL & QUICK PILL HELPERS
@@ -2559,7 +2571,7 @@
     global.toast('Data SP berhasil diduplikat ke draf baru dengan No. SP otomatis!', 'ok');
   };
 
-  global.confirmCancelSp = async (idSp) => {
+  global.confirmCancelSp = (idSp) => withProLock('confirmCancelSp:' + idSp, async () => {
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
@@ -2586,7 +2598,7 @@
     } catch (e) {
       global.toast('Gagal membatalkan Surat Pesanan: ' + e.message, 'err');
     }
-  };
+  });
 
   function getCurrentSpPreviewCfg(idSp) {
     const st = S().AppState;
@@ -3331,7 +3343,7 @@
     S().openModal(modalHtml, 'full');
   };
 
-  global.deleteSp = async (idSp) => {
+  global.deleteSp = (idSp) => withProLock('deleteSp:' + idSp, async () => {
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
@@ -3359,9 +3371,9 @@
     } catch (e) {
       global.toast('Gagal menghapus Surat Pesanan: ' + e.message, 'err');
     }
-  };
+  });
 
-  global.deleteBulkSelectedSp = async () => {
+  global.deleteBulkSelectedSp = () => withProLock('deleteBulkSelectedSp', async () => {
     if (!spSelectedIds.size) return global.toast('Pilih minimal 1 Surat Pesanan untuk dihapus.', 'warn');
     const st = S().AppState;
     const selectedList = Array.from(spSelectedIds).map((id) => (st.suratPesanan || []).find((x) => x.id_sp === id)).filter(Boolean);
@@ -3393,7 +3405,7 @@
     await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
     else global.renderActiveView();
-  };
+  });
 
   global.toggleSpA4PricePreview = (idSp, checked) => {
     const b = Boolean(checked);

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.137.0"/>
+  <meta name="application-version" content="v18.138.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.137.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.138.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.137.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.137.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.138.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.138.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.137.0"></script>
-  <script src="./js/config.js?v=18.137.0"></script>
-  <script src="./js/struk-engine.js?v=18.137.0"></script>
-  <script src="./js/api-turbo.js?v=18.137.0"></script>
-  <script src="./js/store.js?v=18.137.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.137.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.138.0"></script>
+  <script src="./js/config.js?v=18.138.0"></script>
+  <script src="./js/struk-engine.js?v=18.138.0"></script>
+  <script src="./js/api-turbo.js?v=18.138.0"></script>
+  <script src="./js/store.js?v=18.138.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.138.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1375,7 +1375,12 @@
                   const rq = Number(r.qty || 0);
                   if (rq <= 0) return;
                   if (r.id_obat) affectedObatIds.push(r.id_obat);
-                  const bt = st.stokBatch.find((b) => (r.id_batch && String(b.id_batch) === String(r.id_batch)) || (!r.id_batch && r.id_obat && String(b.id_obat) === String(r.id_obat)));
+                  const retBr = String((trx && trx.cabang_id) || st.cabangId || '').trim();
+                  const bt = st.stokBatch.find((b) => {
+                    const sameBr = !retBr || retBr === 'ALL' || !b.cabang_id || String(b.cabang_id) === retBr;
+                    if (!sameBr) return false;
+                    return (r.id_batch && String(b.id_batch) === String(r.id_batch)) || (!r.id_batch && r.id_obat && String(b.id_obat) === String(r.id_obat));
+                  });
                   if (bt) {
                     bt.qty_sisa = Number(bt.qty_sisa || 0) + rq;
                     if (String(bt.status_batch || '').toUpperCase() === 'HABIS' && bt.qty_sisa > 0) bt.status_batch = 'AKTIF';
@@ -2138,6 +2143,62 @@
         }
         if (data.erx_signed_token) st.erxSignedToken = data.erx_signed_token;
         if (data.audit_system && ONSStore.setAuditSystem) ONSStore.setAuditSystem(data.audit_system);
+        if (typeof ONSApi !== 'undefined' && typeof ONSApi.getOfflineQueue === 'function') {
+          try {
+            const pendingQ = ONSApi.getOfflineQueue(false);
+            if (Array.isArray(pendingQ) && pendingQ.length) {
+              const seenSyncIds = new Set((st.penjualan || []).map((p) => String((p && (p.offline_sync_id || p.id_transaksi)) || '')).filter(Boolean));
+              pendingQ.forEach((qRow) => {
+                if (!qRow || qRow.action !== 'pos.checkout' || !qRow.data) return;
+                const d = qRow.data;
+                const qCab = String(d.cabang_id || st.cabangId || 'ONS-01');
+                if (st.cabangId && st.cabangId !== 'ALL' && qCab !== String(st.cabangId)) return;
+                const syncId = String(d.offline_sync_id || qRow.id || '');
+                if (syncId && seenSyncIds.has(syncId)) return;
+                if (syncId) seenSyncIds.add(syncId);
+                if (Array.isArray(d.items) && typeof window.applyOfflineLocalStockDeduction === 'function') {
+                  window.applyOfflineLocalStockDeduction(d.items);
+                }
+                const pts = Math.max(0, Number(d.redeem_poin || 0));
+                if (pts > 0 && d.id_member && d.id_member !== 'UMUM' && Array.isArray(st.members)) {
+                  const mb = st.members.find((m) => String(m.id_member) === String(d.id_member));
+                  if (mb) mb.poin_loyalitas = Math.max(0, Number(mb.poin_loyalitas || 0) - pts);
+                }
+                const offInv = d.no_invoice || ('INV-OFFLINE-' + syncId.slice(-6));
+                if (Array.isArray(st.penjualan)) {
+                  st.penjualan.unshift(Object.assign({}, d, {
+                    id_transaksi: syncId || ('OFF-' + Date.now()),
+                    no_invoice: offInv,
+                    tanggal: d.tgl_transaksi || new Date().toISOString(),
+                    kasir_id: (st.user && (st.user.id_user || st.user.username)) || 'Kasir',
+                    status_trx: 'LUNAS',
+                    _offlinePendingSync: true
+                  }));
+                }
+                if (Array.isArray(st.detailPenjualan) && Array.isArray(d.items)) {
+                  d.items.forEach((it, idxIt) => {
+                    if (!it || !it.id_obat) return;
+                    const obRef = (st.masterObat || []).find((o) => String(o.id_obat) === String(it.id_obat)) || {};
+                    const qBase = Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || it.konversi || 1));
+                    st.detailPenjualan.unshift({
+                      id_detail: 'OFF-DTL-' + (syncId || idxIt) + '-' + idxIt,
+                      id_transaksi: syncId || ('OFF-' + Date.now()),
+                      no_invoice: offInv,
+                      cabang_id: qCab,
+                      id_obat: it.id_obat,
+                      nama_dagang: it.nama_dagang || obRef.nama_dagang || it.id_obat,
+                      qty: qBase,
+                      satuan: obRef.satuan_1 || obRef.satuan_dasar || it.satuan || 'Tablet',
+                      harga_jual: qBase > 0 ? Math.round((Number(it.harga_jual || 0) * Number(it.qty || 1)) / qBase) : Number(it.harga_jual || 0),
+                      subtotal_item: Math.max(0, Math.round((Number(it.harga_jual || 0) * Number(it.qty || 1)) - Number(it.diskon_item || 0))),
+                      _offlinePendingSync: true
+                    });
+                  });
+                }
+              });
+            }
+          } catch (_) {}
+        }
         return true;
       };
       const applyBootPayload = window.applyBootPayload;
@@ -2631,10 +2692,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.137.0):
+       * Lazy Module Loader ERP (v18.138.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.137.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.138.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3699,7 +3760,7 @@
                 </nav>
               </div>
               <div class="pt-2 mt-2 border-t ons-nav-divider space-y-1.5 text-xs">
-                <button type="button" onclick="navigateView('settings','profil')" class="w-full flex items-center gap-2 px-1.5 py-1 rounded-lg ons-nav-profile-btn text-left ons-hide-collapsed" title="Lihat & Konfirmasi Profil Pemilik">
+                <button type="button" onclick="if(ONSStore.canAccessSubTab('settings','profil')) navigateView('settings','profil'); else toast('Profil bisnis dikelola Pemilik/APJ.','info');" class="w-full flex items-center gap-2 px-1.5 py-1 rounded-lg ons-nav-profile-btn text-left ons-hide-collapsed" title="Lihat & Konfirmasi Profil Pemilik">
                   ${(fotoPem && ONSStore.getRole() === 'Pemilik')
                     ? `<img src="${ONSStore.esc(fotoPem)}" alt="Foto" class="w-7 h-7 rounded-full object-cover border border-blue-500 shrink-0"/>`
                     : `<span class="w-7 h-7 rounded-full bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center shrink-0">${ONSStore.esc(initials)}</span>`}
@@ -3765,7 +3826,7 @@
                   <button id="pwaInstallBtn" onclick="window.triggerPwaInstall()" class="ons-btn ons-btn-primary text-xs hidden font-bold">Install</button>
                   <button onclick="window.lockScreenNow()" aria-label="Kunci Layar Segera" title="Kunci Layar Segera" class="ons-topbar-icon-btn hidden sm:flex h-9 px-2 sm:px-2.5 rounded-xl items-center justify-center gap-1 transition-all">${svgIcon('shield', 'w-4 h-4')}<span class="hidden xl:inline font-medium">Kunci</span></button>
                   <button onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="Ganti Tema Terang atau Malam" class="ons-topbar-icon-btn flex h-9 px-2 sm:px-2.5 rounded-xl items-center justify-center gap-1.5 transition-all" title="${st.darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Malam'}">${st.darkMode ? svgIcon('sun', 'w-4 h-4') : svgIcon('moon', 'w-4 h-4')}<span class="hidden xl:inline text-[11px] font-semibold">${st.darkMode ? 'Malam' : 'Terang'}</span></button>
-                  <button type="button" onclick="navigateView('settings','profil')" aria-label="Buka Profil Pengguna" class="ons-topbar-avatar w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-xs" title="${ONSStore.esc(st.user.nama_lengkap || 'Profil Pengguna')}">
+                  <button type="button" onclick="if(ONSStore.canAccessSubTab('settings','profil')) navigateView('settings','profil'); else toast('Profil bisnis dikelola Pemilik/APJ.','info');" aria-label="Buka Profil Pengguna" class="ons-topbar-avatar w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-xs" title="${ONSStore.esc(st.user.nama_lengkap || 'Profil Pengguna')}">
                     ${(fotoPem && ONSStore.getRole() === 'Pemilik')
                       ? `<img src="${ONSStore.esc(fotoPem)}" alt="Foto" class="w-full h-full rounded-full object-cover"/>`
                       : ONSStore.esc(initials)}
@@ -3802,7 +3863,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.137.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.138.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
@@ -3843,7 +3904,7 @@
         if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
           const keyNum = parseInt(e.key, 10);
           const navMap = {
-            1: ['dashboard', 'ringkasan'],
+            1: ['dashboard', 'umum'],
             2: ['pos', 'kasir'],
             3: ['obat', 'obat'],
             4: ['gudang', 'batch'],

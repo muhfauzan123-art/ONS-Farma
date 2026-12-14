@@ -390,7 +390,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.137.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.138.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -573,6 +573,10 @@
       _queued_uid: qUid,
       _queued_branch: qBr
     }, txPayload);
+    if (Object.prototype.hasOwnProperty.call(item, 'supervisor_pin')) {
+      if (item.supervisor_pin && !item.requires_supervisor_reauth) item.requires_supervisor_reauth = true;
+      delete item.supervisor_pin;
+    }
     q.push(item);
     localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(q));
     return item;
@@ -580,17 +584,24 @@
 
   let _isFlushingOfflineQueue = false;
 
-  async function flushOfflineQueue() {
+  async function flushOfflineQueue(opts) {
     if (_isFlushingOfflineQueue) return { synced: 0, failed: 0, busy: true };
     const snapshot = getOfflineQueue(false);
     const sesNow = getSession();
     if (!snapshot.length || !navigator.onLine || global._isScreenLocked || !sesNow || !sesNow.token) {
       return { synced: 0, failed: 0 };
     }
+    const supPin = (opts && opts.supervisorPin) ? String(opts.supervisorPin).trim() : '';
+    const sendItems = snapshot.map((it) => {
+      if (it && it.requires_supervisor_reauth && supPin) {
+        return Object.assign({}, it, { supervisor_pin: supPin });
+      }
+      return it;
+    });
     const snapshotIds = new Set(snapshot.map((it) => String(it.offline_sync_id)));
     _isFlushingOfflineQueue = true;
     try {
-      const res = await callApi('pos.syncOfflineQueue', { items: snapshot }, { isWrite: true });
+      const res = await callApi('pos.syncOfflineQueue', { items: sendItems }, { isWrite: true });
       // CRITICAL FIX: server mengembalikan hasil PER NOTA ({ synced: [{ offline_sync_id, ok, error }] }) tanpa throw bila 1 nota gagal.
       // Hanya nota ok:true yang boleh dihapus dari antrean; nota yang ditolak (stok kurang, PIN APJ, dll) TETAP disimpan + diberi catatan error.
       const results = Array.isArray(res && res.synced) ? res.synced : [];

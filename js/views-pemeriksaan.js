@@ -1377,7 +1377,7 @@
       biaya_cek: Number(val('chkBiaya') || 0),
       petugas: val('chkPetugas') || (S().AppState.user && S().AppState.user.nama_lengkap) || 'Apoteker Penanggung Jawab',
       informed_consent: document.getElementById('chkInformedConsent') ? document.getElementById('chkInformedConsent').checked : true,
-      tanggal: (existingRec && existingRec.tanggal) || new Date().toISOString()
+      tanggal: (existingRec && existingRec.tanggal) || (S().witaIsoNow ? S().witaIsoNow() : (() => { const d = new Date(); const ymd = S().localYmd ? S().localYmd(0) : (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); return `${ymd}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}+08:00`; })())
     };
     const ev = evalPemeriksaanStatus(draft);
     draft.imt_bmi = ev.imt_bmi;
