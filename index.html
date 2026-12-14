@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.131.0"/>
+  <meta name="application-version" content="v18.132.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.131.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.132.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.131.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.131.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.132.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.132.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.131.0"></script>
-  <script src="./js/config.js?v=18.131.0"></script>
-  <script src="./js/struk-engine.js?v=18.131.0"></script>
-  <script src="./js/api-turbo.js?v=18.131.0"></script>
-  <script src="./js/store.js?v=18.131.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.131.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.132.0"></script>
+  <script src="./js/config.js?v=18.132.0"></script>
+  <script src="./js/struk-engine.js?v=18.132.0"></script>
+  <script src="./js/api-turbo.js?v=18.132.0"></script>
+  <script src="./js/store.js?v=18.132.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.132.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1257,7 +1257,6 @@
             }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(affectedObatIds);
-            if (!optimisticRestored && Number(resData.restored_qty || 0) > 0) touched = false;
             break;
           }
           case 'pos.voidReturn': {
@@ -1289,7 +1288,7 @@
                 : [];
               const reqItems = Array.isArray(d.retur_items) ? d.retur_items : [];
               if (dets.length) {
-                optimisticRestored = true;
+                let restoredFromDets = false;
                 dets.forEach((dt) => {
                   let restoreQ = 0;
                   if (reqItems.length) {
@@ -1306,11 +1305,13 @@
                       bt.qty_sisa = Number(bt.qty_sisa || 0) + restoreQ;
                       if (String(bt.status_batch || '').toUpperCase() === 'HABIS' && bt.qty_sisa > 0) bt.status_batch = 'AKTIF';
                       if (bt.id_obat) affectedObatIds.push(bt.id_obat);
+                      restoredFromDets = true;
                     }
                   }
                 });
+                if (restoredFromDets) optimisticRestored = true;
               } else if (reqItems.length) {
-                optimisticRestored = true;
+                let restoredFromReq = false;
                 reqItems.forEach((r) => {
                   const rq = Number(r.qty || 0);
                   if (rq <= 0) return;
@@ -1320,8 +1321,10 @@
                     bt.qty_sisa = Number(bt.qty_sisa || 0) + rq;
                     if (String(bt.status_batch || '').toUpperCase() === 'HABIS' && bt.qty_sisa > 0) bt.status_batch = 'AKTIF';
                     if (bt.id_obat) affectedObatIds.push(bt.id_obat);
+                    restoredFromReq = true;
                   }
                 });
+                if (restoredFromReq) optimisticRestored = true;
               }
             }
             if (Array.isArray(resData.jurnal_entries)) {
@@ -1456,7 +1459,6 @@
             if (resData.jurnal_entry) _upsertByKey(st.jurnalKeuangan, 'id_jurnal', resData.jurnal_entry, true);
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(affectedObatIds);
-            if (!optimisticRestored && Number(resData.restored_qty || 0) > 0) touched = false;
             break;
           }
           case 'stok.recallBatch': {
@@ -1570,7 +1572,6 @@
             }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(affectedObatIds);
-            if (!optimisticRestored && Number(resData.restored_qty || 0) > 0) touched = false;
             break;
           }
           case 'pengadaan.returBar': {
@@ -1664,9 +1665,14 @@
               if (bt) bt.konsinyasi_settled = 'YA';
             });
             if (st.konsinyasiSummary) {
-              if (resData.settlement) {
+              const settleRows = (Array.isArray(resData.settlements) && resData.settlements.length)
+                ? resData.settlements
+                : (resData.settlement ? [resData.settlement] : []);
+              if (settleRows.length) {
                 if (!Array.isArray(st.konsinyasiSummary.settlements)) st.konsinyasiSummary.settlements = [];
-                _upsertByKey(st.konsinyasiSummary.settlements, 'id_settlement', resData.settlement, true);
+                settleRows.forEach((sr) => {
+                  if (sr) _upsertByKey(st.konsinyasiSummary.settlements, 'id_settlement', sr, true);
+                });
               }
               if (Array.isArray(st.konsinyasiSummary.items)) {
                 st.konsinyasiSummary.items.forEach((ki) => {
@@ -1686,7 +1692,13 @@
                 };
               }
             }
-            if (resData.jurnal_entry) _upsertByKey(st.jurnalKeuangan, 'id_jurnal', resData.jurnal_entry, true);
+            if (Array.isArray(resData.jurnal_entries) && resData.jurnal_entries.length) {
+              resData.jurnal_entries.forEach((je) => {
+                if (je) _upsertByKey(st.jurnalKeuangan, 'id_jurnal', je, true);
+              });
+            } else if (resData.jurnal_entry) {
+              _upsertByKey(st.jurnalKeuangan, 'id_jurnal', resData.jurnal_entry, true);
+            }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             break;
           }
@@ -1707,6 +1719,7 @@
             if (resData.item) _upsertByKey(st.pemeriksaanPasien, 'id_periksa', resData.item, true);
             if (resData.jurnal_entry) _upsertByKey(st.jurnalKeuangan, 'id_jurnal', resData.jurnal_entry, true);
             break;
+          case 'pemeriksaan.markWaSent':
           case 'pemeriksaan.waSent':
             if (d.id_periksa && Array.isArray(st.pemeriksaanPasien)) {
               const recP = st.pemeriksaanPasien.find((x) => String(x.id_periksa) === String(d.id_periksa));
@@ -2444,10 +2457,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.131.0):
+       * Lazy Module Loader ERP (v18.132.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.131.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.132.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;

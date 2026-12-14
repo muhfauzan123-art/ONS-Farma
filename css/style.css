@@ -56,6 +56,9 @@
   --ons-shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 4px 14px -4px rgba(15, 23, 42, 0.05);
   --ons-shadow-card-hover: 0 10px 24px -6px rgba(37, 99, 235, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
   --ons-shadow-elev: 0 20px 44px -10px rgba(15, 23, 42, 0.14);
+  --ons-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --ons-shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.08);
+  --ons-text: var(--ons-text-main);
 }
 
 html.dark {
@@ -101,6 +104,9 @@ html.dark {
   --ons-shadow-card: 0 4px 16px rgba(0, 0, 0, 0.38);
   --ons-shadow-card-hover: 0 12px 28px -6px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(56, 189, 248, 0.26);
   --ons-shadow-elev: 0 18px 44px rgba(2, 6, 23, 0.74);
+  --ons-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --ons-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --ons-text: var(--ons-text-main);
 }
 
 *, *::before, *::after {
@@ -7975,6 +7981,11 @@ html.dark .ons-cockpit-badge {
 
 /* 14. Pill sinkronisasi latar belakang Mode Live di topbar */
 .ons-conn-pill.is-syncing {
+  background: rgba(14, 165, 233, 0.14) !important;
+  color: #0369A1 !important;
+  border-color: rgba(2, 132, 199, 0.35) !important;
+}
+html.dark .ons-conn-pill.is-syncing {
   background: rgba(14, 165, 233, 0.22) !important;
   color: #E0F2FE !important;
   border-color: rgba(56, 189, 248, 0.45) !important;

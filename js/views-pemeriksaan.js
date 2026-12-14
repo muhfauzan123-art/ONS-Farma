@@ -110,6 +110,21 @@
     return raw.slice(0, 10);
   }
 
+  function _toLocalDateTime(val) {
+    if (!val) return '';
+    const raw = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+      return raw.slice(0, 16).replace('T', ' ');
+    }
+    const dt = new Date(val);
+    if (!isNaN(dt.getTime())) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}`;
+    }
+    return raw.slice(0, 16).replace('T', ' ');
+  }
+
   function _addDaysIso(days) {
     if (S() && S().localYmd) return S().localYmd(Number(days || 0));
     const d = new Date();
@@ -501,7 +516,7 @@
       'Halo Bpk/Ibu *' + (rec.nama_pasien || 'Pasien') + '*,',
       'Mengingatkan jadwal kontrol ulang pemeriksaan kesehatan Anda pada *' + tglK + '*.',
       '',
-      'Pemeriksaan sebelumnya (' + String(rec.tanggal || '').slice(0, 10) + '):',
+      'Pemeriksaan sebelumnya (' + (_toLocalYmd(rec.tanggal) || String(rec.tanggal || '').slice(0, 10)) + '):',
       (rec.tensi_sistol ? ('- Tensi: ' + rec.tensi_sistol + '/' + rec.tensi_diastol + ' mmHg') : ''),
       (rec.gula_darah ? ('- Gula Darah (' + (rec.gula_jenis || 'GDS') + '): ' + rec.gula_darah + ' mg/dL') : ''),
       (rec.kolesterol_total ? ('- Kolesterol Total: ' + rec.kolesterol_total + ' mg/dL') : ''),
@@ -754,7 +769,7 @@
           <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-blue-500/10 text-blue-600">POCT</span>
         </div>
         <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-600">${subRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">rekam</span></div>
-        <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Hari ini: <b>${subRows.filter((r) => String(r.tanggal || '').slice(0, 10) === todayIso).length}</b> pasien</div>
+        <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Hari ini: <b>${subRows.filter((r) => _toLocalYmd(r.tanggal) === todayIso).length}</b> pasien</div>
       </div>
       <div class="ons-glance-tile">
         <div class="flex items-center justify-between gap-1.5">
@@ -1783,10 +1798,17 @@
 
   global.openPemeriksaanModal = (idPeriksa, focusParam, prefillFromId) => {
     const allExams = S().AppState.pemeriksaanPasien || [];
-    const rec = idPeriksa ? allExams.find((x) => x.id_periksa === idPeriksa) : null;
-    const prefillRec = !rec && prefillFromId ? allExams.find((x) => x.id_periksa === prefillFromId) : null;
-    const seedIdentity = rec || prefillRec || null;
     const members = S().AppState.members || [];
+    const rec = idPeriksa ? allExams.find((x) => x.id_periksa === idPeriksa) : null;
+    const prefillCandidate = !rec ? (prefillFromId || idPeriksa || '') : '';
+    const prefillRec = prefillCandidate ? (allExams.find((x) => x.id_periksa === prefillCandidate) || allExams.find((x) => String(x.id_member || '') === String(prefillCandidate))) : null;
+    const prefillMem = prefillCandidate ? members.find((m) => String(m.id_member) === String(prefillCandidate)) : null;
+    const seedIdentity = rec || (prefillMem ? Object.assign({}, prefillRec || {}, {
+      id_member: prefillMem.id_member,
+      nama_pasien: prefillMem.nama_pasien || (prefillRec && prefillRec.nama_pasien) || '',
+      no_wa: prefillMem.no_hp || (prefillRec && prefillRec.no_wa) || '',
+      riwayat_terapi: (prefillRec && prefillRec.riwayat_terapi) || prefillMem.program_prb || ''
+    }) : prefillRec) || null;
     const focus = focusParam || 'semua';
     const canSoap = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
     modalFocusParam = focus;
@@ -2288,9 +2310,13 @@
         id_periksa: idPeriksa, via: 'FONNTE', no_wa: wa62, wa_pesan: txt
       }, { isWrite: true });
       const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
-      if (rec) rec.wa_terkirim = (res && res.wa_terkirim) || 'ANTRIAN_FONNTE';
+      if (rec) {
+        rec.wa_terkirim = (res && res.wa_terkirim) || 'ANTRIAN_FONNTE';
+        rec.no_wa = (res && res.no_wa) || wa62;
+      }
       S().closeModal();
-      global.renderActiveView();
+      if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
+      else global.renderActiveView();
       global.toast('Laporan pemeriksaan masuk antrean kirim Fonnte WA Gateway!', 'ok');
     } catch (e) {
       global.toast(e.message || 'Gagal mengantrekan WA Fonnte.', 'err');
@@ -2636,7 +2662,7 @@
       const ev = evalPemeriksaanStatus(r);
       return {
         id_periksa: r.id_periksa || '',
-        tanggal: String(r.tanggal || '').slice(0, 16).replace('T', ' '),
+        tanggal: _toLocalDateTime(r.tanggal),
         nama_pasien: r.nama_pasien || '',
         no_wa: r.no_wa || '',
         gender_usia: (r.jenis_kelamin === 'P' ? 'P' : 'L') + (r.usia_tahun ? (' / ' + r.usia_tahun + ' th') : ''),

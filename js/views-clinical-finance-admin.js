@@ -2468,7 +2468,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     try {
       const itemsList = String(pioState.itemsText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join('; ');
       await API().callApi('klinis.save', {
-        id_member: pioState.idMember || 'UMUM',
+        pasien_id: pioState.idMember || 'UMUM',
         nama_pasien: pioState.pasien || 'Pasien Umum',
         dokter_asal: 'Pelayanan Informasi Obat (PIO) Apoteker',
         layanan_jenis: 'PIO',
@@ -2544,7 +2544,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>
       </div>
       <div class="flex gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
-        <button onclick="ONSStore.closeDrawer();window._callGroupAction ? window._callGroupAction('pemeriksaan','openPemeriksaanModal',['${S().escJs(m.id_member)}','semua']) : (window.openPemeriksaanModal && window.openPemeriksaanModal('${S().escJs(m.id_member)}','semua'))" class="ons-btn ons-btn-emerald flex-1">+ Cek Lab (POCT)</button>
+        <button onclick="ONSStore.closeDrawer();window._callGroupAction ? window._callGroupAction('pemeriksaan','openPemeriksaanModal',['','semua','${S().escJs(m.id_member)}']) : (window.openPemeriksaanModal && window.openPemeriksaanModal('','semua','${S().escJs(m.id_member)}'))" class="ons-btn ons-btn-emerald flex-1">+ Cek Lab (POCT)</button>
         <button onclick="window.openPioFromMember('${S().escJs(m.id_member)}')" class="ons-btn ons-btn-primary flex-1">Buat Kartu PIO WA &rarr;</button>
       </div>
     </div>`, '430px');
@@ -2866,7 +2866,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                     <td>
                       <div class="flex flex-wrap gap-1">
                         <button onclick="window.openMemberProfileDrawer('${S().escJs(m.id_member)}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Profil</button>
-                        <button onclick="window._callGroupAction ? window._callGroupAction('pemeriksaan','openPemeriksaanModal',['${S().escJs(m.id_member)}','semua']) : (window.openPemeriksaanModal && window.openPemeriksaanModal('${S().escJs(m.id_member)}','semua'))" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Catat Cek Tensi, Gula, Kolesterol, Asam Urat">+ Cek Lab</button>
+                        <button onclick="window._callGroupAction ? window._callGroupAction('pemeriksaan','openPemeriksaanModal',['','semua','${S().escJs(m.id_member)}']) : (window.openPemeriksaanModal && window.openPemeriksaanModal('','semua','${S().escJs(m.id_member)}'))" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Catat Cek Tensi, Gula, Kolesterol, Asam Urat">+ Cek Lab</button>
                         ${(() => {
                           if (!m.no_hp) return '';
                           const profPrb = S().getStoreProfile ? S().getStoreProfile() : {};
@@ -4296,7 +4296,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       ...(st.piutangPelanggan || []).map((pt) => Object.assign({}, pt, { is_manual: false })),
       ...manualPiutang.map((pt) => Object.assign({}, pt, { is_manual: true }))
     ];
-    const openPiutang = piutangList.filter((pt) => String(pt.status_piutang || '').toUpperCase() !== 'LUNAS');
+    const openPiutang = piutangList.filter((pt) => !['LUNAS', 'BATAL_RETUR', 'VOID', 'DIBATALKAN'].includes(String(pt.status_piutang || '').toUpperCase()));
     const totalPiutangOpen = openPiutang.reduce((s, pt) => s + Number(pt.sisa_piutang || 0), 0);
 
     const filteredPiutang = piutangList.filter((pt) => {
@@ -7853,6 +7853,15 @@ S. 2 dd 1 tab p.c
     };
 
     const muts = (st.mutasiStok || []).filter((m) => inRange(m.timestamp || m.tanggal || m.created_at));
+    const postDeltaByObat = {};
+    if (lapStokDateTo) {
+      (st.mutasiStok || []).forEach((m) => {
+        const d = _localYmdFin(m.timestamp || m.tanggal || m.created_at);
+        if (d && d > lapStokDateTo && m.id_obat) {
+          postDeltaByObat[String(m.id_obat)] = (postDeltaByObat[String(m.id_obat)] || 0) + Number(m.qty_ubah || 0);
+        }
+      });
+    }
     const sq = lapStokSearchQ.trim().toLowerCase();
 
     let totalSaldoAkhir = 0;
@@ -7863,7 +7872,8 @@ S. 2 dd 1 tab p.c
       if (!sq) return true;
       return `${o.nama_dagang || ''} ${o.satuan_dasar || ''} ${o.id_obat || ''}`.toLowerCase().includes(sq);
     }).map((o) => {
-      const sAkhir = S().getTotalStok(o.id_obat);
+      const sAkhirLive = S().getTotalStok(o.id_obat);
+      const sAkhir = Math.max(0, sAkhirLive - Number(postDeltaByObat[String(o.id_obat)] || 0));
       const itemMuts = muts.filter((m) => String(m.id_obat) === String(o.id_obat));
       let pembelian = 0;
       let retur_pembelian = 0;
@@ -8412,14 +8422,15 @@ S. 2 dd 1 tab p.c
     const sipnapRows = _getSipnapRows(st);
 
     const validParetoSalesIds = new Set();
-    (st.penjualan || []).forEach((p) => {
+    const allPenjualanRows = st.penjualan || [];
+    allPenjualanRows.forEach((p) => {
       if (['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase())) return;
       [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.no_invoice].filter(Boolean).forEach((k) => validParetoSalesIds.add(String(k)));
     });
     const salesByObat = {};
     (st.detailPenjualan || []).forEach((d) => {
       const detKey = d.id_transaksi || d.id_penjualan || d.kode_penjualan || d.no_invoice;
-      if (detKey && validParetoSalesIds.size && !validParetoSalesIds.has(String(detKey))) return;
+      if (detKey && allPenjualanRows.length > 0 && !validParetoSalesIds.has(String(detKey))) return;
       const soldQ = Number(d.qty || 0);
       const netQ = Math.max(0, soldQ - Number(d.qty_retur || 0));
       if (netQ <= 0) return;
@@ -16336,7 +16347,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.131.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.132.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -18309,7 +18320,7 @@ S. 2 dd 1 tab p.c
       : (mobilePreviewBp === '768px'
         ? { label: 'Tablet (768px)', cols: '2–3 Kolom Adaptif', desc: 'Cocok untuk asisten apoteker cek rak gudang FEFO & stok opname berjalan.' }
         : { label: 'Mobile HP (390px)', cols: '2 Kolom + Bottom Nav', desc: 'Ergonomis di genggaman dengan tombol sentuh minimal 44px dan navigasi bawah 5 ikon.' });
-    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.131.0';
+    const appVer = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.132.0';
     const isDemo = API().isDemoMode();
 
     return `<div class="space-y-4 ons-view-enter">

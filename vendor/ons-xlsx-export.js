@@ -42,8 +42,8 @@
   function cell(value,style=STYLE.DEFAULT,type,formula){return {v:value,s:style,t:type,f:formula};}
   function cellXml(value,rowIndex,colIndex){
     const c=value&&typeof value==='object'&&Object.prototype.hasOwnProperty.call(value,'v')?value:{v:value};
-    if(!c.f&&(c.v===undefined||c.v===null||c.v===''))return '';
     const ref=`${columnName(colIndex)}${rowIndex+1}`,style=Number.isInteger(c.s)&&c.s>0?` s="${c.s}"`:'';
+    if(!c.f&&(c.v===undefined||c.v===null||c.v===''))return style?`<c r="${ref}"${style}/>`:'';
     if(c.f){
       const valTag=(typeof c.v==='number'&&Number.isFinite(c.v))?`<v>${Number(c.v)}</v>`:'';
       return `<c r="${ref}"${style}><f>${xml(c.f)}</f>${valTag}</c>`;

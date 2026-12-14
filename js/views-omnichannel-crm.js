@@ -189,9 +189,10 @@
   function openUpdateOmniModal(idOrder) {
     const ord = (S().AppState.omnichannelOrders || []).find((x) => x.id_order === idOrder);
     if (!ord) return;
-    const flowOrder = ['BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SELESAI', 'BATAL'];
+    const flowOrder = ['BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SIAP_KIRIM', 'DIKIRIM_KURIR', 'SELESAI', 'BATAL'];
     const curIdx = flowOrder.indexOf(ord.status_order);
-    const nextSuggested = (curIdx >= 0 && curIdx < 3) ? flowOrder[curIdx + 1] : ord.status_order;
+    const nextSuggested = (curIdx >= 0 && curIdx < flowOrder.indexOf('SELESAI')) ? flowOrder[curIdx + 1] : ord.status_order;
+    const metodeLabel = ord.kurir ? ('Kirim (' + S().esc(ord.kurir) + ')') : 'Ambil di Apotek';
     S().openModal(`<div class="p-6 space-y-4 text-sm">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Perbarui Status Pesanan — ${S().esc(ord.no_order)}</h3>
@@ -199,7 +200,7 @@
       </div>
       <div class="p-3 rounded-lg text-xs" style="background:var(--ons-bg-subtle)">
         Pelanggan: <strong>${S().esc(ord.nama_pelanggan)}</strong> (${S().esc(ord.no_wa)})<br/>
-        Total Tagihan: <strong>${S().rp(Number(ord.total_estimasi || 0))}</strong> &bull; Metode: <strong>Ambil di Apotek</strong>
+        Total Tagihan: <strong>${S().rp(Number(ord.total_estimasi || 0))}</strong> &bull; Metode: <strong>${metodeLabel}</strong>
       </div>
       <div>
         <label class="text-xs font-bold block mb-1">Status Baru</label>
@@ -805,7 +806,7 @@
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
               <span>Proses Antrean Sekarang (${pendingQ.length})</span>
             </button>
-            <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5" title="Segarkan Data Antrean">
+            <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue(true)" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5" title="Segarkan Data Antrean">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
               <span>Segarkan Status</span>
             </button>
@@ -1455,7 +1456,19 @@
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
       if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
     },
-    setCrmSeg: (s) => { crmFilterSeg = s; if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
+    setCrmSeg: (s) => {
+      const draftEl = document.getElementById('blastPesanTxt');
+      const savedDraft = draftEl ? draftEl.value : null;
+      crmFilterSeg = s;
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      if (savedDraft !== null) {
+        const nextEl = document.getElementById('blastPesanTxt');
+        if (nextEl) nextEl.value = savedDraft;
+        if (global.ONSViewsOmniCrm && typeof global.ONSViewsOmniCrm.refreshBlastManualList === 'function') {
+          global.ONSViewsOmniCrm.refreshBlastManualList();
+        }
+      }
+    },
     setCrmSearch: (q) => { crmSearchQ = q; if (typeof global.renderActiveViewDebounced === 'function') global.renderActiveViewDebounced(90); else if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     fillBlastTpl: (txt) => {
       const el = document.getElementById('blastPesanTxt');

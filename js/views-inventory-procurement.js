@@ -12822,7 +12822,7 @@
                 </div>
                 ${grnHeader.diskon_mode === 'PCT'
                   ? `<input type="number" min="0" max="100" step="0.5" class="ons-input font-mono-num" value="${Number(grnHeader.diskon_pct || 0)}" oninput="window.setGrnField('diskon_pct', this.value, false)" onchange="window.setGrnField('diskon_pct', this.value, true)"/>`
-                  : `<input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.diskon_pbf)}" oninput="window.maskNumberInput(this); window.setGrnField('diskon_pbf', window.parseNumber(this.value), true)"/>`}
+                  : `<input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.diskon_pbf)}" oninput="window.maskNumberInput(this); window.setGrnField('diskon_pbf', window.parseNumber(this.value), false)" onchange="window.setGrnField('diskon_pbf', window.parseNumber(this.value), true)"/>`}
               </div>
               <div>
                 <div class="flex items-center justify-between mb-1">
@@ -12832,10 +12832,10 @@
                     ${Number(grnHeader.ppn_masukan || 0) > 0 ? `<button type="button" onclick="window.applyGrnPpn11(false)" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-500/15" style="color:var(--ons-text-soft)">0</button>` : ''}
                   </span>
                 </div>
-                <input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.ppn_masukan)}" oninput="window.maskNumberInput(this); window.setGrnField('ppn_masukan', window.parseNumber(this.value), true)"/>
+                <input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.ppn_masukan)}" oninput="window.maskNumberInput(this); window.setGrnField('ppn_masukan', window.parseNumber(this.value), false)" onchange="window.setGrnField('ppn_masukan', window.parseNumber(this.value), true)"/>
               </div>
-              <div><label class="font-semibold block mb-1">Cashback / Potongan (Rp)</label><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.cashback)}" oninput="window.maskNumberInput(this); window.setGrnField('cashback', window.parseNumber(this.value), true)"/></div>
-              <div><label class="font-semibold block mb-1">Biaya Lainnya / Ongkir (Rp)</label><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.biaya_lainnya)}" oninput="window.maskNumberInput(this); window.setGrnField('biaya_lainnya', window.parseNumber(this.value), true)"/></div>
+              <div><label class="font-semibold block mb-1">Cashback / Potongan (Rp)</label><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.cashback)}" oninput="window.maskNumberInput(this); window.setGrnField('cashback', window.parseNumber(this.value), false)" onchange="window.setGrnField('cashback', window.parseNumber(this.value), true)"/></div>
+              <div><label class="font-semibold block mb-1">Biaya Lainnya / Ongkir (Rp)</label><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.biaya_lainnya)}" oninput="window.maskNumberInput(this); window.setGrnField('biaya_lainnya', window.parseNumber(this.value), false)" onchange="window.setGrnField('biaya_lainnya', window.parseNumber(this.value), true)"/></div>
               ${grnHeader.jenis_penerimaan === 'KONSINYASI' ? `
               <div class="sm:col-span-2"><label class="font-semibold block mb-1">Status Hutang Konsinyasi</label>
                 <div class="ons-input text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-500/10 border-blue-500/30">Rp 0 Hutang Awal (Settlement saat Laku)</div>
@@ -12869,10 +12869,12 @@
                     const _profGrn = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
                     const _isNonPkpGrn = String(_profGrn.status_pkp || 'NON_PKP').toUpperCase() !== 'PKP';
                     const _ppnRow = Number(grnHeader.ppn_masukan || 0);
+                    const _netHdrRow = Math.max(0, totalBruto - headerDiskonRp);
+                    const _hdrDiscRatioRow = (totalBruto > 0 && headerDiskonRp > 0) ? (_netHdrRow / totalBruto) : 1;
                     const taxFactor = isInclTaxGrn
-                      ? ((!_isNonPkpGrn && _ppnRow > 0 && _ppnRow < totalBruto) ? (1 - (_ppnRow / totalBruto)) : 1)
-                      : ((_isNonPkpGrn && _ppnRow > 0 && totalBruto > 0) ? (1 + (_ppnRow / totalBruto)) : 1);
-                    const hargaPokokPreview = Math.round((rowNet / qtyD) * taxFactor);
+                      ? ((!_isNonPkpGrn && _ppnRow > 0 && _ppnRow < _netHdrRow) ? (1 - (_ppnRow / _netHdrRow)) : 1)
+                      : ((_isNonPkpGrn && _ppnRow > 0 && _netHdrRow > 0) ? (1 + (_ppnRow / _netHdrRow)) : 1);
+                    const hargaPokokPreview = Math.round((rowNet / qtyD) * _hdrDiscRatioRow * taxFactor);
                     const hppDiffPct = (oldHpp > 0 && hargaPokokPreview > oldHpp) ? Math.round(((hargaPokokPreview - oldHpp) / oldHpp) * 100) : 0;
                     const curSell = obRef ? Number(obRef.harga_umum || obRef.harga_jual_1 || 0) : 0;
                     const hppBelowJual = obRef && hargaPokokPreview > 0 && curSell > 0 && hargaPokokPreview >= curSell;
@@ -12916,8 +12918,8 @@
 
             <div class="flex flex-wrap items-end justify-between gap-4 pt-3 border-t" style="border-color:var(--ons-border)">
               <div class="text-xs space-y-1.5 flex-1 min-w-[260px]">
-                <div>Total Bruto Item: <b class="font-mono-num">${S().rp(totalBruto)}</b> &bull; Diskon: <b class="font-mono-num">${S().rp(headerDiskonRp)}</b> &bull; PPN${isInclTaxGrn ? ' (Termasuk)' : ''}: <b class="font-mono-num">${S().rp(grnHeader.ppn_masukan || 0)}</b>${Number(grnHeader.cashback || 0) > 0 ? ` &bull; Cashback: <b class="font-mono-num text-emerald-600">-${S().rp(grnHeader.cashback)}</b>` : ''}${Number(grnHeader.biaya_lainnya || 0) > 0 ? ` &bull; Biaya Lain: <b class="font-mono-num">+${S().rp(grnHeader.biaya_lainnya)}</b>` : ''}</div>
-                <div class="text-base font-extrabold text-blue-600">TOTAL / Netto Faktur: <span class="font-mono-num">${S().rp(nettoGrn)}</span></div>
+                <div id="grnSummaryStrip">Total Bruto Item: <b class="font-mono-num">${S().rp(totalBruto)}</b> &bull; Diskon: <b class="font-mono-num">${S().rp(headerDiskonRp)}</b> &bull; PPN${isInclTaxGrn ? ' (Termasuk)' : ''}: <b class="font-mono-num">${S().rp(grnHeader.ppn_masukan || 0)}</b>${Number(grnHeader.cashback || 0) > 0 ? ` &bull; Cashback: <b class="font-mono-num text-emerald-600">-${S().rp(grnHeader.cashback)}</b>` : ''}${Number(grnHeader.biaya_lainnya || 0) > 0 ? ` &bull; Biaya Lain: <b class="font-mono-num">+${S().rp(grnHeader.biaya_lainnya)}</b>` : ''}</div>
+                <div class="text-base font-extrabold text-blue-600">TOTAL / Netto Faktur: <span id="grnNettoPreview" class="font-mono-num">${S().rp(nettoGrn)}</span></div>
                 <div class="flex flex-wrap gap-2 items-center">
                   <input class="ons-input text-xs py-1 min-h-0 max-w-xs" placeholder="Catatan penerimaan faktur..." value="${S().esc(grnHeader.catatan || '')}" oninput="window.setGrnField('catatan', this.value)"/>
                   ${grnHeader.id_sp ? `<label class="inline-flex items-center gap-2 text-[11px] font-semibold">
@@ -14212,7 +14214,20 @@
     if (k === 'tgl_faktur' && grnHeader.tempo_hari !== undefined) {
       grnHeader.tgl_jatuh_tempo = _dueDateFromTermin(grnHeader.tempo_hari, v);
     }
-    if (rerender) global.renderActiveView();
+    if (rerender) {
+      global.renderActiveView();
+    } else {
+      const elNet = document.getElementById('grnNettoPreview');
+      if (elNet) {
+        const tb = grnItems.reduce((s, it) => s + Math.max(0, (Number(it.qty_dasar || 0) * Number(it.hpp_unit || 0)) - Number(it.diskon_item || 0)), 0);
+        const hDisc = grnHeader.diskon_mode === 'PCT'
+          ? Math.round(tb * Math.min(100, Math.max(0, Number(grnHeader.diskon_pct || 0))) / 100)
+          : Math.max(0, Number(grnHeader.diskon_pbf || 0));
+        const incl = String(grnHeader.jenis_faktur || '').toUpperCase() === 'SUDAH_PAJAK';
+        const net = Math.max(0, tb - hDisc + (incl ? 0 : Number(grnHeader.ppn_masukan || 0)) - Number(grnHeader.cashback || 0) + Number(grnHeader.biaya_lainnya || 0));
+        elNet.textContent = S().rp(net);
+      }
+    }
   };
   global.applyGrnPpn11 = (enable) => {
     const totalBruto = grnItems.reduce((s, it) => s + Math.max(0, (Number(it.qty_dasar || 0) * Number(it.hpp_unit || 0)) - Number(it.diskon_item || 0)), 0);
@@ -15013,9 +15028,10 @@
           const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
           const isNonPkp = String(prof.status_pkp || 'NON_PKP').toUpperCase() !== 'PKP';
           const ppnVal = Number(grnHeader.ppn_masukan || 0);
+          const netAfterHdrDisc = Math.max(0, totalBruto - diskonTotal);
           const taxFactor = isInclTaxSubmit
-            ? ((!isNonPkp && ppnVal > 0 && ppnVal < totalBruto) ? (1 - (ppnVal / totalBruto)) : 1)
-            : ((isNonPkp && ppnVal > 0 && totalBruto > 0) ? (1 + (ppnVal / totalBruto)) : 1);
+            ? ((!isNonPkp && ppnVal > 0 && ppnVal < netAfterHdrDisc) ? (1 - (ppnVal / netAfterHdrDisc)) : 1)
+            : ((isNonPkp && ppnVal > 0 && netAfterHdrDisc > 0) ? (1 + (ppnVal / netAfterHdrDisc)) : 1);
 
           return grnItems.map((it) => {
             const q = Math.max(1, Number(it.qty_dasar || 1));
@@ -17829,7 +17845,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.131.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.132.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

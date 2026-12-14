@@ -386,7 +386,8 @@
 
   function isSafeLogoUrl(url) {
     const s = String(url || '').trim();
-    return /^https?:\/\//i.test(s) || /^data:image\//i.test(s);
+    if (!s || /^\/\//.test(s)) return false;
+    return /^https?:\/\//i.test(s) || /^data:image\//i.test(s) || /^(?:\.?\.?\/)[^\/]/i.test(s);
   }
 
   function renderHtml(templateText, data, lebarMm) {
