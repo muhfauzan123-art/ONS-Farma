@@ -7,6 +7,7 @@
  */
 
 const CACHE_VER = '18.138.0';
+// SW refresh stamp: ensure updated CSS bundle is refetched cleanly on active clients
 const CACHE_NAME = 'ons-farma-pwa-v' + CACHE_VER;
 // Precache tepat sesuai URL ber-versi (?v=...) yang dimuat index.html (menghilangkan double-download 100%)
 const CORE_ASSETS = [
