@@ -209,7 +209,8 @@
    * Pra-pemrosesan gambar Canvas 100% gratis & offline agar hasil OCR faktur dot-matrix/foto jauh lebih tajam
    */
   function preprocessInvoiceImage(srcDataUrl, opts) {
-    const o = Object.assign({ enhanceMode: 'contrast', rotateDeg: 0, maxWidth: 2200 }, opts || {});
+    const normOpts = typeof opts === 'string' ? { enhanceMode: opts } : (opts || {});
+    const o = Object.assign({ enhanceMode: 'contrast', rotateDeg: 0, maxWidth: 2200 }, normOpts);
     return new Promise((resolve, reject) => {
       if (typeof Image === 'undefined' || typeof document === 'undefined') {
         resolve({ dataUrl: srcDataUrl, width: 0, height: 0, mode: o.enhanceMode });
@@ -401,7 +402,8 @@
         // Fallback ringan bila bahasa ind gagal diunduh jaringan lambat
         worker = await global.Tesseract.createWorker('eng', 1, { logger });
       }
-      const res = await worker.recognize(imageDataUrl);
+      const recSource = (imageDataUrl && typeof imageDataUrl === 'object' && imageDataUrl.dataUrl) ? imageDataUrl.dataUrl : imageDataUrl;
+      const res = await worker.recognize(recSource);
       progress(100, 'Pembacaan foto faktur selesai!');
       return (res && res.data && res.data.text) ? res.data.text : '';
     } finally {
@@ -857,10 +859,9 @@
       result.items.push(it);
     });
 
-    // Fallback single-line mode: jika tidak ada obat terdeteksi by name, tetapi user menempel ringkasan angka seperti format lama
-    if (!result.items.length && obatList.length && (/(?:BATCH|LOT|ED|20\d{2}-\d{2}-\d{2}|QTY|RP)/i.test(text))) {
-      const fallbackItem = extractItemFields(text, obatList[0], { noFakturEsc });
-      result.items.push(fallbackItem);
+    // Jangan tebak paksa ke obatList[0]: catat baris tak dikenal ke unmatchedLines agar user tahu produk belum ada/cocok di Master Obat
+    if (!result.items.length && (/(?:BATCH|LOT|ED|20\d{2}-\d{2}-\d{2}|QTY|RP)/i.test(text))) {
+      result.meta.unmatchedLines.push('Deteksi angka/batch ditemukan tetapi nama obat belum cocok dengan Master Obat.');
     }
 
     const hdrKeys = ['no_faktur_pbf', 'no_sp', 'id_pbf', 'tgl_jatuh_tempo', 'diskon_pbf', 'ppn_masukan', 'status_bayar'];

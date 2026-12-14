@@ -407,6 +407,8 @@
     try {
       const res = await API().callApi('crm.blastWa', { segmen: seg, pesan }, { isWrite: true });
       crmTab = 'antrean';
+      if (S().AppState && S().AppState.subTabs) S().AppState.subTabs['crm-wa'] = 'antrean';
+      if (S().AppState) S().AppState.activeSubTab = 'antrean';
       global.toast(`Berhasil mengantrikan ${res.queued || 0} pesan WhatsApp ke ANTRIAN_NOTIF!`, 'ok');
       await loadCrmAndQueue(true);
     } catch (e) { global.toast(e.message, 'err'); }

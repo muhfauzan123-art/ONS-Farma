@@ -94,6 +94,10 @@
             TOTAL: found.grand_total,
             SUBTOTAL: found.subtotal || found.grand_total,
             DISKON: found.diskon_total || 0,
+            TUSLAH: Number(found.biaya_servis || 0),
+            EMBALASE: Number(found.biaya_embalase || 0),
+            ONGKIR: Number(found.ongkos_kirim || 0),
+            BIAYA_LAIN: Number(found.biaya_lainnya || 0),
             PPN: found.pajak_ppn || 0,
             PEMBULATAN: found.pembulatan || 0,
             DIBAYAR: found.tunai_diterima || found.grand_total,
@@ -129,6 +133,10 @@
         const grandTot = Number(trx.TOTAL != null ? trx.TOTAL : (trx.grand_total != null ? trx.grand_total : totParam));
         const subTot = Number(trx.SUBTOTAL != null ? trx.SUBTOTAL : (trx.subtotal != null ? trx.subtotal : grandTot));
         const diskonRp = Number(trx.DISKON != null ? trx.DISKON : (trx.diskon_total != null ? trx.diskon_total : 0));
+        const tuslahRp = Number(trx.TUSLAH != null ? trx.TUSLAH : (trx.biaya_servis != null ? trx.biaya_servis : 0));
+        const embalaseRp = Number(trx.EMBALASE != null ? trx.EMBALASE : (trx.biaya_embalase != null ? trx.biaya_embalase : 0));
+        const ongkirRp = Number(trx.ONGKIR != null ? trx.ONGKIR : (trx.ongkos_kirim != null ? trx.ongkos_kirim : 0));
+        const biayaLainRp = Number(trx.BIAYA_LAIN != null ? trx.BIAYA_LAIN : (trx.biaya_lainnya != null ? trx.biaya_lainnya : 0));
         const ppnRp = Number(trx.PPN != null ? trx.PPN : (trx.pajak_ppn != null ? trx.pajak_ppn : 0));
         const pembulatanRp = Number(trx.PEMBULATAN != null ? trx.PEMBULATAN : (trx.pembulatan != null ? trx.pembulatan : 0));
         const dibayarRp = Number(trx.DIBAYAR != null ? trx.DIBAYAR : (trx.tunai_diterima != null ? trx.tunai_diterima : grandTot));
@@ -212,6 +220,10 @@
             <div class="p-3.5 rounded-xl border border-slate-800 bg-slate-950/60 space-y-1.5 font-mono-num text-xs">
               <div class="flex justify-between text-slate-400"><span>Subtotal:</span> <span>${S().rp(subTot)}</span></div>
               ${diskonRp > 0 ? `<div class="flex justify-between text-emerald-400"><span>Diskon:</span> <span>-${S().rp(diskonRp)}</span></div>` : ''}
+              ${tuslahRp > 0 ? `<div class="flex justify-between text-slate-400"><span>Tuslah / Jasa Racik:</span> <span>${S().rp(tuslahRp)}</span></div>` : ''}
+              ${embalaseRp > 0 ? `<div class="flex justify-between text-slate-400"><span>Embalase:</span> <span>${S().rp(embalaseRp)}</span></div>` : ''}
+              ${ongkirRp > 0 ? `<div class="flex justify-between text-slate-400"><span>Ongkos Kirim:</span> <span>${S().rp(ongkirRp)}</span></div>` : ''}
+              ${biayaLainRp > 0 ? `<div class="flex justify-between text-slate-400"><span>Biaya Lainnya:</span> <span>${S().rp(biayaLainRp)}</span></div>` : ''}
               ${pembulatanRp !== 0 ? `<div class="flex justify-between text-slate-400"><span>Pembulatan:</span> <span>${pembulatanRp > 0 ? '+' : ''}${S().rp(pembulatanRp)}</span></div>` : ''}
               ${ppnRp > 0 ? `<div class="flex justify-between text-slate-400"><span>PPN:</span> <span>${S().rp(ppnRp)}</span></div>` : ''}
               <div class="flex justify-between items-center text-sm sm:text-base font-extrabold text-white pt-2 border-t border-slate-800">
@@ -1131,7 +1143,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.130.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.131.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -2283,7 +2295,7 @@
     const poctTodayCount = branchPoct.filter((px) => toLocalYmd_(px.tanggal) === todayIso).length;
 
     const branchSp = seeCost ? (st.suratPesanan || []).filter((sp) => sameCabang_(sp, cabId)) : [];
-    const spOpenCount = seeCost ? branchSp.filter((sp) => !['SELESAI_DITERIMA', 'DITERIMA_PENUH', 'BATAL'].includes(String(sp.status_sp || '').toUpperCase())).length : 0;
+    const spOpenCount = seeCost ? branchSp.filter((sp) => !['SELESAI_DITERIMA', 'DITERIMA_PENUH', 'BATAL', 'DIBATALKAN'].includes(String(sp.status_sp || '').toUpperCase())).length : 0;
 
     const branchCold = (st.coldChain || [])
       .filter((c) => sameCabang_(c, cabId))
@@ -2315,7 +2327,9 @@
     for (let i = 0; i < rawFakturList.length; i++) {
       const f = rawFakturList[i];
       if (!sameCabang_(f, cabId)) continue;
-      const dKey = toLocalYmd_(f.tanggal_faktur || f.created_at || '');
+      if (String(f.status_bayar || '').toUpperCase() === 'DIBATALKAN' || String(f.status_bar || '').toUpperCase() === 'DIBATALKAN') continue;
+      const fDtRaw = f.tgl_faktur || f.tanggal_faktur || f.created_at || '';
+      const dKey = fDtRaw ? toLocalYmd_(fDtRaw) : '';
       if (!dKey) continue;
       let a = fakturByDay.get(dKey);
       if (!a) { a = []; fakturByDay.set(dKey, a); }
@@ -2395,7 +2409,7 @@
     const rangeSalesSum = rangeValidSales.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const rangeProfitSum = seeCost ? rangeValidSales.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : 0;
     const rangeProfitPct = (seeCost && rangeSalesSum > 0) ? Math.round((rangeProfitSum / rangeSalesSum) * 1000) / 10 : 0;
-    const rangeReturSum = rangeReturSales.reduce((s, p) => s + Number(p.grand_total || 0), 0);
+    const rangeReturSum = rangeReturSales.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
     const rangeLostSales = _getDashLostSales(range);
     const rangeLostQty = rangeLostSales.reduce((s, l) => s + Number(l.qty || 1), 0);
 
@@ -3210,7 +3224,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.130.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.131.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -3298,7 +3312,7 @@
     const rValid = validSales.filter((p) => _inDashRange(p.tanggal, range));
     const rRetur = returSales.filter((p) => _inDashRange(p.tanggal, range));
     const rTotalSales = rValid.reduce((s, p) => s + Number(p.grand_total || 0), 0);
-    const rTotalRetur = rRetur.reduce((s, p) => s + Number(p.grand_total || 0), 0);
+    const rTotalRetur = rRetur.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
     const rTotalProfit = seeCost ? rValid.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : 0;
     const rLost = _getDashLostSales(range);
     const rLostQty = rLost.reduce((s, l) => s + Number(l.qty || 1), 0);
@@ -3728,7 +3742,7 @@
       return sum + qtyOrder * Number(o.hpp_terakhir || o.hpp_avg || 0);
     }, 0);
 
-    const openSpList = branchSp.filter((sp) => !['SELESAI_DITERIMA', 'DITERIMA_PENUH', 'BATAL'].includes(String(sp.status_sp || '').toUpperCase()));
+    const openSpList = branchSp.filter((sp) => !['SELESAI_DITERIMA', 'DITERIMA_PENUH', 'BATAL', 'DIBATALKAN'].includes(String(sp.status_sp || '').toUpperCase()));
     const pesananAktifRp = openSpList.reduce((s, sp) => s + Number(sp.estimasi_total || 0), 0);
 
     const openFakturList = branchFaktur
@@ -3740,8 +3754,8 @@
     const apNearDueCount = apNearDueList.length;
 
     const rSp = branchSp.filter((sp) => _inDashRange(sp.tanggal, range));
-    const rFaktur = branchFaktur.filter((f) => _inDashRange(f.tgl_faktur, range) && !String(f.status_bar || '').toUpperCase().includes('RETUR'));
-    const rReturFaktur = branchFaktur.filter((f) => _inDashRange(f.tgl_faktur, range) && String(f.status_bar || '').toUpperCase().includes('RETUR'));
+    const rFaktur = branchFaktur.filter((f) => _inDashRange(f.tgl_faktur, range) && !String(f.status_bar || '').toUpperCase().includes('RETUR') && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && String(f.status_bar || '').toUpperCase() !== 'DIBATALKAN');
+    const rReturFaktur = branchFaktur.filter((f) => _inDashRange(f.tgl_faktur, range) && String(f.status_bar || '').toUpperCase().includes('RETUR') && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN');
     const rSpRp = rSp.reduce((s, sp) => s + Number(sp.estimasi_total || 0), 0);
     const rFakturRp = rFaktur.reduce((s, f) => s + Number(f.netto_hutang || f.total_bruto || 0), 0);
     const rReturRp = rReturFaktur.reduce((s, f) => s + Number(f.netto_hutang || f.total_bruto || 0), 0);
@@ -3956,6 +3970,9 @@
       if (jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) {
         penyesuaianQty += q;
         penyesuaianRp += (q >= 0 ? val : -val);
+      } else if (jm.includes('RETUR_PENJUALAN')) {
+        mutasiLainQty += q;
+        mutasiLainRp += (q >= 0 ? val : -val);
       } else if (jm.includes('PENJUALAN')) {
         terjualQty += Math.abs(q);
         terjualRp += val;
@@ -4074,7 +4091,7 @@
               <span class="text-[10.5px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">1. Saldo Awal</span>
               <span class="w-6 h-6 rounded-lg bg-slate-500/12 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs font-bold shrink-0">&bull;</span>
             </div>
-            <div class="text-[15px] font-extrabold font-mono-num mt-1 leading-tight break-words" style="color:var(--ons-text-main)">${seeCost ? S().rp(persediaanAwalRp) : (Math.max(0, invStatus.currentStockUnits - pembelianQty + terjualQty) + ' unit')}</div>
+            <div class="text-[15px] font-extrabold font-mono-num mt-1 leading-tight break-words" style="color:var(--ons-text-main)">${seeCost ? S().rp(persediaanAwalRp) : (Math.max(0, invStatus.currentStockUnits - pembelianQty + terjualQty - penyesuaianQty - mutasiLainQty) + ' unit')}</div>
             <div class="text-[10.5px]" style="color:var(--ons-text-soft)">Awal rentang</div>
           </div>
 
@@ -4631,13 +4648,40 @@
     return readyList.find((o) => String(o.golongan_bpom || '').toUpperCase() !== 'KERAS') || readyList[0];
   }
 
+  function _calcPosTrxReturNominal(st, p) {
+    if (!p) return 0;
+    const stUp = String(p.status_trx || '').toUpperCase();
+    if (stUp === 'RETUR' || stUp === 'BATAL_RETUR') return Math.max(0, Number(p.grand_total || 0));
+    const noInv = String(p.no_invoice || '').trim();
+    const idTrx = String(p.id_transaksi || '').trim();
+    if (noInv && Array.isArray(st && st.jurnalKeuangan)) {
+      const jSum = st.jurnalKeuangan
+        .filter((j) => String(j.jenis_trx || '').toUpperCase() === 'KELUAR_RETUR_POS' && String(j.referensi_id || '').replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim() === noInv)
+        .reduce((s, j) => s + Math.max(0, Number(j.nominal || 0)), 0);
+      if (jSum > 0) return jSum;
+    }
+    if (Array.isArray(st && st.detailPenjualan)) {
+      const dSum = st.detailPenjualan
+        .filter((d) => (idTrx && String(d.id_transaksi || '') === idTrx) || (noInv && String(d.no_invoice || '') === noInv))
+        .reduce((s, d) => {
+          const rq = Math.max(0, Number(d.qty_retur || 0));
+          const q = Math.max(1, Number(d.qty || 1));
+          const sub = Number(d.subtotal_item !== undefined ? d.subtotal_item : (q * Number(d.harga_jual || 0)));
+          return s + (rq > 0 ? Math.round((sub * Math.min(q, rq)) / q) : 0);
+        }, 0);
+      if (dSum > 0) return dSum;
+    }
+    return 0;
+  }
+
   function buildPosDailySummaryStats(penjualan, seeCost) {
+    const stNow = S().AppState;
     const todayKey = toLocalYmd_(new Date());
     const activeRows = (penjualan || []).filter((p) => !['RETUR', 'BATAL_RETUR'].includes(String(p.status_trx || '').toUpperCase()));
     const todayRows = activeRows.filter((p) => toLocalYmd_(p.tanggal || p.created_at) === todayKey);
-    const todayReturRows = (penjualan || []).filter((p) => ['RETUR', 'BATAL_RETUR'].includes(String(p.status_trx || '').toUpperCase()) && toLocalYmd_(p.tanggal || p.created_at) === todayKey);
+    const todayReturRows = (penjualan || []).filter((p) => String(p.status_trx || '').toUpperCase().includes('RETUR') && toLocalYmd_(p.tanggal || p.created_at) === todayKey);
     const omzetToday = todayRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
-    const returNominalToday = todayReturRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
+    const returNominalToday = todayReturRows.reduce((s, p) => s + _calcPosTrxReturNominal(stNow, p), 0);
     let tunaiToday = 0;
     todayRows.forEach((p) => {
       const m = String(p.metode_bayar || 'TUNAI').toUpperCase();
@@ -5361,7 +5405,7 @@
     const staffOpts = Array.from(new Set(
       [(st.user && st.user.nama_lengkap) || 'Kasir']
         .concat(masterSales)
-        .concat((st.daftarUser || st.pegawai || []).map((u) => u.nama_lengkap || u.nama || '').filter(Boolean))
+        .concat((st.staffDirectory || st.daftarUser || st.pegawai || []).filter((u) => String(u.status_aktif || 'AKTIF').toUpperCase() === 'AKTIF').map((u) => u.nama_lengkap || u.nama || '').filter(Boolean))
     ));
     const dokterList = st.masterDokter || [];
 
@@ -5677,7 +5721,7 @@
         <div class="flex flex-wrap items-center gap-2.5 w-full lg:w-auto lg:ml-auto">
           <div class="grid grid-cols-3 sm:flex items-center gap-1.5 w-full sm:w-auto">
             ${((S().getStoreSettings && S().getStoreSettings().pos_show_resep) !== false) ? `<button type="button" onclick="window.openRacikanModalFromPos && window.openRacikanModalFromPos()" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Resep Dokter &amp; Obat Racikan (F9)"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg><span>Racikan</span></button>` : ''}
-            <button type="button" onclick="window.openDosageCalculatorModal && window.openDosageCalculatorModal()" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Kalkulator Dosis &amp; Aturan Pakai"><svg class="w-3.5 h-3.5 shrink-0 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/></svg><span class="sm:hidden">Dosis</span><span class="hidden sm:inline">Hitung Dosis</span></button>
+            <button type="button" onclick="window._callGroupAction ? window._callGroupAction('clinical','openDosageCalculatorModal',[]) : (window.openDosageCalculatorModal && window.openDosageCalculatorModal())" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Kalkulator Dosis &amp; Aturan Pakai"><svg class="w-3.5 h-3.5 shrink-0 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/></svg><span class="sm:hidden">Dosis</span><span class="hidden sm:inline">Hitung Dosis</span></button>
             <button type="button" onclick="window.openClearPosCartModal()" class="ons-pos-bar-tool font-bold rounded-xl text-red-600 dark:text-red-400 justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Kosongkan Keranjang"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Bersihkan</span></button>
           </div>
           <div class="ons-pos-total-box flex flex-col items-end justify-center">
@@ -5694,7 +5738,7 @@
           ${member ? `<div class="p-3.5 rounded-2xl border text-sm flex flex-wrap items-center justify-between gap-2 shadow-sm" style="background:var(--ons-primary-tint);border-color:var(--ons-primary);">
             <div class="min-w-0 flex-1"><b>Pasien:</b> ${S().esc(member.nama_pasien)} &bull; <b>Alergi:</b> <span class="text-red-600 font-bold">${S().esc(member.alergi_list || 'Tidak Ada')}</span> &bull; <b>Kondisi:</b> ${S().esc(member.penyakit_kronis || '-')}</div>
             <div class="flex items-center gap-2 shrink-0">
-              ${typeof global.openMemberProfileDrawer === 'function' ? `<button type="button" onclick="window.openMemberProfileDrawer('${S().escJs(member.id_member)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-3 min-h-0 h-8 rounded-lg font-bold">Lihat Profil</button>` : ''}
+              <button type="button" onclick="window._callGroupAction ? window._callGroupAction('clinical','openMemberProfileDrawer',['${S().escJs(member.id_member)}']) : (window.openMemberProfileDrawer && window.openMemberProfileDrawer('${S().escJs(member.id_member)}'))" class="ons-btn ons-btn-ghost text-xs py-1 px-3 min-h-0 h-8 rounded-lg font-bold">Lihat Profil</button>
             </div>
           </div>` : ''}
 
@@ -6300,8 +6344,9 @@
       const mem = (st.members || []).find((m) => String(m.id_member) === String(p.id_member));
       const staff = (st.staffDirectory || []).find((u) => String(u.id_user) === String(p.kasir_id) || String(u.username || '').toLowerCase() === String(p.kasir_id || '').toLowerCase());
       const ret = _extractPosReturInfo(p, st.mutasiStok);
-      const returKet = ret.isRetur
-        ? `RETUR (${ret.authorizer || 'APJ'}${ret.restoredQty > 0 ? ', +' + ret.restoredQty + ' stok pulih' : ''}): ${ret.alasan || '-'}`
+      const isFullVoid = ret.isFullRetur || String(p.status_trx || '').toUpperCase() === 'RETUR' || String(p.status_trx || '').toUpperCase() === 'BATAL_RETUR';
+      const returKet = ret.hasReturHistory
+        ? `${isFullVoid ? 'RETUR PENUH (Nilai awal ' + S().rp(p.grand_total || 0) + ') ' : 'RETUR SEBAGIAN '}(${ret.authorizer || 'APJ'}${ret.restoredQty > 0 ? ', +' + ret.restoredQty + ' stok pulih' : ''}): ${ret.alasan || '-'}`
         : '-';
       return {
         no: idx + 1,
@@ -6311,11 +6356,11 @@
         pasien: p.pelanggan_nama || (mem ? mem.nama_pasien : (p.id_member || 'UMUM')),
         channel: p.channel || 'Toko Fisik',
         metode_bayar: p.metode_bayar || 'TUNAI',
-        subtotal: Number(p.subtotal || 0),
-        diskon_total: Number(p.diskon_total || 0),
-        grand_total: Number(p.grand_total || 0),
-        laba_trx: seeCost ? _calcPosTrxLaba(st, p) : 0,
-        status_trx: ret.isRetur ? 'RETUR / VOID' : (p.status_trx || 'LUNAS'),
+        subtotal: isFullVoid ? 0 : Number(p.subtotal || 0),
+        diskon_total: isFullVoid ? 0 : Number(p.diskon_total || 0),
+        grand_total: isFullVoid ? 0 : Number(p.grand_total || 0),
+        laba_trx: (seeCost && !isFullVoid) ? _calcPosTrxLaba(st, p) : 0,
+        status_trx: isFullVoid ? 'RETUR / VOID' : (ret.isPartialRetur ? 'RETUR SEBAGIAN' : (p.status_trx || 'LUNAS')),
         retur_ket: returKet
       };
     });
@@ -6895,6 +6940,7 @@
       editIdx,
       idObat,
       obat,
+      tierMode,
       unitOptions,
       selectedLabel: initOpt.label,
       qty: isEdit ? Number(existingItem.qty || 1) : Math.max(1, Math.min(Math.max(1, Math.floor(remBase / initOpt.faktor)), Number((payload && payload.qty) || 1))),
@@ -6943,7 +6989,7 @@
                 <div class="font-extrabold text-sm" style="color:var(--ons-text-main)">${S().esc(u.label)}</div>
                 <div class="text-xs" style="color:var(--ons-text-soft)">${u.faktor > 1 ? `1 ${S().esc(u.label)} = ${u.faktor} ${S().esc(baseSat)}` : 'Satuan dasar'} &bull; Maks: ${Math.max(0, availUnitQty)}</div>
               </div>
-              <div class="text-right shrink-0 font-mono-num font-extrabold text-sm text-blue-600 dark:text-sky-400">${S().rp(u.harga)}</div>
+              <div data-unit-price="${S().esc(u.label)}" class="text-right shrink-0 font-mono-num font-extrabold text-sm text-blue-600 dark:text-sky-400">${S().rp(u.harga)}</div>
             </button>`;
           }).join('')}
         </div>
@@ -7008,13 +7054,22 @@
   function _refreshPosConfirmModalUi() {
     const d = _posConfirmDraft;
     if (!d) return;
-    const opt = d.unitOptions.find((u) => u.label === d.selectedLabel) || d.unitOptions[0];
-    const unitPrice = Number(opt.harga || 0);
+    let opt = d.unitOptions.find((u) => u.label === d.selectedLabel) || d.unitOptions[0];
     const maxQ = Math.max(1, Math.floor(d.remBase / opt.faktor));
     if (d.qty > maxQ) d.qty = maxQ;
     if (d.qty < 1) d.qty = 1;
     const qEl = document.getElementById('posConfirmQtyInp');
     if (qEl && Number(qEl.value) !== d.qty) qEl.value = d.qty;
+
+    if (d.obat) {
+      const repriceProxy = { satuan: d.selectedLabel, qty: d.qty };
+      _repriceCartItem(d.obat, repriceProxy, d.tierMode || 'UMUM');
+      if (Array.isArray(repriceProxy.unitOptions) && repriceProxy.unitOptions.length) {
+        d.unitOptions = repriceProxy.unitOptions;
+        opt = d.unitOptions.find((u) => u.label === d.selectedLabel) || d.unitOptions[0];
+      }
+    }
+    const unitPrice = Number(opt.harga || 0);
 
     const gross = unitPrice * d.qty;
     let discRp = d.discMode === 'PCT'
@@ -7027,6 +7082,11 @@
 
     const wrap = document.getElementById('posModalUnitCards');
     if (wrap) {
+      Array.prototype.forEach.call(wrap.querySelectorAll('[data-unit-price]'), (prEl) => {
+        const uLabel = prEl.getAttribute('data-unit-price');
+        const matchedU = d.unitOptions.find((u) => u.label === uLabel);
+        if (matchedU) prEl.textContent = S().rp(matchedU.harga);
+      });
       Array.prototype.forEach.call(wrap.querySelectorAll('[data-unit-label]'), (btn) => {
         const isSel = btn.getAttribute('data-unit-label') === opt.label;
         btn.classList.toggle('border-blue-600', isSel);
@@ -7648,26 +7708,37 @@
   };
 
   global.startPosCameraScan = () => {
-    if (global.ONSBarcode && typeof global.ONSBarcode.openScannerModal === 'function') {
-      global.ONSBarcode.openScannerModal({
-        title: 'Scan Barcode / QR Kemasan Obat (POS Kasir)',
-        hint: 'Arahkan kamera ke barcode EAN-13 / QR NIE / label rak KFA untuk langsung masuk ke keranjang POS.',
-        onDetect: (code) => {
-          const hit = global.ONSBarcode.matchProductByBarcode(code, S().AppState.masterObat, S().AppState.stokBatch);
-          const obHit = hit && hit.obat;
-          if (obHit) {
-            S().closeModal();
-            global.posSelectProduct(obHit.id_obat);
+    if (!global.ONSBarcode || typeof global.ONSBarcode.openScannerModal !== 'function') {
+      if (typeof global.ensureErpGroup === 'function') {
+        global.toast('Menyiapkan modul kamera barcode...', 'info');
+        global.ensureErpGroup('scanners').then(() => {
+          if (global.ONSBarcode && typeof global.ONSBarcode.openScannerModal === 'function') {
+            global.startPosCameraScan();
           } else {
-            S().AppState.posSearchQ = code;
-            global.renderActiveView();
-            global.toast('Kode "' + code + '" tidak cocok persis — ditampilkan di pencarian POS.', 'warn');
+            global.toast('Modul scanner barcode belum termuat.', 'warn');
           }
-        }
-      });
+        }).catch(() => global.toast('Gagal memuat modul scanner barcode.', 'err'));
+        return;
+      }
+      global.toast('Modul scanner barcode belum termuat.', 'warn');
       return;
     }
-    global.toast('Modul scanner barcode belum termuat.', 'warn');
+    global.ONSBarcode.openScannerModal({
+      title: 'Scan Barcode / QR Kemasan Obat (POS Kasir)',
+      hint: 'Arahkan kamera ke barcode EAN-13 / QR NIE / label rak KFA untuk langsung masuk ke keranjang POS.',
+      onDetect: (code) => {
+        const hit = global.ONSBarcode.matchProductByBarcode(code, S().AppState.masterObat, S().AppState.stokBatch);
+        const obHit = hit && hit.obat;
+        if (obHit) {
+          S().closeModal();
+          global.posSelectProduct(obHit.id_obat);
+        } else {
+          S().AppState.posSearchQ = code;
+          global.renderActiveView();
+          global.toast('Kode "' + code + '" tidak cocok persis — ditampilkan di pencarian POS.', 'warn');
+        }
+      }
+    });
   };
 
   global.stopPosCameraScan = () => {
@@ -8049,10 +8120,40 @@
                   <span style="font-family:monospace;font-weight:bold;">-${S().rp(trx.diskon_total)}</span>
                 </div>
               ` : ''}
+              ${Number(trx.biaya_servis || 0) > 0 ? `
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <span>Tuslah / Jasa Racik:</span>
+                  <span style="font-family:monospace;">${S().rp(trx.biaya_servis)}</span>
+                </div>
+              ` : ''}
+              ${Number(trx.biaya_embalase || 0) > 0 ? `
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <span>Embalase:</span>
+                  <span style="font-family:monospace;">${S().rp(trx.biaya_embalase)}</span>
+                </div>
+              ` : ''}
+              ${Number(trx.ongkos_kirim || 0) > 0 ? `
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <span>Ongkos Kirim:</span>
+                  <span style="font-family:monospace;">${S().rp(trx.ongkos_kirim)}</span>
+                </div>
+              ` : ''}
+              ${Number(trx.biaya_lainnya || 0) > 0 ? `
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <span>Biaya Lainnya:</span>
+                  <span style="font-family:monospace;">${S().rp(trx.biaya_lainnya)}</span>
+                </div>
+              ` : ''}
               ${Number(trx.pajak_ppn || 0) > 0 ? `
                 <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
                   <span>PPN (11%):</span>
                   <span style="font-family:monospace;">${S().rp(trx.pajak_ppn)}</span>
+                </div>
+              ` : ''}
+              ${Number(trx.pembulatan || 0) !== 0 ? `
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <span>Pembulatan:</span>
+                  <span style="font-family:monospace;">${Number(trx.pembulatan) > 0 ? '+' : ''}${S().rp(trx.pembulatan)}</span>
                 </div>
               ` : ''}
               <div style="display:flex;justify-content:space-between;border-top:2px solid #cbd5e1;padding-top:6px;margin-top:4px;font-size:13px;font-weight:900;">
@@ -8121,6 +8222,8 @@
         DISKON: trx.diskon_total || 0,
         TUSLAH: Number(trx.biaya_servis || 0),
         EMBALASE: Number(trx.biaya_embalase || 0),
+        ONGKIR: Number(trx.ongkos_kirim || 0),
+        BIAYA_LAIN: Number(trx.biaya_lainnya || 0),
         PEMBULATAN: Number(trx.pembulatan || 0),
         PPN: trx.pajak_ppn || 0,
         TOTAL: trx.grand_total,
@@ -8836,8 +8939,11 @@
       if (!navigator.onLine && !API().isDemoMode()) {
         const queued = API().pushOfflineQueue(payload);
         queuedOffline = true;
-        // Kurangi stok lokal (FEFO) secara optimistik agar stok yang sama tidak terjual berulang selama offline.
+        // Kurangi stok lokal (FEFO) & poin member secara optimistik agar tidak terpakai berulang selama offline.
         global.applyOfflineLocalStockDeduction(payload.items);
+        if (member && redeemPoin > 0) {
+          member.poin_loyalitas = Math.max(0, Number(member.poin_loyalitas || 0) - redeemPoin);
+        }
         global.toast('Mode Offline Aktif: Transaksi tersimpan di Antrean Darurat (' + queued.offline_sync_id + ').', 'warn');
         res = { no_invoice: queued.offline_sync_id, penjualan: payload };
       } else {
@@ -9003,6 +9109,10 @@
 
   global.syncPosOfflineNow = async () => {
     const res = await API().flushOfflineQueue();
+    if (res && res.error) {
+      global.toast('Gagal menyinkronkan antrean offline: ' + String(res.error), 'err');
+      return;
+    }
     if (res.failed > 0) {
       global.toast(res.failed + ' transaksi ditolak server dan tetap disimpan di antrean: ' + String((res.errors && res.errors[0] && res.errors[0].error) || ''), 'warn');
     } else {
@@ -9858,7 +9968,8 @@
   if (typeof global.addToPublicCart !== 'function') global.addToPublicCart = () => {};
   if (typeof global.runPublicTrackOrder !== 'function') global.runPublicTrackOrder = () => {};
 
-  // Expose racikan dialog and state to window
+  // Expose racikan dialog and active cart helper to window
+  global.getPosActiveCart = getPosActiveCart;
   global.posModalRacikanState = posModalRacikanState;
   global.renderPosModalRacikanDialog = renderPosModalRacikanDialog;
 

@@ -3570,6 +3570,10 @@
     lines.push('----------------------------------------');
     lines.push('Subtotal    : ' + rp(s.SUBTOTAL || s.TOTAL || 0));
     if (Number(s.DISKON || 0) > 0) lines.push('Diskon      : -' + rp(s.DISKON));
+    if (Number(s.TUSLAH || 0) > 0) lines.push('Tuslah/Racik: ' + rp(s.TUSLAH));
+    if (Number(s.EMBALASE || 0) > 0) lines.push('Embalase    : ' + rp(s.EMBALASE));
+    if (Number(s.ONGKIR || 0) > 0) lines.push('Ongkos Kirim: ' + rp(s.ONGKIR));
+    if (Number(s.BIAYA_LAIN || 0) > 0) lines.push('Biaya Lain  : ' + rp(s.BIAYA_LAIN));
     if (Number(s.PEMBULATAN || 0) !== 0) lines.push('Pembulatan  : ' + (Number(s.PEMBULATAN) > 0 ? '+' : '') + rp(s.PEMBULATAN));
     if (Number(s.PPN || 0) > 0) lines.push('PPN         : ' + rp(s.PPN));
     lines.push('*TOTAL AKHIR: ' + rp(s.TOTAL || 0) + '*');
@@ -3925,7 +3929,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.130.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.131.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

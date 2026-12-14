@@ -10,6 +10,19 @@
     if (!id) return null;
     return (S().getObatById ? S().getObatById(id) : null) || (S().AppState.masterObat || []).find((m) => m.id_obat === id) || null;
   };
+  const _localYmdInv = (val) => {
+    if (!val) return (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const raw = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+      return raw.slice(0, 10);
+    }
+    const dt = new Date(val);
+    if (!isNaN(dt.getTime())) {
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+    return raw.slice(0, 10);
+  };
 
   let masterTab = 'obat'; // obat | supplier | pelanggan | dokter | sales
   let masterFilterGol = '';
@@ -7895,7 +7908,7 @@
         const qtyUbah = Number(m.qty_ubah || 0);
         const hpp = Number(m.hpp_unit || (batch && batch.hpp_beli) || ob.hpp_avg || 0);
         const nilai = m.nilai_selisih !== undefined ? Number(m.nilai_selisih) : (qtyUbah * hpp);
-        const isoDate = String(m.timestamp || '').slice(0, 10);
+        const isoDate = m.timestamp ? _localYmdInv(m.timestamp) : '';
         return {
           raw: m,
           id_mutasi: m.id_mutasi,
@@ -9066,8 +9079,15 @@
   };
 
 
-  const _curYm = () => { try { return (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7)); } catch (e) { return '2026-12'; } };
-  const _prevYm = () => { try { const d = new Date(); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); } catch (e) { return _curYm(); } };
+  const _curYm = () => { try { return (S().localYm ? S().localYm() : _localYmdInv(new Date()).slice(0, 7)); } catch (e) { return '2026-12'; } };
+  const _prevYm = () => {
+    try {
+      const d = new Date();
+      d.setDate(1);
+      d.setMonth(d.getMonth() - 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    } catch (e) { return _curYm(); }
+  };
   let suhuActiveKategori = 'kulkas'; // 'kulkas' | 'ruangan' | 'grafik'
   let suhuSelectedMonth = _curYm();
   let suhuUnitFilter = '';
@@ -9207,10 +9227,13 @@
     const kulkasLogs = allLogs.filter(_isKulkasLog);
     const ruanganLogs = allLogs.filter((l) => !_isKulkasLog(l));
 
-    // Determine current month or list of available months
+    // Determine current month or list of available months (berbasis zona waktu lokal)
     const monthSet = new Set([_curYm(), _prevYm()]);
     allLogs.forEach((l) => {
-      if (l.timestamp && l.timestamp.length >= 7) monthSet.add(l.timestamp.slice(0, 7));
+      if (l.timestamp) {
+        const ym = _localYmdInv(l.timestamp).slice(0, 7);
+        if (/^\d{4}-\d{2}$/.test(ym)) monthSet.add(ym);
+      }
     });
     const months = Array.from(monthSet).sort().reverse();
     if (!suhuSelectedMonth || !monthSet.has(suhuSelectedMonth)) {
@@ -9220,7 +9243,7 @@
     // Filter logs by month and unit
     const filterByMonthAndUnit = (list) => {
       return list.filter((l) => {
-        if (suhuSelectedMonth && l.timestamp && !l.timestamp.startsWith(suhuSelectedMonth)) return false;
+        if (suhuSelectedMonth && l.timestamp && _localYmdInv(l.timestamp).slice(0, 7) !== suhuSelectedMonth) return false;
         if (suhuUnitFilter && l.id_kulkas !== suhuUnitFilter) return false;
         return true;
       });
@@ -12030,7 +12053,7 @@
             <button type="button" onclick="window.setHutangProcView('RIWAYAT')" class="ons-btn text-xs py-1 px-3 ${hutangProcView === 'RIWAYAT' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Riwayat Pembayaran</button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="if(window.exportUtangUsahaExcel) window.exportUtangUsahaExcel('list')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
+            <button type="button" onclick="window._callClinicalAction('exportUtangUsahaExcel',['list'])" class="ons-btn ons-btn-ghost text-xs">Excel</button>
             <button type="button" onclick="window._callClinicalAction('openCatatUtangModal',[])" class="ons-btn ons-btn-emerald text-xs font-bold shadow-sm">+ Catat Utang Manual</button>
           </div>
         </div>
@@ -12273,9 +12296,10 @@
     const headerDiskonRp = grnHeader.diskon_mode === 'PCT'
       ? Math.round(totalBruto * Math.min(100, Math.max(0, Number(grnHeader.diskon_pct || 0))) / 100)
       : Math.max(0, Number(grnHeader.diskon_pbf || 0));
+    const isInclTaxGrn = String(grnHeader.jenis_faktur || '').toUpperCase() === 'SUDAH_PAJAK';
     const nettoGrn = Math.max(
       0,
-      totalBruto - headerDiskonRp + Number(grnHeader.ppn_masukan || 0) - Number(grnHeader.cashback || 0) + Number(grnHeader.biaya_lainnya || 0)
+      totalBruto - headerDiskonRp + (isInclTaxGrn ? 0 : Number(grnHeader.ppn_masukan || 0)) - Number(grnHeader.cashback || 0) + Number(grnHeader.biaya_lainnya || 0)
     );
     const isScanExpanded = Boolean(grnScanState.panelOpen || grnScanState.scanning || grnScanState.previewDataUrl || grnScanState.summary || grnScanState.error);
     const currentPbfTermin = _getPbfTerminDays(grnHeader.id_pbf);
@@ -12309,7 +12333,7 @@
       if (!returByNoBar[key]) {
         returByNoBar[key] = {
           no_bar: key,
-          tanggal: String(m.timestamp || '').slice(0, 10),
+          tanggal: m.timestamp ? _localYmdInv(m.timestamp) : '',
           no_faktur_asal: bRef.no_faktur_pbf || '-',
           supplier: bRef.id_pbf || obRef.pbf_utama || '-',
           catatan: m.catatan || '',
@@ -12844,9 +12868,10 @@
                     const rowNet = Math.max(0, (qtyD * newHpp) - dItem);
                     const _profGrn = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
                     const _isNonPkpGrn = String(_profGrn.status_pkp || 'NON_PKP').toUpperCase() !== 'PKP';
-                    const taxFactor = _isNonPkpGrn && Number(grnHeader.ppn_masukan || 0) > 0 && totalBruto > 0
-                      ? (1 + (Number(grnHeader.ppn_masukan || 0) / totalBruto))
-                      : 1;
+                    const _ppnRow = Number(grnHeader.ppn_masukan || 0);
+                    const taxFactor = isInclTaxGrn
+                      ? ((!_isNonPkpGrn && _ppnRow > 0 && _ppnRow < totalBruto) ? (1 - (_ppnRow / totalBruto)) : 1)
+                      : ((_isNonPkpGrn && _ppnRow > 0 && totalBruto > 0) ? (1 + (_ppnRow / totalBruto)) : 1);
                     const hargaPokokPreview = Math.round((rowNet / qtyD) * taxFactor);
                     const hppDiffPct = (oldHpp > 0 && hargaPokokPreview > oldHpp) ? Math.round(((hargaPokokPreview - oldHpp) / oldHpp) * 100) : 0;
                     const curSell = obRef ? Number(obRef.harga_umum || obRef.harga_jual_1 || 0) : 0;
@@ -12891,7 +12916,7 @@
 
             <div class="flex flex-wrap items-end justify-between gap-4 pt-3 border-t" style="border-color:var(--ons-border)">
               <div class="text-xs space-y-1.5 flex-1 min-w-[260px]">
-                <div>Total Bruto Item: <b class="font-mono-num">${S().rp(totalBruto)}</b> &bull; Diskon: <b class="font-mono-num">${S().rp(headerDiskonRp)}</b> &bull; PPN: <b class="font-mono-num">${S().rp(grnHeader.ppn_masukan || 0)}</b>${Number(grnHeader.cashback || 0) > 0 ? ` &bull; Cashback: <b class="font-mono-num text-emerald-600">-${S().rp(grnHeader.cashback)}</b>` : ''}${Number(grnHeader.biaya_lainnya || 0) > 0 ? ` &bull; Biaya Lain: <b class="font-mono-num">+${S().rp(grnHeader.biaya_lainnya)}</b>` : ''}</div>
+                <div>Total Bruto Item: <b class="font-mono-num">${S().rp(totalBruto)}</b> &bull; Diskon: <b class="font-mono-num">${S().rp(headerDiskonRp)}</b> &bull; PPN${isInclTaxGrn ? ' (Termasuk)' : ''}: <b class="font-mono-num">${S().rp(grnHeader.ppn_masukan || 0)}</b>${Number(grnHeader.cashback || 0) > 0 ? ` &bull; Cashback: <b class="font-mono-num text-emerald-600">-${S().rp(grnHeader.cashback)}</b>` : ''}${Number(grnHeader.biaya_lainnya || 0) > 0 ? ` &bull; Biaya Lain: <b class="font-mono-num">+${S().rp(grnHeader.biaya_lainnya)}</b>` : ''}</div>
                 <div class="text-base font-extrabold text-blue-600">TOTAL / Netto Faktur: <span class="font-mono-num">${S().rp(nettoGrn)}</span></div>
                 <div class="flex flex-wrap gap-2 items-center">
                   <input class="ons-input text-xs py-1 min-h-0 max-w-xs" placeholder="Catatan penerimaan faktur..." value="${S().esc(grnHeader.catatan || '')}" oninput="window.setGrnField('catatan', this.value)"/>
@@ -14195,7 +14220,10 @@
       ? Math.round(totalBruto * Math.min(100, Math.max(0, Number(grnHeader.diskon_pct || 0))) / 100)
       : Math.max(0, Number(grnHeader.diskon_pbf || 0));
     const dpp = Math.max(0, totalBruto - hdrDisc);
-    grnHeader.ppn_masukan = enable ? Math.round(dpp * 0.11) : 0;
+    const isInclTax = String(grnHeader.jenis_faktur || '').toUpperCase() === 'SUDAH_PAJAK';
+    grnHeader.ppn_masukan = enable
+      ? (isInclTax ? (dpp - Math.round(dpp / 1.11)) : Math.round(dpp * 0.11))
+      : 0;
     global.renderActiveView();
   };
   global.resetGrnForm = () => {
@@ -14492,7 +14520,11 @@
         unmatchedLines: parsed.meta.unmatchedLines || []
       };
 
-      global.toast(`Scan faktur selesai: ${parsed.meta.detectedHeaderFields} header & ${grnItems.length} baris obat terisi ke GRN!`, 'ok');
+      if (parsed.meta.matchedItemsCount > 0) {
+        global.toast(`Scan faktur selesai: ${parsed.meta.detectedHeaderFields} header & ${grnItems.length} baris obat terisi ke GRN!`, 'ok');
+      } else {
+        global.toast(`Header faktur terdeteksi (${parsed.meta.detectedHeaderFields} field), tetapi nama obat di faktur belum cocok dengan Master Obat — silakan pilih obat secara manual.`, 'warn');
+      }
       global.renderActiveView();
       return;
     }
@@ -14948,9 +14980,10 @@
       const diskonTotal = grnHeader.diskon_mode === 'PCT'
         ? Math.round(totalBruto * Math.min(100, Math.max(0, Number(grnHeader.diskon_pct || 0))) / 100)
         : Math.max(0, Number(grnHeader.diskon_pbf || 0));
+      const isInclTaxSubmit = String(grnHeader.jenis_faktur || '').toUpperCase() === 'SUDAH_PAJAK';
       const netto = Math.max(
         0,
-        totalBruto - diskonTotal + Number(grnHeader.ppn_masukan || 0) - Number(grnHeader.cashback || 0) + Number(grnHeader.biaya_lainnya || 0)
+        totalBruto - diskonTotal + (isInclTaxSubmit ? 0 : Number(grnHeader.ppn_masukan || 0)) - Number(grnHeader.cashback || 0) + Number(grnHeader.biaya_lainnya || 0)
       );
       const jenisPenerimaan = grnHeader.jenis_penerimaan || 'BELI_PUTUS';
       const stUser = (S().AppState && S().AppState.user && S().AppState.user.nama_lengkap) || (S().AppState && S().AppState.user && S().AppState.user.nama) || 'APJ / Pemilik';
@@ -14980,9 +15013,9 @@
           const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
           const isNonPkp = String(prof.status_pkp || 'NON_PKP').toUpperCase() !== 'PKP';
           const ppnVal = Number(grnHeader.ppn_masukan || 0);
-          const taxFactor = (isNonPkp && ppnVal > 0 && totalBruto > 0)
-            ? (1 + (ppnVal / totalBruto))
-            : 1;
+          const taxFactor = isInclTaxSubmit
+            ? ((!isNonPkp && ppnVal > 0 && ppnVal < totalBruto) ? (1 - (ppnVal / totalBruto)) : 1)
+            : ((isNonPkp && ppnVal > 0 && totalBruto > 0) ? (1 + (ppnVal / totalBruto)) : 1);
 
           return grnItems.map((it) => {
             const q = Math.max(1, Number(it.qty_dasar || 1));
@@ -16081,10 +16114,9 @@
 
     modalKartuStokState.idObat = ob.id_obat;
     if (!modalKartuStokState.startDate) {
-      // Default 30 hari terakhir
-      const d30 = new Date(Date.now() - 30 * 86400000);
-      modalKartuStokState.startDate = d30.toISOString().slice(0, 10);
-      modalKartuStokState.endDate = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+      // Default 30 hari terakhir berbasis tanggal lokal
+      modalKartuStokState.startDate = S().localYmd ? S().localYmd(-30) : _localYmdInv(new Date(Date.now() - 30 * 86400000));
+      modalKartuStokState.endDate = (S().localYmd ? S().localYmd(0) : _localYmdInv(new Date()));
     }
 
     renderObatKartuStokModalDialog();
@@ -16093,7 +16125,7 @@
   function _filterObatKartuStokMutasi(allMutasi, s) {
     const f = s || {};
     return (allMutasi || []).filter((m) => {
-      const dt = String(m.timestamp || '').slice(0, 10);
+      const dt = m.timestamp ? _localYmdInv(m.timestamp) : '';
       if (f.startDate && dt < f.startDate) return false;
       if (f.endDate && dt > f.endDate) return false;
       if (f.batchFilter && (m.no_batch || m.id_batch) !== f.batchFilter) return false;
@@ -17235,6 +17267,17 @@
         if (Number(it.qty_dasar || 0) <= 0) throw new Error('Baris #' + (i + 1) + ': Kuantitas masuk harus lebih dari 0.');
       }
 
+      // Reset field GRN reguler agar sisa SP / PPN / diskon faktur sebelumnya tidak bocor ke konsinyasi
+      grnHeader.id_sp = '';
+      grnHeader.no_sp = '';
+      grnHeader.sp_status = '';
+      grnHeader.diskon_mode = 'RP';
+      grnHeader.diskon_pct = 0;
+      grnHeader.diskon_pbf = 0;
+      grnHeader.ppn_masukan = 0;
+      grnHeader.cashback = 0;
+      grnHeader.biaya_lainnya = 0;
+      grnHeader.jenis_faktur = 'BELUM_PAJAK';
       grnHeader.no_faktur_pbf = noFaktur;
       grnHeader.id_pbf = idPbf;
       grnHeader.tgl_terima = tglTerima;
@@ -17786,7 +17829,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.130.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.131.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

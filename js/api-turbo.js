@@ -367,7 +367,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.130.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.131.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -544,6 +544,10 @@
   global.addEventListener('online', () => {
     flushOfflineQueue().then((res) => {
       if (typeof global.toast !== 'function') return;
+      if (res && res.error) {
+        global.toast('Sinkronisasi antrean offline tertunda: ' + String(res.error) + '. Periksa koneksi / ulangi dari Kasir.', 'warn');
+        return;
+      }
       if (res.synced > 0) {
         global.toast(res.synced + ' transaksi antrean offline berhasil disinkronkan ke Google Sheets.', 'ok');
         if (typeof global.bootLoadState === 'function') global.bootLoadState({ force: true, background: true });

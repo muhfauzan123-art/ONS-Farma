@@ -30,7 +30,9 @@
 {{?DISKON}}[LR]Diskon||-{{DISKON|rp}}
 {{/DISKON}}{{?TUSLAH}}[LR]Jasa Racik/Tuslah||{{TUSLAH|rp}}
 {{/TUSLAH}}{{?EMBALASE}}[LR]Embalase/Kemasan||{{EMBALASE|rp}}
-{{/EMBALASE}}{{?PPN}}[LR]PPN/Pajak||{{PPN|rp}}
+{{/EMBALASE}}{{?ONGKIR}}[LR]Ongkos Kirim||{{ONGKIR|rp}}
+{{/ONGKIR}}{{?BIAYA_LAIN}}[LR]Biaya Lainnya||{{BIAYA_LAIN|rp}}
+{{/BIAYA_LAIN}}{{?PPN}}[LR]PPN/Pajak||{{PPN|rp}}
 {{/PPN}}{{?PEMBULATAN}}[LR]Pembulatan||{{PEMBULATAN|rp}}
 {{/PEMBULATAN}}[LR][B]TOTAL BAYAR||{{TOTAL|rp}}[/B]
 [LR]Dibayar||{{DIBAYAR|rp}}
@@ -66,7 +68,9 @@
 {{?DISKON}}[LR]Diskon||-{{DISKON|rp}}
 {{/DISKON}}{{?TUSLAH}}[LR]Jasa Racik/Tuslah||{{TUSLAH|rp}}
 {{/TUSLAH}}{{?EMBALASE}}[LR]Embalase/Kemasan||{{EMBALASE|rp}}
-{{/EMBALASE}}{{?PPN}}[LR]PPN/Pajak||{{PPN|rp}}
+{{/EMBALASE}}{{?ONGKIR}}[LR]Ongkos Kirim||{{ONGKIR|rp}}
+{{/ONGKIR}}{{?BIAYA_LAIN}}[LR]Biaya Lainnya||{{BIAYA_LAIN|rp}}
+{{/BIAYA_LAIN}}{{?PPN}}[LR]PPN/Pajak||{{PPN|rp}}
 {{/PPN}}{{?PEMBULATAN}}[LR]Pembulatan||{{PEMBULATAN|rp}}
 {{/PEMBULATAN}}[LR][B][2]TOTAL BAYAR||{{TOTAL|rp}}[/2][/B]
 [LR]Dibayar||{{DIBAYAR|rp}}
@@ -93,7 +97,13 @@
 {{/ITEM}}
 [-]
 {{?DISKON}}[LR]Diskon||-{{DISKON|rp}}
-{{/DISKON}}[LR][B]TOTAL||{{TOTAL|rp}}[/B]
+{{/DISKON}}{{?TUSLAH}}[LR]Tuslah||{{TUSLAH|rp}}
+{{/TUSLAH}}{{?EMBALASE}}[LR]Embalase||{{EMBALASE|rp}}
+{{/EMBALASE}}{{?ONGKIR}}[LR]Ongkir||{{ONGKIR|rp}}
+{{/ONGKIR}}{{?BIAYA_LAIN}}[LR]Biaya Lain||{{BIAYA_LAIN|rp}}
+{{/BIAYA_LAIN}}{{?PPN}}[LR]PPN||{{PPN|rp}}
+{{/PPN}}{{?PEMBULATAN}}[LR]Pembulatan||{{PEMBULATAN|rp}}
+{{/PEMBULATAN}}[LR][B]TOTAL||{{TOTAL|rp}}[/B]
 [LR]{{METODE}}||{{DIBAYAR|rp}}
 {{?KEMBALI}}[LR]Kembali||{{KEMBALI|rp}}
 {{/KEMBALI}}[=]
@@ -536,7 +546,31 @@
       } else if (p.type === 'qr') {
         const qv = p.value || norm.QR_URL || norm.URL_VERIFIKASI || '';
         pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
-        if (qv) pushStr('[Verifikasi] ' + qv.slice(0, cols - 13) + '\n');
+        if (qv) {
+          // Cetak QR ESC/POS asli (GS ( k Model 2) + cetak teks verifikasi utuh terbungkus
+          try {
+            const qrBytes = (typeof TextEncoder !== 'undefined')
+              ? Array.from(new TextEncoder().encode(qv))
+              : qv.split('').map((ch) => ch.charCodeAt(0) & 0xFF);
+            if (qrBytes.length > 0 && qrBytes.length <= 700) {
+              const storeLen = qrBytes.length + 3;
+              const pL = storeLen & 0xFF;
+              const pH = (storeLen >> 8) & 0xFF;
+              pushBytes([0x1D, 0x28, 0x6B, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00]); // Model 2
+              pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x43, 0x04]);       // Size 4
+              pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x45, 0x31]);       // ECC M
+              pushBytes([0x1D, 0x28, 0x6B, pL, pH, 0x31, 0x50, 0x30]);           // Store data
+              pushBytes(qrBytes);
+              pushBytes([0x1D, 0x28, 0x6B, 0x03, 0x00, 0x31, 0x51, 0x30]);       // Print QR
+              pushStr('\n');
+            }
+          } catch (_) {}
+          const wrapLine = 'Verifikasi Nota:\n';
+          pushStr(wrapLine);
+          for (let qi = 0; qi < qv.length; qi += cols) {
+            pushStr(qv.slice(qi, qi + cols) + '\n');
+          }
+        }
       } else if (p.type === 'bar' || p.type === 'box') {
         pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x01, 0x1D, 0x21, 0x00]);
         if (p.value) pushStr(p.value + '\n');

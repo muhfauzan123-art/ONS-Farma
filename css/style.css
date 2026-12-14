@@ -7862,8 +7862,8 @@ html.dark #mobileNavDrawer .ons-btn.ons-btn-ghost:active {
 }
 .ons-auto-scroll-x > table { min-width: 100%; }
 .ons-table-wrap { max-width: 100%; }
-/* Item grid tidak boleh melebar melebihi kolomnya (penyebab tabel/form keluar dari kartu) */
-#mainViewSlot .grid > * { min-width: 0; }
+/* Item grid tidak boleh melebar melebihi kolomnya (penyebab tabel/form keluar dari kartu & modal HP) */
+#mainViewSlot .grid > *, .ons-modal-box .grid > * { min-width: 0; }
 
 /* 5. Halaman Login — penyesuaian layar kecil */
 @media (max-width: 400px) {

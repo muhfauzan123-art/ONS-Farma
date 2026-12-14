@@ -95,6 +95,21 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
+  function _toLocalYmd(val) {
+    if (!val) return '';
+    const raw = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+      return raw.slice(0, 10);
+    }
+    const dt = new Date(val);
+    if (!isNaN(dt.getTime())) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
+    }
+    return raw.slice(0, 10);
+  }
+
   function _addDaysIso(days) {
     if (S() && S().localYmd) return S().localYmd(Number(days || 0));
     const d = new Date();
@@ -596,7 +611,7 @@
         if ((r.tingkat_risiko || ev.tingkat_risiko) !== 'KRISIS_RUJUK') return false;
       } else if (filterMode === 'WASPADA' && !isAbnormalRow(r)) {
         return false;
-      } else if (filterMode === 'HARI_INI' && String(r.tanggal || '').slice(0, 10) !== todayIso) {
+      } else if (filterMode === 'HARI_INI' && _toLocalYmd(r.tanggal) !== todayIso) {
         return false;
       } else if (filterMode === 'KONTROL_DEKAT') {
         if (!r.tgl_kontrol) return false;
@@ -613,7 +628,7 @@
 
   function renderSpecializedKpiStrip(allRows, subTab) {
     const todayIso = _todayIso();
-    const todayCount = allRows.filter((r) => String(r.tanggal || '').slice(0, 10) === todayIso).length;
+    const todayCount = allRows.filter((r) => _toLocalYmd(r.tanggal) === todayIso).length;
     const waSentCount = allRows.filter((r) => String(r.wa_terkirim || '').indexOf('TERKIRIM') === 0 || String(r.wa_terkirim || '').indexOf('ANTRIAN') === 0).length;
     const krisisCount = allRows.filter((r) => (r.tingkat_risiko || evalPemeriksaanStatus(r).tingkat_risiko) === 'KRISIS_RUJUK').length;
     const kontrolDue = allRows.filter((r) => {
@@ -1295,8 +1310,12 @@
       const n = Number(raw.replace(',', '.'));
       return Number.isFinite(n) && n > 0 ? n : '';
     };
+    const editId = val('chkIdPeriksa');
+    const existingRec = editId && S().AppState && Array.isArray(S().AppState.pemeriksaanPasien)
+      ? S().AppState.pemeriksaanPasien.find((x) => String(x.id_periksa) === String(editId))
+      : null;
     const draft = {
-      id_periksa: val('chkIdPeriksa'),
+      id_periksa: editId,
       id_member: val('chkMemberId'),
       nama_pasien: val('chkNamaPasien'),
       no_wa: val('chkNoWa'),
@@ -1318,7 +1337,7 @@
       biaya_cek: Number(val('chkBiaya') || 0),
       petugas: val('chkPetugas') || (S().AppState.user && S().AppState.user.nama_lengkap) || 'Apoteker Penanggung Jawab',
       informed_consent: document.getElementById('chkInformedConsent') ? document.getElementById('chkInformedConsent').checked : true,
-      tanggal: new Date().toISOString()
+      tanggal: (existingRec && existingRec.tanggal) || new Date().toISOString()
     };
     const ev = evalPemeriksaanStatus(draft);
     draft.imt_bmi = ev.imt_bmi;

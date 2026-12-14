@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.130.0"/>
+  <meta name="application-version" content="v18.131.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.130.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.131.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.130.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.130.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.131.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.131.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.130.0"></script>
-  <script src="./js/config.js?v=18.130.0"></script>
-  <script src="./js/struk-engine.js?v=18.130.0"></script>
-  <script src="./js/api-turbo.js?v=18.130.0"></script>
-  <script src="./js/store.js?v=18.130.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.130.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.131.0"></script>
+  <script src="./js/config.js?v=18.131.0"></script>
+  <script src="./js/struk-engine.js?v=18.131.0"></script>
+  <script src="./js/api-turbo.js?v=18.131.0"></script>
+  <script src="./js/store.js?v=18.131.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.131.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1257,6 +1257,7 @@
             }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(affectedObatIds);
+            if (!optimisticRestored && Number(resData.restored_qty || 0) > 0) touched = false;
             break;
           }
           case 'pos.voidReturn': {
@@ -1267,14 +1268,28 @@
             if (trx) {
               trx.status_trx = nextStatus;
               if (resData.grand_total_baru !== undefined) trx.grand_total = Number(resData.grand_total_baru);
+              if (resData.subtotal_baru !== undefined) trx.subtotal = Number(resData.subtotal_baru);
+              if (resData.pajak_ppn_baru !== undefined) trx.pajak_ppn = Number(resData.pajak_ppn_baru);
+              if (resData.total_hpp_baru !== undefined) trx.total_hpp = Number(resData.total_hpp_baru);
+              if (resData.estimasi_margin_baru !== undefined) trx.estimasi_margin = Number(resData.estimasi_margin_baru);
+              if (resData.poin_didapat_baru !== undefined) trx.poin_didapat = Number(resData.poin_didapat_baru);
+              if (resData.authorized_by) trx.apj_override_id = resData.authorized_by;
+              if (resData.retur_alasan) trx.retur_alasan = resData.retur_alasan;
+              if (resData.tgl_retur) trx.tgl_retur = resData.tgl_retur;
+            }
+            if (resData.id_member && resData.member_poin_baru !== null && resData.member_poin_baru !== undefined && Array.isArray(st.members)) {
+              const mbVoid = st.members.find((m) => String(m.id_member) === String(resData.id_member));
+              if (mbVoid) mbVoid.poin_loyalitas = Math.max(0, Number(resData.member_poin_baru));
             }
             // Kembalikan qty_sisa ke st.stokBatch secara optimistik untuk Gudang & POS
+            let optimisticRestored = false;
             if (Array.isArray(st.stokBatch)) {
               const dets = Array.isArray(st.detailPenjualan)
                 ? st.detailPenjualan.filter((dt) => (trx && trx.id_transaksi && String(dt.id_transaksi) === String(trx.id_transaksi)) || (invNo && String(dt.no_invoice || '') === invNo))
                 : [];
               const reqItems = Array.isArray(d.retur_items) ? d.retur_items : [];
               if (dets.length) {
+                optimisticRestored = true;
                 dets.forEach((dt) => {
                   let restoreQ = 0;
                   if (reqItems.length) {
@@ -1295,6 +1310,7 @@
                   }
                 });
               } else if (reqItems.length) {
+                optimisticRestored = true;
                 reqItems.forEach((r) => {
                   const rq = Number(r.qty || 0);
                   if (rq <= 0) return;
@@ -1352,6 +1368,7 @@
             }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(affectedObatIds);
+            if (!optimisticRestored && Number(resData.restored_qty || 0) > 0) touched = false;
             break;
           }
           case 'shift.open':
@@ -1439,6 +1456,7 @@
             if (resData.jurnal_entry) _upsertByKey(st.jurnalKeuangan, 'id_jurnal', resData.jurnal_entry, true);
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(affectedObatIds);
+            if (!optimisticRestored && Number(resData.restored_qty || 0) > 0) touched = false;
             break;
           }
           case 'stok.recallBatch': {
@@ -1552,6 +1570,7 @@
             }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(affectedObatIds);
+            if (!optimisticRestored && Number(resData.restored_qty || 0) > 0) touched = false;
             break;
           }
           case 'pengadaan.returBar': {
@@ -1686,6 +1705,16 @@
             break;
           case 'pemeriksaan.save':
             if (resData.item) _upsertByKey(st.pemeriksaanPasien, 'id_periksa', resData.item, true);
+            if (resData.jurnal_entry) _upsertByKey(st.jurnalKeuangan, 'id_jurnal', resData.jurnal_entry, true);
+            break;
+          case 'pemeriksaan.waSent':
+            if (d.id_periksa && Array.isArray(st.pemeriksaanPasien)) {
+              const recP = st.pemeriksaanPasien.find((x) => String(x.id_periksa) === String(d.id_periksa));
+              if (recP) {
+                if (resData.wa_terkirim) recP.wa_terkirim = resData.wa_terkirim;
+                if (resData.no_wa) recP.no_wa = resData.no_wa;
+              }
+            }
             break;
           case 'pemeriksaan.delete':
             st.pemeriksaanPasien = (st.pemeriksaanPasien || []).filter((x) => String(x.id_periksa) !== String(d.id_periksa));
@@ -2067,6 +2096,9 @@
         st.rbacPermissions = {};
         st.auditSystem = null;
         st.vaultLinks = null;
+        st.crmKontak = [];
+        st.antrianNotif = [];
+        if (typeof window.renderCrmWaView === 'function') window.renderCrmWaView._autoFetched = false;
         try {
           if (typeof localStorage !== 'undefined') {
             Object.values(_SHARED_LS_MIRROR).forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
@@ -2412,10 +2444,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.130.0):
+       * Lazy Module Loader ERP (v18.131.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.130.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.131.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -2479,11 +2511,23 @@
         return _pendingGroups[groupName];
       };
 
+      window._callGroupAction = function (groupName, fnName, args) {
+        const fn = window[fnName];
+        if (typeof fn === 'function') return fn.apply(window, args || []);
+        if (typeof window.toast === 'function') window.toast('Menyiapkan modul tampilan, mohon tunggu...', 'info');
+        return window.ensureErpGroup(groupName).then(() => {
+          const loaded = window[fnName];
+          if (typeof loaded === 'function') return loaded.apply(window, args || []);
+        }).catch((err) => {
+          if (typeof window.toast === 'function') window.toast((err && err.message) || 'Gagal memuat modul.', 'err');
+        });
+      };
+
       function _requiredGroupsForView(v, subTab) {
         const groups = [];
-        if (['obat', 'kontak', 'gudang', 'defecta', 'faktur', 'konsinyasi', 'doc-engine'].includes(v)) {
+        if (['obat', 'kontak', 'gudang', 'defecta', 'faktur', 'konsinyasi'].includes(v)) {
           groups.push('inventory');
-        } else if (['klinis', 'eresep-prb', 'finance', 'billing', 'tutup-shift', 'sipnap', 'analisis', 'users', 'settings', 'mobile-preview'].includes(v)) {
+        } else if (['klinis', 'eresep-prb', 'finance', 'billing', 'tutup-shift', 'sipnap', 'analisis', 'users', 'settings', 'mobile-preview', 'doc-engine'].includes(v)) {
           groups.push('clinical');
         } else if (v === 'pemeriksaan') {
           groups.push('pemeriksaan');
