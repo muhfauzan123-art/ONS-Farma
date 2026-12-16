@@ -6882,8 +6882,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       if (!inShiftCab(j)) return;
       const jt = String(j.jenis_trx || '').toUpperCase();
       if (jt !== 'KELUAR_RETUR_POS' && jt !== 'MASUK_PIUTANG') return;
-      const metStr = String(j.metode || '').toUpperCase();
-      if (metStr !== 'TUNAI' && metStr !== 'KAS_LACI' && metStr !== 'CASH') return;
+      const metStr = String(j.metode || '').trim().toUpperCase();
+      const metNorm = metStr.replace(/[\s_-]+/g, ' ').trim();
+      const isNonCashOrVault = metStr && /TRANSFER|QRIS|BANK|EDC|WALLET|E-?WALLET|GOPAY|OVO|DANA|SHOPEE|GIRO|DEBIT|KREDIT|CEK|VIRTUAL|NON_TUNAI|NON-TUNAI|BRANKAS|VAULT|KAS_UTAMA|KAS-02|BANK-01|WALLET-01/.test(metStr);
+      const isCashMethodName = ['TUNAI', 'CASH', 'KAS LACI', 'KAS TUNAI', 'KAS TUNAI KASIR', 'KAS KASIR', 'LACI KASIR', 'KAS 01'].includes(metNorm);
+      const hasKas01Ref = /\[AKUN:\s*KAS-01\s*\]/i.test(String(j.referensi_id || '')) || String(j.id_akun || '').toUpperCase().trim() === 'KAS-01';
+      if (isNonCashOrVault || (!isCashMethodName && !hasKas01Ref)) return;
       const rawJ = String(j.tanggal || j.created_at || '');
       const jMs = _parseShiftDateMs(rawJ);
       if (effectiveStartMs > 0) {
@@ -7732,7 +7736,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       <div><label class="font-semibold block mb-1">Nominal Diterima (Rp) *</label><input id="payPiutangAmt" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(sisaMax)}" oninput="window.maskNumberInput(this)"/></div>
       <div><label class="font-semibold block mb-1">Akun Kas / Metode Penerimaan</label>
         <select id="payPiutangMetode" class="ons-select w-full">
-          ${kasAccounts.map((a) => `<option value="${S().esc(a.nama)}" data-id-akun="${S().esc(a.id_akun || '')}">${S().esc(a.nama)}</option>`).join('')}
+          ${kasAccounts.map((a) => {
+            const optAkun = a.id_akun || (a.jenis === 'cash' ? (/brankas|utama/i.test(a.nama || '') ? 'KAS-02' : 'KAS-01') : (a.jenis === 'ewallet' ? 'WALLET-01' : 'BANK-01'));
+            return `<option value="${S().esc(a.nama)}" data-id-akun="${S().esc(optAkun)}">${S().esc(a.nama)}</option>`;
+          }).join('')}
           <option value="TRANSFER_BANK" data-id-akun="BANK-01">TRANSFER_BANK</option>
           <option value="TUNAI" data-id-akun="KAS-01">KAS TUNAI</option>
           <option value="QRIS" data-id-akun="WALLET-01">QRIS</option>
@@ -7751,11 +7758,25 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     try {
       const nom = window.parseNumber ? window.parseNumber((document.getElementById('payPiutangAmt') || {}).value || 0) : Number((document.getElementById('payPiutangAmt') || {}).value || 0);
       const metEl = document.getElementById('payPiutangMetode');
-      const met = (metEl && metEl.value) || 'TRANSFER_BANK';
-      const selOpt = (metEl && metEl.options && metEl.selectedIndex >= 0) ? metEl.options[metEl.selectedIndex] : null;
-      const optAkunAttr = selOpt && selOpt.getAttribute ? selOpt.getAttribute('data-id-akun') : '';
-      const matchedKas = _getKasAccountsList().find((a) => a.nama === met || a.id_akun === met);
-      const resolvedPayAkunTag = optAkunAttr || (matchedKas && matchedKas.id_akun) || (String(met).toUpperCase().includes('QRIS') ? 'WALLET-01' : (String(met).toUpperCase().includes('TUNAI') ? 'KAS-01' : 'BANK-01'));
+      const met = String((metEl && metEl.value) || 'TRANSFER_BANK').trim() || 'TRANSFER_BANK';
+      const metOpts = (metEl && metEl.options) ? Array.from(metEl.options) : [];
+      const matchedOpt = metOpts.find((o) => o && o.value === met)
+        || ((metEl && metEl.options && metEl.selectedIndex >= 0 && metEl.options[metEl.selectedIndex] && (metEl.options[metEl.selectedIndex].value === undefined || metEl.options[metEl.selectedIndex].value === met))
+          ? metEl.options[metEl.selectedIndex]
+          : null);
+      const optAkunAttr = matchedOpt && matchedOpt.getAttribute ? String(matchedOpt.getAttribute('data-id-akun') || '').trim() : '';
+      const metLow = met.toLowerCase();
+      const metUp = met.toUpperCase();
+      const metNorm = metUp.replace(/[\s_-]+/g, ' ').trim();
+      const matchedKas = _getKasAccountsList().find((a) =>
+        String(a.nama || '').toLowerCase() === metLow || String(a.id_akun || '').toUpperCase() === metUp
+      );
+      const isDrawerCashAlias = ['TUNAI', 'CASH', 'KAS LACI', 'KAS TUNAI', 'KAS TUNAI KASIR', 'KAS KASIR', 'LACI KASIR', 'KAS 01'].includes(metNorm);
+      const resolvedPayAkunTag = optAkunAttr
+        || (matchedKas && matchedKas.id_akun)
+        || (/QRIS|WALLET|GOPAY|OVO|DANA|SHOPEE/.test(metUp) ? 'WALLET-01'
+          : (/BRANKAS|VAULT|KAS_UTAMA|KAS-02/.test(metUp) ? 'KAS-02'
+            : (isDrawerCashAlias || /TUNAI|KASIR|KAS-01/.test(metUp) ? 'KAS-01' : 'BANK-01')));
       const cat = (document.getElementById('payPiutangNote') || {}).value || '';
       if (nom <= 0) throw new Error('Nominal bayar harus lebih dari 0.');
       if (isManual) {
@@ -8039,6 +8060,84 @@ S. 2 dd 1 tab p.c
 
   const _MONTH_NAMES_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
+  function _buildLapJualProductList(st, scopedSales, sq) {
+    const saleByKey = Object.create(null);
+    const saleCanonKeyMap = new Map();
+    scopedSales.forEach((p, idx) => {
+      const cKey = String(p.id_transaksi || p.no_invoice || p.id_penjualan || p.kode_penjualan || ('SALE_' + idx));
+      saleCanonKeyMap.set(p, cKey);
+      [p.id_transaksi, p.no_invoice, p.id_penjualan, p.kode_penjualan].filter(Boolean).forEach((k) => {
+        saleByKey[String(k)] = p;
+      });
+    });
+    const details = (st.detailPenjualan || []).filter((d) =>
+      [d.id_transaksi, d.no_invoice, d.id_penjualan, d.kode_penjualan].some((k) => k && saleByKey[String(k)])
+    );
+    const saleRawGrossMap = Object.create(null);
+    const saleObjByCanon = Object.create(null);
+    const detailEntries = details.map((d) => {
+      const saleRec = [d.id_transaksi, d.no_invoice, d.id_penjualan, d.kode_penjualan].reduce((acc, k) => acc || (k ? saleByKey[String(k)] : null), null);
+      const cKey = saleRec ? saleCanonKeyMap.get(saleRec) : String(d.id_transaksi || d.no_invoice || d.id_penjualan || d.kode_penjualan || '');
+      if (saleRec && cKey) saleObjByCanon[cKey] = saleRec;
+      const soldQ = Number(d.qty || 0);
+      const retQ = Number(d.qty_retur || 0);
+      const q = Math.max(0, soldQ - retQ);
+      const rawSub = Number(d.subtotal_item || (soldQ * Number(d.harga_jual || 0)));
+      const grossSub = (q > 0 && soldQ > 0) ? (rawSub * (q / soldQ)) : 0;
+      if (cKey && q > 0) saleRawGrossMap[cKey] = (saleRawGrossMap[cKey] || 0) + grossSub;
+      return { d, cKey, q, grossSub };
+    });
+    const saleNetFactorMap = Object.create(null);
+    Object.keys(saleRawGrossMap).forEach((cKey) => {
+      const grossSum = saleRawGrossMap[cKey] || 0;
+      const saleRec = saleObjByCanon[cKey];
+      if (grossSum <= 0 || !saleRec) { saleNetFactorMap[cKey] = 1; return; }
+      const hdrDisc = Math.max(0, Number(saleRec.diskon_global || saleRec.diskon_header || saleRec.diskon_nota || 0));
+      if (hdrDisc > 0) {
+        saleNetFactorMap[cKey] = Math.max(0, grossSum - hdrDisc) / grossSum;
+      } else {
+        const gt = Number(saleRec.grand_total || 0);
+        const extraFees = Number(saleRec.ongkos_kirim || 0) + Number(saleRec.biaya_servis || 0) + Number(saleRec.biaya_embalase || 0) + Number(saleRec.biaya_lainnya || 0);
+        saleNetFactorMap[cKey] = (gt > 0 && gt < grossSum && extraFees === 0) ? (gt / grossSum) : 1;
+      }
+    });
+    const prodMap = {};
+    detailEntries.forEach(({ d, cKey, q, grossSub }) => {
+      if (q <= 0) return;
+      const id = d.id_obat;
+      const ob = (st.masterObat || []).find((m) => String(m.id_obat) === String(id)) || {};
+      if (!prodMap[id]) {
+        prodMap[id] = {
+          id_obat: id,
+          nama: d.nama_dagang || ob.nama_dagang || id,
+          kategori: ob.golongan_bpom || 'BEBAS',
+          satuan: ob.satuan_dasar || 'Unit',
+          qty: 0,
+          omzet: 0,
+          hpp: 0,
+          trxSet: new Set()
+        };
+      }
+      const netFactor = cKey && saleNetFactorMap[cKey] !== undefined ? saleNetFactorMap[cKey] : 1;
+      const sub = Math.round(grossSub * netFactor);
+      let unitHpp = Number(d.hpp_unit || 0);
+      if (unitHpp <= 0 && d.id_batch) {
+        const btMatch = (st.stokBatch || []).find((b) => String(b.id_batch) === String(d.id_batch));
+        if (btMatch) unitHpp = Number(btMatch.hpp_beli || 0);
+      }
+      if (unitHpp <= 0) unitHpp = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
+      const hppItem = unitHpp * q;
+      prodMap[id].qty += q;
+      prodMap[id].omzet += sub;
+      prodMap[id].hpp += hppItem;
+      if (cKey) prodMap[id].trxSet.add(cKey);
+    });
+    return Object.values(prodMap).filter((p) => {
+      if (!sq) return true;
+      return `${p.nama} ${p.kategori} ${p.id_obat}`.toLowerCase().includes(sq);
+    }).sort((a, b) => b.omzet - a.omzet);
+  }
+
   function _renderLapPenjualanSubTab() {
     const st = S().AppState;
     const today = _localYmdFin();
@@ -8128,82 +8227,7 @@ S. 2 dd 1 tab p.c
         </div>
       `;
     } else if (lapJualMode === 'produk') {
-      const saleByKey = Object.create(null);
-      const saleCanonKeyMap = new Map();
-      scopedSales.forEach((p, idx) => {
-        const cKey = String(p.id_transaksi || p.no_invoice || p.id_penjualan || p.kode_penjualan || ('SALE_' + idx));
-        saleCanonKeyMap.set(p, cKey);
-        [p.id_transaksi, p.no_invoice, p.id_penjualan, p.kode_penjualan].filter(Boolean).forEach((k) => {
-          saleByKey[String(k)] = p;
-        });
-      });
-      const details = (st.detailPenjualan || []).filter((d) =>
-        [d.id_transaksi, d.no_invoice, d.id_penjualan, d.kode_penjualan].some((k) => k && saleByKey[String(k)])
-      );
-      const saleRawGrossMap = Object.create(null);
-      const saleObjByCanon = Object.create(null);
-      const detailEntries = details.map((d) => {
-        const saleRec = [d.id_transaksi, d.no_invoice, d.id_penjualan, d.kode_penjualan].reduce((acc, k) => acc || (k ? saleByKey[String(k)] : null), null);
-        const cKey = saleRec ? saleCanonKeyMap.get(saleRec) : String(d.id_transaksi || d.no_invoice || d.id_penjualan || d.kode_penjualan || '');
-        if (saleRec && cKey) saleObjByCanon[cKey] = saleRec;
-        const soldQ = Number(d.qty || 0);
-        const retQ = Number(d.qty_retur || 0);
-        const q = Math.max(0, soldQ - retQ);
-        const rawSub = Number(d.subtotal_item || (soldQ * Number(d.harga_jual || 0)));
-        const grossSub = (q > 0 && soldQ > 0) ? (rawSub * (q / soldQ)) : 0;
-        if (cKey && q > 0) saleRawGrossMap[cKey] = (saleRawGrossMap[cKey] || 0) + grossSub;
-        return { d, cKey, q, grossSub };
-      });
-      const saleNetFactorMap = Object.create(null);
-      Object.keys(saleRawGrossMap).forEach((cKey) => {
-        const grossSum = saleRawGrossMap[cKey] || 0;
-        const saleRec = saleObjByCanon[cKey];
-        if (grossSum <= 0 || !saleRec) { saleNetFactorMap[cKey] = 1; return; }
-        const hdrDisc = Math.max(0, Number(saleRec.diskon_global || saleRec.diskon_header || saleRec.diskon_nota || 0));
-        if (hdrDisc > 0) {
-          saleNetFactorMap[cKey] = Math.max(0, grossSum - hdrDisc) / grossSum;
-        } else {
-          const gt = Number(saleRec.grand_total || 0);
-          const extraFees = Number(saleRec.ongkos_kirim || 0) + Number(saleRec.biaya_servis || 0) + Number(saleRec.biaya_embalase || 0) + Number(saleRec.biaya_lainnya || 0);
-          saleNetFactorMap[cKey] = (gt > 0 && gt < grossSum && extraFees === 0) ? (gt / grossSum) : 1;
-        }
-      });
-      const prodMap = {};
-      detailEntries.forEach(({ d, cKey, q, grossSub }) => {
-        if (q <= 0) return;
-        const id = d.id_obat;
-        const ob = (st.masterObat || []).find((m) => String(m.id_obat) === String(id)) || {};
-        if (!prodMap[id]) {
-          prodMap[id] = {
-            id_obat: id,
-            nama: d.nama_dagang || ob.nama_dagang || id,
-            kategori: ob.golongan_bpom || 'BEBAS',
-            satuan: ob.satuan_dasar || 'Unit',
-            qty: 0,
-            omzet: 0,
-            hpp: 0,
-            trxSet: new Set()
-          };
-        }
-        const netFactor = cKey && saleNetFactorMap[cKey] !== undefined ? saleNetFactorMap[cKey] : 1;
-        const sub = Math.round(grossSub * netFactor);
-        let unitHpp = Number(d.hpp_unit || 0);
-        if (unitHpp <= 0 && d.id_batch) {
-          const btMatch = (st.stokBatch || []).find((b) => String(b.id_batch) === String(d.id_batch));
-          if (btMatch) unitHpp = Number(btMatch.hpp_beli || 0);
-        }
-        if (unitHpp <= 0) unitHpp = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
-        const hppItem = unitHpp * q;
-        prodMap[id].qty += q;
-        prodMap[id].omzet += sub;
-        prodMap[id].hpp += hppItem;
-        if (cKey) prodMap[id].trxSet.add(cKey);
-      });
-
-      const prodList = Object.values(prodMap).filter((p) => {
-        if (!sq) return true;
-        return `${p.nama} ${p.kategori} ${p.id_obat}`.toLowerCase().includes(sq);
-      }).sort((a, b) => b.omzet - a.omzet);
+      const prodList = _buildLapJualProductList(st, scopedSales, sq);
 
       const uniqueProdTrxSet = new Set();
       prodList.forEach((p) => {
@@ -8820,15 +8844,18 @@ S. 2 dd 1 tab p.c
       itemMuts.forEach((m) => {
         const jm = String(m.jenis_mutasi || '').toUpperCase();
         const q = Number(m.qty_ubah || 0);
-        if (jm === 'BATAL_FAKTUR_PBF') retur_pembelian += Math.abs(q);
-        else if (jm.includes('PEMBELIAN')) pembelian += Math.max(0, q);
+        if (jm === 'BATAL_FAKTUR_PBF' || jm === 'KONSINYASI_RETUR') retur_pembelian += Math.abs(q);
+        else if (jm.includes('PEMBELIAN') || jm === 'KONSINYASI_MASUK' || jm === 'SALDO_AWAL_IMPORT' || jm === 'RETUR_TUKAR_MASUK') {
+          if (q >= 0) pembelian += q;
+          else retur_pembelian += Math.abs(q);
+        }
         else if (jm.includes('RETUR_PBF') || jm.includes('RECALL')) retur_pembelian += Math.abs(q);
         else if (jm.includes('PENJUALAN') && !jm.includes('RETUR')) penjualan += Math.abs(q);
         else if (jm.includes('RETUR_PENJUALAN')) retur_penjualan += Math.max(0, q);
         else if (jm.includes('TRANSFER') && q > 0) pindah_masuk += q;
         else if (jm.includes('TRANSFER') && q < 0) pindah_keluar += Math.abs(q);
-        else if (jm.includes('OPNAME') && q > 0) opname_pos += q;
-        else if (jm.includes('OPNAME') && q < 0) opname_neg += Math.abs(q);
+        else if ((jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) && q > 0) opname_pos += q;
+        else if ((jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) && q < 0) opname_neg += Math.abs(q);
       });
       const inQty = pembelian + retur_penjualan + pindah_masuk + opname_pos;
       const outQty = retur_pembelian + penjualan + pindah_keluar + opname_neg;
@@ -9894,37 +9921,7 @@ S. 2 dd 1 tab p.c
     }
 
     if (lapJualMode === 'produk') {
-      const salesKeySet = new Set();
-      scopedSales.forEach((p) => {
-        [p.id_transaksi, p.no_invoice, p.id_penjualan, p.kode_penjualan].filter(Boolean).forEach((k) => salesKeySet.add(String(k)));
-      });
-      const details = (st.detailPenjualan || []).filter((d) =>
-        [d.id_transaksi, d.no_invoice, d.id_penjualan, d.kode_penjualan].some((k) => k && salesKeySet.has(String(k)))
-      );
-      const prodMap = {};
-      details.forEach((d) => {
-        const soldQ = Number(d.qty || 0);
-        const q = Math.max(0, soldQ - Number(d.qty_retur || 0));
-        if (q <= 0) return;
-        const id = d.id_obat;
-        const ob = (st.masterObat || []).find((m) => String(m.id_obat) === String(id)) || {};
-        if (!prodMap[id]) prodMap[id] = { id_obat: id, nama: d.nama_dagang || ob.nama_dagang || id, kategori: ob.golongan_bpom || 'BEBAS', satuan: ob.satuan_dasar || 'Unit', qty: 0, omzet: 0, hpp: 0 };
-        const rawSub = Number(d.subtotal_item || (soldQ * Number(d.harga_jual || 0)));
-        const sub = soldQ > 0 ? Math.round(rawSub * (q / soldQ)) : 0;
-        let unitHpp = Number(d.hpp_unit || 0);
-        if (unitHpp <= 0 && d.id_batch) {
-          const btMatch = (st.stokBatch || []).find((b) => String(b.id_batch) === String(d.id_batch));
-          if (btMatch) unitHpp = Number(btMatch.hpp_beli || 0);
-        }
-        if (unitHpp <= 0) unitHpp = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
-        prodMap[id].qty += q;
-        prodMap[id].omzet += sub;
-        prodMap[id].hpp += unitHpp * q;
-      });
-      const prodList = Object.values(prodMap).filter((p) => {
-        if (!sq) return true;
-        return `${p.nama} ${p.kategori} ${p.id_obat}`.toLowerCase().includes(sq);
-      }).sort((a, b) => b.omzet - a.omzet);
+      const prodList = _buildLapJualProductList(st, scopedSales, sq);
       const prodRows = prodList.map((p, idx) => {
         const base = { no: idx + 1, nama: p.nama, golongan: p.kategori, qty: p.qty, satuan: p.satuan, omzet: p.omzet };
         if (seeCost) base.keuntungan = p.omzet - p.hpp;
@@ -17866,7 +17863,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.146.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.147.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -20146,6 +20143,7 @@ S. 2 dd 1 tab p.c
       targetCart.tier_harga = erxTier;
       targetCart.pelanggan_nama = rx.nama_pasien;
       targetCart.no_wa = rx.no_wa_pasien || (mem && mem.no_hp) || '';
+      targetCart.id_order = '';
       targetCart.kode_eksternal = idKlinis;
       targetCart.items = builtItems;
       targetCart.diskon_global = 0;
@@ -20155,9 +20153,17 @@ S. 2 dd 1 tab p.c
       targetCart.biaya_embalase = 0;
       targetCart.ongkos_kirim = 0;
       targetCart.biaya_lainnya = 0;
+      targetCart.pajak_ppn = 0;
+      targetCart.tgl_transaksi = '';
+      targetCart.delivery_info = null;
       targetCart.dokter_nama = rx.dokter_asal || '';
       targetCart.sales_nama = '';
       targetCart.catatan = '';
+      targetCart.held_note = '';
+      targetCart.held_at = '';
+      targetCart._cartEpoch = (Number(targetCart._cartEpoch) || 0) + 1;
+      targetCart._activeCheckoutId = null;
+      targetCart._activeCheckoutFp = '';
     };
     if (cart && cart.items && cart.items.length > 0) {
       const emptyIdx = st.carts.findIndex((c) => !c.items || c.items.length === 0);
@@ -20171,6 +20177,10 @@ S. 2 dd 1 tab p.c
           channel: 'Resep WA',
           id_member: mem ? mem.id_member : 'UMUM',
           tier_harga: erxTier,
+          pelanggan_nama: rx.nama_pasien,
+          no_wa: rx.no_wa_pasien || (mem && mem.no_hp) || '',
+          id_order: '',
+          kode_eksternal: idKlinis,
           items: [],
           diskon_global: 0,
           diskon_input: 0,
@@ -20179,9 +20189,14 @@ S. 2 dd 1 tab p.c
           biaya_embalase: 0,
           ongkos_kirim: 0,
           biaya_lainnya: 0,
+          pajak_ppn: 0,
+          tgl_transaksi: '',
+          delivery_info: null,
           dokter_nama: rx.dokter_asal || '',
           sales_nama: '',
-          catatan: ''
+          catatan: '',
+          held_note: '',
+          held_at: ''
         });
         st.activeCartIdx = st.carts.length - 1;
         cart = st.carts[st.activeCartIdx];

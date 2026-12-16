@@ -1635,7 +1635,7 @@
                         ${!isEditLocked ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Edit isi, supplier, satuan, atau detail SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>` : ''}
                         <button type="button" onclick="window.sendSpViaWa('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold" title="Kirim Surat Pesanan via WhatsApp PBF"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
                         <button type="button" onclick="window.duplicateSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg" title="Duplikat SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
-                        ${!done && !isBatal ? `
+                        ${!isEditLocked ? `
                           <button type="button" onclick="window.markSpClosed('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 dark:text-emerald-400 font-semibold" title="Tandai Selesai">&#10003;</button>
                           <button type="button" onclick="window.confirmCancelSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40" title="Batalkan SP">&times;</button>
                         ` : ''}
@@ -2656,8 +2656,12 @@
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
-    if (String(sp.status_sp || '').toUpperCase() === 'SELESAI_DITERIMA') {
-      return global.toast('Surat Pesanan yang sudah selesai diterima tidak dapat dibatalkan.', 'warn');
+    const sttUp = String(sp.status_sp || '').toUpperCase();
+    if (_isSpEditLocked(sp)) {
+      const lockMsg = sttUp === 'DIBATALKAN'
+        ? 'Surat Pesanan ini sudah dibatalkan.'
+        : 'Surat Pesanan yang sudah diterima (penuh/sebagian) tidak dapat dibatalkan.';
+      return global.toast(lockMsg, 'warn');
     }
     const alasan = await window.onsPromptDialog({
       tone: 'danger',
@@ -3032,6 +3036,13 @@
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
+    const sttUp = String(sp.status_sp || '').toUpperCase();
+    if (_isSpEditLocked(sp)) {
+      const lockMsg = sttUp === 'DIBATALKAN'
+        ? 'Surat Pesanan yang sudah dibatalkan tidak dapat ditandai selesai.'
+        : 'Surat Pesanan yang sudah diterima (penuh/sebagian) tidak dapat ditutup manual lagi.';
+      return global.toast(lockMsg, 'warn');
+    }
     const okClose = await window.onsConfirmDialog({
       tone: 'primary',
       title: 'Tandai Surat Pesanan Selesai',
@@ -3403,10 +3414,8 @@
           ${!isEditLocked ? `<button type="button" onclick="window.openEditSpModal('${safeIdJs}')" class="ons-btn ons-btn-amber text-xs">Edit Isi SP</button>` : ''}
           <button type="button" onclick="window.duplicateSp('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Duplikat SP</button>
           <button type="button" onclick="window.sendSpViaWa('${safeIdJs}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA PBF</button>
-          ${!done && !isBatal ? `
-            <button type="button" onclick="window.confirmCancelSp('${safeIdJs}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Batalkan SP</button>
-            <button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>
-          ` : ''}
+          ${!isEditLocked ? `<button type="button" onclick="window.confirmCancelSp('${safeIdJs}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Batalkan SP</button>` : ''}
+          ${!done && !isBatal ? `<button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>` : ''}
           ${!isDeleteLocked ? `<button type="button" onclick="window.deleteSp('${safeIdJs}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>

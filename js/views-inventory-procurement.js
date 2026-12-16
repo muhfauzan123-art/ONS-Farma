@@ -4055,6 +4055,26 @@
     if (global.toast) global.toast(`${addedCount} produk dimasukkan ke Rencana Pembelian (Defecta / SP).`, 'ok');
     global.renderActiveView();
   };
+  function _snapshotMasterObatFields(items, keys) {
+    return (items || []).map((item) => {
+      const prev = {};
+      (keys || []).forEach((k) => {
+        prev[k] = { had: Object.prototype.hasOwnProperty.call(item, k), val: item[k] };
+      });
+      return { item, prev };
+    });
+  }
+  function _restoreMasterObatFields(snapshots) {
+    (snapshots || []).forEach((snap) => {
+      Object.keys(snap.prev).forEach((k) => {
+        const entry = snap.prev[k];
+        if (entry.had) snap.item[k] = entry.val;
+        else delete snap.item[k];
+      });
+    });
+    _cachedMasterMeta.masterRef = null;
+    if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+  }
   global.bulkToggleSelectedObatStatus = async (targetStatus) => {
     if (!S().canSeeFinancialCost()) return global.toast('Hanya Pemilik / Apoteker (APJ) yang dapat mengubah status massal.', 'warn');
     const nextStatus = String(targetStatus || 'AKTIF').toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
@@ -4063,10 +4083,10 @@
     if (!targets.length) return global.toast('Pilih minimal 1 produk terlebih dahulu.', 'warn');
     const label = nextStatus === 'AKTIF' ? 'Aktifkan (Dijual di POS)' : 'Nonaktifkan (Disembunyikan dari POS)';
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(`Konfirmasi: ${label} untuk ${targets.length} produk terpilih?`))) return;
+    const snapshots = _snapshotMasterObatFields(targets, ['status_aktif']);
     targets.forEach((o) => { o.status_aktif = nextStatus; });
     _cachedMasterMeta.masterRef = null;
     if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
-    if (typeof S().saveState === 'function') S().saveState();
     try {
       if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
         await API().callApi('obat.updateBatch', {
@@ -4074,14 +4094,18 @@
           catatan: `Ubah Status Jual Massal (${nextStatus})`
         }, { isWrite: true });
       }
+      if (typeof S().saveState === 'function') S().saveState();
+      if (typeof S().logAuditEvent === 'function') S().logAuditEvent('UBAH_STATUS_OBAT_MASSAL', `${label} ${targets.length} produk`);
+      masterSelectedIds.clear();
+      if (global.toast) global.toast(`${targets.length} produk berhasil diubah ke ${nextStatus}.`, 'ok');
+      if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
+      else if (typeof global.renderActiveView === 'function') global.renderActiveView();
     } catch (e) {
-      console.warn('bulkToggleSelectedObatStatus fallback:', e);
+      _restoreMasterObatFields(snapshots);
+      if (typeof S().saveState === 'function') S().saveState();
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      if (global.toast) global.toast((e && e.message) || 'Gagal memperbarui status produk.', 'err');
     }
-    if (typeof S().logAuditEvent === 'function') S().logAuditEvent('UBAH_STATUS_OBAT_MASSAL', `${label} ${targets.length} produk`);
-    masterSelectedIds.clear();
-    if (global.toast) global.toast(`${targets.length} produk berhasil diubah ke ${nextStatus}.`, 'ok');
-    if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
-    else global.renderActiveView();
   };
   global.setMasterSuhu = (sh) => {
     masterFilterSuhu = sh || 'SEMUA';
@@ -6183,30 +6207,41 @@
       return global.toast('Isi atau pilih minimal satu perubahan terlebih dahulu.', 'warn');
     }
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(`Konfirmasi: Terapkan perubahan massal ke ${targetIds.length} produk obat?`))) return;
-    const idSet = new Set(targetIds);
-    const itemsPayload = [];
-    (S().AppState.masterObat || []).forEach((m) => {
-      if (!idSet.has(String(m.id_obat || '').trim())) return;
+    const idSet = new Set(targetIds.map((id) => String(id || '').trim()));
+    const targetItems = (S().AppState.masterObat || []).filter((m) => idSet.has(String(m.id_obat || '').trim()));
+    if (!targetItems.length) return global.toast('Produk sasaran tidak ditemukan di Master Obat.', 'warn');
+    const changedKeys = [];
+    if (gol) changedKeys.push('golongan_bpom');
+    if (status) changedKeys.push('status_aktif');
+    if (rak) changedKeys.push('rak_lokasi');
+    if (suhu) changedKeys.push('suhu_simpan');
+    if (pbf) changedKeys.push('pbf_utama');
+    const snapshots = _snapshotMasterObatFields(targetItems, changedKeys);
+    const itemsPayload = targetItems.map((m) => {
       const patch = { id_obat: m.id_obat };
       if (gol) { patch.golongan_bpom = gol; m.golongan_bpom = gol; }
       if (status) { patch.status_aktif = status; m.status_aktif = status; }
       if (rak) { patch.rak_lokasi = rak; m.rak_lokasi = rak; }
       if (suhu) { patch.suhu_simpan = suhu; m.suhu_simpan = suhu; }
       if (pbf) { patch.pbf_utama = pbf; m.pbf_utama = pbf; }
-      itemsPayload.push(patch);
+      return patch;
     });
     _cachedMasterMeta.masterRef = null;
     if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
-    if (typeof S().saveState === 'function') S().saveState();
     try {
       await API().callApi('obat.updateBatch', { items: itemsPayload }, { isWrite: true });
+      if (typeof S().saveState === 'function') S().saveState();
       S().closeModal();
+      global._batchEditTargetIds = [];
       masterSelectedIds.clear();
       global.toast(`Berhasil memperbarui ${itemsPayload.length} produk obat.`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       global.renderActiveView();
     } catch (e) {
-      global.toast(e.message || 'Gagal memperbarui produk massal.', 'err');
+      _restoreMasterObatFields(snapshots);
+      if (typeof S().saveState === 'function') S().saveState();
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      global.toast((e && e.message) || 'Gagal memperbarui produk massal.', 'err');
     }
   };
 
@@ -18722,7 +18757,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.146.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.147.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

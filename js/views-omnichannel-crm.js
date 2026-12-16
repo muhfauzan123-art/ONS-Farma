@@ -131,13 +131,18 @@
       }
     };
 
+    const resolvedDeliveryInfo = ord.delivery_info && typeof ord.delivery_info === 'object'
+      ? ord.delivery_info
+      : (!_isPickupKurir(ord.kurir)
+        ? { kurir: String(ord.kurir || '').trim(), alamat_kirim: String(ord.alamat_kirim || '').trim() }
+        : null);
     const applyToCart = (targetCart) => {
       targetCart.label = 'Online #' + String(ord.no_order || '').slice(-4);
       targetCart.channel = ord.channel || 'E-Apotek Web';
       targetCart.id_member = targetMemberId;
       targetCart.tier_harga = targetTier;
-      targetCart.id_order = ord.id_order;
-      targetCart.kode_eksternal = ord.no_order || ord.id_order;
+      targetCart.id_order = ord.id_order || '';
+      targetCart.kode_eksternal = ord.no_order || ord.id_order || '';
       targetCart.pelanggan_nama = ord.nama_pelanggan;
       targetCart.no_wa = ord.no_wa;
       targetCart.items = cartItems;
@@ -148,9 +153,17 @@
       targetCart.biaya_embalase = 0;
       targetCart.ongkos_kirim = Number(ord.ongkir || ord.biaya_kirim || 0);
       targetCart.biaya_lainnya = 0;
+      targetCart.pajak_ppn = 0;
+      targetCart.tgl_transaksi = '';
+      targetCart.delivery_info = resolvedDeliveryInfo;
       targetCart.dokter_nama = '';
       targetCart.sales_nama = '';
       targetCart.catatan = mergedNotes;
+      targetCart.held_note = '';
+      targetCart.held_at = '';
+      targetCart._cartEpoch = (Number(targetCart._cartEpoch) || 0) + 1;
+      targetCart._activeCheckoutId = null;
+      targetCart._activeCheckoutFp = '';
       notifyOrderLoaded();
       if (typeof global.navigateView === 'function') global.navigateView('pos');
     };
@@ -162,32 +175,10 @@
       return applyToCart(st.carts[emptyIdx]);
     }
     if (currentCart && currentCart.items.length > 0 && st.carts.length < 4) {
-      st.carts.push({
-        id: 'K' + (st.carts.length + 1),
-        label: 'Online #' + String(ord.no_order || '').slice(-4),
-        channel: ord.channel || 'E-Apotek Web',
-        id_member: targetMemberId,
-        tier_harga: targetTier,
-        id_order: ord.id_order,
-        kode_eksternal: ord.no_order || ord.id_order,
-        pelanggan_nama: ord.nama_pelanggan,
-        no_wa: ord.no_wa,
-        items: cartItems,
-        diskon_global: 0,
-        diskon_input: 0,
-        diskon_mode: 'RP',
-        biaya_servis: 0,
-        biaya_embalase: 0,
-        ongkos_kirim: Number(ord.ongkir || ord.biaya_kirim || 0),
-        biaya_lainnya: 0,
-        dokter_nama: '',
-        sales_nama: '',
-        catatan: mergedNotes
-      });
+      const newCart = { id: 'K' + (st.carts.length + 1), items: [] };
+      st.carts.push(newCart);
       st.activeCartIdx = st.carts.length - 1;
-      notifyOrderLoaded();
-      if (typeof global.navigateView === 'function') global.navigateView('pos');
-      return;
+      return applyToCart(newCart);
     }
     if (currentCart && currentCart.items.length > 0 && typeof window.onsConfirmAction === 'function') {
       return window.onsConfirmAction({

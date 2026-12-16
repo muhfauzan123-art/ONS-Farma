@@ -846,6 +846,21 @@
     return 'KAS-01';
   }
 
+  const _DEMO_NON_CASH_OR_VAULT_RE = /TRANSFER|QRIS|BANK|EDC|WALLET|E-?WALLET|GOPAY|OVO|DANA|SHOPEE|GIRO|DEBIT|KREDIT|CEK|VIRTUAL|NON_TUNAI|NON-TUNAI|BRANKAS|VAULT|KAS_UTAMA|KAS-02|BANK-01|WALLET-01/;
+
+  function _isDemoCashDrawerMethodName(metodeStr) {
+    const norm = String(metodeStr || '').trim().toUpperCase().replace(/[\s_-]+/g, ' ').trim();
+    return ['TUNAI', 'CASH', 'KAS LACI', 'KAS TUNAI', 'KAS TUNAI KASIR', 'KAS KASIR', 'LACI KASIR', 'KAS 01'].indexOf(norm) !== -1;
+  }
+
+  function _isDemoCashDrawerJournalRow(metodeStr, refOrAkunStr) {
+    const metUp = String(metodeStr || '').trim().toUpperCase();
+    if (metUp && _DEMO_NON_CASH_OR_VAULT_RE.test(metUp)) return false;
+    if (_isDemoCashDrawerMethodName(metUp)) return true;
+    const refUp = String(refOrAkunStr || '').trim().toUpperCase();
+    return refUp === 'KAS-01' || /\[AKUN:KAS-01\]/.test(refUp);
+  }
+
   function _parseDemoSplitParts(detailSplit, totalAmt) {
     const g = Math.max(0, Number(totalAmt || 0));
     const raw = String(detailSplit || '').trim();
@@ -1156,7 +1171,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.146.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.147.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1713,7 +1728,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.146.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.147.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -2543,6 +2558,51 @@
       if (existing && role !== 'Pemilik' && existing.cabang_id && String(existing.cabang_id) !== cabang) {
         throw new Error('AKSES DITOLAK: Surat Pesanan milik cabang lain.');
       }
+      if (existing) {
+        const existingStSp = String(existing.status_sp || '').toUpperCase();
+        const spLockedStatuses = ['SELESAI_DITERIMA', 'DITERIMA_SEBAGIAN', 'DIBATALKAN'];
+        const spBusinessKeys = [
+          'no_sp', 'tanggal', 'jenis_sp', 'golongan_sp', 'id_pbf', 'nama_pbf',
+          'items', 'items_json', 'estimasi_total', 'status_sp', 'catatan',
+          'alamat_pbf', 'telepon_pbf', 'metode_bayar', 'metode_pembayaran',
+          'tgl_jatuh_tempo', 'no_faktur_pbf', 'tgl_diterima',
+          'pemesan', 'dibuat_oleh', 'id_dokumen',
+          'ppn_pct', 'ongkir', 'diskon'
+        ];
+        const hasSpBusinessField = spBusinessKeys.some((k) => Object.prototype.hasOwnProperty.call(d, k) && d[k] !== undefined);
+        const isPreviewOnlySpEdit = d.preview_override_json !== undefined && !hasSpBusinessField;
+        if (spLockedStatuses.includes(existingStSp)) {
+          if (!isPreviewOnlySpEdit) {
+            throw new Error('Surat Pesanan berstatus ' + existingStSp + ' tidak dapat diubah lagi.');
+          }
+          let previewOnlyStr = '';
+          if (d.preview_override_json !== null && d.preview_override_json !== '') {
+            previewOnlyStr = typeof d.preview_override_json === 'string'
+              ? d.preview_override_json
+              : JSON.stringify(d.preview_override_json);
+            if (previewOnlyStr.length > 45000) {
+              throw new Error('Data pratinjau SP melebihi batas sel 45.000 karakter. Kurangi teks tambahan/gambar.');
+            }
+          }
+          existing.preview_override_json = previewOnlyStr;
+          existing.updated_at = nowIso;
+          db.audit_log.unshift({
+            id_audit: 'AUD-' + Date.now(),
+            timestamp: nowIso,
+            user_id: userId,
+            role,
+            cabang_id: existing.cabang_id || cabang,
+            aksi: 'SURAT_PESANAN_UPDATE',
+            entitas: 'SURAT_PESANAN',
+            entitas_id: existing.id_sp,
+            diff_sebelum_json: JSON.stringify({ no_sp: existing.no_sp, status_sp: existing.status_sp }),
+            diff_sesudah_json: JSON.stringify({ no_sp: existing.no_sp, status_sp: existing.status_sp, preview_override_updated: true })
+          });
+          db.epoch++;
+          saveDb(db);
+          return { item: Object.assign({}, existing), updated: true, doc: null };
+        }
+      }
       const isUpdate = Boolean(existing);
       const hasExplicitItems = Array.isArray(d.items) && d.items.length > 0;
       let spItems = hasExplicitItems ? d.items : [];
@@ -2790,8 +2850,13 @@
       const bayarAwal = isKonsinyasi ? 0 : Math.min(netto, Math.max(0, Number(d.bayar_awal !== undefined ? d.bayar_awal : (reqStatus === 'LUNAS' ? netto : (d.sisa_hutang !== undefined ? Math.max(0, netto - Number(d.sisa_hutang || 0)) : 0)))));
       const sisaHutang = isKonsinyasi ? 0 : (d.sisa_hutang !== undefined ? Math.max(0, Number(d.sisa_hutang)) : Math.max(0, netto - bayarAwal));
       const statusBayar = isKonsinyasi ? 'KONSINYASI' : (sisaHutang === 0 ? 'LUNAS' : (bayarAwal > 0 ? 'SEBAGIAN' : (d.status_bayar || 'BELUM_LUNAS')));
+      const fakPeriode = _extractDemoPeriodeFromTanggal(d.tgl_faktur) || witaMonthNow;
+      const fakPayPeriode = _extractDemoPeriodeFromTanggal(d.tgl_bayar) || witaMonthNow;
       const fakLockCab = (role === 'Pemilik' && d.cabang_id) ? String(d.cabang_id).trim() : cabang;
-      _assertDemoPeriodNotLocked(db, witaMonthNow, fakLockCab);
+      _assertDemoPeriodNotLocked(db, fakPeriode, fakLockCab);
+      if (!isKonsinyasi && (bayarAwal > 0 || reqStatus === 'LUNAS' || Number(d.bayar_awal || d.dp_bayar || 0) > 0)) {
+        _assertDemoPeriodNotLocked(db, fakPayPeriode, fakLockCab);
+      }
       const f = Object.assign({
         id_beli: 'BLI-' + Date.now(),
         cabang_id: cabFak,
@@ -2889,7 +2954,7 @@
           id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: f.cabang_id || cabFak,
           jenis_trx: 'KELUAR_PEMBELIAN_PBF', kategori: f.status_bayar === 'LUNAS' ? 'Pembayaran Faktur PBF Tunai/Lunas' : ('Uang Muka Faktur PBF (' + noFakIn + ')'),
           nominal: bayarAwal, metode: metBeli, referensi_id: noFakIn + ' [AKUN:' + akTag + ']',
-          periode_bulan: _extractDemoPeriodeFromTanggal(f.tgl_faktur || witaToday) || witaMonthNow, status_lock: 'TERBUKA', user_id: userId
+          periode_bulan: _extractDemoPeriodeFromTanggal(d.tgl_bayar || f.tgl_faktur || witaToday) || witaMonthNow, status_lock: 'TERBUKA', user_id: userId
         };
         db.jurnal_keuangan.push(jrnFak);
       }
@@ -3360,9 +3425,7 @@
         if (j.cabang_id && String(j.cabang_id) !== String(shiftBranch)) return;
         const jt = String(j.jenis_trx || '').toUpperCase();
         if (jt !== 'KELUAR_RETUR_POS' && jt !== 'MASUK_PIUTANG') return;
-        const metStr = String(j.metode || '').toUpperCase();
-        const isCashMet = metStr === 'TUNAI' || metStr === 'KAS_LACI' || metStr === 'CASH';
-        if (!isCashMet) return;
+        if (!_isDemoCashDrawerJournalRow(j.metode, j.referensi_id)) return;
         const jRawTs = String(j.tanggal || '').trim();
         if (!jRawTs) return;
         if (/^\d{4}-\d{2}-\d{2}$/.test(jRawTs)) {
@@ -3539,13 +3602,33 @@
       const sisa = Math.max(0, Number(target.sisa_piutang || 0));
       if (nom > sisa) throw new Error('Nominal bayar melebihi sisa piutang (' + sisa + ').');
       _assertDemoPeriodNotLocked(db, witaMonthNow, target.cabang_id || cabang);
+      const isSupvPiutang = role === 'Pemilik' || role === 'APJ';
+      const reqMetRaw = String(d.metode || '').trim();
+      const reqMetUp = reqMetRaw.toUpperCase();
+      const reqAkunRaw = String(d.id_akun || '').trim();
+      const reqAkunUp = reqAkunRaw.toUpperCase();
+      const isExplicitDrawerName = _isDemoCashDrawerMethodName(reqMetRaw);
+      const isDrawerCashPay = _isDemoCashDrawerJournalRow(reqMetRaw, reqAkunRaw);
+      let metPiutang = reqMetRaw || (reqAkunUp === 'KAS-01' ? 'TUNAI' : 'TRANSFER_BANK');
+      let akTagPiutang = reqAkunRaw || (isExplicitDrawerName ? 'KAS-01' : _resolveDemoCashAccountTag(metPiutang));
+      if (!isSupvPiutang) {
+        if (reqAkunUp && reqAkunUp !== 'KAS-01') {
+          throw new Error('AKSES DITOLAK: Kasir hanya dapat menerima pelunasan piutang ke akun KAS-01.');
+        }
+        if (reqMetUp && (_DEMO_NON_CASH_OR_VAULT_RE.test(reqMetUp) || (!isExplicitDrawerName && reqAkunUp !== 'KAS-01'))) {
+          throw new Error('AKSES DITOLAK: Kasir hanya dapat mencatat pelunasan piutang secara TUNAI.');
+        }
+        metPiutang = 'TUNAI';
+        akTagPiutang = 'KAS-01';
+      } else if (isDrawerCashPay) {
+        metPiutang = 'TUNAI';
+        akTagPiutang = 'KAS-01';
+      }
       target.total_dibayar = Number(target.total_dibayar || 0) + nom;
       target.sisa_piutang = Math.max(0, sisa - nom);
       target.status_piutang = target.sisa_piutang <= 0 ? 'LUNAS' : 'SEBAGIAN';
       target.updated_at = nowIso;
       if (d.catatan) target.catatan = (target.catatan ? target.catatan + ' | ' : '') + d.catatan;
-      const metPiutang = d.metode || 'TRANSFER_BANK';
-      const akTagPiutang = String(d.id_akun || '').trim() || _resolveDemoCashAccountTag(metPiutang);
       const jrnPiutang = {
         id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: target.cabang_id || cabang,
         jenis_trx: 'MASUK_PIUTANG', kategori: 'Pelunasan Piutang ' + (target.nama_pelanggan || ''),
@@ -5568,20 +5651,32 @@
       });
       const fakturBySp = {};
       (db.faktur_pbf || []).forEach((f) => {
+        const jnsPen = String(f.jenis_penerimaan || '').toUpperCase();
+        const stBayarFak = String(f.status_bayar || '').toUpperCase();
+        const stBarFak = String(f.status_bar || '').toUpperCase();
+        if (stBayarFak === 'DIBATALKAN' || stBayarFak === 'BATAL' || stBarFak === 'DIBATALKAN') return;
+        if (jnsPen === 'KONSINYASI' || stBayarFak === 'KONSINYASI') return;
         if (f.no_sp && f.no_sp !== '-') fakturBySp[f.no_sp] = f;
-        if (String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(f.status_bayar || '').toUpperCase() === 'KONSINYASI') return;
-        const net = Math.max(0, Number(f.netto_hutang || f.total_bruto || 0));
-        const sisa = Math.min(net, Math.max(0, Number(f.sisa_hutang || 0)));
+        const net = Math.max(0, Number(f.netto_hutang !== undefined && f.netto_hutang !== '' ? f.netto_hutang : (f.total_bruto || 0)));
+        const hasSisa = f.sisa_hutang !== undefined && f.sisa_hutang !== null && String(f.sisa_hutang).trim() !== '';
+        const sisaRaw = hasSisa ? Number(f.sisa_hutang) : (stBayarFak === 'LUNAS' ? 0 : net);
+        const sisa = Math.min(net, Math.max(0, Number.isFinite(sisaRaw) ? sisaRaw : net));
         const expSt = sisa <= 0 ? 'LUNAS' : (sisa < net ? 'SEBAGIAN' : 'BELUM_LUNAS');
-        if (f.status_bayar !== expSt || sisa !== Number(f.sisa_hutang || 0)) {
+        if (stBayarFak !== expSt || !hasSisa || sisa !== Number(f.sisa_hutang)) {
           issues.push('Faktur PBF ' + f.no_faktur_pbf + ' status/sisa tidak konsisten');
           if (!dryRun) { f.sisa_hutang = sisa; f.status_bayar = expSt; hutangSynced++; }
         }
       });
       (db.surat_pesanan || []).forEach((sp) => {
-        if (sp.no_sp && fakturBySp[sp.no_sp] && sp.status_sp === 'DIKIRIM_PBF') {
+        const activeF = sp.no_sp ? fakturBySp[sp.no_sp] : null;
+        if (activeF && String(sp.status_sp || '').toUpperCase() === 'DIKIRIM_PBF') {
           issues.push('SP ' + sp.no_sp + ' sudah punya faktur tetapi status masih DIKIRIM_PBF');
-          if (!dryRun) { sp.status_sp = 'SELESAI_DITERIMA'; spSynced++; }
+          if (!dryRun) {
+            sp.status_sp = 'SELESAI_DITERIMA';
+            if (!sp.no_faktur_pbf && activeF.no_faktur_pbf) sp.no_faktur_pbf = activeF.no_faktur_pbf;
+            if (!sp.tgl_diterima && activeF.tgl_faktur) sp.tgl_diterima = activeF.tgl_faktur;
+            spSynced++;
+          }
         }
       });
       const jSet = new Set();
