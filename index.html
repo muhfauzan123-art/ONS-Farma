@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.147.0"/>
+  <meta name="application-version" content="v18.148.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.147.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.148.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.147.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.147.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.148.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.148.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.147.0"></script>
-  <script src="./js/config.js?v=18.147.0"></script>
-  <script src="./js/struk-engine.js?v=18.147.0"></script>
-  <script src="./js/api-turbo.js?v=18.147.0"></script>
-  <script src="./js/store.js?v=18.147.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.147.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.148.0"></script>
+  <script src="./js/config.js?v=18.148.0"></script>
+  <script src="./js/struk-engine.js?v=18.148.0"></script>
+  <script src="./js/api-turbo.js?v=18.148.0"></script>
+  <script src="./js/store.js?v=18.148.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.148.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -2113,6 +2113,7 @@
           }
         } catch (err) {
           if (!cached && !st.booted) toast('Gagal memuat state: ' + err.message, 'err');
+          if (opts.rethrow) throw err;
         } finally {
           _setTopbarSyncBusy(false);
         }
@@ -2581,15 +2582,28 @@
       };
 
       function _handleAutoFlushResult(res, refreshOnSync) {
-        if (res && res.skipped_reauth > 0 && typeof toast === 'function') {
-          toast(res.skipped_reauth + ' transaksi offline membutuhkan otorisasi PIN Supervisor di Antrean Offline Kasir.', 'warn');
-        } else if (res && res.busy && typeof toast === 'function' && ONSApi && typeof ONSApi.getOfflineQueue === 'function') {
-          const reauthCnt = (ONSApi.getOfflineQueue(false) || []).filter((it) => it && it.requires_supervisor_reauth).length;
-          if (reauthCnt > 0) {
-            toast(reauthCnt + ' transaksi offline membutuhkan otorisasi PIN Supervisor di Antrean Offline Kasir.', 'warn');
+        if (!res) return;
+        if (typeof toast === 'function') {
+          if (res.error) {
+            toast('Sinkronisasi antrean offline tertunda: ' + String(res.error) + '. Periksa koneksi / ulangi dari Kasir.', 'warn');
+          } else {
+            if (res.synced > 0) {
+              toast(res.synced + ' transaksi antrean offline berhasil disinkronkan ke Google Sheets.', 'ok');
+            }
+            if (res.failed > 0) {
+              toast(res.failed + ' transaksi offline DITOLAK server dan masih tersimpan di antrean (' + String((res.errors && res.errors[0] && res.errors[0].error) || '') + '). Buka tombol Sinkron di Kasir untuk memeriksa.', 'warn');
+            }
+            if (res.skipped_reauth > 0) {
+              toast(res.skipped_reauth + ' transaksi offline membutuhkan otorisasi PIN Supervisor di Antrean Offline Kasir.', 'warn');
+            } else if (res.busy && ONSApi && typeof ONSApi.getOfflineQueue === 'function') {
+              const reauthCnt = (ONSApi.getOfflineQueue(false) || []).filter((it) => it && it.requires_supervisor_reauth).length;
+              if (reauthCnt > 0) {
+                toast(reauthCnt + ' transaksi offline membutuhkan otorisasi PIN Supervisor di Antrean Offline Kasir.', 'warn');
+              }
+            }
           }
         }
-        if (refreshOnSync && res && res.synced > 0 && typeof window.bootLoadState === 'function') {
+        if (refreshOnSync && res.synced > 0 && typeof window.bootLoadState === 'function') {
           window.bootLoadState({ force: true, background: true }).catch(() => {});
         }
       }
@@ -2663,6 +2677,21 @@
         if (!st || !st.user) return;
         const prevBr = st.cabangId || 'ONS-01';
         const applyBranchChange = () => {
+          let prevCarts = [];
+          try {
+            prevCarts = Array.isArray(st.carts) ? JSON.parse(JSON.stringify(st.carts)) : [];
+          } catch (_) {
+            prevCarts = Array.isArray(st.carts) ? st.carts.map((c) => Object.assign({}, c)) : [];
+          }
+          const prevActiveCartIdx = Number.isInteger(st.activeCartIdx) ? st.activeCartIdx : 0;
+          let prevSes = null;
+          try {
+            const rawSes = ONSApi && ONSApi.getSession ? ONSApi.getSession() : null;
+            prevSes = rawSes ? JSON.parse(JSON.stringify(rawSes)) : null;
+          } catch (_) {
+            prevSes = null;
+          }
+
           st.cabangId = br;
           st.carts = [
             { id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }
@@ -2678,12 +2707,33 @@
           } catch (_) {}
           if (typeof window.renderApp === 'function') window.renderApp();
           if (typeof window.bootLoadState === 'function') {
-            window.bootLoadState({ force: true, background: true }).then(() => {
+            window.bootLoadState({ force: true, background: true, rethrow: true }).then(() => {
               if (typeof toast === 'function') {
                 const msgPrefix = (ONSApi && ONSApi.isDemoMode && ONSApi.isDemoMode()) ? 'Cabang aktif: ' : 'Data cabang disinkronkan: ';
                 toast(msgPrefix + (ONSStore.getBranchLabel ? ONSStore.getBranchLabel(br) : br), 'ok');
               }
             }).catch((err) => {
+              if (String(st.cabangId || '') === br) {
+                st.cabangId = prevBr;
+                st.carts = prevCarts;
+                st.activeCartIdx = prevActiveCartIdx;
+                if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
+                try {
+                  if (prevSes && ONSApi && typeof ONSApi.setSession === 'function') {
+                    ONSApi.setSession(prevSes);
+                  } else {
+                    const ses = ONSApi && ONSApi.getSession ? ONSApi.getSession() : null;
+                    if (ses && ONSApi && typeof ONSApi.setSession === 'function') {
+                      ses.cabang_id = prevBr;
+                      ONSApi.setSession(ses);
+                    }
+                  }
+                } catch (_) {}
+                const sel = typeof document !== 'undefined' ? document.getElementById('topbarBranchSelect') : null;
+                if (sel) sel.value = prevBr;
+                if (typeof ONSStore.saveState === 'function') ONSStore.saveState();
+                if (typeof window.renderApp === 'function') window.renderApp();
+              }
               if (typeof toast === 'function') {
                 toast('Gagal memuat data cabang ' + br + ': ' + ((err && err.message) || 'Coba ulangi.'), 'err');
               }
@@ -2729,9 +2779,10 @@
       };
       window.addEventListener('online', () => {
         window.syncConnStatusPill();
-        if (window._isScreenLocked || typeof ONSApi === 'undefined' || !ONSApi.getSession || !ONSApi.getSession()) return;
+        const sesOn = typeof ONSApi !== 'undefined' && ONSApi.getSession ? ONSApi.getSession() : null;
+        if (window._isScreenLocked || !sesOn || !sesOn.token) return;
         if (typeof ONSApi.getOfflineQueue === 'function' && ONSApi.getOfflineQueue().length && typeof ONSApi.flushOfflineQueue === 'function') {
-          ONSApi.flushOfflineQueue().then((res) => _handleAutoFlushResult(res, false)).catch(() => {});
+          ONSApi.flushOfflineQueue().then((res) => _handleAutoFlushResult(res, true)).catch(() => {});
         }
       });
       window.addEventListener('offline', window.syncConnStatusPill);
@@ -2899,10 +2950,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.147.0):
+       * Lazy Module Loader ERP (v18.148.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.147.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.148.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4070,7 +4121,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.147.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.148.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

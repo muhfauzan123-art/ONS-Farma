@@ -390,7 +390,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.147.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.148.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -701,25 +701,6 @@
     _writeOfflineQueueSafe(next);
     return q.length - next.length;
   }
-
-  global.addEventListener('online', () => {
-    const sesOn = getSession();
-    if (global._isScreenLocked || !sesOn || !sesOn.token) return;
-    flushOfflineQueue().then((res) => {
-      if (typeof global.toast !== 'function') return;
-      if (res && res.error) {
-        global.toast('Sinkronisasi antrean offline tertunda: ' + String(res.error) + '. Periksa koneksi / ulangi dari Kasir.', 'warn');
-        return;
-      }
-      if (res.synced > 0) {
-        global.toast(res.synced + ' transaksi antrean offline berhasil disinkronkan ke Google Sheets.', 'ok');
-        if (typeof global.bootLoadState === 'function') global.bootLoadState({ force: true, background: true });
-      }
-      if (res.failed > 0) {
-        global.toast(res.failed + ' transaksi offline DITOLAK server dan masih tersimpan di antrean (' + String((res.errors && res.errors[0] && res.errors[0].error) || '') + '). Buka tombol Sinkron di Kasir untuk memeriksa.', 'warn');
-      }
-    });
-  });
 
   function clearCachedReads() {
     _cacheGen++;

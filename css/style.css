@@ -10721,6 +10721,8 @@ html.dark .badge-emerald { background: rgba(16, 185, 129, 0.22); color: #6EE7B7;
 .min-w-\[165px\] { min-width: 165px; }
 .min-w-\[195px\] { min-width: 195px; }
 .max-h-32 { max-height: 8rem; }
+.max-h-\[340px\] { max-height: 340px; }
+.text-sky-100\/85 { color: rgba(224, 242, 254, 0.85); }
 .max-w-\[140px\] { max-width: 140px; }
 .h-7 { height: 1.75rem; }
 .min-h-\[240px\] { min-height: 240px; }
@@ -10809,6 +10811,7 @@ html.dark .dark\:text-sky-200 { color: #BAE6FD; }
 
 @media (min-width: 640px) {
   .sm\:col-span-1 { grid-column: span 1 / span 1; }
+  .sm\:grid-cols-\[120px_1fr\] { grid-template-columns: 120px 1fr; }
   .sm\:inline-block { display: inline-block; }
   .sm\:items-end { align-items: flex-end; }
   .sm\:tracking-wide { letter-spacing: 0.025em; }

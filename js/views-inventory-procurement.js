@@ -39,6 +39,25 @@
     || ['DIBATALKAN', 'BATAL'].includes(String((f && f.status_bar) || '').trim().toUpperCase());
   const _isKonsFakturInv = (f) => !_isCanceledFakturInv(f)
     && (String((f && f.status_bayar) || '').trim().toUpperCase() === 'KONSINYASI' || String((f && f.jenis_penerimaan) || '').trim().toUpperCase() === 'KONSINYASI');
+  const _getBatchInitialQtyInv = (b) => {
+    if (!b) return 0;
+    return (b.qty_awal !== undefined && b.qty_awal !== null && b.qty_awal !== '') ? Number(b.qty_awal) : Number(b.qty_masuk_awal || b.qty_masuk || b.qty_sisa || 0);
+  };
+  const _getFakturLinkedBatchesInv = (st, f) => {
+    if (!f) return [];
+    const noF = String(f.no_faktur_pbf || '').trim();
+    const idF = String(f.id_faktur || '').trim();
+    const fCab = f.cabang_id ? String(f.cabang_id).trim() : '';
+    return (Array.isArray(st && st.stokBatch) ? st.stokBatch : []).filter((b) => {
+      if (!b) return false;
+      const bSt = String(b.status_batch || '').trim().toUpperCase();
+      if (bSt === 'DIBATALKAN' || bSt === 'BATAL') return false;
+      const matchesFak = (idF && String(b.id_faktur || '').trim() === idF) || (noF && String(b.no_faktur_pbf || '').trim() === noF);
+      if (!matchesFak) return false;
+      if (fCab && b.cabang_id && String(b.cabang_id).trim() !== fCab) return false;
+      return true;
+    });
+  };
   const _getCanceledFakturNosInv = (st) => new Set(
     (Array.isArray(st && st.fakturPbf) ? st.fakturPbf : [])
       .filter(_isCanceledFakturInv)
@@ -5539,6 +5558,9 @@
     const r2 = Number(o.rasio_2 || o.rasio_sedang || 1);
     const r3 = Number(o.rasio_3 || o.rasio_besar || 1);
 
+    const priceKeys = ['harga_jual_1', 'harga_umum', 'harga_jual_2', 'harga_sedang', 'harga_strip', 'harga_jual_3', 'harga_besar', 'harga_box'];
+    const snapshots = _snapshotMasterObatFields([o], priceKeys);
+
     o.harga_jual_1 = newPrice;
     o.harga_umum = newPrice;
     if (o.satuan_2 && r2 > 1) {
@@ -5552,13 +5574,13 @@
       o.harga_box = o.harga_jual_3;
     }
     _cachedMasterMeta.masterRef = null;
-    if (S().markObatPriceChanged && oldPrice !== newPrice) S().markObatPriceChanged(idObat, oldPrice, newPrice);
     if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
-    if (typeof S().saveState === 'function') S().saveState();
     try {
       if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
         await API().callApi('obat.save', o, { isWrite: true });
       }
+      if (S().markObatPriceChanged && oldPrice !== newPrice) S().markObatPriceChanged(idObat, oldPrice, newPrice);
+      if (typeof S().saveState === 'function') S().saveState();
       if (typeof S().logAuditEvent === 'function') {
         S().logAuditEvent('UPDATE_HARGA_OBAT', `Penetapan harga jual 1 baru ${o.nama_dagang} (${o.id_obat}): ${S().rp(oldPrice)} -> ${S().rp(newPrice)} / ${s1}.`);
       }
@@ -5572,6 +5594,13 @@
         global.renderActiveView();
       }
     } catch (e) {
+      _restoreMasterObatFields(snapshots);
+      if (typeof S().saveState === 'function') S().saveState();
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      const drawerEl = typeof document !== 'undefined' ? document.getElementById('onsDrawerRoot') : null;
+      if (typeof global.openObatDetailModal === 'function' && drawerEl && drawerEl.innerHTML) {
+        global.openObatDetailModal(idObat, 'riwayat-beli');
+      }
       if (global.toast) global.toast('Gagal menyimpan harga baru: ' + (e && e.message ? e.message : e), 'err');
     }
   };
@@ -12558,6 +12587,83 @@
     if (spStUp === 'DIBATALKAN' || spStUp === 'BATAL') {
       return global.toast('Surat Pesanan ' + (sp.no_sp || idSp) + ' sudah DIBATALKAN dan tidak dapat diterima ke GRN.', 'warn');
     }
+
+    let spItems = [];
+    try { spItems = JSON.parse(sp.items_json || '[]'); } catch (e) {}
+
+    const spCab = String(sp.cabang_id || (st.cabangId && String(st.cabangId).toUpperCase() !== 'ALL' ? st.cabangId : '') || '').trim();
+    const spNo = String(sp.no_sp || '').trim();
+    const spId = String(sp.id_sp || '').trim();
+    const sameCabSp = (row) => !spCab || !row || !row.cabang_id || String(row.cabang_id).trim() === spCab;
+    const linkedFakturs = (st.fakturPbf || []).filter((f) => {
+      if (!f || _isCanceledFakturInv(f)) return false;
+      if (!sameCabSp(f)) return false;
+      const fIdSp = String(f.id_sp || '').trim();
+      const fNoSp = String(f.no_sp || '').trim();
+      return Boolean((spId && fIdSp && fIdSp === spId) || (spNo && spNo !== '-' && fNoSp === spNo));
+    });
+    const receivedPoolByObat = Object.create(null);
+    if (linkedFakturs.length) {
+      (st.stokBatch || []).forEach((b) => {
+        if (!b || !b.id_obat) return;
+        const bSt = String(b.status_batch || '').trim().toUpperCase();
+        if (bSt === 'DIBATALKAN' || bSt === 'BATAL') return;
+        if (!sameCabSp(b)) return;
+        const belongsToLinked = linkedFakturs.some((f) =>
+          ((f.id_faktur && b.id_faktur && String(b.id_faktur).trim() === String(f.id_faktur).trim())
+            || (b.no_faktur_pbf && f.no_faktur_pbf && String(b.no_faktur_pbf).trim() === String(f.no_faktur_pbf).trim()))
+          && (!f.cabang_id || !b.cabang_id || String(b.cabang_id).trim() === String(f.cabang_id).trim())
+        );
+        if (!belongsToLinked) return;
+        const obKey = String(b.id_obat).trim();
+        receivedPoolByObat[obKey] = (receivedPoolByObat[obKey] || 0) + Math.max(0, _getBatchInitialQtyInv(b));
+      });
+    }
+
+    let mappedItems = [];
+    let totalDeducted = 0;
+    if (spItems.length) {
+      mappedItems = spItems.map((it, idx) => {
+        const obat = st.masterObat.find((m) => m.id_obat === it.id_obat) || {};
+        const qtyPesan = Math.max(1, Number(it.qty || it.qty_pesan || it.qty_order || 10));
+        const spSat = String(it.satuan_pesan || it.satuan || it.satuan_dasar || obat.satuan_1 || obat.satuan_dasar || 'Unit').trim();
+        let faktor = Math.max(1, Number(it.faktor_konversi || 1));
+        if (faktor === 1 && obat && obat.id_obat && typeof S().getObatUnitOptions === 'function') {
+          const optMatch = S().getObatUnitOptions(obat, spSat, 1).find((u) => u.satuan.toLowerCase() === spSat.toLowerCase());
+          if (optMatch) faktor = Math.max(1, Number(optMatch.faktor || 1));
+        }
+        const qtyBase = Math.max(1, Number(it.qty_dasar || 0) > 0 ? Number(it.qty_dasar) : Math.round(qtyPesan * faktor));
+        const obKey = String(it.id_obat || '').trim();
+        const availRec = Math.max(0, Number(receivedPoolByObat[obKey] || 0));
+        const deducted = Math.min(qtyBase, availRec);
+        if (obKey && availRec > 0) receivedPoolByObat[obKey] = availRec - deducted;
+        totalDeducted += deducted;
+        const remainingBase = Math.max(0, qtyBase - deducted);
+        if (remainingBase <= 0) return null;
+
+        const rawSpHpp = Number(it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp_terakhir !== undefined ? it.hpp_terakhir : 0));
+        const baseHpp = rawSpHpp > 0 ? Math.round(rawSpHpp / faktor) : Number(obat.hpp_terakhir || obat.hpp_avg || 0);
+        const baseSat = String(it.satuan_dasar_obat || obat.satuan_1 || obat.satuan_dasar || spSat).trim();
+        const remOrderQty = faktor > 1 ? Number((remainingBase / faktor).toFixed(2).replace(/\.00$/, '')) : remainingBase;
+        return {
+          id_obat: it.id_obat,
+          no_batch: 'B-' + new Date().getFullYear() + '-SP' + (idx + 1),
+          tgl_kadaluarsa: '2028-12-31',
+          qty_sp: remainingBase,
+          qty_dasar: remainingBase,
+          sp_qty_order: remOrderQty,
+          sp_satuan_order: spSat,
+          sp_satuan_dasar: baseSat,
+          sp_faktor: faktor,
+          hpp_unit: baseHpp
+        };
+      }).filter(Boolean);
+
+      if (!mappedItems.length) {
+        return global.toast('Seluruh item pada SP ' + (sp.no_sp || idSp) + ' sudah diterima penuh di faktur sebelumnya (sisa 0). Tandai SP selesai (✓) bila tidak ada kiriman susulan.', 'info');
+      }
+    }
+
     const termin = _getPbfTerminDays(sp.nama_pbf || sp.id_pbf);
     grnActiveDraftId = '';
     const todaySlice = (S().localYmd ? S().localYmd(0).slice(2, 10) : new Date().toISOString().slice(2, 10)).replace(/-/g, '');
@@ -12573,37 +12679,13 @@
       jenis_penerimaan: 'BELI_PUTUS',
       status_bayar: String(sp.metode_pembayaran || '').toUpperCase() === 'TUNAI' ? 'LUNAS' : 'BELUM_LUNAS'
     });
-    let spItems = [];
-    try { spItems = JSON.parse(sp.items_json || '[]'); } catch (e) {}
     if (spItems.length) {
-      grnItems = spItems.map((it, idx) => {
-        const obat = st.masterObat.find((m) => m.id_obat === it.id_obat) || {};
-        const qtyPesan = Math.max(1, Number(it.qty || it.qty_pesan || it.qty_order || 10));
-        const spSat = String(it.satuan_pesan || it.satuan || it.satuan_dasar || obat.satuan_1 || obat.satuan_dasar || 'Unit').trim();
-        let faktor = Math.max(1, Number(it.faktor_konversi || 1));
-        if (faktor === 1 && obat && obat.id_obat && typeof S().getObatUnitOptions === 'function') {
-          const optMatch = S().getObatUnitOptions(obat, spSat, 1).find((u) => u.satuan.toLowerCase() === spSat.toLowerCase());
-          if (optMatch) faktor = Math.max(1, Number(optMatch.faktor || 1));
-        }
-        const qtyBase = Math.max(1, Number(it.qty_dasar || 0) > 0 ? Number(it.qty_dasar) : Math.round(qtyPesan * faktor));
-        const rawSpHpp = Number(it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp_terakhir !== undefined ? it.hpp_terakhir : 0));
-        const baseHpp = rawSpHpp > 0 ? Math.round(rawSpHpp / faktor) : Number(obat.hpp_terakhir || obat.hpp_avg || 0);
-        const baseSat = String(it.satuan_dasar_obat || obat.satuan_1 || obat.satuan_dasar || spSat).trim();
-        return {
-          id_obat: it.id_obat,
-          no_batch: 'B-' + new Date().getFullYear() + '-SP' + (idx + 1),
-          tgl_kadaluarsa: '2028-12-31',
-          qty_sp: qtyBase,
-          qty_dasar: qtyBase,
-          sp_qty_order: qtyPesan,
-          sp_satuan_order: spSat,
-          sp_satuan_dasar: baseSat,
-          sp_faktor: faktor,
-          hpp_unit: baseHpp
-        };
-      });
+      grnItems = mappedItems;
     }
-    global.toast('Item SP ' + sp.no_sp + ' berhasil dimuat ke Form Penerimaan Faktur (GRN)!', 'ok');
+    const loadMsg = totalDeducted > 0
+      ? `Sisa ${mappedItems.length} item belum diterima pada SP ${sp.no_sp} berhasil dimuat ke Form Penerimaan Faktur (GRN)!`
+      : 'Item SP ' + sp.no_sp + ' berhasil dimuat ke Form Penerimaan Faktur (GRN)!';
+    global.toast(loadMsg, 'ok');
     global.navigateView('faktur', 'input');
   };
 
@@ -12972,7 +13054,7 @@
       if (fakturDateFrom && (!tTerima || tTerima < fakturDateFrom)) return false;
       if (fakturDateTo && (!tTerima || tTerima > fakturDateTo)) return false;
       if (fq) {
-        const linkedProd = (st.stokBatch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf).map((b) => {
+        const linkedProd = _getFakturLinkedBatchesInv(st, f).map((b) => {
           const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
           return ob ? ob.nama_dagang : b.id_obat;
         }).join(' ');
@@ -13803,8 +13885,19 @@
                   <thead><tr><th>No.</th><th>Nama Obat / Produk</th><th>Supplier PBF</th><th>No. Faktur</th><th>No. Batch &amp; ED</th><th class="text-right">Qty Masuk</th><th class="text-right">HPP Beli</th><th class="text-right">Subtotal</th></tr></thead>
                   <tbody>
                     ${(() => {
-                      const activeFakNos = new Set(filteredFaktur.filter((f) => String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && f.no_faktur_pbf).map((f) => String(f.no_faktur_pbf)));
-                      const batchRows = (st.stokBatch || []).filter((b) => b.no_faktur_pbf && String(b.status_batch || '').toUpperCase() !== 'DIBATALKAN' && activeFakNos.has(String(b.no_faktur_pbf)));
+                      const activeFakturs = filteredFaktur.filter((f) => !isCanceledFaktur(f) && (f.no_faktur_pbf || f.id_faktur));
+                      const seenBatchIdx = new Set();
+                      const batchRows = [];
+                      (st.stokBatch || []).forEach((b, bIdx) => {
+                        if (!b) return;
+                        const bSt = String(b.status_batch || '').trim().toUpperCase();
+                        if (bSt === 'DIBATALKAN' || bSt === 'BATAL') return;
+                        const matched = activeFakturs.some((f) => ((f.id_faktur && b.id_faktur === f.id_faktur) || (b.no_faktur_pbf && f.no_faktur_pbf && String(b.no_faktur_pbf).trim() === String(f.no_faktur_pbf).trim())) && (!f.cabang_id || !b.cabang_id || String(b.cabang_id) === String(f.cabang_id)));
+                        if (matched && !seenBatchIdx.has(bIdx)) {
+                          seenBatchIdx.add(bIdx);
+                          batchRows.push(b);
+                        }
+                      });
                       if (!batchRows.length) return '<tr><td colspan="8" class="text-center py-6 text-xs">Belum ada rincian produk faktur masuk.</td></tr>';
                       const buyMutMap = {};
                       (st.mutasiStok || []).forEach((m) => {
@@ -13816,7 +13909,7 @@
                       return batchRows.map((b, idx) => {
                         const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat) || {};
                         const hpp = Number(b.hpp_beli || ob.hpp_terakhir || ob.hpp_avg || 0);
-                        const qty = Number(buyMutMap[b.id_batch] || b.qty_masuk_awal || b.qty_sisa || 0);
+                        const qty = (b.qty_awal !== undefined && b.qty_awal !== null && b.qty_awal !== '') ? Number(b.qty_awal) : Number(buyMutMap[b.id_batch] || b.qty_masuk_awal || b.qty_masuk || b.qty_sisa || 0);
                         return `<tr>\n                          <td class="font-mono-num text-xs">${idx + 1}.</td>\n                          <td class="text-xs font-semibold">${S().esc(ob.nama_dagang || b.id_obat)}</td>\n                          <td class="text-xs">${S().esc(b.id_pbf || '-')}</td>\n                          <td class="font-mono-num text-xs"><b>${S().esc(b.no_faktur_pbf)}</b></td>\n                          <td class="font-mono-num text-xs"><div>${S().esc(b.no_batch)}</div><div class="text-[10px]" style="color:var(--ons-text-soft)">ED: ${S().esc(S().formatEd(b.tgl_kadaluarsa))}</div></td>\n                          <td class="text-right font-mono-num text-xs font-bold">${qty}</td>\n                          <td class="text-right font-mono-num text-xs">${S().rp(hpp)}</td>\n                          <td class="text-right font-mono-num text-xs font-bold text-blue-600">${S().rp(qty * hpp)}</td>\n                        </tr>`;
                       }).join('');
                     })()}
@@ -13908,7 +14001,7 @@
                     const tempoBadge = unpaid
                       ? (dTempo < 0 ? `<span class="text-[10px] font-bold text-red-600 ml-1">(Terlambat ${Math.abs(dTempo)}h)</span>` : (dTempo <= 7 ? `<span class="text-[10px] font-bold text-amber-600 ml-1">(H-${dTempo})</span>` : ''))
                       : '';
-                    const linkedBatches = (st.stokBatch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf);
+                    const linkedBatches = _getFakturLinkedBatchesInv(st, f);
                     const prodNames = linkedBatches.slice(0, 2).map((b) => {
                       const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
                       return ob ? ob.nama_dagang : b.id_obat;
@@ -13962,7 +14055,7 @@
     if (!f.no_faktur_pbf && !f.id_beli && !f.id_faktur) return global.toast('Data faktur pembelian tidak ditemukan.', 'warn');
 
     const pbf = (st.supplierPbf || []).find((s) => s.id_pbf === f.id_pbf || s.nama_pbf === f.id_pbf || s.nama_pbf === f.nama_pbf) || { nama_pbf: f.nama_pbf || f.id_pbf || 'PBF Distributor' };
-    const items = (st.stokBatch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf);
+    const items = _getFakturLinkedBatchesInv(st, f);
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'APOTEK ONS FARMA';
     const apotekAlamat = [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ') || 'Jl. Perintis Kemerdekaan No. 10';
@@ -14015,7 +14108,7 @@
           <tbody>
             ${items.length ? items.map((b, idx) => {
               const obat = (st.masterObat || []).find((o) => o.id_obat === b.id_obat) || {};
-              const q = Number((b.qty_awal !== undefined && b.qty_awal !== '') ? b.qty_awal : (b.qty_masuk || b.qty_sisa || 0));
+              const q = _getBatchInitialQtyInv(b);
               const hpp = Number(b.hpp_beli || 0);
               return `
                 <tr style="border-bottom:1px solid #e2e8f0;">
@@ -14858,7 +14951,7 @@
       if (fakturDateFrom && (!tTerima || tTerima < fakturDateFrom)) return false;
       if (fakturDateTo && (!tTerima || tTerima > fakturDateTo)) return false;
       if (fq) {
-        const linkedProd = (st.stokBatch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf).map((b) => {
+        const linkedProd = _getFakturLinkedBatchesInv(st, f).map((b) => {
           const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
           return ob ? ob.nama_dagang : b.id_obat;
         }).join(' ');
@@ -18619,13 +18712,13 @@
       catatan: (f.catatan ? f.catatan + ' ' : '') + '(Duplikasi dari ' + f.no_faktur_pbf + ')'
     });
     ensureGrnInitialized();
-    const linkedBatches = (st.stokBatch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf);
+    const linkedBatches = _getFakturLinkedBatchesInv(st, f);
     if (linkedBatches.length) {
       grnItems = linkedBatches.map((b) => ({
         id_obat: b.id_obat,
         no_batch: b.no_batch + '-1',
         tgl_kadaluarsa: b.tgl_kadaluarsa || '',
-        qty_dasar: Number(b.qty_masuk_awal || b.qty_sisa || 1),
+        qty_dasar: _getBatchInitialQtyInv(b) || 1,
         hpp_unit: Number(b.hpp_beli || 0),
         diskon_item: 0,
         is_bonus: false
@@ -18757,7 +18850,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.147.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.148.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

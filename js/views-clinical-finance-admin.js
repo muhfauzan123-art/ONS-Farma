@@ -1941,7 +1941,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     let totalBahanRp = 0;
     const ingRows = racikanState.ingredients.map((ing, idx) => {
       const ob = st.masterObat.find((o) => o.id_obat === ing.id_obat);
-      const exactTabs = (Number(racikanState.jumlahBungkus || 1) * Number(ing.dosis_mg || 0)) / Math.max(1, Number(ing.kekuatan_mg || 1));
+      const dosisMg = Math.max(0.1, Number(ing.dosis_mg || 1));
+      const kekuatanMg = Math.max(0.1, Number(ing.kekuatan_mg || 1));
+      const exactTabs = (Math.max(1, Number(racikanState.jumlahBungkus || 1)) * dosisMg) / kekuatanMg;
       const bulat = Math.max(1, Math.ceil(exactTabs));
       const price1 = ob ? Number(ob.harga_jual_1 !== undefined && ob.harga_jual_1 !== '' ? ob.harga_jual_1 : (ob.harga_umum || 0)) : 0;
       const subHarga = ob ? bulat * price1 : 0;
@@ -2290,8 +2292,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                       <button type="button" onclick="window.removeRacikanIng(${row.idx})" ${ingRows.length <= 1 ? 'disabled' : ''} class="ons-btn ons-btn-danger text-xs px-2.5 py-1.5 rounded-lg" title="Hapus bahan" aria-label="Hapus bahan">&times;</button>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <div><label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Dosis/Bungkus (mg)</label><input type="number" min="1" step="any" value="${row.dosis_mg}" oninput="window.updateRacikanIng(${row.idx}, 'dosis_mg', this.value, true)" onchange="window.updateRacikanIng(${row.idx}, 'dosis_mg', Math.max(1, Number(this.value||1)))" class="ons-input font-mono-num rounded-xl"/></div>
-                      <div><label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Kekuatan Sediaan (mg)</label><input type="number" min="1" step="any" value="${row.kekuatan_mg}" oninput="window.updateRacikanIng(${row.idx}, 'kekuatan_mg', this.value, true)" onchange="window.updateRacikanIng(${row.idx}, 'kekuatan_mg', Math.max(1, Number(this.value||1)))" class="ons-input font-mono-num rounded-xl"/></div>
+                      <div><label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Dosis/Bungkus (mg)</label><input type="number" min="0.1" step="any" value="${row.dosis_mg}" oninput="window.updateRacikanIng(${row.idx}, 'dosis_mg', this.value, true)" onchange="window.updateRacikanIng(${row.idx}, 'dosis_mg', Math.max(0.1, Number(this.value||1)))" class="ons-input font-mono-num rounded-xl"/></div>
+                      <div><label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Kekuatan Sediaan (mg)</label><input type="number" min="0.1" step="any" value="${row.kekuatan_mg}" oninput="window.updateRacikanIng(${row.idx}, 'kekuatan_mg', this.value, true)" onchange="window.updateRacikanIng(${row.idx}, 'kekuatan_mg', Math.max(0.1, Number(this.value||1)))" class="ons-input font-mono-num rounded-xl"/></div>
                       <div class="flex flex-col justify-end font-mono-num text-right">
                         <span id="klinisRacikanNeed_${row.idx}" class="font-extrabold text-blue-600">${row.exactTabs.toFixed(2)} &rarr; ${row.bulat} unit</span>
                         <span id="klinisRacikanSub_${row.idx}" class="text-[11px]" style="color:var(--ons-text-soft)">${S().rp(row.subHarga)}</span>
@@ -2535,7 +2537,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       _refreshKlinisRacikanTotalsDom();
       return;
     }
-    racikanState.ingredients[idx][k] = v;
+    racikanState.ingredients[idx][k] = (k === 'dosis_mg' || k === 'kekuatan_mg')
+      ? Math.max(0.1, Number(v || 1))
+      : v;
     global.renderActiveView();
   };
   global.removeRacikanIng = (idx) => {
@@ -2719,7 +2723,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const tierMode = cart.tier_harga || (cart.id_member && cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
     racikanState.ingredients.forEach((ing) => {
       if (!ing.id_obat) return;
-      const qtyBulat = Math.max(1, Math.ceil((Number(racikanState.jumlahBungkus || 1) * Number(ing.dosis_mg || 0)) / Math.max(1, Number(ing.kekuatan_mg || 1))));
+      const dosisMg = Math.max(0.1, Number(ing.dosis_mg || 1));
+      const kekuatanMg = Math.max(0.1, Number(ing.kekuatan_mg || 1));
+      const qtyBulat = Math.max(1, Math.ceil((Math.max(1, Number(racikanState.jumlahBungkus || 1)) * dosisMg) / kekuatanMg));
       const obat = (st.masterObat || []).find((o) => o.id_obat === ing.id_obat);
       const avail = typeof S().getSellableStok === 'function' ? S().getSellableStok(ing.id_obat) : Number((obat && obat.stok) || 0);
       const curUsed = usedBaseMap[ing.id_obat] || 0;
@@ -5705,14 +5711,33 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.printKuitansiPembayaranUtangA4 = (idJurnalOrRef) => {
     const st = S().AppState;
     const jurnalAll = st.jurnalKeuangan || [];
-    const fk = (st.fakturPbf || []).find((f) => f.id_beli === idJurnalOrRef || f.no_faktur_pbf === idJurnalOrRef);
-    const refNo = (fk && fk.no_faktur_pbf) || '';
+    const keyStr = String(idJurnalOrRef || '').trim();
+    const stripRefTags = (val) => String(val || '')
+      .replace(/\s*\[AKUN:[^\]]+\]/gi, '')
+      .replace(/\s+REF:.*$/i, '')
+      .replace(/\s*\[AKUN:[^\]]+\]/gi, '')
+      .trim();
+    const cleanKey = stripRefTags(keyStr);
+    const fk = (st.fakturPbf || []).find((f) => String(f.id_beli || '') === keyStr || String(f.no_faktur_pbf || '') === keyStr);
+    const mu = !fk
+      ? _readFinLocalList(MANUAL_UTANG_KEY).find((u) => String(u.id_utang || '') === keyStr || String(u.kode_faktur || '') === keyStr)
+      : null;
+    const refCandidates = new Set([keyStr, cleanKey].filter(Boolean));
+    if (fk) [fk.id_beli, fk.no_faktur_pbf].filter(Boolean).forEach((v) => refCandidates.add(String(v).trim()));
+    if (mu) [mu.id_utang, mu.kode_faktur, mu.kode_eksternal].filter(Boolean).forEach((v) => refCandidates.add(String(v).trim()));
     const matchRef = (refStr) => {
-      const clean = String(refStr || '').replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
-      return clean === idJurnalOrRef || (refNo && clean === refNo);
+      const raw = String(refStr || '').trim();
+      const clean = stripRefTags(raw);
+      return (raw && refCandidates.has(raw)) || (clean && refCandidates.has(clean));
     };
     const revJurnal = jurnalAll.slice().reverse();
-    const j = revJurnal.find((x) => x.id_jurnal === idJurnalOrRef || matchRef(x.referensi_id));
+    const isPayJrn = (x) => {
+      const jt = String((x && x.jenis_trx) || '').toUpperCase();
+      return jt.includes('PEMBAYARAN_PBF') || jt.includes('PEMBAYARAN_UTANG');
+    };
+    const j = revJurnal.find((x) => String(x.id_jurnal || '') === keyStr)
+      || revJurnal.find((x) => isPayJrn(x) && matchRef(x.referensi_id))
+      || revJurnal.find((x) => matchRef(x.referensi_id));
     if (!j) return global.toast('Data transaksi pembayaran utang tidak ditemukan.', 'warn');
 
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
@@ -5855,7 +5880,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const ref = (document.getElementById('payHutangRef') || {}).value || '';
       if (amt <= 0) throw new Error('Nominal bayar harus > 0.');
       const fSingle = (S().AppState.fakturPbf || []).find((x) => x.id_beli === idBeli || x.no_faktur_pbf === idBeli);
-      const mSingle = fSingle ? null : _readFinLocalList(MANUAL_UTANG_KEY).find((u) => u.id_utang === idBeli);
+      const mSingle = fSingle ? null : _readFinLocalList(MANUAL_UTANG_KEY).find((u) => u.id_utang === idBeli || u.kode_faktur === idBeli);
       const targets = (Array.isArray(_payHutangMultiTargets) && _payHutangMultiTargets.length >= 1 && _payHutangMultiTargets[0].id_beli === idBeli)
         ? _payHutangMultiTargets.slice()
         : [mSingle
@@ -5877,6 +5902,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       let remAmt = amt;
       let manualDirty = false;
       const manualList = _readFinLocalList(MANUAL_UTANG_KEY);
+      const createdJrns = [];
       try {
       for (let i = 0; i < targets.length && remAmt > 0; i++) {
         const t = targets[i];
@@ -5885,7 +5911,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         if (t.is_manual) {
           const mIdx = manualList.findIndex((u) => u.id_utang === (t.id_utang || t.id_beli));
           const mRow = mIdx >= 0 ? manualList[mIdx] : null;
-          await API().callApi('finance.saveJurnal', {
+          const jrnPayload = {
             jenis_trx: 'KELUAR_PEMBAYARAN_UTANG',
             kategori: `Bayar Utang ${t.no_faktur_pbf || t.id_beli} (${t.id_pbf || 'Supplier'})`,
             nominal: payPiece,
@@ -5894,7 +5920,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             referensi_id: `${t.no_faktur_pbf || t.id_beli}${ref ? ' REF:' + String(ref).trim() : ''} [AKUN:${akunKas}]`,
             ref_no: ref,
             periode_bulan: _localYmdFin().slice(0, 7)
-          }, { isWrite: true });
+          };
+          const jRes = await API().callApi('finance.saveJurnal', jrnPayload, { isWrite: true });
+          const jEntry = (jRes && (jRes.jurnal_entry || jRes.item)) || Object.assign({
+            id_jurnal: 'JRN-LOC-' + Date.now() + '-' + i,
+            tanggal: new Date().toISOString()
+          }, jrnPayload);
+          createdJrns.push(jEntry);
           if (mRow) {
             mRow.sisa_utang = Math.max(0, Number(mRow.sisa_utang || 0) - payPiece);
             mRow.status_bayar = mRow.sisa_utang <= 0 ? 'LUNAS' : 'SEBAGIAN';
@@ -5904,7 +5936,21 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             manualDirty = false;
           }
         } else {
-          await API().callApi('finance.payHutangPbf', { id_beli: t.id_beli, nominal_bayar: payPiece, metode: met, id_akun: akunKas, ref_no: ref }, { isWrite: true });
+          const pbfRes = await API().callApi('finance.payHutangPbf', { id_beli: t.id_beli, nominal_bayar: payPiece, metode: met, id_akun: akunKas, ref_no: ref }, { isWrite: true });
+          if (pbfRes && pbfRes.jurnal_entry) {
+            createdJrns.push(pbfRes.jurnal_entry);
+          } else {
+            const fakRef = (fSingle && fSingle.no_faktur_pbf) || t.no_faktur_pbf || t.id_beli;
+            createdJrns.push({
+              id_jurnal: 'JRN-LOC-' + Date.now() + '-' + i,
+              tanggal: new Date().toISOString(),
+              jenis_trx: 'KELUAR_PEMBAYARAN_PBF',
+              kategori: `Pelunasan Faktur ${fakRef}`,
+              nominal: payPiece,
+              metode: met,
+              referensi_id: `${fakRef}${ref ? ' REF:' + String(ref).trim() : ''} [AKUN:${akunKas}]`
+            });
+          }
         }
         remAmt -= payPiece;
       }
@@ -5924,6 +5970,17 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       S().closeModal();
       global.toast('Pembayaran hutang PBF sebesar ' + S().rp(paidTotal) + ' berhasil dibukukan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      if (createdJrns.length) {
+        if (!Array.isArray(S().AppState.jurnalKeuangan)) S().AppState.jurnalKeuangan = [];
+        const curJrn = S().AppState.jurnalKeuangan;
+        createdJrns.forEach((cj) => {
+          const exists = curJrn.some((x) => x && (
+            (cj.id_jurnal && x.id_jurnal === cj.id_jurnal) ||
+            (x.referensi_id === cj.referensi_id && Number(x.nominal || 0) === Number(cj.nominal || 0) && String(x.jenis_trx || '') === String(cj.jenis_trx || ''))
+          ));
+          if (!exists) curJrn.push(cj);
+        });
+      }
       if (typeof global.printKuitansiPembayaranUtangA4 === 'function') global.printKuitansiPembayaranUtangA4(idBeli);
     } catch (e) { global.toast(e.message, 'err'); }
   });
@@ -6675,7 +6732,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     { val: 200, label: 'Rp 200', tone: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-500/30' },
     { val: 100, label: 'Rp 100', tone: 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-500/30' }
   ];
-  let shiftMetaCtx = { expectedBase: 0, sisTunai: 0, sisQris: 0, sisTransfer: 0, totalKasMasuk: 0, totalKasKeluar: 0, canReveal: false };
+  let shiftMetaCtx = { expectedBase: 0, sisTunai: 0, sisQris: 0, sisTransfer: 0, totalKasMasuk: 0, totalKasKeluar: 0, canReveal: false, showTarget: false };
   let shiftHistFilter = 'ALL';
 
   function _calcDenomSum() {
@@ -6704,7 +6761,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (dropEl) dropEl.textContent = S().rp(bankDrop);
 
     const varEl = document.getElementById('shLiveVariancePreview');
-    if (varEl && shiftMetaCtx.canReveal && shiftBlindRevealed) {
+    if (varEl && (shiftMetaCtx.showTarget || (shiftMetaCtx.canReveal && shiftBlindRevealed))) {
       const target = modalVal + Number(shiftMetaCtx.sisTunai || 0) + Number(shiftMetaCtx.totalKasMasuk || 0) - Number(shiftMetaCtx.totalKasKeluar || 0);
       const diff = aktVal - target;
       const cls = diff === 0 ? 'text-emerald-600' : (diff > 0 ? 'text-blue-600' : 'text-red-600');
@@ -7019,7 +7076,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const isBlindShiftCfg = (cfgShift.blind_cash_count !== undefined ? cfgShift.blind_cash_count : cfgShift.blind_count_tutup_shift) !== false;
     const canReveal = (S().canSeeFinancialCost ? S().canSeeFinancialCost() : false) || !isBlindShiftCfg;
     const isKasirBlindLocked = !(S().canSeeFinancialCost ? S().canSeeFinancialCost() : false) && isBlindShiftCfg;
-    shiftMetaCtx = { expectedBase: expectedTunai, sisTunai, sisQris, sisTransfer, totalKasMasuk, totalKasKeluar, canReveal };
+    const showShiftTarget = !isKasirBlindLocked && (!isBlindShiftCfg || shiftBlindRevealed);
+    shiftMetaCtx = { expectedBase: expectedTunai, sisTunai, sisQris, sisTransfer, totalKasMasuk, totalKasKeluar, canReveal, showTarget: showShiftTarget };
 
     const denomSum = _calcDenomSum();
     const currentAktual = shiftAktualCustom !== null ? shiftAktualCustom : denomSum;
@@ -7061,7 +7119,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                   <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg><span>Durasi:</span> ${actShift ? _shiftDurationText(actShift.tgl_buka) : '-'}
                 </span>
                 <span aria-hidden="true">&bull;</span>
-                <span>Modal Awal: <b class="font-mono-num text-emerald-600 dark:text-emerald-400">${(canReveal && shiftBlindRevealed) ? S().rp(modalDefault) : 'Blind Count'}</b></span>
+                <span>Modal Awal: <b class="font-mono-num text-emerald-600 dark:text-emerald-400">${showShiftTarget ? S().rp(modalDefault) : 'Blind Count'}</b></span>
               </div>
             </div>
           </div>
@@ -7074,9 +7132,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             ${!actShift && typeof global.openBukaShiftModal === 'function'
               ? `<button type="button" onclick="window.openBukaShiftModal()" class="ons-btn ons-btn-primary text-xs font-bold">+ Buka Shift Baru</button>`
               : ''}
-            ${canReveal
-              ? `<button type="button" onclick="window.toggleShiftBlindView()" class="ons-btn ${shiftBlindRevealed ? 'ons-btn-amber font-bold' : 'ons-btn-ghost'} text-xs inline-flex items-center gap-1.5" title="Pemilik/APJ dapat melihat target kas sistem untuk pencocokan"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>${shiftBlindRevealed ? 'Sembunyikan Target' : 'Intip Target (APJ/Owner)'}</span></button>`
-              : `<span class="badge-bpom bpom-terbatas font-semibold" title="Kasir menghitung fisik uang secara mandiri tanpa melihat saldo buku">Blind Count Aktif</span>`}
+            ${isBlindShiftCfg
+              ? (canReveal
+                ? `<button type="button" onclick="window.toggleShiftBlindView()" class="ons-btn ${shiftBlindRevealed ? 'ons-btn-amber font-bold' : 'ons-btn-ghost'} text-xs inline-flex items-center gap-1.5" title="Pemilik/APJ dapat melihat target kas sistem untuk pencocokan"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>${shiftBlindRevealed ? 'Sembunyikan Target' : 'Intip Target (APJ/Owner)'}</span></button>`
+                : `<span class="badge-bpom bpom-terbatas font-semibold" title="Kasir menghitung fisik uang secara mandiri tanpa melihat saldo buku">Blind Count Aktif</span>`)
+              : ''}
             <button type="button" onclick="window.openOwnerDailyDigestModal()" class="ons-btn ons-btn-emerald text-xs font-semibold inline-flex items-center gap-1.5" title="Kirim Ringkasan Omzet, Laba, Stok &amp; Jatuh Tempo PBF ke WA Pemilik"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Rekap WA Pemilik</span></button>
             ${(() => {
               const bk = S().getLastBackupInfo ? S().getLastBackupInfo() : { isOverdue: false, label: '-' };
@@ -7121,15 +7181,15 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Penjualan Tunai (${S().formatEd ? S().formatEd(todayIso) : todayIso})</div>
-              <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-600 truncate">${(canReveal && shiftBlindRevealed) ? S().rp(sisTunai) : 'Blind Count'}</div>
+              <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-600 truncate">${showShiftTarget ? S().rp(sisTunai) : 'Blind Count'}</div>
             </div>
             <span class="ons-kpi-ico bg-blue-500/10 text-blue-600 font-extrabold text-[15px] tracking-tight" aria-hidden="true">Rp</span>
           </div>
           <div class="mt-2.5 pt-2 border-t text-[11px] flex justify-between" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
             <span class="font-semibold">${validToday.length} transaksi</span>
-            <span>Omzet: ${(canReveal && shiftBlindRevealed) ? S().rp(totalOmzetShift) : 'Blind Count'}</span>
+            <span>Omzet: ${showShiftTarget ? S().rp(totalOmzetShift) : 'Blind Count'}</span>
           </div>
-          ${(sisPiutang > 0 && canReveal && shiftBlindRevealed) ? `<div class="mt-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">Piutang/Tempo Baru (Terpisah dari Omzet Lunas): ${S().rp(sisPiutang)}</div>` : ''}
+          ${(sisPiutang > 0 && showShiftTarget) ? `<div class="mt-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">Piutang/Tempo Baru (Terpisah dari Omzet Lunas): ${S().rp(sisPiutang)}</div>` : ''}
         </div>
 
         <div class="ons-kpi-card is-emerald lg:col-span-2 2xl:col-span-1">
@@ -7151,8 +7211,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             <div class="min-w-0">
               <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Mutasi Kas Laci (Petty Cash)</div>
               <div class="text-xs font-extrabold font-mono-num mt-1 space-y-0.5">
-                <div class="text-emerald-600 font-bold">+ Masuk: ${(canReveal && shiftBlindRevealed) ? S().rp(totalKasMasuk) : 'Blind Count'}</div>
-                <div class="text-rose-600 font-bold">&minus; Keluar: ${(canReveal && shiftBlindRevealed) ? S().rp(totalKasKeluar) : 'Blind Count'}</div>
+                <div class="text-emerald-600 font-bold">+ Masuk: ${showShiftTarget ? S().rp(totalKasMasuk) : 'Blind Count'}</div>
+                <div class="text-rose-600 font-bold">&minus; Keluar: ${showShiftTarget ? S().rp(totalKasKeluar) : 'Blind Count'}</div>
               </div>
             </div>
             <span class="ons-kpi-ico bg-amber-500/10 text-amber-600 font-extrabold text-[15px] tracking-tight" aria-hidden="true">Rp</span>
@@ -7170,25 +7230,25 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Modal Awal Laci</div>
-              <div class="text-xl font-extrabold font-mono-num mt-1 truncate">${(canReveal && shiftBlindRevealed) ? S().rp(modalDefault) : 'Blind Count'}</div>
+              <div class="text-xl font-extrabold font-mono-num mt-1 truncate">${showShiftTarget ? S().rp(modalDefault) : 'Blind Count'}</div>
             </div>
             <span class="ons-kpi-ico bg-sky-500/10 text-sky-600"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
           </div>
           <div class="mt-2.5 pt-2 border-t text-[11px]" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Uang kembalian awal kasir</div>
         </div>
 
-        <div class="ons-kpi-card ${canReveal && shiftBlindRevealed ? 'is-emerald' : 'is-amber'} sm:col-span-2 lg:col-span-3 2xl:col-span-1">
+        <div class="ons-kpi-card ${showShiftTarget ? 'is-emerald' : 'is-amber'} sm:col-span-2 lg:col-span-3 2xl:col-span-1">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Target Kas Tunai Laci</div>
-              <div class="text-lg sm:text-xl font-extrabold font-mono-num mt-1 leading-tight break-words ${canReveal && shiftBlindRevealed ? 'text-emerald-600' : 'text-amber-600'}">
-                ${(canReveal && shiftBlindRevealed) ? S().rp(expectedTunai) : 'Blind Count'}
+              <div class="text-lg sm:text-xl font-extrabold font-mono-num mt-1 leading-tight break-words ${showShiftTarget ? 'text-emerald-600' : 'text-amber-600'}">
+                ${showShiftTarget ? S().rp(expectedTunai) : 'Blind Count'}
               </div>
             </div>
-            <span class="ons-kpi-ico ${canReveal && shiftBlindRevealed ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+            <span class="ons-kpi-ico ${showShiftTarget ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
           </div>
           <div class="mt-2.5 pt-2 border-t text-[11px]" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
-            ${(canReveal && shiftBlindRevealed) ? ('Modal + Tunai + Masuk &minus; Keluar') : 'Hitung fisik uang laci terlebih dahulu'}
+            ${showShiftTarget ? ('Modal + Tunai + Masuk &minus; Keluar') : 'Hitung fisik uang laci terlebih dahulu'}
           </div>
         </div>
       </div>
@@ -7289,7 +7349,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <div class="p-3.5 rounded-xl border space-y-2.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div class="flex items-center justify-between gap-2">
               <span class="font-bold text-xs" style="color:var(--ons-text-main)">Evaluasi Selisih Kasir</span>
-              ${(canReveal && shiftBlindRevealed)
+              ${showShiftTarget
                 ? `<span id="shLiveVariancePreview" class="font-mono-num font-extrabold text-xs">${liveDiff === 0 ? '<span class="badge-bpom bpom-bebas font-bold">✓ KAS PAS (SELISIH RP 0)</span>' : (liveDiff > 0 ? `<span class="badge-bpom bpom-terbatas font-bold">▲ KAS LEBIH (+${S().rp(liveDiff)})</span>` : `<span class="badge-bpom bpom-keras font-bold">▼ KAS KURANG (-${S().rp(Math.abs(liveDiff))})</span>`)}</span>`
                 : `<span id="shLiveVariancePreview" class="badge-bpom bpom-terbatas">Dihitung Otomatis Saat Simpan</span>`}
             </div>
@@ -8407,6 +8467,62 @@ S. 2 dd 1 tab p.c
     `;
   }
 
+  function _buildLapBeliProductList(st, inRangeFn, searchQ) {
+    const konsinyasiFakturRefSet = new Set();
+    (st.fakturPbf || []).forEach((f) => {
+      const sb = String(f.status_bayar || '').trim().toUpperCase();
+      const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
+      if (sb === 'KONSINYASI' || jp === 'KONSINYASI') {
+        [f.no_faktur_pbf, f.id_beli, f.id_faktur].filter(Boolean).forEach((k) => konsinyasiFakturRefSet.add(String(k).trim()));
+      }
+    });
+    const mutasiBeli = (st.mutasiStok || []).filter((m) => {
+      const jm = String(m.jenis_mutasi || '').toUpperCase();
+      if (jm.includes('KONSINYASI') || String(m.jenis_penerimaan || '').trim().toUpperCase() === 'KONSINYASI') return false;
+      if (m.referensi_id) {
+        const refRaw = String(m.referensi_id).trim();
+        const refHead = refRaw.split(/\s+/)[0];
+        if (konsinyasiFakturRefSet.has(refRaw) || (refHead && konsinyasiFakturRefSet.has(refHead))) return false;
+      }
+      return (jm.includes('PEMBELIAN') || jm === 'BATAL_FAKTUR_PBF') && inRangeFn(m.timestamp || m.tanggal || m.created_at);
+    });
+    const prodMap = {};
+    mutasiBeli.forEach((m) => {
+      const id = m.id_obat;
+      const ob = (st.masterObat || []).find((o) => String(o.id_obat) === String(id)) || {};
+      if (!prodMap[id]) {
+        const gol = ob.golongan_bpom || 'BEBAS';
+        prodMap[id] = {
+          id_obat: id,
+          nama: ob.nama_dagang || m.nama_dagang || id,
+          kategori: gol,
+          golongan: gol,
+          satuan: ob.satuan_dasar || 'Unit',
+          qty: 0,
+          nilai: 0
+        };
+      }
+      const jm = String(m.jenis_mutasi || '').toUpperCase();
+      const deltaQ = jm === 'BATAL_FAKTUR_PBF' ? -Math.abs(Number(m.qty_ubah || 0)) : Math.max(0, Number(m.qty_ubah || 0));
+      let unitCost = Number(m.hpp_saat_itu || m.hpp_terakhir || 0);
+      if (unitCost <= 0) {
+        const btMatch = (st.stokBatch || []).find((b) => String(b.id_obat) === String(id) && (!m.no_batch || String(b.no_batch) === String(m.no_batch)));
+        if (btMatch) unitCost = Number(btMatch.hpp_beli || 0);
+      }
+      if (unitCost <= 0) unitCost = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
+      prodMap[id].qty += deltaQ;
+      prodMap[id].nilai += (deltaQ * unitCost);
+    });
+    const q = String(searchQ || '').trim().toLowerCase();
+    return Object.values(prodMap).filter((p) => {
+      if (p.qty <= 0 && p.nilai <= 0) return false;
+      p.qty = Math.max(0, p.qty);
+      p.nilai = Math.max(0, p.nilai);
+      if (!q) return true;
+      return `${p.nama} ${p.kategori} ${p.id_obat}`.toLowerCase().includes(q);
+    }).sort((a, b) => b.nilai - a.nilai);
+  }
+
   function _renderLapPembelianSubTab() {
     // v18.139 (Paket 18 #14): nilai beli/HPP hanya untuk peran yang boleh melihat biaya (Pemilik/APJ).
     if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
@@ -8434,14 +8550,6 @@ S. 2 dd 1 tab p.c
       const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
       return sb !== 'DIBATALKAN' && sb !== 'KONSINYASI' && jp !== 'KONSINYASI';
     };
-    const konsinyasiFakturRefSet = new Set();
-    (st.fakturPbf || []).forEach((f) => {
-      const sb = String(f.status_bayar || '').trim().toUpperCase();
-      const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
-      if (sb === 'KONSINYASI' || jp === 'KONSINYASI') {
-        [f.no_faktur_pbf, f.id_beli, f.id_faktur].filter(Boolean).forEach((k) => konsinyasiFakturRefSet.add(String(k)));
-      }
-    });
     const allFaktur = (st.fakturPbf || []).filter((f) => isRegularFaktur(f) && inRange(f.tgl_terima || f.tgl_faktur || f.created_at));
     const sq = lapBeliSearchQ.trim().toLowerCase();
 
@@ -8451,45 +8559,7 @@ S. 2 dd 1 tab p.c
     let fakturCount = allFaktur.length;
 
     if (lapBeliMode === 'produk') {
-      const mutasiBeli = (st.mutasiStok || []).filter((m) => {
-        const jm = String(m.jenis_mutasi || '').toUpperCase();
-        if (jm.includes('KONSINYASI') || String(m.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI') return false;
-        if (m.referensi_id && konsinyasiFakturRefSet.has(String(m.referensi_id))) return false;
-        return (jm.includes('PEMBELIAN') || jm === 'BATAL_FAKTUR_PBF') && inRange(m.timestamp || m.tanggal || m.created_at);
-      });
-      const prodMap = {};
-      mutasiBeli.forEach((m) => {
-        const id = m.id_obat;
-        const ob = (st.masterObat || []).find((o) => String(o.id_obat) === String(id)) || {};
-        if (!prodMap[id]) {
-          prodMap[id] = {
-            id_obat: id,
-            nama: ob.nama_dagang || m.nama_dagang || id,
-            kategori: ob.golongan_bpom || 'BEBAS',
-            satuan: ob.satuan_dasar || 'Unit',
-            qty: 0,
-            nilai: 0
-          };
-        }
-        const jm = String(m.jenis_mutasi || '').toUpperCase();
-        const deltaQ = jm === 'BATAL_FAKTUR_PBF' ? -Math.abs(Number(m.qty_ubah || 0)) : Math.max(0, Number(m.qty_ubah || 0));
-        let unitCost = Number(m.hpp_saat_itu || m.hpp_terakhir || 0);
-        if (unitCost <= 0) {
-          const btMatch = (st.stokBatch || []).find((b) => String(b.id_obat) === String(id) && (!m.no_batch || String(b.no_batch) === String(m.no_batch)));
-          if (btMatch) unitCost = Number(btMatch.hpp_beli || 0);
-        }
-        if (unitCost <= 0) unitCost = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
-        prodMap[id].qty += deltaQ;
-        prodMap[id].nilai += (deltaQ * unitCost);
-      });
-
-      const prodList = Object.values(prodMap).filter((p) => {
-        if (p.qty <= 0 && p.nilai <= 0) return false;
-        p.qty = Math.max(0, p.qty);
-        p.nilai = Math.max(0, p.nilai);
-        if (!sq) return true;
-        return `${p.nama} ${p.kategori} ${p.id_obat}`.toLowerCase().includes(sq);
-      }).sort((a, b) => b.nilai - a.nilai);
+      const prodList = _buildLapBeliProductList(st, inRange, sq);
 
       varianCount = prodList.length;
       prodList.forEach((p) => { totalBeli += p.nilai; });
@@ -8953,6 +9023,48 @@ S. 2 dd 1 tab p.c
     };
   }
 
+  function _buildLapKeuIntervalRows(keu, intervalMode) {
+    if (intervalMode !== 'mingguan' && intervalMode !== 'harian') return [];
+    const bucketMap = new Map();
+    const getBucketInfo = (dStr) => {
+      const ymd = _localYmdFin(dStr);
+      if (!ymd) return null;
+      if (intervalMode === 'harian') {
+        return { key: ymd, label: S().formatTgl ? S().formatTgl(ymd, false) : ymd };
+      }
+      const dayNum = Math.max(1, Math.min(31, Number(ymd.slice(8, 10)) || 1));
+      const wkNum = Math.ceil(dayNum / 7);
+      const ym = ymd.slice(0, 7);
+      return { key: `${ym}-M${wkNum}`, label: `${ym} • Minggu ${wkNum}` };
+    };
+    const ensureBucket = (bInfo) => {
+      if (!bucketMap.has(bInfo.key)) bucketMap.set(bInfo.key, { key: bInfo.key, label: bInfo.label, omzet: 0, hpp: 0, ops: 0 });
+      return bucketMap.get(bInfo.key);
+    };
+    (keu.validSales || []).forEach((p) => {
+      const bInfo = getBucketInfo(p.tanggal || p.created_at);
+      if (!bInfo) return;
+      const b = ensureBucket(bInfo);
+      b.omzet += Math.max(0, Number(p.grand_total || 0) - Number(p.pajak_ppn || 0));
+      b.hpp += Number(p.total_hpp || 0);
+    });
+    (keu.jurnalPeriod || []).forEach((j) => {
+      if (String(j.jenis_trx || '') === 'KELUAR_OPERASIONAL' && !/^Retur\b/i.test(String(j.kategori || ''))) {
+        const bInfo = getBucketInfo(j.tanggal || j.created_at);
+        if (!bInfo) return;
+        const b = ensureBucket(bInfo);
+        b.ops += Number(j.nominal || 0);
+      }
+    });
+    return Array.from(bucketMap.values())
+      .sort((a, b) => String(a.key).localeCompare(String(b.key)))
+      .map((br) => {
+        const labaKotor = br.omzet - br.hpp;
+        const labaBersih = labaKotor - br.ops;
+        return Object.assign({}, br, { labaKotor, labaBersih });
+      });
+  }
+
   function _renderLapKeuanganSubTab() {
     if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
       return `<div class="ons-card p-6 text-center space-y-2 text-xs">
@@ -8980,38 +9092,7 @@ S. 2 dd 1 tab p.c
 
     let intervalHtml = '';
     if (lapKeuInterval === 'mingguan' || lapKeuInterval === 'harian') {
-      const bucketMap = new Map();
-      const getBucketInfo = (dStr) => {
-        const ymd = _localYmdFin(dStr);
-        if (!ymd) return null;
-        if (lapKeuInterval === 'harian') {
-          return { key: ymd, label: S().formatTgl ? S().formatTgl(ymd, false) : ymd };
-        }
-        const dayNum = Math.max(1, Math.min(31, Number(ymd.slice(8, 10)) || 1));
-        const wkNum = Math.ceil(dayNum / 7);
-        const ym = ymd.slice(0, 7);
-        return { key: `${ym}-M${wkNum}`, label: `${ym} • Minggu ${wkNum}` };
-      };
-      const ensureBucket = (bInfo) => {
-        if (!bucketMap.has(bInfo.key)) bucketMap.set(bInfo.key, { key: bInfo.key, label: bInfo.label, omzet: 0, hpp: 0, ops: 0 });
-        return bucketMap.get(bInfo.key);
-      };
-      validSales.forEach((p) => {
-        const bInfo = getBucketInfo(p.tanggal || p.created_at);
-        if (!bInfo) return;
-        const b = ensureBucket(bInfo);
-        b.omzet += Math.max(0, Number(p.grand_total || 0) - Number(p.pajak_ppn || 0));
-        b.hpp += Number(p.total_hpp || 0);
-      });
-      jurnalPeriod.forEach((j) => {
-        if (String(j.jenis_trx || '') === 'KELUAR_OPERASIONAL' && !/^Retur\b/i.test(String(j.kategori || ''))) {
-          const bInfo = getBucketInfo(j.tanggal || j.created_at);
-          if (!bInfo) return;
-          const b = ensureBucket(bInfo);
-          b.ops += Number(j.nominal || 0);
-        }
-      });
-      const bRows = Array.from(bucketMap.values()).sort((a, b) => String(a.key).localeCompare(String(b.key)));
+      const bRows = _buildLapKeuIntervalRows(keu, lapKeuInterval);
       intervalHtml = bRows.length ? `
         <div class="pt-4 border-t space-y-2" style="border-color:var(--ons-border)">
           <div class="text-xs font-bold text-slate-700 dark:text-slate-200">Rincian Interval ${lapKeuInterval === 'mingguan' ? 'Per Minggu' : 'Per Hari'} (${bRows.length} periode)</div>
@@ -9019,18 +9100,14 @@ S. 2 dd 1 tab p.c
             <table class="ons-table is-compact text-xs">
               <thead><tr><th>Periode</th><th class="text-right">Omzet</th><th class="text-right">HPP</th><th class="text-right">Laba Kotor</th><th class="text-right">Beban Ops</th><th class="text-right">Laba Bersih Est.</th></tr></thead>
               <tbody>
-                ${bRows.map((br) => {
-                  const lk = br.omzet - br.hpp;
-                  const lb = lk - br.ops;
-                  return `<tr>
+                ${bRows.map((br) => `<tr>
                     <td class="font-mono-num">${S().esc(br.label)}</td>
                     <td class="text-right font-mono-num">${S().rp(br.omzet)}</td>
                     <td class="text-right font-mono-num text-red-600">-${S().rp(br.hpp)}</td>
-                    <td class="text-right font-mono-num text-emerald-600">${S().rp(lk)}</td>
+                    <td class="text-right font-mono-num text-emerald-600">${S().rp(br.labaKotor)}</td>
                     <td class="text-right font-mono-num text-red-600">-${S().rp(br.ops)}</td>
-                    <td class="text-right font-mono-num font-bold ${lb >= 0 ? 'text-emerald-600' : 'text-red-600'}">${S().rp(lb)}</td>
-                  </tr>`;
-                }).join('')}
+                    <td class="text-right font-mono-num font-bold ${br.labaBersih >= 0 ? 'text-emerald-600' : 'text-red-600'}">${S().rp(br.labaBersih)}</td>
+                  </tr>`).join('')}
               </tbody>
             </table>
           </div>
@@ -9503,7 +9580,9 @@ S. 2 dd 1 tab p.c
       pageDesc = 'Laporan keuangan terstruktur periodik: Laba-Rugi komparatif, Neraca Saldo, Arus Kas langsung, dan persentase kontribusi omzet.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.exportLaporanKeuanganExcel()" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${xlsIco}<span>Export XLSX</span></button>
+        <button type="button" onclick="window.exportLaporanKeuanganExcel('xlsx')" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${xlsIco}<span>Excel</span></button>
+        <button type="button" onclick="window.exportLaporanKeuanganExcel('csv')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5">${dlIco}<span>CSV</span></button>
+        <button type="button" onclick="window.exportLaporanKeuanganExcel('pdf')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5">${prtIco}<span>PDF</span></button>
         <button type="button" onclick="window.printLaporanKeuangan()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${prtIco}<span>Cetak Laporan</span></button>
         ${syncBtn}
       `;
@@ -9992,28 +10071,15 @@ S. 2 dd 1 tab p.c
     };
     const periodNote = (lapBeliDateFrom || lapBeliDateTo) ? `Periode ${lapBeliDateFrom || '...'} s.d. ${lapBeliDateTo || '...'}` : 'Semua Periode';
     if (activeMode === 'produk') {
-      const prodMap = {};
-      (st.mutasiStok || []).filter((m) => {
-        const jm = String(m.jenis_mutasi || '').toUpperCase();
-        return (jm.includes('PEMBELIAN') || jm === 'BATAL_FAKTUR_PBF') && inRange(m.timestamp || m.tanggal || m.created_at);
-      }).forEach((m) => {
-        const id = m.id_obat;
-        const ob = (st.masterObat || []).find((o) => String(o.id_obat) === String(id)) || {};
-        if (!prodMap[id]) prodMap[id] = { nama: ob.nama_dagang || m.nama_dagang || id, golongan: ob.golongan_bpom || 'BEBAS', satuan: ob.satuan_dasar || 'Unit', qty: 0, nilai: 0 };
-        const jm = String(m.jenis_mutasi || '').toUpperCase();
-        const deltaQ = jm === 'BATAL_FAKTUR_PBF' ? -Math.abs(Number(m.qty_ubah || 0)) : Math.max(0, Number(m.qty_ubah || 0));
-        let uCost = Number(m.hpp_saat_itu || m.hpp_terakhir || 0);
-        if (uCost <= 0) {
-          const bt = (st.stokBatch || []).find((b) => String(b.id_obat) === String(id) && (!m.no_batch || String(b.no_batch) === String(m.no_batch)));
-          if (bt) uCost = Number(bt.hpp_beli || 0);
-        }
-        if (uCost <= 0) uCost = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
-        prodMap[id].qty += deltaQ;
-        prodMap[id].nilai += deltaQ * uCost;
-      });
-      const rows = Object.values(prodMap).filter((p) => (p.qty > 0 || p.nilai > 0) && (!sq || `${p.nama} ${p.golongan}`.toLowerCase().includes(sq)))
-        .sort((a, b) => b.nilai - a.nilai)
-        .map((p, idx) => ({ no: idx + 1, nama: p.nama, golongan: p.golongan, qty: Math.max(0, p.qty), satuan: p.satuan, nilai: Math.max(0, Math.round(p.nilai)) }));
+      const prodList = _buildLapBeliProductList(st, inRange, sq);
+      const rows = prodList.map((p, idx) => ({
+        no: idx + 1,
+        nama: p.nama,
+        golongan: p.golongan,
+        qty: Math.max(0, p.qty),
+        satuan: p.satuan,
+        nilai: Math.max(0, Math.round(p.nilai))
+      }));
       return S().exportDataset(fmt || 'xlsx', 'Laporan Pembelian Per Produk', `Laporan_Pembelian_Produk_${dTag}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
         { key: 'nama', label: 'Nama Produk', type: 'wrap', width: 32 },
@@ -10131,13 +10197,20 @@ S. 2 dd 1 tab p.c
     });
   };
 
-  global.exportLaporanKeuanganExcel = () => {
+  global.exportLaporanKeuanganExcel = (fmt) => {
     if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
       return global.toast('Akses rincian Laporan Keuangan dibatasi untuk Pemilik / APJ.', 'warn');
     }
+    const targetFmt = String(fmt || 'xlsx').toLowerCase();
     const st = S().AppState;
     const keu = _computeLapKeuanganData(st);
     const dTag = _localYmdFin();
+    const negVal = (v) => {
+      const n = Number(v || 0);
+      return n > 0 ? -n : (n < 0 ? n : 0);
+    };
+    const includePctCol = Boolean(lapKeuShowPct) && lapKeuJenis === 'labarugi';
+    const pctOfOmzet = (val) => (keu.omzet > 0 ? Number(((Number(val || 0) / keu.omzet) * 100).toFixed(1)) : 0);
     let rows = [];
     let sheetName = 'LabaRugi';
     if (lapKeuJenis === 'neraca') {
@@ -10159,32 +10232,103 @@ S. 2 dd 1 tab p.c
         { pos: 'Pelunasan Piutang Pasien', keterangan: 'Jurnal Masuk Piutang', nominal: keu.kasMasukPiutang },
         { pos: 'Pemasukan Kas Lainnya / Modal', keterangan: 'Layanan Klinis & Pemasukan Lain', nominal: keu.kasMasukLain },
         { pos: 'Penerimaan Kas Lainnya', keterangan: 'Retur PBF & jenis masuk lain', nominal: keu.kasMasukLainnyaUnmapped || 0 },
-        { pos: 'Pembayaran Faktur & Utang PBF', keterangan: 'Arus Kas Keluar Distributor', nominal: -keu.kasKeluarPbf },
-        { pos: 'Setoran Settlement Konsinyasi', keterangan: 'Arus Kas Keluar Konsinyasi', nominal: -keu.kasKeluarKons },
-        { pos: 'Pengembalian Dana Retur POS', keterangan: 'Arus Kas Keluar Retur', nominal: -keu.kasKeluarRetur },
-        { pos: 'Pembayaran Biaya Operasional', keterangan: 'Beban Operasional & Lainnya', nominal: -keu.kasKeluarOpsTotal },
-        { pos: 'Pengeluaran Kas Lainnya', keterangan: 'Jenis keluar lain (non-transfer)', nominal: -(keu.kasKeluarLainnya || 0) },
+        { pos: 'Pembayaran Faktur & Utang PBF', keterangan: 'Arus Kas Keluar Distributor', nominal: negVal(keu.kasKeluarPbf) },
+        { pos: 'Setoran Settlement Konsinyasi', keterangan: 'Arus Kas Keluar Konsinyasi', nominal: negVal(keu.kasKeluarKons) },
+        { pos: 'Pengembalian Dana Retur POS', keterangan: 'Arus Kas Keluar Retur', nominal: negVal(keu.kasKeluarRetur) },
+        { pos: 'Pembayaran Biaya Operasional', keterangan: 'Beban Operasional & Lainnya', nominal: negVal(keu.kasKeluarOpsTotal) },
+        { pos: 'Pengeluaran Kas Lainnya', keterangan: 'Jenis keluar lain (non-transfer)', nominal: negVal(keu.kasKeluarLainnya || 0) },
         { pos: 'ARUS KAS BERSIH', keterangan: `Periode ${keu.periodLabel}`, nominal: keu.arusKasBersih }
       ];
     } else {
+      const makePlRow = (pos, keterangan, nominal, pctBase) => {
+        const r = { pos, keterangan, nominal };
+        if (includePctCol) r.pct_omzet = pctOfOmzet(pctBase !== undefined ? pctBase : nominal);
+        return r;
+      };
       rows = [
-        { pos: 'Pendapatan Penjualan', keterangan: 'Penjualan Obat & Alkes', nominal: keu.omzet },
-        { pos: 'Harga Pokok Penjualan', keterangan: 'Total HPP Produk Terjual', nominal: keu.totalHpp },
-        { pos: 'Laba Kotor', keterangan: 'Penjualan dikurangi HPP', nominal: keu.labaKotor },
-        { pos: 'Pengeluaran Operasional', keterangan: 'Beban Operasional & Toko', nominal: keu.bebanOps },
-        { pos: 'Pendapatan Lainnya', keterangan: 'Layanan POCT & Konseling', nominal: keu.pendapatanLain },
-        { pos: 'Pengeluaran Lainnya', keterangan: 'Biaya Bank & Lainnya', nominal: keu.bebanLain },
-        { pos: 'Laba Bersih Sebelum Pajak', keterangan: 'EBIT', nominal: keu.ebit },
-        { pos: 'Pengeluaran Pajak', keterangan: 'PPh Final 0.5%', nominal: keu.pajak },
-        { pos: 'Laba Bersih Setelah Pajak', keterangan: 'Net Profit', nominal: keu.eat }
+        makePlRow('Pendapatan Penjualan', 'Penjualan Obat & Alkes', keu.omzet, keu.omzet),
+        makePlRow('Harga Pokok Penjualan', 'Total HPP Produk Terjual', negVal(keu.totalHpp), keu.totalHpp),
+        makePlRow('Laba Kotor', 'Penjualan dikurangi HPP', keu.labaKotor, keu.labaKotor),
+        makePlRow('Pengeluaran Operasional', 'Beban Operasional & Toko', negVal(keu.bebanOps), keu.bebanOps),
+        makePlRow('Pendapatan Lainnya', 'Layanan POCT & Konseling', keu.pendapatanLain, keu.pendapatanLain),
+        makePlRow('Pengeluaran Lainnya', 'Biaya Bank & Lainnya', negVal(keu.bebanLain), keu.bebanLain),
+        makePlRow('Laba Bersih Sebelum Pajak', 'EBIT', keu.ebit, keu.ebit),
+        makePlRow('Pengeluaran Pajak', 'PPh Final 0.5%', negVal(keu.pajak), keu.pajak),
+        makePlRow('Laba Bersih Setelah Pajak', 'Net Profit', keu.eat, keu.eat)
       ];
     }
-    return S().exportDataset('xlsx', `${keu.reportTitle} - ${keu.periodTag}`, `Laporan_Keuangan_${dTag}`, [
+    const cols = [
       { key: 'pos', label: 'Pos Keuangan', width: 28 },
       { key: 'keterangan', label: 'Keterangan', width: 32 },
       { key: 'nominal', label: 'Nominal (Rp)', type: 'currency', width: 20 }
-    ], rows, { sheetName, subtitle: `Periode ${keu.periodLabel}` });
+    ];
+    if (includePctCol) {
+      cols.push({ key: 'pct_omzet', label: '% Omzet', type: 'percent', width: 14 });
+    }
+    const exportOpts = { sheetName, subtitle: `Periode ${keu.periodLabel}` };
+    if (lapKeuInterval === 'mingguan' || lapKeuInterval === 'harian') {
+      const bRows = _buildLapKeuIntervalRows(keu, lapKeuInterval);
+      const intvLabel = lapKeuInterval === 'harian' ? 'Harian' : 'Mingguan';
+      const isXlsxFmt = targetFmt === 'xlsx' || targetFmt === 'excel' || targetFmt === 'xls';
+      if (isXlsxFmt) {
+        const XST = (global.ONSXlsxExport && global.ONSXlsxExport.STYLE) || {
+          TITLE: 1, SUBTITLE: 2, HEADER: 4, TEXT: 5, TEXT_ALT: 6, CURRENCY: 9, CURRENCY_ALT: 10, INFO: 21
+        };
+        const xCell = (global.ONSXlsxExport && global.ONSXlsxExport.cell) || ((v, s, t) => ({ v, s, t }));
+        const profExp = (S().getStoreProfile && S().getStoreProfile()) || {};
+        const intvTitle = `RINCIAN INTERVAL ${intvLabel.toUpperCase()} - ${(profExp.nama_usaha || 'Apotek ONS Farma').toUpperCase()}`;
+        const intvSub = `Periode ${keu.periodLabel} | ${bRows.length} periode`;
+        const intvSheetRows = [
+          [xCell(intvTitle, XST.TITLE), xCell('', XST.TITLE), xCell('', XST.TITLE), xCell('', XST.TITLE), xCell('', XST.TITLE), xCell('', XST.TITLE)],
+          [xCell(intvSub, XST.SUBTITLE), xCell('', XST.SUBTITLE), xCell('', XST.SUBTITLE), xCell('', XST.SUBTITLE), xCell('', XST.SUBTITLE), xCell('', XST.SUBTITLE)],
+          ['Periode', 'Omzet (Rp)', 'HPP (Rp)', 'Laba Kotor (Rp)', 'Beban Ops (Rp)', 'Laba Bersih Est. (Rp)'].map((lbl) => xCell(lbl, XST.HEADER))
+        ];
+        if (bRows.length) {
+          bRows.forEach((br, idx) => {
+            const alt = idx % 2 === 1;
+            intvSheetRows.push([
+              xCell(br.label, alt ? XST.TEXT_ALT : XST.TEXT),
+              xCell(br.omzet, alt ? XST.CURRENCY_ALT : XST.CURRENCY, 'n'),
+              xCell(negVal(br.hpp), alt ? XST.CURRENCY_ALT : XST.CURRENCY, 'n'),
+              xCell(br.labaKotor, alt ? XST.CURRENCY_ALT : XST.CURRENCY, 'n'),
+              xCell(negVal(br.ops), alt ? XST.CURRENCY_ALT : XST.CURRENCY, 'n'),
+              xCell(br.labaBersih, alt ? XST.CURRENCY_ALT : XST.CURRENCY, 'n')
+            ]);
+          });
+        } else {
+          intvSheetRows.push([xCell('Belum ada rincian transaksi pada interval terpilih.', XST.INFO)]);
+        }
+        exportOpts.extraSheets = [{
+          name: `Interval${intvLabel}`,
+          freezeRows: 3,
+          widths: [24, 18, 18, 18, 18, 20],
+          rowHeights: { 1: 24, 2: 20, 3: 22 },
+          merges: bRows.length ? ['A1:F1', 'A2:F2'] : ['A1:F1', 'A2:F2', 'A4:F4'],
+          autoFilter: bRows.length ? `A3:F${3 + bRows.length}` : '',
+          rows: intvSheetRows
+        }];
+      } else if (bRows.length) {
+        const sepRow = {
+          pos: `--- Rincian Interval ${lapKeuInterval === 'harian' ? 'Per Hari' : 'Per Minggu'} ---`,
+          keterangan: `${bRows.length} periode`,
+          nominal: ''
+        };
+        if (includePctCol) sepRow.pct_omzet = '';
+        rows.push(sepRow);
+        bRows.forEach((br) => {
+          const intvRow = {
+            pos: br.label,
+            keterangan: `Omzet ${S().rp(br.omzet)} | HPP -${S().rp(br.hpp)} | Laba Kotor ${S().rp(br.labaKotor)} | Ops -${S().rp(br.ops)}`,
+            nominal: br.labaBersih
+          };
+          if (includePctCol) intvRow.pct_omzet = pctOfOmzet(br.labaBersih);
+          rows.push(intvRow);
+        });
+      }
+    }
+    return S().exportDataset(fmt || 'xlsx', `${keu.reportTitle} - ${keu.periodTag}`, `Laporan_Keuangan_${dTag}`, cols, rows, exportOpts);
   };
+  global.exportLapKeuangan = global.exportLaporanKeuanganExcel;
 
 
   function _readRoundingInputs() {
@@ -13464,7 +13608,11 @@ S. 2 dd 1 tab p.c
     });
     const dTag = _localYmdFin();
     const rows = list.map((s, i) => {
-      const rowMasked = isBlindLockedExp || s.selisih_kas === undefined || s.sistem_tunai === undefined;
+      const rawStatus = String(s.status_shift || s.status || '').trim().toUpperCase();
+      const isOpenShift = rawStatus === 'TERBUKA' || rawStatus === 'OPEN' || rawStatus === 'AKTIF'
+        || (!s.tgl_tutup && !s.tutup && !['DITUTUP', 'CLOSED', 'TERTUTUP'].includes(rawStatus));
+      const isClosedShift = !isOpenShift;
+      const rowMasked = isBlindLockedExp || (isClosedShift && ((s.selisih_kas === undefined && s.selisih === undefined) || s.sistem_tunai === undefined));
       return {
         no: i + 1,
         kode: s.id_shift || s.kode || '-',
@@ -13472,9 +13620,9 @@ S. 2 dd 1 tab p.c
         buka: _localYmdFin(s.tgl_buka || s.buka_waktu || '') || '',
         tutup: (s.tgl_tutup || s.tutup) ? (_localYmdFin(s.tgl_tutup || s.tutup) || '') : '',
         modal_awal: isBlindLockedExp ? 'Blind Count' : Number(s.modal_awal || 0),
-        sistem_tunai: rowMasked ? 'Blind Count' : Number(s.sistem_tunai || 0),
-        aktual_tunai: rowMasked ? 'Blind Count' : Number(s.aktual_tunai || 0),
-        selisih: rowMasked ? 'Blind Count' : Number(s.selisih_kas !== undefined ? s.selisih_kas : (s.selisih || 0)),
+        sistem_tunai: isBlindLockedExp ? 'Blind Count' : (!isClosedShift ? null : (rowMasked ? 'Blind Count' : Number(s.sistem_tunai || 0))),
+        aktual_tunai: isBlindLockedExp ? 'Blind Count' : (!isClosedShift ? null : (rowMasked ? 'Blind Count' : Number(s.aktual_tunai || 0))),
+        selisih: isBlindLockedExp ? 'Blind Count' : (!isClosedShift ? null : (rowMasked ? 'Blind Count' : Number(s.selisih_kas !== undefined ? s.selisih_kas : (s.selisih || 0)))),
         anggota: _resolveStaffNameExp(st, s.kasir_id || s.kasir_nama || s.anggota || s.buka_oleh),
         status: s.status_shift || s.status || ((s.tgl_tutup || s.tutup) ? 'DITUTUP' : 'TERBUKA')
       };
@@ -15258,26 +15406,97 @@ S. 2 dd 1 tab p.c
     });
   };
 
-  global.deleteRoleConfirm = (targetRoleId) => {
+  global.deleteRoleConfirm = async (targetRoleId) => {
+    if (S().getRole && S().getRole() !== 'Pemilik') {
+      global.toast('Akses dibatasi: hanya Pemilik yang dapat menghapus peran akses.', 'warn');
+      return;
+    }
     const norm = String(targetRoleId || '').toLowerCase().trim();
-    if (['admin', 'pemilik', 'apj', 'apoteker penanggung jawab', 'kasir', 'cashier'].includes(norm)) {
+    if (!norm || ['admin', 'pemilik', 'apj', 'apoteker penanggung jawab', 'kasir', 'cashier'].includes(norm)) {
       global.toast('Peran inti sistem tidak dapat dihapus!', 'warn');
       return;
     }
-    window.onsConfirmDelete({
+    const ok = await window.onsConfirmDelete({
       title: 'Hapus Peran Akses',
       itemName: `Peran "${targetRoleId}"`,
       message: `Apakah Anda yakin ingin menghapus peran <b>"${S().esc(targetRoleId)}"</b>?<br>Staf dengan peran ini akan dikembalikan ke peran default.`,
       confirmText: 'Ya, Hapus',
       cancelText: 'Tidak'
-    }, () => {
-      const custom = getCustomRoles().filter((r) => r.id !== targetRoleId && r.name !== targetRoleId);
-      customRolesList = custom;
-      try { localStorage.setItem('ons_custom_roles', JSON.stringify(custom)); } catch (e) {}
-      if (typeof S().syncConfigPatch === 'function') S().syncConfigPatch({ custom_roles: custom });
-      global.toast(`Peran "${targetRoleId}" dihapus!`, 'ok');
-      global.renderActiveView();
     });
+    if (!ok) return;
+
+    const prevCustomRaw = (typeof localStorage !== 'undefined') ? localStorage.getItem('ons_custom_roles') : null;
+    const prevCustomList = Array.isArray(customRolesList) ? customRolesList.slice() : customRolesList;
+    const prevSettings = (S().getStoreSettings && S().getStoreSettings()) ? Object.assign({}, S().getStoreSettings()) : null;
+    const custom = getCustomRoles().filter((r) =>
+      String((r && r.id) || '').toLowerCase().trim() !== norm &&
+      String((r && r.name) || '').toLowerCase().trim() !== norm
+    );
+    customRolesList = custom;
+    try { localStorage.setItem('ons_custom_roles', JSON.stringify(custom)); } catch (e) {}
+    const mergedSettings = (typeof S().setStoreSettings === 'function')
+      ? S().setStoreSettings({ custom_roles: custom })
+      : Object.assign({}, S().getStoreSettings ? S().getStoreSettings() : {}, { custom_roles: custom });
+
+    const canCallCloud = Boolean(
+      API && typeof API === 'function' && API() && typeof API().callApi === 'function' &&
+      (typeof API().isDemoMode !== 'function' || !API().isDemoMode()) &&
+      (typeof API().getSession !== 'function' || API().getSession())
+    );
+    if (canCallCloud) {
+      try {
+        await API().callApi('profil.save', { config_json: JSON.stringify(mergedSettings) }, { isWrite: true });
+      } catch (cloudErr) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            if (prevCustomRaw === null) localStorage.removeItem('ons_custom_roles');
+            else localStorage.setItem('ons_custom_roles', prevCustomRaw);
+          }
+        } catch (_) {}
+        customRolesList = prevCustomList;
+        if (prevSettings && typeof S().setStoreSettings === 'function') S().setStoreSettings(prevSettings);
+        global.toast('Gagal menghapus peran di server: ' + ((cloudErr && cloudErr.message) || cloudErr), 'err');
+        return;
+      }
+    }
+
+    const dirUsers = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
+    const affectedUsers = dirUsers.filter((u) => {
+      if (!u) return false;
+      const cr = String(u.custom_role || '').trim().toLowerCase();
+      const jb = String(u.jabatan || '').trim().toLowerCase();
+      return cr === norm || (!cr && jb === norm);
+    });
+    for (const u of affectedUsers) {
+      const defRole = u.role || 'Kasir';
+      const defPerms = _resolveRoleBasePerms(defRole, null);
+      if (String(u.custom_role || '').trim().toLowerCase() === norm) u.custom_role = '';
+      u.hak_akses = defPerms.slice();
+      if (S().AppState.rbacPermissions && typeof S().AppState.rbacPermissions === 'object') {
+        if (u.id_user) S().AppState.rbacPermissions[u.id_user] = defPerms.slice();
+        if (u.username) S().AppState.rbacPermissions[String(u.username).toLowerCase()] = defPerms.slice();
+      }
+      if (canCallCloud && u.id_user && u.username) {
+        try {
+          await API().callApi('users.save', {
+            id_user: u.id_user,
+            username: u.username,
+            nama_lengkap: u.nama_lengkap,
+            role: defRole,
+            custom_role: u.custom_role || '',
+            hak_akses: defPerms
+          }, { isWrite: true });
+        } catch (_) {}
+      }
+    }
+    const curU = S().AppState.user;
+    if (curU && (String(curU.custom_role || '').trim().toLowerCase() === norm || (!curU.custom_role && String(curU.jabatan || '').trim().toLowerCase() === norm))) {
+      if (String(curU.custom_role || '').trim().toLowerCase() === norm) curU.custom_role = '';
+      curU.hak_akses = _resolveRoleBasePerms(curU.role || 'Kasir', null);
+    }
+
+    global.toast(`Peran "${targetRoleId}" dihapus!`, 'ok');
+    global.renderActiveView();
   };
 
   // Modal Tambah & Edit Data User (Images 4 & 5)
@@ -17727,7 +17946,7 @@ S. 2 dd 1 tab p.c
           <div class="flex flex-wrap items-center gap-2">
             <select id="strukTplWidth" onchange="window.previewEditedStruk()" class="ons-select w-36 text-xs font-semibold">
               <option value="58" ${widthNum !== 80 ? 'selected' : ''}>58 mm (32 Kolom)</option>
-              <option value="80" ${widthNum === 80 ? 'selected' : ''}>80 mm (46 Kolom)</option>
+              <option value="80" ${widthNum === 80 ? 'selected' : ''}>80 mm (48 Kolom)</option>
             </select>
             <button type="button" onclick="window.downloadEditedStrukPng()" class="ons-btn ons-btn-ghost text-xs">Unduh PNG</button>
           </div>
@@ -17863,7 +18082,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.147.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.148.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -20082,12 +20301,17 @@ S. 2 dd 1 tab p.c
       });
     }
     if (!cartEntries.length) {
-      const notesLower = String(rx.soap_notes || '').toLowerCase();
+      const notesNorm = String(rx.soap_notes || '').replace(/\s+/g, ' ').trim();
+      const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const matchesWholeTerm = (hay, term) => {
+        const t = String(term || '').replace(/\s+/g, ' ').trim();
+        if (t.length < 4) return false;
+        const startB = /^\w/.test(t) ? '\\b' : '';
+        const endB = /\w$/.test(t) ? '\\b' : '';
+        return new RegExp(startB + escRx(t) + endB, 'i').test(hay);
+      };
       (st.masterObat || []).forEach((o) => {
-        const nm = String(o.nama_dagang || '').toLowerCase().trim();
-        const n1 = nm.split(' ')[0];
-        const z1 = String(o.zat_aktif || '').toLowerCase().split(' ')[0];
-        if ((nm.length > 3 && notesLower.includes(nm)) || (n1.length > 3 && notesLower.includes(n1)) || (z1.length > 3 && notesLower.includes(z1))) {
+        if (matchesWholeTerm(notesNorm, o.nama_dagang) || matchesWholeTerm(notesNorm, o.zat_aktif)) {
           cartEntries.push({ obat: o, qty: 1, aturan_pakai: '' });
         }
       });
@@ -20405,7 +20629,7 @@ S. 2 dd 1 tab p.c
     const w = Number((document.getElementById('strukTplWidth') || {}).value || 58) === 80 ? 80 : 58;
     const box = document.getElementById('strukEditorLivePreview');
     const pill = document.getElementById('strukPreviewWidthPill');
-    if (pill) pill.textContent = `${w} mm • ${w === 80 ? '46' : '32'} Kolom`;
+    if (pill) pill.textContent = `${w} mm • ${w === 80 ? '48' : '32'} Kolom`;
     if (box && global.StrukEngine) {
       box.innerHTML = renderStrukPreviewContent(txt, buildStrukEditorSampleData(), w);
     }

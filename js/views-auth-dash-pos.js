@@ -1286,7 +1286,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.147.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.148.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1836,6 +1836,14 @@
   let dashKpiYear = String(new Date().getFullYear());
 
   const DASH_LOST_SALES_KEY = 'ons_lost_sales_v10';
+  function _saveDashLostSales(arr, limit) {
+    const next = (limit && limit > 0) ? (arr || []).slice(-limit) : (arr || []);
+    try {
+      const jsonStr = JSON.stringify(next);
+      localStorage.setItem(DASH_LOST_SALES_KEY, jsonStr);
+      localStorage.setItem('ons_dash_lost_sales_v1', jsonStr);
+    } catch (e) {}
+  }
 
   function _shiftLocalYmd(baseDt, offsetDays) {
     const dt = new Date(baseDt.getFullYear(), baseDt.getMonth(), baseDt.getDate() + offsetDays);
@@ -3584,7 +3592,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.147.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.148.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -4818,7 +4826,7 @@
     const arr = _getDashLostSales();
     const lsItem = { tanggal: toLocalYmd_(new Date()), nama_obat: nama, qty, alasan: 'Tidak tersedia saat diminta' };
     arr.push(lsItem);
-    try { localStorage.setItem(DASH_LOST_SALES_KEY, JSON.stringify(arr.slice(-50))); } catch (e) {}
+    _saveDashLostSales(arr, 100);
     if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append');
     S().closeModal();
     global.toast('Penjualan tertolak dicatat!', 'ok');
@@ -6633,10 +6641,7 @@
     const arr = _getDashLostSales();
     const lsItem = { tanggal: toLocalYmd_(new Date()), nama_obat: nama, qty, est_harga: estHarga, alasan };
     arr.push(lsItem);
-    try {
-      localStorage.setItem(DASH_LOST_SALES_KEY, JSON.stringify(arr.slice(-100)));
-      localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(arr.slice(-100)));
-    } catch (e) {}
+    _saveDashLostSales(arr, 100);
     if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append');
     global.toast('Penjualan tertolak berhasil dicatat!', 'ok');
     global.renderActiveView();
@@ -6646,10 +6651,7 @@
     const arr = _getDashLostSales();
     if (idx < 0 || idx >= arr.length) return;
     arr.splice(idx, 1);
-    try {
-      localStorage.setItem(DASH_LOST_SALES_KEY, JSON.stringify(arr));
-      localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(arr));
-    } catch (e) {}
+    _saveDashLostSales(arr, 0);
     if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', arr, 'replace');
     global.toast('Catatan penjualan tertolak dihapus.', 'info');
     global.renderActiveView();
@@ -6667,7 +6669,7 @@
       alasan: 'Pasien menanyakan produk tapi stok apotek kosong'
     };
     arr.push(lsItem);
-    try { localStorage.setItem(DASH_LOST_SALES_KEY, JSON.stringify(arr.slice(-100))); } catch (e) {}
+    _saveDashLostSales(arr, 100);
     if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append');
     global.toast('Obat kosong "' + clean + '" dicatat ke Penjualan Tertolak & Defecta!', 'ok');
     global.renderActiveView();
@@ -8254,10 +8256,7 @@
       alasan: 'Stok kosong di apotek (Pasien tolak alternatif)'
     };
     arr.push(lsItem);
-    try {
-      localStorage.setItem(DASH_LOST_SALES_KEY, JSON.stringify(arr.slice(-100)));
-      localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(arr.slice(-100)));
-    } catch (e) {}
+    _saveDashLostSales(arr, 100);
     if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append');
     S().closeModal();
     global.toast('Permintaan "' + clean + '" dicatat ke Penjualan Tertolak & Defecta!', 'ok');
@@ -9655,8 +9654,13 @@
 
   global.syncSplitOther = (baseTotal) => {
     const net = _getModalNetTotal(baseTotal);
-    const t = Math.max(0, window.parseNumber ? window.parseNumber((document.getElementById('posSplitTunai') || {}).value || 0) : Number((document.getElementById('posSplitTunai') || {}).value || 0));
+    const tInp = document.getElementById('posSplitTunai');
     const ntInp = document.getElementById('posSplitNonTunai');
+    let t = Math.max(0, window.parseNumber ? window.parseNumber((tInp || {}).value || 0) : Number((tInp || {}).value || 0));
+    if (t > net) {
+      t = net;
+      if (tInp) tInp.value = S().formatDots(t);
+    }
     if (ntInp) ntInp.value = S().formatDots(Math.max(0, net - t));
     global.updateSplitCheck(baseTotal);
   };

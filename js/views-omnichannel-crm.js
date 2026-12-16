@@ -93,6 +93,10 @@
     const targetTier = matchedMember ? 'MEMBER' : 'UMUM';
     const parsedItems = parseItemsJson(ord.items_json);
     const skippedItems = [];
+    const lowStockItems = [];
+    const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
+    const allowNeg = Boolean(cfg.allow_negative_stock);
+    const availByObat = Object.create(null);
     const cartItems = parsedItems.map((it) => {
       const obat = st.masterObat.find((o) => o.id_obat === it.id_obat) || {};
       const resolvedId = it.id_obat || obat.id_obat || '';
@@ -100,15 +104,30 @@
         skippedItems.push(it);
         return null;
       }
+      let itemQty = Math.max(1, Number(it.qty || 1));
+      const faktor = Math.max(1, Number(it.faktor_konversi || 1));
+      if (!allowNeg && typeof S().getSellableStok === 'function') {
+        const prevRemBase = availByObat[resolvedId] !== undefined ? availByObat[resolvedId] : S().getSellableStok(resolvedId);
+        const maxUnits = Math.floor(Math.max(0, prevRemBase) / faktor);
+        if (maxUnits <= 0) {
+          lowStockItems.push(it.nama || obat.nama_dagang || resolvedId);
+          return null;
+        }
+        if (itemQty > maxUnits) {
+          lowStockItems.push(`${it.nama || obat.nama_dagang || resolvedId} (disesuaikan ${itemQty} -> ${maxUnits})`);
+          itemQty = maxUnits;
+        }
+        availByObat[resolvedId] = prevRemBase - (itemQty * faktor);
+      }
       const h1 = Number(obat.harga_jual_1 !== undefined && obat.harga_jual_1 !== '' ? obat.harga_jual_1 : (obat.harga_umum || 0));
       const s1 = String(obat.satuan_1 || obat.satuan_dasar || 'Unit').trim();
       const harga = Number(it.harga || it.harga_jual || h1 || 0);
       const itemObj = {
         id_obat: resolvedId,
         nama_dagang: it.nama || obat.nama_dagang || 'Produk E-Apotek',
-        qty: Math.max(1, Number(it.qty || 1)),
+        qty: itemQty,
         satuan: it.satuan || s1,
-        faktor_konversi: Number(it.faktor_konversi || 1),
+        faktor_konversi: faktor,
         harga_asli: harga,
         harga_jual: harga,
         diskon_item: 0,
@@ -119,11 +138,17 @@
       }
       return itemObj;
     }).filter(Boolean);
+    if (!cartItems.length && lowStockItems.length) {
+      return global.toast('Stok seluruh produk order ' + (ord.no_order || idOrder) + ' sedang kosong/tidak mencukupi (' + lowStockItems.join(', ') + ').', 'warning');
+    }
     const skippedNote = skippedItems.length
       ? ('[Item Racikan/Kustom Non-Katalog]: ' + skippedItems.map((x) => `${x.nama || 'Item'} x${Math.max(1, Number(x.qty || 1))}`).join(', '))
       : '';
     const mergedNotes = [ord.catatan || '', skippedNote].filter(Boolean).join('\n');
     const notifyOrderLoaded = () => {
+      if (lowStockItems.length) {
+        global.toast(`Perhatian stok order ${ord.no_order || idOrder}: ${lowStockItems.join(', ')}`, 'warning');
+      }
       if (skippedItems.length) {
         global.toast(`Order ${ord.no_order} dimuat ke POS, tetapi ${skippedItems.length} item racikan/kustom tanpa ID produk tidak dapat dimasukkan otomatis (lihat catatan kasir).`, 'warning');
       } else {
