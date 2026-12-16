@@ -1269,7 +1269,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.142.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.143.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3102,7 +3102,7 @@
           </div>
           <div class="ons-kpi-meter mt-2.5"><div class="ons-kpi-meter-fill ${activeShift ? 'bg-gradient-to-r from-emerald-500 to-teal-400' : 'bg-gradient-to-r from-amber-500 to-orange-400'}" style="width:${activeShift ? '100' : '25'}%"></div></div>
           <div class="mt-2.5 pt-2 border-t flex items-center justify-between gap-2 text-[11px]" style="border-color:var(--ons-border)">
-            <span class="truncate" style="color:var(--ons-text-soft)">${activeShift ? ('Modal awal ' + S().rp(activeShift.modal_awal || 0)) : 'Klik untuk buka / rekap shift'}</span>
+            <span class="truncate" style="color:var(--ons-text-soft)">${activeShift ? ((activeShift._blind_masked || activeShift.modal_awal === undefined) ? 'Blind Count' : ('Modal awal ' + S().rp(activeShift.modal_awal || 0))) : 'Klik untuk buka / rekap shift'}</span>
             ${canShift ? `<span class="font-semibold text-amber-600 dark:text-amber-400 shrink-0">Shift Kasir &rarr;</span>` : ''}
           </div>
         </div>`}
@@ -3567,7 +3567,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.142.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.143.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -4945,7 +4945,8 @@
     if (!q) return '';
     const hits = (catalog || []).slice(0, 10);
     if (!hits.length) {
-      return `<div class="p-4 text-sm text-center" style="color:var(--ons-text-soft)">Produk "${S().esc(q)}" tidak ditemukan &bull; <button type="button" onclick="window.setPosSubTab('tertolak')" class="text-blue-600 font-bold hover:underline">Catat ke Penjualan Tertolak &rarr;</button></div>`;
+      const canTertolak = !S().canAccessSubTab || S().canAccessSubTab('pos', 'tertolak');
+      return `<div class="p-4 text-sm text-center" style="color:var(--ons-text-soft)">Produk "${S().esc(q)}" tidak ditemukan${canTertolak ? ` &bull; <button type="button" onclick="window.setPosSubTab('tertolak')" class="text-blue-600 font-bold hover:underline">Catat ke Penjualan Tertolak &rarr;</button>` : ''}</div>`;
     }
     return hits.map((o) => {
       const stok = S().getSellableStok(o.id_obat);
@@ -6174,8 +6175,20 @@
 
   function renderPosView() {
     const st = S().AppState;
+    const canPosTab = (tab) => (!S().canAccessSubTab || S().canAccessSubTab('pos', tab));
+    const allowedPosTabs = ['kasir', 'riwayat', 'retur', 'tertolak', 'tutup-shift'].filter(canPosTab);
     posSubTab = (st.subTabs && st.subTabs.pos) || posSubTab || 'kasir';
     if (posSubTab === 'online') posSubTab = 'kasir';
+    if (!canPosTab(posSubTab)) {
+      if (!allowedPosTabs.length) {
+        return `<div class="ons-card p-6 text-center space-y-2 text-xs">
+          <div class="font-bold text-sm text-amber-700 dark:text-amber-300">Akses Modul POS Dibatasi</div>
+          <p style="color:var(--ons-text-soft)">Peran akun Anda belum memiliki izin untuk membuka sub-menu Kasir POS ini.</p>
+        </div>`;
+      }
+      posSubTab = allowedPosTabs[0];
+    }
+    if (st.subTabs) st.subTabs.pos = posSubTab;
     const cart = getPosActiveCart();
     if (!cart.diskon_mode) cart.diskon_mode = 'RP';
     if (cart.diskon_input === undefined) cart.diskon_input = Number(cart.diskon_global || 0);
@@ -6192,27 +6205,31 @@
     const subTabHeader = `
       <div class="ons-dash-tab-nav ons-view-enter" role="tablist" aria-label="Sub-Menu Penjualan">
         <div class="flex flex-wrap items-center gap-1.5">
+          ${canPosTab('kasir') ? `
           <button type="button" onclick="window.setPosSubTab('kasir')" class="ons-dash-tab-btn ${posSubTab === 'kasir' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h8M6 12h12M6 16h6"/></svg>
             <span>Kasir POS (FEFO)</span>
             ${cart.items.length ? `<span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${posSubTab === 'kasir' ? 'bg-white/25 text-white' : 'bg-blue-600/15 text-blue-600'}">${cart.items.length}</span>` : ''}
-          </button>
+          </button>` : ''}
+          ${canPosTab('riwayat') ? `
           <button type="button" onclick="window.setPosSubTab('riwayat')" class="ons-dash-tab-btn ${posSubTab === 'riwayat' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             <span>Daftar Penjualan</span>
             <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${posSubTab === 'riwayat' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${(st.penjualan || []).length}</span>
-          </button>
+          </button>` : ''}
+          ${canPosTab('retur') ? `
           <button type="button" onclick="window.setPosSubTab('retur')" class="ons-dash-tab-btn ${posSubTab === 'retur' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
             <span>Retur Penjualan</span>
             ${returCountPos > 0 ? `<span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${posSubTab === 'retur' ? 'bg-white/25 text-white' : 'bg-red-500/15 text-red-600 dark:text-red-300'} font-mono-num">${returCountPos}</span>` : ''}
-          </button>
+          </button>` : ''}
+          ${canPosTab('tertolak') ? `
           <button type="button" onclick="window.setPosSubTab('tertolak')" class="ons-dash-tab-btn ${posSubTab === 'tertolak' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 10 4 4m0-4-4 4"/></svg>
             <span>Penjualan Tertolak</span>
             ${lostCountPos > 0 ? `<span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${posSubTab === 'tertolak' ? 'bg-white/25 text-white' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'} font-mono-num">${lostCountPos}</span>` : ''}
-          </button>
-          ${(S().canAccessSubTab && S().canAccessSubTab('pos', 'tutup-shift')) ? `
+          </button>` : ''}
+          ${canPosTab('tutup-shift') ? `
           <button type="button" onclick="window.setPosSubTab('tutup-shift')" class="ons-dash-tab-btn ${posSubTab === 'tutup-shift' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             <span>Tutup Shift Kasir</span>
@@ -6480,8 +6497,8 @@
           <button type="button" onclick="window.openCopyResepFromPosModal()" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1.5" title="Salinan Resep p.c.c"><svg class="w-3.5 h-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Copy Resep</span></button>
           <button type="button" onclick="window.openKasMasukModal()" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1" title="Catat Kas Masuk Laci (Modal Tambahan / Tukar Receh)"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Kas Masuk</span></button>
           <button type="button" onclick="window.openKasKeluarModal()" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1" title="Catat Kas Keluar Laci (Petty Cash Operasional / Beli Plastik)"><svg class="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Kas Keluar</span></button>
-          <button type="button" onclick="window.setPosSubTab('riwayat')" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1.5" title="Daftar Penjualan &amp; Draft"><svg class="w-3.5 h-3.5 shrink-0 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg><span>Riwayat Penjualan</span></button>
-          <button type="button" onclick="window.setPosSubTab('tertolak')" class="ons-pos-bar-tool font-semibold rounded-xl text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5" title="Catat Penjualan Tertolak / Lost Sales"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Obat Kosong</span></button>
+          ${canPosTab('riwayat') ? `<button type="button" onclick="window.setPosSubTab('riwayat')" class="ons-pos-bar-tool font-semibold rounded-xl inline-flex items-center gap-1.5" title="Daftar Penjualan &amp; Draft"><svg class="w-3.5 h-3.5 shrink-0 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg><span>Riwayat Penjualan</span></button>` : ''}
+          ${canPosTab('tertolak') ? `<button type="button" onclick="window.setPosSubTab('tertolak')" class="ons-pos-bar-tool font-semibold rounded-xl text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5" title="Catat Penjualan Tertolak / Lost Sales"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Obat Kosong</span></button>` : ''}
         </div>
         <div class="flex flex-wrap items-center gap-2 ml-auto pt-1 sm:pt-0">
           ${seeCost ? `<label class="flex items-center gap-1.5 text-[11px] font-semibold" style="color:var(--ons-text-soft)">
@@ -6526,7 +6543,19 @@
   };
 
   global.setPosSubTab = (t) => {
-    posSubTab = (t && t !== 'online') ? t : 'kasir';
+    let next = (t && t !== 'online') ? t : 'kasir';
+    if (S().canAccessSubTab && !S().canAccessSubTab('pos', next)) {
+      const allowed = ['kasir', 'riwayat', 'retur', 'tertolak', 'tutup-shift'].find((tab) => S().canAccessSubTab('pos', tab));
+      if (!allowed) {
+        if (typeof global.toast === 'function') global.toast('Anda tidak memiliki izin untuk mengakses sub-menu POS tersebut.', 'warn');
+        return;
+      }
+      if (t && next !== allowed && typeof global.toast === 'function') {
+        global.toast('Akses ke sub-menu POS tersebut dibatasi oleh hak akses.', 'warn');
+      }
+      next = allowed;
+    }
+    posSubTab = next;
     if (S().AppState.subTabs) S().AppState.subTabs.pos = posSubTab;
     global.renderActiveView();
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
@@ -7857,22 +7886,39 @@
 
   global.posAddToCart = (idObat, confirmOpts) => {
     const st = S().AppState;
-    const obat = st.masterObat.find((o) => o.id_obat === idObat);
-    if (!obat) return;
+    const obat = (st.masterObat || []).find((o) => o.id_obat === idObat);
+    if (!obat) return false;
     const sellStok = S().getSellableStok(idObat);
     const baseSat = String(obat.satuan_1 || obat.satuan_dasar || 'Tablet').trim();
     if (sellStok <= 0) {
       playPosBeep('err');
       global.toast('Stok layak jual ' + obat.nama_dagang + ' habis atau kadaluarsa (diblokir FEFO).', 'err');
-      return;
+      return false;
     }
-    const opts = (confirmOpts && typeof confirmOpts === 'object') ? confirmOpts : {};
-    const reqQty = Math.max(1, Math.floor(Number(opts.qty) || 1));
+    let opts = {};
+    if (confirmOpts !== undefined && confirmOpts !== null) {
+      if (typeof confirmOpts === 'object') {
+        opts = confirmOpts;
+      } else if (typeof confirmOpts === 'number' || typeof confirmOpts === 'string') {
+        const numArg = Number(confirmOpts);
+        if (!Number.isFinite(numArg) || Math.floor(numArg) <= 0) return false;
+        opts = { qty: Math.floor(numArg) };
+      } else {
+        return false;
+      }
+    }
+    let reqQty = 1;
+    if (opts.qty !== undefined && opts.qty !== null && opts.qty !== '') {
+      const parsedQty = Number(opts.qty);
+      if (!Number.isFinite(parsedQty) || Math.floor(parsedQty) <= 0) return false;
+      reqQty = Math.floor(parsedQty);
+    }
     const reqSat = String(opts.satuan || baseSat).trim();
     const reqDisc = Math.max(0, Number(opts.diskon_item || 0));
     const reqSigna = String(opts.aturan_pakai || '').trim();
     const tmp = { satuan: reqSat, qty: reqQty };
-    const cart = st.carts[st.activeCartIdx];
+    const cart = (st.carts && st.carts[st.activeCartIdx]) || (typeof getPosActiveCart === 'function' ? getPosActiveCart() : null);
+    if (!cart || !Array.isArray(cart.items)) return false;
     const tierMode = cart.tier_harga || (cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
     _repriceCartItem(obat, tmp, tierMode);
     const chosenFaktor = Math.max(1, Number(tmp.faktor_konversi || opts.faktor_konversi || 1));
@@ -7881,14 +7927,14 @@
     if (usedBase + (reqQty * chosenFaktor) > sellStok) {
       playPosBeep('err');
       global.toast('Qty keranjang melebihi stok layak jual (' + sellStok + ' ' + baseSat + ').', 'warn');
-      return;
+      return false;
     }
     _markPosCartMutated(cart);
     const existing = cart.items.find((i) => !i.racikan_nama && i.id_obat === idObat && Number(i.faktor_konversi || 1) === chosenFaktor);
     if (existing) {
       existing.qty = Number(existing.qty || 0) + reqQty;
       if (reqDisc > 0) existing.diskon_item = Number(existing.diskon_item || 0) + reqDisc;
-      if (reqSigna && !existing.aturan_pakai) existing.aturan_pakai = reqSigna;
+      if (reqSigna) existing.aturan_pakai = reqSigna;
       _repriceCartItem(obat, existing, tierMode);
     } else {
       const itemObj = {
@@ -7907,7 +7953,9 @@
       cart.items.push(itemObj);
     }
     playPosBeep('add');
+    if (typeof global.posSaveCarts === 'function') global.posSaveCarts();
     global.renderActiveView();
+    return true;
   };
 
   global.posStepQty = (idx, delta) => {

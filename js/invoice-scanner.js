@@ -707,12 +707,12 @@
 
     // 2. Nomor Batch
     let noBatch = '';
-    const batM = cleanChunk.match(/(?:NO\.?\s*BATCH|BATCH(?:\s*NO)?|LOT|BN|B\.N)\s*[:.#-]?\s*(?!(?:EXP|ED|TGL|QTY|RP)\b)([A-Z0-9][A-Z0-9\-\/]{2,18})/i);
+    const batM = cleanChunk.match(/\b(?:NO\.?\s*BATCH|BATCH(?:\s*NO)?|LOT|BN|B\.N\.?)(?:\s*[:.#-]+\s*|\s+)(?!(?:EXP|ED|TGL|QTY|RP)\b)([A-Z0-9][A-Z0-9\-\/]{2,18})/i);
     if (batM) {
       noBatch = batM[1].toUpperCase();
     } else {
       // Cari token alfanumerik (ada huruf & angka) yang bukan kode obat KFA, bukan satuan mg/ml
-      const tokens = cleanChunk.match(/\b(?=[A-Z0-9\-]{5,18}\b)(?=.*[A-Z])(?=.*\d)[A-Z0-9\-]+\b/gi) || [];
+      const tokens = cleanChunk.match(/\b(?=[A-Z0-9\-]{5,18}\b)(?=[0-9\-]*[A-Z])(?=[A-Z\-]*\d)[A-Z0-9\-]+\b/gi) || [];
       const cand = tokens.find((t) => !/^(?:\d+(?:MG|ML|MCG|GR|BOX|TAB|KAP|STR|BTL|PCS)|KFA\d+|OBT-\d+)$/i.test(t) && !/^20\d{2}/.test(t));
       if (cand) noBatch = cand.toUpperCase();
     }

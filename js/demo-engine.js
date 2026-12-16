@@ -495,6 +495,57 @@
       delete c.soap_notes;
       delete c.nik_terenkripsi;
       delete c.riwayat_skrining_json;
+      if (entity === 'PEMBELIAN_PBF') {
+        delete c.total_bruto;
+        delete c.diskon_pbf;
+        delete c.ppn_masukan;
+        delete c.netto_hutang;
+        delete c.sisa_hutang;
+        delete c.cashback;
+        delete c.biaya_lainnya;
+      }
+      if (entity === 'SURAT_PESANAN') {
+        delete c.estimasi_total;
+        if (c.items_json) {
+          try {
+            const parsedSp = JSON.parse(String(c.items_json));
+            if (Array.isArray(parsedSp)) {
+              c.items_json = JSON.stringify(parsedSp.map((it) => {
+                const cp = Object.assign({}, it);
+                delete cp.hpp;
+                delete cp.hpp_beli;
+                delete cp.hpp_unit;
+                delete cp.hpp_terakhir;
+                delete cp.hpp_avg;
+                delete cp.harga_beli;
+                delete cp.subtotal;
+                delete cp.subtotal_estimasi;
+                delete cp.estimasi_harga;
+                return cp;
+              }));
+            }
+          } catch (_) {}
+        }
+      }
+      if (entity === 'MUTASI_ANTAR_CABANG') {
+        delete c.total_hpp_nilai;
+        delete c.estimasi_nilai_hpp;
+        delete c.nilai_hpp;
+        delete c.hpp_beli;
+        if (c.items_json) {
+          try {
+            const parsedMc = JSON.parse(String(c.items_json));
+            if (Array.isArray(parsedMc)) {
+              c.items_json = JSON.stringify(parsedMc.map((it) => {
+                const cp = Object.assign({}, it);
+                delete cp.hpp;
+                delete cp.hpp_beli;
+                return cp;
+              }));
+            }
+          } catch (_) {}
+        }
+      }
       if (entity === 'KONSINYASI_ITEM') {
         delete c.tagihan_belum_bayar;
         delete c.nilai_sudah_dibayar;
@@ -673,7 +724,7 @@
     return { estHpp, estBruto };
   }
 
-  function _computeSmartDefectaDemo(db, branchId) {
+  function _computeSmartDefectaDemo(db, branchId, role) {
     const cut30 = addDays(-30);
     const stokMap = {};
     (db.stok_batch || []).forEach((b) => {
@@ -716,7 +767,7 @@
           id_obat: o.id_obat, nama_dagang: o.nama_dagang, zat_aktif: o.zat_aktif, golongan_bpom: o.golongan_bpom || 'BEBAS',
           stok_saat_ini: s, stok_min: hasMin ? min : '', reorder_point: rop, terjual_30_hari: qty30, avg_harian: avgHarian,
           lead_time_hari: leadTime, days_of_stock: dos, rekomendasi_order: smartQty,
-          satuan_dasar: o.satuan_dasar, hpp_terakhir: Number(o.hpp_terakhir || o.hpp_avg || 0), pbf_utama: o.pbf_utama || 'PBF Reguler'
+          satuan_dasar: o.satuan_dasar, hpp_terakhir: (role && role !== 'Pemilik' && role !== 'APJ') ? undefined : Number(o.hpp_terakhir || o.hpp_avg || 0), pbf_utama: o.pbf_utama || 'PBF Reguler'
         });
       }
     });
@@ -860,17 +911,174 @@
     });
   }
 
+  function _parseDemoPermList(val) {
+    if (Array.isArray(val)) return val.map((x) => String(x || '').trim()).filter(Boolean);
+    if (typeof val === 'string' && val.trim()) {
+      const raw = val.trim();
+      if (raw[0] === '[') {
+        try {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed.map((x) => String(x || '').trim()).filter(Boolean);
+        } catch (_) {}
+      }
+      return raw.split(/[,;]+/).map((x) => String(x || '').trim()).filter(Boolean);
+    }
+    return [];
+  }
+
+  function _resolveDemoEffectivePerms(db, role, userId, tokenPayload) {
+    if (role === 'Pemilik' || role === 'APJ') return ['*'];
+    const permsMap = (db && db.rbac_permissions) || {};
+    const uname = String((tokenPayload && (tokenPayload.u || tokenPayload.username)) || '').trim().toLowerCase();
+    const dbUser = userId
+      ? (db.users || []).find((u) => String(u.id_user) === String(userId))
+      : (uname ? (db.users || []).find((u) => String(u.username || '').trim().toLowerCase() === uname) : null);
+    const effUid = userId || (dbUser && dbUser.id_user) || '';
+    const mapPerms = effUid ? _parseDemoPermList(permsMap[effUid]) : [];
+    if (mapPerms.length > 0) return mapPerms;
+    const dbUserPerms = dbUser ? _parseDemoPermList(dbUser.hak_akses) : [];
+    if (dbUserPerms.length > 0) return dbUserPerms;
+    const tokPerms = tokenPayload ? _parseDemoPermList(tokenPayload.hak_akses || tokenPayload.permissions || tokenPayload.rbac) : [];
+    if (tokPerms.length > 0) return tokPerms;
+    let cfg = {};
+    try {
+      cfg = db && db.profil_usaha && db.profil_usaha.config_json ? JSON.parse(db.profil_usaha.config_json) : {};
+    } catch (_) {}
+    const customRoles = Array.isArray(cfg.custom_roles) ? cfg.custom_roles : [];
+    const roleMatchName = String((dbUser && (dbUser.custom_role || dbUser.jabatan)) || (tokenPayload && (tokenPayload.custom_role || tokenPayload.jabatan)) || role || '').trim().toLowerCase();
+    if (customRoles.length && roleMatchName) {
+      const cr = customRoles.find((x) => x && String(x.name || x.nama || '').trim().toLowerCase() === roleMatchName);
+      const crPerms = cr && (Array.isArray(cr.perms) ? cr.perms : (Array.isArray(cr.permissions) ? cr.permissions : null));
+      if (Array.isArray(crPerms)) return _parseDemoPermList(crPerms);
+    }
+    const ovr = cfg.role_perms_overrides;
+    if (ovr && typeof ovr === 'object') {
+      const rKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
+      if (Array.isArray(ovr[rKey])) return _parseDemoPermList(ovr[rKey]);
+    }
+    return [];
+  }
+
+  function _demoMapActionToPermKey(action) {
+    const a = String(action || '');
+    if (a.indexOf('obat.') === 0) return 'obat';
+    if (a === 'stok.opnameSave') return 'gudang:opname';
+    if (a === 'stok.addBatch' || a === 'stok.recallBatch') return 'gudang:penyesuaian';
+    if (a.indexOf('stok.') === 0) return 'gudang';
+    if (a.indexOf('cabang.') === 0) return 'gudang:transfer';
+    if (a === 'pengadaan.fakturList' || a === 'pengadaan.fakturSave' || a === 'pengadaan.fakturCancel' || a === 'pengadaan.returBar') return 'faktur';
+    if (a.indexOf('konsinyasi.') === 0) return 'konsinyasi';
+    if (a.indexOf('pengadaan.') === 0 || a.indexOf('defecta.') === 0 || a.indexOf('sp.') === 0 || a.indexOf('pbf.') === 0) return 'defecta';
+    if (a.indexOf('klinis.') === 0 || a.indexOf('erx.') === 0 || a.indexOf('prb.') === 0) return 'klinis';
+    if (a.indexOf('audit.') === 0) return 'settings:audit';
+    if (a.indexOf('finance.') === 0 || a.indexOf('jurnal.') === 0 || a.indexOf('piutang.') === 0) return 'finance';
+    if (a.indexOf('sipnap.') === 0) return 'sipnap';
+    if (a.indexOf('doc.') === 0 || a.indexOf('de.') === 0) return 'doc-engine';
+    if (a.indexOf('crm.') === 0) return 'crm-wa';
+    return '';
+  }
+
+  function _demoHasDelegatedPerm(uPerms, action, pKey) {
+    if (!Array.isArray(uPerms) || !uPerms.length || !pKey) return false;
+    if (uPerms.indexOf(pKey) !== -1) return true;
+    const colonIdx = pKey.indexOf(':');
+    if (colonIdx > 0 && uPerms.indexOf(pKey.slice(0, colonIdx)) !== -1) return true;
+    const a = String(action || '');
+    if (a === 'stok.opnameSave' && uPerms.indexOf('gudang:penyesuaian') !== -1) return true;
+    if (pKey === 'konsinyasi') {
+      return uPerms.some((p) => {
+        const s = String(p || '');
+        return s === 'konsinyasi' || s.indexOf('konsinyasi:') === 0 || s.indexOf('faktur:konsinyasi') === 0;
+      });
+    }
+    if (pKey === 'faktur' || pKey === 'defecta') {
+      if (uPerms.indexOf('faktur') !== -1 || uPerms.indexOf('defecta') !== -1) return true;
+      if (a.indexOf('sp.') === 0 && (uPerms.indexOf('faktur:sp') !== -1 || uPerms.indexOf('defecta:sp') !== -1)) return true;
+      if ((a === 'pengadaan.smartDefecta' || a === 'defecta.forecast') && (uPerms.indexOf('faktur:rencana') !== -1 || uPerms.indexOf('defecta:order') !== -1)) return true;
+      if ((a === 'pengadaan.fakturList' || a === 'pengadaan.fakturSave' || a === 'pengadaan.fakturCancel' || a === 'pengadaan.returBar')
+        && (uPerms.indexOf('faktur:daftar') !== -1 || uPerms.indexOf('faktur:faktur') !== -1 || uPerms.indexOf('faktur:input') !== -1 || uPerms.indexOf('faktur:retur') !== -1)) return true;
+    }
+    return false;
+  }
+
+  function _witaYmdDemo(dtInput) {
+    const dt = dtInput instanceof Date ? dtInput : new Date(dtInput);
+    if (isNaN(dt.getTime())) return '';
+    const wita = new Date(dt.getTime() + 8 * 3600000);
+    return `${wita.getUTCFullYear()}-${String(wita.getUTCMonth() + 1).padStart(2, '0')}-${String(wita.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  function _witaMonthDemo(dtInput) {
+    const ymd = _witaYmdDemo(dtInput);
+    return ymd ? ymd.slice(0, 7) : '';
+  }
+
+  function _normDemoPeriodeYm(rawP) {
+    const s = String(rawP == null ? '' : rawP).trim();
+    if (!s) return '';
+    const m = s.match(/^(\d{4})[-/](\d{1,2})$/);
+    if (m) {
+      const mo = Number(m[2]);
+      if (mo >= 1 && mo <= 12) return `${m[1]}-${String(mo).padStart(2, '0')}`;
+    }
+    return '';
+  }
+
+  function _extractDemoPeriodeFromTanggal(rawTgl) {
+    const tgl = String(rawTgl == null ? '' : rawTgl).trim();
+    if (!tgl) return '';
+    if (/^\d{4}-\d{2}-\d{2}T/.test(tgl)) {
+      const wm = _witaMonthDemo(tgl);
+      if (wm) return wm;
+    }
+    let m = tgl.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/);
+    if (m) {
+      const mo = Number(m[2]);
+      if (mo >= 1 && mo <= 12) return `${m[1]}-${String(mo).padStart(2, '0')}`;
+    }
+    m = tgl.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:\s.*)?$/);
+    if (m) {
+      let dy = Number(m[1]), mo = Number(m[2]);
+      const yr = Number(m[3]);
+      if (mo > 12 && dy <= 12) { const tmp = dy; dy = mo; mo = tmp; }
+      if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) return `${yr}-${String(mo).padStart(2, '0')}`;
+    }
+    return _normDemoPeriodeYm(tgl);
+  }
+
+  function _normDemoDatePreview(rawVal) {
+    if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+      return _witaYmdDemo(rawVal);
+    }
+    const s = String(rawVal || '').trim();
+    if (!s || s === '-') return '';
+    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+      const wy = _witaYmdDemo(s);
+      if (wy) return wy;
+    }
+    let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:\s.*)?$/);
+    if (m) {
+      let dy = Number(m[1]), mo = Number(m[2]), yr = Number(m[3]);
+      if (mo > 12 && dy <= 12) { const tmp = dy; dy = mo; mo = tmp; }
+      return `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+    }
+    return s.slice(0, 10);
+  }
+
   function handleAction(action, d, tokenPayload) {
     const db = loadDb();
     const role = (tokenPayload && tokenPayload.role) || 'Pemilik';
     const userNama = (tokenPayload && tokenPayload.nama) || 'Demo User';
     const userId = (tokenPayload && tokenPayload.uid) || 'USR-001';
-    const cabang = (d && d.cabang_id && d.cabang_id !== 'ALL') ? d.cabang_id : ((tokenPayload && tokenPayload.branch && tokenPayload.branch !== 'ALL') ? tokenPayload.branch : 'ONS-01');
+    const sessBranch = (tokenPayload && tokenPayload.branch && tokenPayload.branch !== 'ALL') ? String(tokenPayload.branch) : 'ONS-01';
+    const cabang = (role === 'Pemilik' && d && d.cabang_id && d.cabang_id !== 'ALL') ? String(d.cabang_id) : sessBranch;
     const nowDt = new Date();
     const isoToday = toLocalYmd(nowDt);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.142.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.143.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -905,7 +1113,7 @@
       throw new Error('AKSES DITOLAK: Peran ' + role + ' tidak diizinkan menjalankan aksi ' + action + '.');
     }
 
-    // Paritas RBAC Demo vs GAS: blokir aksi sensitif bila peran bukan Pemilik atau APJ
+    // Paritas RBAC Demo vs GAS: blokir aksi sensitif bila peran bukan Pemilik/APJ, kecuali didelegasikan secara eksplisit (non-strictOwnerOnly)
     const demoOwnerOrApjActions = new Set([
       'obat.save', 'obat.delete', 'obat.updatePrices', 'obat.updateBatch', 'obat.bulkImport',
       'stok.addBatch', 'stok.recallBatch', 'stok.opnameSave',
@@ -931,7 +1139,18 @@
       'db.auditAndRepair', 'system.factoryReset'
     ]);
     if (role !== 'Pemilik' && role !== 'APJ' && demoOwnerOrApjActions.has(action)) {
-      throw new Error('AKSES DITOLAK: Peran ' + role + ' tidak diizinkan menjalankan aksi ' + action + '.');
+      const demoStrictNoDelegation = new Set(['stok.addBatch', 'stok.recallBatch', 'konsinyasi.settle']);
+      let delegatedGranted = false;
+      if (!demoStrictNoDelegation.has(action)) {
+        const uPerms = _resolveDemoEffectivePerms(db, role, userId, tokenPayload);
+        const pKey = _demoMapActionToPermKey(action);
+        if (_demoHasDelegatedPerm(uPerms, action, pKey)) {
+          delegatedGranted = true;
+        }
+      }
+      if (!delegatedGranted) {
+        throw new Error('AKSES DITOLAK: Peran ' + role + ' tidak diizinkan menjalankan aksi ' + action + '.');
+      }
     }
 
     if (action === 'public.catalog') {
@@ -1194,13 +1413,16 @@
         throw new Error('Akun sedang dinonaktifkan oleh Pemilik.');
       }
       const userPerms = (db.rbac_permissions && db.rbac_permissions[u.id_user]) || null;
+      const activeLoginBranch = (String(u.role) === 'Pemilik' && d && d.cabang_id)
+        ? String(d.cabang_id).trim()
+        : (String(u.cabang_id || 'ONS-01').trim() || 'ONS-01');
       const sesObj = {
         uid: u.id_user,
         u: u.username,
         nama: u.nama_lengkap,
         role: u.role,
         sipa: u.no_sipa,
-        branch: d.cabang_id || 'ONS-01'
+        branch: activeLoginBranch
       };
       const fakeTok = 'DEMO.' + btoa(unescape(encodeURIComponent(JSON.stringify(sesObj))));
       const out = { token: fakeTok, user: Object.assign({}, u, { cabang_id: sesObj.branch, hak_akses: userPerms }) };
@@ -1329,8 +1551,34 @@
         return [];
       };
       const bootPerms = resolveBootPerms();
+      const hasBootPerm = (mod) => {
+        if (role === 'Pemilik' || role === 'APJ') return true;
+        return bootPerms.some((p) => {
+          const s = String(p || '');
+          return s === mod || s.indexOf(mod + ':') === 0 || ((mod === 'defecta' || mod === 'faktur') && (s === 'defecta' || s === 'faktur' || s.indexOf('defecta:') === 0 || s.indexOf('faktur:') === 0));
+        });
+      };
       const canSeeDelegatedStaffDir = role !== 'Pemilik' && role !== 'APJ' && bootPerms.some((p) => p === 'users' || p === 'users:jadwal');
       const rawActShift = (db.shift_history || []).find((s) => String(s.status_shift || '').toUpperCase() === 'TERBUKA' && matchBr(s)) || null;
+      const bootKonsAllowed = hasBootPerm('konsinyasi') || bootPerms.some((p) => String(p || '').indexOf('faktur:konsinyasi') === 0);
+      let bootKonsSummary = { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 } };
+      if (bootKonsAllowed) {
+        const rawKons = _computeDemoKonsinyasiSummary(db, '', activeBr);
+        if (role !== 'Pemilik' && role !== 'APJ') {
+          bootKonsSummary = {
+            items: (rawKons.items || []).map((it) => maskRow(it, role, 'KONSINYASI_ITEM')),
+            settlements: (rawKons.settlements || []).map((stRow) => maskRow(stRow, role, 'KONSINYASI_SETTLEMENT')),
+            totals: {
+              qty_terjual: rawKons.totals ? rawKons.totals.qty_terjual : 0,
+              qty_sisa: rawKons.totals ? rawKons.totals.qty_sisa : 0,
+              tagihan_belum_bayar: 0,
+              sudah_dibayar: 0
+            }
+          };
+        } else {
+          bootKonsSummary = rawKons;
+        }
+      }
       return {
         user: bootUser,
         epoch: db.epoch,
@@ -1373,11 +1621,11 @@
         mutasi_stok: (db.mutasi_stok || []).filter(matchBr).map((m) => maskRow(m, role)),
         omnichannel_orders: (db.omnichannel_orders || []).filter(matchBr),
         struk_templates: db.st_template || [],
-        faktur_pbf: (role === 'Pemilik' || role === 'APJ') ? (db.faktur_pbf || []).filter(matchBr) : [],
-        konsinyasi_summary: (role === 'Pemilik' || role === 'APJ') ? _computeDemoKonsinyasiSummary(db, '', activeBr) : { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 } },
-        jurnal_keuangan: (role === 'Pemilik' || role === 'APJ') ? (db.jurnal_keuangan || []).filter(matchBr) : [],
-        surat_pesanan: (role === 'Pemilik' || role === 'APJ') ? (db.surat_pesanan || []).filter(matchBr) : [],
-        de_dokumen: (role === 'Pemilik' || role === 'APJ') ? (db.de_dokumen || []) : [],
+        faktur_pbf: hasBootPerm('faktur') ? (db.faktur_pbf || []).filter(matchBr).map((f) => maskRow(f, role, 'PEMBELIAN_PBF')) : [],
+        konsinyasi_summary: bootKonsSummary,
+        jurnal_keuangan: hasBootPerm('finance') ? (db.jurnal_keuangan || []).filter(matchBr).map((j) => maskRow(j, role, 'KEUANGAN_KAS_PAJAK')) : [],
+        surat_pesanan: hasBootPerm('defecta') ? (db.surat_pesanan || []).filter(matchBr).map((sp) => maskRow(sp, role, 'SURAT_PESANAN')) : [],
+        de_dokumen: hasBootPerm('doc-engine') ? (db.de_dokumen || []) : [],
         shift_history: (db.shift_history || []).filter(matchBr).map((s) => maskRow(s, role, 'TUKAR_SHIFT_CLOSE', { blindCash: blindCashBoot })),
         active_shift: rawActShift ? maskRow(rawActShift, role, 'TUKAR_SHIFT_CLOSE', { blindCash: blindCashBoot }) : null,
         piutang_pelanggan: (db.piutang_pelanggan || []).filter(matchBr),
@@ -1387,11 +1635,11 @@
           if (!activeBr || activeBr === 'ALL') return true;
           if (!mc.cabang_asal && !mc.cabang_tujuan && !mc.cabang_id) return true;
           return mc.cabang_asal === activeBr || mc.cabang_tujuan === activeBr || mc.cabang_id === activeBr;
-        }).map((mc) => maskRow(mc, role)),
+        }).map((mc) => maskRow(mc, role, 'MUTASI_ANTAR_CABANG')),
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.142.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.143.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -2035,8 +2283,9 @@
     }
 
     if (action === 'stok.recallBatch') {
-      const b = db.stok_batch.find((x) => x.id_batch === d.id_batch);
-      if (!b) throw new Error('Batch tidak ditemukan.');
+      const b = db.stok_batch.find((x) => x.id_batch === d.id_batch && (role === 'Pemilik' || !x.cabang_id || String(x.cabang_id) === String(cabang)));
+      if (!b) throw new Error('Batch tidak ditemukan atau milik cabang lain.');
+      const recallBr = b.cabang_id || cabang || 'ONS-01';
       const qtyQ = Number(b.qty_sisa || 0);
       b.qty_karantina = Number(b.qty_karantina || 0) + qtyQ;
       b.qty_sisa = 0;
@@ -2046,19 +2295,19 @@
       if (qtyQ > 0) {
         db.mutasi_stok.unshift({
           id_mutasi: 'MUT-' + Date.now(),
-          timestamp: nowIso, cabang_id: 'ONS-01', id_obat: b.id_obat, nama_dagang: obat.nama_dagang || b.id_obat,
+          timestamp: nowIso, cabang_id: recallBr, id_obat: b.id_obat, nama_dagang: obat.nama_dagang || b.id_obat,
           id_batch: b.id_batch, no_batch: b.no_batch, tgl_kadaluarsa: b.tgl_kadaluarsa || '',
           jenis_mutasi: 'RECALL_KARANTINA', qty_ubah: -qtyQ, stok_akhir: 0,
           referensi_id: b.no_batch, user_id: userId, catatan: d.alasan || 'Recall Darurat & Karantina BPOM'
         });
       }
-      _syncDemoMasterStockAndEd(db, [b.id_obat], b.cabang_id || cabang);
+      _syncDemoMasterStockAndEd(db, [b.id_obat], recallBr);
       const salesIds = new Set(db.detail_penjualan.filter((dt) => dt.id_batch === b.id_batch).map((dt) => dt.id_transaksi));
       const affected = db.penjualan.filter((p) => salesIds.has(p.id_transaksi)).map((p) => {
         const mem = db.members.find((m) => m.id_member === p.id_member);
         return { no_invoice: p.no_invoice, tanggal: p.tanggal, nama_pasien: mem ? mem.nama_pasien : 'Pasien Umum', no_hp: mem ? mem.no_hp : '' };
       });
-      db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: 'ONS-01', aksi: 'EMERGENCY_RECALL_BATCH', entitas: 'STOK_BATCH', entitas_id: b.id_batch, diff_sebelum_json: '{}', diff_sesudah_json: JSON.stringify({ batch: b.no_batch, karantina: qtyQ }) });
+      db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: recallBr, aksi: 'EMERGENCY_RECALL_BATCH', entitas: 'STOK_BATCH', entitas_id: b.id_batch, diff_sebelum_json: '{}', diff_sesudah_json: JSON.stringify({ batch: b.no_batch, karantina: qtyQ }) });
       db.epoch++;
       saveDb(db);
       return { quarantined_batch: maskRow(b, role), qty_karantina: qtyQ, affected_patients: affected };
@@ -2579,14 +2828,19 @@
       f.status_bar = 'DIBATALKAN';
       f.catatan = (f.catatan ? f.catatan + ' | ' : '') + '[DIBATALKAN: ' + reason + ']';
       const touched = [];
+      const canceledBatchIds = [];
+      const cancelMutasi = [];
       activeBatches.forEach((b) => {
+        if (b.id_batch) canceledBatchIds.push(String(b.id_batch));
         const qtyBefore = Math.max(0, Number(b.qty_sisa || 0));
         if (qtyBefore > 0) {
-          db.mutasi_stok.unshift({
-            id_mutasi: 'CNC-' + Date.now() + '-' + touched.length, timestamp: nowIso, cabang_id: b.cabang_id || f.cabang_id || 'ONS-01',
+          const mutEntry = {
+            id_mutasi: 'CNC-' + Date.now() + '-' + touched.length, timestamp: nowIso, cabang_id: b.cabang_id || f.cabang_id || cabang || 'ONS-01',
             id_obat: b.id_obat, id_batch: b.id_batch, jenis_mutasi: 'BATAL_FAKTUR_PBF', qty_ubah: -qtyBefore, stok_akhir: 0,
             referensi_id: f.no_faktur_pbf, user_id: userId, catatan: 'Pembatalan faktur PBF ' + f.no_faktur_pbf + ': ' + reason
-          });
+          };
+          db.mutasi_stok.unshift(mutEntry);
+          cancelMutasi.push(mutEntry);
         }
         b.status_batch = 'DIBATALKAN';
         b.qty_sisa = 0;
@@ -2594,6 +2848,7 @@
         if (b.id_obat) touched.push(b.id_obat);
       });
       const linkedNoSpDemo = String(f.no_sp || '').trim();
+      let reversedSpDemo = null;
       if (linkedNoSpDemo && linkedNoSpDemo !== '-') {
         const hasOtherFak = (db.faktur_pbf || []).some((x) => String(x.id_beli) !== String(f.id_beli) && String(x.no_sp || '').trim() === linkedNoSpDemo && String(x.status_bayar || '').toUpperCase() !== 'DIBATALKAN');
         if (!hasOtherFak) {
@@ -2602,27 +2857,41 @@
               sp.status_sp = 'DIKIRIM_PBF';
               if (String(sp.no_faktur_pbf || '') === f.no_faktur_pbf) sp.no_faktur_pbf = '';
               sp.tgl_diterima = '';
+              sp.updated_at = nowIso;
+              reversedSpDemo = Object.assign({}, sp);
             }
           });
         }
       }
       let canceledJrnCount = 0;
+      const revJrnDemo = [];
       if (paidBeforeDemo > 0 && String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI') {
         const metRaw = String(f.metode_bayar || f.metode || '').toUpperCase();
         const revMet = (metRaw === 'TUNAI' || metRaw === 'KAS_LACI' || metRaw === 'CASH') ? 'TUNAI' : 'TRANSFER_BANK';
         const akTag = _resolveDemoCashAccountTag(revMet);
-        db.jurnal_keuangan.push({
+        const jrnCancelObj = {
           id_jurnal: 'JRN-CANC-' + Date.now(), tanggal: nowIso, cabang_id: f.cabang_id || cabang || 'ONS-01',
           jenis_trx: 'MASUK_RETUR_PEMBELIAN_PBF', kategori: 'Pembalikan Kas Pembatalan Faktur PBF (' + f.no_faktur_pbf + ')',
           nominal: paidBeforeDemo, metode: revMet, referensi_id: f.no_faktur_pbf + ' [AKUN:' + akTag + ']',
-          periode_bulan: cancelPeriodeDemo, status_lock: 'TERBUKA', user_id: userId
-        });
+          periode_bulan: _witaMonthDemo(nowDt) || nowIso.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
+        };
+        db.jurnal_keuangan.push(jrnCancelObj);
+        revJrnDemo.push(jrnCancelObj);
         canceledJrnCount = 1;
       }
       _syncDemoMasterStockAndEd(db, touched, f.cabang_id || cabang || 'ONS-01');
       db.epoch++;
       saveDb(db);
-      return { ok: true, item: f, reversed_cash: paidBeforeDemo, journals_added: canceledJrnCount };
+      return {
+        ok: true,
+        item: maskRow(f, role, 'PEMBELIAN_PBF'),
+        reversed_sp: reversedSpDemo ? maskRow(reversedSpDemo, role, 'SURAT_PESANAN') : null,
+        canceled_batch_ids: canceledBatchIds,
+        mutasi_stok: cancelMutasi.map((m) => maskRow(m, role)),
+        jurnal_entries: revJrnDemo.map((j) => maskRow(j, role, 'KEUANGAN_KAS_PAJAK')),
+        reversed_cash: paidBeforeDemo,
+        journals_added: canceledJrnCount
+      };
     }
 
     if (action === 'pengadaan.returBar') {
@@ -2818,15 +3087,37 @@
     }
 
     if (action === 'finance.saveJurnal') {
-      const tglStr = String((d && d.tanggal) || nowIso);
-      const per = String((d && d.periode_bulan) || tglStr.slice(0, 7));
-      const datePer = tglStr.slice(0, 7);
+      const tglStr = String((d && d.tanggal) || nowIso).trim();
+      const datePer = _extractDemoPeriodeFromTanggal(tglStr);
+      const rawPer = d && d.periode_bulan !== undefined && d.periode_bulan !== null ? String(d.periode_bulan).trim() : '';
+      let normPer = '';
+      if (rawPer) {
+        normPer = _normDemoPeriodeYm(rawPer);
+        if (!normPer) throw new Error('Format periode_bulan wajib YYYY-MM (contoh: 2026-12).');
+      }
+      const per = normPer || (/^\d{4}-(0[1-9]|1[0-2])$/.test(datePer) ? datePer : (_witaMonthDemo(nowDt) || nowIso.slice(0, 7)));
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(per)) throw new Error('Format periode akuntansi wajib YYYY-MM.');
       const lockedSet = new Set(Array.isArray(db.locked_periods) ? db.locked_periods : []);
-      const locked = lockedSet.has(per) || lockedSet.has(datePer) || db.jurnal_keuangan.some((j) => (j.periode_bulan === per || j.periode_bulan === datePer) && j.status_lock === 'TERKUNCI');
+      const locked = lockedSet.has(per)
+        || (/^\d{4}-(0[1-9]|1[0-2])$/.test(datePer) && lockedSet.has(datePer))
+        || db.jurnal_keuangan.some((j) => (j.periode_bulan === per || (datePer && j.periode_bulan === datePer)) && j.status_lock === 'TERKUNCI');
       if (locked) throw new Error('Periode sudah TERKUNCI!');
       const nom = Number((d && d.nominal) || 0);
       if (!Number.isFinite(nom) || nom <= 0) throw new Error('Nominal jurnal harus lebih dari Rp 0.');
-      const item = Object.assign({ id_jurnal: 'JRN-' + Date.now(), tanggal: tglStr, cabang_id: d.cabang_id || cabang || 'ONS-01', periode_bulan: per, status_lock: 'TERBUKA', user_id: userId }, d, { nominal: nom });
+      const jrnCab = (role === 'Pemilik' && d && d.cabang_id && d.cabang_id !== 'ALL') ? String(d.cabang_id) : (cabang || 'ONS-01');
+      const item = Object.assign({}, d, {
+        id_jurnal: 'JRN-' + Date.now(),
+        tanggal: tglStr,
+        cabang_id: jrnCab,
+        jenis_trx: (d && d.jenis_trx) || 'KELUAR_OPERASIONAL',
+        kategori: (d && d.kategori) || 'Petty Cash',
+        nominal: nom,
+        metode: (d && d.metode) || 'TUNAI',
+        referensi_id: (d && d.referensi_id) || '-',
+        periode_bulan: per,
+        status_lock: 'TERBUKA',
+        user_id: userId
+      });
       db.jurnal_keuangan.push(item);
       saveDb(db);
       return { item: maskRow(item, role) };
@@ -2838,9 +3129,17 @@
       const nom = Number((d && d.nominal) || 0);
       if (!fromId || !toId || fromId === toId) throw new Error('Akun asal & tujuan transfer harus berbeda.');
       if (!Number.isFinite(nom) || nom <= 0) throw new Error('Nominal transfer harus > Rp 0.');
-      const per = String((d && d.periode_bulan) || nowIso.slice(0, 7));
+      const rawPerTrf = d && d.periode_bulan !== undefined && d.periode_bulan !== null ? String(d.periode_bulan).trim() : '';
+      let normPerTrf = '';
+      if (rawPerTrf) {
+        normPerTrf = _normDemoPeriodeYm(rawPerTrf);
+        if (!normPerTrf) throw new Error('Format periode_bulan wajib YYYY-MM (contoh: 2026-12).');
+      }
+      const datePerTrf = (d && d.tanggal) ? _extractDemoPeriodeFromTanggal(d.tanggal) : '';
+      const per = normPerTrf || (/^\d{4}-(0[1-9]|1[0-2])$/.test(datePerTrf) ? datePerTrf : (_witaMonthDemo(nowDt) || nowIso.slice(0, 7)));
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(per)) throw new Error('Format periode akuntansi wajib YYYY-MM.');
       const lockedSetTrf = new Set(Array.isArray(db.locked_periods) ? db.locked_periods : []);
-      if (lockedSetTrf.has(per) || db.jurnal_keuangan.some((j) => j.periode_bulan === per && j.status_lock === 'TERKUNCI')) {
+      if (lockedSetTrf.has(per) || (datePerTrf && lockedSetTrf.has(datePerTrf)) || db.jurnal_keuangan.some((j) => (j.periode_bulan === per || (datePerTrf && j.periode_bulan === datePerTrf)) && j.status_lock === 'TERKUNCI')) {
         throw new Error('Periode sudah TERKUNCI!');
       }
       const br = (d && d.cabang_id) || cabang || 'ONS-01';
@@ -2900,33 +3199,138 @@
       const spvShift = _verifyDemoSupPin(db, d && d.supervisor_pin, d && d.supervisor_username, userId);
       if (!spvShift) throw new Error('PIN Supervisor salah (Demo: 123456).');
       if (!Array.isArray(db.shift_history)) db.shift_history = [];
-      let row = db.shift_history.find((s) => (!s.cabang_id || s.cabang_id === cabang) && ((d.id_shift && s.id_shift === d.id_shift) || (!d.id_shift && String(s.status_shift || '').toUpperCase() === 'TERBUKA')));
+      const shiftBr = (role === 'Pemilik' && d && d.cabang_id && d.cabang_id !== 'ALL') ? String(d.cabang_id) : (cabang || 'ONS-01');
+      const rawKm = (d && d.kas_masuk !== undefined && d.kas_masuk !== '') ? Number(d.kas_masuk) : 0;
+      const rawKk = (d && d.kas_keluar !== undefined && d.kas_keluar !== '') ? Number(d.kas_keluar) : 0;
+      const rawAkt = (d && d.aktual_tunai !== undefined && d.aktual_tunai !== '') ? Number(d.aktual_tunai) : 0;
+      if (!Number.isFinite(rawKm) || rawKm < 0 || !Number.isFinite(rawKk) || rawKk < 0 || !Number.isFinite(rawAkt) || rawAkt < 0) {
+        throw new Error('Nominal kas masuk, kas keluar, dan aktual tunai tutup shift wajib angka >= 0.');
+      }
+      const targetId = String((d && d.id_shift) || '').trim();
+      let row = db.shift_history.find((s) => (!s.cabang_id || String(s.cabang_id) === String(shiftBr)) && ((targetId && String(s.id_shift) === targetId) || (!targetId && String(s.status_shift || '').toUpperCase() === 'TERBUKA')));
+      if (targetId && !row) {
+        const foreign = db.shift_history.some((s) => String(s.id_shift) === targetId);
+        if (foreign) throw new Error('Shift ' + targetId + ' bukan milik cabang ' + shiftBr + '.');
+      }
       if (row && String(row.status_shift || '').toUpperCase() === 'DITUTUP') {
         throw new Error('Shift ' + row.id_shift + ' sudah ditutup sebelumnya.');
       }
       let calcTunai = 0;
       let calcQris = 0;
       let calcTransfer = 0;
-      const startTs = String((row && row.tgl_buka) || d.tgl_buka || isoToday);
-      const shiftBranch = (row && row.cabang_id) || cabang;
-      const closedIdsDemo = new Set((db.shift_history || []).filter((cs) => (!cs.cabang_id || cs.cabang_id === shiftBranch) && String(cs.status_shift || '').toUpperCase() === 'DITUTUP').map((cs) => cs.id_shift));
+      const todayWitaShift = _witaYmdDemo(nowDt) || isoToday;
+      const startTs = String((row && row.tgl_buka) || (d && d.tgl_buka) || todayWitaShift).trim();
+      const _parseShiftTsMs = (raw) => {
+        const s = String(raw || '').trim();
+        if (!s) return 0;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return new Date(s + 'T00:00:00+08:00').getTime();
+        if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(s)) return new Date(s.replace(' ', 'T') + '+08:00').getTime();
+        return new Date(s).getTime();
+      };
+      const startMs = /^\d{4}-\d{2}-\d{2}/.test(startTs) ? _parseShiftTsMs(startTs) : 0;
+      const endMs = Date.now();
+      const shiftBranch = (row && row.cabang_id) || shiftBr;
+      const closedIdsDemo = new Set();
+      let latestClosedMsToday = 0;
+      if (!row) {
+        (db.shift_history || []).forEach((cs) => {
+          if (cs.cabang_id && String(cs.cabang_id) !== String(shiftBranch)) return;
+          if (String(cs.status_shift || '').toUpperCase() !== 'DITUTUP') return;
+          if (cs.id_shift) closedIdsDemo.add(String(cs.id_shift));
+          const tCloseMs = _parseShiftTsMs(cs.tgl_tutup);
+          if (Number.isFinite(tCloseMs) && tCloseMs >= startMs && tCloseMs > latestClosedMsToday) {
+            latestClosedMsToday = tCloseMs;
+          }
+        });
+      }
+      const effectiveStartMs = (!row && latestClosedMsToday > startMs) ? latestClosedMsToday : startMs;
+      const startWitaYmd = effectiveStartMs > 0 ? (_witaYmdDemo(new Date(effectiveStartMs)) || todayWitaShift) : (startTs.length >= 10 ? startTs.slice(0, 10) : todayWitaShift);
+      const endWitaYmd = _witaYmdDemo(new Date(endMs)) || todayWitaShift;
+      const allowDateOnlySameDay = !(!row && latestClosedMsToday > startMs);
+
+      const shiftCashJrns = [];
+      const dpJrnByInv = {};
+      const payJrnByInv = {};
+      (db.jurnal_keuangan || []).forEach((j) => {
+        if (j.cabang_id && String(j.cabang_id) !== String(shiftBranch)) return;
+        const jt = String(j.jenis_trx || '').toUpperCase();
+        if (jt !== 'KELUAR_RETUR_POS' && jt !== 'MASUK_PIUTANG') return;
+        const metStr = String(j.metode || '').toUpperCase();
+        const isCashMet = metStr === 'TUNAI' || metStr === 'KAS_LACI' || metStr === 'CASH';
+        if (!isCashMet) return;
+        const jRawTs = String(j.tanggal || '').trim();
+        if (!jRawTs) return;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(jRawTs)) {
+          if (jRawTs < startWitaYmd || jRawTs > endWitaYmd) return;
+          if (!allowDateOnlySameDay && jRawTs === startWitaYmd) return;
+        } else {
+          const jMs = _parseShiftTsMs(jRawTs);
+          if (!Number.isFinite(jMs) || (effectiveStartMs > 0 && (jMs < effectiveStartMs || jMs > endMs))) return;
+        }
+        const nomJ = Math.max(0, Number(j.nominal || 0));
+        if (nomJ <= 0) return;
+        const baseRefInv = String(j.referensi_id || '').replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
+        if (jt === 'MASUK_PIUTANG' && baseRefInv) {
+          if (String(j.kategori || '').indexOf('DP Piutang POS') === 0) dpJrnByInv[baseRefInv] = true;
+          else payJrnByInv[baseRefInv] = true;
+        }
+        shiftCashJrns.push({ jt, nomJ, baseRefInv, kategori: String(j.kategori || '') });
+      });
+
+      const skipReturJrnInvSet = {};
+      const thisShiftPiutangInvSet = {};
       (db.penjualan || []).forEach((t) => {
-        const stUp = String(t.status_trx || '').toUpperCase();
-        if (stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR') return;
         if (t.cabang_id && String(t.cabang_id) !== String(shiftBranch)) return;
         if (row && t.shift_id && String(t.shift_id) !== 'SHF-AKTIF') {
           if (String(t.shift_id) !== String(row.id_shift)) return;
         } else {
-          if (!row && t.shift_id && closedIdsDemo.has(t.shift_id)) return;
-          if (String(t.tanggal || '') < startTs) return;
+          if (!row && t.shift_id && closedIdsDemo.has(String(t.shift_id))) return;
+          const tRaw = String(t.tanggal || '').trim();
+          const tWitaYmd = /^\d{4}-\d{2}-\d{2}T/.test(tRaw) ? _witaYmdDemo(tRaw) : '';
+          const startDateOnly = startTs.slice(0, 10);
+          if (!row && latestClosedMsToday > startMs) {
+            const tMsWin = _parseShiftTsMs(tRaw);
+            if (Number.isFinite(tMsWin) && tMsWin <= latestClosedMsToday) return;
+          }
+          if (startTs.length <= 10 && tWitaYmd) {
+            if (tWitaYmd < startDateOnly) return;
+          } else if (/^\d{4}-\d{2}-\d{2}$/.test(tRaw)) {
+            if (tRaw < startWitaYmd || tRaw > endWitaYmd) return;
+            if (!allowDateOnlySameDay && tRaw === startWitaYmd) return;
+          } else {
+            const tMs = _parseShiftTsMs(tRaw);
+            if (Number.isFinite(tMs) && Number.isFinite(startMs) && startMs > 0) {
+              if (tMs < startMs) return;
+            } else if (tRaw < startTs) {
+              return;
+            }
+          }
         }
+        const invKey = String(t.no_invoice || '').trim();
+        const stUp = String(t.status_trx || '').toUpperCase();
         const m = String(t.metode_bayar || '').toUpperCase();
         const g = Number(t.grand_total || 0);
+        if (m === 'PIUTANG' || m === 'TEMPO') {
+          if (invKey) {
+            thisShiftPiutangInvSet[invKey] = true;
+            if (!dpJrnByInv[invKey] && !payJrnByInv[invKey] && Number(t.tunai_diterima || 0) > 0) {
+              skipReturJrnInvSet[invKey] = true;
+            }
+          }
+          if (stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR') return;
+          if (!invKey || !dpJrnByInv[invKey]) {
+            const dpTunai = Math.min(g, Math.max(0, Number(t.tunai_diterima || 0)));
+            if (dpTunai > 0) calcTunai += dpTunai;
+          }
+          return;
+        }
+        if (invKey) skipReturJrnInvSet[invKey] = true;
+        if (stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR') return;
         if (m === 'TUNAI') calcTunai += g;
         else if (m === 'SPLIT') {
           const sp = _parseDemoSplitParts(t.detail_split, g);
           calcTunai += sp.cashPart;
-          if (sp.qrisPart > 0 || sp.transferPart > 0) {
+          if (sp.qrisPart > 0 && sp.transferPart > 0) {
             calcQris += sp.qrisPart;
             calcTransfer += sp.transferPart;
           } else if (sp.nonCashLabel === 'TRANSFER') {
@@ -2934,19 +3338,36 @@
           } else {
             calcQris += sp.nonCashPart;
           }
-        } else if (m === 'PIUTANG') {
-          const dpTunai = Math.min(g, Math.max(0, Number(t.tunai_diterima || 0)));
-          if (dpTunai > 0) calcTunai += dpTunai;
         } else if (/QRIS|WALLET|GOPAY|OVO|DANA|SHOPEE/.test(m)) calcQris += g;
-        else if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT/.test(m)) calcTransfer += g;
+        else if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT|NON_TUNAI|NON-TUNAI/.test(m)) calcTransfer += g;
       });
-      const modal = d.modal_awal !== undefined ? Number(d.modal_awal || 0) : Number((row && row.modal_awal) || 0);
+
+      shiftCashJrns.forEach((j) => {
+        if (j.jt === 'KELUAR_RETUR_POS') {
+          if (j.baseRefInv && skipReturJrnInvSet[j.baseRefInv]) return;
+          calcTunai -= j.nomJ;
+        } else if (j.jt === 'MASUK_PIUTANG') {
+          if (j.kategori.indexOf('DP Piutang POS') === 0) {
+            if (!j.baseRefInv || !thisShiftPiutangInvSet[j.baseRefInv] || !dpJrnByInv[j.baseRefInv]) return;
+          }
+          calcTunai += j.nomJ;
+        }
+      });
+
+      let modal = 0;
+      if (row && row.modal_awal !== undefined && row.modal_awal !== '') {
+        modal = Number(row.modal_awal || 0);
+      } else {
+        const rawModalReq = (d && d.modal_awal !== undefined && d.modal_awal !== '') ? Number(d.modal_awal) : 0;
+        if (!Number.isFinite(rawModalReq) || rawModalReq < 0) throw new Error('Modal awal shift wajib berupa angka valid >= 0.');
+        modal = rawModalReq;
+      }
       const sisTunai = calcTunai;
       const sisQris = calcQris;
       const sisTransfer = calcTransfer;
-      const kasMasuk = Number(d.kas_masuk || 0);
-      const kasKeluar = Number(d.kas_keluar || 0);
-      const aktTunai = Number(d.aktual_tunai || 0);
+      const kasMasuk = Math.max(0, rawKm);
+      const kasKeluar = Math.max(0, rawKk);
+      const aktTunai = Math.max(0, rawAkt);
       const targetLaci = modal + sisTunai + kasMasuk - kasKeluar;
       const selisih = aktTunai - targetLaci;
       if (row) {
@@ -3505,7 +3926,8 @@
       f.status_bayar = f.sisa_hutang === 0 ? 'LUNAS' : 'SEBAGIAN';
       const metPbf = d.metode || 'TRANSFER_BANK';
       const akTagPbf = String(d.id_akun || '').trim() || _resolveDemoCashAccountTag(metPbf);
-      const jrnPbf = { id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: 'ONS-01', jenis_trx: 'KELUAR_PEMBAYARAN_PBF', kategori: 'Bayar Faktur ' + f.no_faktur_pbf, nominal: pay, metode: metPbf, referensi_id: f.no_faktur_pbf + ' [AKUN:' + akTagPbf + ']', periode_bulan: isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId };
+      const fakCabPbf = f.cabang_id || cabang || 'ONS-01';
+      const jrnPbf = { id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: fakCabPbf, jenis_trx: 'KELUAR_PEMBAYARAN_PBF', kategori: 'Bayar Faktur ' + f.no_faktur_pbf, nominal: pay, metode: metPbf, referensi_id: f.no_faktur_pbf + ' [AKUN:' + akTagPbf + ']', periode_bulan: _witaMonthDemo(nowDt) || isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId };
       db.jurnal_keuangan.push(jrnPbf);
       saveDb(db);
       return { faktur: f, jurnal_entry: jrnPbf };
@@ -3574,6 +3996,7 @@
       db.kw_counter++;
       const kw = 'KW-' + today.getFullYear() + '-' + String(db.kw_counter).padStart(6, '0');
       let totalGrup = 0;
+      let billCab = '';
       pays.forEach((p) => {
         p.Status = 'TERVERIFIKASI';
         p.NoKwitansi = kw;
@@ -3583,16 +4006,18 @@
         totalGrup += nomPay;
         const b = db.tagihan.find((t) => t.ID === p.ID_Tagihan);
         if (b) {
+          if (!billCab && b.cabang_id) billCab = b.cabang_id;
           b.Terbayar += nomPay;
           b.Status = b.Terbayar >= b.Netto ? 'LUNAS' : 'SEBAGIAN';
         }
       });
       if (totalGrup > 0) {
+        const jrnBillCab = billCab || (role === 'Pemilik' && d && d.cabang_id && d.cabang_id !== 'ALL' ? String(d.cabang_id) : '') || cabang || 'ONS-01';
         db.jurnal_keuangan.push({
-          id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: 'ONS-01',
+          id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: jrnBillCab,
           jenis_trx: 'MASUK_PIUTANG_TAGIHAN', kategori: 'Pembayaran Tagihan (' + kw + ')',
           nominal: totalGrup, metode: pays[0].Metode || 'TRANSFER', referensi_id: kw,
-          periode_bulan: nowIso.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
+          periode_bulan: _witaMonthDemo(nowDt) || nowIso.slice(0, 7), status_lock: 'TERBUKA', user_id: userId
         });
       }
       saveDb(db);
@@ -3620,7 +4045,7 @@
       const cands = [];
       if (scope === 'ALL' || scope === 'TAGIHAN') {
         (db.tagihan || []).filter((t) => (t.Status === 'BELUM_BAYAR' || t.Status === 'SEBAGIAN') && (!reqRemCab || reqRemCab === 'ALL' || !t.cabang_id || String(t.cabang_id).trim() === reqRemCab)).forEach((t) => {
-          const jt = String(t.JatuhTempo || '').slice(0, 10);
+          const jt = _normDemoDatePreview(t.JatuhTempo);
           if (!jt || jt > targetDue) return;
           const jenis = jt === isoToday ? 'H0' : (jt <= targetDue && jt > isoToday ? 'H-3' : (jt < isoToday ? 'TERLAMBAT' : 'JATUH_TEMPO'));
           const sisa = Math.max(0, Number(t.Netto || 0) - Number(t.Terbayar || 0));
@@ -3638,7 +4063,7 @@
           const st = String(pt.status_piutang || '').toUpperCase();
           const sisa = Math.max(0, Number(pt.sisa_piutang || 0));
           if (st === 'LUNAS' || sisa <= 0) return;
-          const jt = String(pt.tgl_jatuh_tempo || '').slice(0, 10);
+          const jt = _normDemoDatePreview(pt.tgl_jatuh_tempo);
           if (!jt || jt > targetDue) return;
           const jenis = jt === isoToday ? 'H0' : (jt < isoToday ? 'TERLAMBAT' : 'H-3');
           const mbr = (db.members || []).find((m) => (!reqRemCab || reqRemCab === 'ALL' || !m.cabang_id || String(m.cabang_id).trim() === reqRemCab) && ((pt.id_member && m.id_member === pt.id_member) || (pt.nama_pelanggan && String(m.nama_pasien || '').toLowerCase() === String(pt.nama_pelanggan || '').toLowerCase())));
@@ -3655,7 +4080,7 @@
       if (scope === 'ALL' || scope === 'PRB') {
         (db.members || []).forEach((m) => {
           if (reqRemCab && reqRemCab !== 'ALL' && m.cabang_id && String(m.cabang_id).trim() !== reqRemCab) return;
-          const remDate = String(m.tgl_reminder_berikut || m.tgl_habis_obat || '').trim().slice(0, 10);
+          const remDate = _normDemoDatePreview(m.tgl_reminder_berikut || m.tgl_habis_obat);
           if (!remDate || remDate > prbDue) return;
           const jenis = remDate <= isoToday ? 'PRB_H0' : 'PRB_H1';
           cands.push({
@@ -3768,7 +4193,40 @@
       saveDb(db);
       return { ok: true, key: d.key, masked: db.secrets[d.key] };
     }
-    if (action === 'audit.list') return { items: db.audit_log };
+    if (action === 'audit.list') {
+      const reqCabAud = (role !== 'Pemilik') ? (cabang || 'ONS-01') : String((d && d.cabang_id) || '');
+      const isNonSupvAud = role !== 'Pemilik' && role !== 'APJ';
+      const redactDiffAud = (rawJson) => {
+        if (!isNonSupvAud || !rawJson) return rawJson;
+        try {
+          const obj = JSON.parse(String(rawJson));
+          if (!obj || typeof obj !== 'object') return rawJson;
+          const stripKeys = (target) => {
+            if (!target || typeof target !== 'object') return;
+            if (Array.isArray(target)) { target.forEach(stripKeys); return; }
+            Object.keys(target).forEach((k) => {
+              if (/^(hpp|hpp_|harga_beli|modal_awal|sistem_|selisih_kas|total_hpp|estimasi_margin|netto|gross_margin)/i.test(k)) {
+                target[k] = '[TERBATAS]';
+              } else if (typeof target[k] === 'object') {
+                stripKeys(target[k]);
+              }
+            });
+          };
+          stripKeys(obj);
+          return JSON.stringify(obj);
+        } catch (_) {
+          return '{}';
+        }
+      };
+      const itemsAud = (db.audit_log || [])
+        .filter((r) => !reqCabAud || reqCabAud === 'ALL' || !r.cabang_id || String(r.cabang_id) === reqCabAud)
+        .slice(0, Number((d && d.limit) || 100))
+        .map((r) => Object.assign({}, r, {
+          diff_sebelum_json: redactDiffAud(r.diff_sebelum_json),
+          diff_sesudah_json: redactDiffAud(r.diff_sesudah_json)
+        }));
+      return { items: itemsAud };
+    }
     if (action === 'audit.getChecklist') return db.audit_system;
     if (action === 'audit.saveChecklist') {
       const cur = db.audit_system || {};
@@ -4193,10 +4651,11 @@
     }
     if (action === 'omni.list') return { items: db.omnichannel_orders || [] };
     if (action === 'omni.save') {
+      const ordCab = (role === 'Pemilik' && d && d.cabang_id && d.cabang_id !== 'ALL') ? String(d.cabang_id) : (cabang || 'ONS-01');
       const ord = {
         id_order: 'ORD-' + Date.now().toString().slice(-5),
         no_order: 'ONL-' + isoToday.replace(/-/g, '') + '-' + String((db.omnichannel_orders || []).length + 1).padStart(2, '0'),
-        tanggal: nowIso, cabang_id: 'ONS-01', channel: d.channel || 'WhatsApp Apotek', nama_pelanggan: d.nama_pelanggan,
+        tanggal: nowIso, cabang_id: ordCab, channel: d.channel || 'WhatsApp Apotek', nama_pelanggan: d.nama_pelanggan,
         no_wa: String(d.no_wa || '').replace(/[^0-9]/g, ''), alamat: d.alamat || '',
         items_json: d.items_json || '[]', catatan: d.catatan || '', total_estimasi: Number(d.total_estimasi || 0),
         ongkir: Number(d.ongkir || 0), status_order: 'BARU', kurir: '', no_invoice_pos: '', petugas_id: userNama
@@ -4292,24 +4751,59 @@
     }
     if (action === 'profil.save') {
       const existingProf = Object.assign({}, defaultProfilUsaha(), db.profil_usaha || {});
+      const isOwnerProf = role === 'Pemilik';
       const isPartialCfgOnly = d && (d.config_json !== undefined || d.public_access !== undefined) && d.nama_pemilik === undefined && d.nama_usaha === undefined;
-      if (!isPartialCfgOnly && (!String(d.nama_pemilik || '').trim() || !String(d.nama_usaha || '').trim())) {
+      if (!isPartialCfgOnly && (!String((isOwnerProf ? d.nama_pemilik : existingProf.nama_pemilik) || d.nama_pemilik || '').trim() || !String((d.nama_usaha !== undefined ? d.nama_usaha : existingProf.nama_usaha) || '').trim())) {
         throw new Error('Nama Pemilik dan Nama Tempat Usaha wajib diisi.');
+      }
+      const safePayload = Object.assign({}, d || {});
+      if (!isOwnerProf) {
+        [
+          'nama_pemilik', 'jabatan_pemilik', 'wa_pemilik', 'email_pemilik', 'npwp_pemilik',
+          'npwp_usaha', 'ktp_pemilik', 'bank_nama', 'bank_cabang', 'bank_akun_nama',
+          'bank_nomor_rekening', 'public_access', 'file_npwp_usaha_url', 'file_npwp_usaha_name',
+          'file_ktp_url', 'file_ktp_name', 'file_npwp_pemilik_url', 'file_npwp_pemilik_name',
+          'file_buku_rekening_url', 'file_buku_rekening_name'
+        ].forEach((k) => { delete safePayload[k]; });
+        if (safePayload.config_json !== undefined) {
+          let exCfg = {};
+          if (existingProf.config_json) {
+            try {
+              const pEx = typeof existingProf.config_json === 'string' ? JSON.parse(existingProf.config_json) : existingProf.config_json;
+              if (pEx && typeof pEx === 'object' && !Array.isArray(pEx)) exCfg = pEx;
+            } catch (_) {}
+          }
+          let inCfg = {};
+          if (typeof safePayload.config_json === 'object' && safePayload.config_json !== null && !Array.isArray(safePayload.config_json)) {
+            inCfg = Object.assign({}, safePayload.config_json);
+          } else if (String(safePayload.config_json || '').trim()) {
+            let pIn;
+            try { pIn = JSON.parse(String(safePayload.config_json).trim()); } catch (_) { throw new Error('Format config_json tidak valid.'); }
+            if (!pIn || typeof pIn !== 'object' || Array.isArray(pIn)) throw new Error('Format config_json harus berupa objek JSON.');
+            inCfg = pIn;
+          }
+          const mergedCfg = Object.assign({}, exCfg, inCfg);
+          ['role_perms_overrides', 'custom_roles'].forEach((govKey) => {
+            if (Object.prototype.hasOwnProperty.call(exCfg, govKey)) mergedCfg[govKey] = exCfg[govKey];
+            else delete mergedCfg[govKey];
+          });
+          safePayload.config_json = JSON.stringify(mergedCfg);
+        }
       }
       const confName = isPartialCfgOnly
         ? (existingProf.dikonfirmasi_oleh || existingProf.nama_pemilik)
-        : ((role === 'Pemilik' || /hendra\s+wijaya/i.test(String(userNama || '')))
-          ? String(d.nama_pemilik || '').trim()
-          : (userNama || d.nama_pemilik));
-      const next = Object.assign({}, existingProf, d, {
-        terkonfirmasi: (d.terkonfirmasi === false || d.terkonfirmasi === 'BELUM') ? 'BELUM' : 'YA',
+        : ((isOwnerProf || /hendra\s+wijaya/i.test(String(userNama || '')))
+          ? String(safePayload.nama_pemilik || existingProf.nama_pemilik || '').trim()
+          : (existingProf.terkonfirmasi === 'YA' && existingProf.dikonfirmasi_oleh ? existingProf.dikonfirmasi_oleh : (userNama || existingProf.nama_pemilik)));
+      const next = Object.assign({}, existingProf, safePayload, {
+        terkonfirmasi: (safePayload.terkonfirmasi === false || safePayload.terkonfirmasi === 'BELUM') ? 'BELUM' : 'YA',
         dikonfirmasi_oleh: confName,
-        dikonfirmasi_pada: (isPartialCfgOnly && existingProf.dikonfirmasi_pada) ? existingProf.dikonfirmasi_pada : nowIso,
+        dikonfirmasi_pada: ((isPartialCfgOnly || (!isOwnerProf && existingProf.terkonfirmasi === 'YA')) && existingProf.dikonfirmasi_pada) ? existingProf.dikonfirmasi_pada : nowIso,
         updated_at: nowIso
       });
       db.profil_usaha = next;
       db.store_profile = next;
-      if (d.sync_akun_pemilik !== false) {
+      if (isOwnerProf && d.sync_akun_pemilik !== false) {
         const uPem = db.users.find((u) => u.id_user === 'USR-001' || u.username === 'pemilik');
         if (uPem) {
           uPem.nama_lengkap = next.nama_pemilik;
@@ -4324,8 +4818,8 @@
         }
       }
       db.audit_log.unshift({
-        id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: next.cabang_id || 'ONS-01',
-        aksi: 'STORE_PROFILE_CONFIRMED', entitas: 'PROFIL_USAHA', entitas_id: next.cabang_id || 'ONS-01',
+        id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: next.cabang_id || cabang || 'ONS-01',
+        aksi: 'STORE_PROFILE_CONFIRMED', entitas: 'PROFIL_USAHA', entitas_id: next.cabang_id || cabang || 'ONS-01',
         diff_sesudah_json: JSON.stringify({ nama_pemilik: next.nama_pemilik, nama_usaha: next.nama_usaha, terkonfirmasi: next.terkonfirmasi }),
         device_info: 'Browser PWA'
       });
@@ -4335,7 +4829,7 @@
     }
 
     if (action === 'pengadaan.smartDefecta' || action === 'defecta.forecast') {
-      return _computeSmartDefectaDemo(db, cabang);
+      return _computeSmartDefectaDemo(db, cabang, role);
     }
 
     if (action === 'cabang.stockCompare') {

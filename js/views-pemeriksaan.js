@@ -1304,7 +1304,7 @@
             ${latest.id_member ? `<span class="badge-bpom bpom-terbatas">Member ${S().esc(latest.id_member)}</span>` : ''}
           </div>
           <h3 class="text-base font-extrabold mt-1">${S().esc(latest.nama_pasien)}</h3>
-          <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${latest.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}${latest.usia_tahun ? (' · ' + latest.usia_tahun + ' th') : ''} &bull; WA: ${S().esc(latest.no_wa || '-')}</div>
+          <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${latest.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}${latest.usia_tahun ? (' · ' + S().esc(latest.usia_tahun) + ' th') : ''} &bull; WA: ${S().esc(latest.no_wa || '-')}</div>
         </div>
         <button onclick="ONSStore.closeDrawer()" class="text-xl px-2">&times;</button>
       </div>
@@ -1423,10 +1423,10 @@
         <span class="font-bold text-blue-600 dark:text-blue-400">Pasien Kunjungan Ulang (${hist.length}x tercatat):</span>
         <span>Terakhir ${String((prev.tanggal && S().normalizeDateIso ? S().normalizeDateIso(prev.tanggal) : prev.tanggal) || '').slice(0, 10)}:</span>
         <span class="font-mono-num font-semibold">
-          ${prev.tensi_sistol ? ('TD ' + prev.tensi_sistol + '/' + prev.tensi_diastol) : ''}
-          ${prev.gula_darah ? (' · Gula ' + prev.gula_darah) : ''}
-          ${prev.kolesterol_total ? (' · Kol ' + prev.kolesterol_total) : ''}
-          ${prev.asam_urat ? (' · AU ' + prev.asam_urat) : ''}
+          ${prev.tensi_sistol ? ('TD ' + S().esc(prev.tensi_sistol) + '/' + S().esc(prev.tensi_diastol)) : ''}
+          ${prev.gula_darah ? (' · Gula ' + S().esc(prev.gula_darah)) : ''}
+          ${prev.kolesterol_total ? (' · Kol ' + S().esc(prev.kolesterol_total)) : ''}
+          ${prev.asam_urat ? (' · AU ' + S().esc(prev.asam_urat)) : ''}
         </span>
       </div>
       <button type="button" onclick="window.openPatientTrendDrawer('${S().escJs(prev.id_periksa)}')" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2">Lihat Grafik Tren &rarr;</button>

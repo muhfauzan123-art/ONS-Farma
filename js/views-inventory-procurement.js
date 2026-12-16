@@ -35,6 +35,30 @@
     }
     return raw.slice(0, 10);
   };
+  const _isCanceledFakturInv = (f) => ['DIBATALKAN', 'BATAL'].includes(String((f && f.status_bayar) || '').trim().toUpperCase())
+    || ['DIBATALKAN', 'BATAL'].includes(String((f && f.status_bar) || '').trim().toUpperCase());
+  const _isKonsFakturInv = (f) => !_isCanceledFakturInv(f)
+    && (String((f && f.status_bayar) || '').trim().toUpperCase() === 'KONSINYASI' || String((f && f.jenis_penerimaan) || '').trim().toUpperCase() === 'KONSINYASI');
+  const _getCanceledFakturNosInv = (st) => new Set(
+    (Array.isArray(st && st.fakturPbf) ? st.fakturPbf : [])
+      .filter(_isCanceledFakturInv)
+      .map((f) => String(f.no_faktur_pbf || f.id_beli || f.id_faktur || '').trim())
+      .filter(Boolean)
+  );
+  const _filterActiveKonsItemsInv = (st, items, pbfFilter, qLower) => {
+    const canceledNos = _getCanceledFakturNosInv(st);
+    return (Array.isArray(items) ? items : []).filter((it) => {
+      if (['DIBATALKAN', 'BATAL'].includes(String((it && it.status_batch) || '').trim().toUpperCase())) return false;
+      const noF = String((it && it.no_faktur_pbf) || '').trim();
+      if (noF && canceledNos.has(noF)) return false;
+      if (pbfFilter && String((it && it.id_pbf) || '') !== pbfFilter) return false;
+      if (qLower) {
+        const hay = `${it.nama_dagang || ''} ${it.no_batch || ''} ${it.id_pbf || ''} ${it.no_faktur_pbf || ''}`.toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    });
+  };
 
   let masterTab = 'obat'; // obat | supplier | pelanggan | dokter | sales
   let masterFilterGol = '';
@@ -3995,10 +4019,17 @@
     obts.forEach((o) => {
       const sId = String(o.id_obat || '').trim();
       const s = S().getSellableStok(o.id_obat);
-      const qty = S().calcSuggestedOrderQty ? Math.max(1, S().calcSuggestedOrderQty(o, s)) : 1;
-      const exist = plans.find((p) => String(p.id_obat || '').trim() === sId);
+      const baseQty = S().calcSuggestedOrderQty ? Math.max(1, Number(S().calcSuggestedOrderQty(o, s) || 1)) : 1;
+      const baseSat = String(o.satuan_1 || o.satuan_dasar || 'PCS').trim() || 'PCS';
+      const baseHpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
+      const exist = plans.find((p) => String(p.id_obat || '').trim() === sId && String(p.satuan || baseSat).trim().toLowerCase() === baseSat.toLowerCase());
       if (exist) {
-        exist.kuantitas = Number(exist.kuantitas || 0) + qty;
+        const existFaktor = Math.max(1, Number(exist.faktor_konversi || 1));
+        const addQty = existFaktor > 1 ? Math.max(1, Math.ceil(baseQty / existFaktor)) : baseQty;
+        exist.kuantitas = Number(exist.kuantitas || 0) + addQty;
+        if (!exist.satuan) exist.satuan = baseSat;
+        if (!exist.satuan_dasar_obat) exist.satuan_dasar_obat = baseSat;
+        if (!exist.faktor_konversi) exist.faktor_konversi = existFaktor;
         exist.selected = true;
       } else {
         plans.unshift({
@@ -4007,9 +4038,12 @@
           nama_produk: o.nama_dagang,
           jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
           nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
-          kuantitas: qty,
-          satuan: o.satuan_dasar || 'Unit',
-          harga_beli: Number(o.hpp_terakhir || o.hpp_avg || 0),
+          kuantitas: baseQty,
+          satuan: baseSat,
+          satuan_dasar_obat: baseSat,
+          faktor_konversi: 1,
+          hpp_dasar: baseHpp,
+          harga_beli: baseHpp,
           keterangan: 'Pilihan Massal Master Obat',
           selected: true
         });
@@ -4869,8 +4903,42 @@
       return idPbf || (noFaktur ? `PBF (${noFaktur.split('-')[1] || 'Distributor'})` : (o.pbf_utama || 'Distributor PBF'));
     };
 
+    const isCanceledFakRow = _isCanceledFakturInv;
+    const isCanceledBatchRow = (b) => ['DIBATALKAN', 'BATAL'].includes(String((b && b.status_batch) || '').trim().toUpperCase());
+    const isKonsFlag = (val) => val === true || /^(YA|TRUE|1)$/i.test(String(val || '').trim());
+
+    const canceledFakNos = new Set();
+    (st.fakturPbf || []).forEach((f) => {
+      if (f && f.no_faktur_pbf && isCanceledFakRow(f)) {
+        canceledFakNos.add(String(f.no_faktur_pbf).trim());
+      }
+    });
+    const canceledBatchIds = new Set();
+    const allObatBatches = (st.stokBatch || []).filter((b) => String(b.id_obat).trim() === sId);
+    allObatBatches.forEach((b) => {
+      const fakRow = b.no_faktur_pbf ? fakturMap[b.no_faktur_pbf] : null;
+      if (isCanceledBatchRow(b) || (fakRow && isCanceledFakRow(fakRow)) || (b.no_faktur_pbf && canceledFakNos.has(String(b.no_faktur_pbf).trim()))) {
+        if (b.id_batch) canceledBatchIds.add(String(b.id_batch).trim());
+      }
+    });
+    (st.mutasiStok || []).forEach((m) => {
+      if (String(m.id_obat).trim() === sId && String(m.jenis_mutasi || '').trim().toUpperCase() === 'BATAL_FAKTUR_PBF') {
+        if (m.id_batch) canceledBatchIds.add(String(m.id_batch).trim());
+        if (m.referensi_id) canceledFakNos.add(String(m.referensi_id).trim());
+      }
+    });
+
     const purchases = [];
-    const batches = (st.stokBatch || []).filter((b) => String(b.id_obat).trim() === sId);
+    const batches = allObatBatches.filter((b) => {
+      if (isCanceledBatchRow(b)) return false;
+      const bId = String(b.id_batch || '').trim();
+      if (bId && canceledBatchIds.has(bId)) return false;
+      const bFakNo = String(b.no_faktur_pbf || '').trim();
+      if (bFakNo && canceledFakNos.has(bFakNo)) return false;
+      const fakRow = b.no_faktur_pbf ? fakturMap[b.no_faktur_pbf] : null;
+      if (fakRow && isCanceledFakRow(fakRow)) return false;
+      return true;
+    });
     batches.forEach((b) => {
       const fak = fakturMap[b.no_faktur_pbf] || {};
       const tgl = b.tgl_terima || fak.tgl_faktur || (fak.created_at ? _localYmdInv(fak.created_at) : '2026-10-01');
@@ -4885,14 +4953,23 @@
         qty: Number(b.qty_awal || b.qty_masuk || b.qty_sisa || 0),
         hpp_unit: hpp,
         status_batch: b.status_batch || 'AKTIF',
-        is_konsinyasi: Boolean(b.is_konsinyasi),
+        is_konsinyasi: isKonsFlag(b.is_konsinyasi) || String(fak.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(fak.status_bayar || '').toUpperCase() === 'KONSINYASI',
         no_sp: b.no_sp || '-'
       });
     });
 
     (st.mutasiStok || []).forEach((m) => {
-      if (String(m.id_obat).trim() === sId && (m.jenis_mutasi === 'PEMBELIAN_PBF' || m.jenis_mutasi === 'KONSINYASI_MASUK')) {
-        const batchRef = batches.find((b) => String(b.id_batch || '') === String(m.id_batch || '')) || null;
+      const jm = String(m.jenis_mutasi || '').trim().toUpperCase();
+      if (String(m.id_obat).trim() === sId && (jm === 'PEMBELIAN_PBF' || jm === 'KONSINYASI_MASUK')) {
+        const mBatchId = String(m.id_batch || '').trim();
+        const mRef = String(m.referensi_id || '').trim();
+        if (mBatchId && canceledBatchIds.has(mBatchId)) return;
+        if (mRef && canceledFakNos.has(mRef)) return;
+        const fakRef = mRef ? fakturMap[mRef] : null;
+        if (fakRef && isCanceledFakRow(fakRef)) return;
+        const rawBatchRef = allObatBatches.find((b) => String(b.id_batch || '') === String(m.id_batch || '')) || null;
+        if (rawBatchRef && isCanceledBatchRow(rawBatchRef)) return;
+        const batchRef = batches.find((b) => String(b.id_batch || '') === String(m.id_batch || '')) || rawBatchRef;
         const resolvedHpp = Number((batchRef && batchRef.hpp_beli) || m.hpp_unit || o.hpp_terakhir || o.hpp_avg || 0);
         const exists = purchases.find((p) => (m.id_batch && p.id_batch === m.id_batch) || (p.no_faktur === m.referensi_id && p.hpp_unit === resolvedHpp));
         if (!exists) {
@@ -4905,7 +4982,7 @@
             qty: Math.abs(Number(m.qty_ubah || m.jumlah_masuk || m.jumlah || 0)),
             hpp_unit: resolvedHpp,
             status_batch: 'MUTASI',
-            is_konsinyasi: m.jenis_mutasi === 'KONSINYASI_MASUK',
+            is_konsinyasi: jm === 'KONSINYASI_MASUK' || (fakRef ? (String(fakRef.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(fakRef.status_bayar || '').toUpperCase() === 'KONSINYASI') : false),
             no_sp: (batchRef && batchRef.no_sp) || '-'
           });
         }
@@ -5828,7 +5905,7 @@
         harga_sedang: hStrip,
         harga_besar: hBox,
         pbf_utama: o.pbf_utama || '-',
-        ed_pdf: edIso ? `${edIso} (${m.edDays <= 0 ? 'ED' : m.edDays + 'h'})` : '-'
+        ed_pdf: edIso ? `${edIso} (${m.edDays < 0 ? 'ED' : (m.edDays === 0 ? 'ED Hari Ini' : (m.edDays !== null ? m.edDays + 'h' : '-'))})` : '-'
       };
     });
 
@@ -7748,6 +7825,7 @@
         throw new Error('Kolom wajib "nama_dagang" (atau "Nama Obat" / "Nama Barang") tidak ditemukan dalam file. Kolom yang terdeteksi: [' + detectedCols + ']. Pastikan file mencantumkan nama produk.');
       }
       const headers = rows[headerIdx].map(_normalizeImportHeader);
+      const presentCols = new Set(headers.filter(Boolean));
       const VALID_GOL = new Set(['BEBAS', 'TERBATAS', 'KERAS', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA', 'HERBAL', 'ALKES']);
       importObatBuffer = rows.slice(headerIdx + 1)
         .filter((r) => r.some((v) => String(v || '').trim() !== ''))
@@ -7759,62 +7837,98 @@
           });
           const nama = obj.nama_dagang || '';
           if (!nama || /^total\b/i.test(nama)) return null;
-          const rawGol = String(obj.golongan_bpom || '').toUpperCase().trim();
-          let gol = VALID_GOL.has(rawGol) ? rawGol : '';
-          if (!gol) {
-            gol = typeof global.autoDetectGolonganBpom === 'function'
-              ? global.autoDetectGolonganBpom({ nama_dagang: nama, zat_aktif: obj.zat_aktif, nie_bpom: obj.nie_bpom, kode_kfa: obj.kode_kfa, kategori: obj.kategori })
-              : 'BEBAS';
+
+          const hasSat1Col = presentCols.has('satuan_dasar') || presentCols.has('satuan_1');
+          const hasSat2Col = presentCols.has('satuan_sedang') || presentCols.has('satuan_2');
+          const hasRas2Col = presentCols.has('rasio_sedang') || presentCols.has('rasio_2');
+          const hasSat3Col = presentCols.has('satuan_besar') || presentCols.has('satuan_3');
+          const hasRas3Col = presentCols.has('rasio_besar') || presentCols.has('rasio_3');
+          const hasHppCol = presentCols.has('hpp_avg');
+          const hasH1Col = presentCols.has('harga_umum') || presentCols.has('harga_jual_1');
+          const hasH2Col = presentCols.has('harga_sedang') || presentCols.has('harga_jual_2') || presentCols.has('harga_strip');
+          const hasH3Col = presentCols.has('harga_besar') || presentCols.has('harga_jual_3') || presentCols.has('harga_box');
+
+          const sat1 = hasSat1Col ? String(obj.satuan_1 || obj.satuan_dasar || obj.bentuk_sediaan || 'Tablet').trim() : '';
+          const sat2 = hasSat2Col ? String(obj.satuan_2 !== undefined ? obj.satuan_2 : (obj.satuan_sedang || '')).trim() : '';
+          const sat3 = hasSat3Col ? String(obj.satuan_3 !== undefined ? obj.satuan_3 : (obj.satuan_besar || '')).trim() : '';
+          const rasio2 = (hasSat2Col ? Boolean(sat2) : true) ? Math.max(1, _parseImportNum(obj.rasio_2 !== undefined ? obj.rasio_2 : obj.rasio_sedang, 1)) : 1;
+          const rasio3 = (hasSat3Col ? Boolean(sat3) : true) ? Math.max(1, _parseImportNum(obj.rasio_3 !== undefined ? obj.rasio_3 : obj.rasio_besar, 1)) : 1;
+          const hpp = hasHppCol ? Math.max(0, _parseImportNum(obj.hpp_avg, 0)) : 0;
+          const hJual1 = hasH1Col ? Math.max(0, _parseImportNum(obj.harga_jual_1 !== undefined && obj.harga_jual_1 !== '' ? obj.harga_jual_1 : obj.harga_umum, 0)) : 0;
+          const defH2 = (sat2 && rasio2 > 1 && hasH1Col) ? Math.round(hJual1 * rasio2) : 0;
+          const defH3 = (sat3 && rasio3 > 1 && hasH1Col) ? Math.round(hJual1 * rasio3) : 0;
+          const rawH2Val = obj.harga_jual_2 !== undefined && obj.harga_jual_2 !== '' ? obj.harga_jual_2 : (obj.harga_sedang || obj.harga_strip);
+          const rawH3Val = obj.harga_jual_3 !== undefined && obj.harga_jual_3 !== '' ? obj.harga_jual_3 : (obj.harga_besar || obj.harga_box);
+          const hJual2 = (hasSat2Col ? Boolean(sat2) : true) ? Math.max(0, _parseImportNum(rawH2Val, defH2)) : 0;
+          const hJual3 = (hasSat3Col ? Boolean(sat3) : true) ? Math.max(0, _parseImportNum(rawH3Val, defH3)) : 0;
+
+          const out = { nama_dagang: nama };
+          if (presentCols.has('zat_aktif')) out.zat_aktif = obj.zat_aktif === '-' ? '' : (obj.zat_aktif || '');
+          if (presentCols.has('kekuatan')) out.kekuatan = obj.kekuatan || '';
+          if (presentCols.has('kode_kfa')) out.kode_kfa = obj.kode_kfa === '-' ? '' : (obj.kode_kfa || '');
+          if (presentCols.has('nie_bpom')) out.nie_bpom = obj.nie_bpom === '-' ? '' : (obj.nie_bpom || '');
+          if (presentCols.has('golongan_bpom')) {
+            const rawGol = String(obj.golongan_bpom || '').toUpperCase().trim();
+            let gol = VALID_GOL.has(rawGol) ? rawGol : '';
+            if (!gol) {
+              gol = typeof global.autoDetectGolonganBpom === 'function'
+                ? global.autoDetectGolonganBpom({ nama_dagang: nama, zat_aktif: obj.zat_aktif, nie_bpom: obj.nie_bpom, kode_kfa: obj.kode_kfa, kategori: obj.kategori })
+                : 'BEBAS';
+            }
+            out.golongan_bpom = gol;
           }
-          const sat1 = String(obj.satuan_1 || obj.satuan_dasar || obj.bentuk_sediaan || 'Tablet').trim();
-          const sat2 = String(obj.satuan_2 !== undefined ? obj.satuan_2 : (obj.satuan_sedang || '')).trim();
-          const sat3 = String(obj.satuan_3 !== undefined ? obj.satuan_3 : (obj.satuan_besar || '')).trim();
-          const rasio2 = sat2 ? Math.max(1, _parseImportNum(obj.rasio_2 !== undefined ? obj.rasio_2 : obj.rasio_sedang, 1)) : 1;
-          const rasio3 = sat3 ? Math.max(1, _parseImportNum(obj.rasio_3 !== undefined ? obj.rasio_3 : obj.rasio_besar, 1)) : 1;
-          const hpp = Math.max(0, _parseImportNum(obj.hpp_avg, 0));
-          const hJual1 = Math.max(0, _parseImportNum(obj.harga_jual_1 !== undefined && obj.harga_jual_1 !== '' ? obj.harga_jual_1 : obj.harga_umum, 0));
-          const defH2 = (sat2 && rasio2 > 1) ? Math.round(hJual1 * rasio2) : 0;
-          const defH3 = (sat3 && rasio3 > 1) ? Math.round(hJual1 * rasio3) : 0;
-          const hJual2 = sat2 ? Math.max(0, _parseImportNum(obj.harga_jual_2 !== undefined && obj.harga_jual_2 !== '' ? obj.harga_jual_2 : (obj.harga_sedang || obj.harga_strip), defH2)) : 0;
-          const hJual3 = sat3 ? Math.max(0, _parseImportNum(obj.harga_jual_3 !== undefined && obj.harga_jual_3 !== '' ? obj.harga_jual_3 : (obj.harga_besar || obj.harga_box), defH3)) : 0;
-          const stokAwal = Math.max(0, _parseImportNum(obj.stok_awal, 0));
-          return {
-            nama_dagang: nama,
-            zat_aktif: obj.zat_aktif === '-' ? '' : (obj.zat_aktif || ''),
-            kekuatan: obj.kekuatan || '',
-            kode_kfa: (obj.kode_kfa === '-' ? '' : (obj.kode_kfa || '')),
-            nie_bpom: (obj.nie_bpom === '-' ? '' : (obj.nie_bpom || '')),
-            golongan_bpom: gol,
-            bentuk_sediaan: obj.bentuk_sediaan || sat1,
-            pabrikan: obj.pabrikan === '-' ? '' : (obj.pabrikan || ''),
-            rak_lokasi: obj.rak_lokasi || 'RAK-A1',
-            suhu_simpan: obj.suhu_simpan || 'Suhu Ruang (15-25 C)',
-            satuan_1: sat1,
-            satuan_2: sat2,
-            rasio_2: rasio2,
-            satuan_3: sat3,
-            rasio_3: rasio3,
-            harga_jual_1: hJual1,
-            harga_jual_2: hJual2,
-            harga_jual_3: hJual3,
-            satuan_dasar: sat1,
-            satuan_sedang: sat2,
-            rasio_sedang: rasio2,
-            satuan_besar: sat3,
-            rasio_besar: rasio3,
-            hpp_avg: hpp,
-            harga_umum: hJual1,
-            harga_sedang: hJual2,
-            harga_besar: hJual3,
-            harga_strip: hJual2,
-            harga_box: hJual3,
-            stok_min: (obj.stok_min !== undefined && String(obj.stok_min).trim() !== '' && _parseImportNum(obj.stok_min, 0) > 0) ? _parseImportNum(obj.stok_min, 0) : '',
-            stok_max: (obj.stok_max !== undefined && String(obj.stok_max).trim() !== '' && _parseImportNum(obj.stok_max, 0) > 0) ? _parseImportNum(obj.stok_max, 0) : '',
-            pbf_utama: obj.pbf_utama === '-' ? '' : (obj.pbf_utama || ''),
-            stok_awal: stokAwal,
-            no_batch: obj.no_batch || '',
-            tgl_kadaluarsa: (obj.tgl_kadaluarsa && S().normalizeDateIso) ? (S().normalizeDateIso(obj.tgl_kadaluarsa) || obj.tgl_kadaluarsa) : (obj.tgl_kadaluarsa || '')
-          };
+          if (presentCols.has('bentuk_sediaan')) out.bentuk_sediaan = obj.bentuk_sediaan || sat1 || 'Tablet';
+          if (presentCols.has('pabrikan')) out.pabrikan = obj.pabrikan === '-' ? '' : (obj.pabrikan || '');
+          if (presentCols.has('rak_lokasi')) out.rak_lokasi = obj.rak_lokasi || 'RAK-A1';
+          if (presentCols.has('suhu_simpan')) out.suhu_simpan = obj.suhu_simpan || 'Suhu Ruang (15-25 C)';
+          if (hasSat1Col) {
+            out.satuan_1 = sat1;
+            out.satuan_dasar = sat1;
+          }
+          if (hasSat2Col) {
+            out.satuan_2 = sat2;
+            out.satuan_sedang = sat2;
+          }
+          if (hasRas2Col) {
+            out.rasio_2 = rasio2;
+            out.rasio_sedang = rasio2;
+          }
+          if (hasSat3Col) {
+            out.satuan_3 = sat3;
+            out.satuan_besar = sat3;
+          }
+          if (hasRas3Col) {
+            out.rasio_3 = rasio3;
+            out.rasio_besar = rasio3;
+          }
+          if (hasHppCol) out.hpp_avg = hpp;
+          if (hasH1Col) {
+            out.harga_jual_1 = hJual1;
+            out.harga_umum = hJual1;
+          }
+          if (hasH2Col && (hasSat2Col || String(rawH2Val || '').trim() !== '')) {
+            out.harga_jual_2 = hJual2;
+            out.harga_sedang = hJual2;
+            out.harga_strip = hJual2;
+          }
+          if (hasH3Col && (hasSat3Col || String(rawH3Val || '').trim() !== '')) {
+            out.harga_jual_3 = hJual3;
+            out.harga_besar = hJual3;
+            out.harga_box = hJual3;
+          }
+          if (presentCols.has('stok_min')) {
+            out.stok_min = (obj.stok_min !== undefined && String(obj.stok_min).trim() !== '' && _parseImportNum(obj.stok_min, 0) > 0) ? _parseImportNum(obj.stok_min, 0) : '';
+          }
+          if (presentCols.has('stok_max')) {
+            out.stok_max = (obj.stok_max !== undefined && String(obj.stok_max).trim() !== '' && _parseImportNum(obj.stok_max, 0) > 0) ? _parseImportNum(obj.stok_max, 0) : '';
+          }
+          if (presentCols.has('pbf_utama')) out.pbf_utama = obj.pbf_utama === '-' ? '' : (obj.pbf_utama || '');
+          if (presentCols.has('stok_awal')) out.stok_awal = Math.max(0, _parseImportNum(obj.stok_awal, 0));
+          if (presentCols.has('no_batch')) out.no_batch = obj.no_batch || '';
+          if (presentCols.has('tgl_kadaluarsa')) {
+            out.tgl_kadaluarsa = (obj.tgl_kadaluarsa && S().normalizeDateIso) ? (S().normalizeDateIso(obj.tgl_kadaluarsa) || obj.tgl_kadaluarsa) : (obj.tgl_kadaluarsa || '');
+          }
+          return out;
         }).filter(Boolean);
       if (!importObatBuffer.length) {
         throw new Error('Tidak ada baris produk dengan kolom nama_dagang yang terisi.');
@@ -7844,9 +7958,9 @@
             <td class="py-1 pr-2 font-semibold">${S().esc(x.nama_dagang)}</td>
             <td class="py-1 pr-2" style="color:var(--ons-text-soft)">${S().esc(x.pabrikan || '-')}</td>
             <td class="py-1 pr-2">${S().esc(formatKonversiRasio(x.satuan_1, x.satuan_2, x.rasio_2, x.satuan_3, x.rasio_3))}</td>
-            <td class="py-1 pr-2 text-right font-mono-num">${S().rp(x.hpp_avg)}</td>
-            <td class="py-1 pr-2 text-right font-mono-num font-bold text-blue-600">${S().rp(x.harga_jual_1)} / ${S().esc(x.satuan_1)}</td>
-            <td class="py-1 pr-2 text-right font-mono-num font-bold text-emerald-700">${x.stok_awal ? x.stok_awal.toLocaleString('id-ID') + ' ' + S().esc(x.satuan_1) : '-'}</td>
+            <td class="py-1 pr-2 text-right font-mono-num">${x.hpp_avg !== undefined ? S().rp(x.hpp_avg) : '-'}</td>
+            <td class="py-1 pr-2 text-right font-mono-num font-bold text-blue-600">${x.harga_jual_1 !== undefined ? (S().rp(x.harga_jual_1) + (x.satuan_1 ? ' / ' + S().esc(x.satuan_1) : '')) : '-'}</td>
+            <td class="py-1 pr-2 text-right font-mono-num font-bold text-emerald-700">${x.stok_awal ? x.stok_awal.toLocaleString('id-ID') + (x.satuan_1 ? ' ' + S().esc(x.satuan_1) : '') : '-'}</td>
             <td class="py-1 font-mono-num text-[10px]" style="color:var(--ons-text-soft)">${x.no_batch ? S().esc(x.no_batch) : '-'}${x.tgl_kadaluarsa ? ' (' + S().esc(S().formatEd(x.tgl_kadaluarsa)) + ')' : ''}</td>
           </tr>`).join('')}</tbody>
         </table></div>` +
@@ -9339,7 +9453,7 @@
       const mm = w.getUTCMinutes();
       return { ymd, day: w.getUTCDate(), hour: hh, hhmm: `${pad2(hh)}.${pad2(mm)}` };
     };
-    if (!val) return fromUtcPlus8(new Date());
+    if (!val) return null;
     const raw = String(val).trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
       return { ymd: raw, day: Number(raw.slice(8, 10)), hour: 8, hhmm: '08.00' };
@@ -10019,11 +10133,11 @@
     const allLogs = (st.coldChain || []).filter((l) => {
       const wp = _coldChainWitaParts(l.timestamp);
       const logYm = wp ? wp.ymd.slice(0, 7) : '';
-      if (ym && logYm && logYm !== ym) return false;
+      if (ym && logYm !== ym) return false;
       return isKulkas ? _isKulkasLog(l) : !_isKulkasLog(l);
     });
 
-    const selectedUnit = suhuUnitFilter || (isKulkas ? 'CHILLER-VAKSIN-01' : 'RUANG-APOTEK-01');
+    const selectedUnit = suhuUnitFilter || ('Semua Unit (' + (isKulkas ? 'Chiller / Kulkas' : 'Ruang Apotek') + ')');
     const unitLogs = allLogs.filter((l) => !suhuUnitFilter || l.id_kulkas === suhuUnitFilter);
 
     // Compute stats
@@ -10058,22 +10172,37 @@
     const [yStr, mStr] = ym.split('-');
     const totalDaysInMonth = new Date(Date.UTC(Number(yStr), Number(mStr), 0)).getUTCDate() || 30;
 
+    const _pickShiftSummaryLog = (shiftList) => {
+      if (!shiftList || !shiftList.length) return undefined;
+      const rank = { alarm: 3, warn: 2, normal: 1, none: 0 };
+      return shiftList.slice().sort((a, b) => {
+        const ra = rank[_classifyColdChainStatus(a, isKulkas).level] || 0;
+        const rb = rank[_classifyColdChainStatus(b, isKulkas).level] || 0;
+        if (rb !== ra) return rb - ra;
+        return String((b && b.timestamp) || '').localeCompare(String((a && a.timestamp) || ''));
+      })[0];
+    };
+
     let matrixRowsHtml = '';
     for (let day = 1; day <= totalDaysInMonth; day++) {
       const dayLogs = logsByDay[day] || [];
-      const pagi = dayLogs.find((l) => _resolveColdChainShiftBucket(l) === 'PAGI');
-      const sore = dayLogs.find((l) => _resolveColdChainShiftBucket(l) === 'SORE');
+      const pagiLogs = dayLogs.filter((l) => _resolveColdChainShiftBucket(l) === 'PAGI');
+      const soreLogs = dayLogs.filter((l) => _resolveColdChainShiftBucket(l) === 'SORE');
+      const pagi = _pickShiftSummaryLog(pagiLogs);
+      const sore = _pickShiftSummaryLog(soreLogs);
 
       const pWp = pagi ? _coldChainWitaParts(pagi.timestamp) : null;
       const pSuhu = pagi ? Number(pagi.suhu_celcius).toFixed(1) : '-';
       const pRh = pagi ? ((pagi.kelembapan !== undefined && pagi.kelembapan !== '' ? pagi.kelembapan : 55) + '%') : '-';
-      const pJam = pagi ? ((pWp && pWp.hhmm) || (/\d{2}[:.]\d{2}/.exec(S().formatTgl(pagi.timestamp, true)) || ['-'])[0]) : '-';
+      const pJamBase = pagi ? ((pWp && pWp.hhmm) || (/\d{2}[:.]\d{2}/.exec(S().formatTgl(pagi.timestamp, true)) || ['-'])[0]) : '-';
+      const pJam = (pagi && pagiLogs.length > 1) ? `${pJamBase} (${pagiLogs.length}x)` : pJamBase;
       const pParaf = S().esc(pagi ? (pagi.petugas_id ? pagi.petugas_id.split(' ')[0] : 'OK') : '-');
 
       const sWp = sore ? _coldChainWitaParts(sore.timestamp) : null;
       const sSuhu = sore ? Number(sore.suhu_celcius).toFixed(1) : '-';
       const sRh = sore ? ((sore.kelembapan !== undefined && sore.kelembapan !== '' ? sore.kelembapan : 55) + '%') : '-';
-      const sJam = sore ? ((sWp && sWp.hhmm) || (/\d{2}[:.]\d{2}/.exec(S().formatTgl(sore.timestamp, true)) || ['-'])[0]) : '-';
+      const sJamBase = sore ? ((sWp && sWp.hhmm) || (/\d{2}[:.]\d{2}/.exec(S().formatTgl(sore.timestamp, true)) || ['-'])[0]) : '-';
+      const sJam = (sore && soreLogs.length > 1) ? `${sJamBase} (${soreLogs.length}x)` : sJamBase;
       const sParaf = S().esc(sore ? (sore.petugas_id ? sore.petugas_id.split(' ')[0] : 'OK') : '-');
 
       const pCls = _classifyColdChainStatus(pagi, isKulkas);
@@ -10085,7 +10214,16 @@
       const dayStatusColor = !dayLogs.length ? '#64748B' : (dayHasAlarm ? '#DC2626' : (dayHasWarn ? '#D97706' : '#059669'));
       const pSuhuStyle = pCls.level === 'alarm' ? 'color:#DC2626;' : (pCls.level === 'warn' ? 'color:#D97706;' : '');
       const sSuhuStyle = sCls.level === 'alarm' ? 'color:#DC2626;' : (sCls.level === 'warn' ? 'color:#D97706;' : '');
-      const dayKorektif = (sore && sore.tindakan_korektif && sore.tindakan_korektif !== '-') ? sore.tindakan_korektif : (pagi && pagi.tindakan_korektif && pagi.tindakan_korektif !== '-' ? pagi.tindakan_korektif : '-');
+      const korektifParts = [];
+      const seenKor = new Set();
+      dayLogs.forEach((l) => {
+        const tk = String((l && l.tindakan_korektif) || '').trim();
+        if (tk && tk !== '-' && !seenKor.has(tk)) {
+          seenKor.add(tk);
+          korektifParts.push(tk);
+        }
+      });
+      const dayKorektif = korektifParts.length ? korektifParts.join('; ') : '-';
 
       matrixRowsHtml += `<tr style="border-bottom:1px solid #E2E8F0;${dayRowBg}">
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;">${day}</td>
@@ -10241,7 +10379,7 @@
     const allLogs = (st.coldChain || []).filter((l) => {
       const wp = _coldChainWitaParts(l.timestamp);
       const logYm = wp ? wp.ymd.slice(0, 7) : '';
-      if (targetYm && logYm && logYm !== targetYm) return false;
+      if (targetYm && logYm !== targetYm) return false;
       if (suhuUnitFilter && String(l.id_kulkas || '') !== String(suhuUnitFilter)) return false;
       if (category === 'kulkas') return _isKulkasLog(l);
       if (category === 'ruangan') return !_isKulkasLog(l);
@@ -11168,6 +11306,12 @@
         </div>
         <button onclick="ONSStore.closeModal();bootLoadState(true);" class="ons-btn ons-btn-primary w-full text-xs">Tutup &amp; Segarkan Stok</button>
       </div>`, '540px');
+      if (typeof S().onModalClose === 'function') {
+        S().onModalClose(() => {
+          if (typeof global.renderActiveView === 'function') global.renderActiveView();
+        });
+      }
+      if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
     } catch (e) { global.toast(e.message, 'err'); }
   };
 
@@ -12063,6 +12207,11 @@
       }
     }
 
+    if (createdCount === 0) {
+      global.toast('Tidak ada Surat Pesanan yang berhasil diterbitkan. Periksa data/koneksi lalu coba lagi.', 'warn');
+      return;
+    }
+
     global.toast('Berhasil menerbitkan ' + createdCount + ' Surat Pesanan (SP) terpisah resmi sesuai regulasi BPOM!', 'ok');
     await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
@@ -12710,9 +12859,8 @@
       return hay.includes(rSearch);
     });
 
-    const isCanceledFaktur = (f) => ['DIBATALKAN', 'BATAL'].includes(String((f && f.status_bayar) || '').trim().toUpperCase())
-      || ['DIBATALKAN', 'BATAL'].includes(String((f && f.status_bar) || '').trim().toUpperCase());
-    const isKonsFaktur = (f) => String(f.status_bayar || '').toUpperCase() === 'KONSINYASI' || String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI';
+    const isCanceledFaktur = _isCanceledFakturInv;
+    const isKonsFaktur = _isKonsFakturInv;
     const isDueSoonFaktur = (f) => !isCanceledFaktur(f) && !isKonsFaktur(f) && String(f.status_bayar || '') !== 'LUNAS' && Number(f.sisa_hutang || 0) > 0 && S().daysUntil(f.tgl_jatuh_tempo) <= 7;
 
     const totalPembelianNetto = allFaktur.reduce((s, f) => s + (isCanceledFaktur(f) ? 0 : Number(f.netto_hutang || 0)), 0);
@@ -12727,7 +12875,7 @@
     const filteredFaktur = allFaktur.filter((f) => {
       const kons = isKonsFaktur(f);
       if (fakturListFilter === 'BELUM_LUNAS' && (f.status_bayar === 'LUNAS' || kons || isCanceledFaktur(f))) return false;
-      if (fakturListFilter === 'LUNAS' && f.status_bayar !== 'LUNAS') return false;
+      if (fakturListFilter === 'LUNAS' && (f.status_bayar !== 'LUNAS' || isCanceledFaktur(f))) return false;
       if (fakturListFilter === 'JATUH_TEMPO' && !isDueSoonFaktur(f)) return false;
       if (fakturListFilter === 'KONSINYASI' && !kons) return false;
       if (fakturListPbfFilter && String(f.id_pbf || '') !== fakturListPbfFilter) return false;
@@ -13913,10 +14061,20 @@
     const plans = _readLocalList(PLANS_KEY);
     const s = S().getSellableStok(o.id_obat);
     const du = _resolveDefectaUnitMeta(o);
-    const defaultQty = qtyCustom !== undefined ? Math.max(1, Number(qtyCustom)) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
+    const duFaktor = Math.max(1, Number(du.faktor || 1));
+    const baseSug = S().calcSuggestedOrderQty ? Math.max(1, Number(S().calcSuggestedOrderQty(o, s) || 1)) : 1;
+    const defaultQty = qtyCustom !== undefined
+      ? Math.max(1, Number(qtyCustom))
+      : Math.max(1, Math.ceil(baseSug / duFaktor));
     const exist = plans.find((p) => String(p.id_obat).trim() === sId && String(p.satuan || '').trim().toLowerCase() === String(du.sat || '').trim().toLowerCase());
     if (exist) {
-      exist.kuantitas = Number(exist.kuantitas || 0) + defaultQty;
+      const existFaktor = Math.max(1, Number(exist.faktor_konversi || duFaktor || 1));
+      const addQty = existFaktor !== duFaktor
+        ? Math.max(1, Math.ceil((defaultQty * duFaktor) / existFaktor))
+        : defaultQty;
+      exist.kuantitas = Number(exist.kuantitas || 0) + addQty;
+      if (!exist.faktor_konversi) exist.faktor_konversi = existFaktor;
+      if (!exist.satuan_dasar_obat) exist.satuan_dasar_obat = du.baseSat;
       exist.selected = true;
       if (keterangan) exist.keterangan = keterangan;
     } else {
@@ -14570,8 +14728,8 @@
     const st = S().AppState;
     const allFaktur = st.fakturPbf || [];
     const todayRef = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
-    const isCanceledF = (f) => String(f.status_bayar || '').toUpperCase() === 'DIBATALKAN';
-    const isKonsF = (f) => String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(f.status_bayar || '').toUpperCase() === 'KONSINYASI';
+    const isCanceledF = _isCanceledFakturInv;
+    const isKonsF = _isKonsFakturInv;
     const isDueF = (f) => {
       if (isCanceledF(f) || f.status_bayar === 'LUNAS' || isKonsF(f) || Number(f.sisa_hutang || 0) <= 0) return false;
       const d = S().daysUntil ? S().daysUntil(f.tgl_jatuh_tempo) : 999;
@@ -14581,7 +14739,7 @@
     const filteredF = allFaktur.filter((f) => {
       const kons = isKonsF(f);
       if (fakturListFilter === 'BELUM_LUNAS' && (f.status_bayar === 'LUNAS' || kons || isCanceledF(f))) return false;
-      if (fakturListFilter === 'LUNAS' && f.status_bayar !== 'LUNAS') return false;
+      if (fakturListFilter === 'LUNAS' && (f.status_bayar !== 'LUNAS' || isCanceledF(f))) return false;
       if (fakturListFilter === 'JATUH_TEMPO' && !isDueF(f)) return false;
       if (fakturListFilter === 'KONSINYASI' && !kons) return false;
       if (fakturListPbfFilter && String(f.id_pbf || '') !== fakturListPbfFilter) return false;
@@ -15116,9 +15274,9 @@
 
   function _getKonsinyasiMasukRows(st, allItems) {
     const fakList = Array.isArray(st.fakturPbf) ? st.fakturPbf : [];
-    const isK = (f) => String(f.status_bayar || '').toUpperCase() === 'KONSINYASI' || String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI';
-    const knsFakturs = fakList.filter(isK);
+    const knsFakturs = fakList.filter(_isKonsFakturInv);
     const seenNos = new Set(knsFakturs.map((f) => String(f.no_faktur_pbf || f.id_beli || f.id_faktur || '').trim()).filter(Boolean));
+    const canceledNos = _getCanceledFakturNosInv(st);
     const rows = knsFakturs.map((f) => {
       const noFak = f.no_faktur_pbf || f.id_beli || f.id_faktur || '-';
       const matchBatches = allItems.filter((it) => String(it.no_faktur_pbf || '') === String(noFak));
@@ -15142,8 +15300,9 @@
     // Fallback grouping for seeded consignment batches not tied to fakturPbf row
     const orphanMap = new Map();
     allItems.forEach((it) => {
+      if (['DIBATALKAN', 'BATAL'].includes(String(it.status_batch || '').trim().toUpperCase())) return;
       const noF = String(it.no_faktur_pbf || it.id_batch || '-').trim();
-      if (seenNos.has(noF)) return;
+      if (seenNos.has(noF) || canceledNos.has(noF)) return;
       if (!orphanMap.has(noF)) {
         orphanMap.set(noF, {
           key: 'BATCH:' + noF,
@@ -15221,14 +15380,7 @@
     const knsDrafts = _readLocalList(KONSINYASI_DRAFTS_KEY);
     const qLower = String(konsSearchQ || '').trim().toLowerCase();
 
-    const filteredItems = allItems.filter((it) => {
-      if (fakturKonsinyasiPbfFilter && String(it.id_pbf || '') !== fakturKonsinyasiPbfFilter) return false;
-      if (qLower) {
-        const hay = `${it.nama_dagang || ''} ${it.no_batch || ''} ${it.id_pbf || ''} ${it.no_faktur_pbf || ''}`.toLowerCase();
-        if (!hay.includes(qLower)) return false;
-      }
-      return true;
-    });
+    const filteredItems = _filterActiveKonsItemsInv(st, allItems, fakturKonsinyasiPbfFilter, qLower);
     const filteredTagihan = filteredItems.reduce((s, it) => s + Number(it.tagihan_belum_bayar || 0), 0);
     const filteredTerjual = filteredItems.reduce((s, it) => s + Number(it.qty_terjual || 0), 0);
     const filteredSisa = filteredItems.reduce((s, it) => s + Number(it.qty_sisa || 0), 0);
@@ -16642,14 +16794,7 @@
     const allItems = ((st.konsinyasiSummary || {}).items || []);
     const dt = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     const qLower = String(konsSearchQ || '').trim().toLowerCase();
-    const filteredItems = allItems.filter((it) => {
-      if (fakturKonsinyasiPbfFilter && String(it.id_pbf || '') !== fakturKonsinyasiPbfFilter) return false;
-      if (qLower) {
-        const hay = `${it.nama_dagang || ''} ${it.no_batch || ''} ${it.id_pbf || ''} ${it.no_faktur_pbf || ''}`.toLowerCase();
-        if (!hay.includes(qLower)) return false;
-      }
-      return true;
-    });
+    const filteredItems = _filterActiveKonsItemsInv(st, allItems, fakturKonsinyasiPbfFilter, qLower);
     if (mode === 'masuk') {
       if (konsEntryMode === 'produk') {
         const prodRows = filteredItems.filter((it) => _konsMatchDate(it.tgl_terima || it.tgl_faktur || dt)).map((it, i) => ({
@@ -17492,14 +17637,7 @@
     const pendingTagihan = Number((sum.totals && sum.totals.tagihan_belum_bayar) || 0);
 
     const qLower = String(konsSearchQ || '').trim().toLowerCase();
-    const filteredItems = allItems.filter((it) => {
-      if (fakturKonsinyasiPbfFilter && String(it.id_pbf || '') !== fakturKonsinyasiPbfFilter) return false;
-      if (qLower) {
-        const hay = `${it.nama_dagang || ''} ${it.no_batch || ''} ${it.id_pbf || ''} ${it.no_faktur_pbf || ''}`.toLowerCase();
-        if (!hay.includes(qLower)) return false;
-      }
-      return true;
-    });
+    const filteredItems = _filterActiveKonsItemsInv(st, allItems, fakturKonsinyasiPbfFilter, qLower);
     const filteredTagihan = filteredItems.reduce((s, it) => s + Number(it.tagihan_belum_bayar || 0), 0);
     const filteredTerjual = filteredItems.reduce((s, it) => s + Number(it.qty_terjual || 0), 0);
     const filteredSisa = filteredItems.reduce((s, it) => s + Number(it.qty_sisa || 0), 0);
@@ -18509,7 +18647,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.142.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.143.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

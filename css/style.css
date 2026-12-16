@@ -10410,6 +10410,19 @@ html.dark .ons-glance-tile {
   .ons-desktop-only {
     display: none !important;
   }
+  #topbarConnPill,
+  .ons-conn-pill.hidden {
+    display: none !important;
+  }
+}
+@media (min-width: 1024px) {
+  .ons-conn-pill {
+    display: inline-flex;
+  }
+  #mobileNavDrawer,
+  .ons-drawer-backdrop.lg\:hidden {
+    display: none !important;
+  }
 }
 
 /* Aturan Utama Layar Ponsel (<= 767.98px) */

@@ -956,7 +956,7 @@
       return perms.includes('obat') || perms.includes(compound) || perms.includes('obat:obat');
     }
     if (viewId === 'finance') {
-      return perms.includes('finance') || perms.includes(compound) || ((subTab === 'pnl' || subTab === 'pajak') && hasMod('finance'));
+      return perms.includes('finance') || perms.includes(compound);
     }
     if (viewId === 'sipnap') {
       return perms.includes('sipnap') || perms.includes(compound) || (subTab === 'deadstock' && (perms.includes('sipnap:persediaan') || hasMod('sipnap')));
@@ -3877,9 +3877,13 @@
     let shiftLine = actShift ? ('TERBUKA (' + actShift.id_shift + ')') : 'Semua shift tertutup';
     let selisihLine = '';
     if (refShift) {
-      const sel = Number(refShift.selisih_kas || 0);
       shiftLine = `Ditutup (${refShift.id_shift || '-'} • Kasir: ${refShift.kasir_id || '-'})`;
-      selisihLine = 'Selisih Laci   : ' + (sel === 0 ? 'PAS / KLOP (Rp 0)' : ((sel > 0 ? 'LEBIH +' : 'KURANG -') + rp(Math.abs(sel))));
+      if (refShift._blind_masked || typeof refShift.selisih_kas === 'undefined' || refShift.selisih_kas === null) {
+        selisihLine = 'Selisih Laci   : Blind Count Aktif';
+      } else {
+        const sel = Number(refShift.selisih_kas || 0);
+        selisihLine = 'Selisih Laci   : ' + (sel === 0 ? 'PAS / KLOP (Rp 0)' : ((sel > 0 ? 'LEBIH +' : 'KURANG -') + rp(Math.abs(sel))));
+      }
     }
 
     const nearEdCount = (AppState.stokBatch || []).filter((b) => inBr(b) && String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && daysUntil(b.tgl_kadaluarsa) <= 90).length;
@@ -4150,7 +4154,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.142.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.143.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
