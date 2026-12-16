@@ -5392,8 +5392,8 @@
                   Proyeksi Harga Satuan Konversi:
                 </label>
                 <div class="p-2 rounded-lg border bg-slate-50 dark:bg-slate-800 text-[11px] font-mono-num text-slate-700 dark:text-slate-300 leading-tight">
-                  ${rasioBesar > 1 ? `<div>${satBesar}: <b class="text-indigo-600 dark:text-indigo-400">${S().rp(currentHargaUmum * rasioBesar)}</b></div>` : ''}
-                  ${rasioSedang > 1 ? `<div>${satSedang}: <b class="text-emerald-600 dark:text-emerald-400">${S().rp(currentHargaUmum * rasioSedang)}</b></div>` : ''}
+                  ${rasioBesar > 1 ? `<div>${satBesar}: <b id="simProjSat3_${S().esc(o.id_obat)}" class="text-indigo-600 dark:text-indigo-400">${S().rp(currentHargaUmum * rasioBesar)}</b></div>` : ''}
+                  ${rasioSedang > 1 ? `<div>${satSedang}: <b id="simProjSat2_${S().esc(o.id_obat)}" class="text-emerald-600 dark:text-emerald-400">${S().rp(currentHargaUmum * rasioSedang)}</b></div>` : ''}
                   ${rasioBesar <= 1 && rasioSedang <= 1 ? `<div class="italic text-slate-400">Kemasan Tunggal (${satDasar})</div>` : ''}
                 </div>
               </div>
@@ -5415,7 +5415,7 @@
                 </span>
               </div>
               <div class="flex items-center gap-2 font-mono-num text-[11px]">
-                ${rasioBesar > 1 ? `<span>Proyeksi Laba per ${satBesar}: <b class="font-bold text-emerald-600">${S().rp(marginRp * rasioBesar)}</b></span>` : ''}
+                ${rasioBesar > 1 ? `<span>Proyeksi Laba per ${satBesar}: <b id="simProjLabaSat3_${S().esc(o.id_obat)}" class="font-bold ${marginRp <= 0 ? 'text-red-600' : 'text-emerald-600'}">${S().rp(marginRp * rasioBesar)}</b></span>` : ''}
               </div>
             </div>
           </div>
@@ -5615,12 +5615,24 @@
       memberPriceInp.value = Math.round((newPrice * 0.95) / 100) * 100;
     }
 
+    const marginRp = newPrice - activeHpp;
+    const rasioBesar = Number(data.rasioBesar || 1);
+    const rasioSedang = Number(data.rasioSedang || 1);
+    const projSat3El = document.getElementById(`simProjSat3_${idObat}`);
+    if (projSat3El && rasioBesar > 1) projSat3El.textContent = S().rp(newPrice * rasioBesar);
+    const projSat2El = document.getElementById(`simProjSat2_${idObat}`);
+    if (projSat2El && rasioSedang > 1) projSat2El.textContent = S().rp(newPrice * rasioSedang);
+    const projLabaSat3El = document.getElementById(`simProjLabaSat3_${idObat}`);
+    if (projLabaSat3El && rasioBesar > 1) {
+      projLabaSat3El.textContent = S().rp(marginRp * rasioBesar);
+      projLabaSat3El.className = marginRp <= 0 ? 'font-bold text-red-600' : 'font-bold text-emerald-600';
+    }
+
     const fbBox = document.getElementById(`simFeedbackBox_${idObat}`);
     const statusIcon = document.getElementById(`simStatusIcon_${idObat}`);
     const statusMsg = document.getElementById(`simStatusMsg_${idObat}`);
     if (!fbBox || !statusMsg) return;
 
-    const marginRp = newPrice - activeHpp;
     const marginPct = newPrice > 0 ? Number(((marginRp / newPrice) * 100).toFixed(1)) : 0;
     const satDasar = S().esc(data.satDasar || 'Unit');
 
@@ -5709,6 +5721,22 @@
       global.openObatDetailModal(idObat, 'riwayat-beli');
     }
   };
+
+  function _renderSatuanMarginBadge(hppVal, sellVal, overridePct) {
+    const h = Number(hppVal || 0);
+    const j = Number(sellVal || 0);
+    const pct = (overridePct !== undefined && overridePct !== null)
+      ? Number(overridePct)
+      : ((h > 0 && j > 0) ? Math.round(((j - h) / h) * 100) : null);
+    if (pct === null || !isFinite(pct)) return '-';
+    const cls = pct <= 0
+      ? 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300'
+      : (pct < 10
+        ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300');
+    const prefix = pct > 0 ? '+' : '';
+    return `<span class="px-1.5 py-0.2 rounded ${cls} font-bold text-[10px]">${prefix}${pct}%</span>`;
+  }
 
   global.openObatDetailModal = (idObat, initialTab = 'monograf') => {
     const sId = String(idObat != null ? idObat : '').trim();
@@ -5891,7 +5919,7 @@
                   <td class="font-mono-num text-xs">1 ${S().esc(s1)}</td>
                   <td class="font-mono-num text-xs">${seeCost ? S().rp(o.hpp_avg || 0) : '-'}</td>
                   <td class="font-mono-num font-bold text-blue-600 text-xs">${S().rp(h1)}</td>
-                  <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
+                  <td class="font-mono-num text-xs">${seeCost ? _renderSatuanMarginBadge(o.hpp_avg || 0, h1, m.marginPct) : '-'}</td>
                 </tr>
                 ${valid2 ? `
                 <tr>
@@ -5899,7 +5927,7 @@
                   <td class="font-mono-num text-xs">${r2} ${S().esc(s1)}</td>
                   <td class="font-mono-num text-xs">${seeCost ? S().rp(Number(o.hpp_avg || 0) * r2) : '-'}</td>
                   <td class="font-mono-num font-bold text-emerald-600 text-xs">${S().rp(h2)}</td>
-                  <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
+                  <td class="font-mono-num text-xs">${seeCost ? _renderSatuanMarginBadge(Number(o.hpp_avg || 0) * r2, h2) : '-'}</td>
                 </tr>` : ''}
                 ${valid3 ? `
                 <tr>
@@ -5907,7 +5935,7 @@
                   <td class="font-mono-num text-xs">${r3} ${S().esc(s1)}</td>
                   <td class="font-mono-num text-xs">${seeCost ? S().rp(Number(o.hpp_avg || 0) * r3) : '-'}</td>
                   <td class="font-mono-num font-bold text-indigo-600 dark:text-indigo-400 text-xs">${S().rp(h3)}</td>
-                  <td class="font-mono-num text-xs">${seeCost && m.marginPct !== null ? `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 font-bold text-[10px]">+${m.marginPct}%</span>` : '-'}</td>
+                  <td class="font-mono-num text-xs">${seeCost ? _renderSatuanMarginBadge(Number(o.hpp_avg || 0) * r3, h3) : '-'}</td>
                 </tr>` : ''}
               </tbody>
             </table>
@@ -6982,12 +7010,12 @@
     if (ratioWarnBox) {
       let warnHtml = '';
       if (satD && satS && satD.toLowerCase() === satS.toLowerCase()) {
-        warnHtml = `<div class="p-2 rounded-lg border border-red-300 bg-red-50 text-red-700 text-[11px] font-semibold">Satuan Dasar dan Satuan 2 tidak boleh sama.</div>`;
+        warnHtml = `<div class="p-2 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-200 text-[11px] font-semibold">Satuan Dasar dan Satuan 2 tidak boleh sama.</div>`;
       } else if (satS && satB && rasS > 1 && rasB > 1 && rasB < rasS) {
         const suggestedTotal = rasB * rasS;
-        warnHtml = `<div class="p-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[11px] flex items-center justify-between gap-2">
+        warnHtml = `<div class="p-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-[11px] flex items-center justify-between gap-2">
           <span>1 ${S().esc(satB)} biasanya = ${suggestedTotal} ${S().esc(satD || 'unit')}?</span>
-          <button type="button" onclick="window.fixSatuanRasioBox(${suggestedTotal})" class="ons-btn ons-btn-ghost ons-btn-xs font-bold">Ubah ke ${suggestedTotal}</button>
+          <button type="button" onclick="window.fixSatuanRasioBox(${suggestedTotal})" class="ons-btn ons-btn-ghost ons-btn-xs font-bold text-amber-900 dark:text-amber-200">Ubah ke ${suggestedTotal}</button>
         </div>`;
       }
       ratioWarnBox.innerHTML = warnHtml;
@@ -8737,11 +8765,18 @@
     </div>`;
   }
 
+  function _isOpnameBlindActive() {
+    const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
+    const blindPolicyOn = Boolean(cfg.blind_stock_opname);
+    const canRevealSystem = ['Pemilik', 'APJ'].includes(typeof S().getRole === 'function' ? S().getRole() : '');
+    return blindPolicyOn && !(canRevealSystem && opnameRevealSystem);
+  }
+
   function _renderGudangOpnameTab(st, activeForOpname, rakList, opnameCounted, opnameSelisihUnit, opnameSelisihRp) {
     const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
     const blindPolicyOn = Boolean(cfg.blind_stock_opname);
     const canRevealSystem = ['Pemilik', 'APJ'].includes(typeof S().getRole === 'function' ? S().getRole() : '');
-    const isBlindMode = blindPolicyOn && !(canRevealSystem && opnameRevealSystem);
+    const isBlindMode = _isOpnameBlindActive();
     const infoBanner = `<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl border text-xs ${isBlindMode ? 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200'}">
       <div>
         ${isBlindMode
@@ -10109,7 +10144,7 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
-          <div class="sm:col-span-6 lg:col-span-3">
+          <div class="sm:col-span-6 lg:col-span-2">
             <label for="suhuKategoriInp" class="font-semibold block mb-1">Kategori *</label>
             <select id="suhuKategoriInp" class="ons-select font-bold w-full" onchange="window.handleSuhuKategoriChange(this.value)">
               <option value="KULKAS" ${suhuActiveKategori !== 'ruangan' ? 'selected' : ''}>Kulkas (2–8°C)</option>
@@ -10117,7 +10152,7 @@
             </select>
           </div>
 
-          <div class="sm:col-span-6 lg:col-span-3">
+          <div class="sm:col-span-6 lg:col-span-2">
             <label for="suhuUnitInp" class="font-semibold block mb-1">Unit / Lokasi *</label>
             <input id="suhuUnitInp" list="suhuUnitPresets" class="ons-input font-mono-num w-full" value="${S().esc(suhuUnitFilter || (suhuActiveKategori === 'ruangan' ? 'RUANG-APOTEK-01' : 'CHILLER-VAKSIN-01'))}"/>
             <datalist id="suhuUnitPresets">${currentUnits.map((u) => `<option value="${S().esc(u)}"></option>`).join('')}</datalist>
@@ -10135,17 +10170,17 @@
             })()}
           </div>
 
-          <div class="sm:col-span-3 lg:col-span-1">
+          <div class="sm:col-span-4 lg:col-span-2">
             <label for="suhuNilaiInp" class="font-semibold block mb-1">Suhu (&deg;C) *</label>
             <input id="suhuNilaiInp" type="number" step="0.1" value="${suhuActiveKategori === 'ruangan' ? '22.4' : (latestKulkas ? Number(latestKulkas.suhu_celcius || 4.8).toFixed(1) : '4.8')}" class="ons-input font-mono-num font-bold text-sm w-full"/>
           </div>
 
-          <div class="sm:col-span-3 lg:col-span-1">
+          <div class="sm:col-span-4 lg:col-span-2">
             <label for="suhuHumInp" class="font-semibold block mb-1">RH %</label>
             <input id="suhuHumInp" type="number" min="0" max="100" step="1" value="${suhuActiveKategori === 'ruangan' ? '60' : (latestKulkas ? Number(latestKulkas.kelembapan || 55) : '55')}" class="ons-input font-mono-num text-sm w-full"/>
           </div>
 
-          <div class="sm:col-span-6 lg:col-span-3">
+          <div class="sm:col-span-12 lg:col-span-2">
             <label for="suhuKorektifInp" class="font-semibold block mb-1">Tindakan Korektif</label>
             <input id="suhuKorektifInp" class="ons-input w-full" placeholder="Opsional (wajib bila deviasi)"/>
           </div>
@@ -12335,7 +12370,9 @@
   };
   global.setDefectaSupplierQ = (v) => { global.setMasterSupplierSearch(v); };
 
-  global.openSupplierPbfModal = (idPbf) => {
+  let _supplierModalOpts = null;
+  global.openSupplierPbfModal = (idPbf, opts) => {
+    _supplierModalOpts = (opts && typeof opts === 'object') ? Object.assign({}, opts, { _savedDone: false }) : null;
     const existing = S().AppState.supplierPbf.find((p) => p.id_pbf === idPbf);
     const ex = existing ? _getExtraRecord(SUPPLIER_EXTRA_KEY, existing.id_pbf, existing.nama_pbf) : {};
     S().openModal(`<div class="p-6 space-y-4 text-xs">
@@ -12366,10 +12403,21 @@
         <button onclick="window.submitSupplierPbf('${S().escJs(idPbf || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan Supplier PBF ke Database</button>
       </div>
     </div>`, '580px');
+    if (_supplierModalOpts && (_supplierModalOpts.returnToCreateSp || typeof _supplierModalOpts.onCancel === 'function' || typeof _supplierModalOpts.onDone === 'function') && typeof S().onModalClose === 'function') {
+      const activeOpts = _supplierModalOpts;
+      S().onModalClose(() => {
+        if (activeOpts._savedDone) return;
+        _supplierModalOpts = null;
+        if (typeof activeOpts.onCancel === 'function') return activeOpts.onCancel();
+        if (typeof activeOpts.onDone === 'function') return activeOpts.onDone(null);
+        if (activeOpts.returnToCreateSp && typeof global.reopenCreateSpModal === 'function') return global.reopenCreateSpModal(null);
+      });
+    }
   };
 
   global.submitSupplierPbf = async (idPbf) => {
     try {
+      const activeOpts = _supplierModalOpts;
       const namaPbf = ((document.getElementById('pbfNamaInp') || {}).value || '').trim();
       if (!namaPbf) throw new Error('Nama supplier PBF wajib diisi!');
       const isEdit = Boolean(idPbf);
@@ -12378,7 +12426,7 @@
         min_order: Math.max(0, Number((document.getElementById('pbfMinOrderInp') || {}).value || 0)),
         alamat: ((document.getElementById('pbfAlamatInp') || {}).value || '').trim()
       });
-      await API().callApi('pbf.save', {
+      const res = await API().callApi('pbf.save', {
         id_pbf: idPbf || '',
         nama_pbf: namaPbf,
         kode_cdob: document.getElementById('pbfCdobInp')?.value || '',
@@ -12390,9 +12438,22 @@
         termin_hari: Number(document.getElementById('pbfTerminInp')?.value || 30),
         skor_sla: Number(document.getElementById('pbfSlaInp')?.value || 95)
       }, { isWrite: true });
+      if (activeOpts) activeOpts._savedDone = true;
+      _supplierModalOpts = null;
       S().closeModal();
       global.toast('Data Supplier PBF CDOB berhasil disimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      if (activeOpts) {
+        const savedItem = (res && (res.item || res.pbf || res.data)) || res || null;
+        const pbfList = (S().AppState && S().AppState.supplierPbf) || [];
+        const savedId = (savedItem && savedItem.id_pbf) || idPbf || '';
+        const savedPbf = pbfList.find((p) => savedId && String(p.id_pbf) === String(savedId))
+          || pbfList.find((p) => String(p.nama_pbf || '').trim().toLowerCase() === namaPbf.toLowerCase())
+          || (savedItem && savedItem.id_pbf ? savedItem : null);
+        if (typeof activeOpts.onSave === 'function') activeOpts.onSave(savedPbf);
+        else if (typeof activeOpts.onDone === 'function') activeOpts.onDone(savedPbf);
+        else if (activeOpts.returnToCreateSp && typeof global.reopenCreateSpModal === 'function') global.reopenCreateSpModal(savedPbf);
+      }
       return true;
     } catch (e) {
       global.toast(e.message, 'err');
@@ -13723,7 +13784,7 @@
                         <span>${grnScanState.summary.headerFields} kolom header &bull; <b>${grnScanState.summary.itemCount} baris obat</b> masuk ke tabel GRN di bawah.</span>
                         ${grnScanState.summary.unitConversions && grnScanState.summary.unitConversions.length ? `<div class="mt-0.5 text-emerald-800">Konversi Satuan: ${S().esc(grnScanState.summary.unitConversions.join('; '))}</div>` : ''}
                         ${Number(grnScanState.summary.missingEdCount || 0) > 0 ? `<div class="mt-0.5 text-amber-700 font-bold">&#9888; ${grnScanState.summary.missingEdCount} item: ED belum terbaca — wajib cek &amp; isi tanggal kadaluarsa manual.</div>` : ''}
-                        ${grnScanState.summary.unmatchedLines && grnScanState.summary.unmatchedLines.length ? `<div class="mt-0.5 text-amber-700">Catatan: ${grnScanState.summary.unmatchedLines.length} baris batch belum cocok otomatis ke Master Obat — pilih nama obat manual di tabel bawah.</div>` : ''}
+                        ${grnScanState.summary.unmatchedLines && grnScanState.summary.unmatchedLines.length ? `<div class="mt-1 p-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 space-y-0.5"><div class="font-bold">&#9888; ${grnScanState.summary.unmatchedLines.length} baris batch belum cocok otomatis ke Master Obat (ditambahkan ke tabel di bawah &mdash; pilih nama obat manual):</div>${grnScanState.summary.unmatchedLines.slice(0, 6).map((ln) => `<div class="font-mono-num text-[10px]">&bull; ${S().esc(ln)}</div>`).join('')}${grnScanState.summary.unmatchedLines.length > 6 ? `<div class="text-[10px] italic">...dan ${grnScanState.summary.unmatchedLines.length - 6} baris lainnya</div>` : ''}</div>` : ''}
                       </div>
                     </div>
                   ` : ''}
@@ -13839,15 +13900,17 @@
                     const newMarginPct = (curSell > 0 && hargaPokokPreview > 0) ? Math.round(((curSell - hargaPokokPreview) / curSell) * 100) : null;
                     const isThinMargin = !it.is_bonus && obRef && hargaPokokPreview > 0 && curSell > 0 && (hppBelowJual || newMarginPct < 15);
                     const showCheaperPbf = !it.is_bonus && cheapBuy && cheapBuy.hpp > 0 && hargaPokokPreview > cheapBuy.hpp;
-                    return `<tr>
+                    const isOcrUnmatched = Boolean(it.ocr_unmatched && !it.id_obat);
+                    return `<tr class="${isOcrUnmatched ? 'bg-amber-50/40 dark:bg-amber-950/20' : ''}">
                     <td>
                       <div class="flex items-center gap-1.5 flex-wrap mb-1">
-                        <select class="ons-select text-xs flex-1 min-w-[170px]" onchange="window.updateGrnItem(${idx}, 'id_obat', this.value)">
+                        <select class="ons-select text-xs flex-1 min-w-[170px] ${isOcrUnmatched ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/20' : ''}" onchange="window.updateGrnItem(${idx}, 'id_obat', this.value)">
                           <option value="" ${!it.id_obat ? 'selected' : ''}>-- Pilih Produk --</option>
                           ${st.masterObat.map((o) => `<option value="${S().esc(o.id_obat)}" ${it.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)}</option>`).join('')}
                         </select>
                         <button type="button" onclick="window.toggleGrnItemBonus(${idx})" class="ons-btn text-[10px] py-0.5 px-2 rounded-lg border min-h-0 h-6 font-bold ${it.is_bonus ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 border-slate-300'}" title="Tandai barang bonus / promo ekstra cuma-cuma">${it.is_bonus ? 'BONUS (Rp 0)' : '+ Bonus'}</button>
                       </div>
+                      ${isOcrUnmatched ? `<div class="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">&#9888; Baris OCR belum cocok Master Obat — pilih produk manual${it.ocr_raw_line ? `: <span class="font-mono-num font-normal">${S().esc(it.ocr_raw_line)}</span>` : ''}</div>` : ''}
                       ${it.is_bonus ? '<span class="badge-bpom bpom-bebas text-[9px] font-bold">BARANG BONUS PBF &bull; HPP Rp 0</span>' : `
                       <div class="space-y-0.5 mt-0.5 text-[10px] font-mono-num">
                         ${oldHpp > 0 ? `<div style="color:var(--ons-text-soft)">Beli Terakhir: <b>${S().rp(oldHpp)}</b>${lastBuy && lastBuy.pbf ? ` (${S().esc(lastBuy.pbf)})` : ''}${hppDiffPct > 0 ? ` &bull; <span class="text-red-600 dark:text-red-400 font-bold">Naik +${hppDiffPct}%</span>` : ''}</div>` : ''}
@@ -15391,24 +15454,27 @@
       grnItems[idx].hpp_unit = 0;
     }
     if (key === 'id_obat') {
+      const wasUnmatched = Boolean(grnItems[idx].ocr_unmatched);
+      const prevExtractedHpp = Number(grnItems[idx].hpp_unit || 0);
       Object.keys(grnItems[idx]).forEach((k) => {
         if (k === 'qty_sp' || k.indexOf('sp_') === 0) delete grnItems[idx][k];
       });
       const o = S().AppState.masterObat.find((m) => m.id_obat === val);
       if (o) {
+        grnItems[idx].ocr_unmatched = false;
         grnItems[idx].nama_dagang = o.nama_dagang || '';
         grnItems[idx].satuan = o.satuan_1 || o.satuan_dasar || 'Unit';
         const nextObHpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
         if (grnItems[idx].is_bonus === true) {
           grnItems[idx].prev_hpp = nextObHpp;
           grnItems[idx].hpp_unit = 0;
-        } else {
+        } else if (!(wasUnmatched && prevExtractedHpp > 0)) {
           grnItems[idx].hpp_unit = nextObHpp;
         }
       } else {
         grnItems[idx].nama_dagang = '';
         grnItems[idx].satuan = 'Unit';
-        grnItems[idx].hpp_unit = 0;
+        if (!wasUnmatched) grnItems[idx].hpp_unit = 0;
       }
       return global.renderActiveView();
     }
@@ -15677,13 +15743,17 @@
           if (oldIt.id_obat && Number(oldIt.qty_sp || 0) > 0) spQtyMap[oldIt.id_obat] = Number(oldIt.qty_sp);
         });
         grnItems = parsed.items.map((it) => ({
-          id_obat: it.id_obat,
-          no_batch: it.no_batch,
+          id_obat: it.id_obat || '',
+          nama_dagang: it.nama_dagang || '',
+          satuan: it.satuan || 'Unit',
+          no_batch: it.no_batch || '',
           tgl_kadaluarsa: it.tgl_kadaluarsa || '',
           ed_missing: Boolean(it.ed_missing || !it.tgl_kadaluarsa),
-          qty_sp: spQtyMap[it.id_obat] || 0,
+          qty_sp: it.id_obat ? (spQtyMap[it.id_obat] || 0) : 0,
           qty_dasar: Number(it.qty_dasar || 1),
-          hpp_unit: Number(it.hpp_unit || 0)
+          hpp_unit: Number(it.hpp_unit || 0),
+          ocr_unmatched: Boolean(it.unmatched || !it.id_obat),
+          ocr_raw_line: it.raw_line || ''
         }));
       }
 
@@ -17173,6 +17243,18 @@
       const qtyRet = Number((document.getElementById('knsReturQty') || {}).value || 0);
       const alasan = (document.getElementById('knsReturAlasan') || {}).value || '';
       if (!qtyRet || qtyRet <= 0) return global.toast('Kuantitas penarikan harus lebih dari 0!', 'warn');
+      const st = S().AppState || {};
+      const knsList = (st.konsinyasiSummary && Array.isArray(st.konsinyasiSummary.items)) ? st.konsinyasiSummary.items : [];
+      const knsItem = knsList.find((x) => String(x.id_batch) === String(idBatch));
+      const batchRow = (st.stokBatch || []).find((x) => String(x.id_batch) === String(idBatch));
+      const refObj = knsItem || batchRow;
+      if (refObj && refObj.qty_sisa !== undefined && refObj.qty_sisa !== null) {
+        const availSisa = Math.max(0, Number(refObj.qty_sisa || 0));
+        if (qtyRet > availSisa) {
+          global.toast(`Kuantitas penarikan (${qtyRet}) melebihi sisa stok konsinyasi (${availSisa} unit)!`, 'warn');
+          return false;
+        }
+      }
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Tarik Konsinyasi', plainText: 'Konfirmasi Tarik Konsinyasi:\nTarik ' + qtyRet + ' unit barang konsinyasi dari etalase/gudang?\nAlasan: ' + alasan, confirmText: 'Ya, Tarik Konsinyasi' }))) return;
       const res = await API().callApi('konsinyasi.returnUnsold', {
         id_batch: idBatch,
@@ -18040,7 +18122,9 @@
     const valid2 = !!(sat2 && sat2.toLowerCase() !== sat1.toLowerCase() && ras2 > 1);
     const valid3 = !!(sat3 && sat3.toLowerCase() !== sat1.toLowerCase() && sat3.toLowerCase() !== sat2.toLowerCase() && ras3 > 1);
 
-    const curFisik = Number(opnameDraftQty[idBatch] !== undefined ? opnameDraftQty[idBatch] : (b.qty_sisa || 0));
+    const isBlindMode = _isOpnameBlindActive();
+    const hasDraftVal = opnameDraftQty[idBatch] !== undefined && opnameDraftQty[idBatch] !== null && opnameDraftQty[idBatch] !== '';
+    const curFisik = Math.max(0, Number(hasDraftVal ? opnameDraftQty[idBatch] : (isBlindMode ? 0 : (b.qty_sisa || 0))));
 
     let initQ3 = 0, initQ2 = 0, initQ1 = curFisik;
     if (valid3 && ras3 > 1) {
@@ -18057,7 +18141,7 @@
         <div>
           <span class="badge-bpom bpom-bebas">KALKULATOR HITUNG FISIK OPNAME</span>
           <h3 class="text-base font-extrabold mt-1 text-slate-800 dark:text-slate-100">${S().esc(o.nama_dagang)}</h3>
-          <p class="text-[11px]" style="color:var(--ons-text-soft)">Batch: <b>${S().esc(b.no_batch)}</b> &bull; ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))} &bull; Stok Sistem: <b>${b.qty_sisa} ${S().esc(sat1)}</b></p>
+          <p class="text-[11px]" style="color:var(--ons-text-soft)">Batch: <b>${S().esc(b.no_batch)}</b> &bull; ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))}${isBlindMode ? ' &bull; <span class="font-bold text-amber-600 dark:text-amber-400">Mode Blind (Stok Sistem Disembunyikan)</span>' : ` &bull; Stok Sistem: <b>${b.qty_sisa} ${S().esc(sat1)}</b>`}</p>
         </div>
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 text-slate-400 hover:text-slate-700">&times;</button>
       </div>
@@ -18545,14 +18629,16 @@
               <tbody id="knsGrnItemsTableBody">
                 ${grnItems.length ? grnItems.map((it, idx) => {
                   const subTot = Math.max(0, Number(it.qty_dasar || 0) * Number(it.hpp_unit || 0));
+                  const isOcrUnmatched = Boolean(it.ocr_unmatched && !it.id_obat);
                   return `
-                    <tr>
+                    <tr class="${isOcrUnmatched ? 'bg-amber-50/40 dark:bg-amber-950/20' : ''}">
                       <td class="font-mono-num text-xs text-center">${idx + 1}</td>
                       <td>
-                        <select onchange="window.updateGrnItem(${idx}, 'id_obat', this.value)" class="ons-select text-xs w-full">
+                        <select onchange="window.updateGrnItem(${idx}, 'id_obat', this.value)" class="ons-select text-xs w-full ${isOcrUnmatched ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/20' : ''}">
                           <option value="" ${!it.id_obat ? 'selected' : ''}>-- Pilih Produk --</option>
                           ${allObat.map((o) => `<option value="${S().esc(o.id_obat)}" ${it.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)} (${S().esc(o.satuan_dasar || 'Unit')})</option>`).join('')}
                         </select>
+                        ${isOcrUnmatched ? `<div class="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">&#9888; Baris OCR belum cocok Master Obat — pilih produk manual${it.ocr_raw_line ? `: <span class="font-mono-num font-normal">${S().esc(it.ocr_raw_line)}</span>` : ''}</div>` : ''}
                       </td>
                       <td>
                         <input type="text" oninput="window.updateGrnItemField(${idx}, 'no_batch', this.value)" value="${S().esc(it.no_batch || '')}" placeholder="BATCH..." class="ons-input text-xs font-mono-num"/>
@@ -19281,7 +19367,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.152.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.153.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -19425,6 +19511,7 @@ ${el.outerHTML}
       error: ''
     });
     opnameSessionActive = false;
+    opnameRevealSystem = false;
     opnameDraftQty = {};
     opnameDraftReason = '';
     defectaOrderQty = {};

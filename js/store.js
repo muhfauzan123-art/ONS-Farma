@@ -933,6 +933,9 @@
     const perms = getUserPermissions(AppState.user);
     const hasMod = (m) => perms.includes(m) || perms.some((p) => String(p).startsWith(m + ':'));
     const compound = `${viewId}:${subTab}`;
+    if (viewId === 'billing') return canSeeFinancialCost() && (r === 'Pemilik' || hasMod('billing'));
+    if (viewId === 'doc-engine') return canSeeFinancialCost();
+    if (viewId === 'eresep-prb') return hasMod('klinis') || hasMod('obat');
     if (compound === 'pos:tutup-shift') {
       return perms.includes('pos:tutup-shift') || perms.includes('tutup-shift') || perms.includes('pos');
     }
@@ -1944,7 +1947,7 @@
   }
 
   function closeModal(opts) {
-    const force = Boolean(opts && typeof opts === 'object' && opts.force === true);
+    const force = opts === true || Boolean(opts && typeof opts === 'object' && opts.force === true);
     if (_modalLock && !force) {
       try { if (typeof showToast === 'function') showToast('Transaksi sedang diproses. Mohon tunggu hingga selesai.', 'info'); } catch (_) {}
       return false;
@@ -1957,12 +1960,16 @@
       try { hook(); } catch (_) {}
     }
     const el = document.getElementById('onsModalRoot');
-    if (el) el.remove();
+    if (el) {
+      if (typeof el.remove === 'function') el.remove();
+      else if (el.parentNode) el.parentNode.removeChild(el);
+    }
     const toRestore = _modalPrevFocus;
     _modalPrevFocus = null;
     if (toRestore && typeof toRestore.focus === 'function' && document.body && document.body.contains(toRestore)) {
       try { toRestore.focus({ preventScroll: true }); } catch (_) {}
     }
+    return true;
   }
 
   /**
@@ -3702,7 +3709,7 @@
     }
   }
 
-  function syncConfigPatch(patchObj) {
+  function syncConfigPatch(patchObj, opts) {
     const merged = setStoreSettings(patchObj || {});
     applySyncedConfigExtras(merged);
     try {
@@ -3710,11 +3717,17 @@
       if (api && typeof api.isDemoMode === 'function' && !api.isDemoMode() && typeof api.getSession === 'function' && api.getSession()) {
         const role = getRole();
         if (role === 'Pemilik' || role === 'APJ') {
-          api.callApi('profil.save', { config_json: JSON.stringify(merged) }, { isWrite: true }).catch(() => {});
+          const targetCab = (opts && opts.cabang_id !== undefined) ? opts.cabang_id : 'ONS-01';
+          const callPromise = api.callApi(
+            'profil.save',
+            { cabang_id: targetCab, config_json: JSON.stringify(merged) },
+            { isWrite: true, cabang_id: targetCab }
+          );
+          return Promise.resolve(callPromise).catch(() => merged);
         }
       }
     } catch (_) {}
-    return merged;
+    return Promise.resolve(merged);
   }
 
   function getStoreProfile() {
@@ -4249,7 +4262,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.152.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.153.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

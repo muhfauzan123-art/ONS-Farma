@@ -1854,7 +1854,7 @@
               <select class="ons-select text-xs flex-1" onchange="window.setSpDraftField('pbf', this.value)">
                 ${pbfs.map((p) => `<option value="${S().esc(p.id_pbf)}" ${spDraftPbfId === p.id_pbf ? 'selected' : ''}>${S().esc(p.nama_pbf)} (${S().esc(p.kode_cdob || 'CDOB')})</option>`).join('')}
               </select>
-              <button type="button" onclick="window.ONSStore.closeModal();window.openSupplierPbfModal();" title="Tambah Supplier Baru" class="ons-btn ons-btn-primary text-xs px-2.5 shrink-0">+</button>
+              <button type="button" onclick="window.openSupplierFromCreateSp()" title="Tambah Supplier Baru" class="ons-btn ons-btn-primary text-xs px-2.5 shrink-0">+</button>
             </div>
           </div>
           <div>
@@ -2174,11 +2174,13 @@
     const dueEl = document.getElementById('spDraftDueInp');
     const pemEl = document.getElementById('spDraftPemesanInp');
     const catEl = document.getElementById('spDraftCatatanInp');
+    const srcEl = document.getElementById('spDraftSearchInp');
     if (noEl) spDraftNoSp = String(noEl.value || '').trim();
     if (tglEl && tglEl.value) spDraftTanggal = String(tglEl.value || '').trim();
     if (dueEl) spDraftDueDate = String(dueEl.value || '').trim();
     if (pemEl) spDraftPemesan = String(pemEl.value || '').trim();
     if (catEl) spDraftCatatan = String(catEl.value || '').trim();
+    if (srcEl) spDraftSearch = String(srcEl.value || '');
     if (typeof document.querySelectorAll === 'function') {
       document.querySelectorAll('[data-sp-row][data-sp-field]').forEach((inp) => {
         const idx = Number(inp.getAttribute('data-sp-row'));
@@ -2200,6 +2202,28 @@
       });
     }
   }
+  global.syncCreateSpInputsToState = syncSpDraftDomInputs;
+
+  global.reopenCreateSpModal = (savedPbf) => {
+    if (savedPbf && savedPbf.id_pbf) {
+      spDraftPbfId = savedPbf.id_pbf;
+      if (spDraftPayMethod !== 'TUNAI') {
+        spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
+      }
+    }
+    S().openModal(buildCreateSpModalHtml(), 'full');
+  };
+
+  global.openSupplierFromCreateSp = () => {
+    syncSpDraftDomInputs();
+    S().closeModal();
+    if (typeof global.openSupplierPbfModal === 'function') {
+      global.openSupplierPbfModal('', {
+        returnToCreateSp: true,
+        onDone: (savedPbf) => global.reopenCreateSpModal(savedPbf)
+      });
+    }
+  };
 
   global.saveSpDraftToLocal = () => {
     syncSpDraftDomInputs();
@@ -3727,7 +3751,7 @@
     global.renderActiveView();
   };
 
-  global.applySinglePriceAnalysis = async (idObat) => {
+  global.applySinglePriceAnalysis = (idObat) => withProLock('applySinglePriceAnalysis_' + idObat, async () => {
     const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
     if (!o) return;
     const calc = computePriceDecision(o);
@@ -3753,9 +3777,9 @@
     } catch (e) {
       global.toast(e.message, 'err');
     }
-  };
+  });
 
-  global.applyBulkPriceAnalysis = async () => {
+  global.applyBulkPriceAnalysis = () => withProLock('applyBulkPriceAnalysis', async () => {
     const st = S().AppState;
     const items = (st.masterObat || []).map((o) => {
       const calc = computePriceDecision(o);
@@ -3781,7 +3805,7 @@
     } catch (e) {
       global.toast(e.message, 'err');
     }
-  };
+  });
 
   global.ONSProcurementPro = {
     parseSpItems,

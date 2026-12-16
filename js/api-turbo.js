@@ -317,9 +317,14 @@
     const o = opts || {};
     const ses = getSession();
     const token = o.token !== undefined ? o.token : (ses && ses.token ? ses.token : '');
+    const defBr = (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01';
+    const isOwnerSes = Boolean(ses && ses.user && ses.user.role === 'Pemilik');
+    const explicitDataCab = (isOwnerSes && data && data.cabang_id !== undefined && data.cabang_id !== '')
+      ? String(data.cabang_id).trim()
+      : '';
     const cabang = o.cabang_id !== undefined
       ? o.cabang_id
-      : ((ses && (ses.cabang_id || (ses.user && ses.user.cabang_id))) || (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01');
+      : (explicitDataCab || (ses && (ses.cabang_id || (ses.user && ses.user.cabang_id))) || defBr);
 
     if (isDemoMode()) {
       if (!global.ONSDemoEngine && typeof global._ensureDemoEngineLoaded === 'function') {
@@ -390,7 +395,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.152.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.153.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -568,50 +573,76 @@
       if (!_batchScheduled) {
         _batchScheduled = true;
         queueMicrotask(async () => {
-          const jobs = _batchQueue.splice(0, _batchQueue.length);
+          const allJobs = _batchQueue.splice(0, _batchQueue.length);
           _batchScheduled = false;
-          if (jobs.length === 1) {
-            try { resolve(await callApi(jobs[0].action, jobs[0].data, jobs[0].opts)); } catch (e) { jobs[0].reject(e); }
-            return;
+          const MAX_BATCH_CHUNK = 15;
+          const chunks = [];
+          for (let ci = 0; ci < allJobs.length; ci += MAX_BATCH_CHUNK) {
+            chunks.push(allJobs.slice(ci, ci + MAX_BATCH_CHUNK));
           }
-          const batchHadToken = Boolean(getSession() && getSession().token);
-          const batchScopeTag = _getCacheScopeTag();
-          const batchGen = _cacheGen;
-          const batchHasWrite = jobs.some((j) => (j.opts && j.opts.isWrite) || !_isReadOnlyBatchAction(j.action, j.opts));
-          const maxBatchTimeout = jobs.reduce((mx, j) => Math.max(mx, Number(j.opts && j.opts.timeoutMs) || 0), 0);
-          try {
-            const batchCallOpts = { isWrite: batchHasWrite };
-            if (maxBatchTimeout > 0) batchCallOpts.timeoutMs = maxBatchTimeout;
-            const batchRes = await callApi('batch', {
-              calls: jobs.map((j) => ({ action: j.action, data: j.data }))
-            }, batchCallOpts);
-            const list = (batchRes && batchRes.calls) || [];
-            const postSes = getSession();
-            const sameAuthScope = !batchHadToken || (Boolean(postSes && postSes.token) && _getCacheScopeTag() === batchScopeTag);
-            let sawUnauthorized = false;
-            jobs.forEach((j, idx) => {
-              const r = list[idx];
-              if (r && r.ok) {
-                if (sameAuthScope && !global._isScreenLocked && _cacheGen === batchGen && _isReadOnlyBatchAction(j.action, j.opts)) {
-                  try { setCachedRead(j.action, j.data, r.data, batchScopeTag); } catch (_) {}
-                }
-                j.resolve(r.data);
-              } else {
-                const errCode = Number((r && r.code) || 0);
-                const errMsg = String((r && r.error) || 'Batch call failed');
-                if (errCode === 401 || /sesi tidak valid|telah berakhir/i.test(errMsg)) {
-                  sawUnauthorized = true;
-                }
-                const subErr = new Error(errMsg);
-                subErr.code = errCode || 500;
-                j.reject(subErr);
-              }
-            });
-            if (sawUnauthorized) {
-              _handleUnauthorized();
+          const runChunk = async (jobs) => {
+            if (jobs.length === 1) {
+              try { resolveChunkSingle(jobs[0]); } catch (_) {}
+              return;
             }
-          } catch (err) {
-            jobs.forEach((j) => j.reject(err));
+            const batchHadToken = Boolean(getSession() && getSession().token);
+            const batchScopeTag = _getCacheScopeTag();
+            const batchGen = _cacheGen;
+            const batchHasWrite = jobs.some((j) => (j.opts && j.opts.isWrite) || !_isReadOnlyBatchAction(j.action, j.opts));
+            const maxBatchTimeout = jobs.reduce((mx, j) => Math.max(mx, Number(j.opts && j.opts.timeoutMs) || 0), 0);
+            try {
+              const batchCallOpts = { isWrite: batchHasWrite };
+              if (maxBatchTimeout > 0) batchCallOpts.timeoutMs = maxBatchTimeout;
+              const batchRes = await callApi('batch', {
+                calls: jobs.map((j) => {
+                  const jo = j.opts || {};
+                  const itemData = jo._fresh ? Object.assign({}, j.data || {}, { _fresh: true }) : (j.data || {});
+                  const subCall = { action: j.action, data: itemData };
+                  if (jo.cabang_id !== undefined) subCall.cabang_id = jo.cabang_id;
+                  if (jo.requestId) subCall.request_id = jo.requestId;
+                  if (jo.token !== undefined) subCall.token = jo.token;
+                  return subCall;
+                })
+              }, batchCallOpts);
+              const list = (batchRes && batchRes.calls) || [];
+              const postSes = getSession();
+              const sameAuthScope = !batchHadToken || (Boolean(postSes && postSes.token) && _getCacheScopeTag() === batchScopeTag);
+              let sawUnauthorized = false;
+              jobs.forEach((j, idx) => {
+                const r = list[idx];
+                if (r && r.ok) {
+                  if (!batchHasWrite && sameAuthScope && !global._isScreenLocked && _cacheGen === batchGen && _isReadOnlyBatchAction(j.action, j.opts)) {
+                    try { setCachedRead(j.action, j.data, r.data, batchScopeTag); } catch (_) {}
+                  }
+                  j.resolve(r.data);
+                } else {
+                  const errCode = Number((r && r.code) || 0);
+                  const errMsg = String((r && r.error) || 'Batch call failed');
+                  if (errCode === 401 || /sesi tidak valid|telah berakhir/i.test(errMsg)) {
+                    sawUnauthorized = true;
+                  }
+                  const subErr = new Error(errMsg);
+                  subErr.code = errCode || 500;
+                  j.reject(subErr);
+                }
+              });
+              if (sawUnauthorized) {
+                _handleUnauthorized();
+              }
+            } catch (err) {
+              jobs.forEach((j) => j.reject(err));
+            }
+          };
+          const resolveChunkSingle = async (job) => {
+            try { job.resolve(await callApi(job.action, job.data, job.opts)); } catch (e) { job.reject(e); }
+          };
+          const hasAnyWriteAcrossChunks = allJobs.some((j) => (j.opts && j.opts.isWrite) || !_isReadOnlyBatchAction(j.action, j.opts));
+          if (hasAnyWriteAcrossChunks && chunks.length > 1) {
+            for (let k = 0; k < chunks.length; k++) {
+              await runChunk(chunks[k]);
+            }
+          } else {
+            await Promise.all(chunks.map(runChunk));
           }
         });
       }

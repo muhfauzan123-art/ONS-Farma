@@ -1330,7 +1330,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.152.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.153.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -2520,6 +2520,16 @@
     }).join('');
   }
 
+  function _getActiveBranchShift(st) {
+    const sh = st && st.activeShift;
+    if (!sh) return null;
+    const curBr = st && st.cabangId ? String(st.cabangId).trim() : '';
+    if (curBr && curBr.toUpperCase() !== 'ALL' && sh.cabang_id && String(sh.cabang_id).trim() !== curBr) {
+      return null;
+    }
+    return sh;
+  }
+
   function renderDashboardView() {
     const st = S().AppState;
     const cabId = st.cabangId || 'ONS-01';
@@ -2649,7 +2659,7 @@
       .slice()
       .sort((a, b) => (new Date(a.timestamp || 0).getTime() || 0) - (new Date(b.timestamp || 0).getTime() || 0));
     const latestCold = branchCold.length ? branchCold[branchCold.length - 1] : null;
-    const activeShift = st.activeShift || null;
+    const activeShift = _getActiveBranchShift(st);
     const totalPoinMember = validSales.reduce((a, b) => a + Number(b.poin_didapat || 0), 0);
 
     const auditSys = S().getAuditSystem ? S().getAuditSystem() : { apj_nama: 'Apoteker Penanggung Jawab', kasir_nama: 'Kasir Operasional', items: [] };
@@ -2883,6 +2893,7 @@
       }
     ];
 
+    const canKlinisErx = S().canAccessView('klinis');
     const priorityItems = [
       {
         label: 'Batch Kadaluarsa &amp; Near ED (&le;90h)',
@@ -2903,14 +2914,14 @@
         count: erxAntre,
         dotCls: 'bg-blue-500',
         pillCls: 'bg-blue-500/15 text-blue-600',
-        onClick: canErx ? `navigateView('klinis','erx')` : ''
+        onClick: canKlinisErx ? `navigateView('klinis','erx')` : ''
       },
       {
         label: 'Pasien Kontrol Refill (&le;5 hari)',
         count: prbUrgentCount,
         dotCls: prbUrgentCount ? 'bg-blue-500' : 'bg-slate-400',
         pillCls: 'bg-blue-500/15 text-blue-600',
-        onClick: canErx ? `navigateView('obat','pelanggan')` : ''
+        onClick: (canObat || S().canAccessView('kontak') || canKlinisErx) ? `navigateView('obat','pelanggan')` : ''
       }
     ];
     if (canOnline) {
@@ -3646,7 +3657,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.152.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.153.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -4983,8 +4994,14 @@
     if (!cart) {
       return { subtotal: 0, itemDiscTotal: 0, subAfterItemDisc: 0, diskonGlobal: 0, biayaServis: 0, biayaEmbalase: 0, ongkosKirim: 0, biayaLainnya: 0, totalBiayaTambahan: 0, pajakPpn: 0, pembulatan: 0, grandTotal: 0 };
     }
-    const subtotal = (cart.items || []).reduce((s, it) => s + Number(it.harga_jual || 0) * Number(it.qty || 0), 0);
-    const itemDiscTotal = (cart.items || []).reduce((s, it) => s + Number(it.diskon_item || 0), 0);
+    let subtotal = 0;
+    let itemDiscTotal = 0;
+    (cart.items || []).forEach((it) => {
+      const lineGross = Math.max(0, Number((it && it.harga_jual) || 0) * Number((it && it.qty) || 0));
+      const clampedDisc = Math.min(lineGross, Math.max(0, Number((it && it.diskon_item) || 0)));
+      subtotal += lineGross;
+      itemDiscTotal += clampedDisc;
+    });
     const subAfterItemDisc = Math.max(0, subtotal - itemDiscTotal);
     if (cart.diskon_mode === 'PCT') {
       const pct = Math.min(100, Math.max(0, Number(cart.diskon_input || 0)));
@@ -6339,7 +6356,7 @@
           <button type="button" onclick="window.setPosSubTab('tutup-shift')" class="ons-dash-tab-btn ${posSubTab === 'tutup-shift' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             <span>Tutup Shift Kasir</span>
-            ${st.activeShift ? `<span class="ml-1 inline-block w-2 h-2 rounded-full ${posSubTab === 'tutup-shift' ? 'bg-emerald-300' : 'bg-emerald-500'} animate-pulse"></span>` : ''}
+            ${_getActiveBranchShift(st) ? `<span class="ml-1 inline-block w-2 h-2 rounded-full ${posSubTab === 'tutup-shift' ? 'bg-emerald-300' : 'bg-emerald-500'} animate-pulse"></span>` : ''}
           </button>` : ''}
         </div>
         <div class="hidden md:flex items-center gap-2 text-xs shrink-0" style="color:var(--ons-text-soft)">
@@ -6391,19 +6408,26 @@
       <!-- Shift & Multi-Cart Antrean Bar -->
       <div class="ons-pos-bar px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs rounded-2xl shadow-sm">
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          ${st.activeShift ? `
+          ${(() => {
+            const activeShiftPos = _getActiveBranchShift(st);
+            return activeShiftPos ? `
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300">
               <span class="ons-pos-live-dot"></span>
               <span class="font-extrabold uppercase tracking-wide text-[10px]">SHIFT AKTIF</span>
-              <span class="font-mono-num font-extrabold">${S().esc(st.activeShift.id_shift)}</span>
+              <span class="font-mono-num font-extrabold">${S().esc(activeShiftPos.id_shift)}</span>
               <span class="hidden sm:inline opacity-75 font-mono-num">&bull; ${dailyStats.countToday} trx (${S().rp(dailyStats.omzetToday)})</span>
             </div>
           ` : `
             <button type="button" onclick="window.openBukaShiftModal()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 rounded-xl shadow-sm">+ Buka Shift Kasir</button>
-          `}
+          `;
+          })()}
           <span class="hidden sm:inline mx-1 opacity-25">|</span>
           ${st.carts.map((c, idx) => {
-            const tabTot = (c.items || []).reduce((s, it) => s + Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 0) - Number(it.diskon_item || 0)), 0);
+            const tabTot = (c.items || []).reduce((s, it) => {
+              const g = Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 0));
+              const d = Math.min(g, Math.max(0, Number(it.diskon_item || 0)));
+              return s + Math.max(0, g - d);
+            }, 0);
             return `<div class="inline-flex items-center rounded-xl overflow-hidden border transition-all" style="border-color:${idx === st.activeCartIdx ? '#0066FE' : 'var(--ons-border)'}">
               <button type="button" onclick="window.switchPosCart(${idx})" class="ons-btn rounded-none border-0 text-xs py-1 px-3 min-h-0 h-8 ${idx === st.activeCartIdx ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">
                 <span>${S().esc(c.label)}</span>
@@ -6516,8 +6540,8 @@
                     const ob = it.id_obat ? (posObatMap ? posObatMap.get(it.id_obat) : st.masterObat.find((o) => o.id_obat === it.id_obat)) : null;
                     const nearEdDaysPos = Math.max(1, Number((S().getStoreSettings && S().getStoreSettings().min_ed_jual_bulan) || 3)) * 30;
                     const nearIt = S().getNearEdBatchInfo ? S().getNearEdBatchInfo(it.id_obat, nearEdDaysPos) : { hasNearEd: false };
-                    const grossLine = Number(it.harga_jual || 0) * Number(it.qty || 1);
-                    const discLine = Number(it.diskon_item || 0);
+                    const grossLine = Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 1));
+                    const discLine = Math.min(grossLine, Math.max(0, Number(it.diskon_item || 0)));
                     const netLine = Math.max(0, grossLine - discLine);
                     const hppLine = Number((ob && ob.hpp_avg) || 0) * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1));
                     const itemBelowHpp = hppLine > 0 && netLine < hppLine;
@@ -6892,7 +6916,7 @@
       nominal: nominal,
       keterangan: ket,
       kasir: (st.user && st.user.nama_lengkap) || 'Kasir',
-      shift_id: (st.activeShift && st.activeShift.id_shift) || 'SHF-AKTIF'
+      shift_id: (_getActiveBranchShift(st) && _getActiveBranchShift(st).id_shift) || 'SHF-AKTIF'
     };
     txList.push(newTx);
     _saveCashDrawerTx(txList);
@@ -7557,6 +7581,10 @@
     it.faktor_konversi = chosen.faktor;
     it.harga_jual = chosen.harga;
     it.tier_applied = appliedTier;
+    if (it.diskon_item !== undefined) {
+      const maxLineGross = Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 0));
+      it.diskon_item = Math.min(maxLineGross, Math.max(0, Number(it.diskon_item || 0)));
+    }
 
     return { harga: it.harga_jual, tierApplied: appliedTier, isGrosirAuto };
   }
@@ -8059,6 +8087,8 @@
       if (reqDisc > 0) existing.diskon_item = Number(existing.diskon_item || 0) + reqDisc;
       if (reqSigna) existing.aturan_pakai = reqSigna;
       _repriceCartItem(obat, existing, tierMode);
+      const maxLineGross = Math.max(0, Number(existing.harga_jual || 0) * Number(existing.qty || 0));
+      existing.diskon_item = Math.min(maxLineGross, Math.max(0, Number(existing.diskon_item || 0)));
     } else {
       const itemObj = {
         id_obat: obat.id_obat,
@@ -8073,6 +8103,8 @@
         unitOptions: tmp.unitOptions || []
       };
       _repriceCartItem(obat, itemObj, tierMode);
+      const maxLineGross = Math.max(0, Number(itemObj.harga_jual || 0) * Number(itemObj.qty || 0));
+      itemObj.diskon_item = Math.min(maxLineGross, Math.max(0, Number(itemObj.diskon_item || 0)));
       cart.items.push(itemObj);
     }
     playPosBeep('add');
@@ -9414,7 +9446,8 @@
     }
     const cfgOpen = S().getStoreSettings ? S().getStoreSettings() : {};
     const isOnlineOpen = (typeof navigator === 'undefined' || navigator.onLine !== false) && !(API().isDemoMode && API().isDemoMode());
-    if (isOnlineOpen && !stOpen.activeShift && cfgOpen.wajib_buka_shift !== false && cfgOpen.require_open_shift !== false) {
+    const activeShiftOpen = _getActiveBranchShift(stOpen);
+    if (isOnlineOpen && !activeShiftOpen && cfgOpen.wajib_buka_shift !== false && cfgOpen.require_open_shift !== false) {
       global.toast('Buka Shift Kasir terlebih dahulu sebelum melakukan transaksi.', 'warn');
       if (typeof global.openBukaShiftModal === 'function') global.openBukaShiftModal();
       return;
@@ -9444,7 +9477,10 @@
     const isBelowHpp = cegahRugi && ((estHppCart > 0 && netRevModal < estHppCart) || Boolean(forceSupervisorPin));
     const maxKasirDiscPct = Number(cfgPos.max_kasir_discount_pct !== undefined ? cfgPos.max_kasir_discount_pct : 10);
     const brutoCart = cart.items.reduce((s, it) => s + (Number(it.harga_jual || 0) * Number(it.qty || 0)), 0);
-    const totalDiscCart = Number(cart.diskon_global || 0) + cart.items.reduce((s, it) => s + Number(it.diskon_item || 0), 0);
+    const totalDiscCart = Number(cart.diskon_global || 0) + cart.items.reduce((s, it) => {
+      const lg = Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 0));
+      return s + Math.min(lg, Math.max(0, Number(it.diskon_item || 0)));
+    }, 0);
     const discPctCart = brutoCart > 0 ? Math.round((totalDiscCart / brutoCart) * 1000) / 10 : 0;
     const isOverKasirDisc = !seeCost && maxKasirDiscPct >= 0 && discPctCart > maxKasirDiscPct;
     const todayIsoDebt = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
@@ -9871,7 +9907,8 @@
     }
     const cfgShiftChk = S().getStoreSettings ? S().getStoreSettings() : {};
     const isOnlineShiftChk = (typeof navigator === 'undefined' || navigator.onLine !== false) && !(API().isDemoMode && API().isDemoMode());
-    if (isOnlineShiftChk && !st.activeShift && cfgShiftChk.wajib_buka_shift !== false && cfgShiftChk.require_open_shift !== false) {
+    const activeShiftChk = _getActiveBranchShift(st);
+    if (isOnlineShiftChk && !activeShiftChk && cfgShiftChk.wajib_buka_shift !== false && cfgShiftChk.require_open_shift !== false) {
       global.toast('Buka Shift Kasir terlebih dahulu sebelum melakukan transaksi.', 'warn');
       if (typeof global.openBukaShiftModal === 'function') global.openBukaShiftModal();
       return;
@@ -9910,7 +9947,7 @@
     const netRevChk = Math.max(0, grandTotal - Number(cart.pajak_ppn || 0));
     const isBelowHppPostPoin = cegahRugiChk && estHppChk > 0 && netRevChk < estHppChk;
     const brutoChk = (cart.items || []).reduce((s, it) => s + (Number(it.harga_jual || 0) * Number(it.qty || 0)), 0);
-    const totDiscChk = Number(cart.diskon_global || 0) + (cart.items || []).reduce((s, it) => s + Number(it.diskon_item || 0), 0);
+    const totDiscChk = Number(cart.diskon_global || 0) + tots.itemDiscTotal;
     const discPctChk = brutoChk > 0 ? Math.round((totDiscChk / brutoChk) * 1000) / 10 : 0;
     const mustVerifyPin = Boolean(needsPin || isBelowHppPostPoin || (!seeCostChk && maxDiscChk >= 0 && discPctChk > maxDiscChk));
 
@@ -10013,7 +10050,7 @@
 
     const payload = {
       cabang_id: st.cabangId,
-      shift_id: (st.activeShift && st.activeShift.id_shift) || 'SHF-AKTIF',
+      shift_id: (activeShiftChk && activeShiftChk.id_shift) || 'SHF-AKTIF',
       channel: cart.channel,
       delivery_info: cart.delivery_info || null,
       id_member: cart.id_member,
@@ -10047,7 +10084,12 @@
       dp_bayar: metode === 'PIUTANG' ? piutangDp : 0,
       plafon_kredit: piutangPlafon,
       catatan_piutang: piutangNote,
-      items: cart.items.map((it) => Object.assign({}, it))
+      items: cart.items.map((it) => {
+        const lg = Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 0));
+        return Object.assign({}, it, {
+          diskon_item: Math.min(lg, Math.max(0, Number(it.diskon_item || 0)))
+        });
+      })
     };
 
     // Idempotency: Pin ID checkout ke fingerprint isi keranjang & pembayaran yang stabil.
@@ -10522,8 +10564,9 @@
    */
   global.openCopyResepFromPosModal = () => {
     const st = S().AppState;
-    const curRole = S().getRole ? S().getRole() : ((st.user && st.user.role) || 'Kasir');
-    if (curRole !== 'Pemilik' && curRole !== 'APJ') {
+    const canCopyResep = (S().canSeeFinancialCost && S().canSeeFinancialCost())
+      || (S().canAccessView && S().canAccessView('klinis'));
+    if (!canCopyResep) {
       global.toast('Hanya Apoteker Penanggung Jawab (APJ) / Pemilik yang berwenang menerbitkan Salinan Resep (p.c.c).', 'warn');
       return;
     }
@@ -10611,8 +10654,9 @@
   global.submitCopyResepFromPos = async () => {
     try {
       const st = S().AppState;
-      const curRole = S().getRole ? S().getRole() : ((st.user && st.user.role) || 'Kasir');
-      if (curRole !== 'Pemilik' && curRole !== 'APJ') {
+      const canCopyResep = (S().canSeeFinancialCost && S().canSeeFinancialCost())
+        || (S().canAccessView && S().canAccessView('klinis'));
+      if (!canCopyResep) {
         global.toast('Hanya Apoteker Penanggung Jawab (APJ) / Pemilik yang berwenang menerbitkan Salinan Resep (p.c.c).', 'warn');
         return;
       }
@@ -10663,6 +10707,7 @@
           if (!ci || ci.qty_ambil > 0) {
             if (ci && ci.qty_ambil > 0) {
               const oldQty = Math.max(1, Number(it.qty || 1));
+              const prevDisc = Math.max(0, Number(it.diskon_item || 0));
               const ob = (S().AppState.masterObat || []).find((o) => o.id_obat === it.id_obat);
               const fKonv = Math.max(1, Number(it.faktor_konversi || 1));
               const availBase = (!allowNeg && it.id_obat) ? Math.max(0, S().getSellableStok(it.id_obat) - (usedBaseByObat[it.id_obat] || 0)) : Infinity;
@@ -10672,7 +10717,7 @@
               it.qty = targetQty;
               if (ob) _repriceCartItem(ob, it, tierMode);
               const maxLineTotal = Math.max(0, Number(it.harga_jual || 0) * targetQty);
-              it.diskon_item = Math.min(maxLineTotal, Math.round(Number(it.diskon_item || 0) * (targetQty / oldQty)));
+              it.diskon_item = Math.min(maxLineTotal, Math.round(prevDisc * (targetQty / oldQty)));
               if (it.id_obat) usedBaseByObat[it.id_obat] = (usedBaseByObat[it.id_obat] || 0) + (targetQty * fKonv);
             } else if (it.id_obat) {
               usedBaseByObat[it.id_obat] = (usedBaseByObat[it.id_obat] || 0) + (Math.max(1, Number(it.qty || 1)) * Math.max(1, Number(it.faktor_konversi || 1)));
@@ -10936,9 +10981,17 @@
     const cart = st.carts[st.activeCartIdx] || st.carts[0];
     const member = st.members.find((m) => m.id_member === cart.id_member);
 
+    const cfgRac = (S().getStoreSettings ? S().getStoreSettings() : {}) || {};
+    const defJasaRacik = cfgRac.default_jasa_racik !== undefined ? Math.max(0, Number(cfgRac.default_jasa_racik || 0))
+      : (cfgRac.jasa_racik_default !== undefined ? Math.max(0, Number(cfgRac.jasa_racik_default || 0)) : 5000);
+    const defEmbalase = cfgRac.default_embalase !== undefined ? Math.max(0, Number(cfgRac.default_embalase || 0))
+      : (cfgRac.embalase_default !== undefined ? Math.max(0, Number(cfgRac.embalase_default || 0)) : 2500);
+
     if (!posModalRacikanState.ingredients.length) {
       const todayNum = toLocalYmd_(new Date()).slice(2).replace(/-/g, '');
       posModalRacikanState.noResep = 'R/' + todayNum + '-' + String(Math.floor(100 + Math.random() * 900));
+      posModalRacikanState.jasaRacik = defJasaRacik;
+      posModalRacikanState.embalase = defEmbalase;
     } else if (!posModalRacikanState.noResep) {
       const todayNum = toLocalYmd_(new Date()).slice(2).replace(/-/g, '');
       posModalRacikanState.noResep = 'R/' + todayNum + '-' + String(Math.floor(100 + Math.random() * 900));

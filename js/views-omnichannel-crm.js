@@ -1153,12 +1153,45 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 
+  const _teleRefillLastSyncByBranch = Object.create(null);
+
+  function _getTeleRefillBranchId() {
+    const br = String((S() && S().AppState && S().AppState.cabangId) || '').trim();
+    const def = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    if (!br || br.toUpperCase() === 'ALL') return def;
+    return br;
+  }
+
+  function _getTeleRefillStorageKey() {
+    return TELE_REFILL_KEY + '__' + _getTeleRefillBranchId();
+  }
+
   function _getTeleRefillList() {
+    const st = S() && S().AppState;
+    const br = _getTeleRefillBranchId();
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const branchKey = _getTeleRefillStorageKey();
+    const sharedArr = st && st.sharedSync && Array.isArray(st.sharedSync.tele_refill) ? st.sharedSync.tele_refill : null;
+    if (sharedArr && _teleRefillLastSyncByBranch[br] !== sharedArr) {
+      _teleRefillLastSyncByBranch[br] = sharedArr;
+      try { localStorage.setItem(branchKey, JSON.stringify(sharedArr)); } catch (_) {}
+      return sharedArr.map((x) => Object.assign({}, x));
+    }
     try {
-      const raw = localStorage.getItem(TELE_REFILL_KEY);
+      const raw = localStorage.getItem(branchKey);
       if (raw !== null) {
         const arr = JSON.parse(raw);
         if (Array.isArray(arr)) return arr;
+      }
+      if (br === defBr) {
+        const rawLegacy = localStorage.getItem(TELE_REFILL_KEY);
+        if (rawLegacy !== null) {
+          const legArr = JSON.parse(rawLegacy);
+          if (Array.isArray(legArr)) {
+            localStorage.setItem(branchKey, JSON.stringify(legArr));
+            return legArr;
+          }
+        }
       }
     } catch (e) {
       renderCrmWaView._autoFetched = false;
@@ -1171,13 +1204,50 @@
   }
 
   function _saveTeleRefillList(list, skipSync) {
+    const cleanList = Array.isArray(list) ? list : [];
+    const br = _getTeleRefillBranchId();
+    const branchKey = _getTeleRefillStorageKey();
     try {
-      localStorage.setItem(TELE_REFILL_KEY, JSON.stringify(list || []));
+      localStorage.setItem(branchKey, JSON.stringify(cleanList));
+      const st = S() && S().AppState;
+      if (st) {
+        if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
+        const copy = cleanList.map((x) => Object.assign({}, x));
+        st.sharedSync.tele_refill = copy;
+        _teleRefillLastSyncByBranch[br] = copy;
+      }
       if (!skipSync && typeof global.onsSyncSharedList === 'function') {
-        global.onsSyncSharedList('tele_refill', list || [], 'replace');
+        return Promise.resolve(global.onsSyncSharedList('tele_refill', cleanList, 'replace'));
       }
     } catch (e) {
       renderCrmWaView._autoFetched = false;
+      return Promise.reject(e);
+    }
+    return Promise.resolve({ ok: true });
+  }
+
+  async function _saveTeleRefillWithRollback(nextList, prevList) {
+    const br = _getTeleRefillBranchId();
+    const branchKey = _getTeleRefillStorageKey();
+    try {
+      const res = await _saveTeleRefillList(nextList, false);
+      if (res && res.ok === false) {
+        throw new Error(res.error || 'Sinkronisasi Tele-Refill ke server ditolak.');
+      }
+      return { ok: true };
+    } catch (e) {
+      const rollback = Array.isArray(prevList) ? prevList : [];
+      try {
+        localStorage.setItem(branchKey, JSON.stringify(rollback));
+        const st = S() && S().AppState;
+        if (st) {
+          if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
+          const copy = rollback.map((x) => Object.assign({}, x));
+          st.sharedSync.tele_refill = copy;
+          _teleRefillLastSyncByBranch[br] = copy;
+        }
+      } catch (_) {}
+      return { ok: false, error: (e && e.message) || String(e || 'Gagal menyinkronkan ke server.') };
     }
   }
 
@@ -1527,24 +1597,36 @@
     setOmniSearch: (q) => { omniSearchQ = q; if (typeof global.renderActiveViewDebounced === 'function') global.renderActiveViewDebounced(90); else if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     setTeleRefillSearch: (q) => { teleRefillSearchQ = q || ''; if (typeof global.renderActiveViewDebounced === 'function') global.renderActiveViewDebounced(90); else if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     setTeleRefillFilter: (st) => { teleRefillFilterStatus = st || 'SEMUA'; if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
-    renewTeleRefill: (id) => {
-      const list = _getTeleRefillList();
-      const item = list.find((x) => x.id === id);
+    renewTeleRefill: async (id) => {
+      const prevList = _getTeleRefillList();
+      const nextList = prevList.map((x) => Object.assign({}, x));
+      const item = nextList.find((x) => x.id === id);
       if (!item) return;
       const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
       const nextHabis = S().localYmd ? S().localYmd(30) : toLocalYmdCrm_(30);
       item.tgl_tebus = today;
       item.tgl_habis = nextHabis;
-      _saveTeleRefillList(list);
+      const syncRes = await _saveTeleRefillWithRollback(nextList, prevList);
+      if (!syncRes.ok) {
+        global.toast('Gagal memperbarui jadwal refill: ' + syncRes.error, 'err');
+        if (typeof global.renderActiveView === 'function') global.renderActiveView();
+        return;
+      }
       global.toast('Jadwal refill ' + item.nama_pasien + ' diperbarui +30 hari!', 'ok');
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
     },
     deleteTeleRefill: async (id) => {
-      const target = _getTeleRefillList().find((x) => x.id === id);
+      const prevList = _getTeleRefillList();
+      const target = prevList.find((x) => x.id === id);
       const nameLbl = target ? target.nama_pasien : id;
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Hapus Pantauan Terapi Rutin', plainText: 'Hapus pasien "' + nameLbl + '" dari pantauan terapi rutin?', confirmText: 'Ya, Hapus' }))) return;
-      const list = _getTeleRefillList().filter((x) => x.id !== id);
-      _saveTeleRefillList(list);
+      const nextList = prevList.filter((x) => x.id !== id);
+      const syncRes = await _saveTeleRefillWithRollback(nextList, prevList);
+      if (!syncRes.ok) {
+        global.toast('Gagal menghapus pasien terapi rutin: ' + syncRes.error, 'err');
+        if (typeof global.renderActiveView === 'function') global.renderActiveView();
+        return;
+      }
       global.toast('Pasien dihapus dari pantauan terapi rutin.', 'ok');
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
     },
@@ -1612,7 +1694,7 @@
         </div>
       </div>`, '540px');
     },
-    submitAddTeleRefill: () => {
+    submitAddTeleRefill: async () => {
       const nama = ((document.getElementById('trfNama') || {}).value || '').trim();
       const wa = ((document.getElementById('trfWa') || {}).value || '').trim();
       const obat = ((document.getElementById('trfObat') || {}).value || '').trim();
@@ -1632,9 +1714,10 @@
         return global.toast('Tanggal habis harus valid dan tidak boleh lebih awal dari tanggal tebus terakhir!', 'warning');
       }
 
-      const list = _getTeleRefillList();
+      const prevList = _getTeleRefillList();
+      const nextList = prevList.map((x) => Object.assign({}, x));
       const newId = 'TRF-' + Date.now().toString(36).toUpperCase();
-      list.push({
+      nextList.push({
         id: newId,
         nama_pasien: nama,
         no_wa: wa,
@@ -1644,7 +1727,11 @@
         tgl_habis: tglHabis,
         status_prb: prog
       });
-      _saveTeleRefillList(list);
+      const syncRes = await _saveTeleRefillWithRollback(nextList, prevList);
+      if (!syncRes.ok) {
+        global.toast('Gagal menyimpan pasien terapi rutin ke server: ' + syncRes.error, 'err');
+        return;
+      }
       S().closeModal();
       global.toast('Pasien ' + nama + ' berhasil ditambahkan ke Tele-Refill Tracker!', 'ok');
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
@@ -1719,4 +1806,66 @@
     sendBlastNow,
     processQueueNow
   };
+
+  function _resetOmniCrmDrafts() {
+    _crmLastLoadedTs = 0;
+    renderCrmWaView._autoFetched = false;
+    renderOmnichannelView._autoFetched = false;
+    Object.keys(_teleRefillLastSyncByBranch).forEach((k) => { delete _teleRefillLastSyncByBranch[k]; });
+    omniSearchQ = '';
+    crmSearchQ = '';
+    teleRefillSearchQ = '';
+    teleRefillFilterStatus = 'SEMUA';
+    const st = S() && S().AppState;
+    if (st) {
+      st.crmKontak = [];
+      st.antrianNotif = [];
+      if (st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, 'tele_refill')) {
+        delete st.sharedSync.tele_refill;
+      }
+    }
+  }
+
+  function _snapshotOmniCrmDrafts() {
+    const prevTs = _crmLastLoadedTs;
+    const prevCrmAuto = renderCrmWaView._autoFetched;
+    const prevOmniAuto = renderOmnichannelView._autoFetched;
+    const prevSyncMap = Object.assign({}, _teleRefillLastSyncByBranch);
+    const prevOmniQ = omniSearchQ;
+    const prevCrmQ = crmSearchQ;
+    const prevTrfQ = teleRefillSearchQ;
+    const prevTrfF = teleRefillFilterStatus;
+    const st = S() && S().AppState;
+    const prevKontak = st ? st.crmKontak : undefined;
+    const prevQueue = st ? st.antrianNotif : undefined;
+    const hasPrevTrfSync = Boolean(st && st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, 'tele_refill'));
+    const prevTrfSync = hasPrevTrfSync ? st.sharedSync.tele_refill : undefined;
+    return () => {
+      _crmLastLoadedTs = prevTs;
+      renderCrmWaView._autoFetched = prevCrmAuto;
+      renderOmnichannelView._autoFetched = prevOmniAuto;
+      Object.keys(_teleRefillLastSyncByBranch).forEach((k) => { delete _teleRefillLastSyncByBranch[k]; });
+      Object.assign(_teleRefillLastSyncByBranch, prevSyncMap);
+      omniSearchQ = prevOmniQ;
+      crmSearchQ = prevCrmQ;
+      teleRefillSearchQ = prevTrfQ;
+      teleRefillFilterStatus = prevTrfF;
+      const curSt = S() && S().AppState;
+      if (curSt) {
+        if (prevKontak !== undefined) curSt.crmKontak = prevKontak;
+        if (prevQueue !== undefined) curSt.antrianNotif = prevQueue;
+        if (curSt.sharedSync) {
+          if (hasPrevTrfSync) curSt.sharedSync.tele_refill = prevTrfSync;
+          else delete curSt.sharedSync.tele_refill;
+        }
+      }
+    };
+  }
+
+  if (typeof global._onsRegisterDraftReset === 'function') {
+    global._onsRegisterDraftReset(_resetOmniCrmDrafts, _snapshotOmniCrmDrafts);
+  } else {
+    global._onsPendingDraftResets = global._onsPendingDraftResets || [];
+    global._onsPendingDraftResets.push([_resetOmniCrmDrafts, _snapshotOmniCrmDrafts]);
+  }
 })(window);

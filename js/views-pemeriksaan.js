@@ -168,9 +168,16 @@
     return Math.round((t2 - t1) / 86400000);
   }
 
+  function _normGenderPem(raw) {
+    const jkRaw = String(raw || '').trim().toUpperCase();
+    if (jkRaw === 'P' || jkRaw === 'PEREMPUAN' || jkRaw === 'F' || jkRaw === 'FEMALE' || jkRaw === 'WANITA') return 'P';
+    if (jkRaw === 'L' || jkRaw === 'LAKI-LAKI' || jkRaw === 'LAKI' || jkRaw === 'M' || jkRaw === 'MALE' || jkRaw === 'PRIA') return 'L';
+    return '';
+  }
+
   function evalPemeriksaanStatus(d) {
     const rec = d || {};
-    const jk = String(rec.jenis_kelamin || 'L').toUpperCase() === 'P' ? 'P' : 'L';
+    const jk = _normGenderPem(rec.jenis_kelamin) === 'P' ? 'P' : 'L';
     const usia = Number(rec.usia_tahun || 0);
     const isYouth = usia > 0 && usia < 20;
 
@@ -407,7 +414,7 @@
     if (dg) out.gula = dg;
     const dk = _deltaItem(cur.kolesterol_total, prev.kolesterol_total, 0, 200);
     if (dk) out.kolesterol = dk;
-    const auCeil = String(cur.jenis_kelamin || 'L').toUpperCase() === 'P' ? 6.0 : 7.0;
+    const auCeil = _normGenderPem(cur.jenis_kelamin) === 'P' ? 6.0 : 7.0;
     const dau = _deltaItem(cur.asam_urat, prev.asam_urat, 1, auCeil);
     if (dau) out.asam_urat = dau;
     return out;
@@ -465,7 +472,7 @@
       '--------------------------------',
       'No. Cek   : *' + (rec.id_periksa || '-') + '*',
       'Tanggal   : ' + (S().formatTgl ? S().formatTgl(rec.tanggal) : String(rec.tanggal || '').slice(0, 16)),
-      'Pasien    : *' + (rec.nama_pasien || '-') + '* (' + (rec.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki') + (rec.usia_tahun ? ', ' + rec.usia_tahun + ' th' : '') + ')',
+      'Pasien    : *' + (rec.nama_pasien || '-') + '* (' + (_normGenderPem(rec.jenis_kelamin) === 'P' ? 'Perempuan' : 'Laki-laki') + (rec.usia_tahun ? ', ' + rec.usia_tahun + ' th' : '') + ')',
       stEval.imt_bmi ? ('BB / TB   : ' + (rec.berat_badan ? rec.berat_badan + ' kg' : '-') + ' / ' + (rec.tinggi_badan ? rec.tinggi_badan + ' cm' : '-') + ' (IMT ' + stEval.imt_bmi + ' - ' + metaStatusBadge(stEval.status_bmi).label + ')') : '',
       '--------------------------------'
     ].filter(Boolean);
@@ -978,6 +985,8 @@
     const list = getFilteredRecords(subTab);
     const todayIso = _todayIso();
     const isSupv = S().canSeeFinancialCost();
+    const canClinicalSoap = S().canAccessView ? S().canAccessView('klinis') : isSupv;
+    const canRegisterMemberPem = S().canAccessView ? (S().canAccessView('klinis') || S().canAccessView('pemeriksaan') || S().canAccessView('obat')) : true;
 
     const focusLabels = {
       semua: 'Paket Lengkap 4-in-1',
@@ -1139,11 +1148,11 @@
                       <span class="font-bold text-xs">${S().esc(r.nama_pasien)}</span>
                       ${visitCnt > 1 ? `<button onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-[10px] font-bold hover:opacity-80" title="Lihat grafik & riwayat kunjungan">${visitCnt}x Cek</button>` : ''}
                     </div>
-                    <div class="text-[11px]" style="color:var(--ons-text-soft)">${r.jenis_kelamin === 'P' ? 'P' : 'L'}${r.usia_tahun ? (' · ' + S().esc(r.usia_tahun) + ' th') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''} &bull; <span class="font-mono-num">${S().esc(r.no_wa || 'No. WA belum diisi')}</span></div>
+                    <div class="text-[11px]" style="color:var(--ons-text-soft)">${_normGenderPem(r.jenis_kelamin) === 'P' ? 'P' : 'L'}${r.usia_tahun ? (' · ' + S().esc(r.usia_tahun) + ' th') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''} &bull; <span class="font-mono-num">${S().esc(r.no_wa || 'No. WA belum diisi')}</span></div>
                     <div class="text-[10px] font-mono-num opacity-75">${S().formatTgl(r.tanggal)} &bull; ${S().esc(r.id_periksa)}${r.id_member ? (' &bull; Member ' + S().esc(r.id_member)) : ''}</div>
                     <div class="mt-1 flex flex-wrap gap-1">
                       <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${risk.cls}">${S().esc(risk.label)}</span>
-                      ${!r.id_member ? `<button onclick="window.daftarkanMemberDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="px-1.5 py-0.5 rounded border text-[10px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ Member</button>` : ''}
+                      ${(!r.id_member && canRegisterMemberPem) ? `<button onclick="window.daftarkanMemberDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="px-1.5 py-0.5 rounded border text-[10px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ Member</button>` : ''}
                     </div>
                   </td>
                   ${(subTab === 'semua' || subTab === 'tensi') ? `<td>${renderParamChip(tensiTxt, r.status_tensi || stEv.status_tensi, deltas.tensi, 'mmHg')}${stEv.map_mmhg ? `<div class="text-[10px] font-mono-num opacity-70 mt-0.5">MAP ${S().esc(stEv.map_mmhg)} · PP ${S().esc(stEv.pulse_pressure || '-')}</div>` : ''}${(stEv.status_nadi && stEv.status_nadi !== 'NORMAL') ? `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${metaStatusBadge(stEv.status_nadi).hex}">${S().esc(metaStatusBadge(stEv.status_nadi).label)}</span></div>` : ''}</td>` : ''}
@@ -1166,7 +1175,7 @@
                       <button onclick="window.openWaPemeriksaanModal('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pratinjau</button>
                       <button onclick="window.printPemeriksaanCard('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Kartu Hasil Pasien">Cetak</button>
                       ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Rujukan Dokter IGD" class="ons-btn text-[11px] py-1 px-2 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">Rujukan!</button>` : `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Pengantar Rujukan Dokter" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
-                      ${isSupv ? `<button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>` : ''}
+                      ${canClinicalSoap ? `<button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>` : ''}
                       <button onclick="window.openPemeriksaanModal('${S().escJs(r.id_periksa)}','${S().escJs(subTab)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Ubah</button>
                       ${isSupv ? `<button onclick="window.deletePemeriksaanRecord('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>` : ''}
                     </div>
@@ -1195,7 +1204,7 @@
     let targetVal = 0;
     let targetLabel = '';
     const lastRec = historyAsc[historyAsc.length - 1] || {};
-    const jkLast = String(lastRec.jenis_kelamin || 'L').toUpperCase() === 'P' ? 'P' : 'L';
+    const jkLast = _normGenderPem(lastRec.jenis_kelamin) === 'P' ? 'P' : 'L';
     const isYouthLast = Number(lastRec.usia_tahun || 0) > 0 && Number(lastRec.usia_tahun || 0) < 20;
     if (mode === 'tensi') {
       allNums = historyAsc.flatMap((x) => [Number(x.tensi_sistol || 0), Number(x.tensi_diastol || 0)]).filter((n) => n > 0);
@@ -1868,7 +1877,7 @@
       riwayat_terapi: (prefillRec && prefillRec.riwayat_terapi) || prefillMem.program_prb || ''
     }) : prefillRec) || null;
     const focus = focusParam || 'semua';
-    const canSoap = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+    const canSoap = S().canAccessView ? S().canAccessView('klinis') : ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
     modalFocusParam = focus;
     modalFocusOnly = false;
 
@@ -1946,8 +1955,8 @@
               <div class="md:col-span-2">
                 <label class="font-semibold block mb-1">Gender</label>
                 <select id="chkJk" onchange="window.updatePemeriksaanPreview()" class="ons-select w-full">
-                  <option value="L" ${(!seedIdentity || seedIdentity.jenis_kelamin !== 'P') ? 'selected' : ''}>Laki-laki (L)</option>
-                  <option value="P" ${(seedIdentity && seedIdentity.jenis_kelamin === 'P') ? 'selected' : ''}>Perempuan (P)</option>
+                  <option value="L" ${(!seedIdentity || _normGenderPem(seedIdentity.jenis_kelamin) !== 'P') ? 'selected' : ''}>Laki-laki (L)</option>
+                  <option value="P" ${(seedIdentity && _normGenderPem(seedIdentity.jenis_kelamin) === 'P') ? 'selected' : ''}>Perempuan (P)</option>
                 </select>
               </div>
               <div class="md:col-span-2">
@@ -2178,10 +2187,10 @@
   });
 
   global.catatSoapDariPemeriksaan = async (idPeriksa, silentMode) => {
-    const curRoleSoap = S().getRole ? S().getRole() : '';
-    if (!['Pemilik', 'APJ'].includes(curRoleSoap)) {
-      if (!silentMode) global.toast('Rekam Konseling SOAP Klinis merupakan wewenang APJ / Pemilik.', 'warn');
-      return { ok: false, skipped: true, error: 'Wewenang APJ / Pemilik.' };
+    const canSoap = S().canAccessView ? S().canAccessView('klinis') : ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+    if (!canSoap) {
+      if (!silentMode) global.toast('Akses ditolak: diperlukan izin Layanan Klinis (klinis) untuk mencatat SOAP.', 'warn');
+      return { ok: false, skipped: true, error: 'Izin Layanan Klinis diperlukan.' };
     }
     const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
     if (!rec) return { ok: false, error: 'Data pemeriksaan tidak ditemukan.' };
@@ -2219,6 +2228,10 @@
   };
 
   global.daftarkanMemberDariPemeriksaan = (idPeriksa) => withPemLock('daftarkanMember:' + idPeriksa, async () => {
+    const canRegMember = S().canAccessView ? (S().canAccessView('klinis') || S().canAccessView('pemeriksaan') || S().canAccessView('obat')) : true;
+    if (!canRegMember) {
+      return global.toast('Akses dibatasi: diperlukan izin Pemeriksaan, Klinis, atau Obat untuk mendaftarkan Member.', 'warn');
+    }
     const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
     if (!rec) return;
     if (rec.id_member) {
@@ -2478,7 +2491,7 @@
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;background:#F8FAFC;padding:10px 12px;border-radius:8px;margin-bottom:14px;border:1px solid #E2E8F0;">
         <div><b>Nama Pasien:</b> ${S().esc(rec.nama_pasien)}</div>
-        <div><b>Gender / Usia:</b> ${rec.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}${rec.usia_tahun ? (' / ' + S().esc(rec.usia_tahun) + ' tahun') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''}</div>
+        <div><b>Gender / Usia:</b> ${_normGenderPem(rec.jenis_kelamin) === 'P' ? 'Perempuan' : 'Laki-laki'}${rec.usia_tahun ? (' / ' + S().esc(rec.usia_tahun) + ' tahun') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''}</div>
         <div><b>No. WhatsApp:</b> ${S().esc(rec.no_wa || '-')}</div>
         <div><b>Petugas Pemeriksa:</b> ${S().esc(rec.petugas || '-')}</div>
         ${rec.riwayat_terapi ? `<div style="grid-column:span 2;"><b>Terapi Saat Ini:</b> ${S().esc(rec.riwayat_terapi)}</div>` : ''}
@@ -2584,7 +2597,7 @@
       <!-- DATA PASIEN -->
       <table style="width:100%;font-size:12px;margin-bottom:12px;border-collapse:collapse;">
         <tr><td style="width:150px;padding:2px 0;vertical-align:top;"><b>Nama Pasien</b></td><td style="width:10px;">:</td><td><b>${S().esc(rec.nama_pasien)}</b></td></tr>
-        <tr><td style="padding:2px 0;vertical-align:top;">Jenis Kelamin / Usia</td><td>:</td><td>${rec.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'} / ${rec.usia_tahun ? (S().esc(rec.usia_tahun) + ' Tahun') : '-'}</td></tr>
+        <tr><td style="padding:2px 0;vertical-align:top;">Jenis Kelamin / Usia</td><td>:</td><td>${_normGenderPem(rec.jenis_kelamin) === 'P' ? 'Perempuan' : 'Laki-laki'} / ${rec.usia_tahun ? (S().esc(rec.usia_tahun) + ' Tahun') : '-'}</td></tr>
         <tr><td style="padding:2px 0;vertical-align:top;">Antropometri</td><td>:</td><td>${rec.berat_badan ? ('BB ' + S().esc(rec.berat_badan) + ' kg') : '-'}, ${rec.tinggi_badan ? ('TB ' + S().esc(rec.tinggi_badan) + ' cm') : '-'} ${stEv.imt_bmi ? ('(IMT ' + S().esc(stEv.imt_bmi) + ' kg/m² - ' + S().esc(stEv.status_bmi || 'Normal') + ')') : ''}</td></tr>
         <tr><td style="padding:2px 0;vertical-align:top;">No. Kontak / WA</td><td>:</td><td>${S().esc(rec.no_wa || '-')}</td></tr>
         <tr><td style="padding:2px 0;vertical-align:top;">Keluhan Utama</td><td>:</td><td>${S().esc(rec.keluhan_catatan || 'Pemeriksaan / Skrining Kesehatan Mandiri')}</td></tr>
@@ -2698,7 +2711,7 @@
             const ev = evalPemeriksaanStatus(r);
             return `<tr>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${S().formatTgl(r.tanggal)}<br/>${S().esc(r.id_periksa)}</td>
-              <td style="padding:5px;border:1px solid #CBD5E1;"><b>${S().esc(r.nama_pasien)}</b> (${r.jenis_kelamin === 'P' ? 'P' : 'L'}${r.usia_tahun ? ('/' + S().esc(r.usia_tahun) + 'th') : ''})<br/>WA: ${S().esc(r.no_wa || '-')}</td>
+              <td style="padding:5px;border:1px solid #CBD5E1;"><b>${S().esc(r.nama_pasien)}</b> (${_normGenderPem(r.jenis_kelamin) === 'P' ? 'P' : 'L'}${r.usia_tahun ? ('/' + S().esc(r.usia_tahun) + 'th') : ''})<br/>WA: ${S().esc(r.no_wa || '-')}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.tensi_sistol ? (S().esc(r.tensi_sistol) + '/' + S().esc(r.tensi_diastol) + ' mmHg') : '-'}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.gula_darah ? (S().esc(r.gula_jenis || 'GDS') + ' ' + S().esc(r.gula_darah)) : '-'}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.kolesterol_total ? (S().esc(r.kolesterol_total) + ' mg/dL') : '-'}</td>
@@ -2741,10 +2754,7 @@
     ];
     const rows = list.map((r) => {
       const ev = evalPemeriksaanStatus(r);
-      const jkRaw = String(r.jenis_kelamin || '').trim().toUpperCase();
-      const jkNorm = (jkRaw === 'P' || jkRaw === 'PEREMPUAN' || jkRaw === 'F' || jkRaw === 'FEMALE' || jkRaw === 'WANITA')
-        ? 'P'
-        : ((jkRaw === 'L' || jkRaw === 'LAKI-LAKI' || jkRaw === 'M' || jkRaw === 'MALE' || jkRaw === 'PRIA') ? 'L' : '-');
+      const jkNorm = _normGenderPem(r.jenis_kelamin) || '-';
       return {
         id_periksa: r.id_periksa || '',
         tanggal: _toLocalDateTime(r.tanggal),

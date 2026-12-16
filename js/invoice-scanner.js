@@ -773,13 +773,13 @@
       const k = String(u || '').trim().toLowerCase();
       return UNIT_NORM_MAP[k] || k;
     };
-    const baseUnit = String(matchedObat.satuan_1 || matchedObat.satuan_dasar || 'Tab').trim() || 'Tab';
+    const baseUnit = String((matchedObat && (matchedObat.satuan_1 || matchedObat.satuan_dasar)) || 'Tab').trim() || 'Tab';
     let multiplier = 1;
     let unitNote = qtyConfident ? baseUnit : `${baseUnit} (perlu cek qty)`;
-    const bigUnit = String(matchedObat.satuan_3 !== undefined && matchedObat.satuan_3 !== '' ? matchedObat.satuan_3 : (matchedObat.satuan_besar || '')).toUpperCase();
-    const midUnit = String(matchedObat.satuan_2 !== undefined && matchedObat.satuan_2 !== '' ? matchedObat.satuan_2 : (matchedObat.satuan_sedang || '')).toUpperCase();
-    const bigRatio = Number(matchedObat.rasio_3 !== undefined && matchedObat.rasio_3 !== '' ? matchedObat.rasio_3 : (matchedObat.rasio_besar || 1));
-    const midRatio = Number(matchedObat.rasio_2 !== undefined && matchedObat.rasio_2 !== '' ? matchedObat.rasio_2 : (matchedObat.rasio_sedang || 1));
+    const bigUnit = String((matchedObat && matchedObat.satuan_3 !== undefined && matchedObat.satuan_3 !== '') ? matchedObat.satuan_3 : ((matchedObat && matchedObat.satuan_besar) || '')).toUpperCase();
+    const midUnit = String((matchedObat && matchedObat.satuan_2 !== undefined && matchedObat.satuan_2 !== '') ? matchedObat.satuan_2 : ((matchedObat && matchedObat.satuan_sedang) || '')).toUpperCase();
+    const bigRatio = Number((matchedObat && matchedObat.rasio_3 !== undefined && matchedObat.rasio_3 !== '') ? matchedObat.rasio_3 : ((matchedObat && matchedObat.rasio_besar) || 1));
+    const midRatio = Number((matchedObat && matchedObat.rasio_2 !== undefined && matchedObat.rasio_2 !== '') ? matchedObat.rasio_2 : ((matchedObat && matchedObat.rasio_sedang) || 1));
 
     if (detectedUnit) {
       const detCan = normUnit(detectedUnit);
@@ -838,7 +838,7 @@
       }
     }
 
-    let hppUnit = Number(matchedObat.hpp_terakhir || matchedObat.hpp_avg || 0);
+    let hppUnit = matchedObat ? Number(matchedObat.hpp_terakhir || matchedObat.hpp_avg || 0) : 0;
     if (moneyMatches.length >= 2) {
       // Urutkan: biasanya kolom paling kanan adalah subtotal baris atau pair (harga_satuan, subtotal)
       const explicitTotal = moneyMatches.find((m) => m.isTotalTagged);
@@ -868,7 +868,7 @@
         hppUnit = Math.max(1, Math.round(one.val / multiplier));
       } else {
         // Heuristik: jika nominalnya jauh lebih besar dibanding estimasi HPP * 1.6 (atau tagged TOTAL), anggap total baris
-        const refHpp = Number(matchedObat.hpp_terakhir || matchedObat.hpp_avg || 1000);
+        const refHpp = matchedObat ? Number(matchedObat.hpp_terakhir || matchedObat.hpp_avg || 1000) : 1000;
         if (one.isTotalTagged || (qtyDasar > 1 && one.val >= refHpp * Math.max(2, qtyDasar * 0.45))) {
           hppUnit = Math.max(1, Math.round(one.val / qtyDasar));
         } else {
@@ -878,8 +878,8 @@
     }
 
     return {
-      id_obat: matchedObat.id_obat,
-      nama_dagang: matchedObat.nama_dagang,
+      id_obat: (matchedObat && matchedObat.id_obat) || '',
+      nama_dagang: (matchedObat && matchedObat.nama_dagang) || '',
       no_batch: noBatch || ('B-' + new Date().getFullYear() + '-SCAN'),
       tgl_kadaluarsa: tglEd || '',
       ed_missing: !tglEd,
@@ -973,6 +973,12 @@
       : '';
 
     const chunks = [];
+    const unmatchedChunks = [];
+    const isStandaloneNextItem = (nxtLine) => {
+      if (/^\s*\d+[.)]\s+[A-Za-z]{2,}/.test(nxtLine)) return true;
+      if (/^\s*\d+\s+[A-Za-z]{3,}/.test(nxtLine) && /(?:RP\.?\s*[\d.,]{3,}|@\s*[\d.,]+|\b(?:BATCH|LOT|ED|EXP)\b|\b\d+\s*(?:TABLET|TAB|KAPSUL|KAP|BOX|DUS|STRIP|BOTOL|BTL|PCS|UNIT|TUBE|VIAL)\b)/i.test(nxtLine)) return true;
+      return false;
+    };
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       // Abaikan baris rekap header/footer pajak
@@ -982,12 +988,13 @@
       const match = matchObatInLine(line, obatList);
       if (match) {
         let combined = line;
-        // Cek maksimal 2 baris lanjutan tepat di bawahnya jika tidak menyebut obat lain (sering berisi Batch / ED)
+        // Cek maksimal 2 baris lanjutan tepat di bawahnya jika bukan baris item baru (mis. hanya Batch / ED)
         let look = 1;
         while (look <= 2 && i + look < lines.length) {
           const nxt = lines[i + look];
           if (/^(?:SUBTOTAL|PPN|TOTAL|DISKON|HORMAT|TERBILANG)/i.test(nxt)) break;
           if (matchObatInLine(nxt, obatList)) break;
+          if (isStandaloneNextItem(nxt)) break;
           if (/(?:BATCH|LOT|ED|EXP|QTY|RP|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/20\d{2}|\d{1,2}[-\/]20\d{2}|\b(?:0?[1-9]|1[0-2])[-\/](?:2[4-9]|[3-4]\d)\b|@\s*[\d.,]+)/i.test(nxt)) {
             combined += ' ' + nxt;
             look++;
@@ -997,14 +1004,48 @@
         }
         i += (look - 1);
         chunks.push({ text: combined, obat: match.obat });
-      } else if (/\b(?:BATCH|LOT|ED|EXP)\b/i.test(line) && /\d{3,}/.test(line)) {
-        result.meta.unmatchedLines.push(line);
+      } else {
+        const isHeaderOrMeta = /^(?:FAKTUR\s+(?:PENJUALAN|PAJAK|PBF)|NO\.?\s*(?:FAKTUR|INV(?:OICE)?|DOK(?:UMEN)?|SP|SURAT\s*PESANAN|PO)|FAKTUR\s*NO\.?|SP\s*NO\.?|TGL\.?\s*(?:FAKTUR|JT|TEMPO)|TANGGAL(?:\s*FAKTUR)?|JATUH\s*TEMPO|DUE\s*DATE|T\.?O\.?P\.?|TERMIN|CAR[AE]\s*BAYAR|METODE\s*BAYAR|SYARAT\s*BAYAR|PEMBAYARAN|KEPADA|YTH|NPWP|ALAMAT|TELEPON|TELP|HORMAT\s*KAMI|APOTEKER|PENERIMA|GUDANG|HALAMAN|PAGE|REKENING|TRANSFER|ONGKIR|ONGKOS\s*KIRIM|MATERAI|PEMBULATAN)\b/i.test(line)
+          || /^(?:NO\.?\s+)?(?:KODE|NAMA\s*(?:OBAT|BARANG|PRODUK|ITEM)|DESKRIPSI|URAIAN)\b.*\b(?:QTY|JUMLAH|HARGA|SUBTOTAL|TOTAL)\b/i.test(line)
+          || /^[-=_*.\s]+$/.test(line)
+          || (pbfHit && pbfHit.nama_pbf && line.toLowerCase().includes(String(pbfHit.nama_pbf).toLowerCase()) && !/\b(?:BATCH|LOT|ED|EXP|QTY)\b/i.test(line));
+        const hasItemSignal = (/\b(?:BATCH|LOT|ED|EXP)\b/i.test(line) && /\d/.test(line))
+          || (/^\s*\d+[.)]\s+[A-Za-z]{2,}/.test(line) && /\d/.test(line))
+          || (/(?:RP\.?\s*[\d.,]{3,}|@\s*(?:RP\.?\s*)?[\d.,]+|\b(?:QTY|JML)\s*[:=]?\s*\d+)/i.test(line) && /[A-Za-z]{3,}/.test(line) && /\d/.test(line))
+          || (/\b\d+\s*(?:TABLET|TAB|KAPSUL|KAP|CAPS|BOX|DUS|STRIP|STR|BOTOL|BTL|PCS|TUBE|AMPULE|AMP|VIAL|FLS|FLACON|SACHET|PACK)\b/i.test(line) && /[A-Za-z]{3,}/.test(line) && /\d{4}-\d{2}-\d{2}|\b(?:0?[1-9]|1[0-2])[-\/]20\d{2}|[\d.,]{4,}/.test(line));
+        if (!isHeaderOrMeta && hasItemSignal) {
+          let combinedUn = line;
+          let lookUn = 1;
+          while (lookUn <= 2 && i + lookUn < lines.length) {
+            const nxt = lines[i + lookUn];
+            if (/^(?:SUBTOTAL|PPN|TOTAL|DISKON|HORMAT|TERBILANG)/i.test(nxt)) break;
+            if (matchObatInLine(nxt, obatList)) break;
+            if (isStandaloneNextItem(nxt)) break;
+            if (/(?:BATCH|LOT|ED|EXP|QTY|RP|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/20\d{2}|\d{1,2}[-\/]20\d{2}|\b(?:0?[1-9]|1[0-2])[-\/](?:2[4-9]|[3-4]\d)\b|@\s*[\d.,]+)/i.test(nxt)) {
+              combinedUn += ' ' + nxt;
+              lookUn++;
+            } else {
+              break;
+            }
+          }
+          i += (lookUn - 1);
+          result.meta.unmatchedLines.push(combinedUn);
+          unmatchedChunks.push({ text: combinedUn });
+        }
       }
     }
 
     chunks.forEach((ch) => {
       const it = extractItemFields(ch.text, ch.obat, { noFakturEsc });
       if (it.unit_note) result.meta.unitConversions.push(`${ch.obat.nama_dagang}: ${it.unit_note}`);
+      result.items.push(it);
+    });
+
+    unmatchedChunks.forEach((ch) => {
+      const it = extractItemFields(ch.text, null, { noFakturEsc });
+      it.id_obat = '';
+      it.unmatched = true;
+      it.raw_line = ch.text;
       result.items.push(it);
     });
 
