@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.151.0"/>
+  <meta name="application-version" content="v18.152.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.151.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.152.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.151.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.151.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.152.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.152.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.151.0"></script>
-  <script src="./js/config.js?v=18.151.0"></script>
-  <script src="./js/struk-engine.js?v=18.151.0"></script>
-  <script src="./js/api-turbo.js?v=18.151.0"></script>
-  <script src="./js/store.js?v=18.151.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.151.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.152.0"></script>
+  <script src="./js/config.js?v=18.152.0"></script>
+  <script src="./js/struk-engine.js?v=18.152.0"></script>
+  <script src="./js/api-turbo.js?v=18.152.0"></script>
+  <script src="./js/store.js?v=18.152.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.152.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -282,6 +282,17 @@
               ]
             },
             {
+              viewId: 'billing', label: 'Tagihan & Kwitansi QR', icon: 'finance',
+              desc: 'Terbit tagihan pasien & PRB/kronis multi-bulan, verifikasi bayar GrupBayar, potongan, pengingat WA & kwitansi QR HMAC.',
+              kw: 'tagihan billing prb kronis grupbayar kwitansi qr hmac verifikasi bayar potongan',
+              tabs: [
+                { subTab: 'daftar', label: 'Tagihan Pasien', kw: 'tagihan pasien prb home care terbit multi bulan' },
+                { subTab: 'verifikasi', label: 'Verifikasi Bayar', kw: 'verifikasi bayar bukti transfer qris grupbayar' },
+                { subTab: 'potongan', label: 'Potongan', kw: 'potongan diskon subsidi beasiswa' },
+                { subTab: 'reminder', label: 'Pengingat WA', kw: 'pengingat wa reminder jatuh tempo' }
+              ]
+            },
+            {
               viewId: 'sipnap', label: 'Laporan', icon: 'report',
               desc: 'Laporan Penjualan, Pembelian, Persediaan, Keuangan, SIPNAP Kemenkes & Analisis Pareto.',
               kw: 'laporan penjualan pembelian persediaan keuangan sipnap kemenkes pareto analisis',
@@ -338,6 +349,12 @@
                 { subTab: 'audit', label: 'Log Audit Keamanan', kw: 'log audit aktivitas keamanan riwayat ubah' }
               ]
             },
+            {
+              viewId: 'doc-engine', label: 'Dokumen Resmi (DocEngine)', icon: 'clinical',
+              desc: 'Pemindai templat Google Docs/Sheets/Slides {{...}}, pengisian otomatis & tanda tangan pejabat ber-PIN + QR HMAC.',
+              kw: 'doc engine surat resmi templat google docs sheets slides tanda tangan qr hmac',
+              tabs: []
+            }
 
           ]
         }
@@ -482,7 +499,7 @@
                 <div class="ons-nav-subinner">
                   <div class="ons-submenu-list">
                     ${tabs.map((t) => {
-                      const subAct = isAct && curSub === t.subTab;
+                      const subAct = isAct && (curSub === t.subTab || (item.viewId === 'billing' && curSub === 'tagihan' && t.subTab === 'daftar'));
                       return `<button type="button"
                         data-subnav-id="${item.viewId}:${t.subTab}"
                         onclick="navigateView('${item.viewId}','${t.subTab}')"
@@ -512,7 +529,8 @@
         const st = ONSStore.AppState;
         const tabs = item.tabs || [];
         const curSub = (st.subTabs && st.subTabs[item.viewId]) || (tabs[0] && tabs[0].subTab) || '';
-        const activeTab = tabs.find((t) => t.subTab === curSub) || tabs[0] || null;
+        const matchSub = (item.viewId === 'billing' && curSub === 'tagihan') ? 'daftar' : curSub;
+        const activeTab = tabs.find((t) => t.subTab === matchSub) || tabs[0] || null;
         const chevSvg = '<svg class="w-3 h-3 opacity-45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>';
 
         const trail = activeTab
@@ -543,7 +561,8 @@
           const { item } = findActiveSectionAndItem();
           const tabs = (item && item.tabs) || [];
           const curSub = (st.subTabs && st.subTabs[curView]) || (tabs[0] && tabs[0].subTab) || '';
-          const subKey = curSub ? (curView + ':' + curSub) : '';
+          const effectiveSub = (curView === 'billing' && curSub === 'tagihan') ? 'daftar' : curSub;
+          const subKey = effectiveSub ? (curView + ':' + effectiveSub) : '';
           document.querySelectorAll('[data-nav-row-id]').forEach((el) => {
             el.classList.toggle('active', el.getAttribute('data-nav-row-id') === curView);
           });
@@ -917,7 +936,10 @@
 
       window.closeMobileDrawer = function () {
         const el = document.getElementById('mobileNavDrawer');
-        if (el) el.remove();
+        if (el) {
+          if (typeof el.remove === 'function') el.remove();
+          else if (el.parentNode) el.parentNode.removeChild(el);
+        }
       };
 
       window.navigateView = function (viewId, subTab) {
@@ -928,7 +950,7 @@
         if (viewId === 'pos' && subTab === 'online') { viewId = 'omnichannel'; subTab = ''; }
         if (viewId === 'defecta' && subTab === 'supplier') { viewId = 'kontak'; subTab = 'supplier'; }
         if (viewId === 'obat' && ['supplier', 'pelanggan', 'dokter', 'sales'].includes(subTab)) { viewId = 'kontak'; }
-        if (viewId === 'doc-engine') { viewId = 'faktur'; subTab = 'sp'; }
+        if (viewId === 'billing' && subTab === 'daftar') subTab = 'tagihan';
         if (viewId === 'defecta') {
           viewId = 'faktur';
           if (!subTab || subTab === 'defecta' || subTab === 'order') subTab = 'rencana';
@@ -976,6 +998,7 @@
             pemeriksaan: window.setPemeriksaanTab,
             'crm-wa': (window.ONSViewsOmniCrm && typeof window.ONSViewsOmniCrm.setCrmTab === 'function') ? window.ONSViewsOmniCrm.setCrmTab : null,
             finance: window.setFinanceTab,
+            billing: window.setBillingTab,
             sipnap: window.setSipnapTab,
             analisis: window.setAnalisisTab,
             users: window.setUsersTab,
@@ -2572,7 +2595,10 @@
           _lockTamperObserver = null;
         }
         const ov = document.getElementById('onsPinLockOverlay');
-        if (ov) ov.remove();
+        if (ov) {
+          if (typeof ov.remove === 'function') ov.remove();
+          else if (ov.parentNode) ov.parentNode.removeChild(ov);
+        }
         const rootEl = document.getElementById('appRoot');
         if (rootEl) rootEl.style.visibility = '';
         ['onsModalRoot', 'onsDrawerRoot'].forEach((lid) => {
@@ -2613,6 +2639,23 @@
         const rootEl = document.getElementById('appRoot');
         if (rootEl) rootEl.style.visibility = 'hidden';
         try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
+        if (typeof window.closeOnsFloatMenu === 'function') window.closeOnsFloatMenu();
+        const floatPortal = document.getElementById('onsFloatingMenuPortal');
+        if (floatPortal) {
+          if (typeof floatPortal.remove === 'function') floatPortal.remove();
+          else if (floatPortal.parentNode) floatPortal.parentNode.removeChild(floatPortal);
+        }
+        if (typeof window.closeMobileDrawer === 'function') window.closeMobileDrawer();
+        if (typeof window.closeHeaderAlerts === 'function') window.closeHeaderAlerts();
+        if (typeof document.querySelectorAll === 'function') {
+          document.querySelectorAll('.ons-confirm-overlay').forEach((el) => {
+            try { if (typeof el._onsForceCancel === 'function') el._onsForceCancel(); } catch (_) {}
+            try {
+              if (typeof el.remove === 'function') el.remove();
+              else if (el.parentNode) el.parentNode.removeChild(el);
+            } catch (_) {}
+          });
+        }
         ['onsModalRoot', 'onsDrawerRoot'].forEach((lid) => {
           const el = document.getElementById(lid);
           if (el) {
@@ -2918,7 +2961,10 @@
       let _activeFloatTrigger = null;
       window.closeOnsFloatMenu = function () {
         const old = document.getElementById('onsFloatingMenuPortal');
-        if (old) old.remove();
+        if (old) {
+          if (typeof old.remove === 'function') old.remove();
+          else if (old.parentNode) old.parentNode.removeChild(old);
+        }
         if (_activeFloatTrigger) {
           _activeFloatTrigger.classList.remove('is-open', 'ons-dd-active');
           _activeFloatTrigger.removeAttribute('data-dropdown-open');
@@ -2929,6 +2975,10 @@
       window.toggleOnsDropdown = function (btnEl, ev) {
         if (ev && ev.stopPropagation) ev.stopPropagation();
         if (!btnEl) return;
+        if (window._isScreenLocked || (typeof document !== 'undefined' && document.getElementById('onsPinLockOverlay'))) {
+          window.closeOnsFloatMenu();
+          return;
+        }
         const wasSame = _activeFloatTrigger === btnEl && document.getElementById('onsFloatingMenuPortal');
         window.closeOnsFloatMenu();
         if (wasSame) return;
@@ -3078,10 +3128,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.151.0):
+       * Lazy Module Loader ERP (v18.152.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.151.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.152.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3598,7 +3648,10 @@
 
       window.closeHeaderAlerts = function () {
         const existing = document.getElementById('headerAlertPopover');
-        if (existing) existing.remove();
+        if (existing) {
+          if (typeof existing.remove === 'function') existing.remove();
+          else if (existing.parentNode) existing.parentNode.removeChild(existing);
+        }
         const tb = document.querySelector('.ons-topbar');
         if (tb) tb.classList.remove('is-alert-open');
       };
@@ -4253,7 +4306,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.151.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.152.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

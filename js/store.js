@@ -1833,8 +1833,10 @@
     if (!container || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
     const focusSel = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
     const handler = function (e) {
-      const topOverlay = (typeof document.querySelector === 'function') ? document.querySelector('.ons-confirm-overlay') : null;
-      const trapTarget = topOverlay || container;
+      const confirmOverlay = (typeof document.querySelector === 'function') ? document.querySelector('.ons-confirm-overlay') : null;
+      const topModal = (trapKind === 'drawer' && typeof document.getElementById === 'function') ? document.getElementById('onsModalRoot') : null;
+      if (trapKind === 'drawer' && topModal && !confirmOverlay) return;
+      const trapTarget = confirmOverlay || container;
       if (e.key !== 'Tab' || typeof trapTarget.querySelectorAll !== 'function') return;
       const list = Array.from(trapTarget.querySelectorAll(focusSel)).filter((el) => el.offsetParent !== null);
       if (!list.length) return;
@@ -1882,7 +1884,7 @@
     const maxWidth = isObj ? (widthOrOpts.maxWidth || '680px') : (typeof widthOrOpts === 'string' && widthOrOpts !== 'full' ? widthOrOpts : '680px');
     const back = document.createElement('div');
     back.id = 'onsModalRoot';
-    back.style.zIndex = '10010';
+    back.style.zIndex = '10040';
     if (isSpotlight) {
       back.className = 'ons-modal-backdrop is-spotlight';
       back.innerHTML = `<div class="ons-modal-box" role="dialog" aria-modal="true" style="max-width:${maxWidth};">${html}</div>`;
@@ -3438,6 +3440,11 @@
     setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 2000);
   }
 
+  let _printZoneTimer = null;
+  let _printZonePreTimer = null;
+  let _printZoneFocusTimer = null;
+  let _printZoneCleanupFn = null;
+
   function printHtmlZone(arg1, arg2, arg3) {
     let htmlContent = '';
     let opts = {};
@@ -3455,6 +3462,9 @@
     if (opts && opts.widthMm) {
       htmlContent = `<style>@page{margin:4mm;}</style><div style="width:${Number(opts.widthMm)}mm;max-width:100%;margin:0 auto;">${htmlContent}</div>`;
     }
+    if (typeof _printZoneCleanupFn === 'function') {
+      try { _printZoneCleanupFn(); } catch (_) {}
+    }
     let zone = document.getElementById('onsPrintZone');
     if (!zone) {
       zone = document.createElement('div');
@@ -3467,21 +3477,52 @@
     if (typeof document !== 'undefined' && document.body) {
       document.body.classList.add('ons-is-printing');
     }
+    let cleaned = false;
+    const onVisibility = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') cleanup();
+    };
     const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      if (_printZonePreTimer) { clearTimeout(_printZonePreTimer); _printZonePreTimer = null; }
+      if (_printZoneTimer) { clearTimeout(_printZoneTimer); _printZoneTimer = null; }
+      if (_printZoneFocusTimer) { clearTimeout(_printZoneFocusTimer); _printZoneFocusTimer = null; }
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('afterprint', cleanup);
+        window.removeEventListener('focus', cleanup);
+      }
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+      if (_printZoneCleanupFn === cleanup) _printZoneCleanupFn = null;
       if (zone) zone.innerHTML = '';
       if (typeof document !== 'undefined' && document.body) {
         document.body.classList.remove('ons-is-printing');
       }
     };
-    setTimeout(() => {
-      if (typeof window !== 'undefined' && typeof window.print === 'function') {
-        window.print();
-        setTimeout(cleanup, 1200);
-      }
-    }, 150);
-    if (typeof window !== 'undefined') {
+    _printZoneCleanupFn = cleanup;
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('afterprint', cleanup, { once: true });
     }
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    _printZonePreTimer = setTimeout(() => {
+      _printZonePreTimer = null;
+      if (cleaned) return;
+      if (typeof window !== 'undefined' && typeof window.print === 'function') {
+        window.print();
+        _printZoneFocusTimer = setTimeout(() => {
+          _printZoneFocusTimer = null;
+          if (!cleaned && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('focus', cleanup, { once: true });
+          }
+        }, 300);
+        if (_printZoneFocusTimer && typeof _printZoneFocusTimer.unref === 'function') _printZoneFocusTimer.unref();
+        _printZoneTimer = setTimeout(cleanup, 15000);
+        if (_printZoneTimer && typeof _printZoneTimer.unref === 'function') _printZoneTimer.unref();
+      }
+    }, 150);
   }
 
   /**
@@ -4208,7 +4249,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.151.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.152.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

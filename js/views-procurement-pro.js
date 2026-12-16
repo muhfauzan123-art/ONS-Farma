@@ -768,6 +768,13 @@
     };
 
     return `<div class="space-y-4">
+      <div class="ons-card p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="window.setFakturPilihanData ? window.setFakturPilihanData('FAKTUR') : (window.setFakturTab && window.setFakturTab('faktur'))" class="ons-btn ons-btn-ghost text-xs font-bold">&larr; Kembali ke Daftar Faktur</button>
+          <span class="font-bold" style="color:var(--ons-text-main)">Analisa Margin &amp; Penyesuaian Harga Jual</span>
+        </div>
+        <button type="button" onclick="window.setFakturTab ? window.setFakturTab('faktur') : (window.setFakturPilihanData && window.setFakturPilihanData('FAKTUR'))" class="ons-btn ons-btn-primary text-xs font-bold">Lihat Daftar Faktur</button>
+      </div>
       ${alerts.length ? `
         <div class="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs" style="background:rgba(245,158,11,.10);border-color:rgba(245,158,11,.45)">
           <div>

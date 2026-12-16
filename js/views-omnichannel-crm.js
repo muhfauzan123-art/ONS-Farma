@@ -71,12 +71,20 @@
     return p62 ? ('https://wa.me/' + p62 + q) : ('https://wa.me/' + q);
   }
 
-  async function refreshOmniOrders() {
+  async function refreshOmniOrders(silentOnErr) {
     try {
       const res = await API().callApi('omni.list', {});
       S().AppState.omnichannelOrders = res.items || [];
-      if (typeof global.renderActiveView === 'function') global.renderActiveView();
-    } catch (e) { global.toast(e.message, 'err'); }
+      if ((!silentOnErr || S().AppState.activeView === 'omnichannel') && typeof global.renderActiveView === 'function') {
+        global.renderActiveView();
+      }
+    } catch (e) {
+      if (silentOnErr) {
+        renderOmnichannelView._autoFetched = false;
+      } else {
+        global.toast(e.message, 'err');
+      }
+    }
   }
 
   function loadOmniOrderToPos(idOrder) {
@@ -368,6 +376,10 @@
 
   function renderOmnichannelView() {
     const st = S().AppState;
+    if (!(st.omnichannelOrders || []).length && !renderOmnichannelView._autoFetched) {
+      renderOmnichannelView._autoFetched = true;
+      setTimeout(() => refreshOmniOrders(true), 20);
+    }
     omniFilterStatus = (st.subTabs && st.subTabs.omnichannel) || omniFilterStatus || 'SEMUA';
     const orders = st.omnichannelOrders || [];
     const cntBaru = orders.filter((x) => x.status_order === 'BARU').length;
@@ -464,7 +476,11 @@
   }
 
   let _crmLastLoadedTs = 0;
-  global._resetCrmCooldown = () => { _crmLastLoadedTs = 0; };
+  global._resetCrmCooldown = () => {
+    _crmLastLoadedTs = 0;
+    renderCrmWaView._autoFetched = false;
+    renderOmnichannelView._autoFetched = false;
+  };
   async function loadCrmAndQueue(force) {
     if (!force && _crmLastLoadedTs && (Date.now() - _crmLastLoadedTs) < 45000) return;
     const call = (API() && (API().callBatched || API().callApi)).bind(API());
@@ -1393,13 +1409,19 @@
   }
 
   function renderCrmWaView() {
-    if (!S().canSeeFinancialCost()) {
-      return `<div class="ons-card p-6 text-center text-sm">Akses Pusat CRM WhatsApp &amp; Broadcast khusus untuk Pemilik &amp; APJ.</div>`;
+    const canAccessCrm = S().canAccessView ? S().canAccessView('crm-wa') : (S().canSeeFinancialCost ? S().canSeeFinancialCost() : false);
+    if (!canAccessCrm) {
+      return `<div class="ons-card p-6 text-center text-sm">Akses Pusat CRM WhatsApp &amp; Broadcast dibatasi. Minta Pemilik mengaktifkan izin <code>crm-wa</code> pada peran Anda.</div>`;
     }
     const st = S().AppState;
-    crmTab = (st.subTabs && st.subTabs['crm-wa']) || crmTab || 'kontak';
-    if (!['kontak', 'blast', 'antrean', 'tele-refill'].includes(crmTab)) {
-      crmTab = 'kontak';
+    const allCrmTabs = ['kontak', 'blast', 'antrean', 'tele-refill'];
+    const canCrmTab = (tid) => !S().canAccessSubTab || S().canAccessSubTab('crm-wa', tid);
+    const allowedCrmTabs = allCrmTabs.filter(canCrmTab);
+    const firstCrmTab = allowedCrmTabs[0] || 'kontak';
+    crmTab = (st.subTabs && st.subTabs['crm-wa']) || crmTab || firstCrmTab;
+    if (!allCrmTabs.includes(crmTab) || (allowedCrmTabs.length && !canCrmTab(crmTab))) {
+      crmTab = firstCrmTab;
+      if (st.subTabs) st.subTabs['crm-wa'] = crmTab;
     }
 
     if (!(st.crmKontak || []).length && !renderCrmWaView._autoFetched) {

@@ -78,6 +78,18 @@
       return true;
     });
   };
+  function _getReturBatchQtyInfo(b) {
+    const stUp = String((b && b.status_batch) || 'AKTIF').trim().toUpperCase();
+    const qtyKar = Number((b && b.qty_karantina) || 0);
+    const qtySisa = Number((b && b.qty_sisa) || 0);
+    if (stUp.includes('KARANTINA') && qtyKar > 0) {
+      return { ok: true, isKarantina: true, maxQty: qtyKar, label: `[KARANTINA: ${qtyKar} unit]` };
+    }
+    if (stUp === 'AKTIF' && qtySisa > 0) {
+      return { ok: true, isKarantina: false, maxQty: qtySisa, label: `Sisa ${qtySisa}` };
+    }
+    return { ok: false, isKarantina: false, maxQty: 0, label: '' };
+  }
 
   let masterTab = 'obat'; // obat | supplier | pelanggan | dokter | sales
   let masterFilterGol = '';
@@ -866,7 +878,7 @@
                 <div class="ons-stock-track"><div class="ons-stock-fill ${m.stokTone.fillCls || ''}" style="width:${Math.max(m.isZero ? 0 : 4, Math.min(100, m.pct))}%;background:${m.stokTone.bar}"></div></div>
                 <div class="flex items-center justify-between text-[10px] font-mono-num text-slate-400">
                   <span>Min: ${m.min !== null ? m.min : '-'} &bull; Max: ${m.max !== null ? m.max : '-'}</span>
-                  ${m.stok > 0 && (valid2 || valid3) ? `<span class="truncate ml-1">&approx; ${sBreakdown}</span>` : ''}
+                  ${m.stok > 0 && (valid2 || valid3) ? `<span class="truncate ml-1">&approx; ${S().esc(sBreakdown)}</span>` : ''}
                 </div>
                 ${m.isCritical ? `
                 <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="ons-btn ons-btn-emerald ons-btn-xs w-full font-bold flex items-center justify-center gap-1 shadow-xs" title="Masukkan kekurangan stok ke Rencana Pemesanan SP">
@@ -897,7 +909,7 @@
           </div>
           <div class="pt-2 border-t flex flex-wrap items-center justify-between gap-2" style="border-color:var(--ons-border)">
             <div>
-              ${seeCost ? `<div class="text-[11px] font-mono-num" style="color:var(--ons-text-soft)">HPP ${S().rp(o.hpp_avg || o.hpp_terakhir || 0)}${m.marginPct !== null ? ` &bull; <b class="text-emerald-600">+${m.marginPct}%</b>` : ''}</div>` : `<div class="text-[10.5px]" style="color:var(--ons-text-soft)">${formatKonversiRasio(s1, s2, r2, s3, r3)}</div>`}
+              ${seeCost ? `<div class="text-[11px] font-mono-num" style="color:var(--ons-text-soft)">HPP ${S().rp(o.hpp_avg || o.hpp_terakhir || 0)}${m.marginPct !== null ? ` &bull; <b class="text-emerald-600">+${m.marginPct}%</b>` : ''}</div>` : `<div class="text-[10.5px]" style="color:var(--ons-text-soft)">${S().esc(formatKonversiRasio(s1, s2, r2, s3, r3))}</div>`}
             </div>
             ${actionButtons(o)}
           </div>
@@ -996,14 +1008,14 @@
                     <span class="text-[10px] uppercase font-bold" style="color:${m.stokTone.color}">${m.stokTone.label}</span>
                   </div>
                   ${m.stok > 0 && (valid2 || valid3) ? `
-                  <div class="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5" title="${sBreakdown}">&approx; ${sBreakdown}</div>
+                  <div class="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5" title="${S().esc(sBreakdown)}">&approx; ${S().esc(sBreakdown)}</div>
                   ` : ''}
                   <div class="ons-stock-track mt-1"><div class="ons-stock-fill ${m.stokTone.fillCls || ''}" style="width:${Math.max(m.isZero ? 0 : 4, Math.min(100, m.pct))}%;background:${m.stokTone.bar}"></div></div>
                   <div class="flex items-center justify-between text-[10px] font-mono-num text-slate-400 mt-0.5">
                     <span>Min: ${m.min !== null ? m.min : '-'}</span>
                     <span>Max: ${m.max !== null ? m.max : '-'}</span>
                   </div>
-                  ${valid2 || valid3 ? `<div class="text-[10px] font-mono-num mt-0.5" style="color:var(--ons-text-soft)">${formatKonversiRasio(s1, s2, r2, s3, r3)}</div>` : ''}
+                  ${valid2 || valid3 ? `<div class="text-[10px] font-mono-num mt-0.5" style="color:var(--ons-text-soft)">${S().esc(formatKonversiRasio(s1, s2, r2, s3, r3))}</div>` : ''}
                   ${m.isCritical ? `
                   <button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Master Obat')" class="mt-1.5 w-full ons-btn ons-btn-emerald ons-btn-xs font-bold flex items-center justify-center gap-1 shadow-xs" title="1-Klik Masukkan ke Keranjang Defecta / SP">
                     <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>+ Defecta</span>
@@ -5610,7 +5622,7 @@
 
     const marginRp = newPrice - activeHpp;
     const marginPct = newPrice > 0 ? Number(((marginRp / newPrice) * 100).toFixed(1)) : 0;
-    const satDasar = data.satDasar || 'Unit';
+    const satDasar = S().esc(data.satDasar || 'Unit');
 
     fbBox.className = 'p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2';
 
@@ -5798,7 +5810,7 @@
           </div>
           <div class="p-2.5 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div style="color:var(--ons-text-soft)">Konversi Multi-Satuan</div>
-            <div class="text-xs font-mono-num font-bold text-slate-800 dark:text-slate-200 mt-1">${formatKonversiRasio(s1, s2, r2, s3, r3)}</div>
+            <div class="text-xs font-mono-num font-bold text-slate-800 dark:text-slate-200 mt-1">${S().esc(formatKonversiRasio(s1, s2, r2, s3, r3))}</div>
           </div>
         </div>
 
@@ -5837,7 +5849,7 @@
             </div>
             <div class="sm:col-span-2 py-1 border-b border-slate-200 dark:border-slate-700">
               <span style="color:var(--ons-text-soft)">Konversi Multi-Satuan:</span>
-              <span class="font-mono-num font-semibold ml-2">${formatKonversiRasio(s1, s2, r2, s3, r3)}</span>
+              <span class="font-mono-num font-semibold ml-2">${S().esc(formatKonversiRasio(s1, s2, r2, s3, r3))}</span>
             </div>
             ${subNames.length ? `
             <div class="sm:col-span-2 py-1">
@@ -8249,10 +8261,10 @@
     const sStk = document.getElementById('impStatStock');
     const pTitle = document.getElementById('impProgTitle');
 
-    const addLog = (msg) => {
+    const addLog = (msg, isTrustedHtml) => {
       if (logEl) {
         const div = document.createElement('div');
-        div.innerHTML = msg;
+        div.innerHTML = isTrustedHtml ? String(msg || '') : S().esc(String(msg || ''));
         logEl.appendChild(div);
         logEl.scrollTop = logEl.scrollHeight;
       }
@@ -8302,7 +8314,7 @@
           lastErr = e;
           const isBusy = (e.message && /sibuk|busy|lock|timeout|melebihi/i.test(e.message)) || e.code === 503 || e.code === 504;
           if (isBusy && attempt < 3) {
-            addLog(`<span class="text-amber-600 dark:text-amber-400 font-bold">Server sedang padat. Menunggu 2 detik lalu mencoba ulang batch ${chunkNumber} (Percobaan ${attempt + 1}/3)...</span>`);
+            addLog(`<span class="text-amber-600 dark:text-amber-400 font-bold">Server sedang padat. Menunggu 2 detik lalu mencoba ulang batch ${chunkNumber} (Percobaan ${attempt + 1}/3)...</span>`, true);
             await new Promise((res) => setTimeout(res, 2000));
           } else {
             break;
@@ -8311,7 +8323,7 @@
       }
 
       if (!chunkSuccess) {
-        addLog(`<span class="text-red-500 font-bold">Batch ${chunkNumber} gagal: ${lastErr ? lastErr.message : 'Kesalahan jaringan'}</span>`);
+        addLog(`<span class="text-red-500 font-bold">Batch ${chunkNumber} gagal: ${S().esc(lastErr ? lastErr.message : 'Kesalahan jaringan')}</span>`, true);
         if (btnSubmit) {
           btnSubmit.disabled = false;
           btnSubmit.textContent = 'Coba Lanjutkan Import';
@@ -8336,7 +8348,7 @@
     if (pBar) pBar.style.width = '100%';
     if (pPct) pPct.textContent = '100%';
     if (pTitle) pTitle.innerHTML = '<span class="text-emerald-600 dark:text-emerald-400 font-black">Import Selesai 100%!</span>';
-    addLog(`<b>Semua ${totalItems} produk berhasil diproses! Memperbarui data lokal...</b>`);
+    addLog(`<b>Semua ${totalItems} produk berhasil diproses! Memperbarui data lokal...</b>`, true);
 
     if (btnSubmit) {
       btnSubmit.disabled = false;
@@ -10752,6 +10764,10 @@
     });
     const rows = filteredBatches.map((b, idx) => {
       const o = (st.masterObat || []).find((m) => m.id_obat === b.id_obat) || {};
+      const isKar = _isKarantinaBatch(b);
+      const effQty = isKar
+        ? (Number(b.qty_sisa || 0) > 0 ? Number(b.qty_sisa) : Number(b.qty_karantina || 0))
+        : Number(b.qty_sisa || 0);
       return {
         no: idx + 1,
         nama_produk: o.nama_dagang || b.id_obat,
@@ -10762,7 +10778,7 @@
         tgl_kadaluarsa: S().formatEd(b.tgl_kadaluarsa),
         batas_retur: S().formatEd(_calcBatasReturIso(b.tgl_kadaluarsa)),
         ...(seeCost ? { hpp: Number(b.hpp_beli || o.hpp_avg || 0) } : {}),
-        kuantitas: Number(b.qty_sisa || 0),
+        kuantitas: effQty,
         status: b.status_batch || 'AKTIF'
       };
     });
@@ -13174,8 +13190,11 @@
     const fakturDrafts = _readLocalList(FAKTUR_DRAFTS_KEY);
     const returDrafts = _readLocalList(RETUR_DRAFTS_KEY);
     const allFaktur = st.fakturPbf || [];
-    const nearEdBatches = (st.stokBatch || []).filter((b) => b.status_batch === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && S().daysUntil(b.tgl_kadaluarsa) <= 180);
-    const allActiveBatches = (st.stokBatch || []).filter((b) => b.status_batch === 'AKTIF' && Number(b.qty_sisa || 0) > 0);
+    const nearEdBatches = (st.stokBatch || []).filter((b) => {
+      const info = _getReturBatchQtyInfo(b);
+      return info.ok && (info.isKarantina || S().daysUntil(b.tgl_kadaluarsa) <= 180);
+    });
+    const allActiveBatches = (st.stokBatch || []).filter((b) => _getReturBatchQtyInfo(b).ok);
     const rSearch = returSearchQ.trim().toLowerCase();
     const returPool = returFilterMode === 'ALL' ? allActiveBatches : nearEdBatches;
     const returCandidates = returPool.filter((b) => {
@@ -13824,8 +13843,9 @@
                     <td>
                       <div class="flex items-center gap-1.5 flex-wrap mb-1">
                         <select class="ons-select text-xs flex-1 min-w-[170px]" onchange="window.updateGrnItem(${idx}, 'id_obat', this.value)">
-                        ${st.masterObat.map((o) => `<option value="${o.id_obat}" ${it.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)}</option>`).join('')}
-                      </select>
+                          <option value="" ${!it.id_obat ? 'selected' : ''}>-- Pilih Produk --</option>
+                          ${st.masterObat.map((o) => `<option value="${S().esc(o.id_obat)}" ${it.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)}</option>`).join('')}
+                        </select>
                         <button type="button" onclick="window.toggleGrnItemBonus(${idx})" class="ons-btn text-[10px] py-0.5 px-2 rounded-lg border min-h-0 h-6 font-bold ${it.is_bonus ? 'bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 border-slate-300'}" title="Tandai barang bonus / promo ekstra cuma-cuma">${it.is_bonus ? 'BONUS (Rp 0)' : '+ Bonus'}</button>
                       </div>
                       ${it.is_bonus ? '<span class="badge-bpom bpom-bebas text-[9px] font-bold">BARANG BONUS PBF &bull; HPP Rp 0</span>' : `
@@ -13934,14 +13954,16 @@
                 <tbody>
                   ${returCandidates.length ? returCandidates.map((b) => {
                     const o = st.masterObat.find((m) => m.id_obat === b.id_obat);
+                    const info = _getReturBatchQtyInfo(b);
+                    const availQty = info.maxQty || Number(b.qty_sisa || 0);
                     const dLeft = S().daysUntil(b.tgl_kadaluarsa);
                     const hpp = Number(b.hpp_beli || (o && (o.hpp_terakhir || o.hpp_avg)) || 0);
-                    const estCut = Number(b.qty_sisa || 0) * hpp;
+                    const estCut = availQty * hpp;
                     return `<tr>
-                      <td class="font-semibold text-xs">${S().esc(o ? o.nama_dagang : b.id_obat)}</td>
+                      <td class="font-semibold text-xs">${S().esc(o ? o.nama_dagang : b.id_obat)}${info.isKarantina ? ` <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10px]">${S().esc(info.label)}</span>` : ''}</td>
                       <td class="text-xs">${S().esc(b.id_pbf || '-')}</td>
                       <td class="font-mono-num text-xs"><div>${S().esc(b.no_batch)}</div><div class="${dLeft <= 90 ? 'text-red-600 font-bold' : (dLeft <= 180 ? 'text-amber-600 font-bold' : '')}">${S().esc(S().formatEd(b.tgl_kadaluarsa))} (${dLeft}h)</div></td>
-                      <td class="text-right font-mono-num text-xs font-bold">${b.qty_sisa}</td>
+                      <td class="text-right font-mono-num text-xs font-bold">${availQty}</td>
                       <td class="text-right font-mono-num text-xs"><div>${S().rp(hpp)}/unit</div><div style="color:var(--ons-text-soft)">Max ${S().rp(estCut)}</div></td>
                       <td><button type="button" onclick="window.openReturBarModal('${S().escJs(b.id_batch)}')" class="ons-btn ons-btn-amber text-xs py-1 px-2.5">Proses Retur BAR-PBF</button></td>
                     </tr>`;
@@ -13980,7 +14002,7 @@
             </div>
           </div>
         </div>
-      ` : fakturTab === 'konsinyasi' ? renderKonsinyasiTabHtml(st) : fakturTab === 'hutang' ? _renderPembayaranUtangTab(st) : fakturPilihanData === 'MARGIN' ? (global.ONSProcurementPro ? global.ONSProcurementPro.renderAnalisaHargaTab() : '') : `
+      ` : fakturTab === 'konsinyasi' ? renderKonsinyasiTabHtml(st) : fakturTab === 'hutang' ? _renderPembayaranUtangTab(st) : `
         <div class="space-y-4">
           <div class="ons-cockpit-strip mb-4">
             <div onclick="window.setFakturListFilter('SEMUA')" class="ons-cockpit-card is-blue cursor-pointer transition-all hover:scale-[1.01]">
@@ -14021,7 +14043,7 @@
                 <button type="button" onclick="window.setFakturTab('input')" class="ons-btn ons-btn-primary text-xs font-bold shadow-sm">+ Faktur Pembelian</button>
               </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            ${fakturPilihanData !== 'MARGIN' ? `<div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <input class="ons-input text-xs w-52" placeholder="Cari No. Faktur, SP, PBF, produk..." value="${S().esc(fakturListQ)}" oninput="window.setFakturListQ(this.value)"/>
                 <select aria-label="Filter Supplier Faktur" class="ons-select text-xs w-44" onchange="window.setFakturListPbfFilter(this.value)">
@@ -14044,8 +14066,8 @@
                   ].map((f) => `<button onclick="window.setFakturListFilter('${f.id}')" class="ons-tab-btn ${fakturListFilter === f.id ? 'active' : ''}">${f.label}</button>`).join('')}
                 </div>
               </div>
-            </div>
-            ${fakturPilihanData === 'PRODUK' ? `
+            </div>` : ''}
+            ${fakturPilihanData === 'MARGIN' ? (global.ONSProcurementPro ? global.ONSProcurementPro.renderAnalisaHargaTab() : '') : fakturPilihanData === 'PRODUK' ? `
               <div class="ons-table-wrap">
                 <table class="ons-table">
                   <thead><tr><th>No.</th><th>Nama Obat / Produk</th><th>Supplier PBF</th><th>No. Faktur</th><th>No. Batch &amp; ED</th><th class="text-right">Qty Masuk</th><th class="text-right">HPP Beli</th><th class="text-right">Subtotal</th></tr></thead>
@@ -14346,7 +14368,10 @@
       t = 'rencana';
       rencanaSubMode = 'DEFECTA';
     }
-    if (t === 'daftar') t = 'faktur';
+    if (t === 'daftar' || t === 'faktur') {
+      t = 'faktur';
+      if (fakturPilihanData === 'MARGIN') fakturPilihanData = 'FAKTUR';
+    }
     if (t === 'harga') {
       t = 'faktur';
       fakturPilihanData = 'MARGIN';
@@ -15388,6 +15413,29 @@
       return global.renderActiveView();
     }
     if (document.getElementById('knsGrnItemsTableBody')) {
+      if (key === 'tgl_kadaluarsa') {
+        const knsBody = document.getElementById('knsGrnItemsTableBody');
+        const edInp = document.getElementById('knsGrnEdInp_' + idx)
+          || (knsBody && typeof knsBody.querySelector === 'function' ? knsBody.querySelector(`[data-grn-ed-idx="${idx}"]`) : null);
+        const edWarn = document.getElementById('knsGrnEdWarn_' + idx)
+          || (knsBody && typeof knsBody.querySelector === 'function' ? knsBody.querySelector(`[data-grn-ed-warn="${idx}"]`) : null)
+          || (edInp && edInp.nextElementSibling && String(edInp.nextElementSibling.textContent || '').includes('ED belum terbaca') ? edInp.nextElementSibling : null);
+        if (edInp && edInp.classList) {
+          if (grnItems[idx].ed_missing) {
+            edInp.classList.add('border-amber-500', 'bg-amber-50/40', 'dark:bg-amber-950/20');
+          } else {
+            edInp.classList.remove('border-amber-500', 'bg-amber-50/40', 'dark:bg-amber-950/20');
+          }
+        }
+        if (edWarn) {
+          if (!grnItems[idx].ed_missing) {
+            if (typeof edWarn.remove === 'function') edWarn.remove();
+            else if (edWarn.style) edWarn.style.display = 'none';
+          } else if (edWarn.style) {
+            edWarn.style.display = '';
+          }
+        }
+      }
       const subEl = document.getElementById('knsGrnSub_' + idx);
       if (subEl) {
         const subTot = Number(grnItems[idx].qty_dasar || 0) * Number(grnItems[idx].hpp_unit || 0);
@@ -16104,6 +16152,7 @@
       const shortEdBatches = [];
       for (let i = 0; i < grnItems.length; i++) {
         const it = grnItems[i];
+        if (!it || !String(it.id_obat || '').trim()) throw new Error('Produk obat pada baris #' + (i + 1) + ' belum dipilih.');
         if (!String(it.no_batch || '').trim()) throw new Error('No. Batch pada baris #' + (i + 1) + ' wajib diisi (aturan CDOB).');
         const normEd = normIso(it.tgl_kadaluarsa);
         if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) throw new Error('Tanggal Kadaluarsa (ED) pada baris #' + (i + 1) + ' wajib diisi dengan format tanggal valid.');
@@ -16319,9 +16368,11 @@
     const b = (st.stokBatch || []).find((x) => x.id_batch === idBatch);
     if (!b) return global.toast('Batch tidak ditemukan.', 'warn');
     const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
+    const info = _getReturBatchQtyInfo(b);
+    const availQty = Math.max(1, info.maxQty || Number(b.qty_sisa || 0));
     const hpp = Number(b.hpp_beli || (ob && (ob.hpp_terakhir || ob.hpp_avg)) || 0);
     const dLeft = S().daysUntil(b.tgl_kadaluarsa);
-    const defaultReason = dLeft <= 180 ? 'Retur Batch ED Dekat' : 'Kemasan Rusak / Pecah';
+    const defaultReason = info.isKarantina ? 'Recall BPOM / Prinsipal' : (dLeft <= 180 ? 'Retur Batch ED Dekat' : 'Kemasan Rusak / Pecah');
 
     S().openModal(`
       <div class="p-5 sm:p-6 space-y-4">
@@ -16329,15 +16380,15 @@
           <div>
             <div class="text-[11px] font-bold uppercase tracking-wider text-amber-600">Konfirmasi Retur Distributor (BAR-PBF)</div>
             <h3 class="text-base font-extrabold mt-0.5">${S().esc(ob ? ob.nama_dagang : b.id_obat)}</h3>
-            <div class="text-xs font-mono-num" style="color:var(--ons-text-soft)">Batch ${S().esc(b.no_batch)} &bull; ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))} (${dLeft}h) &bull; ${S().esc(b.id_pbf || '-')}</div>
+            <div class="text-xs font-mono-num" style="color:var(--ons-text-soft)">Batch ${S().esc(b.no_batch)} &bull; ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))} (${dLeft}h) &bull; ${S().esc(b.id_pbf || '-')}${info.isKarantina ? ` &bull; <span class="text-amber-600 dark:text-amber-400 font-bold">${S().esc(info.label)}</span>` : ''}</div>
           </div>
           <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="ons-btn ons-btn-ghost text-sm px-2.5 py-1">&times;</button>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div>
-            <label class="font-semibold block mb-1">Jumlah Retur (Maks ${b.qty_sisa})</label>
-            <input id="returModalQtyInp" type="number" min="1" max="${b.qty_sisa}" value="${b.qty_sisa}" oninput="const v=Math.min(${b.qty_sisa},Math.max(1,Number(this.value||1)));document.getElementById('returModalEstCut').textContent=window.ONSStore.rp(v*${hpp});" class="ons-input font-mono-num"/>
+            <label class="font-semibold block mb-1">Jumlah Retur (Maks ${availQty}${info.isKarantina ? ' Karantina' : ''})</label>
+            <input id="returModalQtyInp" type="number" min="1" max="${availQty}" value="${availQty}" oninput="const v=Math.min(${availQty},Math.max(1,Number(this.value||1)));document.getElementById('returModalEstCut').textContent=window.ONSStore.rp(v*${hpp});" class="ons-input font-mono-num"/>
           </div>
           <div>
             <label class="font-semibold block mb-1">Alasan Retur CDOB</label>
@@ -16345,41 +16396,45 @@
               <option value="Retur Batch ED Dekat" ${defaultReason === 'Retur Batch ED Dekat' ? 'selected' : ''}>Near-ED (&le;180 Hari) / Kadaluarsa</option>
               <option value="Kemasan Rusak / Pecah" ${defaultReason === 'Kemasan Rusak / Pecah' ? 'selected' : ''}>Kemasan Rusak / Pecah / Segel Cacat</option>
               <option value="Salah Kirim PBF">Salah Kirim Item / Varian PBF</option>
-              <option value="Recall BPOM / Prinsipal">Recall BPOM / Penarikan Prinsipal</option>
+              <option value="Recall BPOM / Prinsipal" ${defaultReason === 'Recall BPOM / Prinsipal' ? 'selected' : ''}>Recall BPOM / Penarikan Prinsipal</option>
             </select>
           </div>
         </div>
 
         <div class="p-3 rounded-xl border text-xs flex items-center justify-between" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
           <span>Estimasi Potong Hutang PBF (HPP ${S().rp(hpp)}/unit):</span>
-          <b id="returModalEstCut" class="font-mono-num text-sm text-emerald-600">${S().rp(Number(b.qty_sisa || 0) * hpp)}</b>
+          <b id="returModalEstCut" class="font-mono-num text-sm text-emerald-600">${S().rp(availQty * hpp)}</b>
         </div>
 
         <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-          <button type="button" onclick="window.submitReturBarModal('${S().escJs(b.id_batch)}')" class="ons-btn ons-btn-amber text-xs font-bold">Konfirmasi Buat BAR-PBF &amp; Potong Stok</button>
+          <button type="button" onclick="window.submitReturBarModal('${S().escJs(b.id_batch)}', ${info.isKarantina ? 'true' : 'false'})" class="ons-btn ons-btn-amber text-xs font-bold">Konfirmasi Buat BAR-PBF &amp; Potong Stok</button>
         </div>
       </div>
     `, { mode: 'spotlight', maxWidth: '520px' });
   };
 
-  global.submitReturBarModal = async (idBatch) => {
+  global.submitReturBarModal = async (idBatch, dariKarantina) => {
     const qtyEl = document.getElementById('returModalQtyInp');
     const reasonEl = document.getElementById('returModalReasonSel');
     const qty = Number(qtyEl ? qtyEl.value : 0);
     const alasan = reasonEl ? reasonEl.value : 'Retur Batch ED Dekat';
     if (!qty || qty <= 0) return global.toast('Qty retur harus lebih dari 0.', 'warn');
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Barang', plainText: 'Konfirmasi Retur Barang:\nKeluarkan ' + qty + ' unit batch ini untuk retur ke PBF?\nAlasan: ' + alasan, confirmText: 'Ya, Keluarkan Retur' }))) return;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Barang', plainText: 'Konfirmasi Retur Barang:\nKeluarkan ' + qty + ' unit batch ' + (dariKarantina ? 'karantina ' : '') + 'ini untuk retur ke PBF?\nAlasan: ' + alasan, confirmText: 'Ya, Keluarkan Retur' }))) return;
     S().closeModal();
-    await window.prosesReturBar(idBatch, qty, alasan);
+    await window.prosesReturBar(idBatch, qty, alasan, dariKarantina);
   };
 
-  global.prosesReturBar = async (idBatch, qtyMax, alasan) => {
+  global.prosesReturBar = async (idBatch, qtyMax, alasan, dariKarantina) => {
     try {
+      const st = S().AppState;
+      const bObj = (st && Array.isArray(st.stokBatch)) ? st.stokBatch.find((x) => x.id_batch === idBatch) : null;
+      const isKar = dariKarantina !== undefined ? Boolean(dariKarantina) : _getReturBatchQtyInfo(bObj).isKarantina;
       const res = await API().callApi('pengadaan.returBar', {
         id_batch: idBatch,
         qty_retur: qtyMax,
-        alasan: alasan || 'Retur Batch ED Dekat'
+        alasan: alasan || 'Retur Batch ED Dekat',
+        ...(isKar ? { dari_karantina: true } : {})
       }, { isWrite: true });
       global.toast('Retur BAR-PBF dicatat (' + res.qty_retur + ' unit). Potongan hutang: ' + S().rp(res.nilai_potong_hutang), 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -16410,7 +16465,7 @@
     const prof = S().getStoreProfile();
     const pbfs = st.supplierPbf || [];
     if (!returFormState.supplier && pbfs[0]) returFormState.supplier = pbfs[0].nama_pbf;
-    const activeBatches = (st.stokBatch || []).filter((b) => b.status_batch === 'AKTIF' && Number(b.qty_sisa || 0) > 0);
+    const activeBatches = (st.stokBatch || []).filter((b) => _getReturBatchQtyInfo(b).ok);
     const matchingBatches = activeBatches.filter((b) => !returFormState.supplier || !b.id_pbf || b.id_pbf === returFormState.supplier);
     const poolBatches = matchingBatches.length ? matchingBatches : activeBatches;
     const totalReturRp = (returFormState.items || []).reduce((s, it) => s + (Number(it.qty_retur || 0) * Number(it.harga_retur || 0)), 0);
@@ -16496,7 +16551,9 @@
               <select id="returAddBatchSel" class="ons-select text-xs w-full sm:w-72">
                 ${poolBatches.map((b) => {
                   const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat) || {};
-                  return `<option value="${S().esc(b.id_batch)}">${S().esc(ob.nama_dagang || b.id_obat)} | ${S().esc(b.no_batch)} | ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))} (Sisa ${b.qty_sisa})</option>`;
+                  const info = _getReturBatchQtyInfo(b);
+                  const qtyTag = info.isKarantina ? info.label : `Sisa ${info.maxQty}`;
+                  return `<option value="${S().esc(b.id_batch)}">${S().esc(ob.nama_dagang || b.id_obat)} | ${S().esc(b.no_batch)} | ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))} (${S().esc(qtyTag)})</option>`;
                 }).join('')}
               </select>
               <button type="button" onclick="window.addBatchToReturForm()" class="ons-btn ons-btn-primary text-xs">+ Tambah Produk</button>
@@ -16509,7 +16566,7 @@
               <tbody>
                 ${returFormState.items.length ? returFormState.items.map((it, idx) => `<tr>
                   <td class="font-mono-num text-xs">${idx + 1}.</td>
-                  <td class="text-xs font-bold">${S().esc(it.nama_dagang)}<div class="text-[10px] font-mono-num" style="color:var(--ons-text-soft)">Faktur Asal: ${S().esc(it.no_faktur_pbf || '-')}</div></td>
+                  <td class="text-xs font-bold">${S().esc(it.nama_dagang)}${it.dari_karantina ? ` <span class="inline-block ml-1 px-1 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[9.5px]">[KARANTINA: ${Number(it.stok_gudang || 0)} unit]</span>` : ''}<div class="text-[10px] font-mono-num" style="color:var(--ons-text-soft)">Faktur Asal: ${S().esc(it.no_faktur_pbf || '-')}</div></td>
                   <td class="font-mono-num text-xs">${S().esc(S().formatEd(it.tgl_kadaluarsa))}</td>
                   <td class="font-mono-num text-xs">${S().esc(it.no_batch)}</td>
                   <td><input type="number" min="1" max="${it.stok_gudang}" class="ons-input text-xs font-mono-num text-right w-20 py-1 min-h-0" value="${it.qty_retur}" onchange="window.updateReturFormItem(${idx}, 'qty_retur', Number(this.value||1))"/></td>
@@ -16559,17 +16616,20 @@
         const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat) || {};
         if (b.id_pbf) returFormState.supplier = b.id_pbf;
         const hpp = Number(b.hpp_beli || ob.hpp_terakhir || ob.hpp_avg || 0);
+        const info = _getReturBatchQtyInfo(b);
+        const availQty = Math.max(1, info.maxQty || Number(b.qty_sisa || 1));
         returFormState.items.push({
           id_batch: b.id_batch,
           nama_dagang: ob.nama_dagang || b.id_obat,
           tgl_kadaluarsa: b.tgl_kadaluarsa || '',
           no_batch: b.no_batch || '',
           no_faktur_pbf: b.no_faktur_pbf || '-',
-          qty_retur: Math.max(1, Number(b.qty_sisa || 1)),
+          qty_retur: availQty,
           satuan: ob.satuan_dasar || 'Unit',
           hpp,
           harga_retur: hpp,
-          stok_gudang: Number(b.qty_sisa || 1)
+          stok_gudang: availQty,
+          dari_karantina: Boolean(info.isKarantina)
         });
       }
     }
@@ -16592,17 +16652,20 @@
     }
     const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat) || {};
     const hpp = Number(b.hpp_beli || ob.hpp_terakhir || ob.hpp_avg || 0);
+    const info = _getReturBatchQtyInfo(b);
+    const availQty = Math.max(1, info.maxQty || Number(b.qty_sisa || 1));
     returFormState.items.push({
       id_batch: b.id_batch,
       nama_dagang: ob.nama_dagang || b.id_obat,
       tgl_kadaluarsa: b.tgl_kadaluarsa || '',
       no_batch: b.no_batch || '',
       no_faktur_pbf: b.no_faktur_pbf || '-',
-      qty_retur: Math.max(1, Number(b.qty_sisa || 1)),
+      qty_retur: availQty,
       satuan: ob.satuan_dasar || 'Unit',
       hpp,
       harga_retur: hpp,
-      stok_gudang: Number(b.qty_sisa || 1)
+      stok_gudang: availQty,
+      dari_karantina: Boolean(info.isKarantina)
     });
     S().openModal(_renderCreateReturModalHtml(), 'full');
   };
@@ -16719,6 +16782,8 @@
           const repBatchItem = (returFormState.metode === 'TUKAR_BARANG' && baseRepBatch && origTotal > 1)
             ? `${baseRepBatch}-${i + 1}`
             : baseRepBatch;
+          const bRef = !it.dari_karantina ? ((S().AppState.stokBatch || []).find((x) => x.id_batch === it.id_batch)) : null;
+          const isKar = Boolean(it.dari_karantina || (bRef && _getReturBatchQtyInfo(bRef).isKarantina));
           const res = await API().callApi('pengadaan.returBar', {
             id_batch: it.id_batch,
             qty_retur: Number(it.qty_retur || 1),
@@ -16731,7 +16796,8 @@
             no_batch_pengganti: repBatchItem,
             ed_pengganti: returFormState.ed_pengganti || '',
             no_bar: noBar,
-            alasan: fullAlasan
+            alasan: fullAlasan,
+            ...(isKar ? { dari_karantina: true } : {})
           }, { isWrite: true });
           returFormState.items.shift();
           i++;
@@ -16958,22 +17024,38 @@
     grnHeader.status_bayar = grnHeader.jenis_penerimaan === 'KONSINYASI' ? 'KONSINYASI' : 'BELUM_LUNAS';
     global.renderActiveView();
   };
-  global.openSettleKonsinyasiModal = (idPbf, singleBatchId) => {
+  global.openSettleKonsinyasiModal = (idPbf, singleBatchId, opts) => {
     if (!_isSupervisorRoleInv()) {
       global.toast('Hanya Pemilik / APJ yang berwenang melakukan settlement konsinyasi.', 'warn');
       return false;
     }
-    const sum = (S().AppState.konsinyasiSummary || {}).items || [];
-    const targets = sum.filter((it) => it.qty_belum_bayar > 0 && (!idPbf || it.id_pbf === idPbf) && (!singleBatchId || it.id_batch === singleBatchId));
-    if (!targets.length) return global.toast('Tidak ada stok terjual yang belum disettle.', 'info');
+    const st = S().AppState;
+    const sum = (st.konsinyasiSummary || {}).items || [];
+    const optObj = (opts && typeof opts === 'object') ? opts : {};
+    const qLower = optObj.ignoreSearch ? '' : String(konsSearchQ || '').trim().toLowerCase();
+    const exPbfs = optObj.excludePbfs instanceof Set ? optObj.excludePbfs : null;
+    const onlyBatches = optObj.onlyBatchIds instanceof Set ? optObj.onlyBatchIds : null;
+    const activePool = _filterActiveKonsItemsInv(st, sum, idPbf || '', qLower);
+    const targets = activePool.filter((it) => {
+      if (Number(it.qty_belum_bayar || 0) <= 0) return false;
+      if (singleBatchId && it.id_batch !== singleBatchId) return false;
+      const pbfKey = String(it.id_pbf || 'Supplier Konsinyasi').trim();
+      if (exPbfs && exPbfs.has(pbfKey)) return false;
+      if (onlyBatches && !onlyBatches.has(it.id_batch)) return false;
+      return true;
+    });
+    if (!targets.length) return global.toast('Tidak ada stok terjual aktif yang belum disettle.', 'info');
     const totalQty = targets.reduce((s, it) => s + Number(it.qty_belum_bayar || 0), 0);
     const totalNominal = targets.reduce((s, it) => s + Number(it.tagihan_belum_bayar || 0), 0);
     const distinctPbfs = Array.from(new Set(targets.map((t) => String(t.id_pbf || '').trim()).filter(Boolean)));
     const pbfArg = idPbf || (distinctPbfs.length === 1 ? distinctPbfs[0] : '');
     const pbfLabel = idPbf || (distinctPbfs.length > 1 ? `Semua Supplier (${distinctPbfs.length} PBF)` : (distinctPbfs[0] || 'Supplier Konsinyasi'));
     const batchCsv = targets.map((t) => t.id_batch).join(',');
+    const selMetode = optObj.defaultMetode || 'TRANSFER_BANK';
+    const defCatatan = optObj.defaultCatatan !== undefined ? optObj.defaultCatatan : 'Settlement konsinyasi barang laku terjual';
     S().openModal(`<div class="p-6 space-y-3.5 text-xs">
       <div class="flex justify-between items-center"><h3 class="font-bold text-base">Settlement Konsinyasi (${S().esc(pbfLabel)})</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button></div>
+      ${optObj.partialErrorMsg ? `<div id="knsSettlePartialErr" class="p-2.5 rounded-xl border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 font-semibold">${S().esc(optObj.partialErrorMsg)}</div>` : ''}
       <div class="p-3.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 space-y-1">
         <div>Total Unit Terjual Belum Bayar: <b class="font-mono-num">${totalQty} unit (${targets.length} batch)</b></div>
         ${distinctPbfs.length > 1 ? `<div>Supplier Tercakup: <b>${S().esc(distinctPbfs.join(', '))}</b></div>` : ''}
@@ -16981,12 +17063,12 @@
       </div>
       <div><label class="font-semibold block mb-1">Metode Pembayaran</label>
         <select id="knsMetodeInp" class="ons-select w-full">
-          <option value="TRANSFER_BANK">TRANSFER_BANK</option>
-          <option value="TUNAI">TUNAI (Kas Toko)</option>
-          <option value="QRIS">QRIS / Virtual Account</option>
+          <option value="TRANSFER_BANK" ${selMetode === 'TRANSFER_BANK' ? 'selected' : ''}>TRANSFER_BANK</option>
+          <option value="TUNAI" ${selMetode === 'TUNAI' ? 'selected' : ''}>TUNAI (Kas Toko)</option>
+          <option value="QRIS" ${selMetode === 'QRIS' ? 'selected' : ''}>QRIS / Virtual Account</option>
         </select>
       </div>
-      <div><label class="font-semibold block mb-1">Catatan Settlement (Opsional)</label><input id="knsCatatanInp" class="ons-input" value="Settlement konsinyasi barang laku terjual"/></div>
+      <div><label class="font-semibold block mb-1">Catatan Settlement (Opsional)</label><input id="knsCatatanInp" class="ons-input" value="${S().esc(defCatatan)}"/></div>
       <button type="button" onclick="window.submitSettleKonsinyasi('${S().escJs(pbfArg)}', '${S().escJs(batchCsv)}')" class="ons-btn ons-btn-emerald w-full py-2.5 font-bold">Bayar &amp; Catat Jurnal Settlement</button>
     </div>`, '480px');
   };
@@ -17003,28 +17085,55 @@
       const metodeBayar = (document.getElementById('knsMetodeInp') || {}).value || 'TRANSFER_BANK';
       const catatanStr = (document.getElementById('knsCatatanInp') || {}).value || '';
       if (!idPbf) {
-        const sumItems = (S().AppState.konsinyasiSummary || {}).items || [];
+        const st = S().AppState;
+        const sumItems = (st.konsinyasiSummary || {}).items || [];
+        const activeItems = _filterActiveKonsItemsInv(st, sumItems, '', '');
         const batchSet = new Set(batchIds);
         const byPbf = new Map();
-        sumItems.forEach((it) => {
+        activeItems.forEach((it) => {
           if (!it || Number(it.qty_belum_bayar || 0) <= 0) return;
           if (batchSet.size > 0 && !batchSet.has(it.id_batch)) return;
           const pbfKey = String(it.id_pbf || 'Supplier Konsinyasi').trim();
           if (!byPbf.has(pbfKey)) byPbf.set(pbfKey, []);
           byPbf.get(pbfKey).push(it.id_batch);
         });
-        if (!byPbf.size) throw new Error('Tidak ada batch konsinyasi yang siap disettle.');
+        if (!byPbf.size) throw new Error('Tidak ada batch konsinyasi aktif yang siap disettle.');
+        const entries = Array.from(byPbf.entries());
+        const settledPbfs = [];
         let settledQty = 0;
-        let settledNos = [];
-        for (const [pbfKey, pbfBatchIds] of byPbf.entries()) {
-          const res = await API().callApi('konsinyasi.settle', {
-            id_pbf: pbfKey,
-            batch_ids: pbfBatchIds,
-            metode_bayar: metodeBayar,
-            catatan: catatanStr
-          }, { isWrite: true });
-          settledQty += Number((res && res.total_qty) || 0);
-          if (res && res.settlement && res.settlement.no_settlement) settledNos.push(res.settlement.no_settlement);
+        const settledNos = [];
+        for (let idx = 0; idx < entries.length; idx++) {
+          const [pbfKey, pbfBatchIds] = entries[idx];
+          try {
+            const res = await API().callApi('konsinyasi.settle', {
+              id_pbf: pbfKey,
+              batch_ids: pbfBatchIds,
+              metode_bayar: metodeBayar,
+              catatan: catatanStr
+            }, { isWrite: true });
+            settledPbfs.push(pbfKey);
+            settledQty += Number((res && res.total_qty) || 0);
+            if (res && res.settlement && res.settlement.no_settlement) settledNos.push(res.settlement.no_settlement);
+          } catch (loopErr) {
+            const remainingBatchIds = entries.slice(idx).reduce((acc, pair) => acc.concat(pair[1]), []);
+            if (settledPbfs.length > 0) {
+              try {
+                await (global.syncAfterWrite ? global.syncAfterWrite() : (typeof global.bootLoadState === 'function' ? global.bootLoadState(true) : null));
+              } catch (_) {}
+              const errMsg = `Settlement parsial: ${settledPbfs.join(', ')} sudah berhasil (${settledQty} unit). Gagal pada ${pbfKey}: ${(loopErr && loopErr.message) || 'Kesalahan jaringan'}. Lanjutkan sisa supplier yang belum terbayar.`;
+              global.openSettleKonsinyasiModal('', '', {
+                ignoreSearch: true,
+                excludePbfs: new Set(settledPbfs),
+                onlyBatchIds: new Set(remainingBatchIds),
+                partialErrorMsg: errMsg,
+                defaultMetode: metodeBayar,
+                defaultCatatan: catatanStr
+              });
+              global.toast(errMsg, 'err');
+              return false;
+            }
+            throw loopErr;
+          }
         }
         S().closeModal();
         global.toast(`Settlement ${settledNos.length || byPbf.size} supplier berhasil (${settledQty} unit).`, 'ok');
@@ -17042,7 +17151,7 @@
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       return true;
     } catch (e) {
-      global.toast(e.message, 'err');
+      global.toast((e && e.message) || 'Gagal memproses settlement konsinyasi.', 'err');
       return false;
     } finally {
       _knsSettleSubmitting = false;
@@ -18441,7 +18550,7 @@
                       <td class="font-mono-num text-xs text-center">${idx + 1}</td>
                       <td>
                         <select onchange="window.updateGrnItem(${idx}, 'id_obat', this.value)" class="ons-select text-xs w-full">
-                          <option value="">-- Pilih Obat --</option>
+                          <option value="" ${!it.id_obat ? 'selected' : ''}>-- Pilih Produk --</option>
                           ${allObat.map((o) => `<option value="${S().esc(o.id_obat)}" ${it.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)} (${S().esc(o.satuan_dasar || 'Unit')})</option>`).join('')}
                         </select>
                       </td>
@@ -18449,8 +18558,8 @@
                         <input type="text" oninput="window.updateGrnItemField(${idx}, 'no_batch', this.value)" value="${S().esc(it.no_batch || '')}" placeholder="BATCH..." class="ons-input text-xs font-mono-num"/>
                       </td>
                       <td>
-                        <input type="date" onchange="window.updateGrnItemField(${idx}, 'tgl_kadaluarsa', this.value)" value="${S().esc(S().normalizeDateIso ? S().normalizeDateIso(it.tgl_kadaluarsa) : (it.tgl_kadaluarsa || ''))}" class="ons-input text-xs ${it.ed_missing ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/20' : ''}"/>
-                        ${it.ed_missing ? '<div class="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">&#9888; ED belum terbaca — wajib cek</div>' : ''}
+                        <input id="knsGrnEdInp_${idx}" data-grn-ed-idx="${idx}" type="date" onchange="window.updateGrnItemField(${idx}, 'tgl_kadaluarsa', this.value)" value="${S().esc(S().normalizeDateIso ? S().normalizeDateIso(it.tgl_kadaluarsa) : (it.tgl_kadaluarsa || ''))}" class="ons-input text-xs ${it.ed_missing ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/20' : ''}"/>
+                        ${it.ed_missing ? `<div id="knsGrnEdWarn_${idx}" data-grn-ed-warn="${idx}" class="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">&#9888; ED belum terbaca — wajib cek</div>` : ''}
                       </td>
                       <td>
                         <input type="number" min="1" oninput="window.updateGrnItemField(${idx}, 'qty_dasar', Number(this.value||0))" value="${Number(it.qty_dasar || 1)}" class="ons-input text-xs font-mono-num text-right"/>
@@ -19172,7 +19281,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.151.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.152.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

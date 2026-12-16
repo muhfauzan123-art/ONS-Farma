@@ -498,7 +498,7 @@ html.dark .bpom-narkotika, html.dark .bpom-psikotropika { background: rgba(124,5
   background: rgba(15, 23, 42, 0.62);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  z-index: 10010;
+  z-index: 10040 !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1863,7 +1863,6 @@ html.dark .ons-nav-badge.info {
 /* Hide redundant small extra words, subtitles, descriptions & tab badges across UI */
 .ons-cockpit-desc,
 .ons-cockpit-sub,
-.ons-dash-tab-badge,
 .ons-subhero-desc,
 .ons-subhero-pill,
 .ons-subhero-header,
@@ -5088,7 +5087,7 @@ body.ons-pos-focus-mode #mainViewSlot {
 .ons-pinlock-overlay {
   position: fixed;
   inset: 0;
-  z-index: 20000;
+  z-index: 100050;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5461,7 +5460,7 @@ html.dark .ons-alert-warning {
   position: fixed;
   bottom: 1.5rem;
   right: 1.5rem;
-  z-index: 99999;
+  z-index: 100020;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -5503,7 +5502,7 @@ html.dark .ons-low-stock-banner {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.65);
-  z-index: 99999;
+  z-index: 100010;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6029,7 +6028,7 @@ html.dark .ons-subnav-chip:hover {
   background: rgba(15, 23, 42, 0.65) !important;
   backdrop-filter: blur(8px) !important;
   -webkit-backdrop-filter: blur(8px) !important;
-  z-index: 10010 !important;
+  z-index: 10040 !important;
 }
 .ons-modal-box:not(.is-full) {
   border-radius: 1.25rem !important;
@@ -7431,7 +7430,7 @@ html.dark .bpom-psikotropika::before {
   position: fixed;
   bottom: 1.25rem;
   right: 1.25rem;
-  z-index: 100000;
+  z-index: 100020;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
@@ -9098,6 +9097,7 @@ html.dark .ons-mobile-nav-btn.is-active {
 }
 .ons-pinlock-overlay {
   background: rgba(15, 23, 42, 0.72) !important;
+  z-index: 100050;
 }
 .ons-pinlock-card {
   border-top: 3.5px solid #2563EB !important;
@@ -11142,7 +11142,7 @@ html.dark .ons-kpi-meter {
 }
 
 /* ============================================================================
-   v18.151.0 Tailwind Utility Coverage Fixes (Toggle, Timeline, Gradients, Colors)
+   v18.152.0 Tailwind Utility Coverage Fixes (Toggle, Timeline, Gradients, Colors)
    ============================================================================ */
 [class~="after:content-['']"]::after { --tw-content: ''; content: var(--tw-content); }
 [class~="before:content-['']"]::before { --tw-content: ''; content: var(--tw-content); }
@@ -11185,7 +11185,13 @@ html.dark .ons-kpi-meter {
 .to-blue-500 { --tw-gradient-to: #3b82f6 var(--tw-gradient-to-position); }
 
 .bg-rose-400 { background-color: #fb7185; }
+.bg-rose-500\/5 { background-color: rgb(244 63 94 / 0.05); }
 .bg-sky-300 { background-color: #7dd3fc; }
 .bg-amber-50\/40 { background-color: rgba(255, 251, 235, 0.40); }
 .bg-red-950\/30 { background-color: rgba(69, 10, 10, 0.30); }
 .border-emerald-400\/50 { border-color: rgba(52, 211, 153, 0.50); }
+
+@media (min-width: 640px) {
+  .sm\:col-span-7 { grid-column: span 7 / span 7; }
+  .sm\:grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+}

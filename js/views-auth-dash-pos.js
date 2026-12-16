@@ -1330,7 +1330,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.151.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.152.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3646,7 +3646,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.151.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.152.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -6141,7 +6141,7 @@
             </div>
           </div>
           <div class="relative w-full">
-            <input id="posRightDiscInp" type="number" min="0" max="${cart.diskon_mode === 'PCT' ? 100 : totals.subAfterItemDisc}" value="${cart.diskon_input || 0}" oninput="window.onPosFeeChange('diskon_input', this.value)" onchange="window.applyCartDiscInput(this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 pr-8 rounded-xl w-full"/>
+            <input id="posRightDiscInp" type="number" min="0" max="${cart.diskon_mode === 'PCT' ? 100 : totals.subAfterItemDisc}" value="${cart.diskon_input || 0}" oninput="window.onPosFeeChange('diskon_input', this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 pr-8 rounded-xl w-full"/>
             <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold pointer-events-none select-none" style="color:var(--ons-text-soft)">${cart.diskon_mode === 'PCT' ? '%' : 'Rp'}</span>
           </div>
         </div>` : ''}
@@ -6966,7 +6966,11 @@
     const cart = getPosActiveCart();
     if (!cart) return;
     _markPosCartMutated(cart);
-    cart[field] = Math.max(0, Number(rawVal || 0));
+    let nextVal = Math.max(0, Number(rawVal || 0));
+    if (field === 'diskon_input' && cart.diskon_mode === 'PCT') {
+      nextVal = Math.min(100, nextVal);
+    }
+    cart[field] = nextVal;
     const tots = computePosCartTotals(cart);
     const hero = document.getElementById('posHeroTotalDisplay');
     if (hero) hero.textContent = S().rp(tots.grandTotal);
@@ -7200,9 +7204,16 @@
   global.applyCartDiscInput = (v) => {
     const cart = S().AppState.carts[S().AppState.activeCartIdx];
     if (!cart) return;
-    _markPosCartMutated(cart);
-    cart.diskon_input = Math.max(0, Number(v || 0));
-    global.renderActiveView();
+    const rawNum = Math.max(0, Number(v || 0));
+    const clamped = cart.diskon_mode === 'PCT' ? Math.min(100, rawNum) : rawNum;
+    const inp = document.getElementById('posRightDiscInp');
+    if (inp && String(inp.value) !== String(clamped)) inp.value = String(clamped);
+    if (typeof global.onPosFeeChange === 'function') {
+      global.onPosFeeChange('diskon_input', clamped);
+    } else {
+      _markPosCartMutated(cart);
+      cart.diskon_input = clamped;
+    }
   };
 
   global.applyPosDiscPreset = (mode, val) => {
@@ -8857,28 +8868,59 @@
     if (p && global.StrukEngine) global.StrukEngine.openRawBtAndroid(p.tplText, p.strukData, p.lebarMm);
   };
   let _printingThermalTimer = null;
+  let _printingThermalFocusTimer = null;
   let _printingThermalCleanupFn = null;
   global.printStrukBrowser = () => {
     const p = global._lastStrukPayload;
     if (p && global.StrukEngine) {
-      if (_printingThermalTimer) clearTimeout(_printingThermalTimer);
-      if (_printingThermalCleanupFn && typeof global.removeEventListener === 'function') {
-        global.removeEventListener('afterprint', _printingThermalCleanupFn);
+      if (typeof _printingThermalCleanupFn === 'function') {
+        try { _printingThermalCleanupFn(); } catch (_) {}
       }
       document.body.classList.add('printing-thermal');
+      let done = false;
+      const onVis = () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'visible') cleanup();
+      };
       const cleanup = () => {
+        if (done) return;
+        done = true;
         if (_printingThermalTimer) {
           clearTimeout(_printingThermalTimer);
           _printingThermalTimer = null;
         }
+        if (_printingThermalFocusTimer) {
+          clearTimeout(_printingThermalFocusTimer);
+          _printingThermalFocusTimer = null;
+        }
+        if (typeof global.removeEventListener === 'function') {
+          global.removeEventListener('afterprint', cleanup);
+          global.removeEventListener('focus', cleanup);
+        }
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+          document.removeEventListener('visibilitychange', onVis);
+        }
+        if (_printingThermalCleanupFn === cleanup) _printingThermalCleanupFn = null;
         document.body.classList.remove('printing-thermal');
       };
       _printingThermalCleanupFn = cleanup;
       if (typeof global.addEventListener === 'function') {
         global.addEventListener('afterprint', cleanup, { once: true });
       }
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', onVis);
+      }
       S().printHtmlZone(global.StrukEngine.renderHtml(p.tplText, p.strukData, p.lebarMm), { widthMm: p.lebarMm });
-      _printingThermalTimer = setTimeout(cleanup, 1450);
+      if (typeof global.addEventListener === 'function') {
+        _printingThermalFocusTimer = setTimeout(() => {
+          _printingThermalFocusTimer = null;
+          if (!done && typeof global.addEventListener === 'function') {
+            global.addEventListener('focus', cleanup, { once: true });
+          }
+        }, 300);
+        if (_printingThermalFocusTimer && typeof _printingThermalFocusTimer.unref === 'function') _printingThermalFocusTimer.unref();
+      }
+      _printingThermalTimer = setTimeout(cleanup, 15200);
+      if (_printingThermalTimer && typeof _printingThermalTimer.unref === 'function') _printingThermalTimer.unref();
     }
   };
   global.downloadStrukPngNow = () => {
@@ -8894,15 +8936,43 @@
   };
 
   
-  global.printFakturPenjualanA4 = (noInvoice) => {
+  global.printFakturPenjualanA4 = async (noInvoice) => {
     try {
       const st = S().AppState;
-      const trx = (st.penjualan || []).find((p) => p.no_invoice === noInvoice) || {};
-      const mem = (st.members || []).find((m) => m.id_member === trx.id_member);
+      let trx = (st.penjualan || []).find((p) => p && p.no_invoice === noInvoice) || {};
       let items = _getPosItemsForTrx(st, trx);
       if (!items.length && Array.isArray(st.detailPenjualan)) {
-        items = st.detailPenjualan.filter((d) => d.no_invoice === noInvoice);
+        items = st.detailPenjualan.filter((d) => d && d.no_invoice === noInvoice);
       }
+      if (!items.length && !(trx && trx._offlinePendingSync) && API() && typeof API().callApi === 'function') {
+        try {
+          const detReq = {};
+          if (trx && trx.id_transaksi) detReq.id_transaksi = trx.id_transaksi;
+          if (noInvoice) detReq.no_invoice = noInvoice;
+          const res = await API().callApi('pos.details', detReq);
+          if (res && res.penjualan && (!trx || !trx.id_transaksi)) {
+            trx = Object.assign({}, trx, res.penjualan);
+          }
+          const fetchedItems = Array.isArray(res && res.items) ? res.items : [];
+          if (fetchedItems.length) {
+            items = fetchedItems;
+            if (!Array.isArray(st.detailPenjualan)) st.detailPenjualan = [];
+            const seenDet = new Set(st.detailPenjualan.map((d) => String((d && d.id_detail) || '')).filter(Boolean));
+            fetchedItems.forEach((fi) => {
+              if (!fi || typeof fi !== 'object') return;
+              const enriched = Object.assign({
+                id_transaksi: (trx && trx.id_transaksi) || fi.id_transaksi || '',
+                no_invoice: (trx && trx.no_invoice) || fi.no_invoice || noInvoice || ''
+              }, fi);
+              const did = String(enriched.id_detail || '').trim();
+              if (did && seenDet.has(did)) return;
+              if (did) seenDet.add(did);
+              st.detailPenjualan.push(enriched);
+            });
+          }
+        } catch (_) {}
+      }
+      const mem = (st.members || []).find((m) => m.id_member === trx.id_member);
       const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
       const apotekName = prof.nama_usaha || 'APOTEK ONS FARMA';
       const apotekAlamat = [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ') || 'Jl. Perintis Kemerdekaan No. 10';
@@ -9844,29 +9914,6 @@
     const discPctChk = brutoChk > 0 ? Math.round((totDiscChk / brutoChk) * 1000) / 10 : 0;
     const mustVerifyPin = Boolean(needsPin || isBelowHppPostPoin || (!seeCostChk && maxDiscChk >= 0 && discPctChk > maxDiscChk));
 
-    let requiresSupervisorReauth = false;
-    if (mustVerifyPin) {
-      const pinVal = String((document.getElementById('posApjPinInput') || {}).value || '').trim();
-      if (!navigator.onLine && !API().isDemoMode()) {
-        if (!/^\d{6}$/.test(pinVal)) {
-          global.toast('Mode Offline: Masukkan 6 digit PIN Otorisasi APJ/Pemilik untuk verifikasi saat sinkronisasi!', 'warn');
-          return;
-        }
-        apjOverride = 'Menunggu Verifikasi PIN Offline';
-        verifiedSupervisorPin = '';
-        requiresSupervisorReauth = true;
-      } else {
-        try {
-          const ver = await API().callApi('auth.verifyPin', { pin: pinVal }, { isWrite: true });
-          apjOverride = ver.supervisor_nama;
-          verifiedSupervisorPin = pinVal;
-        } catch (e) {
-          global.toast(e.message, 'err');
-          return;
-        }
-      }
-    }
-
     let detailSplit = '';
     if (metode === 'SPLIT') {
       const tEl = document.getElementById('posSplitTunai');
@@ -9927,6 +9974,29 @@
       if (isBelowHppPostPoin) belowHppConfirmed = true;
     } else if (isBelowHppPostPoin && hppAlertVisible && seeCostChk) {
       belowHppConfirmed = true;
+    }
+
+    let requiresSupervisorReauth = false;
+    if (mustVerifyPin) {
+      const pinVal = String((document.getElementById('posApjPinInput') || {}).value || '').trim();
+      if (!navigator.onLine && !API().isDemoMode()) {
+        if (!/^\d{6}$/.test(pinVal)) {
+          global.toast('Mode Offline: Masukkan 6 digit PIN Otorisasi APJ/Pemilik untuk verifikasi saat sinkronisasi!', 'warn');
+          return;
+        }
+        apjOverride = 'Menunggu Verifikasi PIN Offline';
+        verifiedSupervisorPin = '';
+        requiresSupervisorReauth = true;
+      } else {
+        try {
+          const ver = await API().callApi('auth.verifyPin', { pin: pinVal }, { isWrite: true });
+          apjOverride = ver.supervisor_nama;
+          verifiedSupervisorPin = pinVal;
+        } catch (e) {
+          global.toast(e.message, 'err');
+          return;
+        }
+      }
     }
 
     const itemDiscTotal = tots.itemDiscTotal;

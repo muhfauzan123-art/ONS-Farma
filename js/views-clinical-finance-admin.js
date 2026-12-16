@@ -4065,7 +4065,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 </td>
                 <td class="text-right">
                   <div class="inline-flex items-center gap-1">
-                    ${!isClosedPt ? `<button type="button" onclick="window.openPayPiutangModal('${S().escJs(pt.id_piutang)}','${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Cicil / Lunas</button>` : ''}
+                    ${!isClosedPt ? ((pt.is_manual && S().getRole() !== 'Pemilik')
+                      ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Khusus Pemilik</span>'
+                      : `<button type="button" onclick="window.openPayPiutangModal('${S().escJs(pt.id_piutang)}','${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold">Cicil / Lunas</button>`) : ''}
                     ${!isClosedPt ? `<button type="button" onclick="window.openBuatTtfModal('${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.total_tagihan || 0)})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">TTF</button>` : ''}
                     ${!isClosedPt ? (hasWaPhone && waUrl
                       ? `<a target="_blank" rel="noopener" href="${S().esc(waUrl)}" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-emerald-600 dark:text-emerald-400 font-semibold inline-flex items-center gap-1" title="Kirim Tagihan WA ke ${S().esc(rawWa)}"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>`
@@ -4129,6 +4131,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 <th>Akun Kas</th>
                 <th>Keterangan</th>
                 <th class="text-right">Nominal Bayar</th>
+                <th class="text-right">Aksi</th>
               </tr>
             </thead>
             <tbody>
@@ -4140,7 +4143,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 <td class="text-xs">${S().esc(r.metode || 'TRANSFER_BANK')}</td>
                 <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(r.kategori || '-')}</td>
                 <td class="text-right font-mono-num text-xs font-bold text-emerald-600 dark:text-emerald-400">${S().rp(r.nominal || 0)}</td>
-              </tr>`).join('') : '<tr><td colspan="7" class="text-center py-8 text-xs text-slate-400">Belum ada riwayat pembayaran utang usaha.</td></tr>'}
+                <td class="text-right"><button type="button" onclick="window.printKuitansiPembayaranUtangA4('${S().escJs(r.id_jurnal || r.referensi_id || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 font-semibold inline-flex items-center gap-1" title="Cetak Kuitansi Pembayaran"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Kuitansi</span></button></td>
+              </tr>`).join('') : '<tr><td colspan="8" class="text-center py-8 text-xs text-slate-400">Belum ada riwayat pembayaran utang usaha.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -6378,34 +6382,63 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           </div>
         </div>`).join('') : '<div class="text-xs" style="color:var(--ons-text-soft)">Tidak ada bukti transfer yang menunggu verifikasi.</div>';
         })()}
-        <h3 class="font-bold text-sm pt-3 border-t" style="border-color:var(--ons-border)">Riwayat Kwitansi Terverifikasi (Siap Cetak / Verifikasi QR HMAC)</h3>
+        <h3 class="font-bold text-sm pt-3 border-t" style="border-color:var(--ons-border)">Riwayat Verifikasi Pembayaran (Kwitansi QR &amp; Pembayaran Ditolak)</h3>
         <div class="space-y-2">
           ${(() => {
-            const verList = (billingCache.history || []).filter((h) => h.Status === 'TERVERIFIKASI');
+            const verList = (billingCache.history || []).filter((h) => {
+              const stH = String((h && h.Status) || '').toUpperCase().trim();
+              return stH === 'TERVERIFIKASI' || stH === 'DITOLAK';
+            });
             const verGroupsMap = new Map();
             verList.forEach((h) => {
               if (!h) return;
-              const verKey = String(h.NoKwitansi || h.GrupBayar || '').trim();
+              const stH = String(h.Status || '').toUpperCase().trim();
+              const baseRef = String(h.NoKwitansi || h.GrupBayar || h.ID_Pembayaran || h.ID_Tagihan || '').trim();
+              const verKey = `${stH}::${baseRef}`;
               if (!verGroupsMap.has(verKey)) {
                 verGroupsMap.set(verKey, {
+                  Status: stH,
                   NoKwitansi: String(h.NoKwitansi || ''),
                   GrupBayar: String(h.GrupBayar || ''),
                   Sig: String(h.Sig || ''),
+                  Catatan: String(h.Catatan || ''),
+                  Verifikator: String(h.Verifikator || ''),
+                  TglVerifikasi: String(h.TglVerifikasi || ''),
                   tagihanIds: [],
                   totalGroupNominal: 0
                 });
               }
               const vg = verGroupsMap.get(verKey);
               if (!vg.Sig && h.Sig) vg.Sig = String(h.Sig);
+              if (!vg.Catatan && h.Catatan) vg.Catatan = String(h.Catatan);
+              if (!vg.Verifikator && h.Verifikator) vg.Verifikator = String(h.Verifikator);
               const tid = String(h.ID_Tagihan || '').trim();
               if (tid && !vg.tagihanIds.includes(tid)) vg.tagihanIds.push(tid);
               vg.totalGroupNominal += Number(h.NominalBayar || 0);
             });
             const verGroups = Array.from(verGroupsMap.values());
-            return verGroups.length ? verGroups.map((vg) => `<div class="p-2.5 rounded-lg border flex justify-between items-center text-xs">
-              <div><b class="font-mono-num">${S().esc(vg.NoKwitansi)}</b> (${S().esc(vg.GrupBayar)}${vg.tagihanIds.length > 1 ? ` &bull; ${vg.tagihanIds.length} Tagihan` : ''}) &bull; <b class="font-mono-num">${S().rp(vg.totalGroupNominal)}</b></div>
-              <button onclick="window.openKwitansiQrModal('${S().escJs(vg.NoKwitansi)}', ${vg.totalGroupNominal}, '${S().escJs(vg.Sig || '')}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Lihat &amp; Cetak Kwitansi QR</button>
-            </div>`).join('') : '<div class="text-xs py-4 text-center rounded-xl border border-dashed" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Belum ada riwayat kwitansi terverifikasi.</div>';
+            return verGroups.length ? verGroups.map((vg) => {
+              if (vg.Status === 'DITOLAK') {
+                return `<div class="p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/5 flex flex-wrap justify-between items-center gap-2 text-xs">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="badge-bpom bpom-keras">DITOLAK</span>
+                      <b class="font-mono-num">${S().esc(vg.GrupBayar || '-')}</b>
+                      <span>(${vg.tagihanIds.length > 0 ? S().esc(vg.tagihanIds.join(', ')) : '-'}) &bull; <b class="font-mono-num">${S().rp(vg.totalGroupNominal)}</b></span>
+                    </div>
+                    <div class="text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">Alasan: ${S().esc(vg.Catatan || 'Bukti transfer ditolak')}${vg.Verifikator ? ` &bull; Verifikator: ${S().esc(vg.Verifikator)}` : ''}</div>
+                  </div>
+                  <span class="text-[11px] font-semibold px-2.5 py-1 rounded bg-rose-500/10 text-rose-700 dark:text-rose-300">Pembayaran Ditolak</span>
+                </div>`;
+              }
+              return `<div class="p-2.5 rounded-lg border flex flex-wrap justify-between items-center gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="badge-bpom bpom-bebas">TERVERIFIKASI</span>
+                  <span><b class="font-mono-num">${S().esc(vg.NoKwitansi)}</b> (${S().esc(vg.GrupBayar)}${vg.tagihanIds.length > 1 ? ` &bull; ${vg.tagihanIds.length} Tagihan` : ''}) &bull; <b class="font-mono-num">${S().rp(vg.totalGroupNominal)}</b></span>
+                </div>
+                <button onclick="window.openKwitansiQrModal('${S().escJs(vg.NoKwitansi)}', ${vg.totalGroupNominal}, '${S().escJs(vg.Sig || '')}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Lihat &amp; Cetak Kwitansi QR</button>
+              </div>`;
+            }).join('') : '<div class="text-xs py-4 text-center rounded-xl border border-dashed" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Belum ada riwayat verifikasi pembayaran.</div>';
           })()}
         </div>
       </div>` : ''}
@@ -6577,10 +6610,14 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }
       return global.toast('Tagihan sedang menunggu verifikasi APJ/Pemilik.', 'warn');
     }
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Lunasi tagihan ' + id + ' sebesar ' + S().rp(sisa) + ' sekarang?'))) return;
+    const isSupvBill = (S().canSeeFinancialCost && S().canSeeFinancialCost()) || ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+    const confirmBillMsg = isSupvBill
+      ? ('Konfirmasi: Lunasi tagihan ' + id + ' sebesar ' + S().rp(sisa) + ' sekarang?')
+      : ('Konfirmasi: Ajukan bukti bayar untuk tagihan ' + id + ' sebesar ' + S().rp(sisa) + ' (menunggu verifikasi APJ/Pemilik)?');
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmBillMsg))) return;
     _billingPaySubmitting = true;
     try {
-      const res = await API().callApi('billing.submitProof', { tagihan_ids: [id], nominal_bayar: sisa, langsung_verif: true, metode: 'TRANSFER_BANK' }, { isWrite: true });
+      const res = await API().callApi('billing.submitProof', { tagihan_ids: [id], nominal_bayar: sisa, langsung_verif: isSupvBill, metode: 'TRANSFER_BANK' }, { isWrite: true });
       const isSettled = Boolean(res && (res.no_kwitansi || String(res.status || '').toUpperCase() === 'LUNAS'));
       if (isSettled) {
         global.toast('Tagihan dilunasi! Kwitansi: ' + (res.no_kwitansi || res.grup_bayar || '-'), 'ok');
@@ -6884,7 +6921,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       });
       await API().callApi('doc.createDraft', {
         kode_templat: kodeTemplat,
-        judul: document.getElementById('deJudul')?.value || 'Dokumen Resmi Apotek ONS Farma',
+        judul: String(document.getElementById('deJudul')?.value || '').trim() || 'Dokumen Resmi Apotek ONS Farma',
         data: dataObj
       }, { isWrite: true });
       S().closeModal();
@@ -7155,32 +7192,47 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const d = new Date(ms + (8 * 3600 * 1000));
       return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
     };
+    const startMs = shiftStartTs ? _parseShiftDateMs(shiftStartTs) : NaN;
+    const shiftStartYmd = Number.isFinite(startMs) ? (_witaYmdFromMs(startMs) || _localYmdFin(shiftStartTs)) : '';
     const closedShiftIdSet = {};
     let latestClosedMsToday = 0;
+    let latestClosedMsOnStartDay = 0;
     (st.shiftHistory || []).forEach((sh) => {
       if (!inShiftCab(sh)) return;
       if (String(sh.status_shift || '').toUpperCase() === 'TERBUKA') return;
       if (sh.id_shift) closedShiftIdSet[String(sh.id_shift)] = true;
       const tcStr = String(sh.tgl_tutup || '');
-      if (_localYmdFin(tcStr) === todayIso) {
-        const tcMs = _parseShiftDateMs(tcStr);
+      const tcMs = _parseShiftDateMs(tcStr);
+      const tcYmd = Number.isFinite(tcMs) ? _witaYmdFromMs(tcMs) : _localYmdFin(tcStr);
+      if (tcYmd === todayIso) {
         if (Number.isFinite(tcMs) && tcMs > latestClosedMsToday) latestClosedMsToday = tcMs;
       }
+      if (actShift && shiftStartYmd && tcYmd === shiftStartYmd && Number.isFinite(tcMs) && Number.isFinite(startMs) && tcMs <= startMs) {
+        if (tcMs > latestClosedMsOnStartDay) latestClosedMsOnStartDay = tcMs;
+      }
     });
-    const startMs = shiftStartTs ? _parseShiftDateMs(shiftStartTs) : NaN;
     const effectiveStartMs = (!actShift && Number.isFinite(latestClosedMsToday) && latestClosedMsToday > 0)
       ? latestClosedMsToday
       : (Number.isFinite(startMs) ? startMs : 0);
 
     const dpJrnByInv = {};
     const shiftCashJrns = [];
-    const allowDateOnlySameDay = !(Number.isFinite(latestClosedMsToday) && latestClosedMsToday > 0);
+    const allowDateOnlySameDay = actShift
+      ? !(Number.isFinite(latestClosedMsOnStartDay) && latestClosedMsOnStartDay > 0)
+      : !(Number.isFinite(latestClosedMsToday) && latestClosedMsToday > 0);
     const effStartYmd = effectiveStartMs > 0 ? (_witaYmdFromMs(effectiveStartMs) || todayIso) : todayIso;
     const endRangeYmd = effStartYmd && todayIso < effStartYmd ? effStartYmd : todayIso;
     (st.jurnalKeuangan || []).forEach((j) => {
       if (!inShiftCab(j)) return;
       const jt = String(j.jenis_trx || '').toUpperCase();
-      if (jt !== 'KELUAR_RETUR_POS' && jt !== 'MASUK_PIUTANG' && jt !== 'MASUK_LAYANAN_KLINIS') return;
+      const baseRefInv = String(j.referensi_id || '').replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
+      const katStrJ = String(j.kategori || '');
+      const isPoctReversalJrn = jt === 'KELUAR_LAINNYA' && (
+        /^REV-(CHK|POCT)-/i.test(baseRefInv) ||
+        /(Pembalikan Layanan Klinis|Hapus Pemeriksaan POCT|Pembatalan POCT|Hapus\s+(?:CHK|POCT)-)/i.test(katStrJ) ||
+        (/hapus|batal/i.test(katStrJ) && /poct|pemeriksaan|layanan klinis/i.test(katStrJ))
+      );
+      if (jt !== 'KELUAR_RETUR_POS' && jt !== 'MASUK_PIUTANG' && jt !== 'MASUK_LAYANAN_KLINIS' && !isPoctReversalJrn) return;
       const metStr = String(j.metode || '').trim().toUpperCase();
       const metNorm = metStr.replace(/[\s_-]+/g, ' ').trim();
       const isNonCashOrVault = metStr && /TRANSFER|QRIS|BANK|EDC|WALLET|E-?WALLET|GOPAY|OVO|DANA|SHOPEE|GIRO|DEBIT|KREDIT|CEK|VIRTUAL|NON_TUNAI|NON-TUNAI|BRANKAS|VAULT|KAS_UTAMA|KAS-02|BANK-01|WALLET-01/.test(metStr);
@@ -7190,7 +7242,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const rawJ = String(j.tanggal || j.created_at || '').trim();
       const jMs = _parseShiftDateMs(rawJ);
       if (effectiveStartMs > 0) {
-        if (/^\d{4}-\d{2}-\d{2}$/.test(rawJ) && jt === 'MASUK_LAYANAN_KLINIS') {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(rawJ) && (jt === 'MASUK_LAYANAN_KLINIS' || isPoctReversalJrn)) {
           if (!effStartYmd || rawJ < effStartYmd || rawJ > endRangeYmd) return;
           if (!allowDateOnlySameDay && rawJ === effStartYmd) return;
         } else if (!Number.isFinite(jMs) || jMs < effectiveStartMs) {
@@ -7202,11 +7254,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }
       const nomJ = Math.max(0, Number(j.nominal || 0));
       if (nomJ <= 0) return;
-      const baseRefInv = String(j.referensi_id || '').replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
       if (jt === 'MASUK_PIUTANG' && baseRefInv) {
-        if (String(j.kategori || '').indexOf('DP Piutang POS') === 0) dpJrnByInv[baseRefInv] = true;
+        if (katStrJ.indexOf('DP Piutang POS') === 0) dpJrnByInv[baseRefInv] = true;
       }
-      shiftCashJrns.push({ jt, nomJ, baseRefInv, kategori: String(j.kategori || '') });
+      shiftCashJrns.push({ jt, nomJ, baseRefInv, kategori: katStrJ, isPoctReversal: isPoctReversalJrn });
     });
 
     const allToday = (st.penjualan || []).filter((p) => {
@@ -7297,6 +7348,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         sisTunai += j.nomJ;
       } else if (j.jt === 'MASUK_LAYANAN_KLINIS') {
         sisTunai += j.nomJ;
+      } else if (j.jt === 'KELUAR_LAINNYA' && j.isPoctReversal) {
+        sisTunai -= j.nomJ;
       }
     });
     const totalOmzetShift = sisTunai + sisQris + sisTransfer;
@@ -8063,7 +8116,24 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
    * Piutang Pelanggan & Arsip Salinan Resep (p.c.c) Handlers (v15.0)
    */
   global.openPayPiutangModal = (idPiutang, noInv, namaPel, sisaMax, isManual) => {
+    if (isManual && S().getRole && S().getRole() !== 'Pemilik') {
+      return global.toast('Akses dibatasi: pembayaran piutang manual khusus Pemilik.', 'warn');
+    }
     const kasAccounts = _getKasAccountsList();
+    const isSupvPiutang = (S().canSeeFinancialCost && S().canSeeFinancialCost()) || ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+    const metodeOptionsHtml = isSupvPiutang
+      ? `${kasAccounts.map((a) => {
+          const optAkun = a.id_akun || (a.jenis === 'cash' ? (/brankas|utama/i.test(a.nama || '') ? 'KAS-02' : 'KAS-01') : (a.jenis === 'ewallet' ? 'WALLET-01' : 'BANK-01'));
+          return `<option value="${S().esc(a.nama)}" data-id-akun="${S().esc(optAkun)}">${S().esc(a.nama)}</option>`;
+        }).join('')}
+        <option value="TRANSFER_BANK" data-id-akun="BANK-01">TRANSFER_BANK</option>
+        <option value="TUNAI" data-id-akun="KAS-01">KAS TUNAI</option>
+        <option value="QRIS" data-id-akun="WALLET-01">QRIS</option>`
+      : (() => {
+          const kasTunai = kasAccounts.find((a) => String(a.id_akun || '').toUpperCase() === 'KAS-01');
+          const label = (kasTunai && kasTunai.nama) ? `${kasTunai.nama} — TUNAI` : 'KAS TUNAI (KAS-01)';
+          return `<option value="TUNAI" data-id-akun="KAS-01" selected>${S().esc(label)}</option>`;
+        })();
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Terima Pembayaran Piutang (${S().esc(noInv || idPiutang)})</h3>
@@ -8076,13 +8146,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       <div><label class="font-semibold block mb-1">Nominal Diterima (Rp) *</label><input id="payPiutangAmt" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(sisaMax)}" oninput="window.maskNumberInput(this)"/></div>
       <div><label class="font-semibold block mb-1">Akun Kas / Metode Penerimaan</label>
         <select id="payPiutangMetode" class="ons-select w-full">
-          ${kasAccounts.map((a) => {
-            const optAkun = a.id_akun || (a.jenis === 'cash' ? (/brankas|utama/i.test(a.nama || '') ? 'KAS-02' : 'KAS-01') : (a.jenis === 'ewallet' ? 'WALLET-01' : 'BANK-01'));
-            return `<option value="${S().esc(a.nama)}" data-id-akun="${S().esc(optAkun)}">${S().esc(a.nama)}</option>`;
-          }).join('')}
-          <option value="TRANSFER_BANK" data-id-akun="BANK-01">TRANSFER_BANK</option>
-          <option value="TUNAI" data-id-akun="KAS-01">KAS TUNAI</option>
-          <option value="QRIS" data-id-akun="WALLET-01">QRIS</option>
+          ${metodeOptionsHtml}
         </select>
       </div>
       <div><label class="font-semibold block mb-1">Catatan</label><input id="payPiutangNote" class="ons-input" placeholder="Opsional: transfer BCA an ..."/></div>
@@ -8097,8 +8161,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     _payPiutangSubmitting = true;
     try {
       const nom = window.parseNumber ? window.parseNumber((document.getElementById('payPiutangAmt') || {}).value || 0) : Number((document.getElementById('payPiutangAmt') || {}).value || 0);
+      const isSupvPiutang = (S().canSeeFinancialCost && S().canSeeFinancialCost()) || ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
       const metEl = document.getElementById('payPiutangMetode');
-      const met = String((metEl && metEl.value) || 'TRANSFER_BANK').trim() || 'TRANSFER_BANK';
+      let met = String((metEl && metEl.value) || (isSupvPiutang ? 'TRANSFER_BANK' : 'TUNAI')).trim() || (isSupvPiutang ? 'TRANSFER_BANK' : 'TUNAI');
       const metOpts = (metEl && metEl.options) ? Array.from(metEl.options) : [];
       const matchedOpt = metOpts.find((o) => o && o.value === met)
         || ((metEl && metEl.options && metEl.selectedIndex >= 0 && metEl.options[metEl.selectedIndex] && (metEl.options[metEl.selectedIndex].value === undefined || metEl.options[metEl.selectedIndex].value === met))
@@ -8119,6 +8184,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             : (isDrawerCashAlias || /TUNAI|KASIR|KAS-01/.test(metUp) ? 'KAS-01' : 'BANK-01')));
       const cat = (document.getElementById('payPiutangNote') || {}).value || '';
       if (nom <= 0) throw new Error('Nominal bayar harus lebih dari 0.');
+      if (!isSupvPiutang) {
+        if (resolvedPayAkunTag !== 'KAS-01') {
+          throw new Error('Akses dibatasi: Kasir hanya dapat menerima pelunasan piutang secara TUNAI ke akun KAS-01.');
+        }
+        met = 'TUNAI';
+      }
       if (isManual) {
         if (S().getRole() !== 'Pemilik') throw new Error('Akses dibatasi: pembayaran piutang manual hanya oleh Pemilik.');
         const list = _readFinLocalList(MANUAL_PIUTANG_KEY);
@@ -8949,10 +9020,27 @@ S. 2 dd 1 tab p.c
     }).sort((a, b) => b.nilai - a.nilai);
   }
 
+  function _resolveSupGroupMeta(st, idOrName, fallbackName) {
+    const rawId = String(idOrName || '').trim();
+    const rawNm = String(fallbackName || '').trim();
+    const pbfs = (st && Array.isArray(st.supplierPbf)) ? st.supplierPbf : [];
+    const hit = pbfs.find((x) => {
+      if (!x) return false;
+      const xId = String(x.id_pbf || '').trim().toUpperCase();
+      const xNm = String(x.nama_pbf || '').trim().toLowerCase();
+      return (rawId && ((xId && xId === rawId.toUpperCase()) || (xNm && xNm === rawId.toLowerCase())))
+        || (rawNm && ((xId && xId === rawNm.toUpperCase()) || (xNm && xNm === rawNm.toLowerCase())));
+    });
+    const canonicalName = (hit && hit.nama_pbf) ? String(hit.nama_pbf).trim() : (_resolvePbfNameExp(st, rawNm || rawId || 'PBF'));
+    const canonicalId = (hit && hit.id_pbf) ? String(hit.id_pbf).trim() : (rawId || canonicalName);
+    const key = (canonicalId || canonicalName || 'PBF').toUpperCase();
+    return { key, id: canonicalId || 'PBF', nama: canonicalName || 'PBF' };
+  }
+
   function _buildLapBeliReturSummary(st, inRangeFn, activeFakturs) {
     const fakturs = Array.isArray(activeFakturs) ? activeFakturs : [];
     const fakLookup = new Map();
-    const supNameById = new Map();
+    const allFakSupLookup = new Map();
     const konsFakRefs = new Set();
     (st.fakturPbf || []).forEach((f) => {
       if (!f) return;
@@ -8960,12 +9048,13 @@ S. 2 dd 1 tab p.c
       const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
       if (sb === 'KONSINYASI' || jp === 'KONSINYASI') {
         [f.no_faktur_pbf, f.id_beli, f.id_faktur].filter(Boolean).forEach((k) => konsFakRefs.add(String(k).trim().toUpperCase()));
+      } else if (sb !== 'DIBATALKAN') {
+        [f.id_beli, f.no_faktur_pbf, f.id_faktur].filter(Boolean).forEach((k) => allFakSupLookup.set(String(k).trim().toUpperCase(), f));
       }
     });
     fakturs.forEach((f) => {
       const fKey = String(f.id_beli || f.no_faktur_pbf || f.id_faktur || '').trim();
       [f.id_beli, f.no_faktur_pbf, f.id_faktur].filter(Boolean).forEach((k) => fakLookup.set(String(k).trim().toUpperCase(), { fKey, faktur: f }));
-      if (f.id_pbf) supNameById.set(String(f.id_pbf).trim(), f.id_pbf);
     });
     const batchById = new Map();
     const konsBatchIds = new Set();
@@ -8980,6 +9069,7 @@ S. 2 dd 1 tab p.c
     });
     const mutReturByFakKey = Object.create(null);
     const unlinkedReturBySup = Object.create(null);
+    const unlinkedSupMeta = Object.create(null);
     let totalMutRetur = 0;
     _getMergedMutasiList(st).forEach((m) => {
       if (!m) return;
@@ -9014,11 +9104,19 @@ S. 2 dd 1 tab p.c
       if (matched) {
         mutReturByFakKey[matched.fKey] = (mutReturByFakKey[matched.fKey] || 0) + val;
       } else {
-        const supKey = String(m.id_pbf || m.nama_pbf || (btMatch && (btMatch.id_pbf || btMatch.nama_pbf)) || 'PBF').trim();
-        unlinkedReturBySup[supKey] = (unlinkedReturBySup[supKey] || 0) + val;
+        let histFak = null;
+        for (const c of candRefs) {
+          if (allFakSupLookup.has(c)) { histFak = allFakSupLookup.get(c); break; }
+        }
+        const rawSupId = String(m.id_pbf || (btMatch && btMatch.id_pbf) || (histFak && histFak.id_pbf) || m.nama_pbf || (btMatch && btMatch.nama_pbf) || (histFak && histFak.nama_pbf) || '').trim();
+        const rawSupNm = String(m.nama_pbf || (btMatch && btMatch.nama_pbf) || (histFak && histFak.nama_pbf) || '').trim();
+        const supMeta = _resolveSupGroupMeta(st, rawSupId, rawSupNm);
+        unlinkedReturBySup[supMeta.key] = (unlinkedReturBySup[supMeta.key] || 0) + val;
+        if (!unlinkedSupMeta[supMeta.key]) unlinkedSupMeta[supMeta.key] = supMeta;
       }
     });
     const returByFakKey = Object.create(null);
+    const linkedReturBySup = Object.create(null);
     const returBySup = Object.create(null);
     fakturs.forEach((f) => {
       const fKey = String(f.id_beli || f.no_faktur_pbf || f.id_faktur || '').trim();
@@ -9026,13 +9124,46 @@ S. 2 dd 1 tab p.c
       const fieldRet = Math.max(0, Number(f.total_retur || f.retur_pembelian || f.nilai_retur || 0));
       const combinedRet = Math.min(bruto, Math.max(fieldRet, mutReturByFakKey[fKey] || 0));
       returByFakKey[fKey] = combinedRet;
-      const idSup = f.id_pbf || 'PBF';
-      returBySup[idSup] = (returBySup[idSup] || 0) + combinedRet;
+      const supMeta = _resolveSupGroupMeta(st, f.id_pbf, f.nama_pbf);
+      linkedReturBySup[supMeta.key] = (linkedReturBySup[supMeta.key] || 0) + combinedRet;
+      returBySup[supMeta.key] = (returBySup[supMeta.key] || 0) + combinedRet;
     });
     Object.keys(unlinkedReturBySup).forEach((sKey) => {
       returBySup[sKey] = (returBySup[sKey] || 0) + unlinkedReturBySup[sKey];
     });
-    return { returByFakKey, returBySup, totalMutRetur };
+    return { returByFakKey, returBySup, linkedReturBySup, unlinkedReturBySup, unlinkedSupMeta, totalMutRetur };
+  }
+
+  function _buildLapBeliSupplierRows(st, fakturs, returSummary, searchQ) {
+    const supMap = Object.create(null);
+    (fakturs || []).forEach((f) => {
+      const supMeta = _resolveSupGroupMeta(st, f.id_pbf, f.nama_pbf);
+      if (!supMap[supMeta.key]) {
+        supMap[supMeta.key] = { id: supMeta.key, id_pbf: supMeta.id, nama: supMeta.nama, count: 0, bruto: 0, retur: 0, total: 0, sisa: 0 };
+      }
+      supMap[supMeta.key].count += 1;
+      supMap[supMeta.key].bruto += Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0);
+      supMap[supMeta.key].sisa += Number(f.sisa_hutang || 0);
+    });
+    const unlinkedMap = (returSummary && returSummary.unlinkedReturBySup) || {};
+    const unlinkedMetaMap = (returSummary && returSummary.unlinkedSupMeta) || {};
+    Object.keys(unlinkedMap).forEach((sKey) => {
+      const uVal = Number(unlinkedMap[sKey] || 0);
+      if (uVal <= 0) return;
+      if (!supMap[sKey]) {
+        const meta = unlinkedMetaMap[sKey] || _resolveSupGroupMeta(st, sKey, '');
+        supMap[sKey] = { id: sKey, id_pbf: meta.id, nama: meta.nama, count: 0, bruto: 0, retur: 0, total: 0, sisa: 0 };
+      }
+    });
+    const linkedMap = (returSummary && returSummary.linkedReturBySup) || {};
+    Object.values(supMap).forEach((s) => {
+      const linkedRet = Math.min(s.bruto, Number(linkedMap[s.id] || 0));
+      const unlinkedRet = Number(unlinkedMap[s.id] || 0);
+      s.retur = linkedRet + unlinkedRet;
+      s.total = Math.max(0, s.bruto - s.retur);
+    });
+    const q = String(searchQ || '').trim().toLowerCase();
+    return Object.values(supMap).filter((s) => !q || `${s.id} ${s.id_pbf} ${s.nama}`.toLowerCase().includes(q));
   }
 
   function _renderLapPembelianSubTab() {
@@ -9116,24 +9247,7 @@ S. 2 dd 1 tab p.c
         </div>
       `;
     } else if (lapBeliMode === 'supplier') {
-      const supMap = {};
-      allFaktur.forEach((f) => {
-        const idSup = f.id_pbf || 'PBF';
-        const dispSup = _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf || idSup);
-        if (!supMap[idSup]) supMap[idSup] = { id: idSup, nama: dispSup, count: 0, bruto: 0, retur: 0, total: 0, sisa: 0 };
-        supMap[idSup].count += 1;
-        supMap[idSup].bruto += Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0);
-        supMap[idSup].sisa += Number(f.sisa_hutang || 0);
-      });
-      Object.values(supMap).forEach((s) => {
-        const retVal = Number(returSummary.returBySup[s.id] || 0);
-        s.retur = Math.min(s.bruto, retVal);
-        s.total = Math.max(0, s.bruto - s.retur);
-      });
-      const supList = Object.values(supMap).filter((s) => {
-        if (!sq) return true;
-        return `${s.id} ${s.nama}`.toLowerCase().includes(sq);
-      });
+      const supList = _buildLapBeliSupplierRows(st, allFaktur, returSummary, sq);
       totalBrutoDisplayed = supList.reduce((acc, s) => acc + s.bruto, 0);
       totalReturDisplayed = supList.reduce((acc, s) => acc + s.retur, 0);
       totalBeli = supList.reduce((acc, s) => acc + s.total, 0);
@@ -9354,8 +9468,8 @@ S. 2 dd 1 tab p.c
               <div>
                 <span class="block text-[10.5px] font-semibold mb-1 text-slate-500">Pilihan Data:</span>
                 <select id="lapStokMode" class="ons-select w-auto text-xs h-8 py-1" onchange="window.setLapStokMode(this.value)">
-                  <option value="kuantitas" ${lapStokMode === 'kuantitas' ? 'selected' : ''}>Kuantitas</option>
-                  <option value="nilai" ${lapStokMode === 'nilai' ? 'selected' : ''}>Nilai Valuasi (Rp)</option>
+                  <option value="kuantitas" ${(!seeCostStok || lapStokMode === 'kuantitas') ? 'selected' : ''}>Kuantitas</option>
+                  ${seeCostStok ? `<option value="nilai" ${lapStokMode === 'nilai' ? 'selected' : ''}>Nilai Valuasi (Rp)</option>` : ''}
                 </select>
               </div>
               <div>
@@ -9523,11 +9637,18 @@ S. 2 dd 1 tab p.c
       if (lapKeuPeriode === 'tahunan') return d.startsWith(yStr);
       return d.startsWith(`${yStr}-${mStr}`);
     };
-    const validSales = (st.penjualan || []).filter((p) => _isValidSaleFin(p) && inPeriod(p.tanggal || p.created_at));
+    const defCabFin = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCabFin = String((st && st.cabangId) || '').trim();
+    const inFinBranch = (rec) => {
+      if (!curCabFin || curCabFin.toUpperCase() === 'ALL') return true;
+      const recCab = String((rec && rec.cabang_id) || defCabFin).trim() || defCabFin;
+      return recCab === curCabFin;
+    };
+    const validSales = (st.penjualan || []).filter((p) => _isValidSaleFin(p) && inFinBranch(p) && inPeriod(p.tanggal || p.created_at));
     const omzet = validSales.reduce((s, p) => s + Math.max(0, Number(p.grand_total || 0) - Number(p.pajak_ppn || 0)), 0);
     const totalHpp = validSales.reduce((s, p) => s + Number(p.total_hpp || 0), 0);
     const labaKotor = omzet - totalHpp;
-    const jurnalPeriod = (st.jurnalKeuangan || []).filter((j) => inPeriod(j.tanggal || j.created_at));
+    const jurnalPeriod = (st.jurnalKeuangan || []).filter((j) => inFinBranch(j) && inPeriod(j.tanggal || j.created_at));
     const bebanOps = jurnalPeriod.filter((j) => String(j.jenis_trx || '') === 'KELUAR_OPERASIONAL' && !/^Retur\b/i.test(String(j.kategori || ''))).reduce((s, j) => s + Number(j.nominal || 0), 0);
     const pendapatanLain = jurnalPeriod.filter((j) => ['MASUK_LAINNYA', 'MASUK_LAYANAN_KLINIS'].includes(String(j.jenis_trx || ''))).reduce((s, j) => s + Number(j.nominal || 0), 0);
     const bebanLain = jurnalPeriod.filter((j) => String(j.jenis_trx || '') === 'KELUAR_LAINNYA').reduce((s, j) => s + Number(j.nominal || 0), 0);
@@ -9539,16 +9660,16 @@ S. 2 dd 1 tab p.c
     const bankWalletTotal = kasAccounts.filter((a) => a.jenis !== 'cash').reduce((s, a) => s + Number(a.saldo_saat_ini || 0), 0);
     const kasTotal = kasTunaiTotal + bankWalletTotal;
     // v18.139 (Paket 18 #11): status piutang terbuka diselaraskan dengan tab Piutang (termasuk piutang manual).
-    const piutangUsaha = (st.piutangPelanggan || []).filter((p) => _isOpenPiutangFin(p)).reduce((s, p) => s + Math.max(0, Number(p.sisa_piutang || 0)), 0)
-      + _readFinLocalList(MANUAL_PIUTANG_KEY).filter((p) => _isOpenPiutangFin(p)).reduce((s, p) => s + Math.max(0, Number(p.sisa_piutang || 0)), 0);
+    const piutangUsaha = (st.piutangPelanggan || []).filter((p) => inFinBranch(p) && _isOpenPiutangFin(p)).reduce((s, p) => s + Math.max(0, Number(p.sisa_piutang || 0)), 0)
+      + _readFinLocalList(MANUAL_PIUTANG_KEY).filter((p) => inFinBranch(p) && _isOpenPiutangFin(p)).reduce((s, p) => s + Math.max(0, Number(p.sisa_piutang || 0)), 0);
     const excludedBatchStats = new Set(['KARANTINA', 'KARANTINA_ED', 'KARANTINA_RECALL', 'EXPIRED', 'MUSNAH', 'RETUR_PBF', 'RETUR_KONSINYASI', 'DITRANSFER', 'HABIS']);
     const isKonsSt = (b) => String(b.is_konsinyasi || '').toUpperCase() === 'YA' || String(b.is_konsinyasi || '').toUpperCase() === 'TRUE';
-    const activeBatches = (st.stokBatch || []).filter((b) => !excludedBatchStats.has(String(b.status_batch || 'AKTIF').toUpperCase()) && Number(b.qty_sisa || 0) > 0);
+    const activeBatches = (st.stokBatch || []).filter((b) => inFinBranch(b) && !excludedBatchStats.has(String(b.status_batch || 'AKTIF').toUpperCase()) && Number(b.qty_sisa || 0) > 0);
     const persediaanMilik = activeBatches.filter((b) => !isKonsSt(b)).reduce((s, b) => s + (Number(b.qty_sisa || 0) * Number(b.hpp_beli || 0)), 0);
     const persediaanKonsTitipan = activeBatches.filter((b) => isKonsSt(b)).reduce((s, b) => s + (Number(b.qty_sisa || 0) * Number(b.hpp_beli || 0)), 0);
     const totalAktiva = kasTotal + piutangUsaha + persediaanMilik;
-    const utangPbfOpen = (st.fakturPbf || []).filter((f) => String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI' && String(f.status_bayar || '').toUpperCase() !== 'KONSINYASI').reduce((s, f) => s + Math.max(0, Number(f.sisa_hutang || 0)), 0)
-      + _readFinLocalList(MANUAL_UTANG_KEY).reduce((s, u) => s + Math.max(0, Number(u.sisa_utang || 0)), 0);
+    const utangPbfOpen = (st.fakturPbf || []).filter((f) => inFinBranch(f) && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI' && String(f.status_bayar || '').toUpperCase() !== 'KONSINYASI').reduce((s, f) => s + Math.max(0, Number(f.sisa_hutang || 0)), 0)
+      + _readFinLocalList(MANUAL_UTANG_KEY).filter((u) => inFinBranch(u)).reduce((s, u) => s + Math.max(0, Number(u.sisa_utang || 0)), 0);
     const utangKonsOpen = Number((st.konsinyasiSummary && st.konsinyasiSummary.totals && st.konsinyasiSummary.totals.tagihan_belum_bayar) || 0);
     const totalKewajiban = utangPbfOpen + utangKonsOpen;
     const ekuitasBersih = totalAktiva - totalKewajiban;
@@ -10366,7 +10487,7 @@ S. 2 dd 1 tab p.c
             </div>
             <div class="flex gap-2">
               <input id="lsNama" class="ons-input flex-1 text-xs" placeholder="Nama obat dicari pasien..."/>
-              <input id="lsQty" type="number" class="ons-input w-16 font-mono-num text-xs" value="1"/>
+              <input id="lsQty" type="number" min="1" step="1" class="ons-input w-16 font-mono-num text-xs" value="1"/>
               <button type="button" onclick="window.addLostSaleNow()" class="ons-btn ons-btn-primary text-xs font-bold py-1 px-3">Catat</button>
             </div>
             <div class="space-y-1.5 max-h-60 overflow-auto pt-1">
@@ -10518,7 +10639,11 @@ S. 2 dd 1 tab p.c
   global.setLapBeliDateRange = (f, t) => { lapBeliDateFrom = f || ''; lapBeliDateTo = t || ''; global.renderActiveView(); };
   global.resetLapBeliFilter = () => { lapBeliSearchQ = ''; lapBeliDateFrom = ''; lapBeliDateTo = ''; global.renderActiveView(); };
 
-  global.setLapStokMode = (m) => { lapStokMode = m || 'kuantitas'; global.renderActiveView(); };
+  global.setLapStokMode = (m) => {
+    const canValuasi = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    lapStokMode = (!canValuasi && m === 'nilai') ? 'kuantitas' : (m || 'kuantitas');
+    global.renderActiveView();
+  };
   global.setLapStokSearch = (q) => { lapStokSearchQ = q || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setLapStokDateRange = (f, t) => { lapStokDateFrom = f || ''; lapStokDateTo = t || ''; global.renderActiveView(); };
   global.resetLapStokFilter = () => { lapStokSearchQ = ''; lapStokDateFrom = ''; lapStokDateTo = ''; global.renderActiveView(); };
@@ -10688,21 +10813,7 @@ S. 2 dd 1 tab p.c
     });
     const expReturSummary = _buildLapBeliReturSummary(st, inRange, allAktifFak);
     if (activeMode === 'supplier') {
-      const supMap = {};
-      allAktifFak.forEach((f) => {
-        const idSup = f.id_pbf || 'PBF';
-        const dispSup = _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf || idSup);
-        if (!supMap[idSup]) supMap[idSup] = { id: idSup, nama: dispSup, count: 0, bruto: 0, retur: 0, total: 0, sisa: 0 };
-        supMap[idSup].count += 1;
-        supMap[idSup].bruto += Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0);
-        supMap[idSup].sisa += Number(f.sisa_hutang || 0);
-      });
-      Object.values(supMap).forEach((s) => {
-        const retVal = Number(expReturSummary.returBySup[s.id] || 0);
-        s.retur = Math.min(s.bruto, retVal);
-        s.total = Math.max(0, s.bruto - s.retur);
-      });
-      const rows = Object.values(supMap).filter((s) => !sq || `${s.id} ${s.nama}`.toLowerCase().includes(sq))
+      const rows = _buildLapBeliSupplierRows(st, allAktifFak, expReturSummary, sq)
         .map((s, idx) => ({ no: idx + 1, nama: s.nama, count: s.count, bruto: s.bruto, retur: s.retur, total: s.total, sisa: s.sisa }));
       return S().exportDataset(fmt || 'xlsx', 'Laporan Pembelian Per Supplier', `Laporan_Pembelian_Supplier_${dTag}`, [
         { key: 'no', label: 'No', type: 'int', width: 6 },
@@ -11046,8 +11157,13 @@ S. 2 dd 1 tab p.c
 
   global.addLostSaleNow = () => {
     const nama = (document.getElementById('lsNama') || {}).value || '';
-    const qty = Number((document.getElementById('lsQty') || {}).value || 1);
     if (!nama.trim()) return global.toast('Tulis nama obat yang ditanyakan pasien.', 'warn');
+    const rawVal = (document.getElementById('lsQty') || {}).value;
+    const rawQty = rawVal === undefined ? 1 : Number(String(rawVal).trim());
+    if (!Number.isFinite(rawQty) || rawQty < 1 || !Number.isInteger(rawQty)) {
+      return global.toast('Jumlah permintaan tertolak wajib bilangan bulat minimal 1.', 'warn');
+    }
+    const qty = rawQty;
     const arr = _getLostSales();
     arr.push({ tanggal: (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)), nama_obat: nama.trim(), qty, alasan: 'Tidak tersedia saat diminta' });
     const trimmed = arr.slice(-30);
@@ -12296,8 +12412,7 @@ S. 2 dd 1 tab p.c
             { key: 'dashboard:umum', label: 'Dashboard Umum' },
             { key: 'dashboard:penjualan', label: 'Dashboard Penjualan' },
             { key: 'dashboard:pembelian', label: 'Dashboard Pembelian' },
-            { key: 'dashboard:persediaan', label: 'Dashboard Persediaan' },
-            { key: 'dashboard:keuangan', label: 'Dashboard Keuangan' }
+            { key: 'dashboard:persediaan', label: 'Dashboard Persediaan' }
           ]
         },
         {
@@ -12464,7 +12579,7 @@ S. 2 dd 1 tab p.c
     'users:daftar', 'users:peran', 'users:shift',
     'settings:profil', 'settings:konfigurasi', 'settings:metode-bayar', 'settings:akun', 'settings:vault',
     'finance:lock', 'migrasi',
-    'dashboard:pembelian', 'sipnap:pembelian', 'sipnap:keuangan'
+    'dashboard:pembelian', 'sipnap:pembelian', 'sipnap:keuangan', 'analisis:harga'
   ]);
 
   function _userMatchesCustomRole(u, roleNorm) {
@@ -12653,7 +12768,7 @@ S. 2 dd 1 tab p.c
       if (q) {
         const matchName = String(u.nama_lengkap || '').toLowerCase().includes(q);
         const matchUser = String(u.username || '').toLowerCase().includes(q);
-        const matchRole = String(u.role || '').toLowerCase().includes(q);
+        const matchRole = String(u.role || '').toLowerCase().includes(q) || String(u.custom_role || '').toLowerCase().includes(q);
         if (!matchName && !matchUser && !matchRole) return false;
       }
       return true;
@@ -12774,6 +12889,8 @@ S. 2 dd 1 tab p.c
               ` : filtered.map((u, i) => {
                 const isAktif = String(u.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
                 const dRole = typeof formatRoleDisplay === 'function' ? formatRoleDisplay(u.role) : (u.role || 'Staf');
+                const cRole = String(u.custom_role || '').trim();
+                const showCustomRoleBadge = Boolean(cRole && cRole.toLowerCase() !== String(dRole || '').trim().toLowerCase());
                 return `
                   <tr>
                     <td class="font-mono-num text-xs">${i + 1}</td>
@@ -12783,12 +12900,15 @@ S. 2 dd 1 tab p.c
                     </td>
                     <td class="font-mono-num text-xs font-semibold text-slate-800 dark:text-slate-200">${S().esc(u.username || '-')}</td>
                     <td>
-                      <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full inline-block bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20 font-mono">
-                        ${S().esc(dRole)}
-                      </span>
+                      <div class="flex flex-wrap items-center gap-1">
+                        <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full inline-block bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20 font-mono">
+                          ${S().esc(dRole)}
+                        </span>
+                        ${showCustomRoleBadge ? `<span class="text-[10.5px] font-semibold px-2 py-0.5 rounded-full inline-block bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20" title="Peran Kustom">${S().esc(cRole)}</span>` : ''}
+                      </div>
                     </td>
                     <td class="font-mono-num text-xs text-slate-600 dark:text-slate-400">${S().esc(u.no_hp || u.telepon || '-')}</td>
-                    <td class="text-xs text-slate-700 dark:text-slate-300">${S().esc(u.jabatan || dRole)}</td>
+                    <td class="text-xs text-slate-700 dark:text-slate-300">${S().esc(u.jabatan || cRole || dRole)}</td>
                     <td>
                       <span class="badge-bpom ${isAktif ? 'bpom-bebas' : 'bpom-keras'}">
                         ${isAktif ? 'AKTIF' : 'NONAKTIF'}
@@ -15585,6 +15705,16 @@ S. 2 dd 1 tab p.c
     global.renderActiveView();
   };
 
+  function _getDefaultPayrollKasAkun(accounts) {
+    const list = (accounts || _getKasAccountsList()).filter((a) => String(a.status || 'Aktif').toLowerCase() !== 'nonaktif');
+    const pool = list.length ? list : (accounts || _getKasAccountsList());
+    const bankOrVault = pool.find((a) => String(a.id_akun || '').toUpperCase() === 'BANK-01')
+      || pool.find((a) => String(a.id_akun || '').toUpperCase() === 'KAS-02')
+      || pool.find((a) => String(a.jenis || '').toLowerCase() === 'bank')
+      || pool.find((a) => String(a.id_akun || '').toUpperCase() !== 'KAS-01' && String(a.jenis || '').toLowerCase() !== 'ewallet');
+    return (bankOrVault && bankOrVault.id_akun) || (pool[0] && pool[0].id_akun) || 'KAS-01';
+  }
+
   // ── KALKULATOR & REKAP PENGGAJIAN LENGKAP ──
   global.openPayrollCalculatorModal = (idUser, periodeBulan) => {
     if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
@@ -15595,6 +15725,8 @@ S. 2 dd 1 tab p.c
     const targetPeriod = periodeBulan || (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7));
 
     const p = _calculateStaffPayroll(selUser.id_user, targetPeriod);
+    const activeKasAccs = _getKasAccountsList().filter((a) => String(a.status || 'Aktif').toLowerCase() !== 'nonaktif');
+    const defPayrollAkun = _getDefaultPayrollKasAkun(activeKasAccs);
 
     S().openModal(`
       <div class="p-6 space-y-4 text-xs">
@@ -15623,7 +15755,7 @@ S. 2 dd 1 tab p.c
           <div>
             <label class="font-semibold block mb-1">Akun Pembayaran Gaji</label>
             <select id="prlAkunKas" class="ons-select w-full">
-              ${_getKasAccountsList().filter((a) => String(a.status || 'Aktif').toLowerCase() !== 'nonaktif').map((a) => `<option value="${S().esc(a.id_akun)}" ${a.id_akun === 'KAS-01' ? 'selected' : ''}>${S().esc(a.nama)}</option>`).join('') || '<option value="KAS-01">Kas Utama (Laci POS)</option>'}
+              ${activeKasAccs.map((a) => `<option value="${S().esc(a.id_akun)}" ${String(a.id_akun) === String(defPayrollAkun) ? 'selected' : ''}>${S().esc(a.nama)}</option>`).join('') || '<option value="KAS-01">Kas Utama (Laci POS)</option>'}
             </select>
           </div>
         </div>
@@ -15913,11 +16045,8 @@ S. 2 dd 1 tab p.c
       const targetPer = /^\d{4}-\d{2}$/.test(String(periodeBulan || p.periode || '')) ? String(periodeBulan || p.periode) : _localYmdFin().slice(0, 7);
       const akunEl = document.getElementById('prlAkunKas');
       const accounts = _getKasAccountsList();
-      const bankOrVault = accounts.find((a) => String(a.id_akun || '').toUpperCase() === 'BANK-01')
-        || accounts.find((a) => String(a.id_akun || '').toUpperCase() === 'KAS-02')
-        || accounts.find((a) => String(a.jenis || '').toLowerCase() === 'bank')
-        || accounts.find((a) => String(a.id_akun || '').toUpperCase() !== 'KAS-01' && String(a.jenis || '').toLowerCase() !== 'ewallet');
-      const akunId = (akunEl && akunEl.value) ? String(akunEl.value) : ((bankOrVault && bankOrVault.id_akun) || (accounts[0] && accounts[0].id_akun) || 'KAS-01');
+      const defAkunId = _getDefaultPayrollKasAkun(accounts);
+      const akunId = (akunEl && akunEl.value) ? String(akunEl.value) : defAkunId;
       const akObj = accounts.find((a) => a.id_akun === akunId) || { id_akun: akunId, nama: akunId === 'BANK-01' ? 'Rekening Bank' : (akunId === 'KAS-02' ? 'Brankas Apotek' : 'Kas Utama') };
 
       const refPrefix = `PAY-${idUser}-${targetPer}`;
@@ -16168,17 +16297,21 @@ S. 2 dd 1 tab p.c
     });
     const affectedUsers = combinedUsers.filter((u) => _userMatchesCustomRole(u, norm));
     const curU = S().AppState.user;
+    const prevCurRole = curU ? curU.role : undefined;
     const prevCurCustomRole = curU ? curU.custom_role : undefined;
     const prevCurHakAkses = curU ? (Array.isArray(curU.hak_akses) ? curU.hak_akses.slice() : curU.hak_akses) : undefined;
     const _restoreUserSnap = (u, snap) => {
       if (!u || !snap) return;
+      if (snap.origRole !== undefined) u.role = snap.origRole;
       u.custom_role = snap.uCustom;
       u.hak_akses = snap.uHak;
       if (snap.dirMatch && snap.dirMatch !== u) {
+        if (snap.dRole !== undefined) snap.dirMatch.role = snap.dRole;
         snap.dirMatch.custom_role = snap.dCustom;
         snap.dirMatch.hak_akses = snap.dHak;
       }
       if (snap.cacheMatch && snap.cacheMatch !== u) {
+        if (snap.cRole !== undefined) snap.cacheMatch.role = snap.cRole;
         snap.cacheMatch.custom_role = snap.cCustom;
         snap.cacheMatch.hak_akses = snap.cHak;
       }
@@ -16210,6 +16343,9 @@ S. 2 dd 1 tab p.c
       const rawRoleLow = String(u.role || '').trim().toLowerCase();
       const defRole = (rawRoleLow === 'pemilik' || rawRoleLow === 'admin') ? 'Pemilik' : ((rawRoleLow === 'apj' || rawRoleLow.includes('apoteker')) ? 'APJ' : 'Kasir');
       const snap = {
+        origRole: String(u.role || ''),
+        dRole: dirMatch ? dirMatch.role : undefined,
+        cRole: cacheMatch ? cacheMatch.role : undefined,
         defRole,
         dirMatch,
         cacheMatch,
@@ -16279,13 +16415,18 @@ S. 2 dd 1 tab p.c
       let curUCompFailedEntry = null;
       for (const sEntry of succeededUsers) {
         try {
+          const origHakPayload = Array.isArray(sEntry.snap.uHak)
+            ? sEntry.snap.uHak
+            : (Array.isArray(sEntry.snap.rbacId)
+              ? sEntry.snap.rbacId
+              : (Array.isArray(sEntry.snap.rbacUser) ? sEntry.snap.rbacUser : null));
           await API().callApi('users.save', {
             id_user: sEntry.u.id_user,
             username: sEntry.u.username,
             nama_lengkap: sEntry.u.nama_lengkap,
-            role: sEntry.snap.defRole,
+            role: sEntry.snap.origRole,
             custom_role: sEntry.snap.uCustom || '',
-            hak_akses: Array.isArray(sEntry.snap.uHak) ? sEntry.snap.uHak : []
+            hak_akses: origHakPayload
           }, { isWrite: true });
           _restoreUserSnap(sEntry.u, sEntry.snap);
         } catch (rbErr) {
@@ -16309,9 +16450,11 @@ S. 2 dd 1 tab p.c
       }
       if (curU) {
         if (curUCompFailedEntry) {
+          curU.role = curUCompFailedEntry.defRole;
           curU.custom_role = curUCompFailedEntry.nextCustom;
           curU.hak_akses = curUCompFailedEntry.defPerms.slice();
         } else {
+          curU.role = prevCurRole;
           curU.custom_role = prevCurCustomRole;
           curU.hak_akses = prevCurHakAkses;
         }
@@ -16374,6 +16517,28 @@ S. 2 dd 1 tab p.c
         : '<span class="text-[11px] text-slate-400">Belum ada hak akses khusus terpilih.</span>'}</div>`;
   };
 
+  global.onModalUsrRoleChange = (roleVal) => {
+    const val = String(roleVal || '').trim();
+    const norm = val.toLowerCase();
+    const row = document.getElementById('modalUsrPinRow');
+    if (row) row.classList.toggle('opacity-75', norm === 'cashier' || norm === 'kasir');
+    const allowChk = document.getElementById('modalUsrAllowJadwal');
+    if (allowChk) {
+      const isSup = norm === 'admin' || norm === 'pemilik' || norm === 'apj' || norm === 'apoteker penanggung jawab';
+      if (isSup) {
+        allowChk.checked = true;
+      } else if (norm === 'cashier' || norm === 'kasir') {
+        const cashierPerms = _resolveRoleBasePerms('Kasir', null);
+        allowChk.checked = cashierPerms.includes('users:jadwal') || cashierPerms.includes('users');
+      } else {
+        const matchedCustom = getCustomRoles().find((r) => String((r && r.name) || '').trim().toLowerCase() === norm) || null;
+        const customPerms = _resolveRoleBasePerms('Kasir', matchedCustom);
+        allowChk.checked = customPerms.includes('users:jadwal') || customPerms.includes('users');
+      }
+    }
+    if (typeof global.renderUserRolePermPreview === 'function') global.renderUserRolePermPreview(false);
+  };
+
   global.openAddUserModal = (targetIdOrUsername) => {
     if (S().AppState && S().AppState.user && S().getRole && S().getRole() !== 'Pemilik') {
       return global.toast('Akses dibatasi: hanya Pemilik yang dapat menambah atau mengedit akun pengguna.', 'warn');
@@ -16395,7 +16560,8 @@ S. 2 dd 1 tab p.c
       : null;
     const hasMatchedCustomRole = Boolean(matchedTargetCustom);
     const targetPerms = target && S().getUserPermissions ? S().getUserPermissions(target) : (S().DEFAULT_ROLE_PERMS ? S().DEFAULT_ROLE_PERMS.Kasir : []);
-    const hasJadwalDelegated = !target || String(target.role) !== 'Kasir' ? true : (Array.isArray(targetPerms) && (targetPerms.includes('users:jadwal') || targetPerms.includes('users')));
+    const isTargetSupervisor = Boolean(target && !hasMatchedCustomRole && (curRoleDisplay === 'admin' || curRoleDisplay === 'apoteker penanggung jawab'));
+    const hasJadwalDelegated = !target || isTargetSupervisor ? true : (Array.isArray(targetPerms) && (targetPerms.includes('users:jadwal') || targetPerms.includes('users')));
 
     S().openModal(`
       <div class="rounded-xl overflow-hidden text-xs">
@@ -16413,7 +16579,7 @@ S. 2 dd 1 tab p.c
 
           <div>
             <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Peran *</label>
-            <select id="modalUsrRole" class="ons-select text-xs w-full" onchange="const row=document.getElementById('modalUsrPinRow'); if(row) row.classList.toggle('opacity-75', this.value === 'cashier'); if(window.renderUserRolePermPreview) window.renderUserRolePermPreview(false);">
+            <select id="modalUsrRole" class="ons-select text-xs w-full" onchange="if(window.onModalUsrRoleChange) window.onModalUsrRoleChange(this.value);">
               <option value="cashier" ${!hasMatchedCustomRole && curRoleDisplay === 'cashier' ? 'selected' : ''}>cashier (Kasir / TTK)</option>
               <option value="apoteker penanggung jawab" ${!hasMatchedCustomRole && curRoleDisplay === 'apoteker penanggung jawab' ? 'selected' : ''}>apoteker penanggung jawab (APJ)</option>
               <option value="admin" ${!hasMatchedCustomRole && curRoleDisplay === 'admin' ? 'selected' : ''}>admin (Pemilik)</option>
@@ -16793,10 +16959,28 @@ S. 2 dd 1 tab p.c
         (uname && du.username && String(du.username).toLowerCase() === uname)
       )) || null;
     };
+    const isCashierBuiltIn = Boolean(isBuiltIn && ['kasir', 'cashier'].includes(String(normRoleKey || '').trim().toLowerCase()));
+    const _userHasExplicitJadwal = (uObj, dirM, cacheM) => {
+      if (!uObj) return false;
+      const rbacMap = S().AppState && S().AppState.rbacPermissions;
+      const uid = uObj.id_user ? String(uObj.id_user) : '';
+      const uname = uObj.username ? String(uObj.username).toLowerCase() : '';
+      const pools = [];
+      if (rbacMap && uid && Array.isArray(rbacMap[uid])) pools.push(rbacMap[uid]);
+      if (rbacMap && uname && Array.isArray(rbacMap[uname])) pools.push(rbacMap[uname]);
+      if (Array.isArray(uObj.hak_akses)) pools.push(uObj.hak_akses);
+      if (dirM && Array.isArray(dirM.hak_akses)) pools.push(dirM.hak_akses);
+      if (cacheM && Array.isArray(cacheM.hak_akses)) pools.push(cacheM.hak_akses);
+      return pools.some((arr) => arr.includes('users:jadwal'));
+    };
     const prevMap = new Map();
+    const userPermsMap = new Map();
     matchedStaff.forEach((u) => {
       const cacheMatch = _findCacheMatch(u);
       const dirMatch = _findDirMatch(u);
+      const hadPerUserJadwal = isCashierBuiltIn && !checkedPerms.includes('users:jadwal') && _userHasExplicitJadwal(u, dirMatch, cacheMatch);
+      const userPerms = hadPerUserJadwal ? checkedPerms.concat(['users:jadwal']) : checkedPerms.slice();
+      userPermsMap.set(u, userPerms);
       prevMap.set(u, {
         hak_akses: Array.isArray(u.hak_akses) ? u.hak_akses.slice() : u.hak_akses,
         custom_role: u.custom_role,
@@ -16812,33 +16996,35 @@ S. 2 dd 1 tab p.c
         rbacId: u.id_user ? S().AppState.rbacPermissions[u.id_user] : undefined,
         rbacUser: u.username ? S().AppState.rbacPermissions[String(u.username).toLowerCase()] : undefined
       });
-      u.hak_akses = checkedPerms.slice();
+      u.hak_akses = userPerms.slice();
       if (nextCustomName) {
         u.custom_role = nextCustomName;
       }
       if (dirMatch && dirMatch !== u) {
-        dirMatch.hak_akses = checkedPerms.slice();
+        dirMatch.hak_akses = userPerms.slice();
         if (nextCustomName) {
           dirMatch.custom_role = nextCustomName;
         }
       }
       if (cacheMatch && cacheMatch !== u) {
-        cacheMatch.hak_akses = checkedPerms.slice();
+        cacheMatch.hak_akses = userPerms.slice();
         if (nextCustomName) {
           cacheMatch.custom_role = nextCustomName;
         }
       }
-      if (u.id_user) S().AppState.rbacPermissions[u.id_user] = checkedPerms.slice();
-      if (u.username) S().AppState.rbacPermissions[String(u.username).toLowerCase()] = checkedPerms.slice();
+      if (u.id_user) S().AppState.rbacPermissions[u.id_user] = userPerms.slice();
+      if (u.username) S().AppState.rbacPermissions[String(u.username).toLowerCase()] = userPerms.slice();
     });
     const curU = S().AppState.user;
     const prevCurHak = curU ? (Array.isArray(curU.hak_akses) ? curU.hak_akses.slice() : curU.hak_akses) : undefined;
     const prevCurCustom = curU ? curU.custom_role : undefined;
+    const curRoleLow = curU ? String(curU.role || '').trim().toLowerCase() : '';
     const curMatch = curU ? (isBuiltIn
-      ? (!String(curU.custom_role || '').trim() && (normRoleKey.includes('apj') ? String(curU.role || '').toLowerCase() === 'apj' : String(curU.role || '').toLowerCase() === 'kasir'))
+      ? (!String(curU.custom_role || '').trim() && (normRoleKey.includes('apj') ? ['apj', 'apoteker penanggung jawab'].includes(curRoleLow) : ['kasir', 'cashier'].includes(curRoleLow)))
       : (_userMatchesCustomRole(curU, normRoleKey) || (origCustomNorm && _userMatchesCustomRole(curU, origCustomNorm)))) : false;
     if (curU && curMatch) {
-      curU.hak_akses = checkedPerms.slice();
+      const curHadJadwal = isCashierBuiltIn && !checkedPerms.includes('users:jadwal') && _userHasExplicitJadwal(curU, null, null);
+      curU.hak_akses = curHadJadwal ? checkedPerms.concat(['users:jadwal']) : checkedPerms.slice();
       if (nextCustomName) {
         curU.custom_role = nextCustomName;
       }
@@ -16850,12 +17036,13 @@ S. 2 dd 1 tab p.c
       for (const u of matchedStaff) {
         if (!u || !u.id_user || !u.username) continue;
         try {
+          const nextUserPerms = userPermsMap.get(u) || checkedPerms;
           const saveUserPayload = {
             id_user: u.id_user,
             username: u.username,
             nama_lengkap: u.nama_lengkap,
             role: u.role || 'Kasir',
-            hak_akses: checkedPerms
+            hak_akses: nextUserPerms
           };
           if (nextCustomName) {
             saveUserPayload.custom_role = u.custom_role || nextCustomName;
@@ -16960,8 +17147,8 @@ S. 2 dd 1 tab p.c
         ? preCheckCustomRoles.findIndex((r) => String((r && r.name) || '').trim().toLowerCase() === origNorm || String((r && r.id) || '').trim().toLowerCase() === origNorm)
         : -1;
       if (!isBuiltinKasirEdit) {
-        const conflictCustomIdx = preCheckCustomRoles.findIndex((r, idx) => idx !== origCustomIdx && String((r && r.name) || '').trim().toLowerCase() === norm);
-        if (isCustomRename && conflictCustomIdx >= 0) {
+        const conflictCustomIdx = preCheckCustomRoles.findIndex((r, idx) => idx !== origCustomIdx && (String((r && r.name) || '').trim().toLowerCase() === norm || String((r && r.id) || '').trim().toLowerCase() === norm));
+        if (conflictCustomIdx >= 0) {
           throw new Error('Nama peran "' + name + '" sudah terdaftar. Gunakan nama lain yang belum digunakan.');
         }
       }
@@ -16992,13 +17179,13 @@ S. 2 dd 1 tab p.c
         ovr.cashier = checkedPerms;
         try { localStorage.setItem('ons_role_perms_overrides', JSON.stringify(ovr)); } catch (_) {}
         patchObj = { role_perms_overrides: ovr };
-        matchedStaff = allStaffPool.filter((u) => !String(u.custom_role || '').trim() && String(u.role || '').toLowerCase() === 'kasir');
+        matchedStaff = allStaffPool.filter((u) => !String(u.custom_role || '').trim() && ['kasir', 'cashier'].includes(String(u.role || '').trim().toLowerCase()));
       } else {
         const customRoles = getCustomRoles().slice();
         const origIdx = isCustomEdit
           ? customRoles.findIndex((r) => String((r && r.name) || '').trim().toLowerCase() === origNorm || String((r && r.id) || '').trim().toLowerCase() === origNorm)
           : -1;
-        const existIdx = customRoles.findIndex((r) => String((r && r.name) || '').trim().toLowerCase() === norm);
+        const existIdx = customRoles.findIndex((r) => String((r && r.name) || '').trim().toLowerCase() === norm || String((r && r.id) || '').trim().toLowerCase() === norm);
         const roleObj = { id: name, name, status: 'Aktif', perms: checkedPerms };
 
         if (origIdx >= 0) {
@@ -17007,7 +17194,7 @@ S. 2 dd 1 tab p.c
           }
           customRoles[origIdx] = roleObj;
         } else if (existIdx >= 0) {
-          customRoles[existIdx] = roleObj;
+          throw new Error('Nama peran "' + name + '" sudah terdaftar. Gunakan nama lain yang belum digunakan.');
         } else {
           customRoles.push(roleObj);
         }
@@ -17165,17 +17352,20 @@ S. 2 dd 1 tab p.c
     return fbHtml;
   }
 
+  const OWNER_ONLY_PROFILE_DOC_KEYS = new Set(['npwp_usaha', 'ktp_pemilik', 'npwp_pemilik', 'buku_rekening']);
+
   function renderDocUploadRow(docKey, labelText, acceptTypes, currentUrl, currentName, ownerOnly) {
     const draft = profileDocsDraft[docKey];
     const fileUrl = draft ? draft.dataUrl : currentUrl;
     const fileName = draft ? draft.name : currentName;
     const hasFile = !!(fileName || fileUrl);
     const curRole = S().getRole();
-    const canModifyDoc = (curRole === 'Pemilik' || curRole === 'APJ') && (!ownerOnly || curRole === 'Pemilik');
+    const isOwnerOnlyDoc = Boolean(ownerOnly) || OWNER_ONLY_PROFILE_DOC_KEYS.has(docKey);
+    const canModifyDoc = (curRole === 'Pemilik' || curRole === 'APJ') && (!isOwnerOnlyDoc || curRole === 'Pemilik');
 
     return `<div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
       <span class="font-semibold text-slate-700 dark:text-slate-200">${S().esc(labelText)}</span>
-      <div id="profDocStatus_${docKey}" class="flex flex-wrap items-center gap-2">
+      <div id="profDocStatus_${docKey}" data-owner-only="${isOwnerOnlyDoc ? '1' : '0'}" class="flex flex-wrap items-center gap-2">
         <input type="file" id="profDocInput_${docKey}" accept="${acceptTypes || '.pdf,image/*'}" class="hidden" onchange="window.handleProfileDocUpload('${docKey}', this)"/>
         <input type="hidden" id="profDocUrl_${docKey}" value="${S().esc(fileUrl || '')}"/>
         <input type="hidden" id="profDocName_${docKey}" value="${S().esc(fileName || '')}"/>
@@ -19114,7 +19304,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.151.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.152.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -20484,6 +20674,13 @@ S. 2 dd 1 tab p.c
   };
 
   global.removeProfileDoc = async (docKey) => {
+    const container = document.getElementById('profDocStatus_' + docKey);
+    const isOwnerOnlyDoc = (container && container.getAttribute && container.getAttribute('data-owner-only') === '1') || OWNER_ONLY_PROFILE_DOC_KEYS.has(docKey);
+    const curRole = S().getRole ? S().getRole() : 'Kasir';
+    if (!((curRole === 'Pemilik' || curRole === 'APJ') && (!isOwnerOnlyDoc || curRole === 'Pemilik'))) {
+      ONSStore.toast(isOwnerOnlyDoc ? 'Akses dibatasi: hanya Pemilik yang dapat menghapus berkas legalitas ini.' : 'Akses dibatasi: hanya Pemilik/APJ yang dapat menghapus berkas.', 'warn');
+      return;
+    }
     delete profileDocsDraft[docKey];
     const urlEl = document.getElementById('profDocUrl_' + docKey);
     const nameEl = document.getElementById('profDocName_' + docKey);
@@ -20493,13 +20690,22 @@ S. 2 dd 1 tab p.c
     if (fileInp) fileInp.value = '';
     global.refreshProfileDocStatus(docKey, '', '');
     _setDocSyncMetaUi(docKey, '');
-    await _syncProfileChangesSilently(null);
-    ONSStore.toast('Berkas berhasil dihapus & disinkronkan.', 'ok');
+    const syncRes = await _syncProfileChangesSilently(null);
+    if (syncRes && syncRes.cloudSynced) {
+      ONSStore.toast('Berkas berhasil dihapus & disinkronkan ke cloud.', 'ok');
+    } else if (syncRes && syncRes.localCacheSaved) {
+      ONSStore.toast('Berkas dihapus secara lokal (' + ((syncRes && syncRes.cloudError) || 'menunggu sinkronisasi cloud') + ').', 'warn');
+    } else {
+      ONSStore.toast('Berkas dihapus dari sesi aktif, tetapi gagal menyimpan ke cloud/lokal.', 'warn');
+    }
   };
 
   global.refreshProfileDocStatus = (docKey, dataUrl, fileName) => {
     const container = document.getElementById('profDocStatus_' + docKey);
     if (!container) return;
+    const isOwnerOnlyDoc = (container.getAttribute && container.getAttribute('data-owner-only') === '1') || OWNER_ONLY_PROFILE_DOC_KEYS.has(docKey);
+    const curRole = S().getRole ? S().getRole() : 'Kasir';
+    const canModifyDoc = (curRole === 'Pemilik' || curRole === 'APJ') && (!isOwnerOnlyDoc || curRole === 'Pemilik');
     const hasFile = !!(fileName || dataUrl);
     if (hasFile) {
       container.innerHTML = `
@@ -20513,17 +20719,21 @@ S. 2 dd 1 tab p.c
         <button type="button" onclick="window.viewOrDownloadProfileDoc('${S().escJs(docKey)}')" class="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800" title="Unduh / Lihat Berkas">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
         </button>
-        <button type="button" onclick="window.removeProfileDoc('${S().escJs(docKey)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-        <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">Ganti File</button>
+        ${canModifyDoc ? `
+          <button type="button" onclick="window.removeProfileDoc('${S().escJs(docKey)}')" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40" title="Hapus Berkas">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+          <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">Ganti File</button>
+        ` : `<span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800" style="color:var(--ons-text-soft)">${isOwnerOnlyDoc ? 'Khusus Pemilik' : 'Baca-saja'}</span>`}
       `;
     } else {
       container.innerHTML = `
         <input type="file" id="profDocInput_${docKey}" accept=".pdf,image/*" class="hidden" onchange="window.handleProfileDocUpload('${docKey}', this)"/>
         <input type="hidden" id="profDocUrl_${docKey}" value=""/>
         <input type="hidden" id="profDocName_${docKey}" value=""/>
-        <button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-4 py-1.5 rounded-lg shadow-sm">Upload File</button>
+        ${canModifyDoc
+          ? `<button type="button" onclick="document.getElementById('profDocInput_${docKey}').click()" class="ons-btn ons-btn-primary text-xs font-semibold px-4 py-1.5 rounded-lg shadow-sm">Upload File</button>`
+          : `<span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800" style="color:var(--ons-text-soft)">${isOwnerOnlyDoc ? 'Khusus Pemilik' : 'Belum diunggah'}</span>`}
       `;
     }
   };
@@ -20582,8 +20792,12 @@ S. 2 dd 1 tab p.c
     } else if (typeof S().setStoreSettings === 'function') {
       S().setStoreSettings({ multi_cabang: !!(mbRes && mbRes.multi_cabang), branches_list: (mbRes && mbRes.branches) || ['ONS-01'] });
     }
+    const bootPromise = (typeof global.bootLoadState === 'function')
+      ? Promise.resolve(global.bootLoadState(true)).catch(() => {})
+      : null;
     if (typeof global.renderApp === 'function') global.renderApp();
     global.toast(enabled ? 'Mode Multi-Cabang diaktifkan (Mutasi & Pembanding Cabang tersedia).' : 'Mode 1 Apotek Tunggal aktif (tampilan cabang disederhanakan).', 'ok');
+    return bootPromise;
   };
 
   global.saveMultiBranchCodes = () => {
@@ -22175,6 +22389,63 @@ S. 2 dd 1 tab p.c
     global.openDosageEtiketModal(warna);
   };
 
+  function _findBestDosageObatMatch(masterList, obNama, preset) {
+    const items = Array.isArray(masterList) ? masterList : [];
+    const fullNameLower = String(obNama || '').toLowerCase().trim();
+    if (!fullNameLower || !items.length) return null;
+    const baseNameLower = fullNameLower.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    const stopTokens = new Set(['generik', 'anak', 'bayi', 'dewasa', 'besar', 'dan', 'atau']);
+    const tokens = (baseNameLower || fullNameLower)
+      .split(/[\s,/()+-]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2 && !stopTokens.has(t));
+    const needle = fullNameLower.split(/\s+/).filter(Boolean)[0] || '';
+    const genFull = (preset && preset.generik) ? String(preset.generik).toLowerCase().trim() : '';
+    const genFirst = genFull ? (genFull.split(/\s+/).filter(Boolean)[0] || '') : '';
+    const formRaw = String((preset && preset.sediaan_bentuk) || dosageState.sediaanBentuk || '').toLowerCase().trim();
+    const formAliases = formRaw === 'drop'
+      ? ['drop', 'drops', 'tetes']
+      : (formRaw === 'sirup'
+        ? ['sirup', 'syrup', 'syr', 'dry syrup', 'suspensi']
+        : (formRaw === 'suspensi'
+          ? ['suspensi', 'suspension', 'sirup', 'syrup']
+          : (formRaw ? [formRaw] : [])));
+
+    let bestItem = null;
+    let bestScore = 0;
+    items.forEach((o) => {
+      if (!o) return;
+      const nd = String(o.nama_dagang || '').toLowerCase().trim();
+      const za = String(o.zat_aktif || '').toLowerCase().trim();
+      const sat = String(o.satuan_dasar || o.satuan_1 || '').toLowerCase().trim();
+      const hay = `${nd} ${za} ${sat}`.trim();
+      const hasFormMatch = formAliases.length > 0 && formAliases.some((fa) => hay.includes(fa));
+      const ndTokenHits = tokens.filter((t) => nd.includes(t)).length;
+
+      let score = 0;
+      if (nd && (nd === fullNameLower || (baseNameLower && nd === baseNameLower))) {
+        score = 1000;
+      } else if (nd && (nd.includes(fullNameLower) || (baseNameLower && nd.includes(baseNameLower)))) {
+        score = 800 + (hasFormMatch ? 50 : 0);
+      } else if (ndTokenHits >= 2 || (ndTokenHits >= 1 && hasFormMatch)) {
+        score = 400 + (ndTokenHits * 25) + (hasFormMatch ? 150 : 0) + (nd.length >= 4 && baseNameLower.includes(nd) ? 30 : 0);
+      } else if (nd && nd.length >= 4 && (fullNameLower.includes(nd) || (baseNameLower && baseNameLower.includes(nd)))) {
+        score = 200 + (hasFormMatch ? 80 : 0);
+      } else if (genFull && (za.includes(genFull) || (genFirst && za.includes(genFirst)))) {
+        score = 120 + (hasFormMatch ? 80 : 0) + (ndTokenHits * 15);
+      } else if (needle && nd.includes(needle)) {
+        score = 60 + (hasFormMatch ? 30 : 0);
+      } else if ((needle && hay.includes(needle)) || (genFirst && hay.includes(genFirst))) {
+        score = 20 + (hasFormMatch ? 15 : 0);
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestItem = o;
+      }
+    });
+    return bestItem;
+  }
+
   global.addDosageToPosCart = (presetId, isModal) => {
     const st = S().AppState;
     const p = DOSAGE_PRESETS.find((x) => x.id === presetId);
@@ -22188,11 +22459,7 @@ S. 2 dd 1 tab p.c
       global.toast('Pilih atau ketik nama obat terlebih dahulu', 'warn');
       return;
     }
-    const gen = p && p.generik ? String(p.generik).toLowerCase().split(/\s+/).filter(Boolean)[0] || '' : '';
-    const matching = (st.masterObat || []).find((o) => {
-      const hay = (String(o.nama_dagang || '') + ' ' + String(o.zat_aktif || '')).toLowerCase();
-      return hay.includes(needle) || (gen && hay.includes(gen));
-    });
+    const matching = _findBestDosageObatMatch(st.masterObat, obNama, p);
 
     const res = computeDosageCalculation(dosageState, p);
     const aturan = res.aturanText;

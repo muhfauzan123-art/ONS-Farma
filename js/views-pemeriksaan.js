@@ -1361,7 +1361,7 @@
       <div class="flex flex-wrap gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
         <button onclick="ONSStore.closeDrawer();window.openPemeriksaanModal('','semua','${S().escJs(latest.id_periksa)}');" class="ons-btn ons-btn-primary flex-1 text-xs">+ Cek Ulang Pasien Ini</button>
         <button onclick="window.printPemeriksaanCard('${S().escJs(latest.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs">Cetak Terakhir</button>
-        <button onclick="window.openWaPemeriksaanModal('${S().escJs(latest.id_periksa)}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA</button>
+        <button onclick="ONSStore.closeDrawer();window.openWaPemeriksaanModal('${S().escJs(latest.id_periksa)}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA</button>
       </div>
     </div>`, '540px');
   };
@@ -2296,6 +2296,7 @@
   global.openWaPemeriksaanModal = (idPeriksa) => {
     const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
     if (!rec) return;
+    if (typeof S().closeDrawer === 'function') S().closeDrawer();
     waModalMode = 'HASIL';
     const msg = buildPemeriksaanWaText(rec);
     const wa62 = S().normalizeWa62(rec.no_wa);
