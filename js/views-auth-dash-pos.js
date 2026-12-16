@@ -1269,7 +1269,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.141.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.142.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3567,7 +3567,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.141.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.142.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -6154,7 +6154,10 @@
         ${posCfg.pos_show_kanal_jual !== false ? `<div class="ons-pos-fee-row">
           <span class="font-semibold">Kanal Penjualan</span>
           <select aria-label="Kanal Penjualan" onchange="ONSStore.AppState.carts[ONSStore.AppState.activeCartIdx].channel=this.value" class="ons-select w-full text-xs h-8 py-1 rounded-xl">
-            ${['Toko Fisik / Langsung', 'Resep Dokter', 'Pasien Rutin', 'Lainnya'].map((ch) => `<option value="${ch}" ${(cart.channel || 'Toko Fisik / Langsung') === ch ? 'selected' : ''}>${ch}</option>`).join('')}
+            ${['Toko Fisik / Langsung', 'Resep Dokter', 'Pasien Rutin', 'Lainnya'].map((ch) => {
+              const activeCh = (!cart.channel || cart.channel === 'Offline' || cart.channel === 'Toko Fisik') ? 'Toko Fisik / Langsung' : cart.channel;
+              return `<option value="${ch}" ${activeCh === ch ? 'selected' : ''}>${ch}</option>`;
+            }).join('')}
           </select>
         </div>` : ''}
         <div class="ons-pos-fee-row">
@@ -9925,20 +9928,45 @@
     } catch (e) {
       playPosBeep('err');
       const errMsg = (e && e.message) ? String(e.message) : 'Checkout gagal.';
-      if (/GUARD ANTI-RUGI|BATAS DISKON|OTORISASI|PIN APJ|PIN PEMILIK/i.test(errMsg) && !document.getElementById('posApjPinInput')) {
-        global.toast(errMsg, 'warn');
+      const authSec = document.getElementById('posApjAuthSection');
+      const pinInp = document.getElementById('posApjPinInput');
+      if (/GUARD ANTI-RUGI|BATAS DISKON|OTORISASI|PIN APJ|PIN PEMILIK/i.test(errMsg) && (!pinInp || (authSec && authSec.classList.contains('hidden')))) {
+        global.toast(errMsg + ' — Minta APJ/Pemilik memasukkan 6 digit PIN otorisasi.', 'warn');
         const confirmBtn = document.getElementById('posModalConfirmBtn');
-        if (confirmBtn && confirmBtn.parentElement) {
-          const pinBox = document.createElement('div');
-          pinBox.className = 'p-3 rounded-xl border border-red-500/40 bg-red-500/10 space-y-2';
-          pinBox.innerHTML = `<div class="text-xs font-bold text-red-600">&#128274; OTORISASI PIN PEMILIK / APJ DIPERLUKAN</div>
-            <input id="posApjPinInput" type="password" maxlength="6" autocomplete="off" class="ons-input font-mono-num" placeholder="Masukkan 6 Digit PIN Pemilik / APJ${API().isDemoMode() ? ' (Demo: 123456)' : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();var _cb=document.getElementById('posModalConfirmBtn');if(_cb&&!_cb.disabled)_cb.click();}"/>`;
-          confirmBtn.parentElement.insertBefore(pinBox, confirmBtn);
-          confirmBtn.setAttribute('onclick', `window.executePosCheckout('${S().escJs(metode)}', ${baseGrandTotal}, true)`);
+        const retryTotal = Number(baseGrandTotal !== undefined ? baseGrandTotal : (typeof grandTotal !== 'undefined' ? grandTotal : 0));
+        if (authSec && pinInp) {
+          authSec.classList.remove('hidden');
+          if (typeof authSec.setAttribute === 'function') {
+            authSec.setAttribute('data-base-req', '1');
+            authSec.setAttribute('data-base-reason', errMsg);
+          }
+          const reasonEl = document.getElementById('posApjAuthReason');
+          if (reasonEl) reasonEl.textContent = errMsg;
+          if (confirmBtn) {
+            if (typeof confirmBtn.setAttribute === 'function') {
+              confirmBtn.setAttribute('onclick', `window.executePosCheckout('${S().escJs(metode)}', ${retryTotal}, true)`);
+            }
+            confirmBtn.onclick = () => window.executePosCheckout(metode, retryTotal, true);
+          }
+          if (typeof pinInp.focus === 'function') pinInp.focus();
           setTimeout(() => document.getElementById('posApjPinInput')?.focus(), 40);
           return;
         }
-        window.openPosCheckoutModal(metode, baseGrandTotal, true);
+        if (confirmBtn && confirmBtn.parentElement) {
+          const pinBox = document.createElement('div');
+          pinBox.id = 'posApjAuthSection';
+          pinBox.className = 'p-3 rounded-xl border border-red-500/40 bg-red-500/10 space-y-2';
+          pinBox.innerHTML = `<div class="text-xs font-bold text-red-600">&#128274; OTORISASI PIN PEMILIK / APJ DIPERLUKAN (<span id="posApjAuthReason">${S().esc(errMsg)}</span>)</div>
+            <input id="posApjPinInput" type="password" maxlength="6" autocomplete="off" class="ons-input font-mono-num" placeholder="Masukkan 6 Digit PIN Pemilik / APJ${API().isDemoMode() ? ' (Demo: 123456)' : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();var _cb=document.getElementById('posModalConfirmBtn');if(_cb&&!_cb.disabled)_cb.click();}"/>`;
+          confirmBtn.parentElement.insertBefore(pinBox, confirmBtn);
+          if (typeof confirmBtn.setAttribute === 'function') {
+            confirmBtn.setAttribute('onclick', `window.executePosCheckout('${S().escJs(metode)}', ${retryTotal}, true)`);
+          }
+          confirmBtn.onclick = () => window.executePosCheckout(metode, retryTotal, true);
+          setTimeout(() => document.getElementById('posApjPinInput')?.focus(), 40);
+          return;
+        }
+        window.openPosCheckoutModal(metode, retryTotal, true);
         setTimeout(() => document.getElementById('posApjPinInput')?.focus(), 50);
         return;
       }

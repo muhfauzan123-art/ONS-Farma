@@ -92,13 +92,19 @@
     const targetMemberId = matchedMember ? matchedMember.id_member : 'UMUM';
     const targetTier = matchedMember ? 'MEMBER' : 'UMUM';
     const parsedItems = parseItemsJson(ord.items_json);
+    const skippedItems = [];
     const cartItems = parsedItems.map((it) => {
       const obat = st.masterObat.find((o) => o.id_obat === it.id_obat) || {};
+      const resolvedId = it.id_obat || obat.id_obat || '';
+      if (!resolvedId) {
+        skippedItems.push(it);
+        return null;
+      }
       const h1 = Number(obat.harga_jual_1 !== undefined && obat.harga_jual_1 !== '' ? obat.harga_jual_1 : (obat.harga_umum || 0));
       const s1 = String(obat.satuan_1 || obat.satuan_dasar || 'Unit').trim();
       const harga = Number(it.harga || it.harga_jual || h1 || 0);
       const itemObj = {
-        id_obat: it.id_obat || obat.id_obat || '',
+        id_obat: resolvedId,
         nama_dagang: it.nama || obat.nama_dagang || 'Produk E-Apotek',
         qty: Math.max(1, Number(it.qty || 1)),
         satuan: it.satuan || s1,
@@ -112,7 +118,18 @@
         global._repriceCartItem(obat, itemObj, targetTier);
       }
       return itemObj;
-    }).filter((x) => x.id_obat);
+    }).filter(Boolean);
+    const skippedNote = skippedItems.length
+      ? ('[Item Racikan/Kustom Non-Katalog]: ' + skippedItems.map((x) => `${x.nama || 'Item'} x${Math.max(1, Number(x.qty || 1))}`).join(', '))
+      : '';
+    const mergedNotes = [ord.catatan || '', skippedNote].filter(Boolean).join('\n');
+    const notifyOrderLoaded = () => {
+      if (skippedItems.length) {
+        global.toast(`Order ${ord.no_order} dimuat ke POS, tetapi ${skippedItems.length} item racikan/kustom tanpa ID produk tidak dapat dimasukkan otomatis (lihat catatan kasir).`, 'warning');
+      } else {
+        global.toast('Order ' + ord.no_order + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
+      }
+    };
 
     const applyToCart = (targetCart) => {
       targetCart.label = 'Online #' + String(ord.no_order || '').slice(-4);
@@ -133,8 +150,8 @@
       targetCart.biaya_lainnya = 0;
       targetCart.dokter_nama = '';
       targetCart.sales_nama = '';
-      targetCart.notes = ord.catatan || '';
-      global.toast('Order ' + ord.no_order + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
+      targetCart.notes = mergedNotes;
+      notifyOrderLoaded();
       if (typeof global.navigateView === 'function') global.navigateView('pos');
     };
 
@@ -165,10 +182,10 @@
         biaya_lainnya: 0,
         dokter_nama: '',
         sales_nama: '',
-        notes: ord.catatan || ''
+        notes: mergedNotes
       });
       st.activeCartIdx = st.carts.length - 1;
-      global.toast('Order ' + ord.no_order + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
+      notifyOrderLoaded();
       if (typeof global.navigateView === 'function') global.navigateView('pos');
       return;
     }
@@ -285,7 +302,7 @@
       <div>
         <label class="text-xs font-bold block mb-1">Status Baru</label>
         <select id="updOmStatus" class="ons-select w-full">
-          ${flowOrder.map((st) => `<option value="${st}" ${st === nextSuggested ? 'selected' : ''}>${st.replace('_', ' ')}</option>`).join('')}
+          ${flowOrder.map((st) => `<option value="${st}" ${st === nextSuggested ? 'selected' : ''}>${st.replace(/_/g, ' ')}</option>`).join('')}
         </select>
       </div>
       <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
@@ -326,7 +343,9 @@
 
   function copyKatalogLink() {
     const url = new URL('./index.html?katalog=1', global.location.href).href;
-    if (navigator.clipboard) navigator.clipboard.writeText(url);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
     global.toast('Link Etalase Publik disalin: ' + url, 'ok');
   }
 
@@ -387,18 +406,23 @@
             const metodeHtml = !_isPickupKurir(o.kurir)
               ? `<b>Kirim Kurir (${S().esc(o.kurir)})</b>${o.alamat_kirim ? ` &bull; ${S().esc(o.alamat_kirim)}` : ''}`
               : '<b>Ambil Langsung di Apotek (Pick Up)</b>';
+            const storeProfileOmni = (typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {}) || {};
+            const apotekNameOmni = storeProfileOmni.nama_usaha || 'Apotek ONS Farma';
+            const waOrderMsg = _isPickupKurir(o.kurir)
+              ? ('Halo Kak ' + (o.nama_pelanggan || '') + ', pesanan ' + (o.no_order || '') + ' di ' + apotekNameOmni + ' siap diambil di apotek.')
+              : ('Halo Kak ' + (o.nama_pelanggan || '') + ', pesanan ' + (o.no_order || '') + ' di ' + apotekNameOmni + ' sedang disiapkan untuk pengiriman (' + (o.kurir || 'Kurir') + ').');
             return `<div class="p-3.5 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div class="space-y-1 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-mono-num font-extrabold text-xs">${S().esc(o.no_order)}</span>
-                  <span class="badge-bpom ${flow.badge}">${S().esc((flow.label || o.status_order).replace('_', ' '))}</span>
+                  <span class="badge-bpom ${flow.badge}">${S().esc((flow.label || o.status_order || '').replace(/_/g, ' '))}</span>
                   <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-500/10">${S().esc(o.channel || 'WhatsApp')}</span>
                   <span class="text-[11px]" style="color:var(--ons-text-soft)">${S().formatTgl(o.tanggal, true)}</span>
                 </div>
                 <div class="text-sm font-bold">${S().esc(o.nama_pelanggan)} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">&bull; ${S().esc(o.no_wa)}</span></div>
                 <div class="text-xs" style="color:var(--ons-text-soft)">Metode: ${metodeHtml}</div>
                 <div class="text-xs">
-                  Item: ${items.map((it) => `${S().esc(it.nama || it.id_obat)} x${it.qty}`).join(', ') || 'Lihat catatan resep'}
+                  Item: ${items.map((it) => `${S().esc(it.nama || it.id_obat)} x${S().esc(it.qty)}`).join(', ') || 'Lihat catatan resep'}
                   ${o.no_invoice_pos ? ` &bull; Nota POS: <span class="font-mono-num text-emerald-600 font-bold">${S().esc(o.no_invoice_pos)}</span>` : ''}
                 </div>
               </div>
@@ -408,7 +432,7 @@
                   <div class="text-base font-extrabold text-emerald-600">${S().rp(grandEst)}</div>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
-                  <a href="${waHref(o.no_wa, 'Halo Kak ' + o.nama_pelanggan + ', pesanan ' + o.no_order + ' di Apotek ONS Farma siap diambil di apotek.')}" target="_blank" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Chat WA</a>
+                  <a href="${S().esc(waHref(o.no_wa, waOrderMsg))}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Chat WA</a>
                   ${o.status_order !== 'SELESAI' && o.status_order !== 'BATAL' ? `
                     <button onclick="ONSViewsOmniCrm.openUpdateOmniModal('${S().escJs(o.id_order)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Update Status</button>
                     <button onclick="ONSViewsOmniCrm.loadOmniOrderToPos('${S().escJs(o.id_order)}')" class="ons-btn ons-btn-primary text-xs py-1 px-3">Muat ke POS &rarr;</button>
@@ -768,9 +792,9 @@
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
             <span>Segmen Siaran Terpilih</span>
-            <span class="ons-cockpit-badge text-teal-600 bg-teal-500/10">${crmFilterSeg}</span>
+            <span class="ons-cockpit-badge text-teal-600 bg-teal-500/10">${S().esc(crmFilterSeg)}</span>
           </div>
-          <div class="ons-cockpit-val text-teal-600">${crmFilterSeg}</div>
+          <div class="ons-cockpit-val text-teal-600">${S().esc(crmFilterSeg)}</div>
           
         </div>
         <div class="ons-cockpit-card">
@@ -1113,10 +1137,12 @@
 
     // Recalculate countdown days
     const computed = allList.map((p) => {
-      const hMs = new Date(String(p.tgl_habis || today) + 'T00:00:00').getTime();
-      const diffDays = Math.round((hMs - todayMs) / (86400000));
+      const rawH = String(p.tgl_habis || '').trim();
+      const hMs = rawH ? new Date(rawH + 'T00:00:00').getTime() : NaN;
+      const diffDays = Number.isFinite(hMs) ? Math.round((hMs - todayMs) / 86400000) : NaN;
       let statusGroup = 'AMAN';
-      if (diffDays < 0) statusGroup = 'OVERDUE';
+      if (!Number.isFinite(diffDays)) statusGroup = 'INVALID';
+      else if (diffDays < 0) statusGroup = 'OVERDUE';
       else if (diffDays === 0) statusGroup = 'H0';
       else if (diffDays <= 3) statusGroup = 'H3';
       return Object.assign({}, p, { sisaHari: diffDays, statusGroup });
@@ -1220,7 +1246,7 @@
             ].map(f => `
               <button type="button" onclick="ONSViewsOmniCrm.setTeleRefillFilter('${f.id}')" class="ons-btn ${teleRefillFilterStatus === f.id ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-1.5 px-3 inline-flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full ${teleRefillFilterStatus === f.id ? 'bg-white' : f.dot} shrink-0"></span>
-                <span>${f.lbl}</span>
+                <span>${S().esc(f.lbl)}</span>
               </button>
             `).join('')}
           </div>
@@ -1257,8 +1283,12 @@
               ` : filtered.map((p) => {
                 let badgeCls = 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700/50';
                 let dotCls = 'bg-emerald-500';
-                let badgeText = 'Aman (' + p.sisaHari + ' hari)';
-                if (p.statusGroup === 'H3') {
+                let badgeText = Number.isFinite(p.sisaHari) ? ('Aman (' + p.sisaHari + ' hari)') : 'Jadwal Invalid';
+                if (p.statusGroup === 'INVALID') {
+                  badgeCls = 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700';
+                  dotCls = 'bg-slate-400';
+                  badgeText = 'Jadwal Invalid';
+                } else if (p.statusGroup === 'H3') {
                   badgeCls = 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700/50 animate-pulse font-bold';
                   dotCls = 'bg-amber-500';
                   badgeText = 'Sisa ' + p.sisaHari + ' hari (Segera Habis)';
@@ -1272,7 +1302,10 @@
                   badgeText = 'Terlewat ' + Math.abs(p.sisaHari) + ' hari';
                 }
 
-                const reminderMsg = 'Halo Ibu/Bpk ' + p.nama_pasien + ', salam sehat dari ' + usahaNama + '. Berdasarkan pemantauan apotek kami, persediaan obat rutin Anda (' + p.nama_obat + ' - ' + p.aturan_pakai + ') diperkirakan habis ' + (p.sisaHari === 0 ? 'hari ini' : (p.sisaHari < 0 ? 'beberapa hari lalu' : ('dalam ' + p.sisaHari + ' hari lagi (tgl ' + p.tgl_habis + ')'))) + '. Mohon jangan lewatkan jadwal kontrol dan penyiapan obat kembali agar kondisi kesehatan tetap optimal. Kami siap membantu penyiapan obat Anda langsung di apotek. Terima kasih.';
+                const timingText = !Number.isFinite(p.sisaHari)
+                  ? 'segera habis (mohon cek jadwal refill)'
+                  : (p.sisaHari === 0 ? 'hari ini' : (p.sisaHari < 0 ? 'beberapa hari lalu' : ('dalam ' + p.sisaHari + ' hari lagi (tgl ' + p.tgl_habis + ')')));
+                const reminderMsg = 'Halo Ibu/Bpk ' + p.nama_pasien + ', salam sehat dari ' + usahaNama + '. Berdasarkan pemantauan apotek kami, persediaan obat rutin Anda (' + p.nama_obat + ' - ' + p.aturan_pakai + ') diperkirakan habis ' + timingText + '. Mohon jangan lewatkan jadwal kontrol dan penyiapan obat kembali agar kondisi kesehatan tetap optimal. Kami siap membantu penyiapan obat Anda langsung di apotek. Terima kasih.';
                 const waUrl = waHref(p.no_wa, reminderMsg);
 
                 return `
@@ -1364,8 +1397,10 @@
     const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
     const todayMs = new Date(today + 'T00:00:00').getTime();
     const teleUrgent = teleList.filter((p) => {
-      const diff = Math.round((new Date(String(p.tgl_habis || today) + 'T00:00:00').getTime() - todayMs) / 86400000);
-      return diff <= 3;
+      const rawH = String(p.tgl_habis || '').trim();
+      if (!rawH) return false;
+      const diff = Math.round((new Date(rawH + 'T00:00:00').getTime() - todayMs) / 86400000);
+      return Number.isFinite(diff) && diff <= 3;
     }).length;
 
     let subTabHtml = '';
@@ -1476,7 +1511,7 @@
             <label class="font-semibold block mb-1">Nomor WhatsApp Aktif *</label>
             <input id="trfWa" class="ons-input font-mono-num" placeholder="08xxxxxxxxxx atau 628xxxxxxxx"/>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label class="font-semibold block mb-1">Nama Obat Rutin *</label>
               <input id="trfObat" list="trfDrugList" class="ons-input" placeholder="Contoh: Amlodipine 10mg"/>
@@ -1489,7 +1524,7 @@
               <input id="trfSigna" class="ons-input" value="1x1 Pagi Hari" placeholder="Contoh: 1x1 Pagi"/>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label class="font-semibold block mb-1">Tanggal Tebus Terakhir *</label>
               <input id="trfTglTebus" type="date" value="${today}" class="ons-input font-mono-num"/>
@@ -1527,6 +1562,15 @@
       const prog = (document.getElementById('trfProg') || {}).value || 'Hipertensi';
 
       if (!nama || !wa || !obat) return global.toast('Nama pasien, nomor WA, dan obat wajib diisi!', 'warning');
+      const waDigits = wa.replace(/[^0-9]/g, '');
+      if (waDigits.length < 8 || waDigits.length > 16) {
+        return global.toast('Format nomor WhatsApp tidak valid (gunakan 8–16 digit angka, misal 08xxx atau 628xxx).', 'warning');
+      }
+      const tebMs = tglTebus ? new Date(tglTebus + 'T00:00:00').getTime() : NaN;
+      const habMs = tglHabis ? new Date(tglHabis + 'T00:00:00').getTime() : NaN;
+      if (!Number.isFinite(tebMs) || !Number.isFinite(habMs) || tebMs > habMs) {
+        return global.toast('Tanggal habis harus valid dan tidak boleh lebih awal dari tanggal tebus terakhir!', 'warning');
+      }
 
       const list = _getTeleRefillList();
       const newId = 'TRF-' + Date.now().toString(36).toUpperCase();

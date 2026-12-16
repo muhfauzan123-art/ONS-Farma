@@ -962,7 +962,7 @@
       return perms.includes('sipnap') || perms.includes(compound) || (subTab === 'deadstock' && (perms.includes('sipnap:persediaan') || hasMod('sipnap')));
     }
     if (viewId === 'settings') {
-      return perms.includes('settings') || perms.includes(compound) || ((subTab === 'konfigurasi' || subTab === 'metode-bayar' || subTab === 'akun') && perms.includes('settings:profil'));
+      return perms.includes('settings') || perms.includes(compound);
     }
     if (viewId === 'dashboard' && subTab === 'pembelian') {
       return canSeeFinancialCost() && (perms.includes('dashboard') || perms.includes(compound));
@@ -4150,7 +4150,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.141.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.142.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4904,47 +4904,6 @@ window.onsAnimateTab = function(containerEl) {
             || document.querySelector('[placeholder*="cari"]')
             || document.querySelector('[placeholder*="Search"]');
       if (el) { consumeEvt(); el.focus(); el.select && el.select(); }
-    }
-
-    // Escape — Tutup hanya 1 layer teratas
-    if (key === 'Escape') {
-      var modal = document.querySelector('.ons-confirm-overlay');
-      if (modal) {
-        consumeEvt();
-        var cBtn = modal.querySelector('#ons-prompt-cancel, #ons-confirm-cancel');
-        if (cBtn) cBtn.click();
-        else modal.remove();
-        return;
-      }
-      if (document.getElementById('headerAlertPopover') && typeof window.closeHeaderAlerts === 'function') {
-        consumeEvt();
-        window.closeHeaderAlerts();
-        return;
-      }
-      var openModal = document.querySelector('.ons-modal-backdrop')
-                   || document.querySelector('.ons-modal[style*="flex"]')
-                   || document.querySelector('[id*="modal"][style*="flex"]')
-                   || document.querySelector('[id*="Modal"][style*="flex"]');
-      if (openModal) {
-        consumeEvt();
-        if (window.ONSStore && typeof window.ONSStore.isModalLocked === 'function' && window.ONSStore.isModalLocked()) return;
-        var closeBtn = openModal.querySelector('[onclick*="close"], [onclick*="Close"], [onclick*="tutup"], .ons-modal-close, [data-dismiss]');
-        if (closeBtn) closeBtn.click();
-        else if (window.ONSStore && typeof window.ONSStore.closeModal === 'function') window.ONSStore.closeModal();
-        return;
-      }
-      if (document.getElementById('mobileNavDrawer') && typeof window.closeMobileDrawer === 'function') {
-        consumeEvt();
-        window.closeMobileDrawer();
-        return;
-      }
-      var openDrawer = document.getElementById('onsDrawerRoot');
-      if (openDrawer) {
-        consumeEvt();
-        if (window.ONSStore && typeof window.ONSStore.closeDrawer === 'function') window.ONSStore.closeDrawer();
-        else openDrawer.remove();
-        return;
-      }
     }
   });
 

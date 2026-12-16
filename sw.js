@@ -1,12 +1,12 @@
 /**
- * Service Worker PWA - Apotek ONS Farma Enterprise v18.141.0
+ * Service Worker PWA - Apotek ONS Farma Enterprise v18.142.0
  * Aturan Emas /gas-pwa-github:
  * - Path aset selalu relatif (./)
  * - Jangan pernah cache endpoint Google Apps Script (script.google.com / script.googleusercontent.com)
  * - Selalu sajikan UI instan dari cache untuk pengalaman bebas lag (<50ms)
  */
 
-const CACHE_VER = '18.141.0';
+const CACHE_VER = '18.142.0';
 // SW refresh stamp: ensure updated CSS bundle is refetched cleanly on active clients
 const CACHE_NAME = 'ons-farma-pwa-v' + CACHE_VER;
 // Precache tepat sesuai URL ber-versi (?v=...) yang dimuat index.html (menghilangkan double-download 100%)
@@ -75,9 +75,18 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = event.request.url;
-  // Bypass mutlak untuk API dinamis Google Apps Script & eksternal
+  // Bypass mutlak untuk non-GET dan seluruh request lintas-origin (Google Fonts, Drive/lh3, GAS, Fonnte, SatuSehat)
+  // agar tidak memicu pelanggaran CSP connect-src di dalam Service Worker.
+  let isSameOrigin = false;
+  try {
+    isSameOrigin = new URL(url).origin === self.location.origin;
+  } catch (_) {
+    isSameOrigin = url.startsWith(self.location.origin + '/') || url === self.location.origin;
+  }
   if (
     event.request.method !== 'GET' ||
+    !url.startsWith(self.location.origin) ||
+    !isSameOrigin ||
     url.includes('script.google.com') ||
     url.includes('script.googleusercontent.com') ||
     url.includes('api.fonnte.com') ||

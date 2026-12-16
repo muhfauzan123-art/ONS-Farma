@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.141.0"/>
+  <meta name="application-version" content="v18.142.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.141.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.142.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.141.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.141.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.142.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.142.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.141.0"></script>
-  <script src="./js/config.js?v=18.141.0"></script>
-  <script src="./js/struk-engine.js?v=18.141.0"></script>
-  <script src="./js/api-turbo.js?v=18.141.0"></script>
-  <script src="./js/store.js?v=18.141.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.141.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.142.0"></script>
+  <script src="./js/config.js?v=18.142.0"></script>
+  <script src="./js/struk-engine.js?v=18.142.0"></script>
+  <script src="./js/api-turbo.js?v=18.142.0"></script>
+  <script src="./js/store.js?v=18.142.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.142.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -484,8 +484,8 @@
           ? `<span class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-semibold" style="border-color:var(--ons-border);background:var(--ons-bg-card);color:var(--ons-text-soft)">${tabs.length} Sub-Menu</span>`
           : '';
 
-        return `<div class="flex items-center justify-between gap-2 text-xs" style="color:var(--ons-text-soft)">
-          <div class="flex items-center flex-nowrap overflow-x-auto gap-1 text-[11px] sm:text-xs" style="scrollbar-width:none;-webkit-overflow-scrolling:touch;">${trail}</div>
+        return `<div class="flex items-center justify-between gap-2 min-w-0 text-xs" style="color:var(--ons-text-soft)">
+          <div class="flex items-center flex-nowrap overflow-x-auto gap-1 text-[11px] sm:text-xs min-w-0 flex-1" style="scrollbar-width:none;-webkit-overflow-scrolling:touch;">${trail}</div>
           <div class="hidden sm:flex items-center gap-2 text-[11px] shrink-0">
             ${siblingPill}
             <span class="inline-flex items-center gap-1">Pintasan: <kbd class="ons-topbar-kbd px-1.5 py-0.5 rounded font-mono-num text-[10px]">F2</kbd> Kasir &bull; <kbd class="ons-topbar-kbd px-1.5 py-0.5 rounded font-mono-num text-[10px]">Ctrl+K</kbd> Cari Cepat</span>
@@ -839,7 +839,7 @@
         const usahaNama = (prof && prof.nama_usaha) || 'Apotek ONS Farma';
         const dr = document.createElement('div');
         dr.id = 'mobileNavDrawer';
-        dr.className = 'ons-drawer-backdrop md:hidden';
+        dr.className = 'ons-drawer-backdrop lg:hidden';
         dr.innerHTML = `<div class="ons-drawer-panel" role="dialog" aria-label="Menu Apotek">
           <div class="flex items-center justify-between gap-2 pb-3 mb-2 border-b ons-nav-divider">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -1628,6 +1628,8 @@
             if ((d.id_sp || (noSp && noSp !== '-')) && Array.isArray(st.suratPesanan)) {
               const nextSpSt = String(d.sp_status || '').toUpperCase() === 'DITERIMA_SEBAGIAN' ? 'DITERIMA_SEBAGIAN' : 'SELESAI_DITERIMA';
               st.suratPesanan.forEach((sp) => {
+                const stSpUp = String(sp.status_sp || '').toUpperCase();
+                if (stSpUp === 'DIBATALKAN' || stSpUp === 'BATAL') return;
                 if ((d.id_sp && String(sp.id_sp) === String(d.id_sp)) || (noSp && noSp !== '-' && String(sp.no_sp) === noSp)) {
                   sp.status_sp = nextSpSt;
                   sp.no_faktur_pbf = d.no_faktur_pbf || sp.no_faktur_pbf;
@@ -1815,7 +1817,7 @@
             if (resData.jurnal_entry) _upsertByKey(st.jurnalKeuangan, 'id_jurnal', resData.jurnal_entry, true);
             break;
           case 'coldchain.log':
-            _upsertByKey(st.coldChain, 'id_log', resData.item || Object.assign({ id_log: 'CC-' + Date.now(), timestamp: new Date().toISOString() }, d), true);
+            _upsertByKey(st.coldChain, 'id_log_suhu', resData.item || Object.assign({ id_log_suhu: 'CC-' + Date.now(), timestamp: new Date().toISOString() }, d), true);
             break;
           case 'omni.save':
           case 'omni.updateStatus':
@@ -2784,10 +2786,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.141.0):
+       * Lazy Module Loader ERP (v18.142.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.141.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.142.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3820,7 +3822,7 @@
 
         root.innerHTML = `
           <a href="#mainViewSlot" class="ons-skip-link" onclick="event.preventDefault();var m=document.getElementById('mainViewSlot');if(m){m.focus({preventScroll:false});m.scrollIntoView({behavior:'smooth'});}">Lewati ke Konten Utama</a>
-          <div class="min-h-screen flex flex-col md:flex-row">
+          <div class="min-h-screen flex flex-col lg:flex-row">
             <!-- Sidebar Desktop Menu Terstruktur v17.7 -->
             <aside id="desktopSidebar" class="ons-sidebar ${sidebarCollapsed ? 'collapsed' : ''} shrink-0 p-2.5 flex flex-col justify-between ons-desktop-only sticky top-0 h-screen overflow-y-auto">
               <div>
@@ -3872,7 +3874,7 @@
             <div class="flex-1 flex flex-col min-w-0">
               <header class="ons-topbar h-14 border-b px-2 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 sticky top-0 z-30">
                 <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
-                  <button onclick="window.openMobileDrawer ? window.openMobileDrawer() : window.toggleSidebarCollapsed()" aria-label="Buka Daftar Menu Apotek" class="ons-topbar-icon-btn w-10 h-10 rounded-xl md:hidden flex items-center justify-center shrink-0">${svgIcon('menu', 'w-5 h-5')}</button>
+                  <button onclick="window.openMobileDrawer ? window.openMobileDrawer() : window.toggleSidebarCollapsed()" aria-label="Buka Daftar Menu Apotek" class="ons-topbar-icon-btn w-10 h-10 rounded-xl lg:hidden flex items-center justify-center shrink-0">${svgIcon('menu', 'w-5 h-5')}</button>
                   <div class="ons-topbar-crest min-w-0 flex items-center gap-1.5 shrink">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0 hidden sm:inline-block"></span>
                     <span class="font-extrabold tracking-tight sm:tracking-wide text-[13px] truncate">${ONSStore.esc((ONSStore.getStoreProfile && ONSStore.getStoreProfile().nama_usaha) || 'Apotek ONS Farma')}</span>
@@ -3894,7 +3896,7 @@
                   })()}
                 </div>
                 <div class="flex items-center gap-1 sm:gap-2 shrink-0">
-                  <button id="onsMobileScannerBtn" type="button" onclick="window.triggerGlobalMobileScanner()" aria-label="Pindai Barcode Obat dengan Kamera" title="Pindai Barcode / QR Obat Cepat" class="ons-topbar-icon-btn w-9 h-9 rounded-xl md:hidden flex items-center justify-center transition-all">
+                  <button id="onsMobileScannerBtn" type="button" onclick="window.triggerGlobalMobileScanner()" aria-label="Pindai Barcode Obat dengan Kamera" title="Pindai Barcode / QR Obat Cepat" class="ons-topbar-icon-btn w-9 h-9 rounded-xl lg:hidden flex items-center justify-center transition-all">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
                   </button>
                   <button onclick="window.openCommandPalette()" aria-label="Pencarian Cepat dan Pintasan Navigasi" class="ons-topbar-icon-btn text-xs px-2 sm:px-2.5 lg:px-3 h-9 rounded-xl flex items-center gap-1.5 transition-all shrink-0" title="Pencarian Cepat &amp; Pintasan Fitur (Ctrl+K)">
@@ -3902,7 +3904,7 @@
                     <span class="hidden xl:inline font-semibold whitespace-nowrap">Cari Cepat</span>
                     <kbd class="ons-topbar-kbd hidden lg:inline ml-0.5 px-1.5 py-0.5 text-[10px] rounded font-mono">Ctrl+K</kbd>
                   </button>
-                  <button onclick="window.showShortcutCheatSheet && window.showShortcutCheatSheet()" aria-label="Pintasan Keyboard" class="ons-topbar-icon-btn text-xs px-2 sm:px-2.5 h-9 rounded-xl hidden md:flex items-center gap-1.5 transition-all" title="Pintasan Keyboard (Tekan ?)">
+                  <button onclick="window.showShortcutCheatSheet && window.showShortcutCheatSheet()" aria-label="Pintasan Keyboard" class="ons-topbar-icon-btn text-xs px-2 sm:px-2.5 h-9 rounded-xl hidden lg:flex items-center gap-1.5 transition-all" title="Pintasan Keyboard (Tekan ?)">
                     <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M7 16h10"/></svg>
                     <kbd class="ons-topbar-kbd px-1.5 py-0.5 text-[10px] rounded font-mono">?</kbd>
                   </button>
@@ -3929,7 +3931,7 @@
               <!-- Breadcrumb & Sub-Menu Kontekstual Cepat -->
               <div id="workspaceSubnavBar" class="ons-subnav-bar">${renderSubnavBarHtml()}</div>
 
-              <main id="mainViewSlot" tabindex="-1" class="flex-1 p-3 sm:p-4 md:p-6 ons-main-scroll focus:outline-none"></main>
+              <main id="mainViewSlot" tabindex="-1" class="flex-1 min-w-0 p-3 sm:p-4 md:p-6 ons-main-scroll focus:outline-none"></main>
             </div>
 
             <!-- Mobile Bottom Nav 5-Ikon Cepat seperti Native App -->
@@ -3955,7 +3957,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.141.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.142.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

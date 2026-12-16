@@ -810,7 +810,10 @@
       .replace(/\b(?:20\d{2}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.](?:20)?\d{2})\b/g, ' ')
       .replace(/\b(?:0?[1-9]|1[0-2])[-\/](?:20\d{2}|2[4-9]|[3-4]\d)\b/g, ' ')
       .replace(/\b\d+\s*(?:mg|ml|mcg|gr)\b/gi, ' ');
-    if (noBatch) moneyScope = moneyScope.split(noBatch).join(' ');
+    if (noBatch) {
+      const escBatch = String(noBatch).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      moneyScope = moneyScope.replace(new RegExp(escBatch, 'gi'), ' ');
+    }
 
     const moneyMatches = [];
     const moneyRx = /(?:(?:RP\.?|HRG|HARGA|@|SUBTOTAL|TOTAL|NETTO)\s*[:.]?\s*)(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{2,9})|(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,9})/gi;

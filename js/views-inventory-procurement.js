@@ -491,7 +491,7 @@
   function renderObatStockBarHtml(m) {
     const edHtml = m.nearBatch
       ? `<div class="text-[11px] font-mono-num mt-1" style="color:${m.isNearEd ? '#DC2626' : 'var(--ons-text-soft)'}">
-          ED ${S().esc(S().formatEd(m.nearBatch.tgl_kadaluarsa))} (${m.edDays <= 0 ? 'KADALUARSA' : m.edDays + 'h lagi'})
+          ED ${S().esc(S().formatEd(m.nearBatch.tgl_kadaluarsa))} (${m.edDays < 0 ? 'KADALUARSA' : (m.edDays === 0 ? 'ED Hari Ini' : m.edDays + 'h lagi')})
         </div>`
       : `<div class="text-[11px] mt-1" style="color:var(--ons-text-soft)">Belum ada batch aktif</div>`;
     return `<div class="min-w-[130px]">
@@ -610,15 +610,18 @@
       if (m.nearBatch) {
         const nb = m.nearBatch;
         const edFormatted = nb.tgl_kadaluarsa ? S().formatEd(nb.tgl_kadaluarsa) : '-';
-        const isExpired = m.edDays !== null && m.edDays <= 0;
+        const isExpired = m.edDays !== null && m.edDays < 0;
+        const isTodayEd = m.edDays !== null && m.edDays === 0;
         const isUrgent = m.edDays !== null && m.edDays > 0 && m.edDays <= 30;
         const isSoon = m.edDays !== null && m.edDays > 30 && m.edDays <= 90;
         const edCls = isExpired
           ? 'bg-red-600 text-white'
-          : (isUrgent
-            ? 'bg-red-500/15 text-red-700 dark:text-red-300'
-            : (isSoon ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'));
-        const edText = m.edDays === null ? '' : (isExpired ? 'ED LEWAT' : `${m.edDays}h`);
+          : (isTodayEd
+            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+            : (isUrgent
+              ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+              : (isSoon ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300')));
+        const edText = m.edDays === null ? '' : (isExpired ? 'ED LEWAT' : (isTodayEd ? 'ED Hari Ini' : `${m.edDays}h`));
         return `<div class="space-y-1">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-mono-num font-bold text-xs text-slate-800 dark:text-slate-100">${S().esc(nb.no_batch || 'BATCH-AKTIF')}</span>
@@ -9327,6 +9330,83 @@
     return !id.includes('RUANG') && !id.includes('GUDANG');
   }
 
+  function _coldChainWitaParts(val) {
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const fromUtcPlus8 = (dt) => {
+      const w = new Date(dt.getTime() + (8 * 3600000));
+      const ymd = `${w.getUTCFullYear()}-${pad2(w.getUTCMonth() + 1)}-${pad2(w.getUTCDate())}`;
+      const hh = w.getUTCHours();
+      const mm = w.getUTCMinutes();
+      return { ymd, day: w.getUTCDate(), hour: hh, hhmm: `${pad2(hh)}.${pad2(mm)}` };
+    };
+    if (!val) return fromUtcPlus8(new Date());
+    const raw = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      return { ymd: raw, day: Number(raw.slice(8, 10)), hour: 8, hhmm: '08.00' };
+    }
+    const naiveM = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(raw);
+    if (naiveM && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/i.test(raw)) {
+      return { ymd: naiveM[1], day: Number(naiveM[1].slice(8, 10)), hour: Number(naiveM[2]), hhmm: `${naiveM[2]}.${naiveM[3]}` };
+    }
+    const dt = val instanceof Date ? val : new Date(raw);
+    if (Number.isNaN(dt.getTime())) return null;
+    if (S() && typeof S().witaIsoNow === 'function') {
+      const wIso = S().witaIsoNow(dt);
+      if (wIso && wIso.length >= 16) {
+        return {
+          ymd: wIso.slice(0, 10),
+          day: Number(wIso.slice(8, 10)),
+          hour: Number(wIso.slice(11, 13)),
+          hhmm: wIso.slice(11, 16).replace(':', '.')
+        };
+      }
+    }
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(dt).forEach((p) => { parts[p.type] = p.value; });
+      if (parts.year && parts.month && parts.day) {
+        const hh = parts.hour === '24' ? '00' : (parts.hour || '00');
+        const mm = parts.minute || '00';
+        return { ymd: `${parts.year}-${parts.month}-${parts.day}`, day: Number(parts.day), hour: Number(hh), hhmm: `${hh}.${mm}` };
+      }
+    } catch (_) {}
+    return fromUtcPlus8(dt);
+  }
+
+  function _resolveColdChainShiftBucket(log) {
+    const explicit = String((log && log.waktu_shift) || '').trim().toUpperCase();
+    if (explicit === 'PAGI') return 'PAGI';
+    if (explicit === 'SORE' || explicit === 'SIANG') return 'SORE';
+    const wp = _coldChainWitaParts(log && log.timestamp);
+    const hr = wp ? wp.hour : 8;
+    return hr < 12 ? 'PAGI' : 'SORE';
+  }
+
+  function _classifyColdChainStatus(log, isKulkas) {
+    if (!log) return { level: 'none', label: '-', color: '#64748B', badgeCls: 'bpom-bebas', rowBg: '' };
+    const s = Number(log.suhu_celcius || 0);
+    const rh = (log.kelembapan !== undefined && log.kelembapan !== '') ? Number(log.kelembapan) : 55;
+    const rawSt = String(log.status_alarm || '').trim().toUpperCase();
+    if (isKulkas) {
+      if (s < 2 || s > 8 || rawSt.includes('ALARM')) {
+        return { level: 'alarm', label: 'ALARM', color: '#DC2626', badgeCls: 'bpom-keras', rowBg: '#FEF2F2' };
+      }
+      if (rawSt === 'PERINGATAN') {
+        return { level: 'warn', label: 'PERINGATAN', color: '#D97706', badgeCls: 'bpom-terbatas', rowBg: '#FFFBEB' };
+      }
+      return { level: 'normal', label: 'NORMAL', color: '#059669', badgeCls: 'bpom-bebas', rowBg: '' };
+    }
+    if (s < 15 || s > 30 || rh > 75 || rawSt.includes('ALARM')) {
+      return { level: 'alarm', label: 'ALARM', color: '#DC2626', badgeCls: 'bpom-keras', rowBg: '#FEF2F2' };
+    }
+    if ((s > 25 && s <= 30) || (rh > 70 && rh <= 75) || rawSt === 'PERINGATAN') {
+      return { level: 'warn', label: 'PERINGATAN', color: '#D97706', badgeCls: 'bpom-terbatas', rowBg: '#FFFBEB' };
+    }
+    return { level: 'normal', label: 'NORMAL', color: '#059669', badgeCls: 'bpom-bebas', rowBg: '' };
+  }
+
   function _renderTemperatureSvgChart(logs, category, options) {
     const isKulkas = category === 'kulkas';
     const opt = options || {};
@@ -9382,17 +9462,15 @@
     // Map log points
     const points = [];
     (logs || []).forEach((log) => {
-      const d = new Date(log.timestamp);
-      if (Number.isNaN(d.getTime())) return;
-      const day = d.getDate();
-      const shift = String(log.waktu_shift || (d.getHours() < 12 ? 'PAGI' : (d.getHours() < 16 ? 'SIANG' : 'SORE'))).toUpperCase();
+      const wp = _coldChainWitaParts(log.timestamp);
+      if (!wp) return;
+      const day = wp.day;
+      const shift = String(log.waktu_shift || (wp.hour < 12 ? 'PAGI' : (wp.hour < 16 ? 'SIANG' : 'SORE'))).toUpperCase();
       const xBase = padL + ((Math.max(1, Math.min(31, day)) - 1) / 30) * plotW;
       const x = shift === 'PAGI' ? xBase - 2.5 : (shift === 'SORE' ? xBase + 2.5 : xBase);
       const y = getY(Number(log.suhu_celcius || 0));
-      const isAlarm = isKulkas
-        ? (Number(log.suhu_celcius || 0) < 2 || Number(log.suhu_celcius || 0) > 8)
-        : (Number(log.suhu_celcius || 0) > 30 || Number(log.suhu_celcius || 0) < 15);
-      points.push({ x, y, log, day, shift, isAlarm });
+      const cls = _classifyColdChainStatus(log, isKulkas);
+      points.push({ x, y, log, day, shift, isAlarm: cls.level === 'alarm', isWarn: cls.level === 'warn' });
     });
 
     points.sort((a, b) => new Date(a.log.timestamp) - new Date(b.log.timestamp));
@@ -9406,7 +9484,7 @@
 
     let dotsHtml = '';
     points.forEach((p) => {
-      const color = p.isAlarm ? '#ef4444' : (p.shift === 'PAGI' ? '#3b82f6' : '#10b981');
+      const color = p.isAlarm ? '#ef4444' : (p.isWarn ? '#f59e0b' : (p.shift === 'PAGI' ? '#3b82f6' : '#10b981'));
       if (p.isAlarm) {
         dotsHtml += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7.5" fill="none" stroke="#ef4444" stroke-width="2" opacity="0.6"><animate attributeName="r" values="6;9;6" dur="2s" repeatCount="indefinite"/></circle>`;
       }
@@ -9438,11 +9516,12 @@
     const kulkasLogs = allLogs.filter(_isKulkasLog);
     const ruanganLogs = allLogs.filter((l) => !_isKulkasLog(l));
 
-    // Determine current month or list of available months (berbasis zona waktu lokal)
+    // Determine current month or list of available months (berbasis zona waktu WITA)
     const monthSet = new Set([_curYm(), _prevYm()]);
     allLogs.forEach((l) => {
       if (l.timestamp) {
-        const ym = _localYmdInv(l.timestamp).slice(0, 7);
+        const wp = _coldChainWitaParts(l.timestamp);
+        const ym = wp ? wp.ymd.slice(0, 7) : '';
         if (/^\d{4}-\d{2}$/.test(ym)) monthSet.add(ym);
       }
     });
@@ -9454,7 +9533,10 @@
     // Filter logs by month and unit
     const filterByMonthAndUnit = (list) => {
       return list.filter((l) => {
-        if (suhuSelectedMonth && l.timestamp && _localYmdInv(l.timestamp).slice(0, 7) !== suhuSelectedMonth) return false;
+        if (suhuSelectedMonth && l.timestamp) {
+          const wp = _coldChainWitaParts(l.timestamp);
+          if (wp && wp.ymd.slice(0, 7) !== suhuSelectedMonth) return false;
+        }
         if (suhuUnitFilter && l.id_kulkas !== suhuUnitFilter) return false;
         return true;
       });
@@ -9706,11 +9788,14 @@
 
           <div class="sm:col-span-4 lg:col-span-2">
             <label for="suhuShiftInp" class="font-semibold block mb-1">Shift / Waktu *</label>
-            <select id="suhuShiftInp" class="ons-select font-bold w-full">
-              <option value="PAGI" ${new Date().getHours() < 12 ? 'selected' : ''}>Pagi (08:00)</option>
-              <option value="SIANG" ${new Date().getHours() >= 12 && new Date().getHours() < 16 ? 'selected' : ''}>Siang (14:00)</option>
-              <option value="SORE" ${new Date().getHours() >= 16 ? 'selected' : ''}>Sore (16:30)</option>
-            </select>
+            ${(() => {
+              const wNowHr = _coldChainWitaParts(new Date()).hour;
+              return `<select id="suhuShiftInp" class="ons-select font-bold w-full">
+                <option value="PAGI" ${wNowHr < 12 ? 'selected' : ''}>Pagi (08:00)</option>
+                <option value="SIANG" ${wNowHr >= 12 && wNowHr < 16 ? 'selected' : ''}>Siang (14:00)</option>
+                <option value="SORE" ${wNowHr >= 16 ? 'selected' : ''}>Sore (16:30)</option>
+              </select>`;
+            })()}
           </div>
 
           <div class="sm:col-span-3 lg:col-span-1">
@@ -9808,16 +9893,16 @@
               <tbody>
                 ${activeLogs.length ? activeLogs.slice(0, 60).map((c) => {
                   const isK = _isKulkasLog(c);
-                  const isAlarm = isK
-                    ? (Number(c.suhu_celcius || 0) < 2 || Number(c.suhu_celcius || 0) > 8)
-                    : (Number(c.suhu_celcius || 0) > 30 || Number(c.suhu_celcius || 0) < 15);
+                  const cls = _classifyColdChainStatus(c, isK);
+                  const shiftTxt = c.waktu_shift || _resolveColdChainShiftBucket(c);
+                  const tempColorCls = cls.level === 'alarm' ? 'text-red-600' : (cls.level === 'warn' ? 'text-amber-600' : 'text-emerald-600');
                   return `<tr>
                     <td class="font-mono-num text-xs">${S().formatTgl(c.timestamp, true)}</td>
-                    <td class="text-xs font-semibold">${S().esc(c.waktu_shift || (new Date(c.timestamp).getHours() < 12 ? 'PAGI' : 'SORE'))}</td>
+                    <td class="text-xs font-semibold">${S().esc(shiftTxt)}</td>
                     <td class="font-mono-num text-xs font-semibold">${S().esc(c.id_kulkas || '-')}</td>
-                    <td class="text-right font-mono-num font-extrabold ${isAlarm ? 'text-red-600' : 'text-emerald-600'}">${Number(c.suhu_celcius || 0).toFixed(1)}&deg;C</td>
-                    <td class="text-right font-mono-num text-xs">${Number(c.kelembapan || 55)}%</td>
-                    <td><span class="badge-bpom ${isAlarm ? 'bpom-keras' : 'bpom-bebas'}">${S().esc(c.status_alarm || (isAlarm ? 'ALARM' : 'NORMAL'))}</span></td>
+                    <td class="text-right font-mono-num font-extrabold ${tempColorCls}">${Number(c.suhu_celcius || 0).toFixed(1)}&deg;C</td>
+                    <td class="text-right font-mono-num text-xs">${Number(c.kelembapan !== undefined && c.kelembapan !== '' ? c.kelembapan : 55)}%</td>
+                    <td><span class="badge-bpom ${cls.badgeCls}">${S().esc(c.status_alarm || cls.label)}</span></td>
                     <td class="text-xs">${S().esc(c.petugas_id || '-')}</td>
                     <td class="text-xs">${S().esc(c.tindakan_korektif || '-')}</td>
                   </tr>`;
@@ -9932,7 +10017,8 @@
     const ym = monthYear || suhuSelectedMonth || _curYm();
 
     const allLogs = (st.coldChain || []).filter((l) => {
-      const logYm = l.timestamp ? _localYmdInv(l.timestamp).slice(0, 7) : '';
+      const wp = _coldChainWitaParts(l.timestamp);
+      const logYm = wp ? wp.ymd.slice(0, 7) : '';
       if (ym && logYm && logYm !== ym) return false;
       return isKulkas ? _isKulkasLog(l) : !_isKulkasLog(l);
     });
@@ -9950,18 +10036,18 @@
 
     const compliantCount = unitLogs.filter((l) => {
       const s = Number(l.suhu_celcius || 0);
-      return isKulkas ? (s >= 2 && s <= 8) : (s >= 15 && s <= 25 && Number(l.kelembapan || 55) <= 70);
+      const rh = (l.kelembapan !== undefined && l.kelembapan !== '') ? Number(l.kelembapan) : 55;
+      return isKulkas ? (s >= 2 && s <= 8) : (s >= 15 && s <= 25 && rh <= 70);
     }).length;
     const compliancePct = unitLogs.length ? ((compliantCount / unitLogs.length) * 100).toFixed(1) : '100.0';
 
-    // Group logs by day (1..31)
+    // Group logs by WITA day (1..31)
     const logsByDay = {};
     unitLogs.forEach((l) => {
-      const d = new Date(l.timestamp);
-      if (!Number.isNaN(d.getTime())) {
-        const day = d.getDate();
-        if (!logsByDay[day]) logsByDay[day] = [];
-        logsByDay[day].push(l);
+      const wp = _coldChainWitaParts(l.timestamp);
+      if (wp && wp.day >= 1 && wp.day <= 31) {
+        if (!logsByDay[wp.day]) logsByDay[wp.day] = [];
+        logsByDay[wp.day].push(l);
       }
     });
 
@@ -9970,38 +10056,48 @@
 
     // Table matrix 1..31
     const [yStr, mStr] = ym.split('-');
-    const totalDaysInMonth = new Date(Number(yStr), Number(mStr), 0).getDate() || 30;
+    const totalDaysInMonth = new Date(Date.UTC(Number(yStr), Number(mStr), 0)).getUTCDate() || 30;
 
     let matrixRowsHtml = '';
     for (let day = 1; day <= totalDaysInMonth; day++) {
       const dayLogs = logsByDay[day] || [];
-      const pagi = dayLogs.find((l) => (l.waktu_shift || '').toUpperCase() === 'PAGI' || new Date(l.timestamp).getHours() < 12);
-      const sore = dayLogs.find((l) => (l.waktu_shift || '').toUpperCase() === 'SORE' || new Date(l.timestamp).getHours() >= 12);
+      const pagi = dayLogs.find((l) => _resolveColdChainShiftBucket(l) === 'PAGI');
+      const sore = dayLogs.find((l) => _resolveColdChainShiftBucket(l) === 'SORE');
 
+      const pWp = pagi ? _coldChainWitaParts(pagi.timestamp) : null;
       const pSuhu = pagi ? Number(pagi.suhu_celcius).toFixed(1) : '-';
-      const pRh = pagi ? pagi.kelembapan + '%' : '-';
-      const pJam = pagi ? ((/\d{2}[:.]\d{2}/.exec(S().formatTgl(pagi.timestamp, true)) || ['-'])[0]) : '-';
+      const pRh = pagi ? ((pagi.kelembapan !== undefined && pagi.kelembapan !== '' ? pagi.kelembapan : 55) + '%') : '-';
+      const pJam = pagi ? ((pWp && pWp.hhmm) || (/\d{2}[:.]\d{2}/.exec(S().formatTgl(pagi.timestamp, true)) || ['-'])[0]) : '-';
       const pParaf = S().esc(pagi ? (pagi.petugas_id ? pagi.petugas_id.split(' ')[0] : 'OK') : '-');
 
+      const sWp = sore ? _coldChainWitaParts(sore.timestamp) : null;
       const sSuhu = sore ? Number(sore.suhu_celcius).toFixed(1) : '-';
-      const sRh = sore ? sore.kelembapan + '%' : '-';
-      const sJam = sore ? ((/\d{2}[:.]\d{2}/.exec(S().formatTgl(sore.timestamp, true)) || ['-'])[0]) : '-';
+      const sRh = sore ? ((sore.kelembapan !== undefined && sore.kelembapan !== '' ? sore.kelembapan : 55) + '%') : '-';
+      const sJam = sore ? ((sWp && sWp.hhmm) || (/\d{2}[:.]\d{2}/.exec(S().formatTgl(sore.timestamp, true)) || ['-'])[0]) : '-';
       const sParaf = S().esc(sore ? (sore.petugas_id ? sore.petugas_id.split(' ')[0] : 'OK') : '-');
 
-      const dayAlarm = (pagi && String(pagi.status_alarm || 'NORMAL') !== 'NORMAL') || (sore && String(sore.status_alarm || 'NORMAL') !== 'NORMAL');
+      const pCls = _classifyColdChainStatus(pagi, isKulkas);
+      const sCls = _classifyColdChainStatus(sore, isKulkas);
+      const dayHasAlarm = pCls.level === 'alarm' || sCls.level === 'alarm';
+      const dayHasWarn = !dayHasAlarm && (pCls.level === 'warn' || sCls.level === 'warn');
+      const dayRowBg = dayHasAlarm ? 'background:#FEF2F2;' : (dayHasWarn ? 'background:#FFFBEB;' : '');
+      const dayStatusText = !dayLogs.length ? '-' : (dayHasAlarm ? 'ALARM' : (dayHasWarn ? 'PERINGATAN' : 'NORMAL'));
+      const dayStatusColor = !dayLogs.length ? '#64748B' : (dayHasAlarm ? '#DC2626' : (dayHasWarn ? '#D97706' : '#059669'));
+      const pSuhuStyle = pCls.level === 'alarm' ? 'color:#DC2626;' : (pCls.level === 'warn' ? 'color:#D97706;' : '');
+      const sSuhuStyle = sCls.level === 'alarm' ? 'color:#DC2626;' : (sCls.level === 'warn' ? 'color:#D97706;' : '');
       const dayKorektif = (sore && sore.tindakan_korektif && sore.tindakan_korektif !== '-') ? sore.tindakan_korektif : (pagi && pagi.tindakan_korektif && pagi.tindakan_korektif !== '-' ? pagi.tindakan_korektif : '-');
 
-      matrixRowsHtml += `<tr style="border-bottom:1px solid #E2E8F0;${dayAlarm ? 'background:#FEF2F2;' : ''}">
+      matrixRowsHtml += `<tr style="border-bottom:1px solid #E2E8F0;${dayRowBg}">
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;">${day}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-family:monospace;">${pJam}</td>
-        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${pagi && ((isKulkas && (pagi.suhu_celcius < 2 || pagi.suhu_celcius > 8)) || (!isKulkas && (pagi.suhu_celcius < 15 || pagi.suhu_celcius > 25))) ? 'color:#DC2626;' : ''}">${pSuhu}</td>
+        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${pSuhuStyle}">${pSuhu}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-family:monospace;">${pRh}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-size:9px;">${pParaf}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-family:monospace;">${sJam}</td>
-        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${sore && ((isKulkas && (sore.suhu_celcius < 2 || sore.suhu_celcius > 8)) || (!isKulkas && (sore.suhu_celcius < 15 || sore.suhu_celcius > 25))) ? 'color:#DC2626;' : ''}">${sSuhu}</td>
+        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${sSuhuStyle}">${sSuhu}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-family:monospace;">${sRh}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-size:9px;">${sParaf}</td>
-        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;${dayAlarm ? 'color:#DC2626;' : 'color:#059669;'}">${dayLogs.length ? (dayAlarm ? 'ALARM' : 'NORMAL') : '-'}</td>
+        <td style="border:1px solid #CBD5E1;padding:3.5px 5px;font-weight:bold;color:${dayStatusColor};">${dayStatusText}</td>
         <td style="border:1px solid #CBD5E1;padding:3.5px 5px;text-align:left;font-size:9.5px;">${S().esc(dayKorektif)}</td>
       </tr>`;
     }
@@ -10143,7 +10239,8 @@
     const st = S().AppState;
     const targetYm = suhuSelectedMonth || _curYm();
     const allLogs = (st.coldChain || []).filter((l) => {
-      const logYm = l.timestamp ? _localYmdInv(l.timestamp).slice(0, 7) : '';
+      const wp = _coldChainWitaParts(l.timestamp);
+      const logYm = wp ? wp.ymd.slice(0, 7) : '';
       if (targetYm && logYm && logYm !== targetYm) return false;
       if (suhuUnitFilter && String(l.id_kulkas || '') !== String(suhuUnitFilter)) return false;
       if (category === 'kulkas') return _isKulkasLog(l);
@@ -10156,10 +10253,10 @@
       waktu: S().formatTgl(l.timestamp, true),
       kategori: l.kategori || (_isKulkasLog(l) ? 'KULKAS' : 'RUANGAN'),
       unit_lokasi: l.id_kulkas || '-',
-      shift: l.waktu_shift || (new Date(l.timestamp).getHours() < 12 ? 'PAGI' : 'SORE'),
+      shift: l.waktu_shift || _resolveColdChainShiftBucket(l),
       suhu_celcius: Number(l.suhu_celcius || 0),
-      kelembapan_rh: Number(l.kelembapan || 55),
-      status_alarm: l.status_alarm || 'NORMAL',
+      kelembapan_rh: Number(l.kelembapan !== undefined && l.kelembapan !== '' ? l.kelembapan : 55),
+      status_alarm: l.status_alarm || _classifyColdChainStatus(l, _isKulkasLog(l)).label,
       petugas: l.petugas_id || '-',
       tindakan_korektif: l.tindakan_korektif || '-'
     }));
@@ -10376,6 +10473,12 @@
       <td><button type="button" onclick="ONSStore.closeModal();window.setGudangTab('penyesuaian')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Lihat Penyesuaian</button></td>
     </tr>`).join('') : '<tr><td colspan="3" class="text-center py-6 text-xs">Data tidak ditemukan.</td></tr>';
 
+    const gudangOptions = Array.from(new Set([
+      'Gudang Utama',
+      ...(Array.isArray(st.masterGudang) ? st.masterGudang.map((g) => String((g && (g.nama_gudang || g.nama)) || g || '').trim()) : []),
+      ...merged.map((it) => String((it && it.gudang) || '').trim())
+    ].filter(Boolean)));
+
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-extrabold text-base text-blue-600 dark:text-blue-400">Riwayat Opname</h3>
@@ -10389,7 +10492,7 @@
         </select>
         <select id="roGudangFilter" class="ons-select text-xs w-40" onchange="window.filterRiwayatOpnameModal()">
           <option value="">Filter Gudang</option>
-          <option value="Gudang Utama">Gudang Utama</option>
+          ${gudangOptions.map((g) => `<option value="${S().esc(g)}">${S().esc(g)}</option>`).join('')}
         </select>
         <input id="roDateFilter" type="date" class="ons-input text-xs w-36 font-mono-num" onchange="window.filterRiwayatOpnameModal()"/>
         <button type="button" onclick="ONSStore.closeModal();window.startNewOpnameSession()" class="ons-btn ons-btn-primary text-xs ml-auto">+ Mulai Opname Baru</button>
@@ -11139,7 +11242,7 @@
     };
   }
 
-  function _computeDefectaForecastMeta(st) {
+  function _computeDefectaForecastMeta(st, onlyObatId) {
     const pbfLeadMap = {};
     (st.supplierPbf || []).forEach((p) => { pbfLeadMap[String(p.nama_pbf || '').trim().toUpperCase()] = Number(p.lead_time_hari || 3); });
     const nowMs = Date.now();
@@ -11155,6 +11258,7 @@
     });
     const sold30Map = {};
     (st.detailPenjualan || []).forEach((d) => {
+      if (onlyObatId && String(d.id_obat) !== String(onlyObatId)) return;
       const detKeys = [d.id_transaksi, d.id_penjualan, d.kode_penjualan, d.no_invoice].filter(Boolean);
       if (detKeys.some((k) => trx30Ids[String(k)])) {
         const netQty = Math.max(0, Number(d.qty || 0) - Number(d.qty_retur || 0));
@@ -11164,7 +11268,10 @@
       }
     });
     const forecastMap = {};
-    (st.masterObat || []).forEach((o) => {
+    const targetList = onlyObatId
+      ? (st.masterObat || []).filter((o) => o && String(o.id_obat) === String(onlyObatId))
+      : (st.masterObat || []);
+    targetList.forEach((o) => {
       const s = S().getSellableStok(o.id_obat);
       const qty30 = Number(sold30Map[o.id_obat] || 0);
       const avgHarian = Math.max(0.2, Math.round((qty30 > 0 ? qty30 / 30 : Number(o.stok_min || 10) / 14) * 10) / 10);
@@ -11185,6 +11292,156 @@
     });
     return { forecastMap, pbfLeadMap };
   }
+
+  function _resolveDefectaJenisSp(o) {
+    if (S() && typeof S().resolveObatJenisSp === 'function') return S().resolveObatJenisSp(o);
+    if (typeof global.resolveObatJenisSp === 'function') return global.resolveObatJenisSp(o);
+    const g = String((o && o.golongan_bpom) || '').toUpperCase().trim();
+    return ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(g) ? g : 'REGULER';
+  }
+
+  function _getDefectaOrderQty(st, o, forecastMap) {
+    if (!o) return 1;
+    if (defectaOrderQty[o.id_obat] !== undefined) return Math.max(1, Number(defectaOrderQty[o.id_obat] || 1));
+    let fc = forecastMap && forecastMap[o.id_obat];
+    if (!fc) {
+      fc = _computeDefectaForecastMeta(st, o.id_obat).forecastMap[o.id_obat];
+    }
+    if (fc && fc.rekomendasi_order > 0) return fc.rekomendasi_order;
+    const s = S().getSellableStok(o.id_obat);
+    return S().calcSuggestedOrderQty ? Math.max(1, Number(S().calcSuggestedOrderQty(o, s) || 1)) : 1;
+  }
+
+  let _pendingDefectaSpGroups = [];
+
+  function _buildDefectaSpItem(o, pbfName, jenisSp, st, forecastMap, ket) {
+    const q = _getDefectaOrderQty(st, o, forecastMap);
+    const du = _resolveDefectaUnitMeta(o);
+    return {
+      id_obat: o.id_obat,
+      nama_dagang: o.nama_dagang,
+      nama_produk: o.nama_dagang,
+      zat_aktif: o.zat_aktif || '',
+      golongan_bpom: o.golongan_bpom || 'BEBAS',
+      jenis_sp: jenisSp,
+      satuan: du.sat,
+      satuan_pesan: du.sat,
+      satuan_dasar: du.sat,
+      satuan_dasar_obat: du.baseSat,
+      faktor_konversi: du.faktor,
+      qty: q,
+      qty_dasar: q * du.faktor,
+      kuantitas: q,
+      hpp_dasar: du.baseHpp,
+      hpp_terakhir: du.hppUnit,
+      hpp_unit: du.hppUnit,
+      harga_beli: du.hppUnit,
+      nama_supplier: pbfName,
+      keterangan: ket || 'Defecta Stok Terpilih'
+    };
+  }
+
+  function _buildDefectaSpGroups(pickedObat, st, forecastMap, ket) {
+    const groupKeyMap = {};
+    (pickedObat || []).forEach((o) => {
+      if (!o) return;
+      const pbfName = o.pbf_utama || 'Distributor Apotek';
+      const jenisSp = _resolveDefectaJenisSp(o);
+      const key = pbfName + '|||' + jenisSp;
+      if (!groupKeyMap[key]) groupKeyMap[key] = { pbfName, jenisSp, items: [], obatIds: [] };
+      groupKeyMap[key].items.push(_buildDefectaSpItem(o, pbfName, jenisSp, st, forecastMap, ket));
+      groupKeyMap[key].obatIds.push(o.id_obat);
+    });
+    return Object.values(groupKeyMap);
+  }
+
+  function _openDefectaSplitSpModal(groups, totalPickedCount) {
+    _pendingDefectaSpGroups = Array.isArray(groups) ? groups : [];
+    const totalCount = totalPickedCount || _pendingDefectaSpGroups.reduce((s, g) => s + g.items.length, 0);
+    S().openModal(`<div class="p-5 space-y-4">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div>
+          <h3 class="font-extrabold text-base">Pisahkan SP BPOM (${totalCount} Produk &rarr; ${_pendingDefectaSpGroups.length} Surat Pesanan)</h3>
+          <p class="text-xs text-slate-500">Sesuai regulasi CDOB BPOM, setiap kombinasi Distributor PBF dan Jenis SP (Reguler, Prekursor, OOT, Psikotropika, Narkotika) diterbitkan dalam lembar SP terpisah:</p>
+        </div>
+      </div>
+      <div class="space-y-2 max-h-[340px] overflow-y-auto">
+        ${_pendingDefectaSpGroups.map((g) => `
+          <div class="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-3 bg-slate-50/80 dark:bg-slate-800/50" style="border-color:var(--ons-border)">
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-xs flex flex-wrap items-center gap-1.5">
+                <span>${S().esc(g.pbfName)}</span>
+                <span class="badge-bpom ${g.jenisSp === 'REGULER' ? 'bpom-bebas' : 'bpom-prekursor'} text-[10px]">SP ${S().esc(g.jenisSp)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${g.items.length} produk (${g.items.map((x) => `${S().esc(x.nama_dagang)} (${x.qty} ${S().esc(x.satuan)})`).slice(0, 4).join(', ')}${g.items.length > 4 ? '...' : ''})</div>
+            </div>
+            ${typeof global.openSpModalFromPlans === 'function'
+              ? `<button type="button" onclick="ONSStore.closeModal();window.openSpForSpecificPbfGroup('${S().escJs(g.pbfName)}','${S().escJs(g.jenisSp)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-bold whitespace-nowrap">Editor SP (${S().esc(g.jenisSp)}) &rarr;</button>`
+              : ''}
+          </div>
+        `).join('')}
+      </div>
+      <div class="flex flex-wrap justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
+        <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Batal</button>
+        <button type="button" onclick="window.submitSplitDefectaSpGroups()" class="ons-btn ons-btn-primary text-xs py-1.5 px-4 font-bold shadow-sm">Terbitkan Semua (${_pendingDefectaSpGroups.length} SP Terpisah)</button>
+      </div>
+    </div>`, '600px');
+  }
+
+  global.submitSplitDefectaSpGroups = async () => {
+    const groups = (_pendingDefectaSpGroups || []).slice();
+    if (!groups.length) return global.toast('Tidak ada kelompok SP yang siap diterbitkan.', 'warn');
+    const st = S().AppState;
+    let createdCount = 0;
+    let lastCreatedSp = null;
+    for (const grp of groups) {
+      const hasMixed = grp.items.some((it) => {
+        const obRef = (st.masterObat || []).find((m) => m && m.id_obat === it.id_obat);
+        return (obRef ? _resolveDefectaJenisSp(obRef) : _resolveDefectaJenisSp(it)) !== grp.jenisSp;
+      });
+      if (hasMixed) {
+        global.toast(`Kelompok ${grp.pbfName} [${grp.jenisSp}] memiliki golongan BPOM campuran dan dilewati.`, 'err');
+        continue;
+      }
+      const pbfObj = (st.supplierPbf || []).find((p) => p.nama_pbf === grp.pbfName || p.id_pbf === grp.pbfName);
+      try {
+        const res = await API().callApi('sp.save', {
+          id_pbf: pbfObj ? pbfObj.id_pbf : '',
+          nama_pbf: grp.pbfName,
+          golongan_sp: grp.jenisSp,
+          items: grp.items,
+          create_doc: false,
+          catatan: 'SP Terbit dari Defecta Terpilih [' + grp.jenisSp + ']'
+        }, { isWrite: true });
+        createdCount++;
+        if (res && res.item) lastCreatedSp = res.item;
+        (grp.obatIds || []).forEach((idOb) => defectaSelectedIds.delete(idOb));
+      } catch (err) {
+        console.error('Gagal membuat SP untuk ' + grp.pbfName + ' [' + grp.jenisSp + ']', err);
+        global.toast((err && err.message) || ('Gagal membuat SP ' + grp.pbfName + ' [' + grp.jenisSp + ']'), 'err');
+      }
+    }
+    if (createdCount === groups.length) {
+      _pendingDefectaSpGroups = [];
+      S().closeModal();
+      global.toast(`Berhasil menerbitkan ${createdCount} Surat Pesanan terpisah resmi sesuai regulasi BPOM!`, 'ok');
+    } else if (createdCount > 0) {
+      S().closeModal();
+      global.toast(`${createdCount} dari ${groups.length} SP terbit; item pada SP yang gagal tetap tercentang.`, 'warn');
+    } else {
+      return false;
+    }
+    await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+    if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
+    else if (typeof global.setDefectaTab === 'function') global.setDefectaTab('sp');
+    if (createdCount === 1 && lastCreatedSp && lastCreatedSp.id_sp && typeof global.openSpA4PreviewModal === 'function') {
+      global.openSpA4PreviewModal(lastCreatedSp.id_sp);
+    }
+    return true;
+  };
 
   function _renderDefectaTabContent(st) {
     const { forecastMap } = _computeDefectaForecastMeta(st);
@@ -11233,19 +11490,7 @@
       groupedPbf[pbf].push(o);
     });
 
-    const getOrderQty = (o) => {
-      if (defectaOrderQty[o.id_obat] !== undefined) return Math.max(1, Number(defectaOrderQty[o.id_obat] || 1));
-      const fc = forecastMap[o.id_obat];
-      if (fc && fc.rekomendasi_order > 0) return fc.rekomendasi_order;
-      const s = S().getSellableStok(o.id_obat);
-      return S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1;
-    };
-
-    const resolveJenisSp = (gol) => {
-      const g = String(gol || '').toUpperCase();
-      if (['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(g)) return g;
-      return 'REGULER';
-    };
+    const getOrderQty = (o) => _getDefectaOrderQty(st, o, forecastMap);
 
     const estTotalPo = lowStock.reduce((acc, o) => acc + getOrderQty(o) * _resolveDefectaUnitMeta(o).hppUnit, 0);
     let lostSalesList = [];
@@ -11435,7 +11680,7 @@
                 const qtyOrder = getOrderQty(o);
                 const sedangDipesan = Number(pendingOrderMap[o.id_obat] || 0);
                 const inPlan = (_readLocalList(PLANS_KEY) || []).find((p) => p.id_obat === o.id_obat);
-                const jenisSp = resolveJenisSp(o.golongan_bpom);
+                const jenisSp = _resolveDefectaJenisSp(o);
                 const sMin = sMinVal !== null ? sMinVal : '-';
                 const sMax = sMaxVal !== null ? sMaxVal : '-';
                 const sPct = sMaxVal > 0 ? Math.min(100, Math.round((s / sMaxVal) * 100)) : (s > 0 ? 100 : 0);
@@ -11546,22 +11791,25 @@
               ${(st.suratPesanan || []).length ? (st.suratPesanan || []).map((sp) => {
                 let itemsArr = [];
                 try { itemsArr = JSON.parse(sp.items_json || '[]'); } catch (e) {}
-                const stSpUp = String(sp.status_sp || '').toUpperCase();
+                const stSpUp = String(sp.status_sp || '').trim().toUpperCase();
                 const done = stSpUp === 'SELESAI_DITERIMA';
-                const editLocked = stSpUp === 'SELESAI_DITERIMA' || stSpUp === 'DITERIMA_SEBAGIAN' || stSpUp === 'DIBATALKAN';
+                const isCanceledSp = stSpUp === 'DIBATALKAN' || stSpUp === 'BATAL';
+                const editLocked = done || isCanceledSp || stSpUp === 'DITERIMA_SEBAGIAN';
                 return `<tr>
                   <td class="font-mono-num text-xs"><b>${S().esc(sp.no_sp)}</b><br/><span style="color:var(--ons-text-soft)">${S().formatTgl(sp.tanggal)}</span></td>
                   <td class="font-semibold text-xs">${S().esc(sp.nama_pbf || sp.id_pbf)}</td>
                   <td class="text-xs"><span class="badge-bpom bpom-prekursor">${S().esc(sp.golongan_sp || 'REGULER')}</span> <span class="ml-1">${itemsArr.length} item</span></td>
                   <td class="font-mono-num text-xs font-bold">${S().rp(sp.estimasi_total || 0)}</td>
-                  <td><span class="badge-bpom ${done ? 'bpom-bebas' : 'bpom-terbatas'}">${done ? ('DITERIMA: ' + S().esc(sp.no_faktur_pbf || 'OK')) : S().esc(sp.status_sp || 'MENUNGGU_BARANG')}</span></td>
+                  <td><span class="badge-bpom ${done ? 'bpom-bebas' : (isCanceledSp ? 'bpom-keras' : 'bpom-terbatas')}">${done ? ('DITERIMA: ' + S().esc(sp.no_faktur_pbf || 'OK')) : S().esc(sp.status_sp || 'MENUNGGU_BARANG')}</span></td>
                   <td>
                     <div class="flex flex-wrap gap-1.5">
                       <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Preview A4</button>
                       ${!editLocked ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Edit</button>` : ''}
-                      ${!done
+                      ${!done && !isCanceledSp
                         ? `<button onclick="window.loadSpIntoGrn('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5">Terima Faktur (GRN) &rarr;</button>`
-                        : `<button onclick="window.setFakturTab('daftar')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Lihat Faktur</button>`}
+                        : (done
+                          ? `<button onclick="window.setFakturTab('daftar')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Lihat Faktur</button>`
+                          : `<span class="text-[11px] font-semibold text-red-600 px-1.5 py-1">Dibatalkan</span>`)}
                     </div>
                   </td>
                 </tr>`;
@@ -11598,19 +11846,15 @@
     global.renderActiveView();
   };
   global.setDefectaOrderUnit = (idObat, satVal) => {
-    const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
+    const st = S().AppState;
+    const o = (st.masterObat || []).find((x) => x.id_obat === idObat);
     const prevMeta = o ? _resolveDefectaUnitMeta(o) : { faktor: 1 };
-    const hasExplicitQty = defectaOrderQty[idObat] !== undefined;
-    const prevQty = hasExplicitQty
-      ? Math.max(1, Number(defectaOrderQty[idObat] || 1))
-      : (o && typeof S().calcSuggestedOrderQty === 'function'
-        ? Math.max(1, Number(S().calcSuggestedOrderQty(o, S().getSellableStok(idObat)) || 1))
-        : 1);
+    const prevQty = o ? _getDefectaOrderQty(st, o) : 1;
     defectaOrderUnit[idObat] = String(satVal || '').trim();
     if (o) {
       const nextMeta = _resolveDefectaUnitMeta(o);
       const totalBase = prevQty * prevMeta.faktor;
-      if (prevMeta.faktor !== nextMeta.faktor && (!hasExplicitQty || nextMeta.faktor < prevMeta.faktor || totalBase >= nextMeta.faktor)) {
+      if (prevMeta.faktor !== nextMeta.faktor) {
         defectaOrderQty[idObat] = Math.max(1, Math.round(totalBase / Math.max(1, nextMeta.faktor)));
       }
     }
@@ -11764,13 +12008,10 @@
     const groupKeyMap = {};
     targetItems.forEach((o) => {
       const pbfName = o.pbf_utama || ((st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler');
-      const jenisSp = typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp(o) : (S().resolveObatJenisSp ? S().resolveObatJenisSp(o) : 'REGULER');
+      const jenisSp = _resolveDefectaJenisSp(o);
       const key = pbfName + '|||' + jenisSp;
       if (!groupKeyMap[key]) groupKeyMap[key] = { pbfName, jenisSp, items: [] };
-      const s = S().getSellableStok(o.id_obat);
-      const fc = forecastMap[o.id_obat];
-      const defQty = (fc && fc.rekomendasi_order > 0) ? fc.rekomendasi_order : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
-      const q = defectaOrderQty[o.id_obat] !== undefined ? Math.max(1, Number(defectaOrderQty[o.id_obat] || 1)) : defQty;
+      const q = _getDefectaOrderQty(st, o, forecastMap);
       const du = _resolveDefectaUnitMeta(o);
       groupKeyMap[key].items.push({
         id_obat: o.id_obat,
@@ -11868,34 +12109,9 @@
     const st = S().AppState;
     const o = st.masterObat.find((x) => x.id_obat === idObat);
     if (!o) return global.toast('Data obat tidak ditemukan.', 'warn');
-    const s = S().getSellableStok(o.id_obat);
-    const q = defectaOrderQty[o.id_obat] !== undefined ? Math.max(1, Number(defectaOrderQty[o.id_obat])) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
     const pbfName = o.pbf_utama || ((st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'Distributor Apotek');
-    const g = String(o.golongan_bpom || '').toUpperCase();
-    const golSp = ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(g) ? g : 'REGULER';
-    const du = _resolveDefectaUnitMeta(o);
-    const itemObj = {
-      id_obat: o.id_obat,
-      nama_dagang: o.nama_dagang,
-      nama_produk: o.nama_dagang,
-      zat_aktif: o.zat_aktif || '',
-      golongan_bpom: o.golongan_bpom || 'BEBAS',
-      jenis_sp: golSp,
-      satuan: du.sat,
-      satuan_pesan: du.sat,
-      satuan_dasar: du.sat,
-      satuan_dasar_obat: du.baseSat,
-      faktor_konversi: du.faktor,
-      qty: q,
-      qty_dasar: q * du.faktor,
-      kuantitas: q,
-      hpp_dasar: du.baseHpp,
-      hpp_terakhir: du.hppUnit,
-      hpp_unit: du.hppUnit,
-      harga_beli: du.hppUnit,
-      nama_supplier: pbfName,
-      keterangan: 'Defecta Stok Tipis/Habis'
-    };
+    const golSp = _resolveDefectaJenisSp(o);
+    const itemObj = _buildDefectaSpItem(o, pbfName, golSp, st, null, 'Defecta Stok Tipis/Habis');
     if (typeof global.openSpModalFromPlans === 'function') {
       global.openSpModalFromPlans(pbfName, golSp, [itemObj], 'Surat Pesanan Cepat Defecta: ' + o.nama_dagang);
     } else {
@@ -11903,47 +12119,33 @@
     }
   };
 
-  global.openSpForSpecificPbfGroup = (targetPbf) => {
+  global.openSpForSpecificPbfGroup = (targetPbf, targetJenisSp) => {
     const st = S().AppState;
+    const wantJenis = targetJenisSp ? String(targetJenisSp).toUpperCase().trim() : '';
     const pickedObat = Array.from(defectaSelectedIds)
       .map((id) => st.masterObat.find((x) => x.id_obat === id))
-      .filter((o) => o && (o.pbf_utama || 'Distributor Apotek') === targetPbf);
+      .filter((o) => {
+        if (!o || (o.pbf_utama || 'Distributor Apotek') !== targetPbf) return false;
+        if (wantJenis && _resolveDefectaJenisSp(o) !== wantJenis) return false;
+        return true;
+      });
     if (!pickedObat.length) return;
-    const items = pickedObat.map((o) => {
-      const s = S().getSellableStok(o.id_obat);
-      const q = defectaOrderQty[o.id_obat] !== undefined ? Math.max(1, Number(defectaOrderQty[o.id_obat])) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
-      const g = String(o.golongan_bpom || '').toUpperCase();
-      const golSp = ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(g) ? g : 'REGULER';
-      const du = _resolveDefectaUnitMeta(o);
-      return {
-        id_obat: o.id_obat,
-        nama_dagang: o.nama_dagang,
-        nama_produk: o.nama_dagang,
-        zat_aktif: o.zat_aktif || '',
-        golongan_bpom: o.golongan_bpom || 'BEBAS',
-        jenis_sp: golSp,
-        satuan: du.sat,
-        satuan_pesan: du.sat,
-        satuan_dasar: du.sat,
-        satuan_dasar_obat: du.baseSat,
-        faktor_konversi: du.faktor,
-        qty: q,
-        qty_dasar: q * du.faktor,
-        kuantitas: q,
-        hpp_dasar: du.baseHpp,
-        hpp_terakhir: du.hppUnit,
-        hpp_unit: du.hppUnit,
-        harga_beli: du.hppUnit,
-        nama_supplier: targetPbf,
-        keterangan: 'Defecta Stok Terpilih'
-      };
-    });
-    pickedObat.forEach((o) => defectaSelectedIds.delete(o.id_obat));
-    const golList = items.map((x) => String(x.jenis_sp || 'REGULER').toUpperCase());
-    const golSp = golList.includes('NARKOTIKA') ? 'NARKOTIKA' : (golList.includes('PSIKOTROPIKA') ? 'PSIKOTROPIKA' : (golList.includes('PREKURSOR') ? 'PREKURSOR' : (golList.includes('OOT') ? 'OOT' : 'REGULER')));
-    if (typeof global.openSpModalFromPlans === 'function') {
-      global.openSpModalFromPlans(targetPbf, golSp, items, 'Surat Pesanan dari Produk Defecta Terpilih: ' + targetPbf);
+    const { forecastMap } = _computeDefectaForecastMeta(st);
+    const groups = _buildDefectaSpGroups(pickedObat, st, forecastMap, 'Defecta Stok Terpilih');
+    if (groups.length === 1) {
+      const grp = groups[0];
+      const hasMixed = grp.items.some((it) => String(it.jenis_sp || '').toUpperCase() !== grp.jenisSp);
+      if (hasMixed) {
+        return global.toast('Pelanggaran Regulasi BPOM: Item golongan berbeda tidak dapat digabung dalam 1 SP.', 'err');
+      }
+      if (typeof global.openSpModalFromPlans === 'function') {
+        global.openSpModalFromPlans(grp.pbfName, grp.jenisSp, grp.items, 'Surat Pesanan dari Produk Defecta Terpilih: ' + grp.pbfName + ' [' + grp.jenisSp + ']');
+      } else {
+        _openDefectaSplitSpModal(groups, pickedObat.length);
+      }
+      return;
     }
+    _openDefectaSplitSpModal(groups, pickedObat.length);
   };
 
   global.createSpFromSelectedDefecta = () => {
@@ -11952,79 +12154,22 @@
     const pickedObat = Array.from(defectaSelectedIds).map((id) => st.masterObat.find((x) => x.id_obat === id)).filter(Boolean);
     if (!pickedObat.length) return;
 
-    const grouped = {};
-    pickedObat.forEach((o) => {
-      const pbf = o.pbf_utama || 'Distributor Apotek';
-      if (!grouped[pbf]) grouped[pbf] = [];
-      const s = S().getSellableStok(o.id_obat);
-      const q = defectaOrderQty[o.id_obat] !== undefined ? Math.max(1, Number(defectaOrderQty[o.id_obat])) : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
-      const g = String(o.golongan_bpom || '').toUpperCase();
-      const golSp = ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(g) ? g : 'REGULER';
-      const du = _resolveDefectaUnitMeta(o);
-      grouped[pbf].push({
-        id_obat: o.id_obat,
-        nama_dagang: o.nama_dagang,
-        nama_produk: o.nama_dagang,
-        zat_aktif: o.zat_aktif || '',
-        golongan_bpom: o.golongan_bpom || 'BEBAS',
-        jenis_sp: golSp,
-        satuan: du.sat,
-        satuan_pesan: du.sat,
-        satuan_dasar: du.sat,
-        satuan_dasar_obat: du.baseSat,
-        faktor_konversi: du.faktor,
-        qty: q,
-        qty_dasar: q * du.faktor,
-        kuantitas: q,
-        hpp_dasar: du.baseHpp,
-        hpp_terakhir: du.hppUnit,
-        hpp_unit: du.hppUnit,
-        harga_beli: du.hppUnit,
-        nama_supplier: pbf,
-        keterangan: 'Defecta Stok Terpilih'
-      });
-    });
-
-    const pbfNames = Object.keys(grouped);
-    if (pbfNames.length === 1) {
-      const pbf = pbfNames[0];
-      const items = grouped[pbf];
-      const golList = items.map((x) => String(x.jenis_sp || 'REGULER').toUpperCase());
-      const golSp = golList.includes('NARKOTIKA') ? 'NARKOTIKA' : (golList.includes('PSIKOTROPIKA') ? 'PSIKOTROPIKA' : (golList.includes('PREKURSOR') ? 'PREKURSOR' : (golList.includes('OOT') ? 'OOT' : 'REGULER')));
-      defectaSelectedIds.clear();
-      if (typeof global.openSpModalFromPlans === 'function') {
-        global.openSpModalFromPlans(pbf, golSp, items, 'Surat Pesanan dari ' + items.length + ' Produk Defecta Terpilih');
-      } else {
-        global.generateSpFromDefecta(pbf);
+    const { forecastMap } = _computeDefectaForecastMeta(st);
+    const groups = _buildDefectaSpGroups(pickedObat, st, forecastMap, 'Defecta Stok Terpilih');
+    if (groups.length === 1) {
+      const grp = groups[0];
+      const hasMixed = grp.items.some((it) => String(it.jenis_sp || '').toUpperCase() !== grp.jenisSp);
+      if (hasMixed) {
+        return global.toast('Pelanggaran Regulasi BPOM: Item golongan berbeda tidak dapat digabung dalam 1 SP.', 'err');
       }
-    } else {
-      S().openModal(`<div class="p-5 space-y-4">
-        <div class="flex items-center gap-2">
-          <div class="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          </div>
-          <div>
-            <h3 class="font-extrabold text-base">Terbitkan SP untuk ${pickedObat.length} Produk Terpilih</h3>
-            <p class="text-xs text-slate-500">Produk yang Anda centang berasal dari ${pbfNames.length} Distributor PBF berbeda:</p>
-          </div>
-        </div>
-        <div class="space-y-2 max-h-[320px] overflow-y-auto">
-          ${pbfNames.map((pbf) => {
-            const list = grouped[pbf];
-            return `<div class="p-3 rounded-xl border flex items-center justify-between gap-3 bg-slate-50/80 dark:bg-slate-800/50" style="border-color:var(--ons-border)">
-              <div>
-                <div class="font-bold text-xs inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>${S().esc(pbf)}</div>
-                <div class="text-[11px] text-slate-500">${list.length} produk (${list.map((x) => S().esc(x.nama_dagang)).slice(0, 3).join(', ')}${list.length > 3 ? '...' : ''})</div>
-              </div>
-              <button type="button" onclick="ONSStore.closeModal();window.openSpForSpecificPbfGroup('${S().escJs(pbf)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold whitespace-nowrap shadow-sm">Buka SP ${S().esc(pbf)} &rarr;</button>
-            </div>`;
-          }).join('')}
-        </div>
-        <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
-          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Tutup</button>
-        </div>
-      </div>`, '540px');
+      if (typeof global.openSpModalFromPlans === 'function') {
+        global.openSpModalFromPlans(grp.pbfName, grp.jenisSp, grp.items, 'Surat Pesanan dari ' + grp.items.length + ' Produk Defecta Terpilih [' + grp.jenisSp + ']');
+      } else {
+        _openDefectaSplitSpModal(groups, pickedObat.length);
+      }
+      return;
     }
+    _openDefectaSplitSpModal(groups, pickedObat.length);
   };
 
   /**
@@ -12172,6 +12317,10 @@
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
+    const spStUp = String(sp.status_sp || '').trim().toUpperCase();
+    if (spStUp === 'DIBATALKAN' || spStUp === 'BATAL') {
+      return global.toast('Surat Pesanan ' + (sp.no_sp || idSp) + ' sudah DIBATALKAN dan tidak dapat diterima ke GRN.', 'warn');
+    }
     const termin = _getPbfTerminDays(sp.nama_pbf || sp.id_pbf);
     grnActiveDraftId = '';
     const todaySlice = (S().localYmd ? S().localYmd(0).slice(2, 10) : new Date().toISOString().slice(2, 10)).replace(/-/g, '');
@@ -12561,7 +12710,8 @@
       return hay.includes(rSearch);
     });
 
-    const isCanceledFaktur = (f) => String(f.status_bayar || '').toUpperCase() === 'DIBATALKAN';
+    const isCanceledFaktur = (f) => ['DIBATALKAN', 'BATAL'].includes(String((f && f.status_bayar) || '').trim().toUpperCase())
+      || ['DIBATALKAN', 'BATAL'].includes(String((f && f.status_bar) || '').trim().toUpperCase());
     const isKonsFaktur = (f) => String(f.status_bayar || '').toUpperCase() === 'KONSINYASI' || String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI';
     const isDueSoonFaktur = (f) => !isCanceledFaktur(f) && !isKonsFaktur(f) && String(f.status_bayar || '') !== 'LUNAS' && Number(f.sisa_hutang || 0) > 0 && S().daysUntil(f.tgl_jatuh_tempo) <= 7;
 
@@ -12963,7 +13113,8 @@
             </div>
           </div>
           ${(() => {
-            const openSps = (st.suratPesanan || []).filter((sp) => String(sp.status_sp || '').toUpperCase() !== 'SELESAI_DITERIMA');
+            const _closedSpSt = new Set(['SELESAI_DITERIMA', 'DIBATALKAN', 'BATAL']);
+            const openSps = (st.suratPesanan || []).filter((sp) => !_closedSpSt.has(String(sp.status_sp || '').trim().toUpperCase()));
             const activeSp = grnHeader.id_sp ? (st.suratPesanan || []).find((x) => x.id_sp === grnHeader.id_sp) : null;
             return `<div class="ons-card p-4 space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -13444,6 +13595,7 @@
                     ${(() => {
                       const byPetugas = {};
                       filteredFaktur.forEach((f) => {
+                        if (isCanceledFaktur(f)) return;
                         const p = f.petugas || 'APJ / Pemilik';
                         if (!byPetugas[p]) byPetugas[p] = { count: 0, total: 0, lastDate: f.tgl_terima || f.tgl_faktur || '-' };
                         byPetugas[p].count++;
@@ -13474,6 +13626,7 @@
                     ${(() => {
                       const bySup = {};
                       filteredFaktur.forEach((f) => {
+                        if (isCanceledFaktur(f)) return;
                         const sup = f.id_pbf || 'Lain-lain';
                         if (!bySup[sup]) bySup[sup] = { count: 0, total: 0, sisa: 0 };
                         bySup[sup].count++;
@@ -13558,7 +13711,7 @@
             <div class="text-xs font-extrabold text-blue-600 mb-2">Rekap Faktur Pembelian${(fakturDateFrom || fakturDateTo) ? ` (${S().esc(fakturDateFrom || '...')} s.d. ${S().esc(fakturDateTo || '...')})` : ''}</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div class="flex items-center justify-between p-2.5 rounded-lg border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)"><span style="color:var(--ons-text-soft)">Total Keseluruhan</span><b class="font-mono-num text-sm text-blue-600">${S().rp(filteredFaktur.reduce((s, f) => s + (isCanceledFaktur(f) ? 0 : Number(f.netto_hutang || 0)), 0))}</b></div>
-              <div class="flex items-center justify-between p-2.5 rounded-lg border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)"><span style="color:var(--ons-text-soft)">Jumlah Transaksi</span><b class="font-mono-num text-sm">${filteredFaktur.length} &times;</b></div>
+              <div class="flex items-center justify-between p-2.5 rounded-lg border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)"><span style="color:var(--ons-text-soft)">Jumlah Transaksi</span><b class="font-mono-num text-sm">${filteredFaktur.filter((f) => !isCanceledFaktur(f)).length} &times;</b></div>
             </div>
           </div>
         </div>
@@ -18265,19 +18418,28 @@
       await API().callApi('pengadaan.fakturCancel', {
         id_beli: f.id_beli || '',
         no_faktur_pbf: f.no_faktur_pbf || '',
+        cabang_id: f.cabang_id || '',
         alasan: reason
       }, { isWrite: true });
       f.status_bayar = 'DIBATALKAN';
+      f.status_bar = 'DIBATALKAN';
       f.catatan = (f.catatan ? f.catatan + ' ' : '') + '[DIBATALKAN: ' + reason + ']';
+      const fakCab = String(f.cabang_id || (st.cabangId && String(st.cabangId).toUpperCase() !== 'ALL' ? st.cabangId : '') || '').trim();
+      const touchedObatIds = [];
       (st.stokBatch || []).forEach((b) => {
-        if (b.no_faktur_pbf === f.no_faktur_pbf) {
-          b.status_batch = 'DIBATALKAN';
-          b.qty_sisa = 0;
-        }
+        if (!b || String(b.no_faktur_pbf || '') !== String(f.no_faktur_pbf || '')) return;
+        if (fakCab && b.cabang_id && String(b.cabang_id) !== fakCab) return;
+        if (f.id_faktur && b.id_faktur && String(b.id_faktur) !== String(f.id_faktur)) return;
+        b.status_batch = 'DIBATALKAN';
+        b.qty_sisa = 0;
+        if (b.id_obat) touchedObatIds.push(b.id_obat);
       });
       f.sisa_hutang = 0;
       _cachedMasterMeta.masterRef = null;
       if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+      if (typeof global._syncUiMasterObatFromBatches === 'function' && touchedObatIds.length) {
+        global._syncUiMasterObatFromBatches(touchedObatIds);
+      }
       S().closeModal();
       global.toast('Faktur ' + f.no_faktur_pbf + ' berhasil dibatalkan secara permanen.', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : Promise.resolve(global.renderActiveView()));
@@ -18347,7 +18509,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.141.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.142.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -18452,7 +18614,10 @@ ${el.outerHTML}
     submitSettleKonsinyasi: (idPbf) => 'submitSettleKonsinyasi:' + (idPbf || ''),
     submitReturnKonsinyasi: (idBatch) => 'submitReturnKonsinyasi:' + (idBatch || ''),
     submitAddManualBatch: () => 'submitAddManualBatch',
-    submitAddOpnameNewBatch: () => 'submitAddOpnameNewBatch'
+    submitAddOpnameNewBatch: () => 'submitAddOpnameNewBatch',
+    batchRecallSelected: () => 'batchRecallSelected',
+    executeRecallBatch: (idBatch) => 'executeRecallBatch:' + (idBatch || ''),
+    submitSplitDefectaSpGroups: () => 'submitSplitDefectaSpGroups'
   };
   Object.keys(_INV_LOCKED_WRITES).forEach((name) => {
     const orig = global[name];

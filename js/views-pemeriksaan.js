@@ -1036,7 +1036,7 @@
     const subHeroBanner = `
       <div class="ons-subhero-banner is-pemeriksaan">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3.5">
+          <div class="flex items-center gap-3.5 min-w-0">
             <div class="w-12 h-12 rounded-2xl bg-cyan-600/10 text-cyan-600 border border-cyan-600/20 flex items-center justify-center shrink-0 shadow-sm">
               ${subTab === 'tensi' ? `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>` :
                 (subTab === 'gula' ? `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>` :
@@ -1044,7 +1044,7 @@
                 (subTab === 'asam_urat' ? `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><polyline points="9 11 12 14 22 4"/></svg>` :
                 `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`)))}
             </div>
-            <div>
+            <div class="min-w-0">
               <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">${
                   subTab === 'tensi' ? 'Pemeriksaan Tekanan Darah (Tensi &amp; MAP)' :
                   (subTab === 'gula' ? 'Pemeriksaan Glukosa Darah (POCT)' :
@@ -1139,14 +1139,14 @@
                       <span class="font-bold text-xs">${S().esc(r.nama_pasien)}</span>
                       ${visitCnt > 1 ? `<button onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-[10px] font-bold hover:opacity-80" title="Lihat grafik & riwayat kunjungan">${visitCnt}x Cek</button>` : ''}
                     </div>
-                    <div class="text-[11px]" style="color:var(--ons-text-soft)">${r.jenis_kelamin === 'P' ? 'P' : 'L'}${r.usia_tahun ? (' · ' + r.usia_tahun + ' th') : ''}${stEv.imt_bmi ? (' · IMT ' + stEv.imt_bmi) : ''} &bull; <span class="font-mono-num">${S().esc(r.no_wa || 'No. WA belum diisi')}</span></div>
+                    <div class="text-[11px]" style="color:var(--ons-text-soft)">${r.jenis_kelamin === 'P' ? 'P' : 'L'}${r.usia_tahun ? (' · ' + S().esc(r.usia_tahun) + ' th') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''} &bull; <span class="font-mono-num">${S().esc(r.no_wa || 'No. WA belum diisi')}</span></div>
                     <div class="text-[10px] font-mono-num opacity-75">${S().formatTgl(r.tanggal)} &bull; ${S().esc(r.id_periksa)}${r.id_member ? (' &bull; Member ' + S().esc(r.id_member)) : ''}</div>
                     <div class="mt-1 flex flex-wrap gap-1">
                       <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${risk.cls}">${S().esc(risk.label)}</span>
                       ${!r.id_member ? `<button onclick="window.daftarkanMemberDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="px-1.5 py-0.5 rounded border text-[10px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ Member</button>` : ''}
                     </div>
                   </td>
-                  ${(subTab === 'semua' || subTab === 'tensi') ? `<td>${renderParamChip(tensiTxt, r.status_tensi || stEv.status_tensi, deltas.tensi, 'mmHg')}${stEv.map_mmhg ? `<div class="text-[10px] font-mono-num opacity-70 mt-0.5">MAP ${stEv.map_mmhg} · PP ${stEv.pulse_pressure || '-'}</div>` : ''}${(stEv.status_nadi && stEv.status_nadi !== 'NORMAL') ? `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${metaStatusBadge(stEv.status_nadi).hex}">${S().esc(metaStatusBadge(stEv.status_nadi).label)}</span></div>` : ''}</td>` : ''}
+                  ${(subTab === 'semua' || subTab === 'tensi') ? `<td>${renderParamChip(tensiTxt, r.status_tensi || stEv.status_tensi, deltas.tensi, 'mmHg')}${stEv.map_mmhg ? `<div class="text-[10px] font-mono-num opacity-70 mt-0.5">MAP ${S().esc(stEv.map_mmhg)} · PP ${S().esc(stEv.pulse_pressure || '-')}</div>` : ''}${(stEv.status_nadi && stEv.status_nadi !== 'NORMAL') ? `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${metaStatusBadge(stEv.status_nadi).hex}">${S().esc(metaStatusBadge(stEv.status_nadi).label)}</span></div>` : ''}</td>` : ''}
                   ${(subTab === 'semua' || subTab === 'gula') ? `<td>${renderParamChip(gulaTxt, r.status_gula || stEv.status_gula, deltas.gula, '')}</td>` : ''}
                   ${(subTab === 'semua' || subTab === 'kolesterol') ? `<td>${renderParamChip(kolTxt, r.status_kolesterol || stEv.status_kolesterol, deltas.kolesterol, '')}</td>` : ''}
                   ${(subTab === 'semua' || subTab === 'asam_urat') ? `<td>${renderParamChip(auTxt, r.status_asam_urat || stEv.status_asam_urat, deltas.asam_urat, '')}</td>` : ''}
@@ -1322,19 +1322,19 @@
 
       <div class="space-y-3">
         ${tensiAsc.length ? `<div class="ons-card p-3">
-          <div class="flex justify-between font-bold mb-1"><span>Tren Tensi Sistol / Diastol (mmHg)</span><span class="font-mono-num text-blue-600">${latest.tensi_sistol ? (latest.tensi_sistol + '/' + latest.tensi_diastol) : '-'}</span></div>
+          <div class="flex justify-between font-bold mb-1"><span>Tren Tensi Sistol / Diastol (mmHg)</span><span class="font-mono-num text-blue-600">${latest.tensi_sistol ? (S().esc(latest.tensi_sistol) + '/' + S().esc(latest.tensi_diastol)) : '-'}</span></div>
           ${buildSvgTrendChart(tensiAsc, 'tensi')}
         </div>` : ''}
         ${gulaAsc.length ? `<div class="ons-card p-3">
-          <div class="flex justify-between font-bold mb-1"><span>Tren Gula Darah (mg/dL)</span><span class="font-mono-num text-amber-600">${latest.gula_darah || '-'}</span></div>
+          <div class="flex justify-between font-bold mb-1"><span>Tren Gula Darah (mg/dL)</span><span class="font-mono-num text-amber-600">${S().esc(latest.gula_darah || '-')}</span></div>
           ${buildSvgTrendChart(gulaAsc, 'gula')}
         </div>` : ''}
         ${kolAsc.length ? `<div class="ons-card p-3">
-          <div class="flex justify-between font-bold mb-1"><span>Tren Kolesterol Total (mg/dL)</span><span class="font-mono-num text-red-600">${latest.kolesterol_total || '-'}</span></div>
+          <div class="flex justify-between font-bold mb-1"><span>Tren Kolesterol Total (mg/dL)</span><span class="font-mono-num text-red-600">${S().esc(latest.kolesterol_total || '-')}</span></div>
           ${buildSvgTrendChart(kolAsc, 'kolesterol')}
         </div>` : ''}
         ${auAsc.length ? `<div class="ons-card p-3">
-          <div class="flex justify-between font-bold mb-1"><span>Tren Asam Urat (mg/dL)</span><span class="font-mono-num text-blue-600">${latest.asam_urat || '-'}</span></div>
+          <div class="flex justify-between font-bold mb-1"><span>Tren Asam Urat (mg/dL)</span><span class="font-mono-num text-blue-600">${S().esc(latest.asam_urat || '-')}</span></div>
           ${buildSvgTrendChart(auAsc, 'asam_urat')}
         </div>` : ''}
       </div>
@@ -1348,10 +1348,10 @@
               <span class="font-mono-num text-[10px] opacity-75">${S().esc(h.id_periksa)}</span>
             </div>
             <div class="flex flex-wrap gap-2 font-mono-num text-[11px]">
-              ${h.tensi_sistol ? `<span>TD: <b>${h.tensi_sistol}/${h.tensi_diastol}</b></span>` : ''}
-              ${h.gula_darah ? `<span>${S().esc(h.gula_jenis || 'GDS')}: <b>${h.gula_darah}</b></span>` : ''}
-              ${h.kolesterol_total ? `<span>Kol: <b>${h.kolesterol_total}</b></span>` : ''}
-              ${h.asam_urat ? `<span>AU: <b>${h.asam_urat}</b></span>` : ''}
+              ${h.tensi_sistol ? `<span>TD: <b>${S().esc(h.tensi_sistol)}/${S().esc(h.tensi_diastol)}</b></span>` : ''}
+              ${h.gula_darah ? `<span>${S().esc(h.gula_jenis || 'GDS')}: <b>${S().esc(h.gula_darah)}</b></span>` : ''}
+              ${h.kolesterol_total ? `<span>Kol: <b>${S().esc(h.kolesterol_total)}</b></span>` : ''}
+              ${h.asam_urat ? `<span>AU: <b>${S().esc(h.asam_urat)}</b></span>` : ''}
             </div>
             ${h.saran_apoteker ? `<div class="text-[11px]" style="color:var(--ons-text-soft)">${S().esc(h.saran_apoteker)}</div>` : ''}
           </div>`).join('')}
@@ -2461,7 +2461,7 @@
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px;background:#F8FAFC;padding:10px 12px;border-radius:8px;margin-bottom:14px;border:1px solid #E2E8F0;">
         <div><b>Nama Pasien:</b> ${S().esc(rec.nama_pasien)}</div>
-        <div><b>Gender / Usia:</b> ${rec.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}${rec.usia_tahun ? (' / ' + rec.usia_tahun + ' tahun') : ''}${stEv.imt_bmi ? (' · IMT ' + stEv.imt_bmi) : ''}</div>
+        <div><b>Gender / Usia:</b> ${rec.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}${rec.usia_tahun ? (' / ' + S().esc(rec.usia_tahun) + ' tahun') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''}</div>
         <div><b>No. WhatsApp:</b> ${S().esc(rec.no_wa || '-')}</div>
         <div><b>Petugas Pemeriksa:</b> ${S().esc(rec.petugas || '-')}</div>
         ${rec.riwayat_terapi ? `<div style="grid-column:span 2;"><b>Terapi Saat Ini:</b> ${S().esc(rec.riwayat_terapi)}</div>` : ''}
@@ -2567,8 +2567,8 @@
       <!-- DATA PASIEN -->
       <table style="width:100%;font-size:12px;margin-bottom:12px;border-collapse:collapse;">
         <tr><td style="width:150px;padding:2px 0;vertical-align:top;"><b>Nama Pasien</b></td><td style="width:10px;">:</td><td><b>${S().esc(rec.nama_pasien)}</b></td></tr>
-        <tr><td style="padding:2px 0;vertical-align:top;">Jenis Kelamin / Usia</td><td>:</td><td>${rec.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'} / ${rec.usia_tahun ? (rec.usia_tahun + ' Tahun') : '-'}</td></tr>
-        <tr><td style="padding:2px 0;vertical-align:top;">Antropometri</td><td>:</td><td>${rec.berat_badan ? ('BB ' + rec.berat_badan + ' kg') : '-'}, ${rec.tinggi_badan ? ('TB ' + rec.tinggi_badan + ' cm') : '-'} ${stEv.imt_bmi ? ('(IMT ' + stEv.imt_bmi + ' kg/m² - ' + (stEv.status_bmi || 'Normal') + ')') : ''}</td></tr>
+        <tr><td style="padding:2px 0;vertical-align:top;">Jenis Kelamin / Usia</td><td>:</td><td>${rec.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'} / ${rec.usia_tahun ? (S().esc(rec.usia_tahun) + ' Tahun') : '-'}</td></tr>
+        <tr><td style="padding:2px 0;vertical-align:top;">Antropometri</td><td>:</td><td>${rec.berat_badan ? ('BB ' + S().esc(rec.berat_badan) + ' kg') : '-'}, ${rec.tinggi_badan ? ('TB ' + S().esc(rec.tinggi_badan) + ' cm') : '-'} ${stEv.imt_bmi ? ('(IMT ' + S().esc(stEv.imt_bmi) + ' kg/m² - ' + S().esc(stEv.status_bmi || 'Normal') + ')') : ''}</td></tr>
         <tr><td style="padding:2px 0;vertical-align:top;">No. Kontak / WA</td><td>:</td><td>${S().esc(rec.no_wa || '-')}</td></tr>
         <tr><td style="padding:2px 0;vertical-align:top;">Keluhan Utama</td><td>:</td><td>${S().esc(rec.keluhan_catatan || 'Pemeriksaan / Skrining Kesehatan Mandiri')}</td></tr>
         <tr><td style="padding:2px 0;vertical-align:top;">Riwayat Terapi Obat</td><td>:</td><td>${S().esc(rec.riwayat_terapi || 'Tidak ada riwayat obat yang dilaporkan')}</td></tr>
@@ -2588,27 +2588,27 @@
         <tbody>
           ${Number(rec.tensi_sistol || 0) > 0 ? `<tr>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">Tekanan Darah (Tensi)</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${rec.tensi_sistol}/${rec.tensi_diastol} mmHg ${rec.nadi_bpm ? ('(Nadi: ' + rec.nadi_bpm + ' bpm)') : ''}</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.tensi_sistol)}/${S().esc(rec.tensi_diastol)} mmHg ${rec.nadi_bpm ? ('(Nadi: ' + S().esc(rec.nadi_bpm) + ' bpm)') : ''}</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">&lt; 120/80 mmHg</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;color:${stEv.status_tensi === 'KRISIS_HIPERTENSI' ? '#DC2626' : '#0F172A'};">${metaStatusBadge(rec.status_tensi || stEv.status_tensi).label}</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;color:${stEv.status_tensi === 'KRISIS_HIPERTENSI' ? '#DC2626' : '#0F172A'};">${S().esc(metaStatusBadge(rec.status_tensi || stEv.status_tensi).label)}</td>
           </tr>` : ''}
           ${Number(rec.gula_darah || 0) > 0 ? `<tr>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;">Gula Darah (${stEv.gula_jenis || 'GDS'})</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${rec.gula_darah} mg/dL</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;">${getGulaRefLabel(stEv.gula_jenis)}</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;color:${rec.gula_darah >= 300 || rec.gula_darah < 70 ? '#DC2626' : '#0F172A'};">${metaStatusBadge(rec.status_gula || stEv.status_gula).label}</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;">Gula Darah (${S().esc(stEv.gula_jenis || 'GDS')})</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.gula_darah)} mg/dL</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;">${S().esc(getGulaRefLabel(stEv.gula_jenis))}</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;color:${rec.gula_darah >= 300 || rec.gula_darah < 70 ? '#DC2626' : '#0F172A'};">${S().esc(metaStatusBadge(rec.status_gula || stEv.status_gula).label)}</td>
           </tr>` : ''}
           ${Number(rec.kolesterol_total || 0) > 0 ? `<tr>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">Kolesterol Total</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${rec.kolesterol_total} mg/dL</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.kolesterol_total)} mg/dL</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">&lt; 200 mg/dL</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${metaStatusBadge(rec.status_kolesterol || stEv.status_kolesterol).label}</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(metaStatusBadge(rec.status_kolesterol || stEv.status_kolesterol).label)}</td>
           </tr>` : ''}
           ${Number(rec.asam_urat || 0) > 0 ? `<tr>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">Asam Urat</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${rec.asam_urat} mg/dL</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.asam_urat)} mg/dL</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">${stEv.jenis_kelamin === 'P' ? '2.4 – 6.0 mg/dL' : '3.4 – 7.0 mg/dL'}</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${metaStatusBadge(rec.status_asam_urat || stEv.status_asam_urat).label}</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(metaStatusBadge(rec.status_asam_urat || stEv.status_asam_urat).label)}</td>
           </tr>` : ''}
         </tbody>
       </table>
@@ -2681,11 +2681,11 @@
             const ev = evalPemeriksaanStatus(r);
             return `<tr>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${S().formatTgl(r.tanggal)}<br/>${S().esc(r.id_periksa)}</td>
-              <td style="padding:5px;border:1px solid #CBD5E1;"><b>${S().esc(r.nama_pasien)}</b> (${r.jenis_kelamin === 'P' ? 'P' : 'L'}${r.usia_tahun ? ('/' + r.usia_tahun + 'th') : ''})<br/>WA: ${S().esc(r.no_wa || '-')}</td>
-              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.tensi_sistol ? (r.tensi_sistol + '/' + r.tensi_diastol + ' mmHg') : '-'}</td>
-              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.gula_darah ? ((r.gula_jenis || 'GDS') + ' ' + r.gula_darah) : '-'}</td>
-              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.kolesterol_total ? (r.kolesterol_total + ' mg/dL') : '-'}</td>
-              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.asam_urat ? (r.asam_urat + ' mg/dL') : '-'}</td>
+              <td style="padding:5px;border:1px solid #CBD5E1;"><b>${S().esc(r.nama_pasien)}</b> (${r.jenis_kelamin === 'P' ? 'P' : 'L'}${r.usia_tahun ? ('/' + S().esc(r.usia_tahun) + 'th') : ''})<br/>WA: ${S().esc(r.no_wa || '-')}</td>
+              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.tensi_sistol ? (S().esc(r.tensi_sistol) + '/' + S().esc(r.tensi_diastol) + ' mmHg') : '-'}</td>
+              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.gula_darah ? (S().esc(r.gula_jenis || 'GDS') + ' ' + S().esc(r.gula_darah)) : '-'}</td>
+              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.kolesterol_total ? (S().esc(r.kolesterol_total) + ' mg/dL') : '-'}</td>
+              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.asam_urat ? (S().esc(r.asam_urat) + ' mg/dL') : '-'}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;"><b>${S().esc(metaRiskBadge(r.tingkat_risiko || ev.tingkat_risiko).label)}</b>${r.tgl_kontrol ? ('<br/>Kontrol: ' + S().esc(r.tgl_kontrol)) : ''}</td>
             </tr>`;
           }).join('')}
