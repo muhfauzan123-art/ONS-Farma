@@ -25,16 +25,21 @@
     return async name=>{name=String(name).replace(/^\//,'');if(cache.has(name))return cache.get(name);const e=entries.get(name);if(!e)return null;const data=e.method===0?e.compressed:e.method===8?await inflate(e.compressed):(()=>{throw new Error('Metode kompresi XLSX tidak didukung.');})();const text=td.decode(data);cache.set(name,text);return text;};
   }
   function colIndex(ref){const m=String(ref).match(/^([A-Z]+)/i);if(!m)return 0;let n=0;for(const ch of m[1].toUpperCase())n=n*26+ch.charCodeAt(0)-64;return n-1;}
-  function parseShared(xml){if(!xml)return[];return [...xml.matchAll(/<(?:\w+:)?si\b[^>]*>([\s\S]*?)<\/(?:\w+:)?si>/gi)].map(m=>[...m[1].matchAll(/<(?:\w+:)?t\b[^>]*>([\s\S]*?)<\/(?:\w+:)?t>/gi)].map(x=>decodeXml(x[1])).join(''));}
+  function extractText(src){
+    const clean=String(src||'').replace(/<(?:\w+:)?rPh\b[^>]*?(?:\/\s*>|>[\s\S]*?<\/(?:\w+:)?rPh>)/gi,'');
+    return [...clean.matchAll(/<(?:\w+:)?t\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?t>)/gi)].map(x=>decodeXml(x[1]??'')).join('');
+  }
+  function parseShared(xml){if(!xml)return[];return [...xml.matchAll(/<(?:\w+:)?si\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?si>)/gi)].map(m=>extractText(m[1]));}
   function parseSheet(xml,shared){
     const rows=[]; if(!xml)return rows;
-    for(const rm of xml.matchAll(/<(?:\w+:)?row\b[^>]*>([\s\S]*?)<\/(?:\w+:)?row>/gi)){
+    for(const rm of xml.matchAll(/<(?:\w+:)?row\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?row>)/gi)){
       const row=[];let nextCol=0;
-      for(const cm of rm[1].matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?c>)/gi)){
+      const rowBody=rm[1]||'';
+      for(const cm of rowBody.matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?c>)/gi)){
         const attrs=cm[1]||'',body=cm[2]||'',ref=attr(attrs,'r'),type=attr(attrs,'t');let value='';
-        const vm=body.match(/<(?:\w+:)?v\b[^>]*>([\s\S]*?)<\/(?:\w+:)?v>/i),inline=[...body.matchAll(/<(?:\w+:)?t\b[^>]*>([\s\S]*?)<\/(?:\w+:)?t>/gi)].map(x=>decodeXml(x[1])).join('');
-        const raw=vm?decodeXml(vm[1]):inline;
-        if(type==='s')value=shared[Number(raw)]??'';else if(type==='b')value=raw==='1'?'TRUE':'FALSE';else value=raw;
+        const vm=body.match(/<(?:\w+:)?v\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?v>)/i),inline=extractText(body);
+        const raw=(vm&&vm[1]!==undefined)?decodeXml(vm[1]):inline;
+        if(type==='s')value=raw!==''?(shared[Number(raw)]??''):'';else if(type==='b')value=raw==='1'?'TRUE':'FALSE';else value=raw;
         const idx=ref?colIndex(ref):nextCol;
         row[idx]=value;nextCol=idx+1;
       }

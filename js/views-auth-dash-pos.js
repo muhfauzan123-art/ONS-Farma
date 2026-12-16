@@ -1269,7 +1269,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.139.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1797,6 +1797,16 @@
     return !row || !row.cabang_id || String(row.cabang_id) === String(cabId);
   }
 
+  function _isValidActiveFaktur(f) {
+    if (!f) return false;
+    const stBayar = String(f.status_bayar || '').toUpperCase();
+    const stBar = String(f.status_bar || '').toUpperCase();
+    const stJns = String(f.jenis_penerimaan || '').toUpperCase();
+    return !['BATAL', 'DIBATALKAN', 'KONSINYASI'].includes(stBayar)
+      && !['BATAL', 'DIBATALKAN'].includes(stBar)
+      && stJns !== 'KONSINYASI';
+  }
+
   let dashSubTab = 'umum';
   let dashPeriodPreset = '30d';
   let dashCustomStart = '';
@@ -1876,24 +1886,61 @@
     const obatArr = st.masterObat || [];
     const obatMap = S().getMasterObatMap ? S().getMasterObatMap() : new Map(obatArr.map((o) => [o.id_obat, o]));
     const batches = st.stokBatch || [];
+    const isAllBranch = !cabId || String(cabId).toUpperCase() === 'ALL';
     const activeBatches = [];
     const expiredBatches = [];
     const nearEdBatches = [];
+    const anyBatchRowIds = new Set();
     let currentStockVal = 0;
     let currentStockUnits = 0;
     for (let i = 0; i < batches.length; i++) {
       const b = batches[i];
-      if (!sameCabang_(b, cabId) || String(b.status_batch || 'AKTIF') !== 'AKTIF') continue;
+      if (!b || b.id_obat == null) continue;
+      if (!sameCabang_(b, cabId)) continue;
+      const bObId = String(b.id_obat).trim();
+      anyBatchRowIds.add(bObId);
+      if (String(b.status_batch || 'AKTIF') !== 'AKTIF') continue;
       const qty = Number(b.qty_sisa || 0);
       if (!(qty > 0)) continue;
       activeBatches.push(b);
       currentStockUnits += qty;
-      const ob = obatMap.get(b.id_obat);
+      const ob = obatMap.get(bObId);
       const hpp = Number(b.hpp_beli || (ob && (ob.hpp_avg || ob.hpp_terakhir)) || 0);
       currentStockVal += qty * hpp;
       const d = S().daysUntil(b.tgl_kadaluarsa);
       if (d < 0) expiredBatches.push(b);
       else if (d <= 90) nearEdBatches.push(b);
+    }
+    if (!isAllBranch) {
+      const ncIso = S().witaYmd ? S().witaYmd(0) : toLocalYmd_(new Date());
+      const defaultFutureEd = S().witaYmd ? S().witaYmd(730) : _shiftLocalYmd(new Date(), 730);
+      for (let i = 0; i < obatArr.length; i++) {
+        const o = obatArr[i];
+        if (!o || o.id_obat == null) continue;
+        const oId = String(o.id_obat).trim();
+        if (anyBatchRowIds.has(oId)) continue;
+        const mStok = Number(o.stok !== undefined ? o.stok : (o.stok_akhir !== undefined ? o.stok_akhir : (o.stok_total || 0)));
+        if (!(mStok > 0)) continue;
+        const oEdIso = S().normalizeDateIso ? S().normalizeDateIso(o.tgl_kadaluarsa) : '';
+        const safeEd = (oEdIso && oEdIso >= ncIso) ? oEdIso : defaultFutureEd;
+        const hpp = Number(o.hpp_avg || o.hpp_terakhir || 0);
+        const synthBatch = {
+          id_batch: 'BT-INIT-' + oId,
+          id_obat: oId,
+          cabang_id: cabId || 'ONS-01',
+          no_batch: o.no_batch || 'BATCH-AWAL',
+          tgl_kadaluarsa: safeEd,
+          qty_sisa: mStok,
+          status_batch: 'AKTIF',
+          hpp_beli: hpp
+        };
+        activeBatches.push(synthBatch);
+        currentStockUnits += mStok;
+        currentStockVal += mStok * hpp;
+        const d = S().daysUntil(safeEd);
+        if (d < 0) expiredBatches.push(synthBatch);
+        else if (d <= 90) nearEdBatches.push(synthBatch);
+      }
     }
     const lossProducts = [];
     const zeroProducts = [];
@@ -2448,7 +2495,7 @@
     const defectaCount = invStatus.defectaProducts.length;
     const activeBatches = invStatus.activeBatches;
     const branchFaktur = seeCost ? (st.fakturPbf || []).filter((f) => sameCabang_(f, cabId)) : [];
-    const openFaktur = branchFaktur.filter((f) => Number(f.sisa_hutang || 0) > 0);
+    const openFaktur = branchFaktur.filter((f) => _isValidActiveFaktur(f) && Number(f.sisa_hutang || 0) > 0);
     const apTotal = seeCost ? openFaktur.reduce((s, f) => s + Number(f.sisa_hutang || 0), 0) : 0;
     const apNearDueCount = seeCost ? openFaktur.filter((f) => f.tgl_jatuh_tempo && S().daysUntil(f.tgl_jatuh_tempo) <= 7).length : 0;
     const branchSp = seeCost ? (st.suratPesanan || []).filter((sp) => sameCabang_(sp, cabId)) : [];
@@ -2551,8 +2598,7 @@
     const rawFakturList = st.fakturPbf || [];
     for (let i = 0; i < rawFakturList.length; i++) {
       const f = rawFakturList[i];
-      if (!sameCabang_(f, cabId)) continue;
-      if (String(f.status_bayar || '').toUpperCase() === 'DIBATALKAN' || String(f.status_bar || '').toUpperCase() === 'DIBATALKAN') continue;
+      if (!sameCabang_(f, cabId) || !_isValidActiveFaktur(f)) continue;
       const fDtRaw = f.tgl_faktur || f.tanggal_faktur || f.created_at || '';
       const dKey = fDtRaw ? toLocalYmd_(fDtRaw) : '';
       if (!dKey) continue;
@@ -3521,7 +3567,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.139.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -3608,7 +3654,8 @@
     const rRetur = returSales.filter((p) => _inDashRange(p.tgl_retur || p.tanggal, range));
     const rNetSales = rValid.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const rTotalRetur = rRetur.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
-    const rTotalSales = dashSalesNetRetur ? rNetSales : (rNetSales + rTotalRetur);
+    const rGrossSales = rNetSales + rTotalRetur;
+    const rTotalSales = dashSalesNetRetur ? rNetSales : rGrossSales;
     const rTotalProfit = seeCost ? rValid.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : 0;
     const rLost = _getDashLostSales(range);
     const rLostQty = rLost.reduce((s, l) => s + Number(l.qty || 1), 0);
@@ -3751,10 +3798,10 @@
             <div class="text-sm sm:text-base font-extrabold font-mono-num ${seeCost ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-1">${seeCost ? (profitMarginPct + '% (' + S().rp(rTotalProfit) + ')') : (rLost.length + ' kasus')}</div>
           </div>
         </div>
-        ${rTotalSales > 0 || rTotalRetur > 0 ? `<div class="grid grid-cols-1 sm:grid-cols-${seeCost ? '4' : '3'} gap-2 pt-2 text-[11px]">
+        ${rGrossSales > 0 || rTotalRetur > 0 ? `<div class="grid grid-cols-1 sm:grid-cols-${seeCost ? '4' : '3'} gap-2 pt-2 text-[11px]">
           <div class="px-3 py-2 rounded-xl border flex items-center justify-between gap-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <span style="color:var(--ons-text-soft)">Omzet Bruto</span>
-            <b class="font-mono-num" style="color:var(--ons-text-main)">${S().rp(rTotalSales + rTotalRetur)}</b>
+            <b class="font-mono-num" style="color:var(--ons-text-main)">${S().rp(rGrossSales)}</b>
           </div>
           <div class="px-3 py-2 rounded-xl border border-amber-500/25 bg-amber-500/5 flex items-center justify-between gap-2">
             <span class="text-amber-700 dark:text-amber-300">Potongan Retur</span>
@@ -3762,7 +3809,7 @@
           </div>
           <div class="px-3 py-2 rounded-xl border border-blue-500/25 bg-blue-500/5 flex items-center justify-between gap-2">
             <span class="text-blue-700 dark:text-blue-300">Omzet Bersih</span>
-            <b class="font-mono-num text-blue-600 dark:text-blue-400">${S().rp(rTotalSales)}</b>
+            <b class="font-mono-num text-blue-600 dark:text-blue-400">${S().rp(rNetSales)}</b>
           </div>
           ${seeCost ? `<div class="px-3 py-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 flex items-center justify-between gap-2">
             <span class="text-emerald-700 dark:text-emerald-300">Estimasi Laba</span>
@@ -4089,34 +4136,56 @@
     const pesananAktifRp = openSpList.reduce((s, sp) => s + Number(sp.estimasi_total || 0), 0);
 
     const openFakturList = branchFaktur
-      .filter((f) => Number(f.sisa_hutang || 0) > 0)
+      .filter((f) => _isValidActiveFaktur(f) && Number(f.sisa_hutang || 0) > 0)
       .slice()
       .sort((a, b) => String(a.tgl_jatuh_tempo || '9999-12-31').localeCompare(String(b.tgl_jatuh_tempo || '9999-12-31')));
     const hutangPembelianRp = openFakturList.reduce((s, f) => s + Number(f.sisa_hutang || 0), 0);
     const apNearDueList = openFakturList.filter((f) => f.tgl_jatuh_tempo && S().daysUntil(f.tgl_jatuh_tempo) <= 7);
     const apNearDueCount = apNearDueList.length;
 
-    const rSp = branchSp.filter((sp) => _inDashRange(sp.tanggal, range));
-    const rFaktur = branchFaktur.filter((f) => _inDashRange(f.tgl_faktur, range) && !String(f.status_bar || '').toUpperCase().includes('RETUR') && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && String(f.status_bar || '').toUpperCase() !== 'DIBATALKAN');
-    const rReturFaktur = branchFaktur.filter((f) => _inDashRange(f.tgl_faktur, range) && String(f.status_bar || '').toUpperCase().includes('RETUR') && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN');
+    const rSp = branchSp.filter((sp) => !['BATAL', 'DIBATALKAN'].includes(String(sp.status_sp || '').toUpperCase()) && _inDashRange(sp.tanggal || sp.created_at, range));
+    const rFaktur = branchFaktur.filter((f) => _isValidActiveFaktur(f) && _inDashRange(f.tgl_faktur || f.tanggal_faktur || f.created_at, range));
+    const hppMapsPur = _getDashHppMaps(st);
+    const rReturMuts = (st.mutasiStok || []).filter((m) => {
+      if (!sameCabang_(m, cabId)) return false;
+      const jm = String(m.jenis_mutasi || '').toUpperCase();
+      if (!(jm.includes('RETUR_PBF') || jm.includes('RETUR_PEMBELIAN'))) return false;
+      return _inDashRange(m.timestamp || m.tanggal || m.created_at, range);
+    });
+    const calcMutReturRp = (m) => {
+      if (!m) return 0;
+      const qty = Math.abs(Number(m.qty_ubah || 0));
+      const bt = m.id_batch ? hppMapsPur.batchById.get(m.id_batch) : null;
+      const ob = m.id_obat ? hppMapsPur.obatMap.get(m.id_obat) : null;
+      const hrMatch = /\[H_RETUR:([0-9.]+)\]/i.exec(String(m.catatan || ''));
+      const hpp = Number(
+        (hrMatch ? hrMatch[1] : 0) ||
+        (bt && (bt.hpp_beli || bt.hpp_batch)) ||
+        m.hpp_unit || m.harga_retur ||
+        (ob && (ob.hpp_avg || ob.hpp_terakhir)) || 0
+      );
+      if (qty > 0 && hpp > 0) return Math.round(qty * hpp);
+      return Math.max(0, Number(m.nilai_retur || m.nominal || 0));
+    };
+    const rReturEventCount = new Set(rReturMuts.map((m, i) => String(m.referensi_id || m.id_mutasi || ('RET-' + i)))).size;
     const rSpRp = rSp.reduce((s, sp) => s + Number(sp.estimasi_total || 0), 0);
     const rFakturRp = rFaktur.reduce((s, f) => s + Number(f.netto_hutang || f.total_bruto || 0), 0);
-    const rReturRp = rReturFaktur.reduce((s, f) => s + Number(f.netto_hutang || f.total_bruto || 0), 0);
+    const rReturRp = rReturMuts.reduce((s, m) => s + calcMutReturRp(m), 0);
 
     const buckets = _getBucketKeys(range, dashPurchaseGranularity).map((bk) => {
       const fList = rFaktur.filter((f) => {
-        const y = toLocalYmd_(f.tgl_faktur);
+        const y = toLocalYmd_(f.tgl_faktur || f.tanggal_faktur || f.created_at);
         return y >= bk.startYmd && y <= bk.endYmd;
       });
-      const retList = rReturFaktur.filter((f) => {
-        const y = toLocalYmd_(f.tgl_faktur);
+      const retList = rReturMuts.filter((m) => {
+        const y = toLocalYmd_(m.timestamp || m.tanggal || m.created_at);
         return y >= bk.startYmd && y <= bk.endYmd;
       });
       return {
         label: bk.label,
         shortLabel: bk.shortLabel,
         faktur: fList.reduce((s, f) => s + Number(f.netto_hutang || f.total_bruto || 0), 0),
-        retur: retList.reduce((s, f) => s + Number(f.netto_hutang || f.total_bruto || 0), 0)
+        retur: retList.reduce((s, m) => s + calcMutReturRp(m), 0)
       };
     });
 
@@ -4294,7 +4363,7 @@
           </div>
           <div class="ons-dash-stat-tile">
             <span class="ons-dash-tile-ico bg-rose-500/12 text-rose-600"><svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span>
-            <div><div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Retur Pembelian (${rReturFaktur.length})</div><div class="text-lg font-extrabold font-mono-num text-rose-600">${S().rp(rReturRp)}</div></div>
+            <div><div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Retur Pembelian (${rReturEventCount}${rReturMuts.length > rReturEventCount ? (' &bull; ' + rReturMuts.length + ' item') : ''})</div><div class="text-lg font-extrabold font-mono-num text-rose-600">${S().rp(rReturRp)}</div></div>
           </div>
         </div>
         <div class="ons-card p-5">
@@ -4314,6 +4383,9 @@
   function renderDashboardPersediaanTab(st, cabId, seeCost, nowDt, range, invStatus, canGudang, canDefecta, canFaktur) {
     const obatById = {};
     (st.masterObat || []).forEach((o) => { obatById[o.id_obat] = o; });
+    const batchById = {};
+    (st.stokBatch || []).forEach((b) => { if (b && b.id_batch) batchById[b.id_batch] = b; });
+    (invStatus.activeBatches || []).forEach((b) => { if (b && b.id_batch && !batchById[b.id_batch]) batchById[b.id_batch] = b; });
     const allSupMuts = (st.mutasiStok || []).filter((m) => {
       if (!sameCabang_(m, cabId) || !m.timestamp) return false;
       if (dashInvSupplier !== 'SEMUA') {
@@ -4325,21 +4397,26 @@
     const rangeAllMuts = allSupMuts.filter((m) => _inDashRange(m.timestamp, range));
     const muts = rangeAllMuts.filter((m) => {
       const jm = String(m.jenis_mutasi || '').toUpperCase();
-      if (dashInvJenis !== 'SEMUA' && !jm.includes(dashInvJenis)) return false;
-      return true;
+      if (dashInvJenis === 'SEMUA') return true;
+      if (dashInvJenis === 'PENJUALAN') return (jm.includes('PENJUALAN') || jm.includes('KELUAR_POS')) && !jm.includes('RETUR');
+      if (dashInvJenis === 'PEMBELIAN') return (jm.includes('PEMBELIAN') && !jm.includes('RETUR')) || jm.includes('MASUK_PBF') || jm.includes('GRN') || jm.includes('KONSINYASI_MASUK') || jm.includes('SALDO_AWAL_IMPORT');
+      if (dashInvJenis === 'OPNAME') return jm.includes('OPNAME') || jm.includes('PENYESUAIAN');
+      if (dashInvJenis === 'RETUR') return jm.includes('RETUR');
+      return jm.includes(dashInvJenis);
     });
 
-    const getMutVal = (m) => {
-      const ob = obatById[m.id_obat];
-      const hpp = Number((ob && (ob.hpp_avg || ob.hpp_terakhir)) || 0);
-      return Math.abs(Number(m.qty_ubah || 0)) * hpp;
+    const getMutUnitHpp = (m) => {
+      const bt = m && m.id_batch ? batchById[m.id_batch] : null;
+      const ob = m && m.id_obat ? obatById[m.id_obat] : null;
+      return Number(
+        (bt && (bt.hpp_beli || bt.hpp_batch)) ||
+        (m && (m.hpp_unit || m.hpp_beli)) ||
+        (ob && (ob.hpp_avg || ob.hpp_terakhir)) ||
+        0
+      );
     };
-    const getMutSignedVal = (m) => {
-      const q = Number(m.qty_ubah || 0);
-      const ob = obatById[m.id_obat];
-      const hpp = Number((ob && (ob.hpp_avg || ob.hpp_terakhir)) || 0);
-      return q * hpp;
-    };
+    const getMutVal = (m) => Math.abs(Number(m.qty_ubah || 0)) * getMutUnitHpp(m);
+    const getMutSignedVal = (m) => Number(m.qty_ubah || 0) * getMutUnitHpp(m);
 
     let penyesuaianRp = 0; let penyesuaianQty = 0;
     let mutasiLainRp = 0; let mutasiLainQty = 0;
@@ -4352,16 +4429,16 @@
       if (jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) {
         penyesuaianQty += q;
         penyesuaianRp += (q >= 0 ? val : -val);
-      } else if (jm.includes('RETUR_PENJUALAN')) {
+      } else if (jm.includes('RETUR_PENJUALAN') || jm.includes('RETUR_KARANTINA')) {
         mutasiLainQty += q;
         mutasiLainRp += (q >= 0 ? val : -val);
-      } else if (jm.includes('RETUR_PBF') || jm.includes('RETUR_PEMBELIAN')) {
+      } else if (jm.includes('RETUR_PBF') || jm.includes('RETUR_PEMBELIAN') || jm.includes('KONSINYASI_RETUR')) {
         mutasiLainQty += q;
         mutasiLainRp += (q >= 0 ? val : -val);
-      } else if (jm.includes('PENJUALAN')) {
+      } else if ((jm.includes('PENJUALAN') || jm.includes('KELUAR_POS')) && !jm.includes('RETUR')) {
         terjualQty += Math.abs(q);
         terjualRp += val;
-      } else if (q >= 0 && (jm.includes('PEMBELIAN') || jm.includes('GRN') || jm.includes('KONSINYASI_MASUK') || jm.includes('TRANSFER_MASUK_CABANG') || jm.includes('RETUR_TUKAR_MASUK') || jm.includes('SALDO_AWAL_IMPORT'))) {
+      } else if (q >= 0 && (jm.includes('PEMBELIAN') || jm.includes('MASUK_PBF') || jm.includes('GRN') || jm.includes('KONSINYASI_MASUK') || jm.includes('TRANSFER_MASUK_CABANG') || jm.includes('RETUR_TUKAR_MASUK') || jm.includes('SALDO_AWAL_IMPORT'))) {
         pembelianQty += Math.abs(q);
         pembelianRp += val;
       } else {
@@ -4411,10 +4488,8 @@
       });
       dayMuts.forEach((m) => {
         const q = Number(m.qty_ubah || 0);
-        const ob = obatById[m.id_obat];
-        const hpp = Number((ob && (ob.hpp_avg || ob.hpp_terakhir)) || 0);
         runningUnits = Math.max(0, runningUnits + q);
-        runningVal = Math.max(0, runningVal + (q * hpp));
+        runningVal = Math.max(0, runningVal + getMutSignedVal(m));
       });
       return { label: bk.label, shortLabel: bk.shortLabel, val: seeCost ? runningVal : runningUnits };
     });
@@ -4456,7 +4531,7 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t text-xs" style="border-color:var(--ons-border)">
           <div class="p-3 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
             <div class="text-[10.5px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">${seeCost ? 'Total Valuasi Aset (HPP)' : 'Total Stok Fisik'}</div>
-            <div class="text-sm sm:text-base font-extrabold font-mono-num text-emerald-600 dark:text-emerald-400 mt-1">${seeCost ? S().rp(persediaanAkhirRp) : (invStatus.currentStockUnits + ' unit')}</div>
+            <div class="text-sm sm:text-base font-extrabold font-mono-num text-emerald-600 dark:text-emerald-400 mt-1">${seeCost ? S().rp(persediaanAkhirRp) : (persediaanAkhirUnits + ' unit')}</div>
           </div>
           <div class="p-3 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
             <div class="text-[10.5px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Katalog Obat Terdaftar</div>
@@ -4519,7 +4594,7 @@
               <span class="text-[10.5px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">1. Saldo Awal</span>
               <span class="w-6 h-6 rounded-lg bg-slate-500/12 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs font-bold shrink-0">&bull;</span>
             </div>
-            <div class="text-[15px] font-extrabold font-mono-num mt-1 leading-tight break-words" style="color:var(--ons-text-main)">${seeCost ? S().rp(persediaanAwalRp) : (Math.max(0, invStatus.currentStockUnits - pembelianQty + terjualQty - penyesuaianQty - mutasiLainQty) + ' unit')}</div>
+            <div class="text-[15px] font-extrabold font-mono-num mt-1 leading-tight break-words" style="color:var(--ons-text-main)">${seeCost ? S().rp(persediaanAwalRp) : (persediaanAwalUnits + ' unit')}</div>
             <div class="text-[10.5px]" style="color:var(--ons-text-soft)">Awal rentang</div>
           </div>
 
@@ -4564,7 +4639,7 @@
               <span class="text-[10.5px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">(=) Saldo Akhir</span>
               <span class="w-6 h-6 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">=</span>
             </div>
-            <div class="text-[15px] font-extrabold font-mono-num text-blue-600 dark:text-blue-400 mt-1 leading-tight break-words">${seeCost ? S().rp(persediaanAkhirRp) : (invStatus.currentStockUnits + ' unit')}</div>
+            <div class="text-[15px] font-extrabold font-mono-num text-blue-600 dark:text-blue-400 mt-1 leading-tight break-words">${seeCost ? S().rp(persediaanAkhirRp) : (persediaanAkhirUnits + ' unit')}</div>
             <div class="text-[10.5px]" style="color:var(--ons-text-soft)">Valuasi stok saat ini</div>
           </div>
         </div>
@@ -5197,10 +5272,10 @@
       if (m === 'TUNAI') {
         tunaiToday += gt;
       } else if (m === 'SPLIT') {
-        const mt = String(p.detail_split || '').match(/Tunai\s*[:=]?\s*(?:Rp\.?\s*)?([0-9.,]+)/i);
-        const splitCash = mt ? Number(mt[1].replace(/[^0-9]/g, '')) : 0;
+        const sp = S().parseSplitPaymentParts ? S().parseSplitPaymentParts(p.detail_split, gt) : null;
+        const splitCash = sp ? Number(sp.cashPart || 0) : 0;
         tunaiToday += Math.min(gt, Math.max(0, splitCash));
-      } else if (m === 'PIUTANG') {
+      } else if (m === 'PIUTANG' || m === 'TEMPO') {
         tunaiToday += Math.min(gt, Math.max(0, Number(p.dp_bayar || p.tunai_diterima || 0)));
       }
     });

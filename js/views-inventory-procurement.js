@@ -11546,7 +11546,9 @@
               ${(st.suratPesanan || []).length ? (st.suratPesanan || []).map((sp) => {
                 let itemsArr = [];
                 try { itemsArr = JSON.parse(sp.items_json || '[]'); } catch (e) {}
-                const done = String(sp.status_sp || '') === 'SELESAI_DITERIMA';
+                const stSpUp = String(sp.status_sp || '').toUpperCase();
+                const done = stSpUp === 'SELESAI_DITERIMA';
+                const editLocked = stSpUp === 'SELESAI_DITERIMA' || stSpUp === 'DITERIMA_SEBAGIAN' || stSpUp === 'DIBATALKAN';
                 return `<tr>
                   <td class="font-mono-num text-xs"><b>${S().esc(sp.no_sp)}</b><br/><span style="color:var(--ons-text-soft)">${S().formatTgl(sp.tanggal)}</span></td>
                   <td class="font-semibold text-xs">${S().esc(sp.nama_pbf || sp.id_pbf)}</td>
@@ -11556,7 +11558,7 @@
                   <td>
                     <div class="flex flex-wrap gap-1.5">
                       <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Preview A4</button>
-                      <button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Edit</button>
+                      ${!editLocked ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Edit</button>` : ''}
                       ${!done
                         ? `<button onclick="window.loadSpIntoGrn('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5">Terima Faktur (GRN) &rarr;</button>`
                         : `<button onclick="window.setFakturTab('daftar')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Lihat Faktur</button>`}
@@ -12516,7 +12518,7 @@
                   <td class="text-right">
                     <div class="flex items-center justify-end gap-1.5">
                       <button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openSpDetailModal === 'function' ? window.openSpDetailModal('${S().escJs(sp.id_sp)}') : null">Detail</button>
-                      <button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openEditSpModal === 'function' ? window.openEditSpModal('${S().escJs(sp.id_sp)}') : null">Edit SP</button>
+                      ${!['SELESAI_DITERIMA', 'DITERIMA_SEBAGIAN', 'DIBATALKAN'].includes(String(sp.status_sp || '').toUpperCase()) ? `<button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openEditSpModal === 'function' ? window.openEditSpModal('${S().escJs(sp.id_sp)}') : null">Edit SP</button>` : ''}
                       <button type="button" class="ons-btn text-xs py-1 px-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold border border-rose-200 dark:border-rose-800" onclick="event.stopPropagation(); typeof window.deleteSp === 'function' ? window.deleteSp('${S().escJs(sp.id_sp)}') : null">Hapus</button>
                     </div>
                   </td>
@@ -18326,7 +18328,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.139.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.140.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

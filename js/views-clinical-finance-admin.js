@@ -11218,7 +11218,8 @@ S. 2 dd 1 tab p.c
             { key: 'pos:riwayat', label: 'Daftar Penjualan' },
             { key: 'pos:retur', label: 'Retur Penjualan' },
             { key: 'pos:tertolak', label: 'Penjualan Tertolak' },
-            { key: 'pos:tutup-shift', label: 'Tutup Shift Kasir' }
+            { key: 'pos:tutup-shift', label: 'Tutup Shift Kasir' },
+            { key: 'omnichannel', label: 'Order Online & Delivery Hub' }
           ]
         }
       ]
@@ -11289,7 +11290,8 @@ S. 2 dd 1 tab p.c
             { key: 'finance:jurnal', label: 'Buku Kas' },
             { key: 'finance:hutang', label: 'Utang Usaha' },
             { key: 'finance:piutang', label: 'Piutang Usaha' },
-            { key: 'finance:pajak', label: 'Pajak Apotek' }
+            { key: 'finance:pajak', label: 'Pajak Apotek' },
+            { key: 'billing', label: 'Tagihan & Kwitansi QR' }
           ]
         }
       ]
@@ -11340,13 +11342,52 @@ S. 2 dd 1 tab p.c
     }
   ];
 
-  function getCustomRoles() {
-    if (!customRolesList) {
-      try {
-        const saved = JSON.parse(localStorage.getItem('ons_custom_roles') || '[]');
-        customRolesList = Array.isArray(saved) ? saved : [];
-      } catch (e) { customRolesList = []; }
+  function _getRolePermsOverridesMap() {
+    const cfgSync = S().AppState && S().AppState.storeSettings;
+    if (cfgSync && cfgSync.role_perms_overrides && typeof cfgSync.role_perms_overrides === 'object') {
+      return cfgSync.role_perms_overrides;
     }
+    try {
+      return JSON.parse(localStorage.getItem('ons_role_perms_overrides') || '{}') || {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function _resolveRoleBasePerms(internalRole, matchedCustom) {
+    if (matchedCustom && Array.isArray(matchedCustom.perms)) {
+      return matchedCustom.perms.slice();
+    }
+    const roleOvrMap = _getRolePermsOverridesMap();
+    const ovrKey = internalRole === 'Pemilik'
+      ? 'admin'
+      : (internalRole === 'APJ' ? 'apoteker penanggung jawab' : 'cashier');
+    if (Array.isArray(roleOvrMap[ovrKey])) {
+      return roleOvrMap[ovrKey].slice();
+    }
+    if (S().DEFAULT_ROLE_PERMS && Array.isArray(S().DEFAULT_ROLE_PERMS[internalRole])) {
+      return S().DEFAULT_ROLE_PERMS[internalRole].slice();
+    }
+    return [];
+  }
+
+  function getCustomRoles() {
+    const cfgSync = S().AppState && S().AppState.storeSettings;
+    if (cfgSync && Array.isArray(cfgSync.custom_roles)) {
+      customRolesList = cfgSync.custom_roles.slice();
+      return customRolesList;
+    }
+    try {
+      const raw = localStorage.getItem('ons_custom_roles');
+      if (raw !== null && raw !== undefined) {
+        const saved = JSON.parse(raw || '[]');
+        if (Array.isArray(saved)) {
+          customRolesList = saved;
+          return customRolesList;
+        }
+      }
+    } catch (e) {}
+    if (!customRolesList) customRolesList = [];
     return customRolesList;
   }
 
@@ -14810,8 +14851,7 @@ S. 2 dd 1 tab p.c
     const isAdmin = norm === 'admin' || norm === 'pemilik';
     const isApj = norm === 'apj' || norm === 'apoteker penanggung jawab';
     const isKasir = norm === 'kasir' || norm === 'cashier';
-    let roleOvr = {};
-    try { roleOvr = JSON.parse(localStorage.getItem('ons_role_perms_overrides') || '{}') || {}; } catch (_) {}
+    const roleOvr = _getRolePermsOverridesMap();
     let keys = [];
     if (isAdmin) keys = S().DEFAULT_ROLE_PERMS ? S().DEFAULT_ROLE_PERMS.Pemilik : [];
     else if (isApj) keys = Array.isArray(roleOvr['apoteker penanggung jawab']) ? roleOvr['apoteker penanggung jawab'] : (S().DEFAULT_ROLE_PERMS ? S().DEFAULT_ROLE_PERMS.APJ : []);
@@ -14984,13 +15024,37 @@ S. 2 dd 1 tab p.c
         throw new Error('PIN Otorisasi harus tepat 6 digit angka.');
       }
 
-      const allUsersCur = (settingsCache.users && settingsCache.users.length) ? settingsCache.users : (Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : []);
-      const existingTarget = idUser ? allUsersCur.find((u) => u.id_user === idUser) : null;
-      const basePerms = (matchedCustom && Array.isArray(matchedCustom.perms) && matchedCustom.perms.length)
-        ? matchedCustom.perms.slice()
-        : ((existingTarget && Array.isArray(existingTarget.hak_akses) && existingTarget.hak_akses.length)
-          ? existingTarget.hak_akses.slice()
-          : ((S().DEFAULT_ROLE_PERMS && S().DEFAULT_ROLE_PERMS[internalRole]) ? S().DEFAULT_ROLE_PERMS[internalRole].slice() : []));
+      const dirUsers = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
+      const allUsersCur = (settingsCache.users && settingsCache.users.length) ? settingsCache.users : dirUsers;
+      if (!idUser && (
+        allUsersCur.some((u) => u && String(u.username || '').toLowerCase() === username.toLowerCase()) ||
+        dirUsers.some((u) => u && String(u.username || '').toLowerCase() === username.toLowerCase())
+      )) {
+        throw new Error('Username "' + username + '" sudah digunakan akun lain. Gunakan username berbeda untuk menambah akun baru.');
+      }
+      const existingTarget = idUser
+        ? (allUsersCur.find((u) => u && (String(u.id_user || '') === String(idUser) || (!u.id_user && String(u.username || '').toLowerCase() === String(idUser).toLowerCase())))
+          || dirUsers.find((u) => u && (String(u.id_user || '') === String(idUser) || (!u.id_user && String(u.username || '').toLowerCase() === String(idUser).toLowerCase())))
+          || null)
+        : null;
+      if (idUser && (
+        allUsersCur.some((u) => u && u !== existingTarget && String(u.id_user || '') !== String(idUser) && String(u.username || '').toLowerCase() === username.toLowerCase()) ||
+        dirUsers.some((u) => u && u !== existingTarget && String(u.id_user || '') !== String(idUser) && String(u.username || '').toLowerCase() === username.toLowerCase())
+      )) {
+        throw new Error('Username "' + username + '" sudah digunakan akun lain.');
+      }
+      const nextCustomRole = matchedCustom ? matchedCustom.name : '';
+      const roleChanged = Boolean(existingTarget && (
+        (String(existingTarget.role || '') !== String(internalRole)) ||
+        (String(existingTarget.custom_role || '') !== String(nextCustomRole))
+      ));
+      const basePerms = (!existingTarget || roleChanged)
+        ? _resolveRoleBasePerms(internalRole, matchedCustom)
+        : ((matchedCustom && Array.isArray(matchedCustom.perms))
+          ? matchedCustom.perms.slice()
+          : ((existingTarget && Array.isArray(existingTarget.hak_akses) && existingTarget.hak_akses.length)
+            ? existingTarget.hak_akses.slice()
+            : _resolveRoleBasePerms(internalRole, matchedCustom)));
 
       if (allowJadwal) {
         if (!basePerms.includes('users:jadwal')) basePerms.push('users:jadwal');
@@ -15019,9 +15083,18 @@ S. 2 dd 1 tab p.c
       const res = await API().callApi('users.save', payload, { isWrite: true });
 
       const allUsers = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
-      const existIdx = allUsers.findIndex((u) => u.id_user === idUser || (idUser && u.id_user === idUser) || String(u.username).toLowerCase() === username.toLowerCase());
+      const resolvedId = (res && res.id_user) || idUser || '';
+      const existIdx = idUser
+        ? allUsers.findIndex((u) => u && (String(u.id_user || '') === String(idUser) || (resolvedId && String(u.id_user || '') === String(resolvedId))))
+        : (resolvedId ? allUsers.findIndex((u) => u && String(u.id_user || '') === String(resolvedId)) : -1);
+      let fallbackId = '';
+      if (!resolvedId) {
+        let seq = allUsers.length + 1;
+        while (allUsers.some((u) => u && String(u.id_user || '') === ('USR-' + String(seq).padStart(3, '0')))) seq++;
+        fallbackId = 'USR-' + String(seq).padStart(3, '0');
+      }
       const savedUser = {
-        id_user: (res && res.id_user) || idUser || ('USR-' + String(allUsers.length + 1).padStart(3, '0')),
+        id_user: resolvedId || fallbackId,
         username,
         nama_lengkap: nama,
         role: internalRole,
@@ -15062,8 +15135,7 @@ S. 2 dd 1 tab p.c
     const isBuiltinKasir = normRole === 'kasir' || normRole === 'cashier';
     const isBuiltin = isAdminRole || isBuiltinApj || isBuiltinKasir;
     const displayName = isAdminRole ? 'admin' : (isBuiltinApj ? 'apoteker penanggung jawab' : (isBuiltinKasir ? 'cashier' : (targetRole || '')));
-    let roleOvrMap = {};
-    try { roleOvrMap = JSON.parse(localStorage.getItem('ons_role_perms_overrides') || '{}') || {}; } catch (_) {}
+    const roleOvrMap = _getRolePermsOverridesMap();
 
     let activePermKeys = [];
     if (isAdminRole) {
@@ -15213,8 +15285,7 @@ S. 2 dd 1 tab p.c
       const norm = name.toLowerCase();
       if (['apj', 'apoteker penanggung jawab', 'kasir', 'cashier'].includes(norm)) {
         const key = norm.includes('apj') || norm.includes('apoteker') ? 'apoteker penanggung jawab' : 'cashier';
-        let ovr = {};
-        try { ovr = JSON.parse(localStorage.getItem('ons_role_perms_overrides') || '{}') || {}; } catch (_) {}
+        const ovr = Object.assign({}, _getRolePermsOverridesMap());
         ovr[key] = checkedPerms;
         try { localStorage.setItem('ons_role_perms_overrides', JSON.stringify(ovr)); } catch (_) {}
         if (typeof S().syncConfigPatch === 'function') S().syncConfigPatch({ role_perms_overrides: ovr });
@@ -17250,7 +17321,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.139.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.140.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">

@@ -699,9 +699,91 @@
     return _normalizeDateIsoUncached(val);
   }
 
+  function parseSplitPaymentParts(detailSplit, totalAmt) {
+    const g = Math.max(0, Number(totalAmt || 0));
+    const raw = (detailSplit && typeof detailSplit === 'object')
+      ? JSON.stringify(detailSplit)
+      : String(detailSplit || '').trim();
+    let cashPart = -1;
+    let nonCashPart = -1;
+    let qrisPart = -1;
+    let transferPart = -1;
+    let nonCashLabel = 'QRIS';
+    if (raw && raw[0] === '{') {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.tunai !== undefined && parsed.tunai !== null && parsed.tunai !== '') {
+          const pt = Number(parsed.tunai);
+          if (isFinite(pt)) cashPart = pt;
+        }
+        const qVal = (parsed && parsed.qris !== undefined && parsed.qris !== null && parsed.qris !== '') ? Number(parsed.qris) : NaN;
+        const trVal = (parsed && parsed.transfer !== undefined && parsed.transfer !== null && parsed.transfer !== '') ? Number(parsed.transfer) : NaN;
+        const ntVal = (parsed && parsed.non_tunai !== undefined && parsed.non_tunai !== null && parsed.non_tunai !== '') ? Number(parsed.non_tunai) : NaN;
+        const cleanQ = (isFinite(qVal) && qVal > 0) ? qVal : 0;
+        const cleanTr = (isFinite(trVal) && trVal > 0) ? trVal : 0;
+        const sumSplitNon = cleanQ + cleanTr;
+        const rawNon = (isFinite(ntVal) && (ntVal > 0 || sumSplitNon <= 0))
+          ? ntVal
+          : (sumSplitNon > 0 ? sumSplitNon : (isFinite(qVal) ? qVal : (isFinite(trVal) ? trVal : undefined)));
+        if (parsed && rawNon !== undefined && rawNon !== null && rawNon !== '') {
+          const pnt = Number(rawNon);
+          if (isFinite(pnt)) {
+            nonCashPart = pnt;
+            if (cleanQ > 0 && cleanTr > 0) {
+              qrisPart = cleanQ;
+              transferPart = cleanTr;
+              nonCashLabel = cleanTr >= cleanQ ? 'TRANSFER' : 'QRIS';
+            } else if (cleanTr > 0 || /TRANSFER|EDC|BANK/i.test(String(parsed.metode_non_tunai || ''))) {
+              nonCashLabel = 'TRANSFER';
+              transferPart = pnt;
+              qrisPart = 0;
+            } else {
+              qrisPart = pnt;
+              transferPart = 0;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    if (cashPart < 0) {
+      const mCash = raw.match(/Tunai\s*[:=]?\s*(?:Rp\.?\s*)?([\d.,]+)/i);
+      if (mCash) cashPart = Number(String(mCash[1]).replace(/[^0-9]/g, '')) || 0;
+    }
+    if (nonCashPart < 0) {
+      const mNon = raw.match(/(?:QRIS\/EDC|QRIS|EDC|Transfer|Bank)\s*[:=]?\s*(?:Rp\.?\s*)?([\d.,]+)/i);
+      if (mNon) nonCashPart = Number(String(mNon[1]).replace(/[^0-9]/g, '')) || 0;
+    }
+    if (/EDC|TRANSFER|BANK/i.test(raw) && !/QRIS/i.test(raw) && !(qrisPart > 0 && transferPart > 0)) nonCashLabel = 'TRANSFER';
+    if (cashPart < 0 && nonCashPart < 0) {
+      cashPart = Math.round(g / 2);
+      nonCashPart = Math.max(0, g - cashPart);
+    } else if (cashPart < 0) {
+      nonCashPart = Math.min(g, Math.max(0, nonCashPart));
+      cashPart = Math.max(0, g - nonCashPart);
+    } else {
+      cashPart = Math.min(g, Math.max(0, cashPart));
+      nonCashPart = Math.max(0, g - cashPart);
+    }
+    if (qrisPart >= 0 && transferPart >= 0 && qrisPart > 0 && transferPart > 0) {
+      const rawTotal = qrisPart + transferPart;
+      if (rawTotal !== nonCashPart) {
+        qrisPart = rawTotal > 0 ? Math.min(nonCashPart, Math.round(nonCashPart * (qrisPart / rawTotal))) : 0;
+        transferPart = Math.max(0, nonCashPart - qrisPart);
+      }
+    } else if (nonCashLabel === 'TRANSFER') {
+      qrisPart = 0;
+      transferPart = nonCashPart;
+    } else {
+      qrisPart = nonCashPart;
+      transferPart = 0;
+    }
+    return { cashPart, qrisPart, transferPart, nonCashPart, nonCashLabel };
+  }
+
   function daysUntil(dateStr, refDateStr) {
     if (!dateStr) return 9999;
-    let nowTs = _getNowCache().ts;
+    const todayIso = _getNowCache().iso || witaYmd(0);
+    let nowTs = new Date(todayIso + 'T00:00:00').getTime();
     const refIso = refDateStr ? normalizeDateIso(refDateStr) : '';
     if (refIso) {
       const refMs = new Date(refIso + 'T00:00:00').getTime();
@@ -720,7 +802,7 @@
     if (iso) {
       const ms = new Date(iso + 'T00:00:00').getTime() - nowTs;
       if (!isNaN(ms)) {
-        res = Math.ceil(ms / 86400000);
+        res = Math.round(ms / 86400000);
         if (Object.is(res, -0) || res === 0) res = 0;
       }
     }
@@ -788,10 +870,10 @@
     const map = AppState.rbacPermissions || {};
     const uid = u && u.id_user ? String(u.id_user) : '';
     const uname = u && u.username ? String(u.username).toLowerCase() : '';
-    const custom = (uid && Array.isArray(map[uid]) ? map[uid] : null)
-      || (uname && Array.isArray(map[uname]) ? map[uname] : null)
-      || (u && Array.isArray(u.hak_akses) ? u.hak_akses : null);
-    if (Array.isArray(custom)) return custom.slice();
+    const custom = (uid && Array.isArray(map[uid]) && map[uid].length > 0 ? map[uid] : null)
+      || (uname && Array.isArray(map[uname]) && map[uname].length > 0 ? map[uname] : null)
+      || (u && Array.isArray(u.hak_akses) && u.hak_akses.length > 0 ? u.hak_akses : null);
+    if (Array.isArray(custom) && custom.length > 0) return custom.slice();
     // v18.139: ons_custom_roles & ons_role_perms_overrides adalah pengaturan global toko yang disinkronkan via boot
     // (store_profile.config_json → AppState.storeSettings). Utamakan data tersinkron dari boot agar override lokal usang tidak menang.
     try {
@@ -4067,7 +4149,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.139.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4433,7 +4515,8 @@
     savePosRoundingConfig,
     calculateRounding,
     _isLegacySensitive,
-    sanitizeLegacyOwnerName
+    sanitizeLegacyOwnerName,
+    parseSplitPaymentParts
   };
 })(window);
 

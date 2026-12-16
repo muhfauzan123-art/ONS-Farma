@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.139.0"/>
+  <meta name="application-version" content="v18.140.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.139.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.140.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.139.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.139.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.140.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.140.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.139.0"></script>
-  <script src="./js/config.js?v=18.139.0"></script>
-  <script src="./js/struk-engine.js?v=18.139.0"></script>
-  <script src="./js/api-turbo.js?v=18.139.0"></script>
-  <script src="./js/store.js?v=18.139.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.139.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.140.0"></script>
+  <script src="./js/config.js?v=18.140.0"></script>
+  <script src="./js/struk-engine.js?v=18.140.0"></script>
+  <script src="./js/api-turbo.js?v=18.140.0"></script>
+  <script src="./js/store.js?v=18.140.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.140.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -2198,6 +2198,19 @@
                 const syncId = String(d.offline_sync_id || qRow.offline_sync_id || qRow.id || '');
                 if (syncId && seenSyncIds.has(syncId)) return;
                 if (syncId) seenSyncIds.add(syncId);
+                let estHppOff = (d.total_hpp !== undefined && d.total_hpp !== null && d.total_hpp !== '') ? Number(d.total_hpp) : NaN;
+                if (!Number.isFinite(estHppOff) && Array.isArray(d.items)) {
+                  estHppOff = d.items.reduce((s, it) => {
+                    if (!it || !it.id_obat) return s;
+                    const qBase = Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || it.konversi || 1));
+                    const obRef = (st.masterObat || []).find((o) => String(o.id_obat) === String(it.id_obat)) || {};
+                    const btRef = (st.stokBatch || []).find((b) => String(b.id_obat) === String(it.id_obat) && (!b.cabang_id || String(b.cabang_id) === qCab) && String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0)
+                      || (st.stokBatch || []).find((b) => String(b.id_obat) === String(it.id_obat) && (!b.cabang_id || String(b.cabang_id) === qCab));
+                    const uHpp = Number(it.hpp_unit || (btRef && (btRef.hpp_beli || btRef.hpp_batch)) || obRef.hpp_avg || obRef.hpp_terakhir || 0);
+                    return s + (uHpp * qBase);
+                  }, 0);
+                }
+                if (!Number.isFinite(estHppOff)) estHppOff = 0;
                 if (Array.isArray(d.items) && typeof window.applyOfflineLocalStockDeduction === 'function') {
                   window.applyOfflineLocalStockDeduction(d.items, qCab);
                 }
@@ -2207,13 +2220,27 @@
                   if (mb) mb.poin_loyalitas = Math.max(0, Number(mb.poin_loyalitas || 0) - pts);
                 }
                 const offInv = d.no_invoice || ('INV-OFFLINE-' + syncId.slice(-6));
+                const gtOff = Number(d.grand_total || 0);
+                const metOff = String(d.metode_bayar || 'TUNAI').toUpperCase();
+                const dpOff = Math.min(gtOff, Math.max(0, Number(d.dp_bayar !== undefined ? d.dp_bayar : (d.tunai_diterima || 0))));
+                const statusOff = d.status_trx
+                  ? String(d.status_trx)
+                  : ((metOff === 'PIUTANG' || metOff === 'TEMPO') && dpOff < gtOff
+                      ? (dpOff > 0 ? 'SEBAGIAN' : 'BELUM_LUNAS')
+                      : 'LUNAS');
+                const netRevOff = Math.max(0, gtOff - Math.max(0, Number(d.pajak_ppn || 0)));
+                const estMarginOff = (d.estimasi_margin !== undefined && d.estimasi_margin !== null && d.estimasi_margin !== '')
+                  ? Number(d.estimasi_margin)
+                  : (netRevOff - estHppOff);
                 if (Array.isArray(st.penjualan)) {
                   st.penjualan.unshift(Object.assign({}, d, {
                     id_transaksi: syncId || ('OFF-' + Date.now()),
                     no_invoice: offInv,
                     tanggal: d.tgl_transaksi || d.saved_at || (ONSStore.witaIsoNow ? ONSStore.witaIsoNow() : new Date().toISOString()),
                     kasir_id: (st.user && (st.user.id_user || st.user.username)) || 'Kasir',
-                    status_trx: 'LUNAS',
+                    total_hpp: estHppOff,
+                    estimasi_margin: estMarginOff,
+                    status_trx: statusOff,
                     _offlinePendingSync: true
                   }));
                 }
@@ -2221,7 +2248,9 @@
                   d.items.forEach((it, idxIt) => {
                     if (!it || !it.id_obat) return;
                     const obRef = (st.masterObat || []).find((o) => String(o.id_obat) === String(it.id_obat)) || {};
+                    const btRef = (st.stokBatch || []).find((b) => String(b.id_obat) === String(it.id_obat) && (!b.cabang_id || String(b.cabang_id) === qCab));
                     const qBase = Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || it.konversi || 1));
+                    const uHpp = Number(it.hpp_unit || (btRef && (btRef.hpp_beli || btRef.hpp_batch)) || obRef.hpp_avg || obRef.hpp_terakhir || 0);
                     st.detailPenjualan.unshift({
                       id_detail: 'OFF-DTL-' + (syncId || idxIt) + '-' + idxIt,
                       id_transaksi: syncId || ('OFF-' + Date.now()),
@@ -2232,6 +2261,7 @@
                       qty: qBase,
                       satuan: obRef.satuan_1 || obRef.satuan_dasar || it.satuan || 'Tablet',
                       harga_jual: qBase > 0 ? Math.round((Number(it.harga_jual || 0) * Number(it.qty || 1)) / qBase) : Number(it.harga_jual || 0),
+                      hpp_unit: uHpp,
                       subtotal_item: Math.max(0, Math.round((Number(it.harga_jual || 0) * Number(it.qty || 1)) - Number(it.diskon_item || 0))),
                       _offlinePendingSync: true
                     });
@@ -2438,6 +2468,20 @@
         setTimeout(() => { const inp = document.getElementById('onsPinUnlockInp'); if (inp) inp.focus(); }, 60);
       };
 
+      function _handleAutoFlushResult(res, refreshOnSync) {
+        if (res && res.skipped_reauth > 0 && typeof toast === 'function') {
+          toast(res.skipped_reauth + ' transaksi offline membutuhkan otorisasi PIN Supervisor di Antrean Offline Kasir.', 'warn');
+        } else if (res && res.busy && typeof toast === 'function' && ONSApi && typeof ONSApi.getOfflineQueue === 'function') {
+          const reauthCnt = (ONSApi.getOfflineQueue(false) || []).filter((it) => it && it.requires_supervisor_reauth).length;
+          if (reauthCnt > 0) {
+            toast(reauthCnt + ' transaksi offline membutuhkan otorisasi PIN Supervisor di Antrean Offline Kasir.', 'warn');
+          }
+        }
+        if (refreshOnSync && res && res.synced > 0 && typeof window.bootLoadState === 'function') {
+          window.bootLoadState({ force: true, background: true }).catch(() => {});
+        }
+      }
+
       window.unlockOnsPinScreen = async function () {
         const inp = document.getElementById('onsPinUnlockInp');
         const errEl = document.getElementById('onsPinUnlockErr');
@@ -2471,7 +2515,7 @@
             if (typeof window.renderApp === 'function') window.renderApp();
           }
           if (navigator.onLine && ONSApi.getOfflineQueue && ONSApi.getOfflineQueue().length && typeof ONSApi.flushOfflineQueue === 'function') {
-            ONSApi.flushOfflineQueue().catch(() => {});
+            ONSApi.flushOfflineQueue().then((res) => _handleAutoFlushResult(res, true)).catch(() => {});
           }
           if (typeof toast === 'function') toast('Layar berhasil dibuka kembali.', 'ok');
         } catch (e) {
@@ -2571,7 +2615,13 @@
         const extra = bk ? (' | Backup terakhir: ' + bk.label) : '';
         if (typeof toast === 'function') toast(m.label + ' — ' + m.desc + extra, m.cls === 'is-cloud' ? 'ok' : 'warn');
       };
-      window.addEventListener('online', window.syncConnStatusPill);
+      window.addEventListener('online', () => {
+        window.syncConnStatusPill();
+        if (window._isScreenLocked || typeof ONSApi === 'undefined' || !ONSApi.getSession || !ONSApi.getSession()) return;
+        if (typeof ONSApi.getOfflineQueue === 'function' && ONSApi.getOfflineQueue().length && typeof ONSApi.flushOfflineQueue === 'function') {
+          ONSApi.flushOfflineQueue().then((res) => _handleAutoFlushResult(res, false)).catch(() => {});
+        }
+      });
       window.addEventListener('offline', window.syncConnStatusPill);
 
       let _activeFloatTrigger = null;
@@ -2734,10 +2784,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.139.0):
+       * Lazy Module Loader ERP (v18.140.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.139.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.140.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3905,7 +3955,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.139.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.140.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

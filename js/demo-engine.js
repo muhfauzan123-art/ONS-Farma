@@ -859,7 +859,7 @@
     const isoToday = toLocalYmd(nowDt);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.139.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1258,7 +1258,10 @@
       const matchBr = (x) => !activeBr || activeBr === 'ALL' || !x.cabang_id || String(x.cabang_id) === activeBr;
       const permsMap = db.rbac_permissions || {};
       const uidBoot = (tokenPayload && (tokenPayload.uid || tokenPayload.id_user)) || '';
+      const dbUserBoot = uidBoot ? (db.users || []).find((u) => String(u.id_user) === String(uidBoot)) : null;
       const bootUser = Object.assign({}, tokenPayload || {}, {
+        custom_role: (dbUserBoot && dbUserBoot.custom_role) || (tokenPayload && tokenPayload.custom_role) || '',
+        jabatan: (dbUserBoot && dbUserBoot.jabatan) || (tokenPayload && tokenPayload.jabatan) || '',
         hak_akses: (uidBoot && permsMap[uidBoot]) || (tokenPayload && tokenPayload.hak_akses) || null
       });
       let blindCashBoot = true;
@@ -1281,6 +1284,10 @@
           cabang_id: u.cabang_id || 'ONS-01',
           no_sipa: u.no_sipa || '-',
           masa_berlaku_sipa: u.masa_berlaku_sipa || '-',
+          no_hp: String(u.no_hp || '').trim(),
+          jabatan: String(u.jabatan || '').trim(),
+          custom_role: String(u.custom_role || '').trim(),
+          is_buyer_po: u.is_buyer_po === true || /^(YA|TRUE|1)$/i.test(String(u.is_buyer_po || '').trim()),
           status_aktif: u.status_aktif || 'AKTIF'
         })) : [],
         audit_system: db.audit_system || null,
@@ -1315,7 +1322,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.139.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -2943,6 +2950,7 @@
     }
 
     if (action === 'resep.copySave') {
+      if (!['Pemilik', 'APJ'].includes(role)) throw new Error('AKSES DITOLAK: hanya Pemilik/APJ yang berwenang menerbitkan Salinan Resep (p.c.c).');
       const cItems = Array.isArray(d.items) ? d.items : [];
       if (!d.nama_pasien || !cItems.length) throw new Error('Nama pasien dan minimal 1 item obat wajib diisi untuk Salinan Resep (p.c.c).');
       if (!Array.isArray(db.copy_resep)) db.copy_resep = [];
@@ -3042,7 +3050,13 @@
     if (action === 'users.list') {
       const permsMap = db.rbac_permissions || {};
       return {
-        items: (db.users || []).map((u) => Object.assign({}, u, { hak_akses: permsMap[u.id_user] || null })),
+        items: (db.users || []).map((u) => Object.assign({}, u, {
+          no_hp: String(u.no_hp || '').trim(),
+          jabatan: String(u.jabatan || '').trim(),
+          custom_role: String(u.custom_role || '').trim(),
+          is_buyer_po: u.is_buyer_po === true || /^(YA|TRUE|1)$/i.test(String(u.is_buyer_po || '').trim()),
+          hak_akses: permsMap[u.id_user] || null
+        })),
         rbac_permissions: permsMap,
         audit_system: db.audit_system || null
       };
@@ -3053,14 +3067,18 @@
       const nama = String(d.nama_lengkap || '').trim();
       if (!uname || !nama) throw new Error('Username dan nama lengkap wajib diisi.');
       const targetId = String(d.id_user || '').trim();
-      let idx = targetId ? db.users.findIndex((u) => u.id_user === targetId) : -1;
-      if (idx < 0) idx = db.users.findIndex((u) => u.username.toLowerCase() === uname.toLowerCase());
-      const clash = db.users.find((u, i) => i !== idx && u.username.toLowerCase() === uname.toLowerCase());
+      const idx = targetId ? db.users.findIndex((u) => String(u.id_user) === targetId) : -1;
+      const clash = db.users.find((u, i) => i !== idx && String(u.username || '').toLowerCase() === uname.toLowerCase());
       if (clash) throw new Error('Username "' + uname + '" sudah dipakai akun lain.');
+      const parseBuyerPo = (v) => v === true || /^(YA|TRUE|1)$/i.test(String(v || '').trim());
 
       db.rbac_permissions = db.rbac_permissions || {};
       if (idx >= 0) {
         const old = Object.assign({}, db.users[idx]);
+        const nextNoHp = d.no_hp !== undefined ? String(d.no_hp || '').trim() : String(old.no_hp || '').trim();
+        const nextJabatan = d.jabatan !== undefined ? String(d.jabatan || '').trim() : String(old.jabatan || '').trim();
+        const nextCustomRole = d.custom_role !== undefined ? String(d.custom_role || '').trim() : String(old.custom_role || '').trim();
+        const nextIsBuyerPo = d.is_buyer_po !== undefined ? parseBuyerPo(d.is_buyer_po) : parseBuyerPo(old.is_buyer_po);
         const updatedUser = Object.assign({}, old, {
           username: uname,
           nama_lengkap: nama,
@@ -3068,6 +3086,10 @@
           cabang_id: d.cabang_id || old.cabang_id || 'ONS-01',
           no_sipa: d.no_sipa !== undefined ? (d.no_sipa || '-') : old.no_sipa,
           masa_berlaku_sipa: d.masa_berlaku_sipa !== undefined ? (d.masa_berlaku_sipa || '-') : old.masa_berlaku_sipa,
+          no_hp: nextNoHp,
+          jabatan: nextJabatan,
+          custom_role: nextCustomRole,
+          is_buyer_po: nextIsBuyerPo,
           status_aktif: d.status_aktif || old.status_aktif || 'AKTIF'
         });
         db.users[idx] = updatedUser;
@@ -3101,16 +3123,21 @@
         db.audit_log.unshift({
           id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: updatedUser.cabang_id,
           aksi: 'USER_UPDATED', entitas: 'PENGGUNA_CABANG', entitas_id: updatedUser.id_user,
-          diff_sebelum_json: JSON.stringify({ username: old.username, nama_lengkap: old.nama_lengkap, role: old.role }),
-          diff_sesudah_json: JSON.stringify({ username: uname, nama_lengkap: nama, role: updatedUser.role, hak_akses_count: Array.isArray(d.hak_akses) ? d.hak_akses.length : 'default' })
+          diff_sebelum_json: JSON.stringify({ username: old.username, nama_lengkap: old.nama_lengkap, role: old.role, no_hp: old.no_hp || '', jabatan: old.jabatan || '', custom_role: old.custom_role || '', is_buyer_po: !!old.is_buyer_po }),
+          diff_sesudah_json: JSON.stringify({ username: uname, nama_lengkap: nama, role: updatedUser.role, no_hp: nextNoHp, jabatan: nextJabatan, custom_role: nextCustomRole, is_buyer_po: nextIsBuyerPo, hak_akses_count: Array.isArray(d.hak_akses) ? d.hak_akses.length : 'default' })
         });
         db.epoch++;
         saveDb(db);
-        return { ok: true, mode: 'UPDATED', id_user: updatedUser.id_user, username: uname, user: updatedUser, rbac_permissions: db.rbac_permissions, audit_system: db.audit_system };
+        return { ok: true, mode: 'UPDATED', id_user: updatedUser.id_user, username: uname, user: updatedUser, item: updatedUser, rbac_permissions: db.rbac_permissions, audit_system: db.audit_system };
       }
 
       if (!d.password_baru) throw new Error('Kata sandi awal wajib diisi untuk akun baru.');
-      const newId = 'USR-' + String(db.users.length + 1).padStart(3, '0');
+      let nextNum = db.users.length + 1;
+      let newId = 'USR-' + String(nextNum).padStart(3, '0');
+      while (db.users.some((u) => String(u.id_user) === newId)) {
+        nextNum++;
+        newId = 'USR-' + String(nextNum).padStart(3, '0');
+      }
       const usr = {
         id_user: newId,
         username: uname,
@@ -3119,6 +3146,10 @@
         cabang_id: d.cabang_id || cabang || 'ONS-01',
         no_sipa: d.no_sipa || '-',
         masa_berlaku_sipa: d.masa_berlaku_sipa || '-',
+        no_hp: String(d.no_hp || '').trim(),
+        jabatan: String(d.jabatan || '').trim(),
+        custom_role: String(d.custom_role || '').trim(),
+        is_buyer_po: parseBuyerPo(d.is_buyer_po),
         status_aktif: d.status_aktif || 'AKTIF'
       };
       db.users.push(usr);
@@ -3128,11 +3159,11 @@
       db.audit_log.unshift({
         id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: usr.cabang_id,
         aksi: 'USER_CREATED', entitas: 'PENGGUNA_CABANG', entitas_id: newId,
-        diff_sesudah_json: JSON.stringify({ username: uname, nama_lengkap: nama, role: usr.role })
+        diff_sesudah_json: JSON.stringify({ username: uname, nama_lengkap: nama, role: usr.role, no_hp: usr.no_hp, jabatan: usr.jabatan, custom_role: usr.custom_role, is_buyer_po: usr.is_buyer_po })
       });
       db.epoch++;
       saveDb(db);
-      return { ok: true, mode: 'CREATED', id_user: newId, username: uname, user: usr, rbac_permissions: db.rbac_permissions, audit_system: db.audit_system };
+      return { ok: true, mode: 'CREATED', id_user: newId, username: uname, user: usr, item: usr, rbac_permissions: db.rbac_permissions, audit_system: db.audit_system };
     }
     if (action === 'users.changeCredentials') return { ok: true, pesan: 'Sandi/PIN diperbarui pada sesi lokal!' };
     if (action === 'auth.logout') return { ok: true, revoked: true };
@@ -3712,7 +3743,10 @@
         ok: true,
         audit_system: db.audit_system,
         staff_directory: db.users.map((u) => ({
-          id_user: u.id_user, username: u.username, nama_lengkap: u.nama_lengkap, role: u.role, cabang_id: u.cabang_id, no_sipa: u.no_sipa, status_aktif: u.status_aktif
+          id_user: u.id_user, username: u.username, nama_lengkap: u.nama_lengkap, role: u.role, cabang_id: u.cabang_id, no_sipa: u.no_sipa,
+          no_hp: String(u.no_hp || '').trim(), jabatan: String(u.jabatan || '').trim(), custom_role: String(u.custom_role || '').trim(),
+          is_buyer_po: u.is_buyer_po === true || /^(YA|TRUE|1)$/i.test(String(u.is_buyer_po || '').trim()),
+          status_aktif: u.status_aktif
         }))
       };
     }
