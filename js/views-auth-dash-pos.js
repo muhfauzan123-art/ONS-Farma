@@ -1286,7 +1286,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.148.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.149.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3592,7 +3592,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.148.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.149.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -7907,13 +7907,6 @@
     const st = S().AppState;
     const obat = (st.masterObat || []).find((o) => o.id_obat === idObat);
     if (!obat) return false;
-    const sellStok = S().getSellableStok(idObat);
-    const baseSat = String(obat.satuan_1 || obat.satuan_dasar || 'Tablet').trim();
-    if (sellStok <= 0) {
-      playPosBeep('err');
-      global.toast('Stok layak jual ' + obat.nama_dagang + ' habis atau kadaluarsa (diblokir FEFO).', 'err');
-      return false;
-    }
     let opts = {};
     if (confirmOpts !== undefined && confirmOpts !== null) {
       if (typeof confirmOpts === 'object') {
@@ -7925,6 +7918,15 @@
       } else {
         return false;
       }
+    }
+    const cfgPos = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
+    const allowNeg = (opts && opts.allowNegative !== undefined) ? Boolean(opts.allowNegative) : Boolean(cfgPos.allow_negative_stock);
+    const sellStok = S().getSellableStok(idObat);
+    const baseSat = String(obat.satuan_1 || obat.satuan_dasar || 'Tablet').trim();
+    if (!allowNeg && sellStok <= 0) {
+      playPosBeep('err');
+      global.toast('Stok layak jual ' + obat.nama_dagang + ' habis atau kadaluarsa (diblokir FEFO).', 'err');
+      return false;
     }
     let reqQty = 1;
     if (opts.qty !== undefined && opts.qty !== null && opts.qty !== '') {
@@ -7943,7 +7945,7 @@
     const chosenFaktor = Math.max(1, Number(tmp.faktor_konversi || opts.faktor_konversi || 1));
 
     const usedBase = _cartBaseQtyForObat(cart, idObat, -1);
-    if (usedBase + (reqQty * chosenFaktor) > sellStok) {
+    if (!allowNeg && usedBase + (reqQty * chosenFaktor) > sellStok) {
       playPosBeep('err');
       global.toast('Qty keranjang melebihi stok layak jual (' + sellStok + ' ' + baseSat + ').', 'warn');
       return false;
@@ -10484,6 +10486,8 @@
         </div>
         <div style="font-size:12px;margin-top:2px;">S. ${S().esc(it.signa || '-')}</div>
       </div>`).join('');
+    const iterStr = String(crObj.tanda_iterasi || '').trim();
+    const hasIter = Boolean(iterStr && iterStr !== '-');
     const html = `<div style="max-width:620px;margin:0 auto;font-family:Arial,sans-serif;color:#0F172A;padding:18px;border:2px solid #0F172A;">
       <div style="text-align:center;border-bottom:2px solid #0F172A;padding-bottom:10px;margin-bottom:12px;">
         <div style="font-size:16px;font-weight:800;">${S().esc((prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase())}</div>
@@ -10495,6 +10499,7 @@
         <tr><td><b>No. Salinan</b>: ${S().esc(crObj.no_salinan)}</td><td><b>Tanggal</b>: ${S().esc(crObj.tanggal)}</td></tr>
         <tr><td><b>Dari Dokter</b>: ${S().esc(crObj.nama_dokter)}</td><td><b>No. R/ Asal</b>: ${S().esc(crObj.no_resep_asal)}</td></tr>
         <tr><td><b>Untuk Pasien</b>: ${S().esc(crObj.nama_pasien)}</td><td><b>Umur</b>: ${S().esc(crObj.umur_pasien || '-')}</td></tr>
+        ${hasIter ? `<tr><td colspan="2" style="padding-top:4px;"><span style="display:inline-block;padding:2px 8px;border:1px solid #0F172A;border-radius:4px;font-weight:800;font-size:11px;text-transform:uppercase;">Tanda Iterasi: ${S().esc(iterStr)}</span></td></tr>` : ''}
       </table>
       ${rowsHtml}
       <div style="margin-top:18px;display:flex;justify-content:space-between;align-items:flex-end;font-size:12px;">

@@ -390,7 +390,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.148.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.149.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -488,6 +488,81 @@
     }
   }
 
+  const READ_ONLY_BATCH_ACTIONS = new Set([
+    'ping',
+    'auth.me',
+    'auth.erxLinkPreview',
+    'auth.verifyPin',
+    'boot.getState',
+    'system.metrics',
+    'system.triggerStatus',
+    'security.auditStatus',
+    'profil.get',
+    'settings.getSecretsMasked',
+    'users.list',
+    'audit.list',
+    'audit.getChecklist',
+    'obat.list',
+    'stok.list',
+    'stok.batches',
+    'stok.mutasiList',
+    'coldchain.list',
+    'pos.list',
+    'pos.history',
+    'pos.detail',
+    'pos.details',
+    'pos.publicStruk',
+    'public.catalog',
+    'public.trackOrder',
+    'public.struk',
+    'kwitansi.verify',
+    'pbf.list',
+    'sp.list',
+    'pengadaan.smartDefecta',
+    'defecta.forecast',
+    'cabang.stockCompare',
+    'cabang.transferList',
+    'pengadaan.fakturList',
+    'konsinyasi.summary',
+    'klinis.list',
+    'member.list',
+    'omni.list',
+    'crm.list',
+    'notif.list',
+    'struk.templates',
+    'dokter.list',
+    'resep.copyList',
+    'pemeriksaan.list',
+    'finance.summary',
+    'jurnal.list',
+    'piutang.list',
+    'sipnap.report',
+    'billing.list',
+    'billing.mine',
+    'billing.eligible',
+    'billing.pending',
+    'billing.history',
+    'billing.receipt',
+    'discount.list',
+    'reminder.preview',
+    'doc.templates',
+    'doc.list',
+    'doc.history',
+    'doc.pejabatList',
+    'doc.verify',
+    'migrasi.preview',
+    'sync.getSharedState'
+  ]);
+
+  function _isReadOnlyBatchAction(act, jobOpts) {
+    if (jobOpts && jobOpts.isWrite) return false;
+    const a = String(act || '').trim();
+    if (!a) return false;
+    if (READ_ONLY_BATCH_ACTIONS.has(a)) return true;
+    if (/^de\.[a-zA-Z0-9_]+ReadOnly$/.test(a)) return true;
+    return false;
+  }
+
   /**
    * Tick Batcher: Menggabungkan beberapa panggilan paralel dalam satu event-loop tick
    */
@@ -507,8 +582,7 @@
           const batchHadToken = Boolean(getSession() && getSession().token);
           const batchScopeTag = _getCacheScopeTag();
           const batchGen = _cacheGen;
-          const _isReadOnlyBatchAction = (act) => !/(\.save|\.create|\.update|\.delete|\.approve|\.reject|\.cancel|\.checkout|\.voidReturn|\.syncOfflineQueue|\.settle|\.returnUnsold|\.pay|\.log|\.upload|\.backup|\.restore|\.reset|Receive|Send|Approve|Terbit|Potongan|Ubah|Bulk)/i.test(String(act || ''));
-          const batchHasWrite = jobs.some((j) => (j.opts && j.opts.isWrite) || !_isReadOnlyBatchAction(j.action));
+          const batchHasWrite = jobs.some((j) => (j.opts && j.opts.isWrite) || !_isReadOnlyBatchAction(j.action, j.opts));
           const maxBatchTimeout = jobs.reduce((mx, j) => Math.max(mx, Number(j.opts && j.opts.timeoutMs) || 0), 0);
           try {
             const batchCallOpts = { isWrite: batchHasWrite };
@@ -523,7 +597,7 @@
             jobs.forEach((j, idx) => {
               const r = list[idx];
               if (r && r.ok) {
-                if (sameAuthScope && !global._isScreenLocked && _cacheGen === batchGen && _isReadOnlyBatchAction(j.action)) {
+                if (sameAuthScope && !global._isScreenLocked && _cacheGen === batchGen && _isReadOnlyBatchAction(j.action, j.opts)) {
                   try { setCachedRead(j.action, j.data, r.data, batchScopeTag); } catch (_) {}
                 }
                 j.resolve(r.data);
@@ -750,6 +824,7 @@
     logoutSession,
     callApi,
     callBatched,
+    isReadOnlyBatchAction: _isReadOnlyBatchAction,
     getCachedRead,
     getCachedReadEntry,
     getCachedReadEntryAsync,

@@ -434,7 +434,7 @@
   function renderHtml(templateText, data, lebarMm) {
     const mm = Number(lebarMm) === 80 ? 80 : 58;
     const maxWidthPx = mm === 80 ? 344 : 256;
-    const cols = mm === 80 ? 46 : 32;
+    const cols = mm === 80 ? 48 : 32;
     const norm = enrichStrukData(data);
     const compiled = _compileTemplateText(templateText, norm);
     const lines = compiled.split(/\r?\n/);

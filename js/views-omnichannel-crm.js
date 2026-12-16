@@ -138,7 +138,7 @@
       }
       return itemObj;
     }).filter(Boolean);
-    if (!cartItems.length && lowStockItems.length) {
+    if (!cartItems.length && lowStockItems.length && !skippedItems.length) {
       return global.toast('Stok seluruh produk order ' + (ord.no_order || idOrder) + ' sedang kosong/tidak mencukupi (' + lowStockItems.join(', ') + ').', 'warning');
     }
     const skippedNote = skippedItems.length
@@ -150,9 +150,9 @@
         global.toast(`Perhatian stok order ${ord.no_order || idOrder}: ${lowStockItems.join(', ')}`, 'warning');
       }
       if (skippedItems.length) {
-        global.toast(`Order ${ord.no_order} dimuat ke POS, tetapi ${skippedItems.length} item racikan/kustom tanpa ID produk tidak dapat dimasukkan otomatis (lihat catatan kasir).`, 'warning');
+        global.toast(`Order ${ord.no_order || idOrder} dimuat ke POS, tetapi ${skippedItems.length} item racikan/kustom tanpa ID produk tidak dapat dimasukkan otomatis (lihat catatan kasir).`, 'warning');
       } else {
-        global.toast('Order ' + ord.no_order + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
+        global.toast('Order ' + (ord.no_order || idOrder) + ' dimuat ke Kasir POS. Lanjutkan verifikasi & pembayaran.', 'ok');
       }
     };
 

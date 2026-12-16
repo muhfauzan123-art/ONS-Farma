@@ -11140,3 +11140,51 @@ html.dark .ons-kpi-meter {
 :where(html:not(.dark)) :where(#mainViewSlot, .ons-modal-box, .ons-topbar, .ons-sidebar) .text-slate-400:where(:not(:hover)) {
   color: #64748B;
 }
+
+/* ============================================================================
+   v18.149.0 Tailwind Utility Coverage Fixes (Toggle, Timeline, Gradients, Colors)
+   ============================================================================ */
+[class~="after:content-['']"]::after { --tw-content: ''; content: var(--tw-content); }
+[class~="before:content-['']"]::before { --tw-content: ''; content: var(--tw-content); }
+
+.from-sky-500 {
+  --tw-gradient-from: #0ea5e9 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(14 165 233 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.to-sky-400 { --tw-gradient-to: #38bdf8 var(--tw-gradient-to-position); }
+.from-emerald-600 {
+  --tw-gradient-from: #059669 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(5 150 105 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.to-teal-400 { --tw-gradient-to: #2dd4bf var(--tw-gradient-to-position); }
+.from-red-500 {
+  --tw-gradient-from: #ef4444 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(239 68 68 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.to-amber-400 { --tw-gradient-to: #fbbf24 var(--tw-gradient-to-position); }
+.from-amber-400 {
+  --tw-gradient-from: #fbbf24 var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(251 191 36 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.from-amber-500 {
+  --tw-gradient-from: #f59e0b var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(245 158 11 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.from-rose-500 {
+  --tw-gradient-from: #f43f5e var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(244 63 94 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+.to-rose-500 { --tw-gradient-to: #f43f5e var(--tw-gradient-to-position); }
+.to-orange-400 { --tw-gradient-to: #fb923c var(--tw-gradient-to-position); }
+.to-blue-500 { --tw-gradient-to: #3b82f6 var(--tw-gradient-to-position); }
+
+.bg-rose-400 { background-color: #fb7185; }
+.bg-sky-300 { background-color: #7dd3fc; }
+.bg-red-950\/30 { background-color: rgba(69, 10, 10, 0.30); }
+.border-emerald-400\/50 { border-color: rgba(52, 211, 153, 0.50); }

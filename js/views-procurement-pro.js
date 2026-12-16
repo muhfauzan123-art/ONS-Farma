@@ -1135,6 +1135,15 @@
     });
   }
 
+  const SP_WAITING_STATUSES = new Set(['', 'MENUNGGU_BARANG', 'TERBIT', 'DIKIRIM_PBF']);
+
+  function _isSpWaitingStatus(sp) {
+    if (typeof S === 'function' && S() && typeof S().isSpWaitingStatus === 'function') {
+      return S().isSpWaitingStatus(sp);
+    }
+    return SP_WAITING_STATUSES.has(String((sp && sp.status_sp) || '').trim().toUpperCase());
+  }
+
   function renderSuratPesananTab() {
     const st = S().AppState;
     const prof = (S().getStoreProfile && S().getStoreProfile()) || {};
@@ -1142,7 +1151,7 @@
     const q = spSearchQ.trim().toLowerCase();
     const drafts = loadSpLocalDrafts();
 
-    const waitingCnt = allSp.filter((s) => !s.status_sp || s.status_sp === 'MENUNGGU_BARANG' || s.status_sp === 'TERBIT').length;
+    const waitingCnt = allSp.filter(_isSpWaitingStatus).length;
     const partialCnt = allSp.filter((s) => s.status_sp === 'DITERIMA_SEBAGIAN').length;
     const doneCnt = allSp.filter((s) => s.status_sp === 'SELESAI_DITERIMA').length;
     const batalCnt = allSp.filter((s) => s.status_sp === 'DIBATALKAN').length;
@@ -3056,11 +3065,29 @@
       cancelText: 'Batal'
     });
     if (!okClose) return;
-    const closeNote = (sp.catatan ? sp.catatan + ' | ' : '') + (isPartial ? 'Sisa pesanan ditutup selesai manual (close-short)' : 'Ditutup selesai manual');
+    const closeReason = 'Sisa pesanan ditutup selesai manual (close-short)';
+    const closeNote = (sp.catatan ? sp.catatan + ' | ' : '') + 'Ditutup selesai manual';
     try {
-      const res = await API().callApi('sp.save', { id_sp: sp.id_sp || idSp, status_sp: 'SELESAI_DITERIMA', catatan: closeNote }, { isWrite: true });
+      const spPayload = isPartial
+        ? { id_sp: sp.id_sp || idSp, status_sp: 'SELESAI_DITERIMA', sp_close_reason: closeReason }
+        : { id_sp: sp.id_sp || idSp, status_sp: 'SELESAI_DITERIMA', catatan: closeNote };
+      const res = await API().callApi('sp.save', spPayload, { isWrite: true });
       sp.status_sp = (res && res.item && res.item.status_sp) ? res.item.status_sp : 'SELESAI_DITERIMA';
-      sp.catatan = (res && res.item && res.item.catatan !== undefined) ? res.item.catatan : closeNote;
+      if (isPartial) {
+        const appliedReason = String((res && (res.sp_close_reason || (res.item && res.item.sp_close_reason))) || closeReason).trim();
+        if (appliedReason) sp.sp_close_reason = appliedReason;
+        if (res && res.item && res.item.catatan !== undefined) {
+          sp.catatan = res.item.catatan;
+        } else if (appliedReason) {
+          const prevCat = String(sp.catatan || '').trim();
+          const closeTag = '[Tutup Sisa SP: ' + appliedReason + ']';
+          if (prevCat.indexOf(closeTag) === -1) {
+            sp.catatan = prevCat ? (prevCat + ' | ' + closeTag) : closeTag;
+          }
+        }
+      } else {
+        sp.catatan = (res && res.item && res.item.catatan !== undefined) ? res.item.catatan : closeNote;
+      }
       global.toast('Surat Pesanan ' + (sp.no_sp || idSp) + (isPartial ? ' ditutup selesai (sisa backorder dihentikan).' : ' ditandai selesai (CLOSED).'), 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');

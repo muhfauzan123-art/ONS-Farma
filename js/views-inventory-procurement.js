@@ -1186,9 +1186,10 @@
       </div>
     </div>`;
 
+    const canSp = S().canAccessSubTab ? S().canAccessSubTab('faktur', 'sp') : S().canSeeFinancialCost();
     const actionHtml = (p) => `<div class="flex flex-wrap gap-1">
       <button type="button" onclick="window.openSupplierPbfModal('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
-      <button type="button" onclick="window.navigateView('defecta','sp')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold" title="Buat Surat Pesanan PBF">Buat SP</button>
+      ${canSp ? `<button type="button" onclick="window.navigateView('defecta','sp')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold" title="Buat Surat Pesanan PBF">Buat SP</button>` : ''}
       <button type="button" onclick="window.deleteMasterSupplier('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
     </div>`;
 
@@ -2647,10 +2648,11 @@
       pageBadge = 'CDOB Terdaftar';
       pageDesc = 'Direktori rekanan PBF resmi, izin CDOB, nomor faktur/tagihan, lead-time pengiriman, dan kontak WhatsApp sales.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`;
+      const canSpHdr = S().canAccessSubTab ? S().canAccessSubTab('faktur', 'sp') : seeCost;
       headerActions = `
         <button type="button" onclick="window.openSupplierPbfModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Supplier Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Supplier Baru</span></button>
         <button type="button" onclick="window.openKontakImportModal('supplier')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Import</span></button>
-        <button type="button" onclick="window.navigateView('defecta','sp')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg><span>Buat SP</span></button>
+        ${canSpHdr ? `<button type="button" onclick="window.navigateView('defecta','sp')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg><span>Buat SP</span></button>` : ''}
         ${exportBtns('exportMasterSupplier')}
         ${syncBtn}
       `;
@@ -4200,15 +4202,26 @@
 
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmMsg))) return;
 
+    const targetPairs = changes
+      .map((ch) => ({ ch, item: list.find((m) => m.id_obat === ch.id_obat) }))
+      .filter((x) => x.item);
+    const snapshots = _snapshotMasterObatFields(targetPairs.map((x) => x.item), ['golongan_bpom']);
+    const isDemoActive = typeof global.ONSDemoEngine !== 'undefined' && typeof API === 'function' && API() && typeof API().isDemoMode === 'function' && API().isDemoMode();
+    let prevDemoDbRaw = null;
+    let demoDbTouched = false;
+
     try {
-      changes.forEach((ch) => {
-        const target = list.find((m) => m.id_obat === ch.id_obat);
-        if (target) target.golongan_bpom = ch.new_gol;
+      targetPairs.forEach(({ ch, item }) => {
+        item.golongan_bpom = ch.new_gol;
       });
       _cachedMasterMeta.masterRef = null;
+      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
 
       // Update local DB hanya jika dalam mode demo
-      if (typeof global.ONSDemoEngine !== 'undefined' && typeof API === 'function' && API() && typeof API().isDemoMode === 'function' && API().isDemoMode()) {
+      if (isDemoActive) {
+        try {
+          if (typeof localStorage !== 'undefined') prevDemoDbRaw = localStorage.getItem('ons_farma_v10_demo_db');
+        } catch (_) {}
         const db = global.ONSDemoEngine.getDb();
         if (db && Array.isArray(db.master_obat)) {
           changes.forEach((ch) => {
@@ -4216,6 +4229,7 @@
             if (item) item.golongan_bpom = ch.new_gol;
           });
           localStorage.setItem('ons_farma_v10_demo_db', JSON.stringify(db));
+          demoDbTouched = true;
         }
       }
 
@@ -4224,12 +4238,23 @@
         catatan: 'Sinkronisasi Otomatis Golongan BPOM'
       }, { isWrite: true });
 
+      if (typeof S().saveState === 'function') S().saveState();
       global.toast(`Sukses memperbarui ${changes.length} golongan obat (Keras, OOT, Prekursor, dll.)!`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       global.renderActiveView();
     } catch (e) {
+      _restoreMasterObatFields(snapshots);
+      _cachedMasterMeta.masterRef = null;
+      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
+      if (demoDbTouched && typeof localStorage !== 'undefined') {
+        try {
+          if (prevDemoDbRaw !== null) localStorage.setItem('ons_farma_v10_demo_db', prevDemoDbRaw);
+          else localStorage.removeItem('ons_farma_v10_demo_db');
+        } catch (_) {}
+      }
+      if (typeof S().saveState === 'function') S().saveState();
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
       global.toast('Gagal menyinkronkan golongan obat ke server: ' + (e && e.message ? e.message : e), 'err');
-      global.renderActiveView();
     }
   };
 
@@ -13137,6 +13162,13 @@
       return S().isCriticalStock ? S().isCriticalStock(o, s) : s <= 0;
     });
 
+    const _isSpWaitingInv = (s) => {
+      if (typeof S().isSpWaitingStatus === 'function') return S().isSpWaitingStatus(s);
+      const stUp = String((s && s.status_sp) || '').trim().toUpperCase();
+      return stUp === '' || stUp === 'MENUNGGU_BARANG' || stUp === 'TERBIT' || stUp === 'DIKIRIM_PBF';
+    };
+    const spOpenCount = (st.suratPesanan || []).filter(_isSpWaitingInv).length;
+
     // 1. Executive Sub-Menu Header Navigation (Cockpit Bar)
     const subTabHeader = `
       <div class="ons-dash-tab-nav ons-view-enter" role="tablist" aria-label="Sub-Menu Pembelian &amp; Pengadaan Apotek">
@@ -13151,7 +13183,7 @@
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M9 14h6"/><path d="M9 18h6"/><path d="M9 10h6"/></svg>
             <span>Pesanan Pembelian (SP)</span>
             <span class="ons-dash-tab-badge font-mono-num">${(st.suratPesanan || []).length}</span>
-            ${(st.suratPesanan || []).filter(s => !s.status_sp || s.status_sp === 'MENUNGGU_BARANG' || s.status_sp === 'TERBIT').length > 0 ? `<span class="ons-dash-tab-badge font-mono-num bg-amber-500 text-white animate-pulse">${(st.suratPesanan || []).filter(s => !s.status_sp || s.status_sp === 'MENUNGGU_BARANG' || s.status_sp === 'TERBIT').length} Menunggu</span>` : ''}
+            ${spOpenCount > 0 ? `<span class="ons-dash-tab-badge font-mono-num bg-amber-500 text-white animate-pulse">${spOpenCount} Menunggu</span>` : ''}
           </button>
           <button type="button" onclick="window.setFakturTab('faktur')" class="ons-dash-tab-btn ${fakturTab === 'faktur' || fakturTab === 'input' || fakturTab === 'daftar' || fakturTab === 'harga' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
@@ -13236,7 +13268,6 @@
         </div>
       </div>`;
 
-    const spOpenCount = (st.suratPesanan || []).filter((s) => !s.status_sp || s.status_sp === 'MENUNGGU_BARANG' || s.status_sp === 'TERBIT').length;
     const pembelianGuideStrip = `
       <div class="ons-action-guide">
         <div class="ons-action-guide-inner">
@@ -15177,12 +15208,26 @@
     grnItems[idx][key] = ['hpp_unit', 'diskon_item', 'qty_dasar'].includes(key)
       ? (typeof val === 'number' ? val : (window.parseNumber ? window.parseNumber(val) : Number(val || 0)))
       : val;
+    if (key === 'hpp_unit' && grnItems[idx].is_bonus === true) {
+      grnItems[idx].hpp_unit = 0;
+    }
     if (key === 'id_obat') {
+      Object.keys(grnItems[idx]).forEach((k) => {
+        if (k === 'qty_sp' || k.indexOf('sp_') === 0) delete grnItems[idx][k];
+      });
       const o = S().AppState.masterObat.find((m) => m.id_obat === val);
       if (o) {
         grnItems[idx].nama_dagang = o.nama_dagang || '';
         grnItems[idx].satuan = o.satuan_1 || o.satuan_dasar || 'Unit';
-        grnItems[idx].hpp_unit = Number(o.hpp_terakhir || o.hpp_avg || grnItems[idx].hpp_unit);
+        const nextObHpp = Number(o.hpp_terakhir || o.hpp_avg || grnItems[idx].hpp_unit);
+        if (grnItems[idx].is_bonus === true) {
+          grnItems[idx].prev_hpp = nextObHpp;
+          grnItems[idx].hpp_unit = 0;
+        } else {
+          grnItems[idx].hpp_unit = nextObHpp;
+        }
+      } else if (grnItems[idx].is_bonus === true) {
+        grnItems[idx].hpp_unit = 0;
       }
       return global.renderActiveView();
     }
@@ -18695,11 +18740,14 @@
     const f = (st.fakturPbf || []).find((x) => x.id_beli === idBeliOrNoFaktur || x.no_faktur_pbf === idBeliOrNoFaktur || x.id_faktur === idBeliOrNoFaktur);
     if (!f) return global.toast('Faktur tidak ditemukan.', 'warn');
     grnActiveDraftId = '';
+    grnItems = [];
     const isKons = String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(f.status_bayar || '').toUpperCase() === 'KONSINYASI';
     _resetGrnHeader({
+      id_sp: '',
+      no_sp: '',
+      sp_status: '',
       id_pbf: f.id_pbf || '',
-      no_sp: f.no_sp || '',
-      no_faktur_pbf: (f.no_faktur_pbf || '') + '-COPY',
+      no_faktur_pbf: (f.no_faktur_pbf || f.id_beli || 'FK') + '-COPY',
       diskon_pbf: Number(f.diskon_pbf || 0),
       ppn_masukan: Number(f.ppn_masukan || 0),
       cashback: Number(f.cashback || 0),
@@ -18709,23 +18757,37 @@
       metode_pembayaran: f.metode_pembayaran || 'KREDIT',
       jenis_penerimaan: isKons ? 'KONSINYASI' : 'BELI_PUTUS',
       status_bayar: isKons ? 'KONSINYASI' : (String(f.metode_pembayaran || '').toUpperCase() === 'TUNAI' ? 'LUNAS' : 'BELUM_LUNAS'),
-      catatan: (f.catatan ? f.catatan + ' ' : '') + '(Duplikasi dari ' + f.no_faktur_pbf + ')'
+      catatan: (f.catatan ? f.catatan + ' ' : '') + '(Duplikasi dari ' + (f.no_faktur_pbf || f.id_beli || '-') + ')'
     });
-    ensureGrnInitialized();
-    const linkedBatches = _getFakturLinkedBatchesInv(st, f);
-    if (linkedBatches.length) {
-      grnItems = linkedBatches.map((b) => ({
+    const activeLinkedBatches = _getFakturLinkedBatchesInv(st, f);
+    const sourceBatches = activeLinkedBatches.length
+      ? activeLinkedBatches
+      : (_isCanceledFakturInv(f)
+        ? (Array.isArray(st.stokBatch) ? st.stokBatch : []).filter((b) => {
+            if (!b || !b.id_obat) return false;
+            const noF = String(f.no_faktur_pbf || '').trim();
+            const idF = String(f.id_faktur || '').trim();
+            const fCab = f.cabang_id ? String(f.cabang_id).trim() : '';
+            const matchesFak = (idF && String(b.id_faktur || '').trim() === idF) || (noF && String(b.no_faktur_pbf || '').trim() === noF);
+            if (!matchesFak) return false;
+            if (fCab && b.cabang_id && String(b.cabang_id).trim() !== fCab) return false;
+            return true;
+          })
+        : []);
+    if (sourceBatches.length) {
+      grnItems = sourceBatches.map((b) => ({
         id_obat: b.id_obat,
-        no_batch: b.no_batch + '-1',
+        no_batch: (b.no_batch || 'B') + '-1',
         tgl_kadaluarsa: b.tgl_kadaluarsa || '',
         qty_dasar: _getBatchInitialQtyInv(b) || 1,
         hpp_unit: Number(b.hpp_beli || 0),
         diskon_item: 0,
-        is_bonus: false
+        is_bonus: Boolean(b.is_bonus)
       }));
     }
+    ensureGrnInitialized();
     window.setFakturTab('input');
-    global.toast('Faktur ' + f.no_faktur_pbf + ' diduplikasi ke form input.', 'ok');
+    global.toast('Faktur ' + (f.no_faktur_pbf || f.id_beli) + ' diduplikasi ke form input.', 'ok');
   };
 
   global.cancelFaktur = (idBeliOrNoFaktur) => {
@@ -18850,7 +18912,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.148.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.149.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

@@ -1944,7 +1944,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const dosisMg = Math.max(0.1, Number(ing.dosis_mg || 1));
       const kekuatanMg = Math.max(0.1, Number(ing.kekuatan_mg || 1));
       const exactTabs = (Math.max(1, Number(racikanState.jumlahBungkus || 1)) * dosisMg) / kekuatanMg;
-      const bulat = Math.max(1, Math.ceil(exactTabs));
+      const bulat = _ceilRacikanTabs(exactTabs);
       const price1 = ob ? Number(ob.harga_jual_1 !== undefined && ob.harga_jual_1 !== '' ? ob.harga_jual_1 : (ob.harga_umum || 0)) : 0;
       const subHarga = ob ? bulat * price1 : 0;
       totalBahanRp += subHarga;
@@ -2485,6 +2485,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
   global.setKlinisFilter = (v) => { klinisFilter = v || 'SEMUA'; global.renderActiveView(); };
   global.setKlinisSearchQ = (v) => { klinisSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
+  function _ceilRacikanTabs(rawExact) {
+    return Math.max(1, Math.ceil(Number(Number(rawExact || 0).toFixed(6)) - 1e-9));
+  }
   function _refreshKlinisRacikanTotalsDom() {
     const st = S().AppState;
     let totalBahanRp = 0;
@@ -2494,7 +2497,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const dosis = Math.max(0.1, Number(ing.dosis_mg || 1));
       const kekuatan = Math.max(0.1, Number(ing.kekuatan_mg || 1));
       const exactTabs = (jmlBungkus * dosis) / kekuatan;
-      const bulat = Math.max(1, Math.ceil(exactTabs));
+      const bulat = _ceilRacikanTabs(exactTabs);
       const h1 = Number(ob.harga_jual_1 !== undefined && ob.harga_jual_1 !== '' ? ob.harga_jual_1 : (ob.harga_umum || 0));
       const subHarga = bulat * h1;
       totalBahanRp += subHarga;
@@ -2720,12 +2723,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const f = Math.max(1, Number(it.faktor_konversi || 1));
       usedBaseMap[it.id_obat] = (usedBaseMap[it.id_obat] || 0) + (Math.max(0, Number(it.qty || 0)) * f);
     });
+    const failedNames = [];
     const tierMode = cart.tier_harga || (cart.id_member && cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
     racikanState.ingredients.forEach((ing) => {
       if (!ing.id_obat) return;
       const dosisMg = Math.max(0.1, Number(ing.dosis_mg || 1));
       const kekuatanMg = Math.max(0.1, Number(ing.kekuatan_mg || 1));
-      const qtyBulat = Math.max(1, Math.ceil((Math.max(1, Number(racikanState.jumlahBungkus || 1)) * dosisMg) / kekuatanMg));
+      const qtyBulat = _ceilRacikanTabs((Math.max(1, Number(racikanState.jumlahBungkus || 1)) * dosisMg) / kekuatanMg);
       const obat = (st.masterObat || []).find((o) => o.id_obat === ing.id_obat);
       const avail = typeof S().getSellableStok === 'function' ? S().getSellableStok(ing.id_obat) : Number((obat && obat.stok) || 0);
       const curUsed = usedBaseMap[ing.id_obat] || 0;
@@ -2736,7 +2740,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       if (global.posAddToCart) {
         const prevItem = cart.items.find((i) => !i.racikan_nama && i.id_obat === ing.id_obat && Number(i.faktor_konversi || 1) === 1);
         const prevQty = prevItem ? Number(prevItem.qty || 0) : 0;
-        global.posAddToCart(ing.id_obat);
+        const okAdded = global.posAddToCart(ing.id_obat, { allowNegative: allowNeg });
+        if (okAdded === false) {
+          failedNames.push((obat && obat.nama_dagang) || ing.nama || ing.id_obat);
+          return;
+        }
         const added = cart.items.find((i) => !i.racikan_nama && i.id_obat === ing.id_obat && Number(i.faktor_konversi || 1) === 1);
         if (added) {
           added.qty = prevQty + qtyBulat;
@@ -2745,6 +2753,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           }
           usedBaseMap[ing.id_obat] = curUsed + qtyBulat;
           addedCount++;
+        } else {
+          failedNames.push((obat && obat.nama_dagang) || ing.nama || ing.id_obat);
         }
       }
     });
@@ -2759,10 +2769,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (skippedNames.length) {
       global.toast('Stok tidak cukup untuk: ' + skippedNames.join(', '), 'warn');
     }
+    if (failedNames.length) {
+      global.toast('Gagal menambahkan bahan ke keranjang POS: ' + failedNames.join(', '), 'warn');
+    }
     if (addedCount > 0) {
       global.toast(addedCount + ' bahan racikan masuk keranjang POS (+ tuslah & embalase ' + S().rp(jasaTot) + ')', 'ok');
       if (global.navigateView) global.navigateView('pos', 'kasir');
-    } else if (!skippedNames.length) {
+    } else if (!skippedNames.length && !failedNames.length) {
       global.toast('Pilih bahan obat terlebih dahulu sebelum mengirim ke POS.', 'warn');
     }
   };
@@ -3246,8 +3259,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     try { localStorage.setItem(key, JSON.stringify(arr || [])); } catch (e) {}
     const kvKey = _FIN_SHARED_KV_MAP[key];
     if (!skipCloud && kvKey && typeof global.onsSyncSharedList === 'function') {
-      global.onsSyncSharedList(kvKey, Array.isArray(arr) ? arr : [], 'replace');
+      return global.onsSyncSharedList(kvKey, Array.isArray(arr) ? arr : [], 'replace');
     }
+    return Promise.resolve();
   }
   function _defaultBankAkunFin() {
     try {
@@ -4398,10 +4412,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const isPkpFin = _normalizeStatusPkp(profFin.status_pkp) === 'PKP';
     const ppnRecordedFin = salesValid.reduce((s, p) => s + Number(p.pajak_ppn || 0), 0);
     const omzetForTaxFin = salesValid.reduce((s, p) => s + Number(p.grand_total || 0), 0);
+    const omzetNetPphFin = salesValid.reduce((s, p) => s + Math.max(0, Number(p.grand_total || 0) - Number(p.pajak_ppn || 0)), 0);
     const ppnKeluaran = ppnRecordedFin > 0 ? Math.round(ppnRecordedFin) : (isPkpFin ? Math.round((omzetForTaxFin * 11) / 111) : 0);
     const ppnMasukanFaktur = (st.fakturPbf || []).filter((f) => String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && inDateRange(f.tgl_terima || f.tgl_faktur || f.created_at)).reduce((s, f) => s + Number(f.ppn_masukan || 0), 0);
     const ppnKurangBayar = isPkpFin ? Math.max(0, ppnKeluaran - ppnMasukanFaktur) : 0;
-    const pphFinal = Math.round(omzetForTaxFin * 0.005);
+    const pphFinal = Math.round(omzetNetPphFin * 0.005);
 
     const openFakturPbf = (st.fakturPbf || []).filter((f) => Number(f.sisa_hutang || 0) > 0 && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && String(f.status_bayar || '').toUpperCase() !== 'KONSINYASI' && String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI');
     const manualUtang = _readFinLocalList(MANUAL_UTANG_KEY).filter((u) => Number(u.sisa_utang || 0) > 0);
@@ -4592,7 +4607,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       pageDesc = 'Pencatatan kas fisik laci kasir, rekening giro bank rekanan, saldo e-wallet QRIS, dan mutasi transfer saldo antar kas.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.openAddAkunKasModal()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold">+ Akun Kas Baru</button>
+        ${S().getRole() === 'Pemilik' ? '<button type="button" onclick="window.openAddAkunKasModal()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold">+ Akun Kas Baru</button>' : ''}
         <button type="button" onclick="window.exportAkunKasExcel()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold"><svg class="w-3.5 h-3.5 mr-1 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export Excel</button>
         ${syncBtn}
       `;
@@ -4723,6 +4738,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
   let akunKasJenisTemp = 'bank';
   global.openAddAkunKasModal = () => {
+    if (S().getRole && S().getRole() !== 'Pemilik') {
+      return global.toast('Akses dibatasi: hanya Pemilik yang dapat menambah akun kas atau rekening baru.', 'warn');
+    }
     akunKasJenisTemp = 'bank';
     S().openModal(`<div class="p-6 space-y-3.5 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
@@ -4756,10 +4774,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     });
   };
   global.saveAkunKasModal = async () => {
+    if (S().getRole && S().getRole() !== 'Pemilik') {
+      return global.toast('Akses dibatasi: hanya Pemilik yang dapat menyimpan akun kas baru.', 'warn');
+    }
     const nama = String((document.getElementById('akNamaInp') || {}).value || '').trim();
     if (!nama) return global.toast('Nama Akun Kas wajib diisi.', 'warn');
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Tambahkan Akun Kas baru "' + nama + '"?'))) return;
-    const list = _getKasAccountsList();
+    const prevRaw = (typeof localStorage !== 'undefined') ? localStorage.getItem(KAS_ACCOUNTS_KEY) : null;
+    const prevShared = (S().AppState && S().AppState.sharedSync && Array.isArray(S().AppState.sharedSync.kas_accounts))
+      ? S().AppState.sharedSync.kas_accounts.slice() : null;
+    const list = _getKasAccountsList().slice();
     list.push({
       id_akun: 'KAS-' + Date.now().toString().slice(-5),
       nama,
@@ -4770,10 +4794,25 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       saldo_awal: Math.max(0, Number((document.getElementById('akSaldoAwalInp') || {}).value || 0)),
       status: 'Aktif'
     });
-    _writeFinLocalList(KAS_ACCOUNTS_KEY, list);
-    S().closeModal();
-    global.toast('Akun Kas "' + nama + '" berhasil ditambahkan.', 'ok');
-    global.renderActiveView();
+    try {
+      const syncP = _writeFinLocalList(KAS_ACCOUNTS_KEY, list);
+      if (syncP && typeof syncP.then === 'function') await syncP;
+      S().closeModal();
+      global.toast('Akun Kas "' + nama + '" berhasil ditambahkan.', 'ok');
+      global.renderActiveView();
+    } catch (err) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          if (prevRaw === null) localStorage.removeItem(KAS_ACCOUNTS_KEY);
+          else localStorage.setItem(KAS_ACCOUNTS_KEY, prevRaw);
+        }
+        if (S().AppState && S().AppState.sharedSync) {
+          if (prevShared === null) delete S().AppState.sharedSync.kas_accounts;
+          else S().AppState.sharedSync.kas_accounts = prevShared;
+        }
+      } catch (_) {}
+      global.toast('Gagal menyimpan Akun Kas ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+    }
   };
 
   global.exportSipnapCsv = () => {
@@ -5708,7 +5747,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     _payHutangMultiTargets = allTargets;
     global.openPayHutangModal(allTargets[0].id_beli, fakIds, totSisa, { isMulti: true });
   };
-  global.printKuitansiPembayaranUtangA4 = (idJurnalOrRef) => {
+  global.printKuitansiPembayaranUtangA4 = (idJurnalOrRef, extraOpts) => {
     const st = S().AppState;
     const jurnalAll = st.jurnalKeuangan || [];
     const keyStr = String(idJurnalOrRef || '').trim();
@@ -5730,15 +5769,40 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const clean = stripRefTags(raw);
       return (raw && refCandidates.has(raw)) || (clean && refCandidates.has(clean));
     };
-    const revJurnal = jurnalAll.slice().reverse();
+    const parseJrnMs = (x) => {
+      const raw = String((x && (x.tanggal || x.created_at)) || '').trim();
+      if (!raw) return 0;
+      const norm = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? (raw + 'T00:00:00') : raw;
+      const ms = Date.parse(norm);
+      return Number.isFinite(ms) ? ms : 0;
+    };
+    const sortedJurnal = jurnalAll
+      .map((x, idx) => ({ x, idx, ms: parseJrnMs(x) }))
+      .filter((it) => it.x)
+      .sort((a, b) => (b.ms - a.ms) || (a.idx - b.idx))
+      .map((it) => it.x);
     const isPayJrn = (x) => {
       const jt = String((x && x.jenis_trx) || '').toUpperCase();
       return jt.includes('PEMBAYARAN_PBF') || jt.includes('PEMBAYARAN_UTANG');
     };
-    const j = revJurnal.find((x) => String(x.id_jurnal || '') === keyStr)
-      || revJurnal.find((x) => isPayJrn(x) && matchRef(x.referensi_id))
-      || revJurnal.find((x) => matchRef(x.referensi_id));
+    const explicitJrns = (extraOpts && Array.isArray(extraOpts.journals))
+      ? extraOpts.journals.filter(Boolean).slice().sort((a, b) => parseJrnMs(b) - parseJrnMs(a))
+      : [];
+    const j = explicitJrns[0]
+      || sortedJurnal.find((x) => String(x.id_jurnal || '') === keyStr)
+      || sortedJurnal.find((x) => isPayJrn(x) && matchRef(x.referensi_id))
+      || sortedJurnal.find((x) => matchRef(x.referensi_id));
     if (!j) return global.toast('Data transaksi pembayaran utang tidak ditemukan.', 'warn');
+    const isMultiReceipt = explicitJrns.length > 1;
+    const receiptNominal = isMultiReceipt
+      ? explicitJrns.reduce((s, r) => s + Number(r.nominal || 0), 0)
+      : Number(j.nominal || 0);
+    const receiptNoDisplay = isMultiReceipt
+      ? (explicitJrns.map((r) => r.id_jurnal).filter(Boolean).join(', ') || j.id_jurnal || 'BKK-001')
+      : (j.id_jurnal || 'BKK-001');
+    const receiptRefDisplay = isMultiReceipt
+      ? (explicitJrns.map((r) => r.referensi_id).filter(Boolean).join(', ') || j.referensi_id || '-')
+      : (j.referensi_id || '-');
 
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'APOTEK ONS FARMA';
@@ -5754,7 +5818,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           </div>
           <div style="text-align:right;">
             <div style="font-size:14px;font-weight:800;color:#059669;">BUKTI PENGELUARAN KAS / PEMBAYARAN UTANG</div>
-            <div style="font-size:11px;font-family:monospace;color:#334155;margin-top:3px;">No: ${S().esc(j.id_jurnal || 'BKK-001')}</div>
+            <div style="font-size:11px;font-family:monospace;color:#334155;margin-top:3px;">No: ${S().esc(receiptNoDisplay)}</div>
             <div style="font-size:10px;color:#64748b;">Tgl: ${S().esc(_localYmdFin(j.tanggal || '') || '-')}</div>
           </div>
         </div>
@@ -5763,11 +5827,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <div>
             <div style="color:#64748b;">Dibayarkan Kepada (Kreditur / PBF):</div>
             <div style="font-size:14px;font-weight:800;color:#0f172a;">${S().esc(j.kategori || j.referensi_id || 'Distributor Rekanan')}</div>
-            <div style="color:#475569;margin-top:4px;">No. Referensi Faktur: <b>${S().esc(j.referensi_id || '-')}</b></div>
+            <div style="color:#475569;margin-top:4px;">No. Referensi Faktur: <b>${S().esc(receiptRefDisplay)}</b></div>
           </div>
           <div style="text-align:right;">
             <div style="color:#64748b;">Total Pembayaran Utang:</div>
-            <div style="font-size:18px;font-weight:900;color:#059669;font-family:monospace;">${S().rp(j.nominal || 0)}</div>
+            <div style="font-size:18px;font-weight:900;color:#059669;font-family:monospace;">${S().rp(receiptNominal)}</div>
             <div style="color:#475569;margin-top:4px;">Akun Kas: <b>${S().esc(j.metode || 'TRANSFER_BANK')}</b></div>
           </div>
         </div>
@@ -5885,7 +5949,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         ? _payHutangMultiTargets.slice()
         : [mSingle
           ? { is_manual: true, id_utang: mSingle.id_utang, id_beli: mSingle.id_utang, no_faktur_pbf: mSingle.kode_faktur || mSingle.id_utang, id_pbf: mSingle.id_pbf || 'Supplier', sisa: Number(mSingle.sisa_utang || 0) }
-          : { is_manual: false, id_beli: idBeli, sisa: amt }];
+          : { is_manual: false, id_beli: idBeli, no_faktur_pbf: (fSingle && fSingle.no_faktur_pbf) || idBeli, sisa: amt }];
       // v18.139 (Paket 18 #3): nominal tidak boleh melebihi total sisa tagihan target.
       let totalSisaTarget = null;
       if (targets.length > 1) {
@@ -5937,10 +6001,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           }
         } else {
           const pbfRes = await API().callApi('finance.payHutangPbf', { id_beli: t.id_beli, nominal_bayar: payPiece, metode: met, id_akun: akunKas, ref_no: ref }, { isWrite: true });
-          if (pbfRes && pbfRes.jurnal_entry) {
-            createdJrns.push(pbfRes.jurnal_entry);
+          const pbfJrn = pbfRes && (pbfRes.jurnal_entry || pbfRes.jurnal || pbfRes.item);
+          if (pbfJrn) {
+            createdJrns.push(pbfJrn);
           } else {
-            const fakRef = (fSingle && fSingle.no_faktur_pbf) || t.no_faktur_pbf || t.id_beli;
+            const fakRef = t.no_faktur_pbf || (fSingle && fSingle.no_faktur_pbf) || t.id_beli;
             createdJrns.push({
               id_jurnal: 'JRN-LOC-' + Date.now() + '-' + i,
               tanggal: new Date().toISOString(),
@@ -5974,14 +6039,24 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         if (!Array.isArray(S().AppState.jurnalKeuangan)) S().AppState.jurnalKeuangan = [];
         const curJrn = S().AppState.jurnalKeuangan;
         createdJrns.forEach((cj) => {
-          const exists = curJrn.some((x) => x && (
+          const existing = curJrn.find((x) => x && (
             (cj.id_jurnal && x.id_jurnal === cj.id_jurnal) ||
             (x.referensi_id === cj.referensi_id && Number(x.nominal || 0) === Number(cj.nominal || 0) && String(x.jenis_trx || '') === String(cj.jenis_trx || ''))
           ));
-          if (!exists) curJrn.push(cj);
+          if (!existing) curJrn.unshift(cj);
+          else if (cj && existing.id_jurnal) cj.id_jurnal = existing.id_jurnal;
         });
       }
-      if (typeof global.printKuitansiPembayaranUtangA4 === 'function') global.printKuitansiPembayaranUtangA4(idBeli);
+      if (typeof global.printKuitansiPembayaranUtangA4 === 'function') {
+        if (createdJrns.length === 1 && createdJrns[0] && createdJrns[0].id_jurnal) {
+          global.printKuitansiPembayaranUtangA4(createdJrns[0].id_jurnal);
+        } else if (createdJrns.length > 1) {
+          const newestCj = createdJrns[createdJrns.length - 1];
+          global.printKuitansiPembayaranUtangA4((newestCj && newestCj.id_jurnal) || idBeli, { journals: createdJrns });
+        } else {
+          global.printKuitansiPembayaranUtangA4(idBeli);
+        }
+      }
     } catch (e) { global.toast(e.message, 'err'); }
   });
 
@@ -6935,20 +7010,27 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
     const dpJrnByInv = {};
     const shiftCashJrns = [];
+    const allowDateOnlySameDay = !(!actShift && Number.isFinite(latestClosedMsToday) && latestClosedMsToday > 0);
+    const effStartYmd = effectiveStartMs > 0 ? _localYmdFin(new Date(effectiveStartMs)) : todayIso;
     (st.jurnalKeuangan || []).forEach((j) => {
       if (!inShiftCab(j)) return;
       const jt = String(j.jenis_trx || '').toUpperCase();
-      if (jt !== 'KELUAR_RETUR_POS' && jt !== 'MASUK_PIUTANG') return;
+      if (jt !== 'KELUAR_RETUR_POS' && jt !== 'MASUK_PIUTANG' && jt !== 'MASUK_LAYANAN_KLINIS') return;
       const metStr = String(j.metode || '').trim().toUpperCase();
       const metNorm = metStr.replace(/[\s_-]+/g, ' ').trim();
       const isNonCashOrVault = metStr && /TRANSFER|QRIS|BANK|EDC|WALLET|E-?WALLET|GOPAY|OVO|DANA|SHOPEE|GIRO|DEBIT|KREDIT|CEK|VIRTUAL|NON_TUNAI|NON-TUNAI|BRANKAS|VAULT|KAS_UTAMA|KAS-02|BANK-01|WALLET-01/.test(metStr);
       const isCashMethodName = ['TUNAI', 'CASH', 'KAS LACI', 'KAS TUNAI', 'KAS TUNAI KASIR', 'KAS KASIR', 'LACI KASIR', 'KAS 01'].includes(metNorm);
       const hasKas01Ref = /\[AKUN:\s*KAS-01\s*\]/i.test(String(j.referensi_id || '')) || String(j.id_akun || '').toUpperCase().trim() === 'KAS-01';
       if (isNonCashOrVault || (!isCashMethodName && !hasKas01Ref)) return;
-      const rawJ = String(j.tanggal || j.created_at || '');
+      const rawJ = String(j.tanggal || j.created_at || '').trim();
       const jMs = _parseShiftDateMs(rawJ);
       if (effectiveStartMs > 0) {
-        if (!Number.isFinite(jMs) || jMs < effectiveStartMs) return;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(rawJ) && jt === 'MASUK_LAYANAN_KLINIS') {
+          if (!effStartYmd || rawJ < effStartYmd || rawJ > todayIso) return;
+          if (!allowDateOnlySameDay && rawJ === effStartYmd) return;
+        } else if (!Number.isFinite(jMs) || jMs < effectiveStartMs) {
+          return;
+        }
       } else {
         const jTgl = _localYmdFin(rawJ);
         if (!jTgl || jTgl !== todayIso) return;
@@ -7032,6 +7114,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         if (j.kategori.indexOf('DP Piutang POS') === 0) {
           if (!j.baseRefInv || !thisShiftPiutangInvSet[j.baseRefInv] || !dpJrnByInv[j.baseRefInv]) return;
         }
+        sisTunai += j.nomJ;
+      } else if (j.jt === 'MASUK_LAYANAN_KLINIS') {
         sisTunai += j.nomJ;
       }
     });
@@ -7996,8 +8080,12 @@ S. 2 dd 1 tab p.c
       }
       return total > 0 && total <= 500 ? total : 0;
     };
-    const items = rincian.split('--').map((block, idx) => {
-      const lines = block.trim().split('\n').filter(Boolean);
+    const rawBlocks = rincian.split('--').map((s) => s.trim()).filter(Boolean);
+    if (!rawBlocks.length) {
+      return global.toast('Rincian obat & signa belum valid (isi minimal 1 obat).', 'warn');
+    }
+    const items = rawBlocks.map((block, idx) => {
+      const lines = block.split('\n').filter(Boolean);
       const firstLine = lines[0] || ('Obat ' + (idx + 1));
       const secondLine = lines.slice(1).join(' ') || '-';
       const numMatch = firstLine.match(/\b(?:No\.?\s*|Qty\.?\s*)(\d+)\b/i);
@@ -8016,6 +8104,9 @@ S. 2 dd 1 tab p.c
         flag: isNeDet ? 'ne det' : (detCountMatch ? ('det ' + qtyAmbil) : 'det')
       };
     });
+    const allNeDet = items.every((it) => it.flag === 'ne det' || Number(it.qty_ambil || 0) <= 0);
+    const allFullDet = items.every((it) => it.flag !== 'ne det' && Number(it.qty_ambil || 0) >= Number(it.qty_resep || 0));
+    const derivedStatusSerah = allNeDet ? 'NE_DET' : (allFullDet ? 'DET_ORIG' : 'DET_SEBAGIAN');
 
     try {
       const res = await API().callApi('resep.copySave', {
@@ -8029,7 +8120,7 @@ S. 2 dd 1 tab p.c
         apoteker_nama: prof.nama_pemilik || 'Apoteker Penanggung Jawab',
         no_sipa: prof.sipa_pemilik || '-',
         items,
-        status_serah: 'DET_ORIG',
+        status_serah: derivedStatusSerah,
         tanda_iterasi: iter
       }, { isWrite: true });
       const savedObj = (res && res.item) || {
@@ -8042,7 +8133,7 @@ S. 2 dd 1 tab p.c
         apoteker_nama: prof.nama_pemilik || 'Apoteker Penanggung Jawab',
         no_sipa: prof.sipa_pemilik || '-',
         items_json: items,
-        status_serah: 'DET_ORIG',
+        status_serah: derivedStatusSerah,
         tanda_iterasi: iter
       };
       if (!Array.isArray(S().AppState.copyResep)) S().AppState.copyResep = [];
@@ -8467,6 +8558,65 @@ S. 2 dd 1 tab p.c
     `;
   }
 
+  let fullMutasiCache = { cabangId: '', attemptedKey: '', rows: null, loading: false, pendingKey: '', error: '' };
+
+  function _mutasiDedupeKey(m) {
+    if (!m) return '';
+    if (m.id_mutasi) return 'ID:' + String(m.id_mutasi).trim();
+    return 'C:' + [m.timestamp || m.tanggal || m.created_at || '', m.id_obat || '', m.jenis_mutasi || '', m.qty_ubah || 0, m.referensi_id || ''].join('|');
+  }
+
+  function _getMergedMutasiList(st) {
+    const boot = Array.isArray(st && st.mutasiStok) ? st.mutasiStok : [];
+    const curCab = String((st && st.cabangId) || '');
+    if (!Array.isArray(fullMutasiCache.rows) || fullMutasiCache.cabangId !== curCab) return boot;
+    const seen = new Set();
+    const out = [];
+    boot.forEach((m) => {
+      const k = _mutasiDedupeKey(m);
+      if (k && !seen.has(k)) { seen.add(k); out.push(m); }
+    });
+    fullMutasiCache.rows.forEach((m) => {
+      const k = _mutasiDedupeKey(m);
+      if (k && !seen.has(k)) { seen.add(k); out.push(m); }
+    });
+    return out;
+  }
+
+  global.refreshFullMutasiFromServer = async (force) => {
+    if (typeof API !== 'function' || !API() || typeof API().callApi !== 'function') return;
+    const st = S().AppState;
+    const curCab = String((st && st.cabangId) || '');
+    const bootList = Array.isArray(st && st.mutasiStok) ? st.mutasiStok : [];
+    const attemptKey = curCab + '|' + (bootList.length >= 200 ? '200+' : 'init');
+    if (fullMutasiCache.loading && fullMutasiCache.pendingKey === attemptKey) return;
+    if (!force && fullMutasiCache.attemptedKey === attemptKey) return;
+    fullMutasiCache.loading = true;
+    fullMutasiCache.pendingKey = attemptKey;
+    try {
+      const res = await API().callApi('stok.mutasiList', { cabang_id: st.cabangId, limit: 5000 });
+      const items = Array.isArray(res && res.items) ? res.items : (Array.isArray(res && res.rows) ? res.rows : []);
+      const prevSeen = new Set(bootList.map(_mutasiDedupeKey));
+      const addedAny = items.some((m) => {
+        const k = _mutasiDedupeKey(m);
+        return k && !prevSeen.has(k);
+      });
+      fullMutasiCache = { cabangId: curCab, attemptedKey: attemptKey, rows: items, loading: false, pendingKey: '', error: '' };
+      if (addedAny && S().AppState.activeView === 'sipnap' && (sipnapTab === 'pembelian' || sipnapTab === 'persediaan')) {
+        if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      }
+    } catch (e) {
+      fullMutasiCache = {
+        cabangId: curCab,
+        attemptedKey: attemptKey,
+        rows: (fullMutasiCache.cabangId === curCab ? fullMutasiCache.rows : null),
+        loading: false,
+        pendingKey: '',
+        error: (e && e.message) || 'gagal'
+      };
+    }
+  };
+
   function _buildLapBeliProductList(st, inRangeFn, searchQ) {
     const konsinyasiFakturRefSet = new Set();
     (st.fakturPbf || []).forEach((f) => {
@@ -8476,15 +8626,27 @@ S. 2 dd 1 tab p.c
         [f.no_faktur_pbf, f.id_beli, f.id_faktur].filter(Boolean).forEach((k) => konsinyasiFakturRefSet.add(String(k).trim()));
       }
     });
-    const mutasiBeli = (st.mutasiStok || []).filter((m) => {
+    const batchByIdMap = Object.create(null);
+    const konsinyasiBatchIdSet = new Set();
+    (st.stokBatch || []).forEach((b) => {
+      if (!b || !b.id_batch) return;
+      const bid = String(b.id_batch).trim();
+      batchByIdMap[bid] = b;
+      const isKonsFlag = String(b.is_konsinyasi || '').trim().toUpperCase();
+      if (b.is_konsinyasi === true || isKonsFlag === 'YA' || isKonsFlag === 'TRUE' || (b.no_faktur_pbf && konsinyasiFakturRefSet.has(String(b.no_faktur_pbf).trim()))) {
+        konsinyasiBatchIdSet.add(bid);
+      }
+    });
+    const mutasiBeli = _getMergedMutasiList(st).filter((m) => {
       const jm = String(m.jenis_mutasi || '').toUpperCase();
       if (jm.includes('KONSINYASI') || String(m.jenis_penerimaan || '').trim().toUpperCase() === 'KONSINYASI') return false;
+      if (m.id_batch && konsinyasiBatchIdSet.has(String(m.id_batch).trim())) return false;
       if (m.referensi_id) {
         const refRaw = String(m.referensi_id).trim();
         const refHead = refRaw.split(/\s+/)[0];
         if (konsinyasiFakturRefSet.has(refRaw) || (refHead && konsinyasiFakturRefSet.has(refHead))) return false;
       }
-      return (jm.includes('PEMBELIAN') || jm === 'BATAL_FAKTUR_PBF') && inRangeFn(m.timestamp || m.tanggal || m.created_at);
+      return (jm.includes('PEMBELIAN') || jm === 'BATAL_FAKTUR_PBF' || jm.includes('RETUR_PBF')) && inRangeFn(m.timestamp || m.tanggal || m.created_at);
     });
     const prodMap = {};
     mutasiBeli.forEach((m) => {
@@ -8499,17 +8661,28 @@ S. 2 dd 1 tab p.c
           golongan: gol,
           satuan: ob.satuan_dasar || 'Unit',
           qty: 0,
-          nilai: 0
+          nilai: 0,
+          fakturRefs: new Set()
         };
       }
       const jm = String(m.jenis_mutasi || '').toUpperCase();
-      const deltaQ = jm === 'BATAL_FAKTUR_PBF' ? -Math.abs(Number(m.qty_ubah || 0)) : Math.max(0, Number(m.qty_ubah || 0));
+      const deltaQ = (jm === 'BATAL_FAKTUR_PBF' || jm.includes('RETUR_PBF')) ? -Math.abs(Number(m.qty_ubah || 0)) : Math.max(0, Number(m.qty_ubah || 0));
       let unitCost = Number(m.hpp_saat_itu || m.hpp_terakhir || 0);
-      if (unitCost <= 0) {
-        const btMatch = (st.stokBatch || []).find((b) => String(b.id_obat) === String(id) && (!m.no_batch || String(b.no_batch) === String(m.no_batch)));
-        if (btMatch) unitCost = Number(btMatch.hpp_beli || 0);
+      if (unitCost <= 0 && jm.includes('RETUR_PBF') && m.catatan) {
+        const hm = String(m.catatan).match(/\[H_RETUR:\s*([\d.]+)\s*\]/i);
+        if (hm && Number(hm[1]) > 0) unitCost = Number(hm[1]);
       }
+      const btMatch = (m.id_batch && batchByIdMap[String(m.id_batch).trim()])
+        || (st.stokBatch || []).find((b) => String(b.id_obat) === String(id) && (!m.no_batch || String(b.no_batch) === String(m.no_batch)));
+      if (unitCost <= 0 && btMatch) unitCost = Number(btMatch.hpp_beli || 0);
       if (unitCost <= 0) unitCost = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
+      if (jm.includes('PEMBELIAN')) {
+        if (m.referensi_id) {
+          const refHead = String(m.referensi_id).trim().split(/\s+/)[0];
+          if (refHead) prodMap[id].fakturRefs.add(refHead);
+        }
+        if (btMatch && btMatch.no_faktur_pbf) prodMap[id].fakturRefs.add(String(btMatch.no_faktur_pbf).trim());
+      }
       prodMap[id].qty += deltaQ;
       prodMap[id].nilai += (deltaQ * unitCost);
     });
@@ -8563,6 +8736,17 @@ S. 2 dd 1 tab p.c
 
       varianCount = prodList.length;
       prodList.forEach((p) => { totalBeli += p.nilai; });
+      if (sq) {
+        if (!prodList.length) {
+          fakturCount = 0;
+        } else {
+          const matchedRefs = new Set();
+          prodList.forEach((p) => { if (p.fakturRefs) p.fakturRefs.forEach((r) => matchedRefs.add(r)); });
+          if (matchedRefs.size > 0) {
+            fakturCount = allFaktur.filter((f) => [f.no_faktur_pbf, f.id_beli, f.id_faktur].filter(Boolean).some((k) => matchedRefs.has(String(k).trim()))).length;
+          }
+        }
+      }
 
       tableHtml = `
         <div class="ons-table-wrap">
@@ -8608,6 +8792,7 @@ S. 2 dd 1 tab p.c
       });
       totalBeli = supList.reduce((acc, s) => acc + s.total, 0);
       varianCount = supList.length;
+      fakturCount = supList.reduce((acc, s) => acc + Number(s.count || 0), 0);
 
       tableHtml = `
         <div class="ons-table-wrap">
@@ -8644,6 +8829,7 @@ S. 2 dd 1 tab p.c
 
       totalBeli = filteredFaktur.reduce((acc, f) => acc + Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0), 0);
       varianCount = filteredFaktur.length;
+      fakturCount = filteredFaktur.length;
 
       tableHtml = `
         <div class="ons-table-wrap">
@@ -8884,10 +9070,11 @@ S. 2 dd 1 tab p.c
       if (lapStokDateTo && (!d || d > lapStokDateTo)) return false;
       return true;
     };
-    const muts = (st.mutasiStok || []).filter((m) => inRange(m.timestamp || m.tanggal || m.created_at));
+    const allMutasiStok = _getMergedMutasiList(st);
+    const muts = allMutasiStok.filter((m) => inRange(m.timestamp || m.tanggal || m.created_at));
     const postDeltaByObat = {};
     if (lapStokDateTo) {
-      (st.mutasiStok || []).forEach((m) => {
+      allMutasiStok.forEach((m) => {
         const d = _localYmdFin(m.timestamp || m.tanggal || m.created_at);
         if (d && d > lapStokDateTo && m.id_obat) {
           postDeltaByObat[String(m.id_obat)] = (postDeltaByObat[String(m.id_obat)] || 0) + Number(m.qty_ubah || 0);
@@ -9312,7 +9499,7 @@ S. 2 dd 1 tab p.c
   }
 
   function _buildSipnapRows(st, opts) {
-    const muts = st.mutasiStok || [];
+    const muts = _getMergedMutasiList(st);
     const activeMonth = (opts && opts.month !== undefined) ? String(opts.month || '').slice(0, 7) : (sipnapMonth || _localYmdFin().slice(0, 7));
     const golReq = String((opts && opts.gol) || sipnapGolFilter || 'SEMUA').toUpperCase().trim();
     const cabId = (opts && opts.cabangId) || (st.cabangId && st.cabangId !== 'ALL' ? String(st.cabangId) : '');
@@ -9327,11 +9514,16 @@ S. 2 dd 1 tab p.c
         const itemMuts = muts.filter((m) => String(m.id_obat) === String(o.id_obat) && (!cabId || !m.cabang_id || String(m.cabang_id) === cabId));
         let deltaAfter = 0;
         let masuk = 0;
+        let transferMasuk = 0;
         let keluar = 0;
+        let transferKeluar = 0;
         let musnah = 0;
         const pbfRefs = new Set();
         const resepRefs = new Set();
         itemMuts.forEach((m) => {
+          const jm = String(m.jenis_mutasi || '').toUpperCase();
+          if (jm.includes('RETUR_PBF') && String(m.catatan || '').includes('[Dari Karantina]')) return;
+          if (jm === 'RETUR_KARANTINA') return;
           const mMonth = m.timestamp ? _localYmdFin(m.timestamp).slice(0, 7) : '';
           const q = Number(m.qty_ubah || 0);
           if (activeMonth && mMonth && mMonth > activeMonth) {
@@ -9339,12 +9531,13 @@ S. 2 dd 1 tab p.c
             return;
           }
           if (activeMonth && mMonth && mMonth !== activeMonth) return;
-          const jm = String(m.jenis_mutasi || '').toUpperCase();
           if (q > 0) {
             if (jm.includes('RETUR_PENJUALAN')) {
               keluar -= q; // barang kembali dari pasien: mengurangi pengeluaran
-            } else if (jm.includes('OPNAME')) {
-              musnah -= q; // surplus opname mengimbangi selisih/pemusnahan
+            } else if (jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) {
+              musnah -= q; // surplus opname/penyesuaian mengimbangi selisih/pemusnahan
+            } else if (jm.includes('TRANSFER_MASUK')) {
+              transferMasuk += q;
             } else {
               masuk += q;
               if (m.referensi_id && (jm.includes('PEMBELIAN') || jm.includes('MASUK_PBF') || jm.includes('KONSINYASI_MASUK') || jm.includes('TUKAR_MASUK'))) pbfRefs.add(String(m.referensi_id).split(' ')[0]);
@@ -9352,7 +9545,9 @@ S. 2 dd 1 tab p.c
           } else if (q < 0) {
             if (jm.includes('BATAL_FAKTUR')) {
               masuk += q; // pembalikan penerimaan faktur (q negatif)
-            } else if (jm.includes('RECALL') || jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR') || jm.includes('MUSNAH') || jm.includes('OPNAME') || jm.includes('TRANSFER_KELUAR')) {
+            } else if (jm.includes('TRANSFER_KELUAR')) {
+              transferKeluar += Math.abs(q);
+            } else if (jm.includes('RECALL') || jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR') || jm.includes('MUSNAH') || jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) {
               musnah += Math.abs(q);
             } else {
               keluar += Math.abs(q);
@@ -9361,7 +9556,7 @@ S. 2 dd 1 tab p.c
           }
         });
         const sAkhir = Math.max(0, sNow - deltaAfter);
-        const sAwal = Math.max(0, sAkhir - masuk + keluar + musnah);
+        const sAwal = Math.max(0, sAkhir - masuk - transferMasuk + keluar + musnah + transferKeluar);
         return {
           kode: o.kode_kfa,
           nama: o.nama_dagang,
@@ -9369,7 +9564,9 @@ S. 2 dd 1 tab p.c
           satuan: o.satuan_dasar,
           awal: sAwal,
           masuk,
+          transfer_masuk: transferMasuk,
           keluar,
+          transfer_keluar: transferKeluar,
           musnah,
           akhir: sAkhir,
           sumber_pbf: Array.from(pbfRefs).join(', '),
@@ -9414,7 +9611,9 @@ S. 2 dd 1 tab p.c
         satuan: r.satuan,
         awal: Number(r.stok_awal || 0),
         masuk: Number(r.pemasukan_pbf || 0),
+        transfer_masuk: Number(r.transfer_masuk || 0),
         keluar: Number(r.pengeluaran_resep || 0),
+        transfer_keluar: Number(r.transfer_keluar || 0),
         musnah: Number(r.pemusnahan || 0),
         akhir: Number(r.stok_akhir || 0),
         sumber_pbf: r.sumber_pbf || '',
@@ -9442,6 +9641,13 @@ S. 2 dd 1 tab p.c
     }
     if (sipnapTab === 'narkotika') {
       setTimeout(() => { global.refreshSipnapFromServer(false).catch(() => {}); }, 0);
+    } else if (sipnapTab === 'pembelian' || sipnapTab === 'persediaan') {
+      const bootMutasi = Array.isArray(st.mutasiStok) ? st.mutasiStok : [];
+      const curCabMut = String(st.cabangId || '');
+      const attemptKeyMut = curCabMut + '|' + (bootMutasi.length >= 200 ? '200+' : 'init');
+      if (fullMutasiCache.cabangId !== curCabMut || fullMutasiCache.attemptedKey !== attemptKeyMut) {
+        setTimeout(() => { global.refreshFullMutasiFromServer(false).catch(() => {}); }, 0);
+      }
     }
     const sipnapRows = _getSipnapRows(st);
 
@@ -9866,7 +10072,9 @@ S. 2 dd 1 tab p.c
                     <th>Golongan</th>
                     <th>Stok Awal</th>
                     <th>Masuk PBF</th>
+                    <th>Trf Masuk</th>
                     <th>Keluar Resep</th>
+                    <th>Trf Keluar</th>
                     <th>Pemusnahan/Retur</th>
                     <th class="text-right">Stok Akhir</th>
                   </tr>
@@ -9881,10 +10089,12 @@ S. 2 dd 1 tab p.c
                     <td>${S().bpomBadge(r.gol)}</td>
                     <td class="font-mono-num text-xs">${r.awal}</td>
                     <td class="font-mono-num text-xs text-emerald-600 dark:text-emerald-400 font-bold">+${r.masuk}</td>
+                    <td class="font-mono-num text-xs text-teal-600 dark:text-teal-400 font-bold">+${Number(r.transfer_masuk || 0)}</td>
                     <td class="font-mono-num text-xs text-red-600 dark:text-red-400 font-bold">-${r.keluar}</td>
+                    <td class="font-mono-num text-xs text-amber-600 dark:text-amber-400 font-bold">-${Number(r.transfer_keluar || 0)}</td>
                     <td class="font-mono-num text-xs text-slate-400">${r.musnah}</td>
                     <td class="text-right font-mono-num text-xs font-extrabold text-blue-600 dark:text-blue-400">${r.akhir} ${S().esc(r.satuan)}</td>
-                  </tr>`).join('') : '<tr><td colspan="8" class="text-center py-8 text-xs text-slate-400">Tidak ada item golongan Narkotika/Psikotropika/Prekursor/OOT pada filter ini.</td></tr>'}
+                  </tr>`).join('') : '<tr><td colspan="10" class="text-center py-8 text-xs text-slate-400">Tidak ada item golongan Narkotika/Psikotropika/Prekursor/OOT pada filter ini.</td></tr>'}
                 </tbody>
               </table>
             </div>
@@ -10121,17 +10331,20 @@ S. 2 dd 1 tab p.c
         if (!hay.includes(sq)) return false;
       }
       return true;
+    }).sort((a, b) => String(b.tgl_terima || b.tgl_faktur || b.created_at || '').localeCompare(String(a.tgl_terima || a.tgl_faktur || a.created_at || '')));
+    const rows = filteredFaktur.map((f, idx) => {
+      const sisa = Number(f.sisa_hutang || 0);
+      return {
+        no: idx + 1,
+        no_faktur: f.no_faktur_pbf || f.id_beli || '-',
+        tanggal: S().formatTgl(f.tgl_terima || f.tgl_faktur, false),
+        supplier: _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf),
+        jatuh_tempo: f.tgl_jatuh_tempo ? S().formatTgl(f.tgl_jatuh_tempo, false) : '-',
+        total: Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0),
+        sisa,
+        status: sisa <= 0 ? 'LUNAS' : 'TEMPO'
+      };
     });
-    const rows = filteredFaktur.map((f, idx) => ({
-      no: idx + 1,
-      no_faktur: f.no_faktur_pbf || f.id_beli || '-',
-      tanggal: S().formatTgl(f.tgl_terima || f.tgl_faktur, false),
-      supplier: _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf),
-      jatuh_tempo: f.tgl_jatuh_tempo ? S().formatTgl(f.tgl_jatuh_tempo, false) : '-',
-      total: Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0),
-      sisa: Number(f.sisa_hutang || 0),
-      status: f.status_bayar || 'BELUM_LUNAS'
-    }));
     return S().exportDataset(fmt || 'xlsx', 'Laporan Pembelian PBF', `Laporan_Pembelian_${dTag}`, [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'no_faktur', label: 'No. Faktur PBF', type: 'text', width: 20 },
@@ -10451,7 +10664,9 @@ S. 2 dd 1 tab p.c
       { key: 'gol', label: 'Golongan', type: 'status', width: 16 },
       { key: 'awal', label: 'Stok Awal', type: 'int', sum: true, width: 13 },
       { key: 'masuk', label: 'Masuk PBF', type: 'int', sum: true, width: 13 },
+      { key: 'transfer_masuk', label: 'Transfer Masuk', type: 'int', sum: true, width: 14 },
       { key: 'keluar', label: 'Keluar Resep', type: 'int', sum: true, width: 14 },
+      { key: 'transfer_keluar', label: 'Transfer Keluar', type: 'int', sum: true, width: 14 },
       { key: 'musnah', label: 'Pemusnahan', type: 'int', sum: true, width: 14 },
       { key: 'akhir', label: 'Stok Akhir', type: 'int', sum: true, width: 13 },
       { key: 'sumber_pbf', label: 'Faktur PBF', type: 'text', width: 22 },
@@ -10489,7 +10704,9 @@ S. 2 dd 1 tab p.c
     <satuan>${_escXmlSipnap(r.satuan || '')}</satuan>
     <stok_awal>${Number(r.awal || 0)}</stok_awal>
     <pemasukan_pbf>${Number(r.masuk || 0)}</pemasukan_pbf>
+    <transfer_masuk>${Number(r.transfer_masuk || 0)}</transfer_masuk>
     <pengeluaran_resep>${Number(r.keluar || 0)}</pengeluaran_resep>
+    <transfer_keluar>${Number(r.transfer_keluar || 0)}</transfer_keluar>
     <pemusnahan_retur>${Number(r.musnah || 0)}</pemusnahan_retur>
     <stok_akhir>${Number(r.akhir || 0)}</stok_akhir>
     <faktur_pbf>${_escXmlSipnap(r.sumber_pbf || '')}</faktur_pbf>
@@ -10538,29 +10755,12 @@ S. 2 dd 1 tab p.c
     };
     const allPenjualanRows = st.penjualan || [];
     const validSales = allPenjualanRows.filter((p) => _isValidSaleFin(p) && inRange(p.tanggal || p.created_at));
-    const validSaleIds = new Set();
-    validSales.forEach((p) => {
-      [p.id_penjualan, p.kode_penjualan, p.id_transaksi, p.no_invoice].filter(Boolean).forEach((k) => validSaleIds.add(String(k)));
-    });
     const salesMap = {};
-    (st.detailPenjualan || []).forEach((d) => {
-      const detKeys = [d.id_penjualan, d.id_transaksi, d.kode_penjualan, d.no_invoice].filter(Boolean);
-      if (detKeys.length && allPenjualanRows.length > 0 && !detKeys.some((k) => validSaleIds.has(String(k)))) return;
-      const id = d.id_obat;
-      if (!id) return;
-      const soldQ = Number(d.qty || 0);
-      const q = Math.max(0, soldQ - Number(d.qty_retur || 0));
-      if (q <= 0) return;
-      if (!salesMap[id]) salesMap[id] = { qty: 0, omzet: 0, hpp: 0 };
-      const rawSub = Number(d.subtotal_item || (soldQ * Number(d.harga_jual || 0)));
-      const sub = soldQ > 0 ? Math.round(rawSub * (q / soldQ)) : 0;
-      const hpp = Number(d.hpp_unit || 0) * q;
-      salesMap[id].qty += q;
-      salesMap[id].omzet += sub;
-      salesMap[id].hpp += hpp;
+    _buildLapJualProductList(st, validSales, '').forEach((p) => {
+      salesMap[String(p.id_obat)] = { qty: p.qty, omzet: p.omzet, hpp: p.hpp };
     });
     const rows = (st.masterObat || []).map((o) => {
-      const s = salesMap[o.id_obat] || { qty: 0, omzet: 0, hpp: 0 };
+      const s = salesMap[String(o.id_obat)] || { qty: 0, omzet: 0, hpp: 0 };
       const stokSaatIni = S().getTotalStok(o.id_obat);
       const hppUnit = Number(o.hpp_terakhir || o.hpp_avg || 0);
       const nilaiStok = stokSaatIni * hppUnit;
@@ -15460,18 +15660,72 @@ S. 2 dd 1 tab p.c
       }
     }
 
+    const _findCacheUserMatch = (u) => {
+      if (!u || !Array.isArray(settingsCache.users)) return null;
+      const uid = u.id_user ? String(u.id_user) : '';
+      const uname = u.username ? String(u.username).toLowerCase() : '';
+      return settingsCache.users.find((su) => su && (
+        (uid && su.id_user && String(su.id_user) === uid) ||
+        (uname && su.username && String(su.username).toLowerCase() === uname)
+      )) || null;
+    };
+    const _findDirUserMatch = (u) => {
+      if (!u || !Array.isArray(S().AppState.staffDirectory)) return null;
+      const uid = u.id_user ? String(u.id_user) : '';
+      const uname = u.username ? String(u.username).toLowerCase() : '';
+      return S().AppState.staffDirectory.find((du) => du && (
+        (uid && du.id_user && String(du.id_user) === uid) ||
+        (uname && du.username && String(du.username).toLowerCase() === uname)
+      )) || null;
+    };
+
     const dirUsers = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
-    const affectedUsers = dirUsers.filter((u) => {
+    const cacheUsers = Array.isArray(settingsCache.users) ? settingsCache.users : [];
+    const combinedUsers = dirUsers.slice();
+    cacheUsers.forEach((cu) => {
+      if (!cu) return;
+      const dup = combinedUsers.some((du) => du && (
+        (cu.id_user && du.id_user && String(cu.id_user) === String(du.id_user)) ||
+        (cu.username && du.username && String(cu.username).toLowerCase() === String(du.username).toLowerCase())
+      ));
+      if (!dup) combinedUsers.push(cu);
+    });
+    const affectedUsers = combinedUsers.filter((u) => {
       if (!u) return false;
       const cr = String(u.custom_role || '').trim().toLowerCase();
       const jb = String(u.jabatan || '').trim().toLowerCase();
       return cr === norm || (!cr && jb === norm);
     });
+    const curU = S().AppState.user;
+    const prevCurCustomRole = curU ? curU.custom_role : undefined;
+    const prevCurHakAkses = curU ? (Array.isArray(curU.hak_akses) ? curU.hak_akses.slice() : curU.hak_akses) : undefined;
+    const failedUsers = [];
     for (const u of affectedUsers) {
+      const dirMatch = _findDirUserMatch(u);
+      const cacheMatch = _findCacheUserMatch(u);
+      const snap = {
+        uCustom: u.custom_role,
+        uHak: Array.isArray(u.hak_akses) ? u.hak_akses.slice() : u.hak_akses,
+        dCustom: dirMatch ? dirMatch.custom_role : undefined,
+        dHak: dirMatch ? (Array.isArray(dirMatch.hak_akses) ? dirMatch.hak_akses.slice() : dirMatch.hak_akses) : undefined,
+        cCustom: cacheMatch ? cacheMatch.custom_role : undefined,
+        cHak: cacheMatch ? (Array.isArray(cacheMatch.hak_akses) ? cacheMatch.hak_akses.slice() : cacheMatch.hak_akses) : undefined,
+        rbacId: (u.id_user && S().AppState.rbacPermissions) ? S().AppState.rbacPermissions[u.id_user] : undefined,
+        rbacUser: (u.username && S().AppState.rbacPermissions) ? S().AppState.rbacPermissions[String(u.username).toLowerCase()] : undefined
+      };
       const defRole = u.role || 'Kasir';
       const defPerms = _resolveRoleBasePerms(defRole, null);
-      if (String(u.custom_role || '').trim().toLowerCase() === norm) u.custom_role = '';
+      const nextCustom = String(u.custom_role || '').trim().toLowerCase() === norm ? '' : u.custom_role;
+      u.custom_role = nextCustom;
       u.hak_akses = defPerms.slice();
+      if (dirMatch && dirMatch !== u) {
+        dirMatch.custom_role = nextCustom;
+        dirMatch.hak_akses = defPerms.slice();
+      }
+      if (cacheMatch && cacheMatch !== u) {
+        cacheMatch.custom_role = nextCustom;
+        cacheMatch.hak_akses = defPerms.slice();
+      }
       if (S().AppState.rbacPermissions && typeof S().AppState.rbacPermissions === 'object') {
         if (u.id_user) S().AppState.rbacPermissions[u.id_user] = defPerms.slice();
         if (u.username) S().AppState.rbacPermissions[String(u.username).toLowerCase()] = defPerms.slice();
@@ -15486,10 +15740,55 @@ S. 2 dd 1 tab p.c
             custom_role: u.custom_role || '',
             hak_akses: defPerms
           }, { isWrite: true });
-        } catch (_) {}
+        } catch (userErr) {
+          u.custom_role = snap.uCustom;
+          u.hak_akses = snap.uHak;
+          if (dirMatch && dirMatch !== u) {
+            dirMatch.custom_role = snap.dCustom;
+            dirMatch.hak_akses = snap.dHak;
+          }
+          if (cacheMatch && cacheMatch !== u) {
+            cacheMatch.custom_role = snap.cCustom;
+            cacheMatch.hak_akses = snap.cHak;
+          }
+          if (S().AppState.rbacPermissions && typeof S().AppState.rbacPermissions === 'object') {
+            if (u.id_user) {
+              if (snap.rbacId === undefined) delete S().AppState.rbacPermissions[u.id_user];
+              else S().AppState.rbacPermissions[u.id_user] = snap.rbacId;
+            }
+            if (u.username) {
+              const uk = String(u.username).toLowerCase();
+              if (snap.rbacUser === undefined) delete S().AppState.rbacPermissions[uk];
+              else S().AppState.rbacPermissions[uk] = snap.rbacUser;
+            }
+          }
+          failedUsers.push({
+            username: u.username || u.id_user || 'staf',
+            error: (userErr && userErr.message) ? userErr.message : String(userErr || 'Gagal')
+          });
+        }
       }
     }
-    const curU = S().AppState.user;
+    if (failedUsers.length) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          if (prevCustomRaw === null) localStorage.removeItem('ons_custom_roles');
+          else localStorage.setItem('ons_custom_roles', prevCustomRaw);
+        }
+      } catch (_) {}
+      customRolesList = prevCustomList;
+      if (prevSettings && typeof S().setStoreSettings === 'function') S().setStoreSettings(prevSettings);
+      if (canCallCloud && prevSettings) {
+        try { await API().callApi('profil.save', { config_json: JSON.stringify(prevSettings) }, { isWrite: true }); } catch (_) {}
+      }
+      if (curU) {
+        curU.custom_role = prevCurCustomRole;
+        curU.hak_akses = prevCurHakAkses;
+      }
+      global.toast('Gagal memperbarui akun staf saat menghapus peran (' + failedUsers.map((x) => x.username).join(', ') + '): ' + failedUsers[0].error, 'err');
+      global.renderActiveView();
+      return;
+    }
     if (curU && (String(curU.custom_role || '').trim().toLowerCase() === norm || (!curU.custom_role && String(curU.jabatan || '').trim().toLowerCase() === norm))) {
       if (String(curU.custom_role || '').trim().toLowerCase() === norm) curU.custom_role = '';
       curU.hak_akses = _resolveRoleBasePerms(curU.role || 'Kasir', null);
@@ -15786,14 +16085,18 @@ S. 2 dd 1 tab p.c
     }
   };
 
+  const KASIR_LOCKED_PERM_KEYS = new Set(['billing', 'settings:profil', 'settings:konfigurasi', 'settings:metode-bayar', 'settings:vault']);
+
   // Modal Tambah Role & Hak Akses (Image 6)
   global.openAddRoleModal = (targetRole, readOnly) => {
+    const effectiveReadOnly = Boolean(readOnly) || (S().getRole && S().getRole() !== 'Pemilik');
     const isEdit = !!targetRole;
     const normRole = String(targetRole || '').toLowerCase().trim();
     const isAdminRole = normRole === 'admin' || normRole === 'pemilik';
     const isBuiltinApj = normRole === 'apj' || normRole === 'apoteker penanggung jawab';
     const isBuiltinKasir = normRole === 'kasir' || normRole === 'cashier';
     const isBuiltin = isAdminRole || isBuiltinApj || isBuiltinKasir;
+    const isKasirTarget = !isAdminRole && !isBuiltinApj;
     const displayName = isAdminRole ? 'admin' : (isBuiltinApj ? 'apoteker penanggung jawab' : (isBuiltinKasir ? 'cashier' : (targetRole || '')));
     const roleOvrMap = _getRolePermsOverridesMap();
 
@@ -15812,7 +16115,7 @@ S. 2 dd 1 tab p.c
     S().openModal(`
       <div class="rounded-xl overflow-hidden text-xs">
         <div class="p-4 flex items-center justify-between text-white" style="background:#0284c7">
-          <h3 class="font-bold text-sm text-white">${readOnly ? 'Lihat Hak Akses: ' + S().esc(displayName) : (isEdit ? 'Edit Role: ' + S().esc(displayName) : 'Tambah Role')}</h3>
+          <h3 class="font-bold text-sm text-white">${effectiveReadOnly ? 'Lihat Hak Akses: ' + S().esc(displayName) : (isEdit ? 'Edit Role: ' + S().esc(displayName) : 'Tambah Role')}</h3>
           <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-white hover:opacity-80 text-xl font-bold">&times;</button>
         </div>
 
@@ -15821,7 +16124,7 @@ S. 2 dd 1 tab p.c
 
           <div>
             <label class="block font-semibold mb-1 text-slate-700 dark:text-slate-200">Nama Role*</label>
-            <input type="text" id="modalRoleName" value="${S().esc(displayName)}" ${readOnly || isBuiltin ? 'readonly' : ''} placeholder="Masukkan nama peran" class="ons-input text-xs w-full"/>
+            <input type="text" id="modalRoleName" value="${S().esc(displayName)}" ${effectiveReadOnly || isBuiltin ? 'readonly' : ''} placeholder="Masukkan nama peran" class="ons-input text-xs w-full"/>
           </div>
 
           <div>
@@ -15838,27 +16141,30 @@ S. 2 dd 1 tab p.c
               <div class="rounded-lg border bg-white dark:bg-slate-900 overflow-hidden" style="border-color:var(--ons-border)">
                 <div class="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 flex items-center justify-between font-bold text-xs text-slate-800 dark:text-slate-100">
                   <span class="flex items-center gap-1.5">&#9662; ${S().esc(grp.group)}</span>
-                  ${readOnly ? '' : `<button type="button" onclick="window.toggleGroupPerms('${S().escJs(grp.group)}', true)" class="text-[11px] text-blue-600 hover:underline font-semibold">Aktifkan Semua</button>`}
+                  ${effectiveReadOnly ? '' : `<button type="button" onclick="window.toggleGroupPerms('${S().escJs(grp.group)}', true)" class="text-[11px] text-blue-600 hover:underline font-semibold">Aktifkan Semua</button>`}
                 </div>
                 <div class="p-2 space-y-3">
                   ${grp.subgroups.map((sub) => `
                     <div class="space-y-1">
                       <div class="px-2 py-1 flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200">
                         <span class="flex items-center gap-1.5">&#9662; ${S().esc(sub.name)}</span>
-                        ${readOnly ? '' : `<button type="button" onclick="window.toggleSubgroupPerms('${S().escJs(sub.id)}', true)" class="text-[11px] text-blue-600 hover:underline font-semibold">Aktifkan Semua</button>`}
+                        ${effectiveReadOnly ? '' : `<button type="button" onclick="window.toggleSubgroupPerms('${S().escJs(sub.id)}', true)" class="text-[11px] text-blue-600 hover:underline font-semibold">Aktifkan Semua</button>`}
                       </div>
                       <div class="space-y-1 pl-4">
                         ${sub.items.map((item) => {
                           const strictCompoundOnly = item.key === 'gudang:opname' || item.key === 'gudang:penyesuaian' || item.key === 'gudang:transfer' || item.key === 'settings:audit';
-                          const isChecked = isAdminRole || activePermKeys.includes(item.key) || (!strictCompoundOnly && activePermKeys.includes(item.key.split(':')[0]));
+                          const isSupervisorLocked = isKasirTarget && KASIR_LOCKED_PERM_KEYS.has(item.key);
+                          const isChecked = !isSupervisorLocked && (isAdminRole || activePermKeys.includes(item.key) || (!strictCompoundOnly && activePermKeys.includes(item.key.split(':')[0])));
+                          const isDisabled = effectiveReadOnly || isAdminRole || isSupervisorLocked;
                           return `
-                            <div class="flex items-center justify-between py-1.5 px-3 rounded hover:bg-slate-50 dark:hover:bg-slate-800/50 role-perm-item" data-perm-key="${item.key}" data-perm-label="${item.label.toLowerCase()}">
-                              <div class="flex items-center gap-2">
+                            <div class="flex items-center justify-between py-1.5 px-3 rounded hover:bg-slate-50 dark:hover:bg-slate-800/50 role-perm-item ${isSupervisorLocked ? 'opacity-60' : ''}" data-perm-key="${item.key}" data-perm-label="${item.label.toLowerCase()}" ${isSupervisorLocked ? 'data-supervisor-only="1"' : ''}>
+                              <div class="flex items-center gap-2 flex-wrap">
                                 <span class="text-[10px] px-1.5 py-0.5 rounded border border-slate-300 text-slate-500 bg-slate-50 dark:bg-slate-800 dark:border-slate-700">Halaman</span>
                                 <span class="text-xs text-slate-700 dark:text-slate-200">${S().esc(item.label)}</span>
+                                ${isSupervisorLocked ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold" title="Khusus Pemilik / APJ">Khusus Pemilik / APJ</span>' : ''}
                               </div>
-                              <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" value="${item.key}" class="sr-only peer role-perm-toggle" data-subgroup="${sub.id}" data-group="${grp.group}" ${isChecked ? 'checked' : ''} ${readOnly || isAdminRole ? 'disabled' : ''}/>
+                              <label class="relative inline-flex items-center ${isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'}">
+                                <input type="checkbox" value="${item.key}" class="sr-only peer role-perm-toggle" data-subgroup="${sub.id}" data-group="${grp.group}" ${isSupervisorLocked ? 'data-supervisor-locked="1"' : ''} ${isChecked ? 'checked' : ''} ${isDisabled ? 'disabled' : ''}/>
                                 <div class="w-8 h-4 bg-slate-300 peer-focus:outline-none rounded-full peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
                               </label>
                             </div>
@@ -15874,8 +16180,8 @@ S. 2 dd 1 tab p.c
         </div>
 
         <div class="px-6 py-3.5 bg-slate-50 dark:bg-slate-900/60 border-t flex justify-end items-center gap-3" style="border-color:var(--ons-border)">
-          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">${readOnly ? 'Tutup' : 'Batal'}</button>
-          ${readOnly || isAdminRole ? '' : `<button type="button" onclick="window.saveRoleMatrixFromModal()" class="ons-btn text-white text-xs font-bold px-6 py-2 rounded-lg shadow-sm" style="background:#0D9488">Simpan</button>`}
+          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">${effectiveReadOnly ? 'Tutup' : 'Batal'}</button>
+          ${effectiveReadOnly || isAdminRole ? '' : `<button type="button" onclick="window.saveRoleMatrixFromModal()" class="ons-btn text-white text-xs font-bold px-6 py-2 rounded-lg shadow-sm" style="background:#0D9488">Simpan</button>`}
         </div>
       </div>
     `, '680px');
@@ -15894,27 +16200,53 @@ S. 2 dd 1 tab p.c
   global.toggleSubgroupPerms = (subgroupId, checkAll) => {
     const items = document.querySelectorAll(`.role-perm-toggle[data-subgroup="${subgroupId}"]`);
     if (!items.length) return;
-    const anyUnchecked = Array.from(items).some((el) => !el.checked);
+    const anyUnchecked = Array.from(items).some((el) => !el.disabled && !el.checked);
     items.forEach((el) => { if (!el.disabled) el.checked = anyUnchecked; });
   };
 
   global.toggleGroupPerms = (groupName, checkAll) => {
     const items = document.querySelectorAll(`.role-perm-toggle[data-group="${groupName}"]`);
     if (!items.length) return;
-    const anyUnchecked = Array.from(items).some((el) => !el.checked);
+    const anyUnchecked = Array.from(items).some((el) => !el.disabled && !el.checked);
     items.forEach((el) => { if (!el.disabled) el.checked = anyUnchecked; });
   };
 
   async function _propagateRolePermsToStaff(matchedStaff, checkedPerms, isBuiltIn, normRoleKey) {
     if (!S().AppState.rbacPermissions || typeof S().AppState.rbacPermissions !== 'object') S().AppState.rbacPermissions = {};
+    const _findCacheMatch = (u) => {
+      if (!u || !Array.isArray(settingsCache.users)) return null;
+      const uid = u.id_user ? String(u.id_user) : '';
+      const uname = u.username ? String(u.username).toLowerCase() : '';
+      return settingsCache.users.find((su) => su && (
+        (uid && su.id_user && String(su.id_user) === uid) ||
+        (uname && su.username && String(su.username).toLowerCase() === uname)
+      )) || null;
+    };
+    const _findDirMatch = (u) => {
+      if (!u || !Array.isArray(S().AppState.staffDirectory)) return null;
+      const uid = u.id_user ? String(u.id_user) : '';
+      const uname = u.username ? String(u.username).toLowerCase() : '';
+      return S().AppState.staffDirectory.find((du) => du && (
+        (uid && du.id_user && String(du.id_user) === uid) ||
+        (uname && du.username && String(du.username).toLowerCase() === uname)
+      )) || null;
+    };
     const prevMap = new Map();
     matchedStaff.forEach((u) => {
+      const cacheMatch = _findCacheMatch(u);
+      const dirMatch = _findDirMatch(u);
       prevMap.set(u, {
         hak_akses: Array.isArray(u.hak_akses) ? u.hak_akses.slice() : u.hak_akses,
+        dirMatch,
+        dirHak: dirMatch ? (Array.isArray(dirMatch.hak_akses) ? dirMatch.hak_akses.slice() : dirMatch.hak_akses) : undefined,
+        cacheMatch,
+        cacheHak: cacheMatch ? (Array.isArray(cacheMatch.hak_akses) ? cacheMatch.hak_akses.slice() : cacheMatch.hak_akses) : undefined,
         rbacId: u.id_user ? S().AppState.rbacPermissions[u.id_user] : undefined,
         rbacUser: u.username ? S().AppState.rbacPermissions[String(u.username).toLowerCase()] : undefined
       });
       u.hak_akses = checkedPerms.slice();
+      if (dirMatch && dirMatch !== u) dirMatch.hak_akses = checkedPerms.slice();
+      if (cacheMatch && cacheMatch !== u) cacheMatch.hak_akses = checkedPerms.slice();
       if (u.id_user) S().AppState.rbacPermissions[u.id_user] = checkedPerms.slice();
       if (u.username) S().AppState.rbacPermissions[String(u.username).toLowerCase()] = checkedPerms.slice();
     });
@@ -15943,6 +16275,8 @@ S. 2 dd 1 tab p.c
           const snap = prevMap.get(u);
           if (snap) {
             u.hak_akses = snap.hak_akses;
+            if (snap.dirMatch && snap.dirMatch !== u) snap.dirMatch.hak_akses = snap.dirHak;
+            if (snap.cacheMatch && snap.cacheMatch !== u) snap.cacheMatch.hak_akses = snap.cacheHak;
             if (u.id_user) {
               if (snap.rbacId === undefined) delete S().AppState.rbacPermissions[u.id_user];
               else S().AppState.rbacPermissions[u.id_user] = snap.rbacId;
@@ -15968,6 +16302,10 @@ S. 2 dd 1 tab p.c
   }
 
   global.saveRoleMatrixFromModal = async () => {
+    if (S().getRole && S().getRole() !== 'Pemilik') {
+      global.toast('Akses dibatasi: hanya Pemilik yang dapat mengubah matriks peran & hak akses.', 'warn');
+      return;
+    }
     const prevOvrRaw = (typeof localStorage !== 'undefined') ? localStorage.getItem('ons_role_perms_overrides') : null;
     const prevCustomRaw = (typeof localStorage !== 'undefined') ? localStorage.getItem('ons_custom_roles') : null;
     const prevCustomList = Array.isArray(customRolesList) ? customRolesList.slice() : customRolesList;
@@ -15992,12 +16330,25 @@ S. 2 dd 1 tab p.c
       const name = (document.getElementById('modalRoleName') || {}).value.trim();
       if (!name) throw new Error('Nama role wajib diisi.');
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan peran & hak akses "' + name + '"?'))) return;
-      const checkedPerms = Array.from(document.querySelectorAll('.role-perm-toggle:checked')).map((c) => c.value);
-
       const norm = name.toLowerCase();
+      const isKasirTargetSave = !['admin', 'pemilik', 'apj', 'apoteker penanggung jawab'].includes(norm);
+      const rawChecked = Array.from(document.querySelectorAll('.role-perm-toggle:checked')).map((c) => c.value);
+      const checkedPerms = isKasirTargetSave ? rawChecked.filter((k) => !KASIR_LOCKED_PERM_KEYS.has(k)) : rawChecked;
+
       let patchObj;
       let matchedStaff = [];
       let isBuiltIn = false;
+      const dirStaff = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
+      const cacheStaff = Array.isArray(settingsCache.users) ? settingsCache.users : [];
+      const allStaffPool = dirStaff.slice();
+      cacheStaff.forEach((cu) => {
+        if (!cu) return;
+        const dup = allStaffPool.some((du) => du && (
+          (cu.id_user && du.id_user && String(cu.id_user) === String(du.id_user)) ||
+          (cu.username && du.username && String(cu.username).toLowerCase() === String(du.username).toLowerCase())
+        ));
+        if (!dup) allStaffPool.push(cu);
+      });
 
       if (['apj', 'apoteker penanggung jawab', 'kasir', 'cashier'].includes(norm)) {
         isBuiltIn = true;
@@ -16006,9 +16357,8 @@ S. 2 dd 1 tab p.c
         ovr[key] = checkedPerms;
         try { localStorage.setItem('ons_role_perms_overrides', JSON.stringify(ovr)); } catch (_) {}
         patchObj = { role_perms_overrides: ovr };
-        const allStaffBuilt = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
         const targetRoleLow = key.includes('apj') ? 'apj' : 'kasir';
-        matchedStaff = allStaffBuilt.filter((u) => !String(u.custom_role || '').trim() && String(u.role || '').toLowerCase() === targetRoleLow);
+        matchedStaff = allStaffPool.filter((u) => !String(u.custom_role || '').trim() && String(u.role || '').toLowerCase() === targetRoleLow);
       } else {
         const customRoles = getCustomRoles().slice();
         const existIdx = customRoles.findIndex((r) => r.name.toLowerCase() === norm);
@@ -16020,8 +16370,7 @@ S. 2 dd 1 tab p.c
         customRolesList = customRoles;
         try { localStorage.setItem('ons_custom_roles', JSON.stringify(customRoles)); } catch (e) {}
         patchObj = { custom_roles: customRoles };
-        const allStaff = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
-        matchedStaff = allStaff.filter((u) => {
+        matchedStaff = allStaffPool.filter((u) => {
           const cr = String(u.custom_role || u.jabatan || '').trim().toLowerCase();
           return cr && cr === norm;
         });
@@ -16036,7 +16385,7 @@ S. 2 dd 1 tab p.c
         (typeof API().isDemoMode !== 'function' || !API().isDemoMode()) &&
         (typeof API().getSession !== 'function' || API().getSession())
       );
-      if (canCallCloud && ['Pemilik', 'APJ'].includes(S().getRole())) {
+      if (canCallCloud && S().getRole() === 'Pemilik') {
         try {
           await API().callApi('profil.save', { config_json: JSON.stringify(mergedSettings) }, { isWrite: true });
         } catch (cloudErr) {
@@ -16542,7 +16891,7 @@ S. 2 dd 1 tab p.c
                   </div>
                 </div>
                 <div class="flex flex-col sm:flex-row gap-2 pt-1">
-                  <button type="button" onclick="window.openKoordinatModal()" class="ons-btn text-white text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow-sm flex-1 hover:brightness-110 active:scale-95 transition-all" style="background:#2563EB">
+                  <button type="button" ${canEdit ? '' : 'disabled'} onclick="window.openKoordinatModal()" class="ons-btn text-white text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center justify-center gap-1.5 shadow-sm flex-1 transition-all ${canEdit ? 'hover:brightness-110 active:scale-95' : 'opacity-50 cursor-not-allowed'}" style="background:#2563EB">
                     <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>
                     <span>Atur Titik Koordinat &amp; Lokasi Outlet di Peta</span>
                   </button>
@@ -16560,10 +16909,10 @@ S. 2 dd 1 tab p.c
                 </div>
                 <input id="profJamOps" ${ro} class="ons-input text-xs w-full font-semibold text-slate-900 dark:text-white" value="${S().esc(merged.jam_operasional || '')}" placeholder="Contoh: Setiap Hari 07:30 - 22:00 WITA"/>
                 <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                  <button type="button" onclick="window.setProfileJamOpsPreset('Setiap Hari 07:30 - 22:00 WITA')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700 transition-all inline-flex items-center gap-1"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Setiap Hari 07:30 - 22:00</button>
-                  <button type="button" onclick="window.setProfileJamOpsPreset('24 Jam Non-Stop (Pelayanan Siaga)')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700 transition-all inline-flex items-center gap-1"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>24 Jam Non-Stop</button>
-                  <button type="button" onclick="window.setProfileJamOpsPreset('Senin - Sabtu 08:00 - 21:00 WITA')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700 transition-all inline-flex items-center gap-1"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Senin - Sabtu 08:00 - 21:00</button>
-                  <button type="button" onclick="window.setProfileJamOpsPreset('08:00 - 22:00 WITA')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-sky-300 border border-slate-200 dark:border-slate-700 transition-all inline-flex items-center gap-1"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>08:00 - 22:00 WITA</button>
+                  <button type="button" ${canEdit ? '' : 'disabled'} onclick="window.setProfileJamOpsPreset('Setiap Hari 07:30 - 22:00 WITA')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all inline-flex items-center gap-1 ${canEdit ? 'hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-sky-300' : 'opacity-50 cursor-not-allowed'}"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Setiap Hari 07:30 - 22:00</button>
+                  <button type="button" ${canEdit ? '' : 'disabled'} onclick="window.setProfileJamOpsPreset('24 Jam Non-Stop (Pelayanan Siaga)')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all inline-flex items-center gap-1 ${canEdit ? 'hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-sky-300' : 'opacity-50 cursor-not-allowed'}"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>24 Jam Non-Stop</button>
+                  <button type="button" ${canEdit ? '' : 'disabled'} onclick="window.setProfileJamOpsPreset('Senin - Sabtu 08:00 - 21:00 WITA')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all inline-flex items-center gap-1 ${canEdit ? 'hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-sky-300' : 'opacity-50 cursor-not-allowed'}"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Senin - Sabtu 08:00 - 21:00</button>
+                  <button type="button" ${canEdit ? '' : 'disabled'} onclick="window.setProfileJamOpsPreset('08:00 - 22:00 WITA')" class="px-2.5 py-1 rounded-lg text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all inline-flex items-center gap-1 ${canEdit ? 'hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/40 dark:hover:text-sky-300' : 'opacity-50 cursor-not-allowed'}"><svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>08:00 - 22:00 WITA</button>
                 </div>
               </div>
             </div>
@@ -17266,6 +17615,9 @@ S. 2 dd 1 tab p.c
     if (!clean) return;
     const list = typeof _getKasAccountsList === 'function' ? _getKasAccountsList() : [];
     const existing = list.find((a) => String(a.nama || '').trim().toLowerCase() === clean.toLowerCase());
+    const prevRaw = (typeof localStorage !== 'undefined') ? localStorage.getItem(KAS_ACCOUNTS_KEY) : null;
+    const prevShared = (S().AppState && S().AppState.sharedSync && Array.isArray(S().AppState.sharedSync.kas_accounts))
+      ? S().AppState.sharedSync.kas_accounts.slice() : null;
     if (!existing) {
       list.push({
         id_akun: 'KAS-' + Date.now().toString().slice(-5),
@@ -17277,7 +17629,22 @@ S. 2 dd 1 tab p.c
         saldo_awal: 0,
         status: 'Aktif'
       });
-      if (typeof _writeFinLocalList === 'function') _writeFinLocalList(KAS_ACCOUNTS_KEY, list);
+      try {
+        const syncP = typeof _writeFinLocalList === 'function' ? _writeFinLocalList(KAS_ACCOUNTS_KEY, list) : null;
+        if (syncP && typeof syncP.then === 'function') await syncP;
+      } catch (err) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            if (prevRaw === null) localStorage.removeItem(KAS_ACCOUNTS_KEY);
+            else localStorage.setItem(KAS_ACCOUNTS_KEY, prevRaw);
+          }
+          if (S().AppState && S().AppState.sharedSync) {
+            if (prevShared === null) delete S().AppState.sharedSync.kas_accounts;
+            else S().AppState.sharedSync.kas_accounts = prevShared;
+          }
+        } catch (_) {}
+        return global.toast('Gagal menyimpan akun kas ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+      }
     }
     const sel = document.getElementById('modalPayTargetAkun');
     if (sel) {
@@ -18082,7 +18449,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.148.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.149.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -18417,6 +18784,10 @@ S. 2 dd 1 tab p.c
   };
 
   global.setProfileJamOpsPreset = (preset) => {
+    if (!['Pemilik', 'APJ'].includes(S().getRole())) {
+      global.toast && global.toast('Akses dibatasi: hanya Pemilik/APJ yang dapat mengubah jam operasional apotek.', 'warn');
+      return;
+    }
     const el = document.getElementById('profJamOps');
     if (el) {
       el.value = preset;
@@ -18474,6 +18845,19 @@ S. 2 dd 1 tab p.c
     s = s.replace(/\s+/g, ' ').replace(/[:;,]+$/, '').trim();
     if (maxLen && s.length > maxLen) s = s.slice(0, maxLen).trim();
     return s;
+  }
+
+  function _extractDocKota(text, allowKpp) {
+    const rx = allowKpp
+      ? /\b(?:Kabupaten\s*\/?\s*Kota|Kab\.?\s*\/\s*Kota|Kota|Kabupaten|KPP\s+Pratama)\s*[:.]\s*([A-Za-z .'-]{3,45})/i
+      : /\b(?:Kabupaten\s*\/?\s*Kota|Kab\.?\s*\/\s*Kota|Kota|Kabupaten)\s*[:.]\s*([A-Za-z .'-]{3,50})/i;
+    const val = _extractDocLine(text, rx, allowKpp ? 45 : 50);
+    if (val) return val;
+    const regPref = String(text || '').match(/^\s*PEMERINTAH\s+(?:KOTA|KABUPATEN)\s+([A-Z][A-Za-z .'-]{2,35})\s*$/im);
+    if (regPref && regPref[1] && !/^(?:INDONESIA|REPUBLIK|PROVINSI|DAERAH|DINAS|SURAT|IZIN|APOTEK|DAN|ATAU)\b/i.test(regPref[1].trim())) {
+      return _cleanDocFieldVal(regPref[1], 45);
+    }
+    return '';
   }
 
   function _extractDocLine(text, labelRegex, maxLen) {
@@ -18645,7 +19029,7 @@ S. 2 dd 1 tab p.c
       }
       const alamat = _extractDocLine(text, /\b(?:Alamat(?:\s+Apotek|\s+Sarana|\s+Usaha)?|Lokasi)\s*[:.]?\s*([^\n]{8,140})/i, 130);
       add('profAlamatUsaha', 'alamat_usaha', 'Alamat', alamat);
-      const kotaSia = _extractDocLine(text, /\b(?:Kabupaten\s*\/?\s*Kota|Kota|Kabupaten)\s*[:.]?\s*([A-Za-z .'-]{3,50})/i, 50);
+      const kotaSia = _extractDocKota(text, false);
       add('profKota', 'kota', 'Kota', kotaSia);
       const provSia = _extractDocLine(text, /\b(?:Provinsi|Propinsi)\s*[:.]?\s*([A-Za-z .'-]{3,50})/i, 50);
       add('profProvinsi', 'provinsi', 'Provinsi', provSia);
@@ -18680,7 +19064,7 @@ S. 2 dd 1 tab p.c
 
       const alamat = _extractDocLine(text, /\b(?:Alamat(?:\s+Kantor|\s+Usaha)?)\s*[:.]?\s*([^\n]{8,140})/i, 130);
       add('profAlamatUsaha', 'alamat_usaha', 'Alamat', alamat);
-      const kotaNib = _extractDocLine(text, /\b(?:Kabupaten\s*\/?\s*Kota|Kota|Kabupaten)\s*[:.]?\s*([A-Za-z .'-]{3,50})/i, 50);
+      const kotaNib = _extractDocKota(text, false);
       add('profKota', 'kota', 'Kota', kotaNib);
       const provNib = _extractDocLine(text, /\b(?:Provinsi|Propinsi)\s*[:.]?\s*([A-Za-z .'-]{3,50})/i, 50);
       add('profProvinsi', 'provinsi', 'Provinsi', provNib);
@@ -18709,7 +19093,7 @@ S. 2 dd 1 tab p.c
       add('profAlamatUsaha', 'alamat_usaha', 'Alamat', alamat);
       const npwp16 = (text.match(/\bNPWP\s*(?:16)?\s*[:.]?\s*(\d{16})\b/i) || [])[1] || '';
       if (!nitkuRaw && npwp16) add('profNitku', 'nitku', 'NITKU', npwp16);
-      const kotaNpwp = _extractDocLine(text, /\b(?:Kota|Kabupaten|KPP\s+Pratama)\s*[:.]?\s*([A-Za-z .'-]{3,45})/i, 45);
+      const kotaNpwp = _extractDocKota(text, true);
       add('profKota', 'kota', 'Kota', kotaNpwp);
     } else if (docKey === 'ktp_pemilik') {
       const nik = (text.match(/\b(?:NIK)\s*[:.]?\s*(\d{16})\b/i) || [])[1]
@@ -20300,19 +20684,56 @@ S. 2 dd 1 tab p.c
         }
       });
     }
+    const zatAmbiguousWarnings = [];
     if (!cartEntries.length) {
-      const notesNorm = String(rx.soap_notes || '').replace(/\s+/g, ' ').trim();
+      const normDose = (s) => String(s || '')
+        .replace(/\s+/g, ' ')
+        .replace(/(\d)\s*(mg|mcg|g|ml|iu|%)(?=$|[^a-z0-9])/gi, (_, d, u) => d + u.toLowerCase())
+        .trim();
+      const notesNorm = normDose(rx.soap_notes || '');
       const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const matchesWholeTerm = (hay, term) => {
-        const t = String(term || '').replace(/\s+/g, ' ').trim();
-        if (t.length < 4) return false;
-        const startB = /^\w/.test(t) ? '\\b' : '';
-        const endB = /\w$/.test(t) ? '\\b' : '';
-        return new RegExp(startB + escRx(t) + endB, 'i').test(hay);
-      };
-      (st.masterObat || []).forEach((o) => {
-        if (matchesWholeTerm(notesNorm, o.nama_dagang) || matchesWholeTerm(notesNorm, o.zat_aktif)) {
-          cartEntries.push({ obat: o, qty: 1, aturan_pakai: '' });
+      const buildBoundaryRx = (term, flags) => new RegExp('(^|[^a-z0-9])' + escRx(term) + '(?=$|[^a-z0-9])', flags || 'i');
+      const seenObatIds = new Set();
+      let remainingHay = notesNorm;
+      const catalogSortedByName = (st.masterObat || [])
+        .map((o, idx) => ({ o, idx, namaNorm: normDose(o.nama_dagang), zatNorm: normDose(o.zat_aktif) }))
+        .sort((a, b) => (b.namaNorm.length - a.namaNorm.length) || (a.idx - b.idx));
+      catalogSortedByName.forEach(({ o, namaNorm }) => {
+        if (namaNorm.length < 4) return;
+        if (buildBoundaryRx(namaNorm, 'i').test(remainingHay)) {
+          if (!seenObatIds.has(String(o.id_obat))) {
+            seenObatIds.add(String(o.id_obat));
+            cartEntries.push({ obat: o, qty: 1, aturan_pakai: '' });
+          }
+          remainingHay = remainingHay.replace(buildBoundaryRx(namaNorm, 'ig'), (_, pre) => pre + ' ');
+        }
+      });
+      const zatMatchedGroups = new Map();
+      (st.masterObat || []).forEach((o, idx) => {
+        const zatNorm = normDose(o.zat_aktif);
+        if (zatNorm.length < 4) return;
+        if (!buildBoundaryRx(zatNorm, 'i').test(remainingHay)) return;
+        const zatKey = zatNorm.toLowerCase();
+        if (!zatMatchedGroups.has(zatKey)) zatMatchedGroups.set(zatKey, { label: String(o.zat_aktif || '').trim(), items: [] });
+        zatMatchedGroups.get(zatKey).items.push({ o, idx });
+      });
+      zatMatchedGroups.forEach((grp) => {
+        const candidates = grp.items;
+        if (!candidates.length) return;
+        if (candidates.some(({ o }) => seenObatIds.has(String(o.id_obat)))) return;
+        const ranked = candidates.slice().sort((a, b) => {
+          const stokA = typeof S().getSellableStok === 'function' ? Number(S().getSellableStok(a.o.id_obat) || 0) : Number(a.o.stok || 0);
+          const stokB = typeof S().getSellableStok === 'function' ? Number(S().getSellableStok(b.o.id_obat) || 0) : Number(b.o.stok || 0);
+          const hasA = stokA > 0 ? 1 : 0;
+          const hasB = stokB > 0 ? 1 : 0;
+          if (hasB !== hasA) return hasB - hasA;
+          return a.idx - b.idx;
+        });
+        const primary = ranked[0].o;
+        seenObatIds.add(String(primary.id_obat));
+        cartEntries.push({ obat: primary, qty: 1, aturan_pakai: '' });
+        if (candidates.length > 1) {
+          zatAmbiguousWarnings.push(`${grp.label} (${candidates.length} varian, dipilih ${primary.nama_dagang})`);
         }
       });
     }
@@ -20434,6 +20855,7 @@ S. 2 dd 1 tab p.c
           if (!ok) return;
           applyErxCart(cart);
           if (lowStockErx.length) global.toast('Perhatian stok E-Resep: ' + lowStockErx.join(', '), 'warn');
+          if (zatAmbiguousWarnings.length) global.toast('Zat aktif cocok beberapa varian: ' + zatAmbiguousWarnings.join('; ') + '. Cek pilihan di kasir.', 'warn');
           global.toast(builtItems.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
           global.navigateView('pos');
         });
@@ -20441,6 +20863,7 @@ S. 2 dd 1 tab p.c
     }
     if (cart) applyErxCart(cart);
     if (lowStockErx.length) global.toast('Perhatian stok E-Resep: ' + lowStockErx.join(', '), 'warn');
+    if (zatAmbiguousWarnings.length) global.toast('Zat aktif cocok beberapa varian: ' + zatAmbiguousWarnings.join('; ') + '. Cek pilihan di kasir.', 'warn');
     global.toast(builtItems.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
     global.navigateView('pos');
   };
@@ -21231,6 +21654,10 @@ S. 2 dd 1 tab p.c
   };
 
   global.openKoordinatModal = () => {
+    if (!['Pemilik', 'APJ'].includes(S().getRole())) {
+      global.toast && global.toast('Akses dibatasi: hanya Pemilik/APJ yang dapat mengatur koordinat lokasi apotek.', 'warn');
+      return;
+    }
     const prof = (typeof S === 'function' && S().getStoreProfile) ? S().getStoreProfile() : {};
     const val = (id, fb) => {
       const el = document.getElementById(id);
@@ -21609,7 +22036,11 @@ S. 2 dd 1 tab p.c
     }
   };
 
-  global.applyGpsLocationToForm = () => {
+  global.applyGpsLocationToForm = async () => {
+    if (!['Pemilik', 'APJ'].includes(S().getRole())) {
+      global.toast && global.toast('Akses dibatasi: hanya Pemilik/APJ yang dapat menyimpan koordinat lokasi apotek.', 'warn');
+      return;
+    }
     const val = (id) => ((document.getElementById(id) || {}).value || '').trim();
     const lat = val('modalGpsLat');
     const lng = val('modalGpsLng');
@@ -21620,21 +22051,27 @@ S. 2 dd 1 tab p.c
     const prov = val('modalGpsProv');
     const kodePos = val('modalGpsKodePos');
 
-    // 1. Update form inputs in DOM
-    const setFormVal = (id, v) => {
+    // 1. Update form inputs in DOM (rekam nilai sebelumnya untuk rollback bila gagal)
+    const fieldVals = [
+      ['profLat', lat],
+      ['profLng', lng],
+      ['profAlamatUsaha', alamat],
+      ['profKelurahan', kel],
+      ['profKecamatan', kec],
+      ['profKota', kota],
+      ['profProvinsi', prov],
+      ['profKodePos', kodePos]
+    ];
+    const prevDomVals = {};
+    fieldVals.forEach(([id, v]) => {
       const el = document.getElementById(id);
-      if (el && v !== undefined && v !== '') el.value = v;
-    };
-    if (lat) setFormVal('profLat', lat);
-    if (lng) setFormVal('profLng', lng);
-    if (alamat) setFormVal('profAlamatUsaha', alamat);
-    if (kel) setFormVal('profKelurahan', kel);
-    if (kec) setFormVal('profKecamatan', kec);
-    if (kota) setFormVal('profKota', kota);
-    if (prov) setFormVal('profProvinsi', prov);
-    if (kodePos) setFormVal('profKodePos', kodePos);
+      if (el && v !== undefined && v !== '') {
+        prevDomVals[id] = el.value;
+        el.value = v;
+      }
+    });
 
-    // 2. Directly update store profile in persistent storage & AppState
+    // 2. Directly update store profile & sinkron ke backend (rollback bila profil.save gagal)
     if (typeof S === 'function' && S().getStoreProfile && S().setStoreProfile) {
       const curProf = S().getStoreProfile();
       const updatedProf = Object.assign({}, curProf, {
@@ -21649,15 +22086,24 @@ S. 2 dd 1 tab p.c
       });
       S().setStoreProfile(updatedProf);
 
-      // 3. Background sync to Google Sheet backend if API available
       if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
-        API().callApi('profil.save', updatedProf, { isWrite: true }).catch((err) => {
-          if (global.toast) global.toast('Titik GPS tersimpan lokal, namun gagal sinkron ke cloud: ' + ((err && err.message) || err), 'warn');
-        });
+        try {
+          await API().callApi('profil.save', updatedProf, { isWrite: true });
+        } catch (err) {
+          S().setStoreProfile(curProf);
+          Object.keys(prevDomVals).forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.value = prevDomVals[id];
+          });
+          if (typeof global.updateGmapsLinkFromInputs === 'function') global.updateGmapsLinkFromInputs();
+          if (typeof global.refreshProfileKopPreview === 'function') global.refreshProfileKopPreview();
+          if (global.toast) global.toast('Gagal menyimpan titik GPS ke server: ' + ((err && err.message) || err), 'err');
+          return;
+        }
       }
     }
 
-    // 4. Update UI helpers
+    // 3. Update UI helpers
     if (typeof global.updateGmapsLinkFromInputs === 'function') global.updateGmapsLinkFromInputs();
     if (typeof global.refreshProfileKopPreview === 'function') global.refreshProfileKopPreview();
 

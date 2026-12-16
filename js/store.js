@@ -945,6 +945,7 @@
       return false;
     }
     if (compound === 'kontak:supplier' || compound === 'obat:supplier') {
+      if (perms.includes('obat:supplier') || perms.includes('kontak:supplier')) return true;
       return canSeeFinancialCost() && (hasMod('kontak') || hasMod('obat'));
     }
     if (viewId === 'kontak') {
@@ -1021,6 +1022,12 @@
       localStorage.setItem(AUDIT_SYS_KEY + '_' + nextBranch, JSON.stringify(merged));
     } catch (e) {}
     return merged;
+  }
+
+  function isSpWaitingStatus(spOrStatus) {
+    const raw = (spOrStatus && typeof spOrStatus === 'object') ? spOrStatus.status_sp : spOrStatus;
+    const stUp = String(raw || '').trim().toUpperCase();
+    return stUp === '' || stUp === 'MENUNGGU_BARANG' || stUp === 'TERBIT' || stUp === 'DIKIRIM_PBF';
   }
 
   function canSeeFinancialCost() {
@@ -1953,7 +1960,7 @@
 
     const isSuccess = ['LUNAS', 'AKTIF', 'SELESAI', 'SELESAI_DITERIMA', 'TERVERIFIKASI', 'TERVERIFIKASI_APJ', 'DIJUAL', 'SIAP_SERAH', 'AMAN', 'NORMAL', 'PASIEN_DATANG'].includes(raw);
     const isDanger = ['BATAL', 'VOID', 'EXPIRED', 'KADALUARSA', 'NEAR_ED', 'KRITIS', 'DEFECTA', 'JATUH_TEMPO', 'RUSAK', 'DITOLAK'].includes(raw);
-    const isWarning = ['TEMPO', 'BELUM_LUNAS', 'PENDING', 'DRAFT', 'VALIDASI_APJ', 'ANTRIAN_VALIDASI_APJ', 'MENUNGGU', 'MENUNGGU_BARANG', 'SEBAGIAN', 'TERTAHAN'].includes(raw);
+    const isWarning = ['TEMPO', 'BELUM_LUNAS', 'PENDING', 'DRAFT', 'VALIDASI_APJ', 'ANTRIAN_VALIDASI_APJ', 'MENUNGGU', 'MENUNGGU_BARANG', 'DIKIRIM_PBF', 'SEBAGIAN', 'TERTAHAN'].includes(raw);
 
     let variantCls = 'ons-status-info';
     if (isSuccess) {
@@ -3023,7 +3030,7 @@
     const up = String(val || '').trim().toUpperCase();
     if (!up) return null;
     if (/^(AMAN|LUNAS|AKTIF|NORMAL|BEBAS|SELESAI|SELESAI_DITERIMA|TERBIT|TERVERIFIKASI|TEPAT_WAKTU|HADIR|MASUK)$/.test(up)) return S.GOOD;
-    if (/^(MENIPIS|TERBATAS|PREKURSOR|OOT|SEBAGIAN|DITERIMA_SEBAGIAN|WASPADA|MENUNGGU|MENUNGGU_BARANG|SEDANG|MENUNGGU_VERIFIKASI|TERLAMBAT|UNDERSTOCK|PERLU_PENYESUAIAN)$/.test(up) || up.includes('NEAR')) return S.WARN;
+    if (/^(MENIPIS|TERBATAS|PREKURSOR|OOT|SEBAGIAN|DITERIMA_SEBAGIAN|WASPADA|MENUNGGU|MENUNGGU_BARANG|DIKIRIM_PBF|SEDANG|MENUNGGU_VERIFIKASI|TERLAMBAT|UNDERSTOCK|PERLU_PENYESUAIAN)$/.test(up) || up.includes('NEAR')) return S.WARN;
     if (/^(HABIS|KRITIS|KADALUARSA|KERAS|NARKOTIKA|PSIKOTROPIKA|VOID|RETUR|BATAL|DIBATALKAN|BELUM_LUNAS|BELUM_BAYAR|TINGGI|DANGER|BAHAYA|KELUAR|TIDAK_HADIR)$/.test(up) || up.startsWith('RETUR')) return S.DANGER;
     return null;
   }
@@ -4155,7 +4162,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.148.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.149.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4469,6 +4476,7 @@
     getAuditSystem,
     setAuditSystem,
     canSeeFinancialCost,
+    isSpWaitingStatus,
     isMultiBranchEnabled,
     getActiveBranches,
     getBranchLabel,
