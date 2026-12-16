@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.138.0"/>
+  <meta name="application-version" content="v18.139.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.138.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.139.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.138.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.138.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.139.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.139.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.138.0"></script>
-  <script src="./js/config.js?v=18.138.0"></script>
-  <script src="./js/struk-engine.js?v=18.138.0"></script>
-  <script src="./js/api-turbo.js?v=18.138.0"></script>
-  <script src="./js/store.js?v=18.138.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.138.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.139.0"></script>
+  <script src="./js/config.js?v=18.139.0"></script>
+  <script src="./js/struk-engine.js?v=18.139.0"></script>
+  <script src="./js/api-turbo.js?v=18.139.0"></script>
+  <script src="./js/store.js?v=18.139.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.139.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1057,6 +1057,7 @@
         const excludedStatuses = new Set(['KARANTINA', 'KARANTINA_ED', 'KARANTINA_RECALL', 'EXPIRED', 'MUSNAH', 'RETUR_PBF', 'RETUR_KONSINYASI', 'DITRANSFER', 'HABIS']);
         const normIsoFn = typeof ONSStore.normalizeDateIso === 'function' ? ONSStore.normalizeDateIso : ((v) => String(v || '').slice(0, 10));
         const todayIso = (function () {
+          if (typeof ONSStore.witaYmd === 'function') return ONSStore.witaYmd();
           const d = new Date();
           return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         })();
@@ -1914,6 +1915,20 @@
         st.user = ses.user;
         st.cabangId = ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
 
+        const _bootSesAtStart = ONSApi.getSession ? ONSApi.getSession() : null;
+        const _bootTokenAtStart = (_bootSesAtStart && _bootSesAtStart.token) || '';
+        let _bootCabAtStart = String(st.cabangId || '');
+        let _renewedBootToken = '';
+        const _bootIsStale = () => {
+          const sesNow = ONSApi.getSession ? ONSApi.getSession() : null;
+          const tokNow = (sesNow && sesNow.token) || '';
+          if (!st.user || !tokNow) return true;
+          if (String(st.cabangId || '') !== _bootCabAtStart) return true;
+          // Token boleh diperbarui oleh request yang sama melalui meta.token_baru; perubahan token di luar itu = sesi baru / usang.
+          if (tokNow !== _bootTokenAtStart && tokNow !== _renewedBootToken) return true;
+          return false;
+        };
+
         // SWR Instant Cache Render (cek localStorage lalu IndexedDB) + Smart Freshness TTL (90 detik)
         let cachedEntry = null;
         if (!forceRefresh) {
@@ -1922,6 +1937,7 @@
           }
           if (!cachedEntry && ONSApi.getCachedReadEntryAsync) {
             cachedEntry = await ONSApi.getCachedReadEntryAsync('boot.getState', { cabang_id: st.cabangId });
+            if (_bootIsStale()) return;
           }
         }
         const cached = cachedEntry ? cachedEntry.data : (!forceRefresh && ONSApi.getCachedRead ? ONSApi.getCachedRead('boot.getState', { cabang_id: st.cabangId }) : null);
@@ -1946,7 +1962,12 @@
 
         _setTopbarSyncBusy(true);
         try {
-          const live = await ONSApi.callApi('boot.getState', { cabang_id: st.cabangId }, forceRefresh ? { _fresh: true } : undefined);
+          const bootApiOpts = Object.assign(
+            forceRefresh ? { _fresh: true } : {},
+            { onRenewedToken: (nt) => { _renewedBootToken = String(nt || ''); } }
+          );
+          const live = await ONSApi.callApi('boot.getState', { cabang_id: _bootCabAtStart || st.cabangId }, bootApiOpts);
+          if (_bootIsStale()) return;
           const liveDigest = _computeBootDigest(live);
           const unchanged = st.booted && renderedDigest && liveDigest === renderedDigest;
           const okLive = applyBootPayload(live);
@@ -2044,19 +2065,17 @@
           }
         }
         syncOwnerIdentityFromProfile(data.store_profile);
+        const _suspectPriceIds = [];
         st.masterObat = (data.master_obat || []).map((o) => {
           if (o.id_obat !== undefined && o.id_obat !== null) {
             o.id_obat = String(o.id_obat).trim();
           }
-          // Auto-heal: harga_umum sangat kecil tapi HPP jauh lebih besar → parsing bug
+          // v18.139: JANGAN mengubah harga secara diam-diam (dulu dikali 1000 → harga kasir bisa salah total).
+          // Cukup tandai harga mencurigakan (harga_umum sangat kecil tetapi HPP jauh lebih besar) untuk dicek di Master Data.
           const _hu = Number(o.harga_umum || 0);
           const _hpp = Number(o.hpp_avg || 0);
           if (_hu > 0 && _hu <= 10 && _hpp > _hu * 5) {
-            const _fac = 1000;
-            o.harga_umum = _hu * _fac;
-            if (Number(o.harga_member || 0) <= 10) o.harga_member = Number(o.harga_member || _hu) * _fac;
-            if (Number(o.harga_grosir || 0) <= 10) o.harga_grosir = Number(o.harga_grosir || _hu) * _fac;
-            if (Number(o.harga_faskes || 0) <= 10) o.harga_faskes = Number(o.harga_faskes || _hu) * _fac;
+            _suspectPriceIds.push(o.id_obat);
           }
           if (o.tgl_kadaluarsa && ONSStore.normalizeDateIso) {
             const normO = ONSStore.normalizeDateIso(o.tgl_kadaluarsa);
@@ -2069,6 +2088,18 @@
           o._defectaHay = `${o.nama_dagang || ''} ${o.zat_aktif || ''} ${o.pbf_utama || ''} ${o.golongan_bpom || ''}`.toLowerCase();
           return o;
         });
+        st._suspectPriceIds = _suspectPriceIds;
+        if (_suspectPriceIds.length && st.user && (st.user.role === 'Pemilik' || st.user.role === 'APJ')) {
+          const _spKey = _suspectPriceIds.slice().sort().join('|');
+          if (window._lastSuspectPriceWarnKey !== _spKey) {
+            window._lastSuspectPriceWarnKey = _spKey;
+            setTimeout(() => {
+              if (typeof toast === 'function') {
+                toast(_suspectPriceIds.length + ' obat memiliki harga jual sangat kecil dibanding HPP (contoh: ' + _suspectPriceIds.slice(0, 3).join(', ') + '). Periksa harga di Master Data Obat.', 'warn');
+              }
+            }, 0);
+          }
+        }
         st.masterKategori = data.master_kategori || (ONSStore.DEFAULT_MASTER_KATEGORI ? ONSStore.DEFAULT_MASTER_KATEGORI.slice() : []);
         st.masterSatuan = data.master_satuan || (ONSStore.DEFAULT_MASTER_SATUAN ? ONSStore.DEFAULT_MASTER_SATUAN.slice() : []);
         st.masterRak = data.master_rak || (ONSStore.DEFAULT_MASTER_RAK ? ONSStore.DEFAULT_MASTER_RAK.slice() : []);
@@ -2147,17 +2178,28 @@
           try {
             const pendingQ = ONSApi.getOfflineQueue(false);
             if (Array.isArray(pendingQ) && pendingQ.length) {
-              const seenSyncIds = new Set((st.penjualan || []).map((p) => String((p && (p.offline_sync_id || p.id_transaksi)) || '')).filter(Boolean));
+              const seenSyncIds = new Set();
+              (st.penjualan || []).forEach((p) => {
+                if (!p) return;
+                if (p.offline_sync_id) seenSyncIds.add(String(p.offline_sync_id));
+                if (p.id_transaksi) seenSyncIds.add(String(p.id_transaksi));
+              });
               pendingQ.forEach((qRow) => {
-                if (!qRow || qRow.action !== 'pos.checkout' || !qRow.data) return;
-                const d = qRow.data;
-                const qCab = String(d.cabang_id || st.cabangId || 'ONS-01');
+                // v18.139: item antrean dari ONSApi.pushOfflineQueue berbentuk FLAT (field payload checkout di level atas,
+                // tanpa action/data). Format lama {action:'pos.checkout', data:{...}} tetap didukung.
+                // Stok lokal BOLEH dipotong ulang di sini karena applyBootPayload selalu MENIMPA st.stokBatch/st.penjualan
+                // dari server (yang belum memuat nota antrean ini) → tidak ada pemotongan ganda.
+                if (!qRow || typeof qRow !== 'object') return;
+                if (qRow.action && qRow.action !== 'pos.checkout') return;
+                const d = (qRow.data && typeof qRow.data === 'object') ? qRow.data : qRow;
+                if (!d || !Array.isArray(d.items)) return;
+                const qCab = String(d.cabang_id || qRow.cabang_id || st.cabangId || 'ONS-01');
                 if (st.cabangId && st.cabangId !== 'ALL' && qCab !== String(st.cabangId)) return;
-                const syncId = String(d.offline_sync_id || qRow.id || '');
+                const syncId = String(d.offline_sync_id || qRow.offline_sync_id || qRow.id || '');
                 if (syncId && seenSyncIds.has(syncId)) return;
                 if (syncId) seenSyncIds.add(syncId);
                 if (Array.isArray(d.items) && typeof window.applyOfflineLocalStockDeduction === 'function') {
-                  window.applyOfflineLocalStockDeduction(d.items);
+                  window.applyOfflineLocalStockDeduction(d.items, qCab);
                 }
                 const pts = Math.max(0, Number(d.redeem_poin || 0));
                 if (pts > 0 && d.id_member && d.id_member !== 'UMUM' && Array.isArray(st.members)) {
@@ -2169,7 +2211,7 @@
                   st.penjualan.unshift(Object.assign({}, d, {
                     id_transaksi: syncId || ('OFF-' + Date.now()),
                     no_invoice: offInv,
-                    tanggal: d.tgl_transaksi || new Date().toISOString(),
+                    tanggal: d.tgl_transaksi || d.saved_at || (ONSStore.witaIsoNow ? ONSStore.witaIsoNow() : new Date().toISOString()),
                     kasir_id: (st.user && (st.user.id_user || st.user.username)) || 'Kasir',
                     status_trx: 'LUNAS',
                     _offlinePendingSync: true
@@ -2261,7 +2303,7 @@
           }
         } catch (_) {}
         if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
-        if (typeof ONSStore.closeModal === 'function') ONSStore.closeModal();
+        if (typeof ONSStore.closeModal === 'function') ONSStore.closeModal({ force: true });
         if (typeof ONSStore.closeDrawer === 'function') ONSStore.closeDrawer();
         window.renderApp();
         if (reasonMsg && typeof toast === 'function') toast(reasonMsg, 'info');
@@ -2692,10 +2734,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.138.0):
+       * Lazy Module Loader ERP (v18.139.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.138.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.139.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3863,7 +3905,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.138.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.139.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
@@ -3915,6 +3957,8 @@
           };
           if (navMap[keyNum]) {
             e.preventDefault();
+            // v18.139: jangan pindah halaman saat checkout kasir sedang dikirim (modal terkunci)
+            if (ONSStore.isModalLocked && ONSStore.isModalLocked()) { ONSStore.closeModal(); return; }
             ONSStore.closeModal();
             ONSStore.closeDrawer();
             window.navigateView(navMap[keyNum][0], navMap[keyNum][1]);

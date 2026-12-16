@@ -390,20 +390,14 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.138.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.139.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
 
           if (!json.ok) {
             if (json.code === 401) {
-              setSession(null);
-              clearCachedReads();
-              if (global._isScreenLocked && typeof global.logoutFromPinLock === 'function') {
-                global.logoutFromPinLock('Sesi telah berakhir atau dicabut. Silakan login ulang.');
-              } else if (typeof global.renderApp === 'function') {
-                global.renderApp();
-              }
+              _handleUnauthorized();
             }
             const apiErr = new Error(json.error || 'Terjadi kesalahan pada server GAS.');
             apiErr.code = json.code || 500;
@@ -470,6 +464,31 @@
   }
 
   /**
+   * v18.139: Penanganan 401 terpusat. Sesi dihapus DULU (setSession(null)) sehingga logoutUser →
+   * logoutSession(true) tidak lagi memanggil auth.logout ke server (tanpa loop 401). logoutUser juga
+   * membersihkan state user + mirror localStorage bersama agar data kasir sebelumnya tidak tertinggal.
+   */
+  function _handleUnauthorized() {
+    const msg = 'Sesi telah berakhir atau dicabut. Silakan login ulang.';
+    setSession(null);
+    clearCachedReads();
+    if (global._isScreenLocked && typeof global.logoutFromPinLock === 'function') {
+      global.logoutFromPinLock(msg);
+      return;
+    }
+    if (typeof global.logoutUser === 'function') {
+      const stRef = global.ONSStore && global.ONSStore.AppState;
+      // Hanya sekali per sesi: 401 paralel (batch + call lain) tidak memunculkan toast berulang.
+      const hadUser = !stRef || Boolean(stRef.user);
+      try { global.logoutUser(hadUser ? msg : ''); } catch (_) {}
+      return;
+    }
+    if (typeof global.renderApp === 'function') {
+      global.renderApp();
+    }
+  }
+
+  /**
    * Tick Batcher: Menggabungkan beberapa panggilan paralel dalam satu event-loop tick
    */
   function callBatched(action, data, opts) {
@@ -520,13 +539,7 @@
               }
             });
             if (sawUnauthorized) {
-              setSession(null);
-              clearCachedReads();
-              if (global._isScreenLocked && typeof global.logoutFromPinLock === 'function') {
-                global.logoutFromPinLock('Sesi telah berakhir atau dicabut. Silakan login ulang.');
-              } else if (typeof global.renderApp === 'function') {
-                global.renderApp();
-              }
+              _handleUnauthorized();
             }
           } catch (err) {
             jobs.forEach((j) => j.reject(err));
@@ -578,8 +591,41 @@
       delete item.supervisor_pin;
     }
     q.push(item);
-    localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(q));
+    _writeOfflineQueueSafe(q);
     return item;
+  }
+
+  /**
+   * v18.139: Tulis antrean offline dengan aman. Bila kuota localStorage penuh, cache baca SWR
+   * (ons_swr_*) dibersihkan lalu dicoba sekali lagi. Bila tetap gagal, lempar error berbahasa
+   * Indonesia agar kasir TIDAK kehilangan transaksi secara diam-diam.
+   */
+  function _isQuotaError(e) {
+    if (!e) return false;
+    const nm = String(e.name || '');
+    return nm === 'QuotaExceededError' || nm === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message || ''));
+  }
+
+  function _writeOfflineQueueSafe(list) {
+    const raw = JSON.stringify(list);
+    try {
+      localStorage.setItem(OFFLINE_Q_KEY, raw);
+      return true;
+    } catch (e1) {
+      try { clearCachedReads(); } catch (_) {}
+      try {
+        localStorage.setItem(OFFLINE_Q_KEY, raw);
+        return true;
+      } catch (e2) {
+        const full = _isQuotaError(e2) || _isQuotaError(e1);
+        const err = new Error(full
+          ? 'Penyimpanan perangkat penuh: transaksi offline TIDAK dapat disimpan. Kosongkan ruang penyimpanan browser atau sambungkan internet, lalu ulangi.'
+          : 'Gagal menyimpan antrean offline di perangkat: ' + String((e2 && e2.message) || e2));
+        err.code = 507;
+        err.offlineStorageFull = full;
+        throw err;
+      }
+    }
   }
 
   let _isFlushingOfflineQueue = false;
@@ -592,13 +638,20 @@
       return { synced: 0, failed: 0 };
     }
     const supPin = (opts && opts.supervisorPin) ? String(opts.supervisorPin).trim() : '';
-    const sendItems = snapshot.map((it) => {
+    // v18.139: nota yang wajib otorisasi ulang supervisor TIDAK dikirim tanpa PIN supervisor —
+    // tetap di antrean dan tidak menambah sync_attempts.
+    const sendable = snapshot.filter((it) => !(it && it.requires_supervisor_reauth && !supPin));
+    const skippedReauth = snapshot.length - sendable.length;
+    if (!sendable.length) {
+      return { synced: 0, failed: 0, skipped_reauth: skippedReauth };
+    }
+    const sendItems = sendable.map((it) => {
       if (it && it.requires_supervisor_reauth && supPin) {
         return Object.assign({}, it, { supervisor_pin: supPin });
       }
       return it;
     });
-    const snapshotIds = new Set(snapshot.map((it) => String(it.offline_sync_id)));
+    const snapshotIds = new Set(sendable.map((it) => String(it.offline_sync_id)));
     _isFlushingOfflineQueue = true;
     try {
       const res = await callApi('pos.syncOfflineQueue', { items: sendItems }, { isWrite: true });
@@ -629,9 +682,11 @@
         }
         remainingQ.push(it);
       });
-      localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(remainingQ));
+      try { _writeOfflineQueueSafe(remainingQ); } catch (wErr) {
+        return { synced: okIds.size, failed: 0, error: wErr.message, skipped_reauth: skippedReauth };
+      }
       const errors = Object.keys(failedMap).map((id) => ({ offline_sync_id: id, error: failedMap[id] }));
-      return { synced: okIds.size, failed: errors.length, errors };
+      return { synced: okIds.size, failed: errors.length, errors, skipped_reauth: skippedReauth };
     } catch (e) {
       return { synced: 0, failed: 0, error: e.message };
     } finally {
@@ -643,7 +698,7 @@
     const id = String(offlineSyncId || '');
     const q = _readRawOfflineQueue();
     const next = q.filter((it) => String(it.offline_sync_id) !== id);
-    localStorage.setItem(OFFLINE_Q_KEY, JSON.stringify(next));
+    _writeOfflineQueueSafe(next);
     return q.length - next.length;
   }
 

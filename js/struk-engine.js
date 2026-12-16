@@ -302,7 +302,26 @@
     return cur;
   }
 
+  // v18.139: Proteksi nilai data agar TIDAK diinterpretasi ulang sebagai template/directive.
+  // - '{{' / '}}' di dalam data diganti karakter private-use lalu dipulihkan saat render (tidak ter-interpolasi ulang).
+  // - Nilai yang diawali '//' atau persis '-' / '=' diberi penanda \uE094 agar baris tersebut tidak dianggap komentar/garis.
+  const DATA_MARK = '\uE094';
+  function _protectDataValue(v) {
+    const escaped = String(v === undefined || v === null ? '' : v).replace(/\{\{/g, '\uE092').replace(/\}\}/g, '\uE093');
+    return escaped.split(/\r?\n/).map((ln) => {
+      const t = ln.trim();
+      return (/^\/\//.test(t) || t === '-' || t === '=' || /^\[/.test(t)) ? (DATA_MARK + ln) : ln;
+    }).join('\n');
+  }
+  function _restoreDataMarks(s) {
+    return String(s || '').replace(/\uE094/g, '').replace(/\uE092/g, '{{').replace(/\uE093/g, '}}');
+  }
+
   function interpolateVars(tpl, data) {
+    return _restoreDataMarks(_interpolateVarsRaw(tpl, data));
+  }
+
+  function _interpolateVarsRaw(tpl, data) {
     const norm = enrichStrukData(data);
     let out = String(tpl || DEFAULT_STRUK_TEMPLATE);
 
@@ -315,7 +334,7 @@
         const expanded = expandConditionals(inner, it);
         return expanded.replace(/\{\{([A-Z0-9_]+)(?:\|([a-z0-9_|]+))?\}\}/gi, (__, key, mod) => {
           const val = lookupField(it, key);
-          return applyModifier(val === undefined || val === null ? '' : val, mod);
+          return _protectDataValue(applyModifier(val === undefined || val === null ? '' : val, mod));
         }).trimEnd();
       }).join('\n');
     });
@@ -327,7 +346,7 @@
     out = out.replace(/\{\{([A-Z0-9_]+)(?:\|([a-z0-9_|]+))?\}\}/gi, (_, key, mod) => {
       const raw = lookupField(norm, key);
       if (raw === undefined || raw === null) return '';
-      return applyModifier(raw, mod);
+      return _protectDataValue(applyModifier(raw, mod));
     });
 
     return out;
@@ -339,11 +358,11 @@
 
   function _compileTemplateText(tpl, norm) {
     const marked = _markTemplateDirectives(tpl);
-    return interpolateVars(marked, norm);
+    return _interpolateVarsRaw(marked, norm);
   }
 
   function stripInlineTags(str) {
-    return String(str || '').replace(/\uE090(\/?)(B|2|H|C|L|R|LR|CUT|FEED|LOGO|QR|BAR|BOX|-|=)\uE091/gi, '');
+    return _restoreDataMarks(String(str || '').replace(/\uE090(\/?)(B|2|H|C|L|R|LR|CUT|FEED|LOGO|QR|BAR|BOX|-|=)\uE091/gi, ''));
   }
 
   function escHtml(s) {

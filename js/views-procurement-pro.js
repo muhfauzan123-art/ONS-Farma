@@ -1066,8 +1066,8 @@
       if (spFilterPbf && sp.id_pbf !== spFilterPbf && sp.nama_pbf !== spFilterPbf) return false;
       if (spFilterGol && spFilterGol !== 'SEMUA' && String(sp.golongan_sp || 'REGULER').toUpperCase() !== spFilterGol) return false;
       const tStr = (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || String(sp.tanggal || sp.tgl_sp || '').slice(0, 10);
-      if (spDateFrom && tStr && tStr < spDateFrom) return false;
-      if (spDateTo && tStr && tStr > spDateTo) return false;
+      if (spDateFrom && (!tStr || tStr < spDateFrom)) return false;
+      if (spDateTo && (!tStr || tStr > spDateTo)) return false;
       if (!matchSpQuery(sp, qTokens)) return false;
       return true;
     });
@@ -3604,4 +3604,16 @@
     renderAnalisaHargaTab,
     renderStockFlowSummary
   };
+
+  // v18.139 (Paket 18 #1): kunci in-flight submitCreateSpManual (cegah SP ganda saat klik ganda).
+  (function () {
+    const orig = global.submitCreateSpManual;
+    if (typeof orig !== 'function' || orig.__onsProLocked) return;
+    const wrapped = function (...args) {
+      return withProLock('submitCreateSpManual', () => orig.apply(this, args));
+    };
+    wrapped.__onsProLocked = true;
+    wrapped.__onsOrig = orig;
+    global.submitCreateSpManual = wrapped;
+  })();
 })(window);

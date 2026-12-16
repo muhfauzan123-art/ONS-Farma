@@ -4575,8 +4575,8 @@
       <div class="p-6 space-y-4 text-xs">
         <div class="flex items-center justify-between pb-3 border-b" style="border-color:var(--ons-border)">
           <div>
-            <h3 class="font-extrabold text-base">Kalkulator &amp; Evaluasi Margin Massal</h3>
-            <p style="color:var(--ons-text-soft)">Sesuaikan persentase markup keuntungan obat secara serentak.</p>
+            <h3 class="font-extrabold text-base">Kalkulator &amp; Evaluasi Gross Margin Massal</h3>
+            <p style="color:var(--ons-text-soft)">Sesuaikan target Gross Margin penjualan (dari harga jual, bukan Markup dari HPP) secara serentak.</p>
           </div>
           <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-2xl px-1 leading-none">&times;</button>
         </div>
@@ -4614,7 +4614,7 @@
           <span class="text-[11px] text-slate-500">Total ${all.length} produk akan dievaluasi (rumus Gross Margin: HPP / (1 &minus; Margin%))</span>
           <div class="flex gap-2">
             <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-            <button type="button" onclick="window.applyBulkMarginSimulation()" class="ons-btn ons-btn-primary text-xs font-bold px-4 py-2">Terapkan Margin Baru</button>
+            <button type="button" onclick="window.applyBulkMarginSimulation()" class="ons-btn ons-btn-primary text-xs font-bold px-4 py-2">Terapkan Gross Margin Baru</button>
           </div>
         </div>
       </div>
@@ -4638,13 +4638,18 @@
     }).join('');
   };
 
-  global.applyBulkMarginSimulation = async () => {
+  global.applyBulkMarginSimulation = () => withInvLock('applyBulkMarginSimulation', async () => {
+    const curRole = S().getRole ? S().getRole() : ((S().AppState.user && S().AppState.user.role) || '');
+    if (!['Pemilik', 'APJ'].includes(curRole)) {
+      return global.toast('Akses dibatasi: hanya Pemilik atau APJ yang dapat mengubah harga jual massal.', 'warn');
+    }
     const pct = Math.min(85, Math.max(1, Number((document.getElementById('bulkMarginPct') || {}).value || 25)));
     const targetRatio = pct / 100;
     const rnd = Math.max(1, Number((document.getElementById('bulkMarginRound') || {}).value || 100));
     const st = S().AppState;
     const all = st.masterObat || [];
     const payloadItems = [];
+    const pendingChanges = [];
     all.forEach((o) => {
       const hpp = Number(o.hpp_avg || o.hpp_terakhir || 0);
       if (hpp > 0) {
@@ -4657,28 +4662,16 @@
         const r3 = Number(o.rasio_3 || o.rasio_besar || 1);
         const scale2 = (oldH1 > 0 && oldH2 > 0 && r2 > 1) ? (oldH2 / (oldH1 * r2)) : 1;
         const scale3 = (oldH1 > 0 && oldH3 > 0 && r3 > 1) ? (oldH3 / (oldH1 * r3)) : 1;
-        const h2 = (o.satuan_2 && r2 > 1) ? Math.max(calc, Math.round((calc * r2 * scale2) / rnd) * rnd) : oldH2;
-        const h3 = (o.satuan_3 && r3 > 1) ? Math.max(calc, Math.round((calc * r3 * scale3) / rnd) * rnd) : oldH3;
-        o.harga_jual_1 = calc;
-        o.harga_umum = calc;
-        if (o.satuan_2 && r2 > 1) {
-          o.harga_jual_2 = h2;
-          o.harga_sedang = h2;
-          o.harga_strip = h2;
-        }
-        if (o.satuan_3 && r3 > 1) {
-          o.harga_jual_3 = h3;
-          o.harga_besar = h3;
-          o.harga_box = h3;
-        }
-        if (calc !== oldH1 && S().markObatPriceChanged) {
-          S().markObatPriceChanged(o.id_obat, oldH1, calc);
-        }
+        const hasS2 = Boolean(o.satuan_2 && r2 > 1);
+        const hasS3 = Boolean(o.satuan_3 && r3 > 1);
+        const h2 = hasS2 ? Math.max(calc, Math.round((calc * r2 * scale2) / rnd) * rnd) : oldH2;
+        const h3 = hasS3 ? Math.max(calc, Math.round((calc * r3 * scale3) / rnd) * rnd) : oldH3;
+        pendingChanges.push({ o, oldH1, calc, hasS2, h2, hasS3, h3 });
         payloadItems.push({
           id_obat: o.id_obat,
           harga_jual_1: calc,
-          harga_jual_2: o.harga_jual_2 || h2,
-          harga_jual_3: o.harga_jual_3 || h3
+          harga_jual_2: hasS2 ? h2 : (o.harga_jual_2 || h2),
+          harga_jual_3: hasS3 ? h3 : (o.harga_jual_3 || h3)
         });
       }
     });
@@ -4688,17 +4681,34 @@
     try {
       await API().callApi('obat.updatePrices', {
         items: payloadItems,
-        catatan: `Evaluasi Margin Massal +${pct}% (pembulatan Rp ${rnd})`
+        catatan: `Evaluasi Gross Margin Massal ${pct}% (pembulatan Rp ${rnd})`
       }, { isWrite: true });
+      pendingChanges.forEach(({ o, oldH1, calc, hasS2, h2, hasS3, h3 }) => {
+        o.harga_jual_1 = calc;
+        o.harga_umum = calc;
+        if (hasS2) {
+          o.harga_jual_2 = h2;
+          o.harga_sedang = h2;
+          o.harga_strip = h2;
+        }
+        if (hasS3) {
+          o.harga_jual_3 = h3;
+          o.harga_besar = h3;
+          o.harga_box = h3;
+        }
+        if (calc !== oldH1 && S().markObatPriceChanged) {
+          S().markObatPriceChanged(o.id_obat, oldH1, calc);
+        }
+      });
       _cachedMasterMeta.masterRef = null;
       if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
       S().closeModal();
-      if (global.toast) global.toast(`Berhasil menyinkronkan margin +${pct}% untuk ${payloadItems.length} produk obat.`, 'ok');
+      if (global.toast) global.toast(`Berhasil menyinkronkan Gross Margin ${pct}% untuk ${payloadItems.length} produk obat.`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.renderActiveView && global.renderActiveView());
     } catch (e) {
-      global.toast('Gagal menyimpan margin massal: ' + (e && e.message ? e.message : e), 'err');
+      global.toast('Gagal menyimpan gross margin massal: ' + (e && e.message ? e.message : e), 'err');
     }
-  };
+  });
 
   /**
    * #6 Cetak Label Harga Rak (Shelf Talker) Khusus Obat yang Harganya Berubah Hari Ini
@@ -8187,8 +8197,8 @@
       if (gudangBatchFilter === 'KARANTINA' && !(String(b.status_batch || 'AKTIF') === 'KARANTINA_RECALL' || Number(b.qty_karantina || 0) > 0 || String(b.status_batch) === 'RETUR_PBF')) return false;
       if (gudangBatchFilter === 'AMAN' && !(activeQty && d > 90)) return false;
       const edIso = String(b.tgl_kadaluarsa || '').slice(0, 10);
-      if (edDateFrom && edIso && edIso < edDateFrom) return false;
-      if (edDateTo && edIso && edIso > edDateTo) return false;
+      if (edDateFrom && (!edIso || edIso < edDateFrom)) return false;
+      if (edDateTo && (!edIso || edIso > edDateTo)) return false;
       if (gq) {
         const supName = _resolveBatchSupplier(st, b, o, fkMaps);
         const hay = `${b.no_batch} ${b.no_faktur_pbf} ${b.no_sp || ''} ${o ? o.nama_dagang : b.id_obat} ${supName} ${o ? (o.rak_lokasi || '') : ''}`.toLowerCase();
@@ -8611,8 +8621,8 @@
     const filtered = allRows.filter((r) => {
       if (adjFilterType === 'POSITIF' && r.qty_ubah <= 0) return false;
       if (adjFilterType === 'NEGATIF' && r.qty_ubah >= 0) return false;
-      if (adjDateFrom && r.isoDate && r.isoDate < adjDateFrom) return false;
-      if (adjDateTo && r.isoDate && r.isoDate > adjDateTo) return false;
+      if (adjDateFrom && (!r.isoDate || r.isoDate < adjDateFrom)) return false;
+      if (adjDateTo && (!r.isoDate || r.isoDate > adjDateTo)) return false;
       if (q) {
         const hay = `${r.nama_dagang} ${r.no_batch} ${r.petugas} ${r.penyebab} ${r.catatan}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -8659,7 +8669,7 @@
             <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Net Nilai Selisih HPP</span>
             <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${totalNilai >= 0 ? 'bg-emerald-500/10 text-emerald-600' : 'bg-red-500/10 text-red-600'}">Finansial</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${S().rp(totalNilai)}</div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${totalNilai >= 0 ? 'text-emerald-600' : 'text-red-600'}">${S().rp(totalNilai)}</div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Dampak finansial bersih terhadap buku kas</div>
         </div>` : `
         <div class="ons-glance-tile">
@@ -8739,8 +8749,8 @@
     const multiOn = S().isMultiBranchEnabled ? S().isMultiBranchEnabled() : false;
     const rows = _getCombinedTransferRows(st).filter((r) => {
       if (trfFilterMode !== 'SEMUA' && r.kind !== trfFilterMode) return false;
-      if (trfDateFrom && r.isoDate && r.isoDate < trfDateFrom) return false;
-      if (trfDateTo && r.isoDate && r.isoDate > trfDateTo) return false;
+      if (trfDateFrom && (!r.isoDate || r.isoDate < trfDateFrom)) return false;
+      if (trfDateTo && (!r.isoDate || r.isoDate > trfDateTo)) return false;
       const q = trfSearchQ.trim().toLowerCase();
       if (q && !`${r.no_transaksi} ${r.produkLabel} ${r.asal} ${r.tujuan} ${r.catatan}`.toLowerCase().includes(q)) return false;
       return true;
@@ -8789,7 +8799,7 @@
             <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Valuasi Stok Dipindah</span>
             <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600">HPP</span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${S().rp(totalNilai)}</div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${totalNilai >= 0 ? 'text-emerald-600' : 'text-red-600'}">${S().rp(totalNilai)}</div>
           <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Total nilai aset dalam alur perpindahan</div>
         </div>` : `
         <div class="ons-glance-tile">
@@ -10281,8 +10291,8 @@
       if (gudangBatchFilter === 'KARANTINA' && !(String(b.status_batch || 'AKTIF') === 'KARANTINA_RECALL' || Number(b.qty_karantina || 0) > 0 || String(b.status_batch) === 'RETUR_PBF')) return false;
       if (gudangBatchFilter === 'AMAN' && !(activeQty && d > 90)) return false;
       const edIso = String(b.tgl_kadaluarsa || '').slice(0, 10);
-      if (edDateFrom && edIso && edIso < edDateFrom) return false;
-      if (edDateTo && edIso && edIso > edDateTo) return false;
+      if (edDateFrom && (!edIso || edIso < edDateFrom)) return false;
+      if (edDateTo && (!edIso || edIso > edDateTo)) return false;
       if (gq) {
         const supName = _resolveBatchSupplier(st, b, o, fkMaps);
         const hay = `${b.no_batch} ${b.no_faktur_pbf} ${b.no_sp || ''} ${o ? o.nama_dagang : b.id_obat} ${supName} ${o ? (o.rak_lokasi || '') : ''}`.toLowerCase();
@@ -10548,8 +10558,8 @@
     const filteredAdj = _getAdjustmentRows(st).filter((r) => {
       if (adjFilterType === 'POSITIF' && r.qty_ubah <= 0) return false;
       if (adjFilterType === 'NEGATIF' && r.qty_ubah >= 0) return false;
-      if (adjDateFrom && r.isoDate && r.isoDate < adjDateFrom) return false;
-      if (adjDateTo && r.isoDate && r.isoDate > adjDateTo) return false;
+      if (adjDateFrom && (!r.isoDate || r.isoDate < adjDateFrom)) return false;
+      if (adjDateTo && (!r.isoDate || r.isoDate > adjDateTo)) return false;
       if (q) {
         const hay = `${r.nama_dagang} ${r.no_batch} ${r.petugas} ${r.penyebab} ${r.catatan}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -10821,8 +10831,8 @@
     const tq = trfSearchQ.trim().toLowerCase();
     const filteredTrf = _getCombinedTransferRows(S().AppState).filter((r) => {
       if (trfFilterMode !== 'SEMUA' && r.kind !== trfFilterMode) return false;
-      if (trfDateFrom && r.isoDate && r.isoDate < trfDateFrom) return false;
-      if (trfDateTo && r.isoDate && r.isoDate > trfDateTo) return false;
+      if (trfDateFrom && (!r.isoDate || r.isoDate < trfDateFrom)) return false;
+      if (trfDateTo && (!r.isoDate || r.isoDate > trfDateTo)) return false;
       if (tq && !`${r.no_transaksi} ${r.produkLabel} ${r.asal} ${r.tujuan} ${r.catatan}`.toLowerCase().includes(tq)) return false;
       return true;
     });
@@ -12548,11 +12558,12 @@
       return hay.includes(rSearch);
     });
 
+    const isCanceledFaktur = (f) => String(f.status_bayar || '').toUpperCase() === 'DIBATALKAN';
     const isKonsFaktur = (f) => String(f.status_bayar || '').toUpperCase() === 'KONSINYASI' || String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI';
-    const isDueSoonFaktur = (f) => !isKonsFaktur(f) && String(f.status_bayar || '') !== 'LUNAS' && Number(f.sisa_hutang || 0) > 0 && S().daysUntil(f.tgl_jatuh_tempo) <= 7;
+    const isDueSoonFaktur = (f) => !isCanceledFaktur(f) && !isKonsFaktur(f) && String(f.status_bayar || '') !== 'LUNAS' && Number(f.sisa_hutang || 0) > 0 && S().daysUntil(f.tgl_jatuh_tempo) <= 7;
 
-    const totalPembelianNetto = allFaktur.reduce((s, f) => s + Number(f.netto_hutang || 0), 0);
-    const totalSisaHutang = allFaktur.reduce((s, f) => s + (isKonsFaktur(f) ? 0 : Number(f.sisa_hutang || 0)), 0);
+    const totalPembelianNetto = allFaktur.reduce((s, f) => s + (isCanceledFaktur(f) ? 0 : Number(f.netto_hutang || 0)), 0);
+    const totalSisaHutang = allFaktur.reduce((s, f) => s + ((isKonsFaktur(f) || isCanceledFaktur(f)) ? 0 : Number(f.sisa_hutang || 0)), 0);
     const dueSoonCount = allFaktur.filter(isDueSoonFaktur).length;
     const dueSoonNominal = allFaktur.filter(isDueSoonFaktur).reduce((s, f) => s + Number(f.sisa_hutang || 0), 0);
     const konsSummary = st.konsinyasiSummary || { totals: { tagihan_belum_bayar: 0, qty_terjual: 0 } };
@@ -12562,15 +12573,15 @@
     const fq = fakturListQ.trim().toLowerCase();
     const filteredFaktur = allFaktur.filter((f) => {
       const kons = isKonsFaktur(f);
-      if (fakturListFilter === 'BELUM_LUNAS' && (f.status_bayar === 'LUNAS' || kons)) return false;
+      if (fakturListFilter === 'BELUM_LUNAS' && (f.status_bayar === 'LUNAS' || kons || isCanceledFaktur(f))) return false;
       if (fakturListFilter === 'LUNAS' && f.status_bayar !== 'LUNAS') return false;
       if (fakturListFilter === 'JATUH_TEMPO' && !isDueSoonFaktur(f)) return false;
       if (fakturListFilter === 'KONSINYASI' && !kons) return false;
       if (fakturListPbfFilter && String(f.id_pbf || '') !== fakturListPbfFilter) return false;
       const rawTglTerima = f.tgl_terima || f.tgl_faktur || f.created_at || '';
       const tTerima = rawTglTerima ? _localYmdInv(rawTglTerima) : '';
-      if (fakturDateFrom && tTerima && tTerima < fakturDateFrom) return false;
-      if (fakturDateTo && tTerima && tTerima > fakturDateTo) return false;
+      if (fakturDateFrom && (!tTerima || tTerima < fakturDateFrom)) return false;
+      if (fakturDateTo && (!tTerima || tTerima > fakturDateTo)) return false;
       if (fq) {
         const linkedProd = (st.stokBatch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf).map((b) => {
           const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
@@ -12641,8 +12652,8 @@
       returByNoBar[key].total_retur += (lineVal > 0 ? lineVal : qtyAbs * hpp);
     });
     const filteredReturHistory = returHistory.filter((r) => {
-      if (returDateFrom && r.tanggal && r.tanggal < returDateFrom) return false;
-      if (returDateTo && r.tanggal && r.tanggal > returDateTo) return false;
+      if (returDateFrom && (!r.tanggal || r.tanggal < returDateFrom)) return false;
+      if (returDateTo && (!r.tanggal || r.tanggal > returDateTo)) return false;
       if (rSearch) {
         const hay = `${r.no_bar} ${r.no_faktur_asal} ${r.supplier} ${r.catatan} ${r.items.map((x) => x.nama).join(' ')}`.toLowerCase();
         if (!hay.includes(rSearch)) return false;
@@ -13498,9 +13509,10 @@
                 <thead><tr><th>No.</th><th>Tanggal Terima</th><th>Petugas</th><th>No. Faktur &amp; SP</th><th>Supplier</th><th>Produk</th><th>Jatuh Tempo</th><th class="text-right">Total / Sisa Hutang</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
                   ${filteredFaktur.length ? filteredFaktur.map((f, idx) => {
+                    const isCanceled = isCanceledFaktur(f);
                     const isKons = isKonsFaktur(f);
                     const dTempo = f.tgl_jatuh_tempo ? S().daysUntil(f.tgl_jatuh_tempo) : 999;
-                    const unpaid = !isKons && f.status_bayar !== 'LUNAS' && Number(f.sisa_hutang || 0) > 0;
+                    const unpaid = !isCanceled && !isKons && f.status_bayar !== 'LUNAS' && Number(f.sisa_hutang || 0) > 0;
                     const tempoBadge = unpaid
                       ? (dTempo < 0 ? `<span class="text-[10px] font-bold text-red-600 ml-1">(Terlambat ${Math.abs(dTempo)}h)</span>` : (dTempo <= 7 ? `<span class="text-[10px] font-bold text-amber-600 ml-1">(H-${dTempo})</span>` : ''))
                       : '';
@@ -13521,14 +13533,14 @@
                       <div class="font-bold">${isKons ? 'Titip Jual' : S().rp(f.netto_hutang)}</div>
                       <div class="text-[11px] font-bold ${isKons ? 'text-blue-600' : (Number(f.sisa_hutang || 0) > 0 ? 'text-red-600' : 'text-emerald-600')}">Sisa: ${S().rp(f.sisa_hutang)}</div>
                     </td>
-                    <td><span class="badge-bpom ${isKons ? 'bpom-terbatas' : (f.status_bayar === 'LUNAS' ? 'bpom-bebas' : 'bpom-prekursor')}">${S().esc(f.status_bayar)}</span></td>
+                    <td><span class="badge-bpom ${isCanceled ? 'bpom-keras' : (isKons ? 'bpom-terbatas' : (f.status_bayar === 'LUNAS' ? 'bpom-bebas' : 'bpom-prekursor'))}">${S().esc(f.status_bayar)}</span></td>
                     <td>
                       <div class="flex flex-wrap gap-1.5">
                         <button type="button" onclick="window.openFakturDetailModal('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Detail</button>
                         <button type="button" onclick="window.printFakturPembelianA4('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Cetak Bukti Penerimaan Barang Resmi (GRN A4)">Cetak GRN</button>
                         <button type="button" onclick="window.duplicateFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Duplikasi Faktur ke Form Input">Duplikat</button>
-                        ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (Number(f.sisa_hutang || 0) > 0 ? (S().getRole() === 'Pemilik' ? `<button type="button" onclick="window._callClinicalAction('openPayHutangModal',['${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)}])" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>') : '')}
-                        ${f.status_bayar !== 'DIBATALKAN' ? `<button type="button" onclick="window.cancelFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-1.5 text-red-500 hover:text-red-700" title="Batalkan Faktur Pembelian" aria-label="Batalkan faktur pembelian">&times;</button>` : ''}
+                        ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (!isCanceled && Number(f.sisa_hutang || 0) > 0 ? (S().getRole() === 'Pemilik' ? `<button type="button" onclick="window._callClinicalAction('openPayHutangModal',['${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)}])" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>') : '')}
+                        ${!isCanceled ? `<button type="button" onclick="window.cancelFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-1.5 text-red-500 hover:text-red-700" title="Batalkan Faktur Pembelian" aria-label="Batalkan faktur pembelian">&times;</button>` : ''}
                       </div>
                     </td>
                   </tr>`;
@@ -13542,7 +13554,7 @@
           <div class="ons-card p-4">
             <div class="text-xs font-extrabold text-blue-600 mb-2">Rekap Faktur Pembelian${(fakturDateFrom || fakturDateTo) ? ` (${S().esc(fakturDateFrom || '...')} s.d. ${S().esc(fakturDateTo || '...')})` : ''}</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div class="flex items-center justify-between p-2.5 rounded-lg border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)"><span style="color:var(--ons-text-soft)">Total Keseluruhan</span><b class="font-mono-num text-sm text-blue-600">${S().rp(filteredFaktur.reduce((s, f) => s + Number(f.netto_hutang || 0), 0))}</b></div>
+              <div class="flex items-center justify-between p-2.5 rounded-lg border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)"><span style="color:var(--ons-text-soft)">Total Keseluruhan</span><b class="font-mono-num text-sm text-blue-600">${S().rp(filteredFaktur.reduce((s, f) => s + (isCanceledFaktur(f) ? 0 : Number(f.netto_hutang || 0)), 0))}</b></div>
               <div class="flex items-center justify-between p-2.5 rounded-lg border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)"><span style="color:var(--ons-text-soft)">Jumlah Transaksi</span><b class="font-mono-num text-sm">${filteredFaktur.length} &times;</b></div>
             </div>
           </div>
@@ -14402,24 +14414,25 @@
     const st = S().AppState;
     const allFaktur = st.fakturPbf || [];
     const todayRef = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const isCanceledF = (f) => String(f.status_bayar || '').toUpperCase() === 'DIBATALKAN';
     const isKonsF = (f) => String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(f.status_bayar || '').toUpperCase() === 'KONSINYASI';
     const isDueF = (f) => {
-      if (f.status_bayar === 'LUNAS' || isKonsF(f) || Number(f.sisa_hutang || 0) <= 0) return false;
+      if (isCanceledF(f) || f.status_bayar === 'LUNAS' || isKonsF(f) || Number(f.sisa_hutang || 0) <= 0) return false;
       const d = S().daysUntil ? S().daysUntil(f.tgl_jatuh_tempo) : 999;
       return d <= 7 || (f.tgl_jatuh_tempo && f.tgl_jatuh_tempo <= todayRef);
     };
     const fq = fakturListQ.trim().toLowerCase();
     const filteredF = allFaktur.filter((f) => {
       const kons = isKonsF(f);
-      if (fakturListFilter === 'BELUM_LUNAS' && (f.status_bayar === 'LUNAS' || kons)) return false;
+      if (fakturListFilter === 'BELUM_LUNAS' && (f.status_bayar === 'LUNAS' || kons || isCanceledF(f))) return false;
       if (fakturListFilter === 'LUNAS' && f.status_bayar !== 'LUNAS') return false;
       if (fakturListFilter === 'JATUH_TEMPO' && !isDueF(f)) return false;
       if (fakturListFilter === 'KONSINYASI' && !kons) return false;
       if (fakturListPbfFilter && String(f.id_pbf || '') !== fakturListPbfFilter) return false;
       const rawTglTerima = f.tgl_terima || f.tgl_faktur || f.created_at || '';
       const tTerima = rawTglTerima ? _localYmdInv(rawTglTerima) : '';
-      if (fakturDateFrom && tTerima && tTerima < fakturDateFrom) return false;
-      if (fakturDateTo && tTerima && tTerima > fakturDateTo) return false;
+      if (fakturDateFrom && (!tTerima || tTerima < fakturDateFrom)) return false;
+      if (fakturDateTo && (!tTerima || tTerima > fakturDateTo)) return false;
       if (fq) {
         const linkedProd = (st.stokBatch || []).filter((b) => b.no_faktur_pbf === f.no_faktur_pbf).map((b) => {
           const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
@@ -14437,8 +14450,8 @@
       no_sp: f.no_sp || '-',
       supplier: _resolvePbfNameInv(st, f.id_pbf || f.nama_pbf),
       tempo: f.tgl_jatuh_tempo || '',
-      netto: Number(f.netto_hutang || 0),
-      sisa_hutang: Number(f.sisa_hutang || 0),
+      netto: isCanceledF(f) ? 0 : Number(f.netto_hutang || 0),
+      sisa_hutang: (isCanceledF(f) || isKonsF(f)) ? 0 : Number(f.sisa_hutang || 0),
       status: f.status_bayar || ''
     }));
     S().exportDataset(fmt || 'xlsx', 'Daftar Faktur Pembelian PBF', `faktur-pembelian-${(S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))}`, [
@@ -16066,8 +16079,8 @@
       };
     });
     const rows = rawRows.filter((r) => {
-      if (returDateFrom && r.tanggal && r.tanggal < returDateFrom) return false;
-      if (returDateTo && r.tanggal && r.tanggal > returDateTo) return false;
+      if (returDateFrom && (!r.tanggal || r.tanggal < returDateFrom)) return false;
+      if (returDateTo && (!r.tanggal || r.tanggal > returDateTo)) return false;
       if (rq && !`${r.no_bar} ${r.no_faktur_asal} ${r.supplier} ${r.produk} ${r.catatan}`.toLowerCase().includes(rq)) return false;
       return true;
     }).map((r, i) => ({
@@ -18313,7 +18326,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.138.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.139.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -18402,4 +18415,33 @@ ${el.outerHTML}
     var tanggal = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     global.onsExportCSV(data, 'master-obat-ons-farma-' + tanggal, headers);
   };
+
+  // v18.139 (Paket 18 #1): kunci in-flight untuk semua aksi tulis stok/faktur agar
+  // klik ganda / Enter beruntun tidak membuat faktur, mutasi, opname, atau retur ganda.
+  // Nilai kembalian fungsi asli dipertahankan (withInvLock meneruskan Promise asli).
+  const _INV_LOCKED_WRITES = {
+    submitGrnFaktur: () => 'submitGrnFaktur',
+    submitPindahkanStokModal: () => 'submitPindahkanStokModal',
+    submitFullOpnameWorkspace: () => 'submitFullOpnameWorkspace',
+    submitBlindOpname: () => 'submitBlindOpname',
+    submitCreateReturPembelian: () => 'submitCreateReturPembelian',
+    prosesReturBar: (idBatch) => 'prosesReturBar:' + (idBatch || ''),
+    receiveMutasiCabang: (idTransfer) => 'receiveMutasiCabang:' + (idTransfer || ''),
+    saveObatFromWizard: () => 'saveObatFromWizard',
+    submitSettleKonsinyasi: (idPbf) => 'submitSettleKonsinyasi:' + (idPbf || ''),
+    submitReturnKonsinyasi: (idBatch) => 'submitReturnKonsinyasi:' + (idBatch || ''),
+    submitAddManualBatch: () => 'submitAddManualBatch',
+    submitAddOpnameNewBatch: () => 'submitAddOpnameNewBatch'
+  };
+  Object.keys(_INV_LOCKED_WRITES).forEach((name) => {
+    const orig = global[name];
+    if (typeof orig !== 'function' || orig.__onsInvLocked) return;
+    const keyFn = _INV_LOCKED_WRITES[name];
+    const wrapped = function (...args) {
+      return withInvLock(keyFn(...args), () => orig.apply(this, args));
+    };
+    wrapped.__onsInvLocked = true;
+    wrapped.__onsOrig = orig;
+    global[name] = wrapped;
+  });
 })(typeof window !== "undefined" ? window : this);

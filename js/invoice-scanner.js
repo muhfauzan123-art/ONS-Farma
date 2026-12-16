@@ -53,6 +53,44 @@
       .filter(Boolean);
   }
 
+  /**
+   * v18.139: Ekstrak dosis ber-satuan dari teks MENTAH, mis. "Amoxicillin 500 mg" → [{num:'500', unit:'mg'}].
+   */
+  function extractStrongDoses(str) {
+    const out = [];
+    const rx = /(\d+(?:[.,]\d+)?)\s*(mcg|mg|ml|gr|g|iu)(?![a-z])/gi;
+    let m;
+    const s = String(str || '').toLowerCase();
+    while ((m = rx.exec(s)) !== null) {
+      const num = String(Number(m[1].replace(',', '.')));
+      const unit = m[2] === 'gr' ? 'g' : m[2];
+      out.push({ num, unit });
+    }
+    return out;
+  }
+
+  function dosesCompatible(obDoses, lineDoses) {
+    return obDoses.every((d) => lineDoses.some((ld) => ld.num === d.num && ld.unit === d.unit));
+  }
+
+  /**
+   * Token nama katalog: kata yang mengandung angka (dosis/kekuatan) dipertahankan MENTAH dan ditandai dose:true
+   * (hanya boleh cocok persis), kata lain dinormalisasi untuk toleransi typo OCR.
+   */
+  function buildNameTokenInfo(name) {
+    const out = [];
+    normRawWords(name).forEach((w) => {
+      if (/\d/.test(w)) {
+        if (w.length >= 3) out.push({ t: w, dose: true });
+        return;
+      }
+      normTokens(w).forEach((t) => {
+        if (t.length >= 3) out.push({ t, dose: false });
+      });
+    });
+    return out;
+  }
+
   function normRawWords(str) {
     return String(str || '')
       .toLowerCase()
@@ -541,15 +579,23 @@
 
     const lineWords = normTokens(lineText).filter((w) => w.length >= 3);
     if (!lineWords.length) return null;
+    // v18.139: token dosis diperiksa pada kata MENTAH (sebelum normalisasi digit→huruf 0→o,1→i,5→s)
+    // sehingga "500mg" tidak berubah menjadi "soomg" dan tidak dicocokkan secara fuzzy dengan "100mg".
+    const lineRawWords = normRawWords(lineText);
+    const lineStrongDoses = extractStrongDoses(lineText);
 
     let best = null;
     let bestScore = 0;
 
     for (let i = 0; i < masterObat.length; i++) {
       const ob = masterObat[i];
-      const nameTokens = normTokens(ob.nama_dagang || '').filter((w) => w.length >= 3);
+      const nameTokInfo = buildNameTokenInfo(ob.nama_dagang || '');
+      const nameTokens = nameTokInfo.map((x) => x.t);
       const zatTokens = normTokens(ob.zat_aktif || '').filter((w) => w.length >= 4);
       if (!nameTokens.length) continue;
+      // Dosis wajib SAMA PERSIS bila kedua sisi (nama katalog & baris faktur) mencantumkan dosis ber-satuan.
+      const obDoses = extractStrongDoses(ob.nama_dagang || '');
+      if (obDoses.length && lineStrongDoses.length && !dosesCompatible(obDoses, lineStrongDoses)) continue;
 
       let score = 0;
       let matchedPrimary = false;
@@ -563,15 +609,24 @@
 
       // Fuzzy token matching untuk toleransi typo OCR (mis. Amoxici1lin -> Amoxicillin)
       let hitCount = 0;
-      nameTokens.forEach((nt, idx) => {
-        const isDose = /^\d+(?:mg|ml|mcg|g)?$/.test(nt);
+      nameTokInfo.forEach((info, idx) => {
+        const nt = info.t;
+        const isDose = info.dose;
         let bestTokSim = 0;
-        for (let lwIdx = 0; lwIdx < lineWords.length; lwIdx++) {
-          const lw = lineWords[lwIdx];
-          if (lw === nt) { bestTokSim = 1; break; }
-          if (!isDose && nt.length >= 5 && lw.length >= 5) {
-            const sim = diceSim(nt, lw);
-            if (sim > bestTokSim) bestTokSim = sim;
+        if (isDose) {
+          // Token dosis/angka: hanya cocok bila sama persis pada kata mentah atau dosis ber-satuan persis (tanpa fuzzy).
+          const ntDoses = extractStrongDoses(nt);
+          if (lineRawWords.indexOf(nt) !== -1 || (ntDoses.length && lineStrongDoses.length && dosesCompatible(ntDoses, lineStrongDoses))) {
+            bestTokSim = 1;
+          }
+        } else {
+          for (let lwIdx = 0; lwIdx < lineWords.length; lwIdx++) {
+            const lw = lineWords[lwIdx];
+            if (lw === nt) { bestTokSim = 1; break; }
+            if (nt.length >= 5 && lw.length >= 5) {
+              const sim = diceSim(nt, lw);
+              if (sim > bestTokSim) bestTokSim = sim;
+            }
           }
         }
         if (bestTokSim >= 0.72) {

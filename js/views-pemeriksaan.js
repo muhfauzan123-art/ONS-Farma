@@ -15,6 +15,33 @@
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
 
+  const _pemInflightLocks = Object.create(null);
+  function withPemLock(key, fn) {
+    const k = String(key || 'pem');
+    if (_pemInflightLocks[k]) return Promise.resolve();
+    _pemInflightLocks[k] = true;
+    try {
+      return Promise.resolve(fn()).finally(() => { _pemInflightLocks[k] = false; });
+    } catch (e) {
+      _pemInflightLocks[k] = false;
+      return Promise.reject(e);
+    }
+  }
+  function _setPemBtnsBusy(matchSubstr, busy) {
+    try {
+      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+      const btns = document.querySelectorAll('button[onclick]');
+      if (!btns || !btns.length) return;
+      btns.forEach((btn) => {
+        const oc = btn.getAttribute ? (btn.getAttribute('onclick') || '') : '';
+        if (!oc.includes(matchSubstr)) return;
+        btn.disabled = Boolean(busy);
+        if (busy) btn.setAttribute && btn.setAttribute('aria-busy', 'true');
+        else btn.removeAttribute && btn.removeAttribute('aria-busy');
+      });
+    } catch (_) {}
+  }
+
   let searchQ = '';
   let filterMode = 'SEMUA'; // SEMUA | KRISIS | WASPADA | HARI_INI | KONTROL_DEKAT | BELUM_WA
   let modalFocusOnly = false;
@@ -2068,7 +2095,7 @@
     }, 30);
   };
 
-  global.submitPemeriksaanModal = async (actionMode) => {
+  global.submitPemeriksaanModal = (actionMode) => withPemLock('submitPemeriksaanModal', async () => {
     const draft = _readModalDraft();
     if (!draft.nama_pasien) {
       global.toast('Nama pasien wajib diisi.', 'err');
@@ -2100,6 +2127,7 @@
       : ('Konfirmasi: Simpan data rekam pemeriksaan kesehatan pasien "' + draft.nama_pasien + '"?');
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmPeriksaMsg))) return;
 
+    _setPemBtnsBusy('submitPemeriksaanModal', true);
     try {
       const res = await API().callApi('pemeriksaan.save', payload, { isWrite: true });
       const saved = (res && res.item) || payload;
@@ -2131,8 +2159,10 @@
       }
     } catch (e) {
       global.toast(e.message || 'Gagal menyimpan hasil pemeriksaan.', 'err');
+    } finally {
+      _setPemBtnsBusy('submitPemeriksaanModal', false);
     }
-  };
+  });
 
   global.catatSoapDariPemeriksaan = async (idPeriksa, silentMode) => {
     const curRoleSoap = S().getRole ? S().getRole() : '';
@@ -2172,7 +2202,7 @@
     }
   };
 
-  global.daftarkanMemberDariPemeriksaan = async (idPeriksa) => {
+  global.daftarkanMemberDariPemeriksaan = (idPeriksa) => withPemLock('daftarkanMember:' + idPeriksa, async () => {
     const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
     if (!rec) return;
     if (rec.id_member) {
@@ -2185,6 +2215,7 @@
     if (rec.status_kolesterol && rec.status_kolesterol !== 'NORMAL') notes.push('Dislipidemia');
     if (rec.status_asam_urat && rec.status_asam_urat !== 'NORMAL') notes.push('Asam Urat');
 
+    _setPemBtnsBusy("daftarkanMemberDariPemeriksaan('" + idPeriksa + "'", true);
     try {
       const mRes = await API().callApi('member.save', {
         nama_pasien: rec.nama_pasien,
@@ -2204,8 +2235,10 @@
       }
     } catch (e) {
       global.toast(e.message || 'Gagal mendaftarkan member.', 'err');
+    } finally {
+      _setPemBtnsBusy("daftarkanMemberDariPemeriksaan('" + idPeriksa + "'", false);
     }
-  };
+  });
 
   global.kirimWaLangsungPemeriksaan = async (idPeriksa) => {
     const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
@@ -2691,12 +2724,16 @@
     ];
     const rows = list.map((r) => {
       const ev = evalPemeriksaanStatus(r);
+      const jkRaw = String(r.jenis_kelamin || '').trim().toUpperCase();
+      const jkNorm = (jkRaw === 'P' || jkRaw === 'PEREMPUAN' || jkRaw === 'F' || jkRaw === 'FEMALE' || jkRaw === 'WANITA')
+        ? 'P'
+        : ((jkRaw === 'L' || jkRaw === 'LAKI-LAKI' || jkRaw === 'M' || jkRaw === 'MALE' || jkRaw === 'PRIA') ? 'L' : '-');
       return {
         id_periksa: r.id_periksa || '',
         tanggal: _toLocalDateTime(r.tanggal),
         nama_pasien: r.nama_pasien || '',
         no_wa: r.no_wa || '',
-        gender_usia: (r.jenis_kelamin === 'P' ? 'P' : 'L') + (r.usia_tahun ? (' / ' + r.usia_tahun + ' th') : ''),
+        gender_usia: jkNorm + (r.usia_tahun ? (' / ' + r.usia_tahun + ' th') : ''),
         imt_bmi: ev.imt_bmi || '',
         tensi: r.tensi_sistol ? (r.tensi_sistol + '/' + r.tensi_diastol) : '',
         status_tensi: r.status_tensi || ev.status_tensi || '',
@@ -2721,7 +2758,7 @@
     });
   };
 
-  global.deletePemeriksaanRecord = async (idPeriksa) => {
+  global.deletePemeriksaanRecord = (idPeriksa) => withPemLock('deletePemeriksaan:' + idPeriksa, async () => {
     const ok = await window.onsConfirmDelete({
       title: 'Hapus Rekam Pemeriksaan',
       itemName: idPeriksa,
@@ -2730,6 +2767,7 @@
       cancelText: 'Tidak'
     });
     if (!ok) return;
+    _setPemBtnsBusy("deletePemeriksaanRecord('" + idPeriksa + "'", true);
     try {
       await API().callApi('pemeriksaan.delete', { id_periksa: idPeriksa }, { isWrite: true });
       S().AppState.pemeriksaanPasien = (S().AppState.pemeriksaanPasien || []).filter((x) => x.id_periksa !== idPeriksa);
@@ -2737,8 +2775,10 @@
       global.renderActiveView();
     } catch (e) {
       global.toast(e.message || 'Gagal menghapus data pemeriksaan.', 'err');
+    } finally {
+      _setPemBtnsBusy("deletePemeriksaanRecord('" + idPeriksa + "'", false);
     }
-  };
+  });
 
 
   global.openCatatPemeriksaanModal = (focus) => {

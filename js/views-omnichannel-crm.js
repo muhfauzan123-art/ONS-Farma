@@ -8,6 +8,33 @@
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
 
+  const _omniLocks = Object.create(null);
+  function withOmniLock(key, fn) {
+    const k = String(key || 'omni');
+    if (_omniLocks[k]) return Promise.resolve();
+    _omniLocks[k] = true;
+    try {
+      return Promise.resolve(fn()).finally(() => { _omniLocks[k] = false; });
+    } catch (e) {
+      _omniLocks[k] = false;
+      return Promise.reject(e);
+    }
+  }
+  function _setOmniBtnsBusy(matchSubstr, busy) {
+    try {
+      if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+      const btns = document.querySelectorAll('button[onclick]');
+      if (!btns || !btns.length) return;
+      btns.forEach((btn) => {
+        const oc = btn.getAttribute ? (btn.getAttribute('onclick') || '') : '';
+        if (!oc.includes(matchSubstr)) return;
+        btn.disabled = Boolean(busy);
+        if (busy) btn.setAttribute && btn.setAttribute('aria-busy', 'true');
+        else btn.removeAttribute && btn.removeAttribute('aria-busy');
+      });
+    } catch (_) {}
+  }
+
   const OMNI_STATUS_FLOW = {
     BARU: { badge: 'bpom-terbatas', label: 'BARU' },
     DIRACIK_APJ: { badge: 'bpom-prekursor', label: 'DIRACIK APJ' },
@@ -235,9 +262,16 @@
   function openUpdateOmniModal(idOrder) {
     const ord = (S().AppState.omnichannelOrders || []).find((x) => x.id_order === idOrder);
     if (!ord) return;
-    const flowOrder = ['BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SIAP_KIRIM', 'DIKIRIM_KURIR', 'SELESAI', 'BATAL'];
+    const isPickup = _isPickupKurir(ord.kurir);
+    const flowOrder = isPickup
+      ? ['BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SELESAI', 'BATAL']
+      : ['BARU', 'DIRACIK_APJ', 'SIAP_KIRIM', 'DIKIRIM_KURIR', 'SELESAI', 'BATAL'];
+    if (ord.status_order && !flowOrder.includes(ord.status_order) && OMNI_STATUS_FLOW[ord.status_order]) {
+      flowOrder.unshift(ord.status_order);
+    }
     const curIdx = flowOrder.indexOf(ord.status_order);
-    const nextSuggested = (curIdx >= 0 && curIdx < flowOrder.indexOf('SELESAI')) ? flowOrder[curIdx + 1] : ord.status_order;
+    const selesaiIdx = flowOrder.indexOf('SELESAI');
+    const nextSuggested = (curIdx >= 0 && curIdx < selesaiIdx) ? flowOrder[curIdx + 1] : (ord.status_order || flowOrder[0]);
     const metodeLabel = !_isPickupKurir(ord.kurir) ? ('Kirim (' + S().esc(ord.kurir) + ')') : 'Ambil di Apotek';
     S().openModal(`<div class="p-6 space-y-4 text-sm">
       <div class="flex justify-between items-center">
@@ -264,26 +298,30 @@
     </div>`, '500px');
   }
 
-  async function submitUpdateOmni(idOrder) {
-    try {
-      const stBaru = (document.getElementById('updOmStatus') || {}).value || '';
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Perbarui status pesanan menjadi "' + stBaru + '"?'))) return;
-      const res = await API().callApi('omni.updateStatus', {
-        id_order: idOrder,
-        status_order: document.getElementById('updOmStatus')?.value || stBaru,
-        kirim_wa: Boolean(document.getElementById('updOmSendWa')?.checked)
-      }, { isWrite: true });
-      const arr = S().AppState.omnichannelOrders || [];
-      const idx = arr.findIndex((x) => x.id_order === idOrder);
-      if (idx >= 0 && res && res.item) arr[idx] = res.item;
-      S().closeModal();
-      global.toast('Status pesanan diperbarui.', 'ok');
-      if (typeof global.syncAfterWrite === 'function') {
-        await global.syncAfterWrite();
-      } else if (typeof global.renderActiveView === 'function') {
-        global.renderActiveView();
-      }
-    } catch (e) { global.toast(e.message, 'err'); }
+  function submitUpdateOmni(idOrder) {
+    return withOmniLock('submitUpdateOmni:' + idOrder, async () => {
+      _setOmniBtnsBusy('submitUpdateOmni', true);
+      try {
+        const stBaru = (document.getElementById('updOmStatus') || {}).value || '';
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Perbarui status pesanan menjadi "' + stBaru + '"?'))) return;
+        const res = await API().callApi('omni.updateStatus', {
+          id_order: idOrder,
+          status_order: document.getElementById('updOmStatus')?.value || stBaru,
+          kirim_wa: Boolean(document.getElementById('updOmSendWa')?.checked)
+        }, { isWrite: true });
+        const arr = S().AppState.omnichannelOrders || [];
+        const idx = arr.findIndex((x) => x.id_order === idOrder);
+        if (idx >= 0 && res && res.item) arr[idx] = res.item;
+        S().closeModal();
+        global.toast('Status pesanan diperbarui.', 'ok');
+        if (typeof global.syncAfterWrite === 'function') {
+          await global.syncAfterWrite();
+        } else if (typeof global.renderActiveView === 'function') {
+          global.renderActiveView();
+        }
+      } catch (e) { global.toast(e.message, 'err'); }
+      finally { _setOmniBtnsBusy('submitUpdateOmni', false); }
+    });
   }
 
   function copyKatalogLink() {
@@ -403,12 +441,16 @@
     }
   }
 
-  async function syncCrmNow() {
-    try {
-      const res = await API().callApi('crm.sync', {}, { isWrite: true });
-      await loadCrmAndQueue(true);
-      global.toast(`Sinkronisasi selesai: ${res.synced || 0} kontak baru (total ${res.total || 0}).`, 'ok');
-    } catch (e) { global.toast(e.message, 'err'); }
+  function syncCrmNow() {
+    return withOmniLock('syncCrmNow', async () => {
+      _setOmniBtnsBusy('syncCrmNow', true);
+      try {
+        const res = await API().callApi('crm.sync', {}, { isWrite: true });
+        await loadCrmAndQueue(true);
+        global.toast(`Sinkronisasi selesai: ${res.synced || 0} kontak baru (total ${res.total || 0}).`, 'ok');
+      } catch (e) { global.toast(e.message, 'err'); }
+      finally { _setOmniBtnsBusy('syncCrmNow', false); }
+    });
   }
 
   function openAddCrmModal() {
@@ -428,50 +470,66 @@
     </div>`, '480px');
   }
 
-  async function submitAddCrm() {
-    try {
-      const nama = ((document.getElementById('crmAddNama') || {}).value || '').trim() || 'Kontak';
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan kontak CRM baru "' + nama + '"?'))) return;
-      await API().callApi('crm.save', {
-        nama: document.getElementById('crmAddNama')?.value || '',
-        no_wa: document.getElementById('crmAddWa')?.value || '',
-        segmen: document.getElementById('crmAddSeg')?.value || '',
-        catatan_medis: document.getElementById('crmAddCat')?.value || ''
-      }, { isWrite: true });
-      S().closeModal();
-      global.toast('Kontak CRM disimpan & dinormalisasi (62/08).', 'ok');
-      await loadCrmAndQueue(true);
-    } catch (e) { global.toast(e.message, 'err'); }
+  function submitAddCrm() {
+    return withOmniLock('submitAddCrm', async () => {
+      _setOmniBtnsBusy('submitAddCrm', true);
+      try {
+        const nama = ((document.getElementById('crmAddNama') || {}).value || '').trim() || 'Kontak';
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan kontak CRM baru "' + nama + '"?'))) return;
+        await API().callApi('crm.save', {
+          nama: document.getElementById('crmAddNama')?.value || '',
+          no_wa: document.getElementById('crmAddWa')?.value || '',
+          segmen: document.getElementById('crmAddSeg')?.value || '',
+          catatan_medis: document.getElementById('crmAddCat')?.value || ''
+        }, { isWrite: true });
+        S().closeModal();
+        global.toast('Kontak CRM disimpan & dinormalisasi (62/08).', 'ok');
+        await loadCrmAndQueue(true);
+      } catch (e) { global.toast(e.message, 'err'); }
+      finally { _setOmniBtnsBusy('submitAddCrm', false); }
+    });
   }
 
-  async function toggleOptOut(idKontak) {
-    try {
-      await API().callApi('crm.toggleOptOut', { id_kontak: idKontak }, { isWrite: true });
-      await loadCrmAndQueue(true);
-    } catch (e) { global.toast(e.message, 'err'); }
+  function toggleOptOut(idKontak) {
+    return withOmniLock('toggleOptOut:' + idKontak, async () => {
+      _setOmniBtnsBusy("toggleOptOut('" + idKontak + "'", true);
+      try {
+        await API().callApi('crm.toggleOptOut', { id_kontak: idKontak }, { isWrite: true });
+        await loadCrmAndQueue(true);
+      } catch (e) { global.toast(e.message, 'err'); }
+      finally { _setOmniBtnsBusy("toggleOptOut('" + idKontak + "'", false); }
+    });
   }
 
-  async function sendBlastNow() {
-    const pesan = (document.getElementById('blastPesanTxt')?.value || '').trim();
-    const seg = document.getElementById('blastSegmen')?.value || 'SEMUA';
-    if (!pesan) { global.toast('Tulis isi pesan broadcast terlebih dahulu.', 'warning'); return; }
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Broadcast WhatsApp', message: 'Kirim pesan siaran massal ke seluruh kontak segmen <b>' + S().esc(seg) + '</b>?', plainText: 'Konfirmasi Broadcast WhatsApp:\nKirim pesan siaran massal ke seluruh kontak segmen "' + seg + '"?', confirmText: 'Ya, Antrikan Broadcast' }))) return;
-    try {
-      const res = await API().callApi('crm.blastWa', { segmen: seg, pesan }, { isWrite: true });
-      crmTab = 'antrean';
-      if (S().AppState && S().AppState.subTabs) S().AppState.subTabs['crm-wa'] = 'antrean';
-      if (S().AppState) S().AppState.activeSubTab = 'antrean';
-      global.toast(`Berhasil mengantrikan ${res.queued || 0} pesan WhatsApp ke ANTRIAN_NOTIF!`, 'ok');
-      await loadCrmAndQueue(true);
-    } catch (e) { global.toast(e.message, 'err'); }
+  function sendBlastNow() {
+    return withOmniLock('sendBlastNow', async () => {
+      const pesan = (document.getElementById('blastPesanTxt')?.value || '').trim();
+      const seg = document.getElementById('blastSegmen')?.value || 'SEMUA';
+      if (!pesan) { global.toast('Tulis isi pesan broadcast terlebih dahulu.', 'warning'); return; }
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Broadcast WhatsApp', message: 'Kirim pesan siaran massal ke seluruh kontak segmen <b>' + S().esc(seg) + '</b>?', plainText: 'Konfirmasi Broadcast WhatsApp:\nKirim pesan siaran massal ke seluruh kontak segmen "' + seg + '"?', confirmText: 'Ya, Antrikan Broadcast' }))) return;
+      _setOmniBtnsBusy('sendBlastNow', true);
+      try {
+        const res = await API().callApi('crm.blastWa', { segmen: seg, pesan }, { isWrite: true });
+        crmTab = 'antrean';
+        if (S().AppState && S().AppState.subTabs) S().AppState.subTabs['crm-wa'] = 'antrean';
+        if (S().AppState) S().AppState.activeSubTab = 'antrean';
+        global.toast(`Berhasil mengantrikan ${res.queued || 0} pesan WhatsApp ke ANTRIAN_NOTIF!`, 'ok');
+        await loadCrmAndQueue(true);
+      } catch (e) { global.toast(e.message, 'err'); }
+      finally { _setOmniBtnsBusy('sendBlastNow', false); }
+    });
   }
 
-  async function processQueueNow() {
-    try {
-      const res = await API().callApi('notif.processQueue', {}, { isWrite: true });
-      global.toast(`Batch selesai: ${res.terkirim || 0} terkirim, ${res.gagal || 0} gagal (${res.mode || 'LIVE'}).`, 'ok');
-      await loadCrmAndQueue(true);
-    } catch (e) { global.toast(e.message, 'err'); }
+  function processQueueNow() {
+    return withOmniLock('processQueueNow', async () => {
+      _setOmniBtnsBusy('processQueueNow', true);
+      try {
+        const res = await API().callApi('notif.processQueue', {}, { isWrite: true });
+        global.toast(`Batch selesai: ${res.terkirim || 0} terkirim, ${res.gagal || 0} gagal (${res.mode || 'LIVE'}).`, 'ok');
+        await loadCrmAndQueue(true);
+      } catch (e) { global.toast(e.message, 'err'); }
+      finally { _setOmniBtnsBusy('processQueueNow', false); }
+    });
   }
 
   // =========================================================================

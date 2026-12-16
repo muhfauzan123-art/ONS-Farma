@@ -5348,7 +5348,7 @@ html.dark .ons-alert-warning {
 
   /* KPI grid 2 kolom di tablet */
   .ons-kpi-grid,
-  [class*="kpi-grid"] {
+  [class*="kpi-grid"]:not(.ons-shift-kpi-grid) {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 0.75rem;
   }
@@ -5413,7 +5413,7 @@ html.dark .ons-alert-warning {
 /* Mobile kecil (480px) */
 @media (max-width: 480px) {
   .ons-kpi-grid,
-  [class*="kpi-grid"] {
+  [class*="kpi-grid"]:not(.ons-shift-kpi-grid) {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 0.5rem !important;
   }
@@ -10676,6 +10676,7 @@ html.dark .badge-emerald { background: rgba(16, 185, 129, 0.22); color: #6EE7B7;
 .bg-red-50\/70 { background-color: rgba(254, 242, 242, 0.70); }
 .bg-red-100 { background-color: #FEE2E2; }
 .bg-blue-50\/70 { background-color: rgba(239, 246, 255, 0.70); }
+.bg-white\/75 { background-color: rgba(255, 255, 255, 0.75); }
 .ons-dash-filterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .ons-auth-brand-text { display: flex; flex-direction: column; min-width: 0; }
 .ons-spinner-sm { display: inline-block; width: 1rem; height: 1rem; flex-shrink: 0; }
@@ -10688,6 +10689,7 @@ html.dark .badge-emerald { background: rgba(16, 185, 129, 0.22); color: #6EE7B7;
 .focus\:ring-blue-500:focus { box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.45); outline: none; }
 
 html.dark .dark\:bg-amber-950\/60 { background-color: rgba(69, 26, 3, 0.60); }
+html.dark .dark\:bg-amber-950\/50 { background-color: rgba(69, 26, 3, 0.50); }
 html.dark .dark\:bg-amber-950\/40 { background-color: rgba(69, 26, 3, 0.44); }
 html.dark .dark\:bg-amber-950\/30 { background-color: rgba(69, 26, 3, 0.34); }
 html.dark .dark\:bg-amber-950\/20 { background-color: rgba(69, 26, 3, 0.24); }
@@ -10764,10 +10766,10 @@ html.dark .dark\:text-sky-200 { color: #BAE6FD; }
 }
 @media (min-width: 1536px) {
   .ons-shift-kpi-grid,
-  .\32 xl\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .\32 xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .\32 xl\:col-span-1 { grid-column: span 1 / span 1; }
-  .\32 xl\:inline-flex { display: inline-flex; }
+  .\32xl\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .\32xl\:col-span-1 { grid-column: span 1 / span 1; }
+  .\32xl\:inline-flex { display: inline-flex; }
 }
 
 /* ==========================================================================
@@ -11064,4 +11066,12 @@ html.dark .ons-kpi-meter {
   height: 100%;
   border-radius: 9999px;
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Light-mode readability improvement for muted slate-400 text inside app shell */
+html:not(.dark) #mainViewSlot .text-slate-400,
+html:not(.dark) .ons-modal-box .text-slate-400,
+html:not(.dark) .ons-topbar .text-slate-400,
+html:not(.dark) .ons-sidebar .text-slate-400 {
+  color: #64748B;
 }

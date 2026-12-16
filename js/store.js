@@ -490,7 +490,7 @@
   function _getNowCache() {
     const now = Date.now();
     if (!_nowCache.iso || (now - _nowCache.ts) > 10000) {
-      _nowCache = { ts: now, iso: _localYmd(new Date(now)) };
+      _nowCache = { ts: now, iso: witaYmd(0) };
     }
     return _nowCache;
   }
@@ -573,6 +573,23 @@
       const w = new Date(d.getTime() + (8 * 3600000));
       return `${w.getUTCFullYear()}-${_pad2Date(w.getUTCMonth() + 1)}-${_pad2Date(w.getUTCDate())}T${_pad2Date(w.getUTCHours())}:${_pad2Date(w.getUTCMinutes())}:${_pad2Date(w.getUTCSeconds())}+08:00`;
     }
+  }
+
+  /**
+   * v18.139: Tanggal kalender WITA (Asia/Makassar) format YYYY-MM-DD, tidak bergantung zona waktu perangkat.
+   * offsetDays (opsional) menggeser tanggal (mis. -1 = kemarin WITA, 730 = 2 tahun ke depan).
+   */
+  function witaYmd(offsetDays) {
+    const off = Number(offsetDays) || 0;
+    const d = new Date(Date.now() + off * 86400000);
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+      if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
+    } catch (_) {}
+    const w = new Date(d.getTime() + (8 * 3600000));
+    return `${w.getUTCFullYear()}-${_pad2Date(w.getUTCMonth() + 1)}-${_pad2Date(w.getUTCDate())}`;
   }
 
   function _normalizeDateIsoUncached(val) {
@@ -682,10 +699,15 @@
     return _normalizeDateIsoUncached(val);
   }
 
-  function daysUntil(dateStr) {
+  function daysUntil(dateStr, refDateStr) {
     if (!dateStr) return 9999;
-    const nowTs = _getNowCache().ts;
-    const isPrim = typeof dateStr === 'string' || typeof dateStr === 'number';
+    let nowTs = _getNowCache().ts;
+    const refIso = refDateStr ? normalizeDateIso(refDateStr) : '';
+    if (refIso) {
+      const refMs = new Date(refIso + 'T00:00:00').getTime();
+      if (!isNaN(refMs)) nowTs = refMs;
+    }
+    const isPrim = !refIso && (typeof dateStr === 'string' || typeof dateStr === 'number');
     if (isPrim) {
       if (_daysUntilNowTs !== nowTs) {
         _daysUntilNowTs = nowTs;
@@ -770,8 +792,13 @@
       || (uname && Array.isArray(map[uname]) ? map[uname] : null)
       || (u && Array.isArray(u.hak_akses) ? u.hak_akses : null);
     if (Array.isArray(custom)) return custom.slice();
+    // v18.139: ons_custom_roles & ons_role_perms_overrides adalah pengaturan global toko yang disinkronkan via boot
+    // (store_profile.config_json → AppState.storeSettings). Utamakan data tersinkron dari boot agar override lokal usang tidak menang.
     try {
-      const customRoles = JSON.parse(localStorage.getItem('ons_custom_roles') || 'null');
+      const cfgSync = AppState && AppState.storeSettings;
+      const customRoles = (cfgSync && Array.isArray(cfgSync.custom_roles))
+        ? cfgSync.custom_roles
+        : JSON.parse(localStorage.getItem('ons_custom_roles') || 'null');
       const roleMatchName = String((u && (u.custom_role || u.jabatan)) || role || '').trim().toLowerCase();
       if (Array.isArray(customRoles) && roleMatchName) {
         const cr = customRoles.find((x) => x && String(x.name || x.nama || '').trim().toLowerCase() === roleMatchName);
@@ -780,7 +807,9 @@
           return crPerms.slice();
         }
       }
-      const ovr = JSON.parse(localStorage.getItem('ons_role_perms_overrides') || 'null');
+      const ovr = (cfgSync && cfgSync.role_perms_overrides && typeof cfgSync.role_perms_overrides === 'object')
+        ? cfgSync.role_perms_overrides
+        : JSON.parse(localStorage.getItem('ons_role_perms_overrides') || 'null');
       const roleKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
       if (ovr && typeof ovr === 'object' && Array.isArray(ovr[roleKey])) {
         return ovr[roleKey].slice();
@@ -1008,10 +1037,15 @@
       return _batchIdx.byId;
     }
     const map = new Map();
+    // v18.139: catat obat yang punya baris batch APA PUN statusnya (AKTIF/HABIS/KARANTINA/RECALL/EXPIRED/DIBATALKAN)
+    // di cabang aktif — obat seperti ini TIDAK boleh diberi batch sintetis BT-INIT (stok karantina tidak boleh "hidup lagi").
+    const anyBatchRowIds = new Set();
     for (let i = 0; i < arr.length; i++) {
       const b = arr[i];
-      if (!b || b.id_obat == null || String(b.status_batch || 'AKTIF') !== 'AKTIF') continue;
+      if (!b || b.id_obat == null) continue;
       if (!isAllBranch && b.cabang_id && String(b.cabang_id) !== String(br)) continue;
+      anyBatchRowIds.add(String(b.id_obat).trim());
+      if (String(b.status_batch || 'AKTIF') !== 'AKTIF') continue;
       const bId = String(b.id_obat).trim();
       b.id_obat = bId;
       let ent = map.get(bId);
@@ -1040,12 +1074,15 @@
     }
 
     // Fallback: Sinkronisasi produk katalog master obat yang belum memiliki record batch terpisah (contoh impor dari Excel)
-    const defaultFutureEd = localYmd(730);
-    for (let i = 0; i < mList.length; i++) {
+    // v18.139: hanya untuk obat TANPA baris batch sama sekali di cabang aktif, dan tidak pernah pada mode "Semua Cabang" (ALL)
+    // karena stok master_obat hanya mencerminkan cabang default (bukan agregat lintas cabang).
+    const defaultFutureEd = witaYmd(730);
+    for (let i = 0; !isAllBranch && i < mList.length; i++) {
       const o = mList[i];
       if (!o || o.id_obat == null) continue;
       const oId = String(o.id_obat).trim();
       o.id_obat = oId;
+      if (anyBatchRowIds.has(oId)) continue;
       const mStok = Number(o.stok !== undefined ? o.stok : (o.stok_akhir !== undefined ? o.stok_akhir : (o.stok_total || 0)));
       if (mStok <= 0) continue;
       let ent = map.get(oId);
@@ -1070,23 +1107,6 @@
           sellableBatches: [synthBatch],
           isSynthetic: true
         });
-      } else if (ent.totalStok <= 0) {
-        const synthBatch = {
-          id_batch: 'BT-INIT-' + o.id_obat,
-          id_obat: o.id_obat,
-          cabang_id: br,
-          no_batch: o.no_batch || 'BATCH-AWAL',
-          tgl_kadaluarsa: safeEd,
-          qty_sisa: mStok,
-          status_batch: 'AKTIF',
-          hpp_beli: Number(o.hpp_avg || o.hpp_terakhir || 0)
-        };
-        ent.totalStok = mStok;
-        ent.sellableStok = mStok;
-        ent.nearestEd = synthBatch;
-        ent.nearestSellable = synthBatch;
-        ent.sellableBatches = [synthBatch];
-        ent.isSynthetic = true;
       }
     }
 
@@ -1719,7 +1739,7 @@
 
   function openModal(html, widthOrOpts = 'full') {
     const prevEl = (typeof document !== 'undefined') ? document.activeElement : null;
-    closeModal();
+    closeModal({ force: true });
     _modalPrevFocus = prevEl;
     const isObj = typeof widthOrOpts === 'object' && widthOrOpts !== null;
     const isSpotlight = isObj && widthOrOpts.mode === 'spotlight';
@@ -1772,7 +1792,26 @@
     return Boolean(root && ((root.classList && !root.classList.contains('hidden')) || (root.innerHTML && root.innerHTML.trim())));
   }
 
-  function closeModal() {
+  /**
+   * v18.139: Kunci modal selama proses kritis (mis. checkout kasir sedang dikirim) agar Esc / Alt-nav /
+   * klik backdrop tidak menutup modal di tengah request. Penutupan programatik paksa: closeModal({ force: true }).
+   */
+  let _modalLock = false;
+  function setModalLock(on) {
+    _modalLock = Boolean(on);
+    return _modalLock;
+  }
+  function isModalLocked() {
+    return _modalLock;
+  }
+
+  function closeModal(opts) {
+    const force = Boolean(opts && typeof opts === 'object' && opts.force === true);
+    if (_modalLock && !force) {
+      try { if (typeof showToast === 'function') showToast('Transaksi sedang diproses. Mohon tunggu hingga selesai.', 'info'); } catch (_) {}
+      return false;
+    }
+    if (force) _modalLock = false;
     _detachFocusTrap('modal');
     const hook = _modalCloseHook;
     _modalCloseHook = null;
@@ -3398,6 +3437,7 @@
       pembulatan_kasir: 100,
       arah_pembulatan: 'TERDEKAT',
       blind_cash_count: true,
+      wajib_buka_shift: true,
       max_active_shifts: 2,
       idle_lock_minutes: 15,
       max_kasir_discount_pct: 10,
@@ -4027,7 +4067,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.138.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.139.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4351,6 +4391,7 @@
     localYm,
     localDateTime,
     witaIsoNow,
+    witaYmd,
     formatEd,
     invalidateStockIndex,
     getMasterObatMap,
@@ -4375,6 +4416,8 @@
     openModal,
     isModalOpen,
     closeModal,
+    setModalLock,
+    isModalLocked,
     onModalClose,
     openDrawer,
     closeDrawer,
@@ -4506,7 +4549,16 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
     overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(false); });
 
     const isDangerConfirm = config.tone === 'danger' || config.type === 'danger';
+    // v18.139: Enter yang "terbawa" dari aksi sebelumnya (mis. Enter di input pembayaran / key-repeat)
+    // diabaikan selama 300 ms pertama agar dialog tidak langsung terkonfirmasi tanpa sengaja.
+    const openedAtMs = Date.now();
     function escHandler(e) {
+      if (e.key === 'Enter' && (Date.now() - openedAtMs) < 300) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -4520,7 +4572,11 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
     }
     document.addEventListener('keydown', escHandler, true);
 
-    if (btnCancel) setTimeout(() => btnCancel.focus(), 50);
+    // v18.139: fokus ke tombol Batal secara SINKRON (bukan setTimeout) agar tidak ada jendela waktu
+    // di mana fokus masih di elemen lama dan Enter memicu konfirmasi.
+    if (btnCancel) {
+      try { btnCancel.focus(); } catch (_) {}
+    }
   });
 };
 
@@ -4723,6 +4779,7 @@ window.onsAnimateTab = function(containerEl) {
                    || document.querySelector('[id*="Modal"][style*="flex"]');
       if (openModal) {
         consumeEvt();
+        if (window.ONSStore && typeof window.ONSStore.isModalLocked === 'function' && window.ONSStore.isModalLocked()) return;
         var closeBtn = openModal.querySelector('[onclick*="close"], [onclick*="Close"], [onclick*="tutup"], .ons-modal-close, [data-dismiss]');
         if (closeBtn) closeBtn.click();
         else if (window.ONSStore && typeof window.ONSStore.closeModal === 'function') window.ONSStore.closeModal();
@@ -4779,6 +4836,7 @@ window.onsAnimateTab = function(containerEl) {
                    || document.querySelector('[id*="Modal"][style*="flex"]');
       if (openModal) {
         consumeEvt();
+        if (window.ONSStore && typeof window.ONSStore.isModalLocked === 'function' && window.ONSStore.isModalLocked()) return;
         var closeBtn = openModal.querySelector('[onclick*="close"], [onclick*="Close"], [onclick*="tutup"], .ons-modal-close, [data-dismiss]');
         if (closeBtn) closeBtn.click();
         else if (window.ONSStore && typeof window.ONSStore.closeModal === 'function') window.ONSStore.closeModal();

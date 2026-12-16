@@ -1,12 +1,12 @@
 /**
- * Service Worker PWA - Apotek ONS Farma Enterprise v18.138.0
+ * Service Worker PWA - Apotek ONS Farma Enterprise v18.139.0
  * Aturan Emas /gas-pwa-github:
  * - Path aset selalu relatif (./)
  * - Jangan pernah cache endpoint Google Apps Script (script.google.com / script.googleusercontent.com)
  * - Selalu sajikan UI instan dari cache untuk pengalaman bebas lag (<50ms)
  */
 
-const CACHE_VER = '18.138.0';
+const CACHE_VER = '18.139.0';
 // SW refresh stamp: ensure updated CSS bundle is refetched cleanly on active clients
 const CACHE_NAME = 'ons-farma-pwa-v' + CACHE_VER;
 // Precache tepat sesuai URL ber-versi (?v=...) yang dimuat index.html (menghilangkan double-download 100%)
@@ -21,7 +21,10 @@ const CORE_ASSETS = [
   './js/struk-engine.js?v=' + CACHE_VER,
   './js/api-turbo.js?v=' + CACHE_VER,
   './js/store.js?v=' + CACHE_VER,
-  './js/views-auth-dash-pos.js?v=' + CACHE_VER,
+  './js/views-auth-dash-pos.js?v=' + CACHE_VER
+];
+// Ikon bersifat opsional: kegagalan unduh ikon tidak boleh membatalkan instalasi SW.
+const OPTIONAL_ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/ons-farma-app-icon.png',
@@ -42,16 +45,19 @@ const LAZY_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      // CRITICAL FIX (Audit #6): Gunakan allSettled agar aset opsional/flat folder yang belum ada tidak membatalkan instalasi PWA!
-      return Promise.allSettled(
-        CORE_ASSETS.map((asset) =>
-          cache.add(asset).catch((err) => {
-            console.warn('[SW] Aset dilewati:', asset, err && err.message);
-          })
+    caches.open(CACHE_NAME).then((cache) =>
+      // v18.139: aset INTI wajib lengkap. Bila satu saja gagal, instalasi DITOLAK sehingga SW lama (versi
+      // sebelumnya yang masih utuh) tetap aktif — mencegah aplikasi offline setengah-terpasang.
+      Promise.all(CORE_ASSETS.map((asset) => cache.add(asset))).then(() =>
+        Promise.allSettled(
+          OPTIONAL_ASSETS.map((asset) =>
+            cache.add(asset).catch((err) => {
+              console.warn('[SW] Aset opsional dilewati:', asset, err && err.message);
+            })
+          )
         )
-      );
-    }).then(() => self.skipWaiting())
+      )
+    ).then(() => self.skipWaiting())
   );
 });
 
@@ -82,11 +88,16 @@ self.addEventListener('fetch', (event) => {
 
   // HTML Navigasi: Network-First ber-batas waktu (1800ms) agar update langsung aktif namun bebas macet di sinyal lambat
   if (url.startsWith(self.location.origin) && event.request.mode === 'navigate') {
+    // v18.139: respons navigasi HANYA disimpan dengan kunci './index.html' — URL lengkap yang memuat token
+    // (?nota=&sig=, ?erx=, ?doc=, dst.) tidak pernah dijadikan kunci cache.
+    const navPath = url.split('#')[0].split('?')[0];
+    const scopeBase = (self.registration && self.registration.scope) ? self.registration.scope.split('?')[0] : (self.location.origin + '/');
+    const isAppShellNav = navPath === scopeBase || navPath === scopeBase.replace(/\/$/, '') || /\/index\.html$/i.test(navPath);
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) => {
         const netPromise = fetch(event.request).then((resp) => {
-          if (resp && resp.status === 200) {
-            cache.put(event.request, resp.clone());
+          if (resp && resp.status === 200 && isAppShellNav && !resp.redirected) {
+            cache.put('./index.html', resp.clone());
           }
           return resp;
         });
@@ -95,8 +106,8 @@ self.addEventListener('fetch', (event) => {
           setTimeout(() => reject(new Error('sw-nav-timeout')), 1800);
         });
         return Promise.race([netPromise, timeoutFallback]).catch(() =>
-          cache.match(event.request)
-            .then((m) => m || cache.match('./index.html'))
+          cache.match('./index.html')
+            .then((m) => m || cache.match('./'))
             .then((m) => m || netPromise.catch(() => new Response('Offline', { status: 503, statusText: 'Offline', headers: { 'Content-Type': 'text/plain' } })))
         );
       })
