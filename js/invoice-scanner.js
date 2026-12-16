@@ -718,11 +718,17 @@
     }
 
     // 3. Qty & Konversi Satuan (Box / Strip -> Satuan Dasar)
-    // Hilangkan nama dagang / kekuatan dosis dari scope qty agar mis. "Amox Box 100" di nama katalog tidak terhitung sebagai qty
+    // Hilangkan nama dagang & nomor batch terdeteksi dari scope qty agar mis. "Amox Box 100" atau "B202612" tidak merancukan qty
     let qtyScope = cleanChunk;
     const drugNameEsc = String((matchedObat && matchedObat.nama_dagang) || '').trim();
     if (drugNameEsc.length >= 4) {
       qtyScope = qtyScope.replace(new RegExp(drugNameEsc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'ig'), ' ');
+    }
+    if (noBatch) {
+      const batchEsc = noBatch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      qtyScope = qtyScope
+        .replace(new RegExp(`\\b(?:NO\\.?\\s*BATCH|BATCH(?:\\s*NO)?|LOT|BN|B\\.N\\.?)\\s*[:.#-]*\\s*${batchEsc}\\b`, 'ig'), ' ')
+        .replace(new RegExp(`(?:^|\\s)${batchEsc}(?=\\s|$)`, 'ig'), ' ');
     }
     let rawQty = 0;
     let qtyConfident = false;
@@ -745,7 +751,7 @@
       // Cari angka integer qty yang wajar (1..5000) bukan bagian dari nama dosis 500mg
       const withoutDose = qtyScope.replace(/\b\d+\s*(?:mg|ml|mcg|gr|g|%)\b/gi, ' ').replace(/\b20\d{2}[-\/.]\d{1,2}[-\/.]\d{1,2}\b/g, ' ');
       const ints = withoutDose.match(/(?:^|\s)(\d{1,4})(?=\s|$)/g) || [];
-      const qCand = ints.map((x) => Number(x.trim())).find((n) => n >= 1 && n <= 2000 && (!noBatch || !noBatch.includes(String(n))));
+      const qCand = ints.map((x) => Number(x.trim())).find((n) => n >= 1 && n <= 2000);
       if (qCand) {
         rawQty = qCand;
         qtyConfident = true;
@@ -875,7 +881,8 @@
       id_obat: matchedObat.id_obat,
       nama_dagang: matchedObat.nama_dagang,
       no_batch: noBatch || ('B-' + new Date().getFullYear() + '-SCAN'),
-      tgl_kadaluarsa: tglEd || '2028-12-31',
+      tgl_kadaluarsa: tglEd || '',
+      ed_missing: !tglEd,
       qty_dasar: qtyDasar,
       hpp_unit: Math.max(0, Math.round(hppUnit)),
       unit_note: detectedUnit && multiplier > 1 ? unitNote : ''

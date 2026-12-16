@@ -867,6 +867,10 @@
     const u = userObj || AppState.user;
     const role = (u && u.role) || 'Kasir';
     if (role === 'Pemilik') return ALL_PERM_KEYS.slice();
+    // Built-in APJ selalu memakai DEFAULT_ROLE_PERMS.APJ agar konsisten dengan backend sebelum override/custom_role.
+    if (role === 'APJ') {
+      return (DEFAULT_ROLE_PERMS.APJ || DEFAULT_ROLE_PERMS.Kasir).slice();
+    }
     const map = AppState.rbacPermissions || {};
     const uid = u && u.id_user ? String(u.id_user) : '';
     const uname = u && u.username ? String(u.username).toLowerCase() : '';
@@ -879,10 +883,6 @@
     if (u && Object.prototype.hasOwnProperty.call(u, 'hak_akses') && Array.isArray(u.hak_akses)) {
       return u.hak_akses.slice();
     }
-    // v18.150: Built-in APJ tidak memakai role_perms_overrides['apoteker penanggung jawab'] agar UI & backend konsisten.
-    if (role === 'APJ') {
-      return (DEFAULT_ROLE_PERMS.APJ || DEFAULT_ROLE_PERMS.Kasir).slice();
-    }
     // v18.139: ons_custom_roles & ons_role_perms_overrides adalah pengaturan global toko yang disinkronkan via boot
     // (store_profile.config_json → AppState.storeSettings). Utamakan data tersinkron dari boot agar override lokal usang tidak menang.
     try {
@@ -890,7 +890,7 @@
       const customRoles = (cfgSync && Array.isArray(cfgSync.custom_roles))
         ? cfgSync.custom_roles
         : JSON.parse(localStorage.getItem('ons_custom_roles') || 'null');
-      const roleMatchName = String((u && (u.custom_role || u.jabatan)) || role || '').trim().toLowerCase();
+      const roleMatchName = String((u && u.custom_role) || (!['Pemilik', 'APJ', 'Kasir'].includes(role) ? role : '')).trim().toLowerCase();
       if (Array.isArray(customRoles) && roleMatchName) {
         const cr = customRoles.find((x) => x && String(x.name || x.nama || '').trim().toLowerCase() === roleMatchName);
         const crPerms = cr && (Array.isArray(cr.perms) ? cr.perms : (Array.isArray(cr.permissions) ? cr.permissions : null));
@@ -1122,8 +1122,10 @@
     const nc = _getNowCache();
     const arr = AppState.stokBatch || [];
     const mList = AppState.masterObat || [];
-    const br = AppState.cabangId || 'ONS-01';
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim();
+    const br = AppState.cabangId || defBr;
     const isAllBranch = String(br).toUpperCase() === 'ALL';
+    const isDefaultBranch = !isAllBranch && String(br).trim() === defBr;
     if (
       !_batchIdx.dirty &&
       _batchIdx.arr === arr &&
@@ -1173,10 +1175,9 @@
     }
 
     // Fallback: Sinkronisasi produk katalog master obat yang belum memiliki record batch terpisah (contoh impor dari Excel)
-    // v18.139: hanya untuk obat TANPA baris batch sama sekali di cabang aktif, dan tidak pernah pada mode "Semua Cabang" (ALL)
-    // karena stok master_obat hanya mencerminkan cabang default (bukan agregat lintas cabang).
+    // Hanya berlaku pada cabang default (DEFAULT_BRANCH / ONS-01) agar cabang sekunder tanpa batch tidak mendapat stok hantu.
     const defaultFutureEd = witaYmd(730);
-    for (let i = 0; !isAllBranch && i < mList.length; i++) {
+    for (let i = 0; isDefaultBranch && i < mList.length; i++) {
       const o = mList[i];
       if (!o || o.id_obat == null) continue;
       const oId = String(o.id_obat).trim();
@@ -1247,6 +1248,42 @@
     if (idObat == null || idObat === '') return null;
     const ent = _getBatchIndex().get(String(idObat).trim());
     return ent ? ent.nearestSellable : null;
+  }
+
+  /**
+   * Menghitung estimasi total HPP berdasarkan alokasi FEFO multi-batch untuk kebutuhan qty satuan dasar.
+   * Hanya memakai HPP batch terdekat / katalog untuk sisa kebutuhan yang belum tercukupi oleh stok batch layak jual.
+   */
+  function estimateFefoCost(idObat, baseQtyNeeded) {
+    const qtyNeed = Math.max(0, Number(baseQtyNeeded || 0));
+    if (idObat == null || idObat === '' || qtyNeed <= 0) return 0;
+    const ob = getObatById(idObat);
+    const catalogHpp = Math.max(0, Number((ob && (ob.hpp_avg || ob.hpp_terakhir)) || 0));
+    const ent = _getBatchIndex().get(String(idObat).trim());
+    const batches = (ent && Array.isArray(ent.sellableBatches) ? ent.sellableBatches : []).slice().sort((a, b) => {
+      const ea = normalizeDateIso(a.tgl_kadaluarsa) || '9999-12-31';
+      const eb = normalizeDateIso(b.tgl_kadaluarsa) || '9999-12-31';
+      if (ea < eb) return -1;
+      if (ea > eb) return 1;
+      return String(a.id_batch || '').localeCompare(String(b.id_batch || ''));
+    });
+    let rem = qtyNeed;
+    let totalCost = 0;
+    for (let i = 0; i < batches.length && rem > 0; i++) {
+      const b = batches[i];
+      const avail = Math.max(0, Number(b && b.qty_sisa || 0));
+      if (avail <= 0) continue;
+      const take = Math.min(rem, avail);
+      const hppUnit = Math.max(0, Number(b.hpp_beli || b.hpp_batch || catalogHpp || 0));
+      totalCost += take * hppUnit;
+      rem -= take;
+    }
+    if (rem > 0) {
+      const nb = ent && ent.nearestSellable;
+      const remHpp = Math.max(0, Number((nb && (nb.hpp_beli || nb.hpp_batch)) || catalogHpp || 0));
+      totalCost += rem * remHpp;
+    }
+    return totalCost;
   }
 
   let _obatMapCache = { arr: null, len: -1, ver: -1, map: new Map() };
@@ -4171,7 +4208,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.150.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.151.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4314,7 +4351,7 @@
         ? Number(p.estimasi_margin)
         : (gt - hpp);
 
-      if (status === 'RETUR' || status === 'VOID' || status === 'RETUR_SEBAGIAN' || Number(p.qty_retur || 0) > 0) {
+      if (status === 'RETUR' || status === 'VOID' || status === 'BATAL_RETUR' || status === 'RETUR_SEBAGIAN' || Number(p.qty_retur || 0) > 0) {
         returVoid.push({
           no_invoice: p.no_invoice || '-',
           tanggal: p.tanggal || '',
@@ -4505,6 +4542,7 @@
     getSellableStok,
     getNearestEdBatch,
     getNearestSellableBatch,
+    estimateFefoCost,
     getStokMin,
     getStokMax,
     isLowStock,

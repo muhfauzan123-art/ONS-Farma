@@ -397,17 +397,66 @@
   let spDraftSearch = '';
   let spDraftItems = [];
 
+  function _getSpDraftScope() {
+    const st = (typeof S === 'function' && S() && S().AppState) ? S().AppState : {};
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const cab = String(st.cabangId || defBr).trim() || defBr;
+    const u = st.user || {};
+    const uid = String(u.id_user || u.username || '').trim() || 'anon';
+    return { cabang_id: cab, id_user: uid };
+  }
+
+  function _isMatchingSpDraftScope(item, scope) {
+    if (!item || typeof item !== 'object') return false;
+    const itemCab = item.cabang_id != null ? String(item.cabang_id).trim() : '';
+    const itemUsr = item.id_user != null ? String(item.id_user).trim() : '';
+    if (!itemCab || !itemUsr || itemCab === '__LEGACY__' || itemUsr === '__LEGACY__') return false;
+    return itemCab === scope.cabang_id && itemUsr === scope.id_user;
+  }
+
   function loadSpLocalDrafts() {
     try {
       const raw = global.localStorage ? global.localStorage.getItem(SP_DRAFTS_KEY) : '[]';
-      const arr = JSON.parse(raw || '[]');
-      return Array.isArray(arr) ? arr : [];
+      const parsed = JSON.parse(raw || '[]');
+      const arr = Array.isArray(parsed) ? parsed : [];
+      let touchedLegacy = false;
+      const tagged = arr.map((it) => {
+        if (it && typeof it === 'object' && (!it.cabang_id || !it.id_user)) {
+          touchedLegacy = true;
+          return Object.assign({}, it, {
+            cabang_id: it.cabang_id ? String(it.cabang_id).trim() : '__LEGACY__',
+            id_user: it.id_user ? String(it.id_user).trim() : '__LEGACY__'
+          });
+        }
+        return it;
+      });
+      if (touchedLegacy && global.localStorage) {
+        try { global.localStorage.setItem(SP_DRAFTS_KEY, JSON.stringify(tagged)); } catch (_) {}
+      }
+      const scope = _getSpDraftScope();
+      return tagged.filter((it) => _isMatchingSpDraftScope(it, scope));
     } catch (e) { return []; }
   }
 
   function saveSpLocalDrafts(list) {
     try {
-      if (global.localStorage) global.localStorage.setItem(SP_DRAFTS_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+      if (!global.localStorage) return;
+      const scope = _getSpDraftScope();
+      const raw = global.localStorage.getItem(SP_DRAFTS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      const existing = Array.isArray(parsed) ? parsed : [];
+      const preservedOthers = existing
+        .map((it) => (it && typeof it === 'object' && (!it.cabang_id || !it.id_user))
+          ? Object.assign({}, it, {
+              cabang_id: it.cabang_id ? String(it.cabang_id).trim() : '__LEGACY__',
+              id_user: it.id_user ? String(it.id_user).trim() : '__LEGACY__'
+            })
+          : it)
+        .filter((it) => it && typeof it === 'object' && !_isMatchingSpDraftScope(it, scope));
+      const stampedCurrent = (Array.isArray(list) ? list : []).map((it) =>
+        Object.assign({}, it, { cabang_id: scope.cabang_id, id_user: scope.id_user })
+      );
+      global.localStorage.setItem(SP_DRAFTS_KEY, JSON.stringify(stampedCurrent.concat(preservedOthers)));
     } catch (e) {}
   }
 

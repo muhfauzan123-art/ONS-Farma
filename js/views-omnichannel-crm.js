@@ -547,14 +547,33 @@
       const pesan = (document.getElementById('blastPesanTxt')?.value || '').trim();
       const seg = document.getElementById('blastSegmen')?.value || 'SEMUA';
       if (!pesan) { global.toast('Tulis isi pesan broadcast terlebih dahulu.', 'warning'); return; }
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Broadcast WhatsApp', message: 'Kirim pesan siaran massal ke seluruh kontak segmen <b>' + S().esc(seg) + '</b>?', plainText: 'Konfirmasi Broadcast WhatsApp:\nKirim pesan siaran massal ke seluruh kontak segmen "' + seg + '"?', confirmText: 'Ya, Antrikan Broadcast' }))) return;
+      const _normSegBlast = (s) => {
+        const u = String(s || '').toUpperCase();
+        return (u.includes('PRB') || u.includes('KRONIS')) ? 'TERAPI_RUTIN' : (u || 'UMUM');
+      };
+      const allContacts = (S().AppState && Array.isArray(S().AppState.crmKontak)) ? S().AppState.crmKontak : [];
+      const matchingTargets = allContacts.filter((c) => (seg === 'SEMUA' || _normSegBlast(c.segmen) === seg || c.segmen === seg) && c.status_aktif !== 'OPT_OUT');
+      const targetCount = matchingTargets.length;
+      const batchWarnHtml = targetCount > 100
+        ? `<br/><span style="color:#d97706;font-weight:700">Peringatan Batas Batch: Terdapat ${targetCount} kontak aktif, namun sistem memproses maks. 100 pesan per batch (sisa ${targetCount - 100} penerima memerlukan siaran batch berikutnya).</span>`
+        : '';
+      const batchWarnPlain = targetCount > 100
+        ? `\nPeringatan: Terdapat ${targetCount} kontak aktif, namun batas 100 pesan per batch akan memproses 100 penerima pertama (sisa ${targetCount - 100} butuh batch lanjutan).`
+        : '';
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Broadcast WhatsApp', message: 'Kirim pesan siaran massal ke seluruh kontak segmen <b>' + S().esc(seg) + '</b>?' + batchWarnHtml, plainText: 'Konfirmasi Broadcast WhatsApp:\nKirim pesan siaran massal ke seluruh kontak segmen "' + seg + '"?' + batchWarnPlain, confirmText: 'Ya, Antrikan Broadcast' }))) return;
       _setOmniBtnsBusy('sendBlastNow', true);
       try {
         const res = await API().callApi('crm.blastWa', { segmen: seg, pesan }, { isWrite: true });
         crmTab = 'antrean';
         if (S().AppState && S().AppState.subTabs) S().AppState.subTabs['crm-wa'] = 'antrean';
         if (S().AppState) S().AppState.activeSubTab = 'antrean';
-        global.toast(`Berhasil mengantrikan ${res.queued || 0} pesan WhatsApp ke ANTRIAN_NOTIF!`, 'ok');
+        const remTrunc = Number((res && res.truncated_remaining) || 0);
+        const queuedCnt = Number((res && res.queued) || 0);
+        if (remTrunc > 0) {
+          global.toast(`Berhasil mengantrikan ${queuedCnt} pesan WhatsApp ke ANTRIAN_NOTIF (Batas 100/batch: masih ada ${remTrunc} penerima tersisa, jalankan siaran batch lanjutan).`, 'warning');
+        } else {
+          global.toast(`Berhasil mengantrikan ${queuedCnt} pesan WhatsApp ke ANTRIAN_NOTIF!`, 'ok');
+        }
         await loadCrmAndQueue(true);
       } catch (e) { global.toast(e.message, 'err'); }
       finally { _setOmniBtnsBusy('sendBlastNow', false); }
@@ -889,7 +908,9 @@
             </div>
 
             <div class="pt-2 border-t flex flex-wrap items-center justify-between gap-2" style="border-color:var(--ons-border)">
-              <div class="text-xs text-slate-400">Total <b>${filteredTargets.length}</b> pasien akan menerima siaran ini.</div>
+              ${filteredTargets.length > 100
+                ? `<div class="text-xs text-amber-600 dark:text-amber-400 font-semibold">Total <b>${filteredTargets.length}</b> pasien terpilih &bull; Peringatan: batas <b>100 pesan per batch</b> (sisa <b>${filteredTargets.length - 100}</b> perlu batch berikutnya).</div>`
+                : `<div class="text-xs text-slate-400">Total <b>${filteredTargets.length}</b> pasien akan menerima siaran ini.</div>`}
               <button type="button" onclick="ONSViewsOmniCrm.sendBlastNow()" class="ons-btn ons-btn-primary text-xs font-bold py-2 px-4 shadow-sm flex items-center gap-2">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 <span>Antrikan Siaran ke Server</span>
@@ -1007,7 +1028,7 @@
       <div class="ons-card p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color:var(--ons-border)">
           <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Menampilkan <b>${Math.min(queue.length, 300)}</b> log antrean notifikasi WhatsApp terbaru (Maks. 300 entri).
+            Menampilkan <b>${Math.min(queue.length, 100)}</b> log antrean notifikasi WhatsApp terbaru (Maks. 100 entri terbaru).
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="ONSViewsOmniCrm.processQueueNow()" class="ons-btn ons-btn-primary text-xs font-bold py-1.5 px-3 flex items-center gap-1.5">
@@ -1044,7 +1065,7 @@
                     </div>
                   </td>
                 </tr>
-              ` : queue.slice(0, 300).map((q) => {
+              ` : queue.slice(0, 100).map((q) => {
                 const stUp = String(q.status || 'ANTRI').trim().toUpperCase();
                 const isSent = stUp === 'TERKIRIM' || stUp === 'SENT';
                 const isFailed = stUp === 'GAGAL' || stUp === 'TUNDA_TOKEN_KOSONG' || stUp === 'FAILED' || stUp === 'ERROR';

@@ -2137,19 +2137,32 @@
       else arr.unshift(saved);
       S().AppState.pemeriksaanPasien = arr;
 
+      let soapRes = null;
       if (alsoSoap) {
-        await global.catatSoapDariPemeriksaan(saved.id_periksa, true);
+        soapRes = await global.catatSoapDariPemeriksaan(saved.id_periksa, true);
       }
+      const hasSoapErr = Boolean(alsoSoap && soapRes && !soapRes.ok);
+      const soapWarnText = hasSoapErr
+        ? ('POCT tersimpan, namun catatan SOAP gagal disinkronkan: ' + (soapRes.error || 'Gagal mencatat SOAP klinis.'))
+        : '';
 
       if (actionMode === 'next') {
         global.renderActiveView();
         global.resetPemeriksaanDraft();
-        global.toast('Hasil ' + saved.nama_pasien + ' tersimpan! Siap lanjut pasien berikutnya.', 'ok');
+        if (hasSoapErr) {
+          global.toast(soapWarnText, 'warn');
+        } else {
+          global.toast('Hasil ' + saved.nama_pasien + ' tersimpan! Siap lanjut pasien berikutnya.', 'ok');
+        }
         return;
       }
 
       S().closeModal();
-      global.toast('Hasil pemeriksaan ' + saved.nama_pasien + ' berhasil disimpan!', 'ok');
+      if (hasSoapErr) {
+        global.toast(soapWarnText, 'warn');
+      } else {
+        global.toast('Hasil pemeriksaan ' + saved.nama_pasien + ' berhasil disimpan!', 'ok');
+      }
       global.renderActiveView();
 
       if (actionMode === true || actionMode === 'wa') {
@@ -2168,10 +2181,10 @@
     const curRoleSoap = S().getRole ? S().getRole() : '';
     if (!['Pemilik', 'APJ'].includes(curRoleSoap)) {
       if (!silentMode) global.toast('Rekam Konseling SOAP Klinis merupakan wewenang APJ / Pemilik.', 'warn');
-      return;
+      return { ok: false, skipped: true, error: 'Wewenang APJ / Pemilik.' };
     }
     const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
-    if (!rec) return;
+    if (!rec) return { ok: false, error: 'Data pemeriksaan tidak ditemukan.' };
     const ev = evalPemeriksaanStatus(rec);
     const objMetrics = [
       rec.tensi_sistol ? ('TD ' + rec.tensi_sistol + '/' + rec.tensi_diastol + ' mmHg') : '',
@@ -2197,8 +2210,11 @@
       if (!silentMode) {
         global.toast('Catatan SOAP konseling dari POCT ' + rec.nama_pasien + ' tersimpan di Pelayanan Klinis!', 'ok');
       }
+      return { ok: true, item: res && res.item };
     } catch (e) {
-      if (!silentMode) global.toast(e.message || 'Gagal mencatat SOAP klinis.', 'err');
+      const errMsg = (e && e.message) || 'Gagal mencatat SOAP klinis.';
+      if (!silentMode) global.toast(errMsg, 'err');
+      return { ok: false, error: errMsg };
     }
   };
 

@@ -9127,11 +9127,11 @@ html.dark .ons-mobile-nav-btn.is-active {
 /* ==========================================================================
    22. Shell Polish, Sidebar Sections, .hidden Guard & Inline Filters (v18.97.0)
    ========================================================================== */
-.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]),
-.ons-btn.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]),
-.ons-card.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]),
-.ons-badge.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]),
-.ons-dash-tab-nav.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]) {
+.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]):not([class*="2xl:"]),
+.ons-btn.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]):not([class*="2xl:"]),
+.ons-card.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]):not([class*="2xl:"]),
+.ons-badge.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]):not([class*="2xl:"]),
+.ons-dash-tab-nav.hidden:not([class*="sm:"]):not([class*="md:"]):not([class*="lg:"]):not([class*="xl:"]):not([class*="2xl:"]) {
   display: none !important;
 }
 
@@ -11142,7 +11142,7 @@ html.dark .ons-kpi-meter {
 }
 
 /* ============================================================================
-   v18.150.0 Tailwind Utility Coverage Fixes (Toggle, Timeline, Gradients, Colors)
+   v18.151.0 Tailwind Utility Coverage Fixes (Toggle, Timeline, Gradients, Colors)
    ============================================================================ */
 [class~="after:content-['']"]::after { --tw-content: ''; content: var(--tw-content); }
 [class~="before:content-['']"]::before { --tw-content: ''; content: var(--tw-content); }
@@ -11186,5 +11186,6 @@ html.dark .ons-kpi-meter {
 
 .bg-rose-400 { background-color: #fb7185; }
 .bg-sky-300 { background-color: #7dd3fc; }
+.bg-amber-50\/40 { background-color: rgba(255, 251, 235, 0.40); }
 .bg-red-950\/30 { background-color: rgba(69, 10, 10, 0.30); }
 .border-emerald-400\/50 { border-color: rgba(52, 211, 153, 0.50); }

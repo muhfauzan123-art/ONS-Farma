@@ -209,12 +209,20 @@
             || (String(metodeBayar).toUpperCase() === 'PIUTANG' && dibayarRp < grandTot)
           );
         const statusNotaLabel = isCancelledTrx
-          ? 'RETUR / DIBATALKAN'
+          ? (rawStatusTrx === 'VOID' ? 'VOID / DIBATALKAN' : (rawStatusTrx === 'BATAL_RETUR' ? 'BATAL / RETUR' : 'RETUR / DIBATALKAN'))
           : (rawStatusTrx === 'RETUR_SEBAGIAN'
             ? 'RETUR SEBAGIAN'
             : (isUnpaidPiutang
-              ? ((dibayarRp > 0 || rawStatusTrx === 'DP' || rawStatusTrx === 'DP / TEMPO') ? 'DP / TEMPO' : 'BELUM LUNAS')
+              ? ((dibayarRp > 0 || rawStatusTrx === 'DP' || rawStatusTrx === 'DP / TEMPO' || rawStatusTrx === 'SEBAGIAN') ? 'DP / TEMPO' : 'BELUM LUNAS')
               : 'LUNAS'));
+        const isPartialReturTrx = rawStatusTrx === 'RETUR_SEBAGIAN';
+        const notaBadgeTone = isCancelledTrx
+          ? { wrap: 'border-red-500/40 bg-red-950/30', txt: 'text-red-300', dot: 'bg-red-400', label: 'Nota Dibatalkan / Retur', pill: 'bg-red-500/20 text-red-300 border-red-500/40' }
+          : (isPartialReturTrx
+            ? { wrap: 'border-amber-500/40 bg-amber-950/30', txt: 'text-amber-300', dot: 'bg-amber-400', label: 'Nota Retur Sebagian', pill: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
+            : (isUnpaidPiutang
+              ? { wrap: 'border-amber-500/40 bg-amber-950/30', txt: 'text-amber-300', dot: 'bg-amber-400', label: `Nota Piutang / ${statusNotaLabel}`, pill: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
+              : { wrap: 'border-emerald-500/40 bg-emerald-950/40', txt: 'text-emerald-300', dot: 'bg-emerald-400 animate-pulse', label: 'Bukti Pembelian Sah &amp; Resmi', pill: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' }));
         const statusNotaCls = isCancelledTrx
           ? 'text-red-400'
           : (statusNotaLabel !== 'LUNAS' ? 'text-amber-300' : 'text-emerald-300');
@@ -238,13 +246,13 @@
             </div>
 
             <!-- Struk Header Badge -->
-            <div class="p-3.5 rounded-xl border ${rawStatusTrx === 'RETUR' ? 'border-red-500/40 bg-red-950/30' : 'border-emerald-500/40 bg-emerald-950/40'} space-y-2">
+            <div class="p-3.5 rounded-xl border ${notaBadgeTone.wrap} space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <span class="inline-flex items-center gap-1.5 text-xs font-extrabold ${rawStatusTrx === 'RETUR' ? 'text-red-300' : 'text-emerald-300'} uppercase tracking-wider">
-                  <span class="w-2 h-2 rounded-full ${rawStatusTrx === 'RETUR' ? 'bg-red-400' : 'bg-emerald-400 animate-pulse'}"></span>
-                  ${rawStatusTrx === 'RETUR' ? 'Nota Dibatalkan / Retur' : 'Bukti Pembelian Sah &amp; Resmi'}
+                <span class="inline-flex items-center gap-1.5 text-xs font-extrabold ${notaBadgeTone.txt} uppercase tracking-wider">
+                  <span class="w-2 h-2 rounded-full ${notaBadgeTone.dot}"></span>
+                  ${notaBadgeTone.label}
                 </span>
-                <span class="px-2.5 py-0.5 rounded-md font-mono-num font-extrabold text-xs bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">${S().esc(notaNo)}</span>
+                <span class="px-2.5 py-0.5 rounded-md font-mono-num font-extrabold text-xs border ${notaBadgeTone.pill}">${S().esc(notaNo)}</span>
               </div>
               <div class="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-emerald-500/20 font-mono-num">
                 <div><span class="text-slate-400">Waktu:</span> <span class="text-slate-200">${S().esc(tglStr)}</span></div>
@@ -1322,7 +1330,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.150.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.151.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1947,7 +1955,9 @@
     const obatArr = st.masterObat || [];
     const obatMap = S().getMasterObatMap ? S().getMasterObatMap() : new Map(obatArr.map((o) => [o.id_obat, o]));
     const batches = st.stokBatch || [];
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim();
     const isAllBranch = !cabId || String(cabId).toUpperCase() === 'ALL';
+    const isDefaultBranch = !isAllBranch && String(cabId).trim() === defBr;
     const activeBatches = [];
     const expiredBatches = [];
     const nearEdBatches = [];
@@ -1972,7 +1982,7 @@
       if (d < 0) expiredBatches.push(b);
       else if (d <= 90) nearEdBatches.push(b);
     }
-    if (!isAllBranch) {
+    if (isDefaultBranch) {
       const ncIso = S().witaYmd ? S().witaYmd(0) : toLocalYmd_(new Date());
       const defaultFutureEd = S().witaYmd ? S().witaYmd(730) : _shiftLocalYmd(new Date(), 730);
       for (let i = 0; i < obatArr.length; i++) {
@@ -2269,18 +2279,21 @@
   }
 
   function _renderDashStatusPersediaanSection(invStatus, seeCost, canGudang, canDefecta, canFaktur) {
-    const cards = [
-      {
+    const cards = [];
+    if (seeCost) {
+      cards.push({
         title: 'Berpotensi Rugi',
         headCls: 'bg-rose-500/10 text-rose-700 dark:text-rose-300',
         icoBg: 'bg-rose-500/15 text-rose-600 dark:text-rose-300',
         badgeCls: invStatus.lossProducts.length ? 'bpom-keras' : 'bpom-bebas',
         count: invStatus.lossProducts.length,
-        unit: seeCost ? 'produk (harga &le; HPP)' : 'produk perlu cek harga',
-        actionLabel: seeCost ? 'Cek Harga &amp; HPP' : 'Cek Harga &amp; Stok',
+        unit: 'produk (harga &le; HPP)',
+        actionLabel: 'Cek Harga &amp; HPP',
         icon: '<path d="M12 9v2m0 4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>',
         onClick: canFaktur ? `navigateView('faktur','harga')` : (canGudang ? `navigateView('gudang','batch')` : '')
-      },
+      });
+    }
+    cards.push(
       {
         title: 'Stok Habis / Kosong',
         headCls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
@@ -2314,7 +2327,8 @@
         icon: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
         onClick: canGudang ? `navigateView('gudang','batch')` : ''
       }
-    ];
+    );
+    const gridColsCls = cards.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3';
     return `<div class="space-y-3">
       <div class="ons-dash-sec-title">
         <span class="flex items-center gap-2">
@@ -2323,7 +2337,7 @@
         </span>
         ${canGudang ? `<button type="button" onclick="navigateView('gudang','batch')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Kelola Stok &amp; FEFO &rarr;</button>` : ''}
       </div>
-      <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div class="grid grid-cols-2 sm:grid-cols-2 ${gridColsCls} gap-3.5">
         ${cards.map((c) => `
           <button type="button" class="ons-dash-status-card group" ${c.onClick ? `onclick="${c.onClick}"` : ''}>
             <div class="ons-dash-status-head ${c.headCls}">
@@ -3632,7 +3646,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.150.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.151.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5131,10 +5145,14 @@
     if (!catalog.length) {
       const totalMaster = (S().AppState && Array.isArray(S().AppState.masterObat)) ? S().AppState.masterObat.length : 0;
       if (totalMaster === 0) {
+        const canOpenObat = S().canAccessView ? S().canAccessView('obat') : false;
+        const canOpenGudang = S().canAccessView ? S().canAccessView('gudang') : false;
+        const emptyTargetView = canOpenObat ? 'obat' : (canOpenGudang ? 'gudang' : '');
+        const emptyTargetLabel = canOpenObat ? 'Buka Master Produk &rarr;' : 'Buka Stok Gudang &rarr;';
         return `<div class="col-span-full p-8 text-center rounded-2xl border border-dashed space-y-2.5" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
           <div class="text-sm font-bold">Katalog Obat Masih Kosong</div>
           <div class="text-xs" style="color:var(--ons-text-soft)">Belum ada produk obat terdaftar di apotek ini. Tambahkan produk di Master Data atau terima barang melalui Faktur PBF.</div>
-          <button type="button" onclick="navigateView('obat')" class="ons-btn ons-btn-primary text-xs py-1.5 px-4">Buka Master Produk &rarr;</button>
+          ${emptyTargetView ? `<button type="button" onclick="navigateView('${emptyTargetView}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-4">${emptyTargetLabel}</button>` : ''}
         </div>`;
       }
       return `<div class="col-span-full p-8 text-center rounded-2xl border border-dashed space-y-2.5" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
@@ -5295,10 +5313,32 @@
     return readyList.find((o) => String(o.golongan_bpom || '').toUpperCase() !== 'KERAS') || readyList[0];
   }
 
+  function _estimateCartFefoHpp(cart) {
+    const items = (cart && Array.isArray(cart.items)) ? cart.items : [];
+    const baseNeedByObat = new Map();
+    items.forEach((it) => {
+      if (!it || it.id_obat == null || it.id_obat === '') return;
+      const oid = String(it.id_obat).trim();
+      const baseNeed = Math.max(0, Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)));
+      if (baseNeed > 0) baseNeedByObat.set(oid, (baseNeedByObat.get(oid) || 0) + baseNeed);
+    });
+    let totalHpp = 0;
+    baseNeedByObat.forEach((baseNeed, oid) => {
+      if (typeof S().estimateFefoCost === 'function') {
+        totalHpp += Number(S().estimateFefoCost(oid, baseNeed) || 0);
+      } else {
+        const ob = S().getObatById ? S().getObatById(oid) : (S().AppState.masterObat || []).find((o) => o.id_obat === oid);
+        const nb = S().getNearestSellableBatch ? S().getNearestSellableBatch(oid) : null;
+        totalHpp += Number((nb && nb.hpp_beli) || (ob && ob.hpp_avg) || 0) * baseNeed;
+      }
+    });
+    return totalHpp;
+  }
+
   function _calcPosTrxReturNominal(st, p) {
     if (!p) return 0;
     const stUp = String(p.status_trx || '').toUpperCase();
-    if (stUp === 'RETUR' || stUp === 'BATAL_RETUR') return Math.max(0, Number(p.grand_total || 0));
+    if (stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR') return Math.max(0, Number(p.grand_total || 0));
     const noInv = String(p.no_invoice || '').trim();
     const idTrx = String(p.id_transaksi || '').trim();
     if (noInv && Array.isArray(st && st.jurnalKeuangan)) {
@@ -6335,16 +6375,11 @@
 
     const hasSearchQuery = Boolean(String(st.posSearchQ || '').trim());
     const catalog = hasSearchQuery ? getFilteredPosCatalog() : [];
+    const posObatMap = new Map((st.masterObat || []).map((o) => [o.id_obat, o]));
     const totals = computePosCartTotals(cart);
     const grandTotal = totals.grandTotal;
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    const posObatMap = S().getMasterObatMap ? S().getMasterObatMap() : null;
-    const estHppCart = cart.items.reduce((s, it) => {
-      const ob = it.id_obat ? (posObatMap ? posObatMap.get(it.id_obat) : st.masterObat.find((o) => o.id_obat === it.id_obat)) : null;
-      const nb = S().getNearestSellableBatch(it.id_obat);
-      const hppBase = Number((nb && nb.hpp_beli) || (ob && ob.hpp_avg) || 0);
-      return s + (hppBase * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)));
-    }, 0);
+    const estHppCart = _estimateCartFefoHpp(cart);
     const isBelowHppCart = estHppCart > 0 && grandTotal < estHppCart;
     const offQueue = API().getOfflineQueue();
     const dailyStats = buildPosDailySummaryStats(st.penjualan, seeCost);
@@ -6947,12 +6982,7 @@
     if (mobMeta) mobMeta.textContent = (cart.items && cart.items.length) ? (cart.items.length + ' ITEM • ' + (tots.pembulatan !== 0 ? 'PEMBULATAN AKTIF' : 'FEFO')) : 'KASIR CEPAT FEFO';
     const labaEl = document.getElementById('posRightLabaSpan');
     if (labaEl) {
-      const estHppCart = (cart.items || []).reduce((s, it) => {
-        const ob = (S().AppState.masterObat || []).find((o) => o.id_obat === it.id_obat);
-        const nb = S().getNearestSellableBatch(it.id_obat);
-        const hppBase = Number((nb && nb.hpp_beli) || (ob && ob.hpp_avg) || 0);
-        return s + (hppBase * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)));
-      }, 0);
+      const estHppCart = _estimateCartFefoHpp(cart);
       const prevNetRev = Math.max(0, Number(tots.grandTotal || 0) - Number(cart.pajak_ppn || 0));
       const prevLaba = prevNetRev - estHppCart;
       labaEl.textContent = S().rp(prevLaba);
@@ -8826,16 +8856,29 @@
     const p = global._lastStrukPayload;
     if (p && global.StrukEngine) global.StrukEngine.openRawBtAndroid(p.tplText, p.strukData, p.lebarMm);
   };
+  let _printingThermalTimer = null;
+  let _printingThermalCleanupFn = null;
   global.printStrukBrowser = () => {
     const p = global._lastStrukPayload;
     if (p && global.StrukEngine) {
+      if (_printingThermalTimer) clearTimeout(_printingThermalTimer);
+      if (_printingThermalCleanupFn && typeof global.removeEventListener === 'function') {
+        global.removeEventListener('afterprint', _printingThermalCleanupFn);
+      }
       document.body.classList.add('printing-thermal');
-      const cleanup = () => document.body.classList.remove('printing-thermal');
+      const cleanup = () => {
+        if (_printingThermalTimer) {
+          clearTimeout(_printingThermalTimer);
+          _printingThermalTimer = null;
+        }
+        document.body.classList.remove('printing-thermal');
+      };
+      _printingThermalCleanupFn = cleanup;
       if (typeof global.addEventListener === 'function') {
         global.addEventListener('afterprint', cleanup, { once: true });
       }
       S().printHtmlZone(global.StrukEngine.renderHtml(p.tplText, p.strukData, p.lebarMm), { widthMm: p.lebarMm });
-      setTimeout(cleanup, 1200);
+      _printingThermalTimer = setTimeout(cleanup, 1450);
     }
   };
   global.downloadStrukPngNow = () => {
@@ -8896,7 +8939,7 @@
               <div>Metode Pembayaran: <b style="color:#0050CA;">${S().esc(trx.metode_bayar || 'TUNAI')}</b></div>
               <div>Kanal Penjualan: <b>${S().esc(trx.channel || 'Toko Fisik')}</b></div>
               <div>Kasir: <b>${S().esc(trx.kasir_id || '-')}</b></div>
-              <div style="margin-top:3px;"><span style="display:inline-block;padding:2px 8px;border-radius:4px;font-weight:bold;font-size:10px;${statusBayar === 'LUNAS' ? 'background:#dcfce7;color:#166534;' : (statusBayar.indexOf('RETUR') !== -1 ? 'background:#ffe4e6;color:#9f1239;' : 'background:#fef3c7;color:#92400e;')}">${statusBayar === 'LUNAS' ? 'LUNAS' : (statusBayar === 'RETUR' ? 'DIRETUR' : (statusBayar === 'RETUR_SEBAGIAN' ? 'RETUR SEBAGIAN' : 'TEMPO / PIUTANG'))}</span></div>
+              <div style="margin-top:3px;"><span style="display:inline-block;padding:2px 8px;border-radius:4px;font-weight:bold;font-size:10px;${statusBayar === 'LUNAS' || statusBayar === 'SELESAI' ? 'background:#dcfce7;color:#166534;' : (statusBayar === 'VOID' || statusBayar === 'BATAL_RETUR' || statusBayar.indexOf('RETUR') !== -1 ? 'background:#ffe4e6;color:#9f1239;' : 'background:#fef3c7;color:#92400e;')}">${statusBayar === 'LUNAS' || statusBayar === 'SELESAI' ? 'LUNAS' : (statusBayar === 'VOID' ? 'VOID / DIBATALKAN' : (statusBayar === 'BATAL_RETUR' ? 'BATAL / RETUR' : (statusBayar === 'RETUR' ? 'DIRETUR' : (statusBayar === 'RETUR_SEBAGIAN' ? 'RETUR SEBAGIAN' : (statusBayar === 'SEBAGIAN' ? 'SEBAGIAN / DP' : 'TEMPO / PIUTANG')))))}</span></div>
             </div>
           </div>
 
@@ -9062,7 +9105,17 @@
       const mem = (S().AppState.members || []).find((m) => m.id_member === trx.id_member);
       const stTrxUp = String(trx.status_trx || 'LUNAS').toUpperCase();
       const dibayarRe = (trx.tunai_diterima !== undefined && trx.tunai_diterima !== '' && trx.tunai_diterima !== null) ? Number(trx.tunai_diterima) : Number(trx.grand_total || 0);
-      const strukStatusRe = stTrxUp === 'RETUR' ? 'RETUR' : (stTrxUp === 'RETUR_SEBAGIAN' ? 'RETUR SEBAGIAN' : (stTrxUp === 'BELUM_LUNAS' || stTrxUp === 'TEMPO' ? 'TEMPO / PIUTANG' : 'LUNAS'));
+      const strukStatusRe = stTrxUp === 'VOID'
+        ? 'VOID / DIBATALKAN'
+        : (stTrxUp === 'BATAL_RETUR'
+          ? 'BATAL / RETUR'
+          : (stTrxUp === 'RETUR'
+            ? 'RETUR'
+            : (stTrxUp === 'RETUR_SEBAGIAN'
+              ? 'RETUR SEBAGIAN'
+              : (stTrxUp === 'SEBAGIAN'
+                ? 'SEBAGIAN / DP'
+                : (stTrxUp === 'BELUM_LUNAS' || stTrxUp === 'TEMPO' ? 'TEMPO / PIUTANG' : 'LUNAS')))));
       const strukData = {
         NAMA_TOKO: (prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase(),
         ALAMAT_TOKO: [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ') || ('Outlet ' + (trx.cabang_id || S().AppState.cabangId)),
@@ -9091,7 +9144,13 @@
         DIBAYAR: dibayarRe,
         KEMBALI: Number(trx.kembalian || 0),
         POIN: Number(trx.poin_didapat || 0),
-        CATATAN: stTrxUp === 'RETUR' ? 'STATUS: TRANSAKSI DIRETUR' : (stTrxUp === 'RETUR_SEBAGIAN' ? 'STATUS: RETUR SEBAGIAN' : (trx.catatan || (isTrxOffline ? 'Dicetak Offline (QR verifikasi terbit setelah sinkron)' : 'Terima kasih!'))),
+        CATATAN: (stTrxUp === 'VOID' || stTrxUp === 'BATAL_RETUR' || stTrxUp === 'RETUR')
+          ? ('STATUS: ' + strukStatusRe)
+          : (stTrxUp === 'RETUR_SEBAGIAN'
+            ? 'STATUS: RETUR SEBAGIAN'
+            : (stTrxUp === 'SEBAGIAN'
+              ? 'STATUS: PEMBAYARAN SEBAGIAN (PIUTANG / DP)'
+              : (trx.catatan || (isTrxOffline ? 'Dicetak Offline (QR verifikasi terbit setelah sinkron)' : 'Terima kasih!')))),
         IS_OFFLINE: isTrxOffline,
         STRUK_SIG: trxSig,
         QR_URL: _buildDigitalStrukQrUrl(trx.no_invoice || noInvoice, trxSig, trx.grand_total, isTrxOffline)
@@ -9308,15 +9367,11 @@
     }
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const cdss = S().checkCartCdss(cart);
-    const estHppCart = cart.items.reduce((s, it) => {
-      const ob = S().AppState.masterObat.find((o) => o.id_obat === it.id_obat);
-      const nb = S().getNearestSellableBatch(it.id_obat);
-      const hppBase = Number((nb && nb.hpp_beli) || (ob && ob.hpp_avg) || 0);
-      return s + (hppBase * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)));
-    }, 0);
+    const estHppCart = _estimateCartFefoHpp(cart);
+    const netRevModal = Math.max(0, total - Number(cart.pajak_ppn || 0));
     const cfgPos = S().getStoreSettings ? S().getStoreSettings() : {};
     const cegahRugi = cfgPos.cegah_penjualan_rugi !== false;
-    const isBelowHpp = cegahRugi && ((estHppCart > 0 && total < estHppCart) || Boolean(forceSupervisorPin));
+    const isBelowHpp = cegahRugi && ((estHppCart > 0 && netRevModal < estHppCart) || Boolean(forceSupervisorPin));
     const maxKasirDiscPct = Number(cfgPos.max_kasir_discount_pct !== undefined ? cfgPos.max_kasir_discount_pct : 10);
     const brutoCart = cart.items.reduce((s, it) => s + (Number(it.harga_jual || 0) * Number(it.qty || 0)), 0);
     const totalDiscCart = Number(cart.diskon_global || 0) + cart.items.reduce((s, it) => s + Number(it.diskon_item || 0), 0);
@@ -9376,9 +9431,9 @@
         })()}
       </div>
 
-      <div id="posBelowHppAlertBox" data-est-hpp="${estHppCart}" data-cegah-rugi="${cegahRugi ? '1' : '0'}" data-see-cost="${seeCost ? '1' : '0'}" class="p-3 rounded-xl border border-red-500 bg-red-500/15 text-xs space-y-1 text-red-700 dark:text-red-300 ${isBelowHpp ? '' : 'hidden'}">
+      <div id="posBelowHppAlertBox" data-est-hpp="${estHppCart}" data-ppn="${Number(cart.pajak_ppn || 0)}" data-cegah-rugi="${cegahRugi ? '1' : '0'}" data-see-cost="${seeCost ? '1' : '0'}" class="p-3 rounded-xl border border-red-500 bg-red-500/15 text-xs space-y-1 text-red-700 dark:text-red-300 ${isBelowHpp ? '' : 'hidden'}">
         <div class="font-extrabold">&#9888;&#65039; GUARD ANTI-RUGI: HARGA JUAL DI BAWAH HPP MODAL!</div>
-        <div id="posBelowHppAlertDetail">Total Jual: <b class="font-mono-num">${S().rp(total)}</b>${seeCost ? ` &bull; Modal HPP: <b class="font-mono-num">${S().rp(estHppCart)}</b> (Selisih Rugi: <b class="font-mono-num">${S().rp(Math.max(0, estHppCart - total))}</b>)` : ' &bull; Di bawah batas minimum modal'}. Wajib otorisasi PIN APJ/Pemilik.</div>
+        <div id="posBelowHppAlertDetail">Total Jual Bersih: <b class="font-mono-num">${S().rp(netRevModal)}</b>${seeCost ? ` &bull; Modal HPP: <b class="font-mono-num">${S().rp(estHppCart)}</b> (Selisih Rugi: <b class="font-mono-num">${S().rp(Math.max(0, estHppCart - netRevModal))}</b>)` : ' &bull; Di bawah batas minimum modal'}. Wajib otorisasi PIN APJ/Pemilik.</div>
       </div>
 
       ${isOverKasirDisc ? `<div class="p-3 rounded-xl border border-amber-500 bg-amber-500/15 text-xs space-y-1 text-amber-800 dark:text-amber-200">
@@ -9698,13 +9753,15 @@
     const authSec = document.getElementById('posApjAuthSection');
     if (hppBox) {
       const estHpp = Number(hppBox.getAttribute('data-est-hpp') || 0);
+      const ppnModal = Number(hppBox.getAttribute('data-ppn') || 0);
       const cegahRugi = hppBox.getAttribute('data-cegah-rugi') !== '0';
       const seeCost = hppBox.getAttribute('data-see-cost') === '1';
-      const isNowBelowHpp = cegahRugi && estHpp > 0 && net < estHpp;
+      const netRevModal = Math.max(0, net - ppnModal);
+      const isNowBelowHpp = cegahRugi && estHpp > 0 && netRevModal < estHpp;
       hppBox.classList.toggle('hidden', !isNowBelowHpp);
       const detEl = document.getElementById('posBelowHppAlertDetail');
       if (detEl && isNowBelowHpp) {
-        detEl.innerHTML = `Total Jual: <b class="font-mono-num">${S().rp(net)}</b>${seeCost ? ` &bull; Modal HPP: <b class="font-mono-num">${S().rp(estHpp)}</b> (Selisih Rugi: <b class="font-mono-num">${S().rp(Math.max(0, estHpp - net))}</b>)` : ' &bull; Di bawah batas minimum modal'}. Wajib otorisasi PIN APJ/Pemilik.`;
+        detEl.innerHTML = `Total Jual Bersih: <b class="font-mono-num">${S().rp(netRevModal)}</b>${seeCost ? ` &bull; Modal HPP: <b class="font-mono-num">${S().rp(estHpp)}</b> (Selisih Rugi: <b class="font-mono-num">${S().rp(Math.max(0, estHpp - netRevModal))}</b>)` : ' &bull; Di bawah batas minimum modal'}. Wajib otorisasi PIN APJ/Pemilik.`;
       }
       if (authSec) {
         const baseReq = authSec.getAttribute('data-base-req') === '1';
@@ -9779,12 +9836,7 @@
     const cfgChk = S().getStoreSettings ? S().getStoreSettings() : {};
     const maxDiscChk = Number(cfgChk.max_kasir_discount_pct !== undefined ? cfgChk.max_kasir_discount_pct : 10);
     const cegahRugiChk = cfgChk.cegah_penjualan_rugi !== false;
-    const estHppChk = (cart.items || []).reduce((s, it) => {
-      const ob = (st.masterObat || []).find((o) => o.id_obat === it.id_obat);
-      const nb = S().getNearestSellableBatch(it.id_obat);
-      const hppBase = Number((nb && nb.hpp_beli) || (ob && ob.hpp_avg) || 0);
-      return s + (hppBase * Number(it.qty || 1) * Math.max(1, Number(it.faktor_konversi || 1)));
-    }, 0);
+    const estHppChk = _estimateCartFefoHpp(cart);
     const netRevChk = Math.max(0, grandTotal - Number(cart.pajak_ppn || 0));
     const isBelowHppPostPoin = cegahRugiChk && estHppChk > 0 && netRevChk < estHppChk;
     const brutoChk = (cart.items || []).reduce((s, it) => s + (Number(it.harga_jual || 0) * Number(it.qty || 0)), 0);
@@ -9856,8 +9908,25 @@
       return;
     }
 
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'primary', title: 'Konfirmasi Pembayaran Kasir', message: 'Selesaikan transaksi kasir (<b>' + S().esc(metode) + '</b>) sebesar <b>' + S().rp(grandTotal) + '</b>?', plainText: 'Konfirmasi Pembayaran:\nSelesaikan transaksi kasir (' + metode + ') sebesar ' + S().rp(grandTotal) + '?', confirmText: 'Ya, Bayar & Cetak Struk' }))) {
-      return;
+    const hppBoxEl = document.getElementById('posBelowHppAlertBox');
+    const hppAlertVisible = Boolean(hppBoxEl && (!hppBoxEl.classList || !hppBoxEl.classList.contains('hidden')));
+    let belowHppConfirmed = false;
+    if (typeof window.onsConfirmAction === 'function') {
+      const belowWarnHtml = isBelowHppPostPoin
+        ? '<br><span style="color:#dc2626;font-weight:700;">&#9888;&#65039; PERINGATAN ANTI-RUGI: Nilai jual bersih di bawah estimasi HPP FEFO!</span>'
+        : '';
+      const belowWarnText = isBelowHppPostPoin ? '\nPERINGATAN ANTI-RUGI: Nilai jual bersih di bawah estimasi HPP FEFO!' : '';
+      const okConfirm = await window.onsConfirmAction({
+        tone: isBelowHppPostPoin ? 'danger' : 'primary',
+        title: isBelowHppPostPoin ? 'Konfirmasi Penjualan Di Bawah HPP' : 'Konfirmasi Pembayaran Kasir',
+        message: 'Selesaikan transaksi kasir (<b>' + S().esc(metode) + '</b>) sebesar <b>' + S().rp(grandTotal) + '</b>?' + belowWarnHtml,
+        plainText: 'Konfirmasi Pembayaran:\nSelesaikan transaksi kasir (' + metode + ') sebesar ' + S().rp(grandTotal) + '?' + belowWarnText,
+        confirmText: isBelowHppPostPoin ? 'Ya, Saya Sadar & Lanjutkan' : 'Ya, Bayar & Cetak Struk'
+      });
+      if (!okConfirm) return;
+      if (isBelowHppPostPoin) belowHppConfirmed = true;
+    } else if (isBelowHppPostPoin && hppAlertVisible && seeCostChk) {
+      belowHppConfirmed = true;
     }
 
     const itemDiscTotal = tots.itemDiscTotal;
@@ -9902,7 +9971,7 @@
       kembalian: kembaliRp,
       apj_override_id: apjOverride,
       supervisor_pin: verifiedSupervisorPin,
-      allow_below_hpp: Boolean((verifiedSupervisorPin && !requiresSupervisorReauth) || seeCostChk),
+      allow_below_hpp: Boolean((verifiedSupervisorPin && !requiresSupervisorReauth) || (isBelowHppPostPoin && seeCostChk && belowHppConfirmed)),
       send_wa_to: waTarget,
       tgl_jatuh_tempo: piutangJt,
       dp_bayar: metode === 'PIUTANG' ? piutangDp : 0,
@@ -9955,7 +10024,7 @@
         payload.no_invoice = offlineInvNo;
         if (mustVerifyPin || requiresSupervisorReauth) {
           payload.requires_supervisor_reauth = true;
-          payload.allow_below_hpp = Boolean(seeCostChk);
+          payload.allow_below_hpp = Boolean(isBelowHppPostPoin && seeCostChk && hppAlertVisible && belowHppConfirmed);
           if (!seeCostChk) payload.apj_override_id = 'Menunggu Verifikasi PIN Offline';
         }
         delete payload.supervisor_pin;
@@ -10156,8 +10225,10 @@
   global.applyOfflineLocalStockDeduction = (cartItems, targetCabId) => {
     const st = S().AppState;
     if (!st || !Array.isArray(st.stokBatch)) return [];
-    const cab = String(targetCabId || st.cabangId || '');
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim();
+    const cab = String(targetCabId || st.cabangId || defBr).trim();
     const isAllCab = !cab || cab.toUpperCase() === 'ALL';
+    const isDefCab = !isAllCab && cab === defBr;
     const excluded = new Set(['KARANTINA', 'KARANTINA_ED', 'KARANTINA_RECALL', 'EXPIRED', 'MUSNAH', 'RETUR_PBF', 'RETUR_KONSINYASI', 'DITRANSFER', 'HABIS', 'DIBATALKAN']);
     const normIso = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso : ((v) => String(v || '').slice(0, 10));
     const todayIso = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
@@ -10167,7 +10238,7 @@
       let need = Math.max(0, Number(it.qty || 0)) * Math.max(1, Number(it.faktor_konversi || 1));
       if (need <= 0) return;
       const hasAnyBatchHere = st.stokBatch.some((b) => b && String(b.id_obat) === String(it.id_obat) && (isAllCab || !b.cabang_id || String(b.cabang_id) === cab));
-      if (!isAllCab && !hasAnyBatchHere) {
+      if (isDefCab && !hasAnyBatchHere) {
         const obSyn = (st.masterObat || []).find((o) => o && String(o.id_obat) === String(it.id_obat));
         const rawMStok = obSyn ? ((obSyn.stok !== undefined && obSyn.stok !== '') ? obSyn.stok : ((obSyn.stok_akhir !== undefined && obSyn.stok_akhir !== '') ? obSyn.stok_akhir : (obSyn.stok_total || 0))) : 0;
         const mStok = Math.max(0, Number(rawMStok || 0));

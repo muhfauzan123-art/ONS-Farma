@@ -525,24 +525,34 @@
         </div>
 
         <!-- Actions -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-          <button
+        ${(() => {
+          const canPos = !(S && typeof S.canAccessView === 'function') || S.canAccessView('pos');
+          const canObat = !(S && typeof S.canAccessView === 'function') || S.canAccessView('obat');
+          const canGudang = S && typeof S.canAccessView === 'function' ? S.canAccessView('gudang') : true;
+          const stokView = canObat ? 'obat' : (canGudang ? 'gudang' : '');
+          const stokSub = canObat ? 'obat' : 'batch';
+          const stokLabel = canObat ? 'Lihat di Master Stok' : 'Lihat Stok Gudang';
+          const colCls = (canPos && stokView) ? 'sm:grid-cols-2' : 'sm:grid-cols-1';
+          if (!canPos && !stokView) return '';
+          return `<div class="grid grid-cols-1 ${colCls} gap-2 pt-1">
+          ${canPos ? `<button
             type="button"
             onclick="ONSStore.closeModal(); const p = (typeof window.ensureErpGroup === 'function' ? window.ensureErpGroup('pos') : Promise.resolve()); p.then(() => { navigateView('pos', 'kasir'); setTimeout(() => { if(window.posAddToCart) window.posAddToCart('${S.escJs(obat.id_obat)}'); }, 60); });"
             class="ons-btn ons-btn-primary py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-md"
           >
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
             <span>+ Masuk Kasir POS</span>
-          </button>
-          <button
+          </button>` : ''}
+          ${stokView ? `<button
             type="button"
-            onclick="ONSStore.closeModal(); const p = (typeof window.ensureErpGroup === 'function' ? window.ensureErpGroup('inventory') : Promise.resolve()); p.then(() => { navigateView('obat', 'obat'); setTimeout(() => { if (window.setMasterSearch) window.setMasterSearch('${S.escJs(obat.nama_dagang)}'); const inp = document.getElementById('mdObatSearchInp'); if (inp) inp.value = '${S.escJs(obat.nama_dagang)}'; }, 60); });"
+            onclick="ONSStore.closeModal(); const p = (typeof window.ensureErpGroup === 'function' ? window.ensureErpGroup('inventory') : Promise.resolve()); p.then(() => { navigateView('${stokView}', '${stokSub}'); setTimeout(() => { if ('${stokView}' === 'obat') { if (window.setMasterSearch) window.setMasterSearch('${S.escJs(obat.nama_dagang)}'); const inp = document.getElementById('mdObatSearchInp'); if (inp) inp.value = '${S.escJs(obat.nama_dagang)}'; } else { if (window.setGudangBatchQ) window.setGudangBatchQ('${S.escJs(obat.nama_dagang)}'); } }, 60); });"
             class="ons-btn ons-btn-ghost py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 border border-slate-300 dark:border-slate-700"
           >
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-            <span>Lihat di Master Stok</span>
-          </button>
-        </div>
+            <span>${stokLabel}</span>
+          </button>` : ''}
+        </div>`;
+        })()}
 
         <button
           type="button"

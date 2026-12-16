@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.150.0"/>
+  <meta name="application-version" content="v18.151.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.150.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.151.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.150.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.150.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.151.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.151.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.150.0"></script>
-  <script src="./js/config.js?v=18.150.0"></script>
-  <script src="./js/struk-engine.js?v=18.150.0"></script>
-  <script src="./js/api-turbo.js?v=18.150.0"></script>
-  <script src="./js/store.js?v=18.150.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.150.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.151.0"></script>
+  <script src="./js/config.js?v=18.151.0"></script>
+  <script src="./js/struk-engine.js?v=18.151.0"></script>
+  <script src="./js/api-turbo.js?v=18.151.0"></script>
+  <script src="./js/store.js?v=18.151.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.151.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -577,7 +577,7 @@
         document.querySelectorAll('[data-mobile-nav]').forEach((el) => {
           const targetId = el.getAttribute('data-mobile-nav');
           const isMatch = targetId === curView ||
-            (targetId === 'obat' && (curView === 'gudang' || curView === 'obat')) ||
+            ((targetId === 'obat' || targetId === 'gudang') && (curView === 'gudang' || curView === 'obat')) ||
             (targetId === 'pemeriksaan' && (curView === 'pemeriksaan' || curView === 'klinis'));
           el.classList.toggle('is-active', isMatch);
         });
@@ -921,6 +921,7 @@
       };
 
       window.navigateView = function (viewId, subTab) {
+        if (viewId === 'faktur' && (subTab === 'payables' || subTab === 'utang')) subTab = 'hutang';
         if (viewId === 'faktur' && subTab === 'hutang') { viewId = 'finance'; subTab = 'hutang'; }
         if (viewId === 'faktur' && subTab === 'konsinyasi') { viewId = 'konsinyasi'; subTab = 'masuk'; }
         if (viewId === 'tutup-shift') { viewId = 'pos'; subTab = 'tutup-shift'; }
@@ -936,7 +937,6 @@
           if (subTab === 'harga') { viewId = 'analisis'; subTab = 'harga'; }
           if (subTab === 'defecta' || subTab === 'order') subTab = 'rencana';
           if (subTab === 'daftar') subTab = 'faktur';
-          if (subTab === 'payables' || subTab === 'utang') subTab = 'hutang';
         }
         if (viewId === 'eresep-prb') {
           if (subTab === 'prb') {
@@ -1091,6 +1091,9 @@
       function _syncUiMasterObatFromBatches(obatIds) {
         const st = ONSStore.AppState;
         if (!st || !Array.isArray(st.masterObat) || !Array.isArray(st.stokBatch)) return;
+        const defBr = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim();
+        const curBr = String(st.cabangId || defBr).trim();
+        if (curBr.toUpperCase() === 'ALL' || curBr !== defBr) return;
         const ids = Array.from(new Set((obatIds || []).map((x) => String(x || '').trim()).filter(Boolean)));
         if (!ids.length) return;
         const excludedStatuses = new Set(['KARANTINA', 'KARANTINA_ED', 'KARANTINA_RECALL', 'EXPIRED', 'MUSNAH', 'RETUR_PBF', 'RETUR_KONSINYASI', 'DITRANSFER', 'HABIS']);
@@ -1105,6 +1108,7 @@
           if (!o) return;
           const active = st.stokBatch.filter((b) => {
             if (!b || String(b.id_obat) !== idObat) return false;
+            if (b.cabang_id && String(b.cabang_id).trim() !== defBr) return false;
             if (Number(b.qty_sisa || 0) <= 0) return false;
             const bStat = String(b.status_batch || 'AKTIF').toUpperCase();
             return !excludedStatuses.has(bStat);
@@ -2355,8 +2359,20 @@
             }
           });
           st.sharedSync = mergedShared;
-          Object.keys(mergedShared).forEach((k) => {
+          Object.keys(_SHARED_LS_MIRROR).forEach((k) => {
             if (mergedShared[k] && typeof mergedShared[k] === 'object') {
+              _applySharedKvToLocal(k, mergedShared[k]);
+            } else if (!_sharedInFlight[k]) {
+              try {
+                if (typeof localStorage !== 'undefined') {
+                  localStorage.removeItem(_SHARED_LS_MIRROR[k]);
+                  if (k === 'lost_sales') localStorage.removeItem('ons_dash_lost_sales_v1');
+                }
+              } catch (_) {}
+            }
+          });
+          Object.keys(mergedShared).forEach((k) => {
+            if (!Object.prototype.hasOwnProperty.call(_SHARED_LS_MIRROR, k) && mergedShared[k] && typeof mergedShared[k] === 'object') {
               _applySharedKvToLocal(k, mergedShared[k]);
             }
           });
@@ -2766,6 +2782,14 @@
           const prevPosSearchQ = st.posSearchQ || '';
           const prevPosFilterGol = st.posFilterGol || '';
           const restoreViewDrafts = (typeof window.onsSnapshotViewDrafts === 'function') ? window.onsSnapshotViewDrafts() : null;
+          const prevSharedLs = {};
+          try {
+            if (typeof localStorage !== 'undefined') {
+              Object.values(_SHARED_LS_MIRROR).concat(['ons_dash_lost_sales_v1']).forEach((lsKey) => {
+                prevSharedLs[lsKey] = localStorage.getItem(lsKey);
+              });
+            }
+          } catch (_) {}
           let prevSes = null;
           try {
             const rawSes = ONSApi && ONSApi.getSession ? ONSApi.getSession() : null;
@@ -2782,6 +2806,13 @@
           st.posSearchQ = '';
           st.posFilterGol = '';
           if (typeof window.onsResetViewDrafts === 'function') window.onsResetViewDrafts();
+          try {
+            if (typeof localStorage !== 'undefined') {
+              Object.values(_SHARED_LS_MIRROR).concat(['ons_dash_lost_sales_v1']).forEach((lsKey) => {
+                try { localStorage.removeItem(lsKey); } catch (_) {}
+              });
+            }
+          } catch (_) {}
           if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
           try {
             const ses = ONSApi && ONSApi.getSession ? ONSApi.getSession() : null;
@@ -2805,6 +2836,15 @@
                 st.posSearchQ = prevPosSearchQ;
                 st.posFilterGol = prevPosFilterGol;
                 if (typeof restoreViewDrafts === 'function') restoreViewDrafts();
+                try {
+                  if (typeof localStorage !== 'undefined') {
+                    Object.keys(prevSharedLs).forEach((lsKey) => {
+                      const prevVal = prevSharedLs[lsKey];
+                      if (prevVal === null || prevVal === undefined) localStorage.removeItem(lsKey);
+                      else localStorage.setItem(lsKey, prevVal);
+                    });
+                  }
+                } catch (_) {}
                 if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
                 try {
                   if (prevSes && ONSApi && typeof ONSApi.setSession === 'function') {
@@ -3038,10 +3078,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.150.0):
+       * Lazy Module Loader ERP (v18.151.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.150.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.151.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4189,15 +4229,18 @@
 
             <!-- Mobile Bottom Nav 5-Ikon Cepat seperti Native App -->
             <nav aria-label="Navigasi Cepat Mobile" class="ons-mobile-only fixed bottom-0 inset-x-0 border-t z-40 grid grid-cols-5 ons-mobile-bottom">
-              ${[
-                { id: 'dashboard', l: 'Beranda', i: 'home' },
-                { id: 'pos', l: 'Kasir', i: 'pos' },
-                { id: 'obat', l: 'Stok', i: 'inventory' },
-                { id: 'pemeriksaan', l: 'Klinik', i: 'activity' }
-              ].map((b) => `<button data-mobile-nav="${b.id}" onclick="navigateView('${b.id}')" class="ons-mobile-nav-btn flex flex-col items-center justify-center min-h-[48px] text-[10.5px] font-semibold ${(st.activeView === b.id || (b.id === 'obat' && st.activeView === 'gudang') || (b.id === 'pemeriksaan' && (st.activeView === 'pemeriksaan' || st.activeView === 'klinis'))) ? 'is-active' : ''}">
+              ${(() => {
+                const stokNavTarget = ONSStore.canAccessView('obat') ? 'obat' : (ONSStore.canAccessView('gudang') ? 'gudang' : '');
+                return [
+                  { id: 'dashboard', l: 'Beranda', i: 'home', disabled: false },
+                  { id: 'pos', l: 'Kasir', i: 'pos', disabled: false },
+                  { id: stokNavTarget || 'obat', l: 'Stok', i: 'inventory', disabled: !stokNavTarget },
+                  { id: 'pemeriksaan', l: 'Klinik', i: 'activity', disabled: false }
+                ].map((b) => `<button type="button" data-mobile-nav="${b.id}" ${b.disabled ? 'disabled aria-disabled="true"' : `onclick="navigateView('${b.id}')"`} class="ons-mobile-nav-btn flex flex-col items-center justify-center min-h-[48px] text-[10.5px] font-semibold ${b.disabled ? 'opacity-40 cursor-not-allowed' : ''} ${(st.activeView === b.id || ((b.id === 'obat' || b.id === 'gudang') && (st.activeView === 'gudang' || st.activeView === 'obat')) || (b.id === 'pemeriksaan' && (st.activeView === 'pemeriksaan' || st.activeView === 'klinis'))) ? 'is-active' : ''}">
                 <span class="ons-mobile-nav-icon">${svgIcon(b.i, 'w-5 h-5')}</span>
                 <span class="ons-mobile-nav-label mt-0.5">${b.l}</span>
-              </button>`).join('')}
+              </button>`).join('');
+              })()}
               <button onclick="window.openMobileDrawer()" aria-label="Buka Semua Menu" class="ons-mobile-nav-btn flex flex-col items-center justify-center min-h-[48px] text-[10.5px] font-semibold">
                 <span class="ons-mobile-nav-icon">${svgIcon('menu', 'w-5 h-5')}</span>
                 <span class="ons-mobile-nav-label mt-0.5">Menu</span>
@@ -4210,7 +4253,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.150.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.151.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
