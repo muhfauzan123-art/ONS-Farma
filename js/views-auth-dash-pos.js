@@ -310,11 +310,11 @@
       </div>`;
 
       const _renderInvalidPublicStruk = (errMsg) => `<div class="min-h-screen py-8 px-4 flex items-center justify-center" style="background: radial-gradient(circle at 50% 10%, #0d2331 0%, #061117 100%);">
-        <div class="ons-card max-w-md w-full p-6 text-center space-y-4 border border-red-500/40 bg-slate-900/95 text-slate-100 rounded-2xl">
+        <div class="max-w-md w-full p-6 text-center space-y-4 rounded-2xl border" style="background:rgba(15,23,42,0.96);border-color:rgba(239,68,68,0.45);color:#F1F5F9;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
           <div class="text-3xl">&#128274;</div>
-          <h1 class="text-base font-extrabold text-red-400">Verifikasi Struk Digital Ditolak</h1>
-          <p class="text-xs text-slate-300 leading-relaxed">${S().esc(errMsg || 'Tautan struk tidak memiliki tanda tangan verifikasi HMAC yang sah. Silakan pindai ulang kode QR langsung dari struk resmi apotek.')}</p>
-          <div class="text-[11px] font-mono-num text-slate-400">Nota: ${S().esc(notaNo)}</div>
+          <h1 class="text-base font-extrabold" style="color:#F87171;">Verifikasi Struk Digital Ditolak</h1>
+          <p class="text-xs leading-relaxed" style="color:#E2E8F0;">${S().esc(errMsg || 'Tautan struk tidak memiliki tanda tangan verifikasi HMAC yang sah. Silakan pindai ulang kode QR langsung dari struk resmi apotek.')}</p>
+          <div class="text-[11px] font-mono-num" style="color:#94A3B8;">Nota: ${S().esc(notaNo)}</div>
           <a href="./index.html" class="ons-btn ons-btn-primary w-full text-xs">Kembali ke Portal Apotek</a>
         </div>
       </div>`;
@@ -322,11 +322,11 @@
       if (!sigParam) {
         if (search.get('offline') === '1') {
           root.innerHTML = `<div class="min-h-screen py-8 px-4 flex items-center justify-center" style="background: radial-gradient(circle at 50% 10%, #0d2331 0%, #061117 100%);">
-            <div class="ons-card max-w-md w-full p-6 text-center space-y-4 border border-amber-500/40 bg-slate-900/95 text-slate-100 rounded-2xl">
+            <div class="max-w-md w-full p-6 text-center space-y-4 rounded-2xl border" style="background:rgba(15,23,42,0.96);border-color:rgba(245,158,11,0.45);color:#F1F5F9;box-shadow:0 24px 60px rgba(0,0,0,0.45);">
               <div class="text-3xl">&#128246;</div>
-              <h1 class="text-base font-extrabold text-amber-400">Struk Dicetak Saat Mode Offline</h1>
-              <p class="text-xs text-slate-300 leading-relaxed">Nota ini dicetak ketika kasir sedang offline sehingga tanda tangan QR HMAC belum dapat diterbitkan. Setelah sistem kembali online, silakan minta cetak ulang nota dari Kasir untuk verifikasi QR resmi.</p>
-              <div class="text-[11px] font-mono-num text-slate-400">Nota: ${S().esc(notaNo)}</div>
+              <h1 class="text-base font-extrabold" style="color:#FBBF24;">Struk Dicetak Saat Mode Offline</h1>
+              <p class="text-xs leading-relaxed" style="color:#E2E8F0;">Nota ini dicetak ketika kasir sedang offline sehingga tanda tangan QR HMAC belum dapat diterbitkan. Setelah sistem kembali online, silakan minta cetak ulang nota dari Kasir untuk verifikasi QR resmi.</p>
+              <div class="text-[11px] font-mono-num" style="color:#94A3B8;">Nota: ${S().esc(notaNo)}</div>
               <a href="./index.html" class="ons-btn ons-btn-primary w-full text-xs">Kembali ke Portal Apotek</a>
             </div>
           </div>`;
@@ -1272,7 +1272,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.145.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.146.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3570,7 +3570,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.145.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.146.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
