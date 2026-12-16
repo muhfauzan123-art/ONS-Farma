@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.143.0"/>
+  <meta name="application-version" content="v18.144.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.143.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.144.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.143.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.143.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.144.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.144.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.143.0"></script>
-  <script src="./js/config.js?v=18.143.0"></script>
-  <script src="./js/struk-engine.js?v=18.143.0"></script>
-  <script src="./js/api-turbo.js?v=18.143.0"></script>
-  <script src="./js/store.js?v=18.143.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.143.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.144.0"></script>
+  <script src="./js/config.js?v=18.144.0"></script>
+  <script src="./js/struk-engine.js?v=18.144.0"></script>
+  <script src="./js/api-turbo.js?v=18.144.0"></script>
+  <script src="./js/store.js?v=18.144.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.144.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1751,116 +1751,6 @@
             _syncUiMasterObatFromBatches(affectedObatIds);
             break;
           }
-          case 'pengadaan.fakturCancel': {
-            const canceledFak = resData.item || null;
-            const idBeliTarget = String((canceledFak && canceledFak.id_beli) || d.id_beli || '').trim();
-            const fakNoTarget = String((canceledFak && canceledFak.no_faktur_pbf) || d.no_faktur_pbf || '').trim();
-            const fakCabTarget = String((canceledFak && canceledFak.cabang_id) || d.cabang_id || '').trim();
-            let matchedFak = null;
-            if (Array.isArray(st.fakturPbf)) {
-              matchedFak = st.fakturPbf.find((f) =>
-                (idBeliTarget && String(f.id_beli || '') === idBeliTarget) ||
-                (!idBeliTarget && fakNoTarget && String(f.no_faktur_pbf || '') === fakNoTarget && (!fakCabTarget || !f.cabang_id || String(f.cabang_id) === fakCabTarget))
-              ) || null;
-              if (canceledFak) {
-                _upsertByKey(st.fakturPbf, 'id_beli', canceledFak, false);
-              } else if (matchedFak) {
-                matchedFak.status_bayar = 'DIBATALKAN';
-                matchedFak.status_bar = 'DIBATALKAN';
-                matchedFak.sisa_hutang = 0;
-                if (d.alasan) matchedFak.catatan = (matchedFak.catatan ? matchedFak.catatan + ' | ' : '') + '[DIBATALKAN: ' + d.alasan + ']';
-              }
-            }
-            const effFakNo = String((matchedFak && matchedFak.no_faktur_pbf) || fakNoTarget || '').trim();
-            const effFakCab = String((matchedFak && matchedFak.cabang_id) || fakCabTarget || (st.cabangId && String(st.cabangId).toUpperCase() !== 'ALL' ? st.cabangId : '') || '').trim();
-            const canceledBatchSet = new Set(Array.isArray(resData.canceled_batch_ids) ? resData.canceled_batch_ids.map(String) : []);
-            const affectedCancelObat = [];
-            const synthMutasi = [];
-            (st.stokBatch || []).forEach((b) => {
-              if (!b) return;
-              const matchById = canceledBatchSet.size > 0 && canceledBatchSet.has(String(b.id_batch || ''));
-              const matchByFak = effFakNo && String(b.no_faktur_pbf || '') === effFakNo
-                && (!effFakCab || !b.cabang_id || String(b.cabang_id) === effFakCab)
-                && String(b.status_batch || '').toUpperCase() !== 'DIBATALKAN';
-              if (!matchById && !matchByFak) return;
-              canceledBatchSet.add(String(b.id_batch || ''));
-              const qtyBefore = Math.max(0, Number(b.qty_sisa || 0));
-              if (qtyBefore > 0) {
-                synthMutasi.push({
-                  id_mutasi: 'CNC-UI-' + Date.now() + '-' + synthMutasi.length,
-                  timestamp: new Date().toISOString(),
-                  cabang_id: b.cabang_id || effFakCab || st.cabangId || 'ONS-01',
-                  id_obat: b.id_obat,
-                  id_batch: b.id_batch,
-                  jenis_mutasi: 'BATAL_FAKTUR_PBF',
-                  qty_ubah: -qtyBefore,
-                  stok_akhir: 0,
-                  referensi_id: effFakNo,
-                  catatan: 'Pembatalan faktur PBF ' + effFakNo + (d.alasan ? ': ' + d.alasan : '')
-                });
-              }
-              b.status_batch = 'DIBATALKAN';
-              b.qty_sisa = 0;
-              if (b.id_obat) affectedCancelObat.push(b.id_obat);
-            });
-            if (Array.isArray(resData.mutasi_stok) && resData.mutasi_stok.length) {
-              if (!Array.isArray(st.mutasiStok)) st.mutasiStok = [];
-              resData.mutasi_stok.forEach((m) => _upsertByKey(st.mutasiStok, 'id_mutasi', m, true));
-            } else if (synthMutasi.length) {
-              if (!Array.isArray(st.mutasiStok)) st.mutasiStok = [];
-              synthMutasi.forEach((m) => _upsertByKey(st.mutasiStok, 'id_mutasi', m, true));
-            }
-            if (Array.isArray(resData.jurnal_entries) && resData.jurnal_entries.length) {
-              if (!Array.isArray(st.jurnalKeuangan)) st.jurnalKeuangan = [];
-              resData.jurnal_entries.forEach((je) => _upsertByKey(st.jurnalKeuangan, 'id_jurnal', je, true));
-            }
-            if (Array.isArray(st.suratPesanan)) {
-              if (resData.reversed_sp) {
-                _upsertByKey(st.suratPesanan, 'id_sp', resData.reversed_sp, false);
-              } else {
-                const linkedNoSp = String((canceledFak && canceledFak.no_sp) || (matchedFak && matchedFak.no_sp) || '').trim();
-                if (linkedNoSp && linkedNoSp !== '-') {
-                  const hasOtherActive = (st.fakturPbf || []).some((f) =>
-                    String(f.id_beli || '') !== String((matchedFak && matchedFak.id_beli) || idBeliTarget) &&
-                    String(f.no_sp || '').trim() === linkedNoSp &&
-                    String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' &&
-                    (!effFakCab || !f.cabang_id || String(f.cabang_id) === effFakCab)
-                  );
-                  if (!hasOtherActive) {
-                    st.suratPesanan.forEach((sp) => {
-                      const sameCab = !effFakCab || !sp.cabang_id || String(sp.cabang_id) === effFakCab;
-                      const spSt = String(sp.status_sp || '').toUpperCase();
-                      if (sameCab && String(sp.no_sp || '').trim() === linkedNoSp && (spSt === 'SELESAI_DITERIMA' || spSt === 'DITERIMA_SEBAGIAN')) {
-                        sp.status_sp = 'DIKIRIM_PBF';
-                        if (String(sp.no_faktur_pbf || '') === effFakNo) sp.no_faktur_pbf = '';
-                        sp.tgl_diterima = '';
-                      }
-                    });
-                  }
-                }
-              }
-            }
-            if (st.konsinyasiSummary && typeof st.konsinyasiSummary === 'object') {
-              if (Array.isArray(st.konsinyasiSummary.items)) {
-                st.konsinyasiSummary.items = st.konsinyasiSummary.items.filter((ki) => {
-                  if (!ki) return false;
-                  if (canceledBatchSet.has(String(ki.id_batch || ''))) return false;
-                  if (effFakNo && String(ki.no_faktur_pbf || '') === effFakNo && (!effFakCab || !ki.cabang_id || String(ki.cabang_id) === effFakCab)) return false;
-                  return true;
-                });
-                st.konsinyasiSummary.totals = {
-                  qty_terjual: st.konsinyasiSummary.items.reduce((s, x) => s + Number(x.qty_terjual || 0), 0),
-                  qty_sisa: st.konsinyasiSummary.items.reduce((s, x) => s + Number(x.qty_sisa || 0), 0),
-                  tagihan_belum_bayar: st.konsinyasiSummary.items.reduce((s, x) => s + Number(x.tagihan_belum_bayar || 0), 0),
-                  sudah_dibayar: st.konsinyasiSummary.items.reduce((s, x) => s + Number(x.nilai_sudah_dibayar || 0), 0)
-                };
-              }
-              st.konsinyasiSummary._stale = true;
-            }
-            if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
-            _syncUiMasterObatFromBatches(affectedCancelObat);
-            break;
-          }
           case 'pengadaan.returBar': {
             const bt = (st.stokBatch || []).find((b) => String(b.id_batch) === String(d.id_batch));
             const cutQty = Number(resData.qty_retur || d.qty_retur || 0);
@@ -3009,10 +2899,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.143.0):
+       * Lazy Module Loader ERP (v18.144.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.143.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.144.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4180,7 +4070,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.143.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.144.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

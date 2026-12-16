@@ -7526,6 +7526,17 @@
     return Number.isFinite(n) ? n : (fallback || 0);
   }
 
+  function _parseImportNumOptional(raw) {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+    let s = String(raw === null || raw === undefined ? '' : raw).trim();
+    if (!s || s === '-') return null;
+    if (s.startsWith("'")) s = s.slice(1).trim();
+    s = s.replace(/rp\.?\s*/gi, '').replace(/[^\d.,-]/g, '');
+    if (!s || s === '-' || !/\d/.test(s)) return null;
+    const n = _parseImportNum(raw, 0);
+    return Number.isFinite(n) ? n : null;
+  }
+
   function _normalizeImportHeader(rawH) {
     const clean = String(rawH || '').toLowerCase().trim()
       .replace(/\(rp\)|\(%\)/g, '')
@@ -7833,7 +7844,8 @@
           const obj = {};
           headers.forEach((h, idx) => {
             if (!h) return;
-            obj[h] = r[idx] !== undefined && r[idx] !== null ? String(r[idx]).trim() : '';
+            const cellStr = r[idx] !== undefined && r[idx] !== null ? String(r[idx]).trim() : '';
+            if (cellStr !== '' || obj[h] === undefined) obj[h] = cellStr;
           });
           const nama = obj.nama_dagang || '';
           if (!nama || /^total\b/i.test(nama)) return null;
@@ -7844,89 +7856,130 @@
           const hasSat3Col = presentCols.has('satuan_besar') || presentCols.has('satuan_3');
           const hasRas3Col = presentCols.has('rasio_besar') || presentCols.has('rasio_3');
           const hasHppCol = presentCols.has('hpp_avg');
+          const hasHppLastCol = presentCols.has('hpp_terakhir');
           const hasH1Col = presentCols.has('harga_umum') || presentCols.has('harga_jual_1');
           const hasH2Col = presentCols.has('harga_sedang') || presentCols.has('harga_jual_2') || presentCols.has('harga_strip');
           const hasH3Col = presentCols.has('harga_besar') || presentCols.has('harga_jual_3') || presentCols.has('harga_box');
 
-          const sat1 = hasSat1Col ? String(obj.satuan_1 || obj.satuan_dasar || obj.bentuk_sediaan || 'Tablet').trim() : '';
-          const sat2 = hasSat2Col ? String(obj.satuan_2 !== undefined ? obj.satuan_2 : (obj.satuan_sedang || '')).trim() : '';
-          const sat3 = hasSat3Col ? String(obj.satuan_3 !== undefined ? obj.satuan_3 : (obj.satuan_besar || '')).trim() : '';
-          const rasio2 = (hasSat2Col ? Boolean(sat2) : true) ? Math.max(1, _parseImportNum(obj.rasio_2 !== undefined ? obj.rasio_2 : obj.rasio_sedang, 1)) : 1;
-          const rasio3 = (hasSat3Col ? Boolean(sat3) : true) ? Math.max(1, _parseImportNum(obj.rasio_3 !== undefined ? obj.rasio_3 : obj.rasio_besar, 1)) : 1;
-          const hpp = hasHppCol ? Math.max(0, _parseImportNum(obj.hpp_avg, 0)) : 0;
-          const hJual1 = hasH1Col ? Math.max(0, _parseImportNum(obj.harga_jual_1 !== undefined && obj.harga_jual_1 !== '' ? obj.harga_jual_1 : obj.harga_umum, 0)) : 0;
-          const defH2 = (sat2 && rasio2 > 1 && hasH1Col) ? Math.round(hJual1 * rasio2) : 0;
-          const defH3 = (sat3 && rasio3 > 1 && hasH1Col) ? Math.round(hJual1 * rasio3) : 0;
-          const rawH2Val = obj.harga_jual_2 !== undefined && obj.harga_jual_2 !== '' ? obj.harga_jual_2 : (obj.harga_sedang || obj.harga_strip);
-          const rawH3Val = obj.harga_jual_3 !== undefined && obj.harga_jual_3 !== '' ? obj.harga_jual_3 : (obj.harga_besar || obj.harga_box);
-          const hJual2 = (hasSat2Col ? Boolean(sat2) : true) ? Math.max(0, _parseImportNum(rawH2Val, defH2)) : 0;
-          const hJual3 = (hasSat3Col ? Boolean(sat3) : true) ? Math.max(0, _parseImportNum(rawH3Val, defH3)) : 0;
+          const rawSat1 = String(obj.satuan_1 || obj.satuan_dasar || '').trim();
+          const sat1 = (hasSat1Col && rawSat1 && rawSat1 !== '-') ? rawSat1 : '';
+          const rawSat2 = String(obj.satuan_2 !== undefined && obj.satuan_2 !== '' ? obj.satuan_2 : (obj.satuan_sedang || '')).trim();
+          const sat2 = (hasSat2Col && rawSat2 && rawSat2 !== '-') ? rawSat2 : '';
+          const rawSat3 = String(obj.satuan_3 !== undefined && obj.satuan_3 !== '' ? obj.satuan_3 : (obj.satuan_besar || '')).trim();
+          const sat3 = (hasSat3Col && rawSat3 && rawSat3 !== '-') ? rawSat3 : '';
+
+          const rawRas2Val = obj.rasio_2 !== undefined && obj.rasio_2 !== '' ? obj.rasio_2 : obj.rasio_sedang;
+          const parsedRas2 = hasRas2Col ? _parseImportNumOptional(rawRas2Val) : null;
+          const rawRas3Val = obj.rasio_3 !== undefined && obj.rasio_3 !== '' ? obj.rasio_3 : obj.rasio_besar;
+          const parsedRas3 = hasRas3Col ? _parseImportNumOptional(rawRas3Val) : null;
+
+          const parsedHpp = hasHppCol ? _parseImportNumOptional(obj.hpp_avg) : null;
+          const parsedHppLast = hasHppLastCol ? _parseImportNumOptional(obj.hpp_terakhir) : null;
+          const rawH1Val = obj.harga_jual_1 !== undefined && obj.harga_jual_1 !== '' ? obj.harga_jual_1 : obj.harga_umum;
+          const parsedH1 = hasH1Col ? _parseImportNumOptional(rawH1Val) : null;
+          const rawH2Val = obj.harga_jual_2 !== undefined && obj.harga_jual_2 !== '' ? obj.harga_jual_2 : (obj.harga_sedang !== undefined && obj.harga_sedang !== '' ? obj.harga_sedang : obj.harga_strip);
+          const parsedH2 = hasH2Col ? _parseImportNumOptional(rawH2Val) : null;
+          const rawH3Val = obj.harga_jual_3 !== undefined && obj.harga_jual_3 !== '' ? obj.harga_jual_3 : (obj.harga_besar !== undefined && obj.harga_besar !== '' ? obj.harga_besar : obj.harga_box);
+          const parsedH3 = hasH3Col ? _parseImportNumOptional(rawH3Val) : null;
 
           const out = { nama_dagang: nama };
-          if (presentCols.has('zat_aktif')) out.zat_aktif = obj.zat_aktif === '-' ? '' : (obj.zat_aktif || '');
-          if (presentCols.has('kekuatan')) out.kekuatan = obj.kekuatan || '';
-          if (presentCols.has('kode_kfa')) out.kode_kfa = obj.kode_kfa === '-' ? '' : (obj.kode_kfa || '');
-          if (presentCols.has('nie_bpom')) out.nie_bpom = obj.nie_bpom === '-' ? '' : (obj.nie_bpom || '');
+          if (presentCols.has('zat_aktif') && obj.zat_aktif && obj.zat_aktif !== '-') out.zat_aktif = obj.zat_aktif;
+          if (presentCols.has('kekuatan') && obj.kekuatan && obj.kekuatan !== '-') out.kekuatan = obj.kekuatan;
+          if (presentCols.has('kode_kfa') && obj.kode_kfa && obj.kode_kfa !== '-') out.kode_kfa = obj.kode_kfa;
+          if (presentCols.has('nie_bpom') && obj.nie_bpom && obj.nie_bpom !== '-') out.nie_bpom = obj.nie_bpom;
           if (presentCols.has('golongan_bpom')) {
             const rawGol = String(obj.golongan_bpom || '').toUpperCase().trim();
-            let gol = VALID_GOL.has(rawGol) ? rawGol : '';
-            if (!gol) {
-              gol = typeof global.autoDetectGolonganBpom === 'function'
-                ? global.autoDetectGolonganBpom({ nama_dagang: nama, zat_aktif: obj.zat_aktif, nie_bpom: obj.nie_bpom, kode_kfa: obj.kode_kfa, kategori: obj.kategori })
-                : 'BEBAS';
+            if (rawGol && rawGol !== '-') {
+              let gol = VALID_GOL.has(rawGol) ? rawGol : '';
+              if (!gol) {
+                gol = typeof global.autoDetectGolonganBpom === 'function'
+                  ? global.autoDetectGolonganBpom({ nama_dagang: nama, zat_aktif: obj.zat_aktif, nie_bpom: obj.nie_bpom, kode_kfa: obj.kode_kfa, golongan_bpom: rawGol, kategori: obj.kategori })
+                  : 'BEBAS';
+              }
+              out.golongan_bpom = gol;
             }
-            out.golongan_bpom = gol;
           }
-          if (presentCols.has('bentuk_sediaan')) out.bentuk_sediaan = obj.bentuk_sediaan || sat1 || 'Tablet';
-          if (presentCols.has('pabrikan')) out.pabrikan = obj.pabrikan === '-' ? '' : (obj.pabrikan || '');
-          if (presentCols.has('rak_lokasi')) out.rak_lokasi = obj.rak_lokasi || 'RAK-A1';
-          if (presentCols.has('suhu_simpan')) out.suhu_simpan = obj.suhu_simpan || 'Suhu Ruang (15-25 C)';
-          if (hasSat1Col) {
+          if (presentCols.has('bentuk_sediaan') && obj.bentuk_sediaan && obj.bentuk_sediaan !== '-') out.bentuk_sediaan = obj.bentuk_sediaan;
+          if (presentCols.has('pabrikan') && obj.pabrikan && obj.pabrikan !== '-') out.pabrikan = obj.pabrikan;
+          if (presentCols.has('rak_lokasi') && obj.rak_lokasi && obj.rak_lokasi !== '-') out.rak_lokasi = obj.rak_lokasi;
+          if (presentCols.has('suhu_simpan') && obj.suhu_simpan && obj.suhu_simpan !== '-') out.suhu_simpan = obj.suhu_simpan;
+          if (sat1) {
             out.satuan_1 = sat1;
             out.satuan_dasar = sat1;
           }
-          if (hasSat2Col) {
+          if (sat2) {
             out.satuan_2 = sat2;
             out.satuan_sedang = sat2;
           }
-          if (hasRas2Col) {
+          if (hasRas2Col && parsedRas2 !== null && (sat2 || !hasSat2Col || parsedRas2 > 1)) {
+            const rasio2 = Math.max(1, parsedRas2);
             out.rasio_2 = rasio2;
             out.rasio_sedang = rasio2;
           }
-          if (hasSat3Col) {
+          if (sat3) {
             out.satuan_3 = sat3;
             out.satuan_besar = sat3;
           }
-          if (hasRas3Col) {
+          if (hasRas3Col && parsedRas3 !== null && (sat3 || !hasSat3Col || parsedRas3 > 1)) {
+            const rasio3 = Math.max(1, parsedRas3);
             out.rasio_3 = rasio3;
             out.rasio_besar = rasio3;
           }
-          if (hasHppCol) out.hpp_avg = hpp;
-          if (hasH1Col) {
+          if (hasHppCol && parsedHpp !== null) {
+            out.hpp_avg = Math.max(0, parsedHpp);
+          }
+          if (hasHppLastCol && parsedHppLast !== null) {
+            out.hpp_terakhir = Math.max(0, parsedHppLast);
+          }
+          if (hasH1Col && parsedH1 !== null) {
+            const hJual1 = Math.max(0, parsedH1);
             out.harga_jual_1 = hJual1;
             out.harga_umum = hJual1;
           }
-          if (hasH2Col && (hasSat2Col || String(rawH2Val || '').trim() !== '')) {
+          if (hasH2Col && parsedH2 !== null) {
+            const hJual2 = Math.max(0, parsedH2);
             out.harga_jual_2 = hJual2;
             out.harga_sedang = hJual2;
             out.harga_strip = hJual2;
           }
-          if (hasH3Col && (hasSat3Col || String(rawH3Val || '').trim() !== '')) {
+          if (hasH3Col && parsedH3 !== null) {
+            const hJual3 = Math.max(0, parsedH3);
             out.harga_jual_3 = hJual3;
             out.harga_besar = hJual3;
             out.harga_box = hJual3;
           }
+          if (presentCols.has('harga_member')) {
+            const v = _parseImportNumOptional(obj.harga_member);
+            if (v !== null) out.harga_member = Math.max(0, v);
+          }
+          if (presentCols.has('harga_grosir')) {
+            const v = _parseImportNumOptional(obj.harga_grosir);
+            if (v !== null) out.harga_grosir = Math.max(0, v);
+          }
+          if (presentCols.has('min_qty_grosir')) {
+            const v = _parseImportNumOptional(obj.min_qty_grosir);
+            if (v !== null) out.min_qty_grosir = Math.max(1, v);
+          }
+          if (presentCols.has('harga_faskes')) {
+            const v = _parseImportNumOptional(obj.harga_faskes);
+            if (v !== null) out.harga_faskes = Math.max(0, v);
+          }
           if (presentCols.has('stok_min')) {
-            out.stok_min = (obj.stok_min !== undefined && String(obj.stok_min).trim() !== '' && _parseImportNum(obj.stok_min, 0) > 0) ? _parseImportNum(obj.stok_min, 0) : '';
+            const parsedMin = _parseImportNumOptional(obj.stok_min);
+            if (parsedMin !== null) out.stok_min = parsedMin > 0 ? parsedMin : '';
           }
           if (presentCols.has('stok_max')) {
-            out.stok_max = (obj.stok_max !== undefined && String(obj.stok_max).trim() !== '' && _parseImportNum(obj.stok_max, 0) > 0) ? _parseImportNum(obj.stok_max, 0) : '';
+            const parsedMax = _parseImportNumOptional(obj.stok_max);
+            if (parsedMax !== null) out.stok_max = parsedMax > 0 ? parsedMax : '';
           }
-          if (presentCols.has('pbf_utama')) out.pbf_utama = obj.pbf_utama === '-' ? '' : (obj.pbf_utama || '');
-          if (presentCols.has('stok_awal')) out.stok_awal = Math.max(0, _parseImportNum(obj.stok_awal, 0));
-          if (presentCols.has('no_batch')) out.no_batch = obj.no_batch || '';
-          if (presentCols.has('tgl_kadaluarsa')) {
-            out.tgl_kadaluarsa = (obj.tgl_kadaluarsa && S().normalizeDateIso) ? (S().normalizeDateIso(obj.tgl_kadaluarsa) || obj.tgl_kadaluarsa) : (obj.tgl_kadaluarsa || '');
+          if (presentCols.has('pbf_utama') && obj.pbf_utama && obj.pbf_utama !== '-') out.pbf_utama = obj.pbf_utama;
+          if (presentCols.has('stok_awal')) {
+            const parsedStok = _parseImportNumOptional(obj.stok_awal);
+            if (parsedStok !== null) out.stok_awal = Math.max(0, parsedStok);
+          }
+          if (presentCols.has('no_batch') && obj.no_batch && obj.no_batch !== '-') out.no_batch = obj.no_batch;
+          if (presentCols.has('tgl_kadaluarsa') && obj.tgl_kadaluarsa && obj.tgl_kadaluarsa !== '-') {
+            out.tgl_kadaluarsa = S().normalizeDateIso ? (S().normalizeDateIso(obj.tgl_kadaluarsa) || obj.tgl_kadaluarsa) : obj.tgl_kadaluarsa;
           }
           return out;
         }).filter(Boolean);
@@ -7957,7 +8010,7 @@
             <td class="py-1 pr-2 font-mono-num">${idx + 1}</td>
             <td class="py-1 pr-2 font-semibold">${S().esc(x.nama_dagang)}</td>
             <td class="py-1 pr-2" style="color:var(--ons-text-soft)">${S().esc(x.pabrikan || '-')}</td>
-            <td class="py-1 pr-2">${S().esc(formatKonversiRasio(x.satuan_1, x.satuan_2, x.rasio_2, x.satuan_3, x.rasio_3))}</td>
+            <td class="py-1 pr-2">${x.satuan_1 || x.satuan_2 || x.satuan_3 ? S().esc(formatKonversiRasio(x.satuan_1, x.satuan_2, x.rasio_2, x.satuan_3, x.rasio_3)) : '-'}</td>
             <td class="py-1 pr-2 text-right font-mono-num">${x.hpp_avg !== undefined ? S().rp(x.hpp_avg) : '-'}</td>
             <td class="py-1 pr-2 text-right font-mono-num font-bold text-blue-600">${x.harga_jual_1 !== undefined ? (S().rp(x.harga_jual_1) + (x.satuan_1 ? ' / ' + S().esc(x.satuan_1) : '')) : '-'}</td>
             <td class="py-1 pr-2 text-right font-mono-num font-bold text-emerald-700">${x.stok_awal ? x.stok_awal.toLocaleString('id-ID') + (x.satuan_1 ? ' ' + S().esc(x.satuan_1) : '') : '-'}</td>
@@ -14514,7 +14567,7 @@
           safetyStock,
           rop,
           usulanQty: Math.max(1, usulanQty),
-          satuan: o.satuan_dasar || 'Unit',
+          satuan: String(o.satuan_1 || o.satuan_dasar || 'Unit').trim() || 'Unit',
           pbf: o.pbf_utama || 'PBF Reguler',
           jenisSp: golSp,
           hpp,
@@ -14651,9 +14704,10 @@
 
   global.applyRopSuggestionsToPlans = (sugList) => {
     if (!Array.isArray(sugList) || !sugList.length) return;
+    const st = S().AppState;
+    const masterList = Array.isArray(st.masterObat) ? st.masterObat : [];
     const plans = _readLocalList(PLANS_KEY);
     const checks = document.querySelectorAll('.rop-row-check');
-    const existingIds = new Set(plans.map((p) => p.id_obat));
     let addedCount = 0;
 
     sugList.forEach((sug, idx) => {
@@ -14661,28 +14715,49 @@
       if (chk && !chk.checked) return;
       const tr = chk ? chk.closest('tr') : null;
       const inp = tr ? tr.querySelector('.rop-qty-inp') : null;
-      const qty = inp ? Math.max(1, Number(inp.value || 1)) : sug.usulanQty;
+      const qty = inp ? Math.max(1, Number(inp.value || 1)) : Math.max(1, Number(sug.usulanQty || 1));
+      const sId = String(sug.id_obat != null ? sug.id_obat : '').trim();
+      const ob = masterList.find((m) => String(m.id_obat != null ? m.id_obat : '').trim() === sId) || null;
+      const baseSat = String((ob && (ob.satuan_1 || ob.satuan_dasar)) || sug.satuan || 'Unit').trim() || 'Unit';
+      const baseHpp = Number((sug.hpp !== undefined ? sug.hpp : (ob && (ob.hpp_terakhir || ob.hpp_avg))) || 0);
+      const ex = plans.find((p) => String(p.id_obat != null ? p.id_obat : '').trim() === sId);
 
-      if (existingIds.has(sug.id_obat)) {
-        const ex = plans.find((p) => p.id_obat === sug.id_obat);
-        if (ex) { ex.kuantitas = Math.max(ex.kuantitas, qty); ex.selected = true; }
+      if (ex) {
+        let exFaktor = Math.max(1, Number(ex.faktor_konversi || 1));
+        if (exFaktor === 1 && ob && ex.satuan && typeof S().getObatUnitOptions === 'function') {
+          const optMatch = S().getObatUnitOptions(ob, ex.satuan, 1).find((u) => u.satuan.toLowerCase() === String(ex.satuan).trim().toLowerCase());
+          if (optMatch) exFaktor = Math.max(1, Number(optMatch.faktor || 1));
+        }
+        const convertedQty = Math.max(1, Math.ceil(qty / exFaktor));
+        ex.kuantitas = Math.max(Number(ex.kuantitas || 0), convertedQty);
+        if (!ex.faktor_konversi) ex.faktor_konversi = exFaktor;
+        if (!ex.satuan_dasar_obat) ex.satuan_dasar_obat = baseSat;
+        if (!ex.satuan) ex.satuan = baseSat;
+        ex.selected = true;
       } else {
         plans.unshift({
           id_plan: 'PLN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
           id_obat: sug.id_obat,
-          nama_produk: sug.nama,
-          jenis_sp: sug.jenisSp || 'REGULER',
-          nama_supplier: sug.pbf || 'PBF Reguler',
+          nama_produk: sug.nama || (ob && ob.nama_dagang) || '',
+          jenis_sp: sug.jenisSp || (ob ? _resolvePlanJenisSp(ob.golongan_bpom) : 'REGULER'),
+          nama_supplier: sug.pbf || (ob && ob.pbf_utama) || 'PBF Reguler',
           kuantitas: qty,
-          satuan: sug.satuan || 'Unit',
-          harga_beli: sug.hpp || 0,
+          satuan: baseSat,
+          satuan_dasar_obat: baseSat,
+          faktor_konversi: 1,
+          hpp_dasar: baseHpp,
+          harga_beli: baseHpp,
           keterangan: 'Kalkulator ROP (Ambang ' + sug.rop + ')',
           selected: true
         });
-        existingIds.add(sug.id_obat);
       }
       addedCount++;
     });
+
+    if (!addedCount) {
+      global.toast('Pilih minimal 1 item usulan ROP.', 'warn');
+      return;
+    }
 
     _writeLocalList(PLANS_KEY, plans);
     S().closeModal();
@@ -18647,7 +18722,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.143.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.144.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

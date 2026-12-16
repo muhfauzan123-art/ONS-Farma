@@ -937,11 +937,12 @@
       return perms.includes('konsinyasi') || perms.includes(compound) || perms.includes('faktur:konsinyasi-' + subTab) || perms.some((p) => String(p).startsWith('konsinyasi:')) || perms.some((p) => String(p).startsWith('faktur:konsinyasi'));
     }
     if (viewId === 'faktur') {
+      if (subTab === 'retur') return perms.includes('faktur') || perms.includes('faktur:retur');
       if (perms.includes('faktur') || perms.includes('defecta') || perms.includes(compound)) return true;
       if (subTab === 'sp') return perms.includes('defecta:sp') || perms.includes('faktur:sp');
-      if (subTab === 'faktur') return perms.includes('faktur:daftar') || perms.includes('faktur:faktur');
-      if (subTab === 'rencana') return perms.includes('faktur:rencana') || perms.includes('defecta:order');
-      return perms.some((p) => String(p).startsWith('faktur:') && !String(p).startsWith('faktur:konsinyasi'));
+      if (subTab === 'faktur' || subTab === 'daftar' || subTab === 'input') return perms.includes('faktur:daftar') || perms.includes('faktur:faktur') || perms.includes('faktur:input');
+      if (subTab === 'rencana' || subTab === 'defecta') return perms.includes('faktur:rencana') || perms.includes('defecta:order');
+      return false;
     }
     if (compound === 'kontak:supplier' || compound === 'obat:supplier') {
       return canSeeFinancialCost() && (hasMod('kontak') || hasMod('obat'));
@@ -4154,7 +4155,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.143.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.144.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

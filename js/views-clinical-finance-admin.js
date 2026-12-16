@@ -6950,17 +6950,26 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const modalDefault = actShift ? Number(actShift.modal_awal !== undefined && actShift.modal_awal !== '' ? actShift.modal_awal : 0) : 300000;
     const drawerTxList = (typeof global._getCashDrawerTx === 'function') ? global._getCashDrawerTx() : [];
     const todayDrawerTx = drawerTxList.filter((tx) => {
-      if (actShift && tx.shift_id && String(tx.shift_id) !== 'SHF-AKTIF') {
-        return String(tx.shift_id) === String(actShift.id_shift);
-      }
+      if (!tx || !inShiftCab(tx)) return false;
       const rawTgl = tx.tgl || tx.tanggal || tx.created_at || '';
-      if (actShift && shiftStartTs && rawTgl) {
-        const txMs = _parseShiftDateMs(rawTgl);
-        if (Number.isFinite(txMs) && Number.isFinite(startMs)) return txMs >= startMs;
-        const txS = String(rawTgl);
-        return (txS.length > 10 && shiftStartTs.length > 10)
-          ? txS >= shiftStartTs
-          : txS.slice(0, 10) >= shiftStartTs.slice(0, 10);
+      if (actShift) {
+        if (tx.shift_id && String(tx.shift_id) !== 'SHF-AKTIF') {
+          return String(tx.shift_id) === String(actShift.id_shift);
+        }
+        if (shiftStartTs && rawTgl) {
+          const txMs = _parseShiftDateMs(rawTgl);
+          if (Number.isFinite(txMs) && Number.isFinite(startMs)) return txMs >= startMs;
+          const txS = String(rawTgl);
+          return (txS.length > 10 && shiftStartTs.length > 10)
+            ? txS >= shiftStartTs
+            : txS.slice(0, 10) >= shiftStartTs.slice(0, 10);
+        }
+      } else {
+        if (tx.shift_id && closedShiftIdSet[String(tx.shift_id)]) return false;
+        if (latestClosedMsToday > 0 && rawTgl) {
+          const txMs = _parseShiftDateMs(rawTgl);
+          if (Number.isFinite(txMs) && txMs <= latestClosedMsToday) return false;
+        }
       }
       const tgl = rawTgl ? _localYmdFin(rawTgl) : '';
       return !tgl || tgl === todayIso;
@@ -17829,7 +17838,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.143.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.144.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -20622,10 +20631,27 @@ S. 2 dd 1 tab p.c
     }
   };
 
+  function _formatDosageEtiketPatientMeta(state) {
+    const bbNum = Number(state && state.beratKg);
+    const thNum = Number(state && state.usiaTahun);
+    const blnNum = Number(state && state.usiaBulan);
+    const parts = [];
+    if (Number.isFinite(bbNum) && bbNum > 0) parts.push(`${bbNum} kg`);
+    if (Number.isFinite(thNum) && thNum > 0 && Number.isFinite(blnNum) && blnNum > 0) {
+      parts.push(`${thNum} th ${blnNum} bln`);
+    } else if (Number.isFinite(thNum) && thNum > 0) {
+      parts.push(`${thNum} th`);
+    } else if (Number.isFinite(blnNum) && blnNum > 0) {
+      parts.push(`${blnNum} bln`);
+    }
+    return parts.join(', ');
+  }
+
   global.openDosageEtiketModal = (warna) => {
     const curPreset = DOSAGE_PRESETS.find((p) => p.id === dosageState.presetId) || null;
     const res = computeDosageCalculation(dosageState, curPreset);
     const pasien = dosageState.pasienNama || 'Pasien Umum';
+    const patientMeta = _formatDosageEtiketPatientMeta(dosageState);
     const obat = dosageState.namaObat;
     const aturan = res.aturanText;
     const jenis = (warna || (curPreset && curPreset.warna_etiket) || 'putih').toLowerCase();
@@ -20674,7 +20700,7 @@ S. 2 dd 1 tab p.c
                 <span><b>No. Resep:</b> ${noResep}</span>
                 <span class="font-mono-num">${tglStr}</span>
               </div>
-              <div><b>Pasien:</b> ${S().esc(pasien)} (${dosageState.beratKg ? dosageState.beratKg + ' kg' : ''}${dosageState.usiaTahun ? ', ' + dosageState.usiaTahun + ' th' : ''})</div>
+              <div><b>Pasien:</b> ${S().esc(pasien)}${patientMeta ? ` (${S().esc(patientMeta)})` : ''}</div>
               <div><b>Obat:</b> <span class="font-extrabold">${S().esc(obat)}</span></div>
             </div>
 
@@ -20713,6 +20739,7 @@ S. 2 dd 1 tab p.c
     const curPreset = DOSAGE_PRESETS.find((p) => p.id === dosageState.presetId) || null;
     const res = computeDosageCalculation(dosageState, curPreset);
     const pasien = dosageState.pasienNama || 'Pasien Umum';
+    const patientMeta = _formatDosageEtiketPatientMeta(dosageState);
     const obat = dosageState.namaObat;
     const aturan = res.aturanText;
     const jenis = (warna || (curPreset && curPreset.warna_etiket) || 'putih').toUpperCase();
@@ -20728,7 +20755,7 @@ S. 2 dd 1 tab p.c
       </div>
       <div style="margin:4px 0;font-size:9px;">
         <div><b>No. Resep/Tgl:</b> ${noResep} / ${tglStr}</div>
-        <div><b>Pasien:</b> ${S().esc(pasien)} (${dosageState.beratKg ? dosageState.beratKg + ' kg' : ''}${dosageState.usiaTahun ? ', ' + dosageState.usiaTahun + ' th' : ''})</div>
+        <div><b>Pasien:</b> ${S().esc(pasien)}${patientMeta ? ` (${S().esc(patientMeta)})` : ''}</div>
         <div><b>Obat:</b> ${S().esc(obat)}</div>
       </div>
       <div style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:5px 0;text-align:center;font-weight:bold;font-size:11px;line-height:1.3;">
