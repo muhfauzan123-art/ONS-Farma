@@ -6,6 +6,40 @@
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
 
+  const _OMNI_TRACK_META = {
+    BARU: { label: 'Diterima', badge: 'bpom-terbatas' },
+    DIRACIK_APJ: { label: 'Diracik APJ', badge: 'bpom-prekursor' },
+    SIAP_DIAMBIL: { label: 'Siap Diambil', badge: 'bpom-bebas' },
+    SIAP_KIRIM: { label: 'Siap Kirim', badge: 'bpom-bebas' },
+    DIKIRIM_KURIR: { label: 'Dikirim Kurir', badge: 'bpom-prekursor' },
+    SELESAI: { label: 'Selesai', badge: 'bpom-bebas' },
+    BATAL: { label: 'Dibatalkan', badge: 'bpom-keras' }
+  };
+  const _OMNI_PENDING_STATUSES = new Set([
+    'BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SIAP_KIRIM', 'DIKIRIM_KURIR',
+    'DIPROSES', 'SIAP_AMBIL', 'DIKIRIM'
+  ]);
+  function _normalizeOmniOrderStatus(raw) {
+    const up = String(raw || 'BARU').trim().toUpperCase();
+    if (up === 'DIPROSES') return 'DIRACIK_APJ';
+    if (up === 'SIAP_AMBIL') return 'SIAP_DIAMBIL';
+    if (up === 'DIKIRIM') return 'DIKIRIM_KURIR';
+    if (up === 'DIBATALKAN') return 'BATAL';
+    return up || 'BARU';
+  }
+  function _getOmniTrackProgress(o) {
+    const stOrder = _normalizeOmniOrderStatus(o && o.status_order);
+    const meta = _OMNI_TRACK_META[stOrder] || { label: stOrder, badge: 'bpom-terbatas' };
+    const kurirRaw = String((o && o.kurir) || '').trim();
+    const isPickupKurir = !kurirRaw || /^(PICKUP|PICK[\s_-]*UP|AMBIL(?:\s+.*)?|-)$/i.test(kurirRaw);
+    const isDelivery = stOrder !== 'SIAP_DIAMBIL' && (stOrder === 'SIAP_KIRIM' || stOrder === 'DIKIRIM_KURIR' || !isPickupKurir);
+    const steps = isDelivery
+      ? ['BARU', 'DIRACIK_APJ', 'SIAP_KIRIM', 'DIKIRIM_KURIR', 'SELESAI']
+      : ['BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SELESAI'];
+    const curIdx = stOrder === 'BATAL' ? -1 : Math.max(0, steps.indexOf(stOrder));
+    return { stOrder, meta, steps, curIdx };
+  }
+
   /**
    * Halaman Verifikasi Publik QR (#kwitansi=KW-...&sig=... atau #doc=KODE20) + Portal E-Resep Dokter (?erx=TOKEN)
    */
@@ -981,10 +1015,7 @@
           const res = await API().callApi('public.trackOrder', { no_order: noOrd, no_wa: wa, track_token: trackTok, cabang_id: ap.cabang || 'ONS-01' }, { token: '' });
           const o = res && res.order;
           if (!o) throw new Error('Data pesanan tidak tersedia.');
-          const stOrder = String(o.status_order || 'BARU').toUpperCase();
-          const steps = ['BARU', 'DIPROSES', stOrder === 'DIKIRIM' ? 'DIKIRIM' : 'SIAP_AMBIL', 'SELESAI'];
-          const curIdx = stOrder === 'DIBATALKAN' ? -1 : Math.max(0, steps.indexOf(stOrder === 'DIKIRIM' || stOrder === 'SIAP_AMBIL' ? steps[2] : stOrder));
-          const labelMap = { BARU: 'Diterima', DIPROSES: 'Disiapkan APJ', SIAP_AMBIL: 'Siap Diambil', DIKIRIM: 'Dalam Pengantaran', SELESAI: 'Selesai', DIBATALKAN: 'Dibatalkan' };
+          const { stOrder, meta: stMeta, steps, curIdx } = _getOmniTrackProgress(o);
           const askStatusWa = S().buildWaUrl ? S().buildWaUrl(ap.wa_admin || '628110000990', `Halo Apoteker ${ap.nama || usahaNama}, saya ingin menanyakan progres pesanan *${o.no_order}*.`) : 'https://wa.me/';
           box.innerHTML = `
             <div class="p-3.5 rounded-xl border space-y-3" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
@@ -993,11 +1024,11 @@
                   <div class="font-mono-num font-extrabold text-sm">${S().esc(o.no_order)}</div>
                   <div class="text-[11px]" style="color:var(--ons-text-soft)">Pemesan: ${S().esc(o.nama_masked || '-')} &bull; ${S().esc(o.kurir || '-')}</div>
                 </div>
-                <span class="badge-bpom ${stOrder === 'DIBATALKAN' ? 'bpom-keras' : (stOrder === 'SELESAI' ? 'bpom-bebas' : 'bpom-terbatas')}">${S().esc(labelMap[stOrder] || stOrder)}</span>
+                <span class="badge-bpom ${stMeta.badge}">${S().esc(stMeta.label)}</span>
               </div>
-              ${stOrder === 'DIBATALKAN' ? `<div class="p-2 rounded-lg bg-red-500/10 text-red-600 font-semibold">Pesanan ini berstatus dibatalkan. Silakan hubungi apoteker via WA untuk informasi lanjut.</div>` : `
-              <div class="grid grid-cols-4 gap-1 text-center text-[10px]">
-                ${steps.map((sp, i) => `<div class="p-1.5 rounded-lg border ${i <= curIdx ? 'border-emerald-500 bg-emerald-500/15 font-bold text-emerald-700 dark:text-emerald-300' : 'opacity-50'}" style="${i <= curIdx ? '' : 'border-color:var(--ons-border)'}">${S().esc(labelMap[sp] || sp)}</div>`).join('')}
+              ${stOrder === 'BATAL' ? `<div class="p-2 rounded-lg bg-red-500/10 text-red-600 font-semibold">Pesanan ini berstatus dibatalkan. Silakan hubungi apoteker via WA untuk informasi lanjut.</div>` : `
+              <div class="grid ${steps.length === 5 ? 'grid-cols-5' : 'grid-cols-4'} gap-1 text-center text-[10px]">
+                ${steps.map((sp, i) => `<div class="p-1.5 rounded-lg border ${i <= curIdx ? 'border-emerald-500 bg-emerald-500/15 font-bold text-emerald-700 dark:text-emerald-300' : 'opacity-50'}" style="${i <= curIdx ? '' : 'border-color:var(--ons-border)'}">${S().esc((_OMNI_TRACK_META[sp] && _OMNI_TRACK_META[sp].label) || sp)}</div>`).join('')}
               </div>`}
               ${Array.isArray(o.items_preview) && o.items_preview.length ? `<div class="space-y-0.5 text-[11px] border-t pt-2" style="border-color:var(--ons-border)">
                 <div class="font-bold">Ringkasan Item (${o.item_count} qty):</div>
@@ -1183,12 +1214,17 @@
           const res = await API().callApi('public.trackOrder', { no_order: noOrd, no_wa: wa, track_token: qTrackTok, cabang_id: search.get('cabang') || 'ALL' }, { token: '' });
           const o = res && res.order;
           if (!o) throw new Error('Data pesanan tidak ditemukan.');
-          box.innerHTML = `<div class="p-3.5 rounded-xl border space-y-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+          const { stOrder, meta: stMeta, steps, curIdx } = _getOmniTrackProgress(o);
+          box.innerHTML = `<div class="p-3.5 rounded-xl border space-y-2.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div class="flex items-center justify-between gap-2">
               <div class="font-mono-num font-extrabold text-sm">${S().esc(o.no_order)}</div>
-              <span class="badge-bpom bpom-terbatas">${S().esc(String(o.status_order || 'BARU'))}</span>
+              <span class="badge-bpom ${stMeta.badge}">${S().esc(stMeta.label)}</span>
             </div>
             <div style="color:var(--ons-text-soft)">Pemesan: ${S().esc(o.nama_masked || '-')} &bull; ${S().esc(o.kurir || '-')} &bull; Est. ${S().rp(o.total_estimasi || 0)}</div>
+            ${stOrder === 'BATAL' ? `<div class="p-2 rounded-lg bg-red-500/10 text-red-600 font-semibold">Pesanan ini berstatus dibatalkan. Silakan hubungi apoteker via WA untuk informasi lanjut.</div>` : `
+            <div class="grid ${steps.length === 5 ? 'grid-cols-5' : 'grid-cols-4'} gap-1 text-center text-[10px]">
+              ${steps.map((sp, i) => `<div class="p-1.5 rounded-lg border ${i <= curIdx ? 'border-emerald-500 bg-emerald-500/15 font-bold text-emerald-700 dark:text-emerald-300' : 'opacity-50'}" style="${i <= curIdx ? '' : 'border-color:var(--ons-border)'}">${S().esc((_OMNI_TRACK_META[sp] && _OMNI_TRACK_META[sp].label) || sp)}</div>`).join('')}
+            </div>`}
             ${o.no_invoice_pos ? `<a href="./index.html?nota=${encodeURIComponent(o.no_invoice_pos)}&sig=${encodeURIComponent(o.struk_sig || '')}&tot=${Number(o.total_estimasi || 0)}" class="ons-btn ons-btn-primary w-full text-center py-2 font-bold">Lihat Nota Digital</a>` : ''}
           </div>`;
         } catch (err) {
@@ -1286,7 +1322,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.149.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.150.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -2589,7 +2625,7 @@
     const prbUrgentCount = (st.members || []).filter((m) => m.tgl_habis_obat && S().daysUntil(m.tgl_habis_obat) <= 5).length;
 
     const branchOnline = (st.omnichannelOrders || []).filter((o) => sameCabang_(o, cabId));
-    const onlinePendingCount = branchOnline.filter((o) => ['BARU', 'DIPROSES', 'SIAP_KIRIM'].includes(String(o.status_order || '').toUpperCase())).length;
+    const onlinePendingCount = branchOnline.filter((o) => _OMNI_PENDING_STATUSES.has(String(o.status_order || '').trim().toUpperCase())).length;
 
     const branchPoct = (st.pemeriksaanPasien || []).filter((px) => sameCabang_(px, cabId));
     const poctTodayCount = branchPoct.filter((px) => toLocalYmd_(px.tanggal) === todayIso).length;
@@ -3424,15 +3460,19 @@
             <text x="60" y="74" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--ons-text-soft)">Skor ${auditChecked}/${auditItems.length || 3} Audit</text>
           </svg>
           <div class="w-full space-y-1.5 text-xs pt-2 border-t" style="border-color:var(--ons-border)">
-            ${auditItems.slice(0, 4).map((it) => `
-              <label class="flex items-start justify-between gap-2 cursor-pointer">
+            ${(() => {
+              const roleAudit = S().getRole ? S().getRole() : ((st.user && st.user.role) || 'Kasir');
+              const canEditAuditChk = roleAudit === 'Pemilik' || roleAudit === 'APJ' || Boolean(S().canAccessSubTab && S().canAccessSubTab('settings', 'audit'));
+              return auditItems.slice(0, 4).map((it) => `
+              <label class="flex items-start justify-between gap-2 ${canEditAuditChk ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'}" ${canEditAuditChk ? '' : 'title="Hanya Pemilik / APJ / Pengelola Audit yang dapat mengubah checklist"'}>
                 <span class="flex items-start gap-2 min-w-0">
-                  <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="window.toggleDashAuditCheck('${S().escJs(it.id)}', this.checked)" class="accent-blue-600 rounded mt-0.5 shrink-0"/>
+                  <input type="checkbox" ${it.checked ? 'checked' : ''} ${canEditAuditChk ? '' : 'disabled'} onchange="window.toggleDashAuditCheck('${S().escJs(it.id)}', this.checked)" class="accent-blue-600 rounded mt-0.5 shrink-0"/>
                   <span class="leading-snug">${S().esc(it.label)}</span>
                 </span>
                 <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-500/10 shrink-0">${S().esc(it.pj_role || 'APJ')}</span>
               </label>
-            `).join('')}
+            `).join('');
+            })()}
           </div>
           <div class="w-full p-2.5 rounded-xl border text-[11px] space-y-1" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div class="leading-snug break-words" style="color:var(--ons-text-soft)">APJ: <b style="color:var(--ons-text)">${S().esc(auditSys.apj_nama || '-')}</b></div>
@@ -3592,7 +3632,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.149.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.150.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5111,6 +5151,7 @@
     const tierMode = (cart && cart.tier_harga) || ((cart && cart.id_member !== 'UMUM') ? 'MEMBER' : 'UMUM');
     const inCartMap = getCartItemCountsMap(cart);
     const isList = posCatalogView === 'LIST';
+    const allowNegCatalog = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
 
     const cardsHtml = visibleItems.map((o) => {
       const sellStok = S().getSellableStok(o.id_obat);
@@ -5163,7 +5204,7 @@
               <div class="ons-stock-track mt-1 w-16 ml-auto"><div class="ons-stock-fill ${isEmpty ? 'is-danger' : (isLow ? 'is-warn' : 'is-safe')}" style="width:${Math.min(100, Math.max(isEmpty ? 0 : 6, Math.round((sellStok / Math.max(sellStok, (o.stok_min ? o.stok_min * 2 : 10), 1)) * 100)))}%;"></div></div>
             </div>
             ${(S().isMultiBranchEnabled && S().isMultiBranchEnabled()) ? `<button type="button" onclick="event.stopPropagation();window.openBranchCompareDrawer('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[10px] px-2 py-1 min-h-0 h-7">Cabang</button>` : ''}
-            ${isEmpty ? `
+            ${(isEmpty && !allowNegCatalog) ? `
               <button type="button" onclick="event.stopPropagation();window.openSubstitusiModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-amber text-[10px] px-2 py-1 min-h-0 h-7 font-bold" title="Cari Alternatif Obat Sejenis">Substitusi</button>
             ` : `
               <button type="button" onclick="event.stopPropagation();window.posAddToCart('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-xs px-2.5 py-1 min-h-0 h-7">+</button>
@@ -5172,7 +5213,7 @@
         </div>`;
       }
 
-      const emptyAction = `window.openSubstitusiModal('${S().escJs(o.id_obat)}')`;
+      const emptyAction = allowNegCatalog ? `window.posAddToCart('${S().escJs(o.id_obat)}')` : `window.openSubstitusiModal('${S().escJs(o.id_obat)}')`;
 
       return `<div onclick="${isEmpty ? emptyAction : `window.posAddToCart('${S().escJs(o.id_obat)}')`}" class="ons-pos-card gap-2 ${qtyInCart ? 'is-incart' : ''} ${isEmpty ? 'is-empty' : ''}">
         <div>
@@ -5204,7 +5245,7 @@
           <div class="flex gap-1 shrink-0">
             ${(S().isMultiBranchEnabled && S().isMultiBranchEnabled()) ? `<button type="button" onclick="event.stopPropagation();window.openBranchCompareDrawer('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] px-2 py-1 min-h-0 h-8" title="Cek Stok Antar-Cabang">Cabang</button>` : ''}
             <button type="button" onclick="event.stopPropagation();window.openSubstitusiModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] px-2 py-1 min-h-0 h-8 font-semibold" title="Alternatif Substitusi Sejenis">Sub</button>
-            ${isEmpty ? `
+            ${(isEmpty && !allowNegCatalog) ? `
               <button type="button" onclick="event.stopPropagation();window.openSubstitusiModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-amber text-xs px-2.5 py-1 min-h-0 h-8 font-bold" title="Stok habis — Cari alternatif dengan zat aktif sejenis">Cari Pengganti</button>
             ` : `
               <button type="button" onclick="event.stopPropagation();window.posAddToCart('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-xs px-2.5 py-1 min-h-0 h-8">+ Keranjang</button>
@@ -6554,7 +6595,16 @@
     </div>`;
   }
   global.toggleDashAuditCheck = async (itemId, isChecked) => {
+    const roleAudit = S().getRole ? S().getRole() : ((S().AppState.user && S().AppState.user.role) || 'Kasir');
+    const canToggle = roleAudit === 'Pemilik' || roleAudit === 'APJ' || Boolean(S().canAccessSubTab && S().canAccessSubTab('settings', 'audit'));
+    if (!canToggle) {
+      global.toast('Anda tidak memiliki izin memperbarui checklist audit CDOB.', 'warn');
+      global.renderActiveView();
+      return false;
+    }
     const cur = S().getAuditSystem();
+    let prevAudit = null;
+    try { prevAudit = JSON.parse(JSON.stringify(cur)); } catch (_) { prevAudit = Object.assign({}, cur); }
     const nextItems = (cur.items || []).map((it) => it.id === itemId ? Object.assign({}, it, { checked: !!isChecked }) : it);
     const nextSys = S().setAuditSystem(Object.assign({}, cur, { items: nextItems }));
     global.renderActiveView();
@@ -6562,8 +6612,12 @@
       const res = await API().callApi('audit.saveChecklist', Object.assign({}, nextSys, { sync_staff_accounts: false }), { isWrite: true });
       if (res && res.audit_system) S().setAuditSystem(res.audit_system);
       global.toast('Checklist audit CDOB diperbarui.', 'ok');
+      return true;
     } catch (e) {
+      S().setAuditSystem(prevAudit);
+      global.renderActiveView();
       global.toast(e.message || 'Gagal menyimpan checklist audit.', 'err');
+      return false;
     }
   };
 
@@ -7581,16 +7635,17 @@
     const obat = st.masterObat.find((o) => o.id_obat === idObat);
     if (!obat) return;
 
+    const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
     const sellStok = S().getSellableStok(idObat);
     const baseSat = String(obat.satuan_1 || obat.satuan_dasar || 'Tablet').trim();
-    if (!isEdit && sellStok <= 0) {
+    if (!isEdit && !allowNeg && sellStok <= 0) {
       playPosBeep('err');
       global.toast('Stok layak jual ' + obat.nama_dagang + ' habis atau kadaluarsa (diblokir FEFO).', 'err');
       return;
     }
     const otherBase = _cartBaseQtyForObat(cart, idObat, isEdit ? editIdx : -1);
     const remBase = Math.max(0, sellStok - otherBase);
-    if (remBase <= 0) {
+    if (!allowNeg && remBase <= 0) {
       playPosBeep('err');
       global.toast(sellStok <= 0
         ? ('Stok layak jual ' + obat.nama_dagang + ' habis atau kadaluarsa (diblokir FEFO).')
@@ -7615,10 +7670,11 @@
     const hppBase = Number((nearest && nearest.hpp_beli) || obat.hpp_avg || obat.hpp_terakhir || 0);
 
     let initOpt = unitOptions.find((u) => u.label.toLowerCase() === String(dummy.satuan || '').toLowerCase()) || unitOptions[0];
-    if (!isEdit && initOpt.faktor > remBase) {
+    if (!isEdit && !allowNeg && initOpt.faktor > remBase) {
       initOpt = unitOptions.find((u) => u.faktor <= remBase) || unitOptions[0];
     }
 
+    const reqInitQty = Math.max(1, Number((payload && payload.qty) || 1));
     _posConfirmDraft = {
       mode,
       editIdx,
@@ -7627,7 +7683,7 @@
       tierMode,
       unitOptions,
       selectedLabel: initOpt.label,
-      qty: isEdit ? Number(existingItem.qty || 1) : Math.max(1, Math.min(Math.max(1, Math.floor(remBase / initOpt.faktor)), Number((payload && payload.qty) || 1))),
+      qty: isEdit ? Number(existingItem.qty || 1) : (allowNeg ? reqInitQty : Math.max(1, Math.min(Math.max(1, Math.floor(remBase / initOpt.faktor)), reqInitQty))),
       discMode: 'RP',
       discVal: isEdit ? Number(existingItem.diskon_item || 0) : 0,
       aturanPakai: isEdit ? String(existingItem.aturan_pakai || '') : String((payload && payload.aturan_pakai) || ''),
@@ -7635,7 +7691,8 @@
       sellStok,
       baseSat,
       hppBase,
-      seeCost
+      seeCost,
+      allowNeg
     };
 
     S().openModal(`<form onsubmit="event.preventDefault();window.confirmPosAddItemModal();" class="p-4 sm:p-5 space-y-3">
@@ -7666,11 +7723,11 @@
           ${unitOptions.map((u) => {
             const availUnitQty = Math.floor(remBase / u.faktor);
             const isActive = u.label === _posConfirmDraft.selectedLabel;
-            const disabledUnit = availUnitQty < 1;
+            const disabledUnit = !allowNeg && availUnitQty < 1;
             return `<button type="button" data-unit-label="${S().esc(u.label)}" onclick="window._posModalSelectUnit('${S().escJs(u.label)}')" ${disabledUnit ? 'disabled' : ''} class="text-left p-2.5 rounded-xl border-2 transition-all flex items-center justify-between gap-2 ${isActive ? 'border-blue-600 bg-blue-500/10 ring-2 ring-blue-500/20' : 'border-slate-200 dark:border-slate-700 hover:border-blue-400'} ${disabledUnit ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'}">
               <div class="min-w-0">
                 <div class="font-extrabold text-sm" style="color:var(--ons-text-main)">${S().esc(u.label)}</div>
-                <div class="text-xs" style="color:var(--ons-text-soft)">${u.faktor > 1 ? `1 ${S().esc(u.label)} = ${u.faktor} ${S().esc(baseSat)}` : 'Satuan dasar'} &bull; Maks: ${Math.max(0, availUnitQty)}</div>
+                <div class="text-xs" style="color:var(--ons-text-soft)">${u.faktor > 1 ? `1 ${S().esc(u.label)} = ${u.faktor} ${S().esc(baseSat)}` : 'Satuan dasar'} &bull; ${allowNeg ? `Tersedia: ${Math.max(0, availUnitQty)} (Minus OK)` : `Maks: ${Math.max(0, availUnitQty)}`}</div>
               </div>
               <div data-unit-price="${S().esc(u.label)}" class="text-right shrink-0 font-mono-num font-extrabold text-sm text-blue-600 dark:text-sky-400">${S().rp(u.harga)}</div>
             </button>`;
@@ -7738,8 +7795,11 @@
     const d = _posConfirmDraft;
     if (!d) return;
     let opt = d.unitOptions.find((u) => u.label === d.selectedLabel) || d.unitOptions[0];
-    const maxQ = Math.max(1, Math.floor(d.remBase / opt.faktor));
-    if (d.qty > maxQ) d.qty = maxQ;
+    const allowNeg = Boolean((S().getStoreSettings && S().getStoreSettings().allow_negative_stock) || d.allowNeg);
+    if (!allowNeg) {
+      const maxQ = Math.max(1, Math.floor(d.remBase / opt.faktor));
+      if (d.qty > maxQ) d.qty = maxQ;
+    }
     if (d.qty < 1) d.qty = 1;
     const qEl = document.getElementById('posConfirmQtyInp');
     if (qEl && Number(qEl.value) !== d.qty) qEl.value = d.qty;
@@ -7869,10 +7929,11 @@
       const cart = getPosActiveCart();
       const it = cart && cart.items[d.editIdx];
       if (it) {
+        const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
         const sellStokNow = S().getSellableStok(d.idObat);
         const otherBaseNow = _cartBaseQtyForObat(cart, d.idObat, d.editIdx);
         const needBaseNow = qty * Math.max(1, Number(opt.faktor || 1));
-        if ((otherBaseNow + needBaseNow) > sellStokNow) {
+        if (!allowNeg && (otherBaseNow + needBaseNow) > sellStokNow) {
           global.toast('Stok layak jual ' + d.obat.nama_dagang + ' tidak mencukupi (tersedia ' + Math.max(0, sellStokNow - otherBaseNow) + ' ' + d.baseSat + ').', 'err');
           return;
         }
@@ -8046,12 +8107,13 @@
     if (!it) return;
     const opt = (it.unitOptions || []).find((u) => u.label === label);
     if (opt) {
+      const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
       const sellStok = S().getSellableStok(it.id_obat);
       const otherBase = _cartBaseQtyForObat(cart, it.id_obat, idx);
       const nextFaktor = Math.max(1, Number(opt.faktor || 1));
       const ob = S().AppState.masterObat.find((o) => o.id_obat === it.id_obat);
       const baseSat = ob ? String(ob.satuan_1 || ob.satuan_dasar || 'unit').trim() : 'unit';
-      if (otherBase + (Number(it.qty || 1) * nextFaktor) > sellStok) {
+      if (!allowNeg && otherBase + (Number(it.qty || 1) * nextFaktor) > sellStok) {
         global.toast('Satuan ' + opt.label + ' melebihi stok layak jual tersedia (' + sellStok + ' ' + baseSat + ').', 'warn');
         global.renderActiveView();
         return;
@@ -8072,6 +8134,7 @@
     if (!it) return;
     const reqQty = Math.max(1, Math.floor(Number(q) || 1));
     _markPosCartMutated(cart);
+    const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
     const sellStok = S().getSellableStok(it.id_obat);
     const otherBase = _cartBaseQtyForObat(cart, it.id_obat, idx);
     const faktor = Math.max(1, Number(it.faktor_konversi || 1));
@@ -8079,7 +8142,7 @@
     const baseSat = ob ? String(ob.satuan_1 || ob.satuan_dasar || 'satuan dasar').trim() : 'satuan dasar';
     const remBase = Math.max(0, sellStok - otherBase);
     const maxItemQty = Math.floor(remBase / faktor);
-    if ((otherBase + reqQty * faktor) > sellStok) {
+    if (!allowNeg && (otherBase + reqQty * faktor) > sellStok) {
       global.toast('Stok layak jual ' + it.nama_dagang + ' tidak mencukupi (sisa ' + remBase + ' ' + baseSat + ').', 'warn');
       if (maxItemQty >= 1) {
         it.qty = maxItemQty;
@@ -9232,12 +9295,15 @@
     if (total === undefined || total === null || !Number.isFinite(Number(total))) {
       total = computePosCartTotals(cart).grandTotal;
     }
-    for (const it of cart.items) {
-      const needBase = _cartBaseQtyForObat(cart, it.id_obat, -1);
-      const sellStok = S().getSellableStok(it.id_obat);
-      if (needBase > sellStok) {
-        global.toast(`Stok layak jual ${it.nama_dagang} tidak mencukupi (tersedia ${sellStok}, butuh ${needBase}).`, 'err');
-        return;
+    const allowNeg = Boolean(cfgOpen && cfgOpen.allow_negative_stock);
+    if (!allowNeg) {
+      for (const it of cart.items) {
+        const needBase = _cartBaseQtyForObat(cart, it.id_obat, -1);
+        const sellStok = S().getSellableStok(it.id_obat);
+        if (needBase > sellStok) {
+          global.toast(`Stok layak jual ${it.nama_dagang} tidak mencukupi (tersedia ${sellStok}, butuh ${needBase}).`, 'err');
+          return;
+        }
       }
     }
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
@@ -10340,6 +10406,15 @@
         <div><label class="font-semibold block mb-1">Nama Dokter Penulis *</label><input id="crDokter" list="onsDokterDatalist" class="ons-input" value="${S().esc(cart.dokter_nama || '')}" placeholder="Nama dokter penulis resep"/></div>
         ${S().renderDokterDatalistHtml ? S().renderDokterDatalistHtml('onsDokterDatalist') : ''}
         <div><label class="font-semibold block mb-1">No. Resep Asal &amp; Tgl</label><input id="crNoResep" class="ons-input font-mono-num" value="R/${todayIso.replace(/-/g, '')}/01"/></div>
+        <div class="sm:col-span-2">
+          <label class="font-semibold block mb-1" for="crPosIter">Tanda Iterasi Resep</label>
+          <select id="crPosIter" class="ons-select w-full text-xs">
+            <option value="-">Tanpa Iterasi (Biasa)</option>
+            <option value="iter 1x">iter 1x (Boleh Ditebus 2 Kali Total)</option>
+            <option value="iter 2x">iter 2x (Boleh Ditebus 3 Kali Total)</option>
+            <option value="iter 3x">iter 3x (Boleh Ditebus 4 Kali Total)</option>
+          </select>
+        </div>
       </div>
       <div class="space-y-2 max-h-60 overflow-y-auto">
         ${cart.items.map((it, idx) => {
@@ -10406,6 +10481,7 @@
       const dokter = ((document.getElementById('crDokter') || {}).value || 'Dokter').trim();
       const umur = ((document.getElementById('crUmur') || {}).value || '-').trim();
       const noResep = ((document.getElementById('crNoResep') || {}).value || '').trim();
+      const tandaIterasi = String((document.getElementById('crPosIter') || {}).value || '-').trim() || '-';
       const syncCart = !!(document.getElementById('crSyncCartChk') || {}).checked;
 
       const copyItems = cart.items.map((it, idx) => {
@@ -10432,10 +10508,12 @@
         nama_pasien: namaPasien,
         umur_pasien: umur,
         items: copyItems,
-        status_serah: copyItems.every((i) => i.qty_sisa === 0) ? 'DET_ORIG' : 'DET_SEBAGIAN'
+        status_serah: copyItems.every((i) => i.qty_sisa === 0) ? 'DET_ORIG' : 'DET_SEBAGIAN',
+        tanda_iterasi: tandaIterasi
       }, { isWrite: true });
 
       if (syncCart) {
+        const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
         const tierMode = cart.tier_harga || (cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
         const nextItems = [];
         const usedBaseByObat = Object.create(null);
@@ -10446,7 +10524,7 @@
               const oldQty = Math.max(1, Number(it.qty || 1));
               const ob = (S().AppState.masterObat || []).find((o) => o.id_obat === it.id_obat);
               const fKonv = Math.max(1, Number(it.faktor_konversi || 1));
-              const availBase = it.id_obat ? Math.max(0, S().getSellableStok(it.id_obat) - (usedBaseByObat[it.id_obat] || 0)) : Infinity;
+              const availBase = (!allowNeg && it.id_obat) ? Math.max(0, S().getSellableStok(it.id_obat) - (usedBaseByObat[it.id_obat] || 0)) : Infinity;
               const maxUnits = isFinite(availBase) ? Math.floor(availBase / fKonv) : Number(ci.qty_ambil);
               const targetQty = Math.max(0, Math.min(Number(ci.qty_ambil), maxUnits));
               if (targetQty <= 0) return;
@@ -10469,7 +10547,7 @@
       S().closeModal();
       global.toast('Salinan Resep (p.c.c) ' + res.item.no_salinan + ' tersimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-      global.printCopyResepDocument(res.item);
+      global.printCopyResepDocument(Object.assign({ tanda_iterasi: tandaIterasi }, res.item || {}));
     } catch (e) { global.toast(e.message, 'err'); }
   };
 
@@ -11016,6 +11094,7 @@
       return;
     }
 
+    const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
     const racikanLabel = s.namaRacikan + ' (' + s.jumlahBungkus + ' ' + s.bentukSediaan + ')';
     const pendingAdd = [];
     const addedByObat = Object.create(null);
@@ -11029,7 +11108,7 @@
       const sellStok = S().getSellableStok(ing.id_obat);
       const alreadyBase = _cartBaseQtyForObat(cart, ing.id_obat, -1);
       addedByObat[ing.id_obat] = (addedByObat[ing.id_obat] || 0) + qtyButir;
-      if ((alreadyBase + addedByObat[ing.id_obat]) > sellStok) {
+      if (!allowNeg && (alreadyBase + addedByObat[ing.id_obat]) > sellStok) {
         global.toast('Stok layak jual "' + ob.nama_dagang + '" tidak mencukupi untuk racikan (butuh ' + (alreadyBase + addedByObat[ing.id_obat]) + ', tersedia ' + sellStok + ').', 'warn');
         return;
       }
@@ -11217,6 +11296,39 @@
   global.getPosActiveCart = getPosActiveCart;
   global.posModalRacikanState = posModalRacikanState;
   global.renderPosModalRacikanDialog = renderPosModalRacikanDialog;
+
+  function _resetPosModuleDrafts() {
+    _posConfirmDraft = null;
+    Object.assign(posModalRacikanState, {
+      noResep: '',
+      tglResep: '',
+      dokterNama: '',
+      pasienNama: '',
+      namaRacikan: 'Racikan Batuk Flu / Demam Anak',
+      bentukSediaan: 'Bungkus',
+      jumlahBungkus: 10,
+      aturanPakai: '3 x 1 Bungkus Sesudah Makan',
+      jasaRacik: 5000,
+      embalase: 2500,
+      ingredients: []
+    });
+  }
+  function _snapshotPosModuleDrafts() {
+    let snapConfirm = null;
+    try { snapConfirm = _posConfirmDraft ? JSON.parse(JSON.stringify(_posConfirmDraft)) : null; } catch (_) { snapConfirm = _posConfirmDraft; }
+    let snapRacikan = null;
+    try { snapRacikan = JSON.parse(JSON.stringify(posModalRacikanState)); } catch (_) { snapRacikan = Object.assign({}, posModalRacikanState, { ingredients: (posModalRacikanState.ingredients || []).slice() }); }
+    return () => {
+      _posConfirmDraft = snapConfirm;
+      Object.assign(posModalRacikanState, snapRacikan);
+    };
+  }
+  if (typeof global._onsRegisterDraftReset === 'function') {
+    global._onsRegisterDraftReset(_resetPosModuleDrafts, _snapshotPosModuleDrafts);
+  } else {
+    global._onsPendingDraftResets = global._onsPendingDraftResets || [];
+    global._onsPendingDraftResets.push([_resetPosModuleDrafts, _snapshotPosModuleDrafts]);
+  }
 
   // Expose invoice detail for anti-kebocoran links
   global.openPosInvoiceDetail = (noInvoice) => {

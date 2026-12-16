@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.149.0"/>
+  <meta name="application-version" content="v18.150.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.149.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.150.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.149.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.149.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.150.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.150.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.149.0"></script>
-  <script src="./js/config.js?v=18.149.0"></script>
-  <script src="./js/struk-engine.js?v=18.149.0"></script>
-  <script src="./js/api-turbo.js?v=18.149.0"></script>
-  <script src="./js/store.js?v=18.149.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.149.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.150.0"></script>
+  <script src="./js/config.js?v=18.150.0"></script>
+  <script src="./js/struk-engine.js?v=18.150.0"></script>
+  <script src="./js/api-turbo.js?v=18.150.0"></script>
+  <script src="./js/store.js?v=18.150.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.150.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -45,6 +45,45 @@
 
       const OPEN_GROUPS_KEY = 'ons_menu_open_v11';
       const SIDEBAR_MINI_KEY = 'ons_sidebar_mini_v11';
+
+      const _draftResetHandlers = [];
+      window._onsRegisterDraftReset = function (resetFn, snapshotFn) {
+        if (typeof resetFn !== 'function') return;
+        _draftResetHandlers.push({
+          reset: resetFn,
+          snapshot: typeof snapshotFn === 'function' ? snapshotFn : null
+        });
+      };
+      window.onsSnapshotViewDrafts = function () {
+        const restores = [];
+        for (let i = 0; i < _draftResetHandlers.length; i++) {
+          const h = _draftResetHandlers[i];
+          if (h && typeof h.snapshot === 'function') {
+            try {
+              const r = h.snapshot();
+              if (typeof r === 'function') restores.push(r);
+            } catch (_) {}
+          }
+        }
+        return function () {
+          for (let i = 0; i < restores.length; i++) {
+            try { restores[i](); } catch (_) {}
+          }
+        };
+      };
+      window.onsResetViewDrafts = function () {
+        for (let i = 0; i < _draftResetHandlers.length; i++) {
+          const h = _draftResetHandlers[i];
+          if (h && typeof h.reset === 'function') {
+            try { h.reset(); } catch (_) {}
+          }
+        }
+      };
+      if (Array.isArray(window._onsPendingDraftResets) && window._onsPendingDraftResets.length) {
+        window._onsPendingDraftResets.splice(0).forEach((pair) => {
+          if (Array.isArray(pair)) window._onsRegisterDraftReset(pair[0], pair[1]);
+        });
+      }
 
       // Set Ikon SVG Terpadu (Lucide-style 2px stroke â€” UI/UX Pro Max)
       const SVG_ICONS = {
@@ -1618,13 +1657,13 @@
               } else {
                 const linkedNoSp = String((canceledFak && canceledFak.no_sp) || (matchedFak && matchedFak.no_sp) || '').trim();
                 if (linkedNoSp && linkedNoSp !== '-') {
-                  const hasOtherActive = (st.fakturPbf || []).some((f) =>
+                  const otherActiveFakturs = (st.fakturPbf || []).filter((f) =>
                     String(f.id_beli || '') !== String((matchedFak && matchedFak.id_beli) || idBeliTarget) &&
                     String(f.no_sp || '').trim() === linkedNoSp &&
                     String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' &&
                     (!effFakCab || !f.cabang_id || String(f.cabang_id) === effFakCab)
                   );
-                  if (!hasOtherActive) {
+                  if (!otherActiveFakturs.length) {
                     st.suratPesanan.forEach((sp) => {
                       const sameCab = !effFakCab || !sp.cabang_id || String(sp.cabang_id) === effFakCab;
                       const spSt = String(sp.status_sp || '').toUpperCase();
@@ -1632,6 +1671,22 @@
                         sp.status_sp = 'DIKIRIM_PBF';
                         if (String(sp.no_faktur_pbf || '') === effFakNo) sp.no_faktur_pbf = '';
                         sp.tgl_diterima = '';
+                      }
+                    });
+                  } else {
+                    let newestRem = otherActiveFakturs[0];
+                    otherActiveFakturs.forEach((f) => {
+                      const curDt = String((newestRem && newestRem.tgl_faktur) || '').slice(0, 10);
+                      const fDt = String((f && f.tgl_faktur) || '').slice(0, 10);
+                      if (fDt >= curDt) newestRem = f;
+                    });
+                    st.suratPesanan.forEach((sp) => {
+                      const sameCab = !effFakCab || !sp.cabang_id || String(sp.cabang_id) === effFakCab;
+                      const spSt = String(sp.status_sp || '').toUpperCase();
+                      if (sameCab && String(sp.no_sp || '').trim() === linkedNoSp && (spSt === 'SELESAI_DITERIMA' || spSt === 'DITERIMA_SEBAGIAN')) {
+                        if (spSt === 'SELESAI_DITERIMA') sp.status_sp = 'DITERIMA_SEBAGIAN';
+                        sp.no_faktur_pbf = (newestRem && newestRem.no_faktur_pbf) || '';
+                        sp.tgl_diterima = (newestRem && newestRem.tgl_faktur) || '';
                       }
                     });
                   }
@@ -1764,7 +1819,7 @@
                 const stSpUp = String(sp.status_sp || '').toUpperCase();
                 if (stSpUp === 'DIBATALKAN' || stSpUp === 'BATAL') return;
                 if ((d.id_sp && String(sp.id_sp) === String(d.id_sp)) || (noSp && noSp !== '-' && String(sp.no_sp) === noSp)) {
-                  sp.status_sp = nextSpSt;
+                  sp.status_sp = (stSpUp === 'SELESAI_DITERIMA') ? 'SELESAI_DITERIMA' : nextSpSt;
                   sp.no_faktur_pbf = d.no_faktur_pbf || sp.no_faktur_pbf;
                   sp.tgl_diterima = d.tgl_faktur || sp.tgl_diterima || (ONSStore.localYmd ? ONSStore.localYmd(0) : new Date().toISOString().slice(0, 10));
                 }
@@ -2461,6 +2516,7 @@
         st.activeCartIdx = 0;
         st.posSearchQ = '';
         st.posFilterGol = '';
+        if (typeof window.onsResetViewDrafts === 'function') window.onsResetViewDrafts();
         if (typeof window.renderCrmWaView === 'function') window.renderCrmWaView._autoFetched = false;
         try {
           if (typeof localStorage !== 'undefined') {
@@ -2707,6 +2763,9 @@
             prevCarts = Array.isArray(st.carts) ? st.carts.map((c) => Object.assign({}, c)) : [];
           }
           const prevActiveCartIdx = Number.isInteger(st.activeCartIdx) ? st.activeCartIdx : 0;
+          const prevPosSearchQ = st.posSearchQ || '';
+          const prevPosFilterGol = st.posFilterGol || '';
+          const restoreViewDrafts = (typeof window.onsSnapshotViewDrafts === 'function') ? window.onsSnapshotViewDrafts() : null;
           let prevSes = null;
           try {
             const rawSes = ONSApi && ONSApi.getSession ? ONSApi.getSession() : null;
@@ -2720,6 +2779,9 @@
             { id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }
           ];
           st.activeCartIdx = 0;
+          st.posSearchQ = '';
+          st.posFilterGol = '';
+          if (typeof window.onsResetViewDrafts === 'function') window.onsResetViewDrafts();
           if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
           try {
             const ses = ONSApi && ONSApi.getSession ? ONSApi.getSession() : null;
@@ -2740,6 +2802,9 @@
                 st.cabangId = prevBr;
                 st.carts = prevCarts;
                 st.activeCartIdx = prevActiveCartIdx;
+                st.posSearchQ = prevPosSearchQ;
+                st.posFilterGol = prevPosFilterGol;
+                if (typeof restoreViewDrafts === 'function') restoreViewDrafts();
                 if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
                 try {
                   if (prevSes && ONSApi && typeof ONSApi.setSession === 'function') {
@@ -2973,10 +3038,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.149.0):
+       * Lazy Module Loader ERP (v18.150.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.149.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.150.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4145,7 +4210,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.149.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.150.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

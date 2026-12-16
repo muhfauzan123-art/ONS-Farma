@@ -189,6 +189,7 @@
       targetCart._cartEpoch = (Number(targetCart._cartEpoch) || 0) + 1;
       targetCart._activeCheckoutId = null;
       targetCart._activeCheckoutFp = '';
+      if (typeof global.posSaveCarts === 'function') global.posSaveCarts();
       notifyOrderLoaded();
       if (typeof global.navigateView === 'function') global.navigateView('pos');
     };

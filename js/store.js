@@ -870,10 +870,19 @@
     const map = AppState.rbacPermissions || {};
     const uid = u && u.id_user ? String(u.id_user) : '';
     const uname = u && u.username ? String(u.username).toLowerCase() : '';
-    const custom = (uid && Array.isArray(map[uid]) && map[uid].length > 0 ? map[uid] : null)
-      || (uname && Array.isArray(map[uname]) && map[uname].length > 0 ? map[uname] : null)
-      || (u && Array.isArray(u.hak_akses) && u.hak_akses.length > 0 ? u.hak_akses : null);
-    if (Array.isArray(custom) && custom.length > 0) return custom.slice();
+    if (uid && Object.prototype.hasOwnProperty.call(map, uid) && Array.isArray(map[uid])) {
+      return map[uid].slice();
+    }
+    if (uname && Object.prototype.hasOwnProperty.call(map, uname) && Array.isArray(map[uname])) {
+      return map[uname].slice();
+    }
+    if (u && Object.prototype.hasOwnProperty.call(u, 'hak_akses') && Array.isArray(u.hak_akses)) {
+      return u.hak_akses.slice();
+    }
+    // v18.150: Built-in APJ tidak memakai role_perms_overrides['apoteker penanggung jawab'] agar UI & backend konsisten.
+    if (role === 'APJ') {
+      return (DEFAULT_ROLE_PERMS.APJ || DEFAULT_ROLE_PERMS.Kasir).slice();
+    }
     // v18.139: ons_custom_roles & ons_role_perms_overrides adalah pengaturan global toko yang disinkronkan via boot
     // (store_profile.config_json → AppState.storeSettings). Utamakan data tersinkron dari boot agar override lokal usang tidak menang.
     try {
@@ -892,7 +901,7 @@
       const ovr = (cfgSync && cfgSync.role_perms_overrides && typeof cfgSync.role_perms_overrides === 'object')
         ? cfgSync.role_perms_overrides
         : JSON.parse(localStorage.getItem('ons_role_perms_overrides') || 'null');
-      const roleKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
+      const roleKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : 'cashier';
       if (ovr && typeof ovr === 'object' && Array.isArray(ovr[roleKey])) {
         return ovr[roleKey].slice();
       }
@@ -4162,7 +4171,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.149.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.150.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

@@ -5285,7 +5285,7 @@ html.dark .ons-badge {
 }
 html.dark .ons-modal-content,
 html.dark [class*="modal-content"],
-html.dark [class*="ons-modal"] > div:not(.ons-cmdk-shell):not(.ons-ws-header):not(.ons-ws-footer) {
+html.dark .ons-modal-backdrop > .ons-modal-box:not(.is-full) {
   background: #0d1829 !important;
   color: #e2e8f0;
   border: 1px solid #1e3a5f;
@@ -11142,7 +11142,7 @@ html.dark .ons-kpi-meter {
 }
 
 /* ============================================================================
-   v18.149.0 Tailwind Utility Coverage Fixes (Toggle, Timeline, Gradients, Colors)
+   v18.150.0 Tailwind Utility Coverage Fixes (Toggle, Timeline, Gradients, Colors)
    ============================================================================ */
 [class~="after:content-['']"]::after { --tw-content: ''; content: var(--tw-content); }
 [class~="before:content-['']"]::before { --tw-content: ''; content: var(--tw-content); }

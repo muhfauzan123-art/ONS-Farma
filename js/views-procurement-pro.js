@@ -3752,4 +3752,77 @@
     wrapped.__onsOrig = orig;
     global.submitCreateSpManual = wrapped;
   })();
+
+  function _resetProModuleDrafts() {
+    spEditingId = '';
+    spActiveDraftLocalId = '';
+    spDraftPlanIds = [];
+    spDraftTanggal = '';
+    spDraftPbfId = '';
+    spDraftGol = 'REGULER';
+    spDraftNoSp = generateSpNumber('REGULER');
+    spDraftPayMethod = 'KREDIT';
+    spDraftDueDate = '';
+    spDraftPemesan = '';
+    spDraftCatatan = '';
+    spDraftSearch = '';
+    spDraftItems = [];
+    spSelectedIds.clear();
+    priceDraftEdits = {};
+    spPreviewDraftSpId = '';
+    spPreviewDraftCfg = null;
+    spPreviewDirty = false;
+    spPreviewEditOpen = false;
+  }
+  function _snapshotProModuleDrafts() {
+    const snap = {
+      spEditingId,
+      spActiveDraftLocalId,
+      spDraftPlanIds: JSON.parse(JSON.stringify(spDraftPlanIds || [])),
+      spDraftTanggal,
+      spDraftPbfId,
+      spDraftGol,
+      spDraftNoSp,
+      spDraftPayMethod,
+      spDraftDueDate,
+      spDraftPemesan,
+      spDraftCatatan,
+      spDraftSearch,
+      spDraftItems: JSON.parse(JSON.stringify(spDraftItems || [])),
+      spSelectedIds: Array.from(spSelectedIds || []),
+      priceDraftEdits: JSON.parse(JSON.stringify(priceDraftEdits || {})),
+      spPreviewDraftSpId,
+      spPreviewDraftCfg: spPreviewDraftCfg ? JSON.parse(JSON.stringify(spPreviewDraftCfg)) : null,
+      spPreviewDirty,
+      spPreviewEditOpen
+    };
+    return () => {
+      spEditingId = snap.spEditingId;
+      spActiveDraftLocalId = snap.spActiveDraftLocalId;
+      spDraftPlanIds = snap.spDraftPlanIds;
+      spDraftTanggal = snap.spDraftTanggal;
+      spDraftPbfId = snap.spDraftPbfId;
+      spDraftGol = snap.spDraftGol;
+      spDraftNoSp = snap.spDraftNoSp;
+      spDraftPayMethod = snap.spDraftPayMethod;
+      spDraftDueDate = snap.spDraftDueDate;
+      spDraftPemesan = snap.spDraftPemesan;
+      spDraftCatatan = snap.spDraftCatatan;
+      spDraftSearch = snap.spDraftSearch;
+      spDraftItems = snap.spDraftItems;
+      spSelectedIds.clear();
+      snap.spSelectedIds.forEach((id) => spSelectedIds.add(id));
+      priceDraftEdits = snap.priceDraftEdits;
+      spPreviewDraftSpId = snap.spPreviewDraftSpId;
+      spPreviewDraftCfg = snap.spPreviewDraftCfg;
+      spPreviewDirty = snap.spPreviewDirty;
+      spPreviewEditOpen = snap.spPreviewEditOpen;
+    };
+  }
+  if (typeof global._onsRegisterDraftReset === 'function') {
+    global._onsRegisterDraftReset(_resetProModuleDrafts, _snapshotProModuleDrafts);
+  } else {
+    global._onsPendingDraftResets = global._onsPendingDraftResets || [];
+    global._onsPendingDraftResets.push([_resetProModuleDrafts, _snapshotProModuleDrafts]);
+  }
 })(window);

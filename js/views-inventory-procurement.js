@@ -11354,8 +11354,40 @@
   global.refreshMutasiStokServer = async () => {
     try {
       const res = await API().callApi('stok.mutasiList', { id_obat: mutasiFilterObat, jenis_mutasi: mutasiFilterJenis });
-      S().AppState.mutasiStok = res.items || [];
-      global.toast('Kartu Stok disegarkan (' + S().AppState.mutasiStok.length + ' baris).', 'ok');
+      const fetched = Array.isArray(res && res.items) ? res.items : [];
+      if (!mutasiFilterObat && !mutasiFilterJenis) {
+        S().AppState.mutasiStok = fetched;
+      } else {
+        const existing = Array.isArray(S().AppState.mutasiStok) ? S().AppState.mutasiStok : [];
+        const merged = [];
+        const seenIds = new Set();
+        fetched.forEach((m) => {
+          if (!m) return;
+          if (m.id_mutasi) {
+            const k = String(m.id_mutasi);
+            if (!seenIds.has(k)) {
+              seenIds.add(k);
+              merged.push(m);
+            }
+          } else {
+            merged.push(m);
+          }
+        });
+        existing.forEach((m) => {
+          if (!m) return;
+          if (m.id_mutasi) {
+            const k = String(m.id_mutasi);
+            if (!seenIds.has(k)) {
+              seenIds.add(k);
+              merged.push(m);
+            }
+          } else {
+            merged.push(m);
+          }
+        });
+        S().AppState.mutasiStok = merged;
+      }
+      global.toast('Kartu Stok disegarkan (' + fetched.length + ' baris).', 'ok');
       global.renderActiveView();
     } catch (e) { global.toast(e.message, 'err'); }
   };
@@ -12501,6 +12533,7 @@
   let grnActiveDraftId = '';
   let grnHeader = {
     id_sp: '',
+    sp_status: '',
     no_faktur_pbf: '',
     no_sp: '',
     id_pbf: '',
@@ -12640,6 +12673,8 @@
           && (!f.cabang_id || !b.cabang_id || String(b.cabang_id).trim() === String(f.cabang_id).trim())
         );
         if (!belongsToLinked) return;
+        const hasExplicitHpp = b.hpp_beli !== undefined && b.hpp_beli !== null && String(b.hpp_beli).trim() !== '';
+        if (b.is_bonus === true || /\[BONUS\]/i.test(String(b.catatan || '')) || (hasExplicitHpp && Number(b.hpp_beli) <= 0)) return;
         const obKey = String(b.id_obat).trim();
         receivedPoolByObat[obKey] = (receivedPoolByObat[obKey] || 0) + Math.max(0, _getBatchInitialQtyInv(b));
       });
@@ -13478,7 +13513,7 @@
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <select aria-label="Pilih Surat Pesanan Aktif" class="ons-select text-xs flex-1 min-w-[240px]" onchange="if(this.value) window.loadSpIntoGrn(this.value); else { window.setGrnField('id_sp','',true); window.setGrnField('no_sp','',true); }">
+                <select aria-label="Pilih Surat Pesanan Aktif" class="ons-select text-xs flex-1 min-w-[240px]" onchange="if(this.value) window.loadSpIntoGrn(this.value); else window.unlinkGrnSp();">
                   <option value="">-- Terima Langsung Tanpa SP (${openSps.length} SP terbuka tersedia) --</option>
                   ${openSps.map((sp) => `<option value="${S().esc(sp.id_sp)}" ${grnHeader.id_sp === sp.id_sp ? 'selected' : ''}>${S().esc(sp.no_sp)} &bull; ${S().esc(sp.nama_pbf)} (${S().esc(sp.status_sp)})</option>`).join('')}
                 </select>
@@ -13488,7 +13523,7 @@
                   <div><b class="text-emerald-700">&#10003; Terhubung ke SP:</b> <span class="font-mono-num font-bold">${S().esc(activeSp.no_sp)}</span> (${S().esc(activeSp.nama_pbf)}) &mdash; Scan faktur tetap mempertahankan tautan SP ini.</div>
                   <div class="flex gap-1.5">
                     <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(activeSp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Lihat SP A4</button>
-                    <button type="button" onclick="window.setGrnField('id_sp','',false);window.setGrnField('no_sp','',true);" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-red-600">Lepas Tautan</button>
+                    <button type="button" onclick="window.unlinkGrnSp()" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-red-600">Lepas Tautan</button>
                   </div>
                 </div>
               ` : ''}
@@ -14055,7 +14090,7 @@
                         <button type="button" onclick="window.openFakturDetailModal('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Detail</button>
                         <button type="button" onclick="window.printFakturPembelianA4('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Cetak Bukti Penerimaan Barang Resmi (GRN A4)">Cetak GRN</button>
                         <button type="button" onclick="window.duplicateFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2" title="Duplikasi Faktur ke Form Input">Duplikat</button>
-                        ${isKons ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : (!isCanceled && Number(f.sisa_hutang || 0) > 0 ? (S().getRole() === 'Pemilik' ? `<button type="button" onclick="window._callClinicalAction('openPayHutangModal',['${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)}])" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>') : '')}
+                        ${isKons ? (['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : ((st.user && st.user.role) || 'Kasir')) ? `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-primary text-xs py-1 px-2">Settle</button>` : `<button type="button" onclick="window.setFakturTab('konsinyasi')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Konsinyasi</button>`) : (!isCanceled && Number(f.sisa_hutang || 0) > 0 ? (S().getRole() === 'Pemilik' ? `<button type="button" onclick="window._callClinicalAction('openPayHutangModal',['${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}', '${S().escJs(f.no_faktur_pbf)}', ${Number(f.sisa_hutang || 0)}])" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold shadow-sm">Bayar Hutang</button>` : '<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>') : '')}
                         ${!isCanceled ? `<button type="button" onclick="window.cancelFaktur('${S().escJs(f.id_beli || f.id_faktur || f.no_faktur_pbf)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-1.5 text-red-500 hover:text-red-700" title="Batalkan Faktur Pembelian" aria-label="Batalkan faktur pembelian">&times;</button>` : ''}
                       </div>
                     </td>
@@ -15158,6 +15193,20 @@
       : 0;
     global.renderActiveView();
   };
+  global.unlinkGrnSp = () => {
+    grnHeader.id_sp = '';
+    grnHeader.no_sp = '';
+    grnHeader.sp_status = '';
+    if (Array.isArray(grnItems)) {
+      grnItems.forEach((it) => {
+        if (!it || typeof it !== 'object') return;
+        Object.keys(it).forEach((k) => {
+          if (k === 'qty_sp' || k.indexOf('sp_') === 0) delete it[k];
+        });
+      });
+    }
+    global.renderActiveView();
+  };
   global.resetGrnForm = () => {
     const st = S().AppState;
     const defaultPbf = st.supplierPbf && st.supplierPbf.length ? st.supplierPbf[0].nama_pbf : '';
@@ -15166,6 +15215,7 @@
     grnActiveDraftId = '';
     grnHeader = {
       id_sp: '',
+      sp_status: '',
       no_faktur_pbf: '',
       no_sp: '',
       id_pbf: defaultPbf,
@@ -15219,14 +15269,16 @@
       if (o) {
         grnItems[idx].nama_dagang = o.nama_dagang || '';
         grnItems[idx].satuan = o.satuan_1 || o.satuan_dasar || 'Unit';
-        const nextObHpp = Number(o.hpp_terakhir || o.hpp_avg || grnItems[idx].hpp_unit);
+        const nextObHpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
         if (grnItems[idx].is_bonus === true) {
           grnItems[idx].prev_hpp = nextObHpp;
           grnItems[idx].hpp_unit = 0;
         } else {
           grnItems[idx].hpp_unit = nextObHpp;
         }
-      } else if (grnItems[idx].is_bonus === true) {
+      } else {
+        grnItems[idx].nama_dagang = '';
+        grnItems[idx].satuan = 'Unit';
         grnItems[idx].hpp_unit = 0;
       }
       return global.renderActiveView();
@@ -15634,6 +15686,8 @@
     const filteredSisa = filteredItems.reduce((s, it) => s + Number(it.qty_sisa || 0), 0);
     const filteredDibayar = filteredItems.reduce((s, it) => s + Number(it.nilai_sudah_dibayar || 0), 0);
     const totalNilaiBarang = filteredItems.reduce((s, it) => s + ((Number(it.qty_sisa || 0) + Number(it.qty_belum_bayar || 0)) * Number(it.hpp_beli || 0)), 0);
+    const curRoleKons = S().getRole ? S().getRole() : ((st.user && st.user.role) || 'Kasir');
+    const canSettleKons = curRoleKons === 'Pemilik' || curRoleKons === 'APJ';
 
     // Sub-tab switcher header
     const subNavHtml = '';
@@ -15700,7 +15754,7 @@
                 <td>
                   <div class="flex flex-wrap gap-1.5">
                     <button type="button" onclick="window.openKonsinyasiMasukDetail('${S().escJs(r.key)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Detail</button>
-                    ${r.tagihan_belum_bayar > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(r.id_pbf)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
+                    ${(canSettleKons && r.tagihan_belum_bayar > 0) ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(r.id_pbf)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
                   </div>
                 </td>
               </tr>`).join('') : '<tr><td colspan="7" class="text-center py-6 text-xs">Data tidak ditemukan. Klik <b>+ Input Konsinyasi</b> untuk mencatat barang titip jual masuk.</td></tr>'}
@@ -15842,7 +15896,7 @@
             </select>
             <button type="button" onclick="window.exportKonsinyasiData('status')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
           </div>
-          ${filteredTagihan > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(fakturKonsinyasiPbfFilter || (filteredItems.find((x) => x.qty_belum_bayar > 0) || {}).id_pbf || '')}')" class="ons-btn ons-btn-emerald text-xs font-bold">Lunasi / Settle Terjual (${S().rp(filteredTagihan)})</button>` : ''}
+          ${(canSettleKons && filteredTagihan > 0) ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(fakturKonsinyasiPbfFilter || (filteredItems.find((x) => x.qty_belum_bayar > 0) || {}).id_pbf || '')}')" class="ons-btn ons-btn-emerald text-xs font-bold">Lunasi / Settle Terjual (${S().rp(filteredTagihan)})</button>` : ''}
         </div>
         <div class="ons-table-wrap">
           <table class="ons-table">
@@ -15857,7 +15911,7 @@
                 <td>
                   <div class="flex flex-wrap gap-1.5">
                     <button type="button" onclick="window.setKonsinyasiSupplierFilter('${S().escJs(fakturKonsinyasiPbfFilter === p.id_pbf ? '' : p.id_pbf)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">${fakturKonsinyasiPbfFilter === p.id_pbf ? 'Semua' : 'Filter'}</button>
-                    ${p.belum_disetor > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
+                    ${(canSettleKons && p.belum_disetor > 0) ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
                   </div>
                 </td>
               </tr>`).join('') : '<tr><td colspan="6" class="text-center py-4 text-xs">Data tidak ditemukan.</td></tr>'}
@@ -15882,7 +15936,7 @@
                 <td class="text-right font-mono-num text-xs"><div>HPP: ${S().rp(it.hpp_beli)}</div><div class="font-bold ${it.qty_belum_bayar > 0 ? 'text-red-600' : 'text-emerald-600'}">${it.qty_belum_bayar} unit (${S().rp(it.tagihan_belum_bayar)})</div></td>
                 <td>
                   <div class="flex flex-wrap gap-1.5">
-                    ${it.qty_belum_bayar > 0 ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(it.id_pbf)}', '${S().escJs(it.id_batch)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
+                    ${(canSettleKons && it.qty_belum_bayar > 0) ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(it.id_pbf)}', '${S().escJs(it.id_batch)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
                     ${it.qty_sisa > 0 ? `<button type="button" onclick="window.openReturnKonsinyasiModal('${S().escJs(it.id_batch)}', '${S().escJs(it.nama_dagang)}', ${Number(it.qty_sisa || 0)})" class="ons-btn ons-btn-amber text-[11px] py-1 px-2">Tarik Tak Laku</button>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Kosong</span>'}
                   </div>
                 </td>
@@ -16769,6 +16823,11 @@
     global.renderActiveView();
   };
   global.openSettleKonsinyasiModal = (idPbf, singleBatchId) => {
+    const curRoleKons = S().getRole ? S().getRole() : ((S().AppState.user && S().AppState.user.role) || 'Kasir');
+    if (curRoleKons !== 'Pemilik' && curRoleKons !== 'APJ') {
+      global.toast('Hanya Pemilik / APJ yang berwenang melakukan settlement konsinyasi.', 'warn');
+      return false;
+    }
     const sum = (S().AppState.konsinyasiSummary || {}).items || [];
     const targets = sum.filter((it) => it.qty_belum_bayar > 0 && (!idPbf || it.id_pbf === idPbf) && (!singleBatchId || it.id_batch === singleBatchId));
     if (!targets.length) return global.toast('Tidak ada stok terjual yang belum disettle.', 'info');
@@ -16795,6 +16854,11 @@
   };
   let _knsSettleSubmitting = false;
   global.submitSettleKonsinyasi = async (idPbf, batchCsv) => {
+    const curRoleKons = S().getRole ? S().getRole() : ((S().AppState.user && S().AppState.user.role) || 'Kasir');
+    if (curRoleKons !== 'Pemilik' && curRoleKons !== 'APJ') {
+      global.toast('Hanya Pemilik / APJ yang berwenang melakukan settlement konsinyasi.', 'warn');
+      return false;
+    }
     if (_knsSettleSubmitting) return false;
     _knsSettleSubmitting = true;
     try {
@@ -18198,7 +18262,7 @@
                     <tr>
                       <td class="font-mono-num text-xs text-center">${idx + 1}</td>
                       <td>
-                        <select onchange="window.onGrnProductChange(${idx}, this.value)" class="ons-select text-xs w-full">
+                        <select onchange="window.updateGrnItem(${idx}, 'id_obat', this.value)" class="ons-select text-xs w-full">
                           <option value="">-- Pilih Obat --</option>
                           ${allObat.map((o) => `<option value="${S().esc(o.id_obat)}" ${it.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)} (${S().esc(o.satuan_dasar || 'Unit')})</option>`).join('')}
                         </select>
@@ -18686,13 +18750,30 @@
   };
 
   global.onGrnProductChange = (idx, idObat) => {
+    if (typeof global.updateGrnItem === 'function') {
+      global.updateGrnItem(idx, 'id_obat', idObat);
+      return;
+    }
     const ob = (S().AppState.masterObat || []).find((o) => o.id_obat === idObat);
     if (grnItems && grnItems[idx]) {
+      Object.keys(grnItems[idx]).forEach((k) => {
+        if (k === 'qty_sp' || k.indexOf('sp_') === 0) delete grnItems[idx][k];
+      });
       grnItems[idx].id_obat = idObat;
       if (ob) {
         grnItems[idx].nama_dagang = ob.nama_dagang;
         grnItems[idx].satuan = ob.satuan_1 || ob.satuan_dasar || 'Unit';
-        grnItems[idx].hpp_unit = Number(ob.hpp_terakhir || ob.hpp_avg || 0);
+        const nextObHpp = Number(ob.hpp_terakhir || ob.hpp_avg || 0);
+        if (grnItems[idx].is_bonus === true) {
+          grnItems[idx].prev_hpp = nextObHpp;
+          grnItems[idx].hpp_unit = 0;
+        } else {
+          grnItems[idx].hpp_unit = nextObHpp;
+        }
+      } else {
+        grnItems[idx].nama_dagang = '';
+        grnItems[idx].satuan = 'Unit';
+        grnItems[idx].hpp_unit = 0;
       }
     }
     global.renderActiveView();
@@ -18782,7 +18863,7 @@
         qty_dasar: _getBatchInitialQtyInv(b) || 1,
         hpp_unit: Number(b.hpp_beli || 0),
         diskon_item: 0,
-        is_bonus: Boolean(b.is_bonus)
+        is_bonus: Boolean(b.is_bonus || /\[BONUS\]/i.test(String(b.catatan || '')))
       }));
     }
     ensureGrnInitialized();
@@ -18912,7 +18993,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.149.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.150.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -19033,4 +19114,83 @@ ${el.outerHTML}
     wrapped.__onsOrig = orig;
     global[name] = wrapped;
   });
+
+  function _resetInvModuleDrafts() {
+    grnActiveDraftId = '';
+    _resetGrnHeader();
+    grnItems = [];
+    Object.assign(grnScanState, {
+      panelOpen: false,
+      previewDataUrl: '',
+      processedDataUrl: '',
+      fileName: '',
+      sourceType: '',
+      enhanceMode: 'contrast',
+      rotateDeg: 0,
+      scanning: false,
+      progress: 0,
+      statusText: '',
+      rawText: '',
+      pdfDigitalText: '',
+      pageImages: [],
+      summary: null,
+      error: ''
+    });
+    opnameSessionActive = false;
+    opnameDraftQty = {};
+    opnameDraftReason = '';
+    defectaOrderQty = {};
+    defectaSelectedIds.clear();
+    masterSelectedIds.clear();
+    returFormState = {
+      id_draft: '',
+      supplier: '',
+      gudang: 'Gudang Utama',
+      tanggal: (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
+      no_bar: '',
+      metode: 'POTONG_HUTANG',
+      akun_kas: 'KAS-01',
+      no_batch_pengganti: '',
+      ed_pengganti: '',
+      alasan: 'Retur Batch ED Dekat',
+      catatan: '',
+      items: []
+    };
+  }
+  function _snapshotInvModuleDrafts() {
+    const snap = {
+      grnActiveDraftId,
+      grnHeader: JSON.parse(JSON.stringify(grnHeader || {})),
+      grnItems: JSON.parse(JSON.stringify(grnItems || [])),
+      grnScanState: JSON.parse(JSON.stringify(grnScanState || {})),
+      opnameSessionActive,
+      opnameDraftQty: JSON.parse(JSON.stringify(opnameDraftQty || {})),
+      opnameDraftReason,
+      defectaOrderQty: JSON.parse(JSON.stringify(defectaOrderQty || {})),
+      defectaSelectedIds: Array.from(defectaSelectedIds || []),
+      masterSelectedIds: Array.from(masterSelectedIds || []),
+      returFormState: JSON.parse(JSON.stringify(returFormState || {}))
+    };
+    return () => {
+      grnActiveDraftId = snap.grnActiveDraftId;
+      grnHeader = snap.grnHeader;
+      grnItems = snap.grnItems;
+      Object.assign(grnScanState, snap.grnScanState);
+      opnameSessionActive = snap.opnameSessionActive;
+      opnameDraftQty = snap.opnameDraftQty;
+      opnameDraftReason = snap.opnameDraftReason;
+      defectaOrderQty = snap.defectaOrderQty;
+      defectaSelectedIds.clear();
+      snap.defectaSelectedIds.forEach((id) => defectaSelectedIds.add(id));
+      masterSelectedIds.clear();
+      snap.masterSelectedIds.forEach((id) => masterSelectedIds.add(id));
+      returFormState = snap.returFormState;
+    };
+  }
+  if (typeof global._onsRegisterDraftReset === 'function') {
+    global._onsRegisterDraftReset(_resetInvModuleDrafts, _snapshotInvModuleDrafts);
+  } else {
+    global._onsPendingDraftResets = global._onsPendingDraftResets || [];
+    global._onsPendingDraftResets.push([_resetInvModuleDrafts, _snapshotInvModuleDrafts]);
+  }
 })(typeof window !== "undefined" ? window : this);
