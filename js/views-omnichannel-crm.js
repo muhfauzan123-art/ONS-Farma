@@ -150,7 +150,7 @@
       targetCart.biaya_lainnya = 0;
       targetCart.dokter_nama = '';
       targetCart.sales_nama = '';
-      targetCart.notes = mergedNotes;
+      targetCart.catatan = mergedNotes;
       notifyOrderLoaded();
       if (typeof global.navigateView === 'function') global.navigateView('pos');
     };
@@ -182,7 +182,7 @@
         biaya_lainnya: 0,
         dokter_nama: '',
         sales_nama: '',
-        notes: mergedNotes
+        catatan: mergedNotes
       });
       st.activeCartIdx = st.carts.length - 1;
       notifyOrderLoaded();

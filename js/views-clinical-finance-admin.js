@@ -3436,6 +3436,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       </div>
     </div>`;
 
+    const nonTunaiPos = (payMethodMap.NON_TUNAI || 0) + (payMethodMap.QRIS || 0) + (payMethodMap.TRANSFER || 0) + (payMethodMap.SPLIT || 0);
+    const piutangPos = Number(payMethodMap.PIUTANG || 0);
+
     const operationalBreakdown = `<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
       <div class="ons-card p-4 space-y-2">
         <div class="flex items-center justify-between">
@@ -3459,7 +3462,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>
         <div class="space-y-1.5 text-xs pt-1">
           <div class="flex justify-between items-center"><span class="text-slate-500">Tunai (Cash):</span><b class="font-mono-num text-slate-800 dark:text-slate-200">${S().rp(payMethodMap.TUNAI || 0)}</b></div>
-          <div class="flex justify-between items-center"><span class="text-slate-500">QRIS / Non-Tunai:</span><b class="font-mono-num text-blue-600">${S().rp((payMethodMap.QRIS || 0) + (payMethodMap.TRANSFER || 0) + (payMethodMap.SPLIT || 0))}</b></div>
+          <div class="flex justify-between items-center"><span class="text-slate-500">QRIS / Non-Tunai:</span><b class="font-mono-num text-blue-600">${S().rp(nonTunaiPos)}</b></div>
+          ${piutangPos > 0 ? `<div class="flex justify-between items-center"><span class="text-slate-500">Piutang / Tempo:</span><b class="font-mono-num text-amber-600 dark:text-amber-400">${S().rp(piutangPos)}</b></div>` : ''}
           <div class="flex justify-between items-center border-t pt-1.5 font-bold" style="border-color:var(--ons-border)">
             <span>Total Transaksi Valid:</span>
             <span class="font-mono-num text-blue-600">${salesValid.length} Nota</span>
@@ -4418,10 +4422,34 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const valuasiKonsinyasi = activeBatches.filter((b) => isKonsinyasiStock(b))
       .reduce((s, b) => s + Number(b.qty_sisa || 0) * Number(b.hpp_beli || 0), 0);
 
-    const payMethodMap = { TUNAI: 0, QRIS: 0, TRANSFER: 0, SPLIT: 0 };
+    const payMethodMap = { TUNAI: 0, NON_TUNAI: 0, PIUTANG: 0 };
+    const nonCashAliases = new Set([
+      'QRIS', 'WALLET', 'E_WALLET', 'EWALLET',
+      'TRANSFER', 'TRANSFER_BANK', 'BANK',
+      'EDC', 'DEBIT', 'KREDIT',
+      'NON_TUNAI', 'NON-TUNAI'
+    ]);
     salesValid.forEach((p) => {
-      const m = String(p.metode_bayar || 'TUNAI').toUpperCase();
-      payMethodMap[m] = (payMethodMap[m] || 0) + Number(p.grand_total || 0);
+      const m = String(p.metode_bayar || 'TUNAI').trim().toUpperCase();
+      const rawTot = Number(p.grand_total || 0);
+      const tot = Math.max(0, Number.isFinite(rawTot) ? rawTot : 0);
+      if (m === 'TUNAI' || m === 'CASH' || m === 'KAS_LACI') {
+        payMethodMap.TUNAI += tot;
+      } else if (m === 'SPLIT') {
+        const rawCash = Number(_parseSplitTunai(p.detail_split));
+        const cashPart = Math.min(tot, Math.max(0, Number.isFinite(rawCash) ? rawCash : 0));
+        payMethodMap.TUNAI += cashPart;
+        payMethodMap.NON_TUNAI += Math.max(0, tot - cashPart);
+      } else if (m === 'PIUTANG' || m === 'TEMPO') {
+        const rawDp = Number(p.dp_bayar || p.tunai_diterima || 0);
+        const dpCash = Math.min(tot, Math.max(0, Number.isFinite(rawDp) ? rawDp : 0));
+        payMethodMap.TUNAI += dpCash;
+        payMethodMap.PIUTANG += Math.max(0, tot - dpCash);
+      } else if (nonCashAliases.has(m) || /QRIS|WALLET|TRANSFER|BANK|EDC|DEBIT|KREDIT|NON[\s_-]?TUNAI|GOPAY|OVO|DANA|SHOPEE/.test(m)) {
+        payMethodMap.NON_TUNAI += tot;
+      } else {
+        payMethodMap.NON_TUNAI += tot;
+      }
     });
 
     const filteredJurnal = _filterBukuKasJurnal(jurnalScoped, kasAccounts);
@@ -17838,7 +17866,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.144.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.145.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -20129,7 +20157,7 @@ S. 2 dd 1 tab p.c
       targetCart.biaya_lainnya = 0;
       targetCart.dokter_nama = rx.dokter_asal || '';
       targetCart.sales_nama = '';
-      targetCart.notes = '';
+      targetCart.catatan = '';
     };
     if (cart && cart.items && cart.items.length > 0) {
       const emptyIdx = st.carts.findIndex((c) => !c.items || c.items.length === 0);
@@ -20153,7 +20181,7 @@ S. 2 dd 1 tab p.c
           biaya_lainnya: 0,
           dokter_nama: rx.dokter_asal || '',
           sales_nama: '',
-          notes: ''
+          catatan: ''
         });
         st.activeCartIdx = st.carts.length - 1;
         cart = st.carts[st.activeCartIdx];

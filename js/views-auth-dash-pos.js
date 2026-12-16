@@ -85,6 +85,8 @@
         const found = S().AppState.penjualan.find((p) => p && p.no_invoice === notaNo && p.struk_sig && String(p.struk_sig) === String(sigParam));
         if (found) {
           const items = _getPosItemsForTrx ? _getPosItemsForTrx(S().AppState, found) : [];
+          const rawBayar = found.tunai_diterima;
+          const dibayarVal = (rawBayar !== undefined && rawBayar !== null && rawBayar !== '') ? Number(rawBayar) : Number(found.grand_total || 0);
           cachedReceipt = {
             NOTA: found.no_invoice,
             TANGGAL: S().formatTgl ? S().formatTgl(found.tanggal, true) : found.tanggal,
@@ -101,7 +103,7 @@
             BIAYA_LAIN: Number(found.biaya_lainnya || 0),
             PPN: found.pajak_ppn || 0,
             PEMBULATAN: found.pembulatan || 0,
-            DIBAYAR: found.tunai_diterima || found.grand_total,
+            DIBAYAR: dibayarVal,
             KEMBALI: found.kembalian || 0,
             POIN: 0,
             ITEM: items.map((it) => {
@@ -149,7 +151,8 @@
         const biayaLainRp = Number(trx.BIAYA_LAIN != null ? trx.BIAYA_LAIN : (trx.biaya_lainnya != null ? trx.biaya_lainnya : 0));
         const ppnRp = Number(trx.PPN != null ? trx.PPN : (trx.pajak_ppn != null ? trx.pajak_ppn : 0));
         const pembulatanRp = Number(trx.PEMBULATAN != null ? trx.PEMBULATAN : (trx.pembulatan != null ? trx.pembulatan : 0));
-        const dibayarRp = Number(trx.DIBAYAR != null ? trx.DIBAYAR : (trx.tunai_diterima != null ? trx.tunai_diterima : grandTot));
+        const rawDibayar = (trx.DIBAYAR !== undefined && trx.DIBAYAR !== null && trx.DIBAYAR !== '') ? trx.DIBAYAR : trx.tunai_diterima;
+        const dibayarRp = Number((rawDibayar !== undefined && rawDibayar !== null && rawDibayar !== '') ? rawDibayar : grandTot);
         const kembaliRp = Number(trx.KEMBALI != null ? trx.KEMBALI : (trx.kembalian != null ? trx.kembalian : 0));
         const tglStr = trx.TANGGAL || (trx.tanggal ? (S().formatTgl ? S().formatTgl(trx.tanggal, true) : trx.tanggal) : (tglParam || new Date().toLocaleDateString('id-ID')));
         const pelangganNama = trx.PELANGGAN || trx.pelanggan_nama || 'Pasien Umum';
@@ -1269,7 +1272,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.144.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.145.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3567,7 +3570,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.144.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.145.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -8479,6 +8482,22 @@
     S().closeModal();
   };
 
+  /**
+   * Bangun URL QR struk digital publik: sertakan &sig HMAC bila online/terverifikasi,
+   * atau &offline=1 saat mode offline / belum memiliki tanda tangan agar halaman publik
+   * menampilkan informasi offline alih-alih menolak verifikasi.
+   */
+  function _buildDigitalStrukQrUrl(notaNo, sig, total, isOffline) {
+    if (!global.location) return '';
+    const cleanSig = String(sig || '').trim();
+    const useOffline = Boolean(isOffline) || !cleanSig;
+    const suffix = useOffline ? '&offline=1' : ('&sig=' + encodeURIComponent(cleanSig));
+    return global.location.origin + global.location.pathname
+      + '?nota=' + encodeURIComponent(notaNo || '')
+      + suffix
+      + '&tot=' + encodeURIComponent(String(total || 0));
+  }
+
   function buildAndShowStrukModal(strukData, lebarMm, waTarget, itemsForEtiket) {
     const st = S().AppState;
     const tpls = st.strukTemplates || [];
@@ -8489,10 +8508,12 @@
       ? global.StrukEngine.enrichStrukData(strukData)
       : strukData;
 
-    // Pastikan QR_URL dan Link Struk Digital publik selalu terisi (sertakan HMAC sig bila tersedia)
-    const sigPart = normData.STRUK_SIG ? ('&sig=' + encodeURIComponent(normData.STRUK_SIG)) : '';
-    const digitalStrukUrl = normData.QR_URL || (global.location ? (global.location.origin + global.location.pathname + '?nota=' + encodeURIComponent(normData.NOTA || '') + sigPart + '&tot=' + encodeURIComponent(String(normData.TOTAL || 0))) : '');
+    // Pastikan QR_URL dan Link Struk Digital publik selalu terisi (sertakan HMAC sig bila tersedia, atau &offline=1 saat mode offline/tanpa sig)
+    const isOfflineStruk = Boolean(normData._offlinePendingSync || normData.IS_OFFLINE || normData.is_offline);
+    const sigStr = String(normData.STRUK_SIG || '').trim();
+    const digitalStrukUrl = normData.QR_URL || _buildDigitalStrukQrUrl(normData.NOTA, sigStr, normData.TOTAL, isOfflineStruk);
     normData.QR_URL = digitalStrukUrl;
+    if (!normData.URL_VERIFIKASI) normData.URL_VERIFIKASI = digitalStrukUrl;
 
     // Simpan struk sementara di sessionStorage (otomatis terhapus saat browser kasir ditutup, tidak menetap di localStorage)
     try {
@@ -8649,7 +8670,7 @@
 
   global.copyStrukDigitalLink = () => {
     const p = global._lastStrukPayload;
-    const link = (p && p.strukData && p.strukData.QR_URL) || (global.location ? (global.location.origin + global.location.pathname + '?nota=' + encodeURIComponent((p && p.strukData && p.strukData.NOTA) || '')) : '');
+    const link = (p && p.strukData && (p.strukData.QR_URL || _buildDigitalStrukQrUrl(p.strukData.NOTA, p.strukData.STRUK_SIG, p.strukData.TOTAL, p.strukData._offlinePendingSync || p.strukData.IS_OFFLINE || p.strukData.is_offline))) || '';
     if (!link) {
       global.toast('Tautan struk digital tidak tersedia.', 'warn');
       return;
@@ -8668,7 +8689,7 @@
   global.shareStrukDigital = async () => {
     const p = global._lastStrukPayload;
     if (!p) return;
-    const link = (p.strukData && p.strukData.QR_URL) || (global.location ? (global.location.origin + global.location.pathname + '?nota=' + encodeURIComponent(p.strukData.NOTA || '')) : '');
+    const link = (p.strukData && (p.strukData.QR_URL || _buildDigitalStrukQrUrl(p.strukData.NOTA, p.strukData.STRUK_SIG, p.strukData.TOTAL, p.strukData._offlinePendingSync || p.strukData.IS_OFFLINE || p.strukData.is_offline))) || '';
     const title = 'Struk Belanja Digital - ' + (p.strukData.NAMA_TOKO || 'Apotek ONS Farma');
     const text = 'Berikut rincian struk belanja digital resmi untuk Nota ' + (p.strukData.NOTA || '') + ' di ' + (p.strukData.NAMA_TOKO || 'Apotek ONS Farma');
     if (navigator.share) {
@@ -8931,8 +8952,17 @@
 
   global.openPosReprintModal = async (noInvoice) => {
     try {
-      const res = await API().callApi('pos.details', { no_invoice: noInvoice });
+      const st = S().AppState;
+      const localTrx = (st.penjualan || []).find((p) => p && p.no_invoice === noInvoice) || null;
+      let res;
+      if (localTrx && localTrx._offlinePendingSync) {
+        res = { penjualan: localTrx, items: _getPosItemsForTrx(st, localTrx) };
+      } else {
+        res = await API().callApi('pos.details', { no_invoice: noInvoice });
+      }
       const trx = res.penjualan || {};
+      const isTrxOffline = Boolean(trx._offlinePendingSync || (localTrx && localTrx._offlinePendingSync));
+      const trxSig = isTrxOffline ? '' : String(trx.struk_sig || res.struk_sig || '').trim();
       const isPartialRe = String(trx.status_trx || '').toUpperCase() === 'RETUR_SEBAGIAN';
       const items = (res.items || []).map((it) => {
         const qtyOrig = Number(it.qty || 1);
@@ -8983,9 +9013,10 @@
         DIBAYAR: dibayarRe,
         KEMBALI: Number(trx.kembalian || 0),
         POIN: Number(trx.poin_didapat || 0),
-        CATATAN: stTrxUp === 'RETUR' ? 'STATUS: TRANSAKSI DIRETUR' : (stTrxUp === 'RETUR_SEBAGIAN' ? 'STATUS: RETUR SEBAGIAN' : (trx.catatan || 'Terima kasih!')),
-        STRUK_SIG: trx.struk_sig || '',
-        QR_URL: global.location.origin + global.location.pathname + '?nota=' + encodeURIComponent(trx.no_invoice) + (trx.struk_sig ? ('&sig=' + encodeURIComponent(trx.struk_sig)) : '') + '&tot=' + encodeURIComponent(String(trx.grand_total || 0))
+        CATATAN: stTrxUp === 'RETUR' ? 'STATUS: TRANSAKSI DIRETUR' : (stTrxUp === 'RETUR_SEBAGIAN' ? 'STATUS: RETUR SEBAGIAN' : (trx.catatan || (isTrxOffline ? 'Dicetak Offline (QR verifikasi terbit setelah sinkron)' : 'Terima kasih!'))),
+        IS_OFFLINE: isTrxOffline,
+        STRUK_SIG: trxSig,
+        QR_URL: _buildDigitalStrukQrUrl(trx.no_invoice || noInvoice, trxSig, trx.grand_total, isTrxOffline)
       };
       buildAndShowStrukModal(strukData, 58, (mem && mem.no_hp) || '', items);
     } catch (e) { global.toast(e.message, 'err'); }
@@ -9896,7 +9927,7 @@
       const statusStrukVal = (metode === 'PIUTANG' && dibayarVal < grandTotal)
         ? (dibayarVal > 0 ? 'DP / TEMPO' : 'BELUM LUNAS')
         : 'LUNAS';
-      const resSig = (res && (res.struk_sig || (res.penjualan && res.penjualan.struk_sig))) || '';
+      const resSig = queuedOffline ? '' : ((res && (res.struk_sig || (res.penjualan && res.penjualan.struk_sig))) || '');
       const offlineNote = queuedOffline ? 'Dicetak Offline (QR verifikasi terbit setelah sinkron)' : '';
       const _witaNowIso = S().witaIsoNow ? S().witaIsoNow() : new Date().toISOString();
       const _recIso = snapTglTransaksi ? (snapTglTransaksi + 'T' + _witaNowIso.slice(11, 19) + '+08:00') : _witaNowIso;
@@ -9935,8 +9966,9 @@
         KEMBALI: kembaliRp,
         POIN: Number((res && res.penjualan && res.penjualan.poin_didapat) || 0),
         CATATAN: [snapApjOverride ? ('Diverifikasi APJ: ' + snapApjOverride) : '', offlineNote, snapCatatanGabung || 'Konsultasi obat GRATIS bersama Apoteker kami.'].filter(Boolean).join(' • '),
+        IS_OFFLINE: queuedOffline,
         STRUK_SIG: resSig,
-        QR_URL: resSig ? (global.location.origin + global.location.pathname + '?nota=' + encodeURIComponent(notaNo) + '&sig=' + encodeURIComponent(resSig) + '&tot=' + encodeURIComponent(String(grandTotal || 0))) : ''
+        QR_URL: _buildDigitalStrukQrUrl(notaNo, resSig, grandTotal, queuedOffline)
       }, 58, waTarget, itemsCopy);
 
       if (_computeCartSnapshotFingerprint(cart) === checkoutCartFp) {
