@@ -3060,8 +3060,8 @@
   function _csvSafeCell(val) {
     if (val === null || val === undefined) return '""';
     let s = String(val).replace(/\r?\n/g, ' ');
-    const isNegativeNumber = /^-\d+(\.\d+)?$/.test(s.trim());
-    if (!isNegativeNumber && /^[=+\-@\t\r]/.test(s)) {
+    const isNegativeNumber = /^-\d+(\.\d+)?$/.test(s);
+    if (!isNegativeNumber && /^\s*[=+\-@\t\r]/.test(s)) {
       s = "'" + s;
     }
     return '"' + s.replace(/"/g, '""') + '"';
@@ -3205,10 +3205,11 @@
             return global.ONSXlsxExport.cell(val, alt ? S.INT_ALT : S.INT, 'n');
           }
           if (h._type === 'decimal' && isNumericVal) {
-            return global.ONSXlsxExport.cell(val, alt ? S.INT_ALT : S.INT, 'n');
+            return global.ONSXlsxExport.cell(val, alt ? (S.DEC_ALT || S.INT_ALT) : (S.DEC || S.INT), 'n');
           }
           if (isNumericVal) {
-            return global.ONSXlsxExport.cell(val, alt ? S.INT_ALT : S.INT, 'n');
+            const useDec = val % 1 !== 0;
+            return global.ONSXlsxExport.cell(val, useDec ? (alt ? (S.DEC_ALT || S.INT_ALT) : (S.DEC || S.INT)) : (alt ? S.INT_ALT : S.INT), 'n');
           }
           if (h._type === 'status') {
             const sem = _resolveSemanticStyle(S, val);
@@ -4149,7 +4150,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.141.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4555,8 +4556,9 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
       ? '<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14a2,2,0,0,1-2,2H8a2,2,0,0,1-2-2L5,6"/></svg>'
       : '<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
 
-    // Bersihkan dialog lama jika ada yang masih menggantung
+    // Bersihkan dialog lama jika ada yang masih menggantung (panggil hook cancel dulu agar Promise & listener tidak bocor)
     document.querySelectorAll('.ons-confirm-overlay').forEach((el) => {
+      try { if (typeof el._onsForceCancel === 'function') el._onsForceCancel(); } catch (_) {}
       try { el.remove(); } catch (_) {}
     });
 
@@ -4601,14 +4603,17 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
         try { overlay.remove(); } catch (_) {}
       }, 140);
 
-      if (result) {
-        if (typeof onConfirm === 'function') onConfirm();
-        if (typeof config.onConfirm === 'function') config.onConfirm();
-      } else {
-        if (typeof onCancel === 'function') onCancel();
-        if (typeof config.onCancel === 'function') config.onCancel();
+      try {
+        if (result) {
+          if (typeof onConfirm === 'function') onConfirm();
+          if (typeof config.onConfirm === 'function') config.onConfirm();
+        } else {
+          if (typeof onCancel === 'function') onCancel();
+          if (typeof config.onCancel === 'function') config.onCancel();
+        }
+      } finally {
+        resolve(result);
       }
-      resolve(result);
     };
 
     const btnCancel = overlay.querySelector('#ons-confirm-cancel');
@@ -4654,6 +4659,7 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
       }
     }
     document.addEventListener('keydown', escHandler, true);
+    overlay._onsForceCancel = () => finish(false);
 
     // v18.139: fokus ke tombol Batal secara SINKRON (bukan setTimeout) agar tidak ada jendela waktu
     // di mana fokus masih di elemen lama dan Enter memicu konfirmasi.
@@ -4714,6 +4720,7 @@ window.onsPromptDialog = function(opts) {
     const isDanger = config.tone === 'danger';
 
     document.querySelectorAll('.ons-confirm-overlay').forEach((el) => {
+      try { if (typeof el._onsForceCancel === 'function') el._onsForceCancel(); } catch (_) {}
       try { el.remove(); } catch (_) {}
     });
 
@@ -4766,6 +4773,7 @@ window.onsPromptDialog = function(opts) {
       }
     }
     document.addEventListener('keydown', keyHandler, true);
+    overlay._onsForceCancel = () => finish(null);
     if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 50);
   });
 };

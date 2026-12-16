@@ -1269,7 +1269,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.141.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3567,7 +3567,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.141.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5241,15 +5241,28 @@
       if (jSum > 0) return jSum;
     }
     if (Array.isArray(st && st.detailPenjualan)) {
-      const dSum = st.detailPenjualan
+      let retSub = 0;
+      let remSub = 0;
+      st.detailPenjualan
         .filter((d) => (idTrx && String(d.id_transaksi || '') === idTrx) || (noInv && String(d.no_invoice || '') === noInv))
-        .reduce((s, d) => {
+        .forEach((d) => {
           const rq = Math.max(0, Number(d.qty_retur || 0));
           const q = Math.max(1, Number(d.qty || 1));
-          const sub = Number(d.subtotal_item !== undefined ? d.subtotal_item : (q * Number(d.harga_jual || 0)));
-          return s + (rq > 0 ? Math.round((sub * Math.min(q, rq)) / q) : 0);
-        }, 0);
-      if (dSum > 0) return dSum;
+          const sub = Number(d.subtotal_item !== undefined && d.subtotal_item !== null && d.subtotal_item !== ''
+            ? d.subtotal_item
+            : Math.max(0, (q * Number(d.harga_jual || 0)) - Number(d.diskon_item || 0)));
+          const partRet = rq > 0 ? Math.round((sub * Math.min(q, rq)) / q) : 0;
+          retSub += partRet;
+          remSub += Math.max(0, sub - partRet);
+        });
+      if (retSub > 0) {
+        const curGrand = Math.max(0, Number(p.grand_total || 0));
+        const curSub = Math.max(0, Number(p.subtotal || 0));
+        if (stUp === 'RETUR_SEBAGIAN' && remSub > 0 && curGrand > 0 && curSub > 0 && Math.abs(curSub - remSub) <= 5) {
+          return Math.round(curGrand * (retSub / remSub));
+        }
+        return retSub;
+      }
     }
     return 0;
   }
@@ -5717,6 +5730,9 @@
   }
 
   function _calcPosReturNominal(p, ret, items) {
+    const st = S().AppState;
+    const fromTrx = _calcPosTrxReturNominal(st, p);
+    if (fromTrx > 0) return fromTrx;
     if (ret && ret.isFullRetur) return Number((p && p.grand_total) || 0);
     const partVal = (items || []).reduce((acc, it) => {
       const rq = Number(it.qty_retur || 0);
@@ -5758,11 +5774,7 @@
       return true;
     });
 
-    const totalReturNominal = filtered.reduce((s, p) => {
-      const ret = _extractPosReturInfo(p, st.mutasiStok);
-      const items = ret.isFullRetur ? [] : _getPosItemsForTrx(st, p);
-      return s + _calcPosReturNominal(p, ret, items);
-    }, 0);
+    const totalReturNominal = filtered.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
     const rekapRangeTxt = _formatIndoRangeCaption(filtered, posReturStart, posReturEnd, posReturPeriod);
 
     return `<div class="space-y-4 ons-view-enter">
@@ -5835,7 +5847,7 @@
                 const mem = (st.members || []).find((m) => m.id_member === p.id_member);
                 const items = _getPosItemsForTrx(st, p);
                 const prodText = items.length ? items.map((it) => `${S().esc(it.nama_dagang || it.id_obat)} (${Number(it.qty_retur || it.qty || 1)} ${S().esc(it.satuan || '')})`).join(', ') : 'Lihat Bukti Retur';
-                const retVal = _calcPosReturNominal(p, ret, items);
+                const retVal = _calcPosTrxReturNominal(st, p);
                 return `<tr class="ons-trx-row-retur">
                   <td class="text-xs font-mono-num">${idx + 1}</td>
                   <td class="text-xs font-mono-num whitespace-nowrap">${S().formatTgl(ret.tglRetur || p.tanggal, true)}</td>
@@ -8059,20 +8071,27 @@
     st.carts.push({
       id: 'K' + Date.now().toString().slice(-4),
       label: customLabel || ('Pelanggan #' + (st.carts.length + 1)),
-      channel: 'Toko Fisik / Langsung',
+      channel: 'Toko Fisik',
       id_member: 'UMUM',
       tier_harga: 'UMUM',
+      pelanggan_nama: '',
+      no_wa: '',
+      id_order: '',
       items: [],
+      diskon_mode: 'RP',
       diskon_global: 0,
       diskon_input: 0,
       biaya_servis: 0,
       biaya_embalase: 0,
       ongkos_kirim: 0,
       biaya_lainnya: 0,
+      pajak_ppn: 0,
       dokter_nama: '',
       sales_nama: '',
       kode_eksternal: '',
       catatan: '',
+      tgl_transaksi: '',
+      delivery_info: null,
       held_note: heldNote || '',
       held_at: customLabel ? nowTime : ''
     });
@@ -8115,10 +8134,17 @@
   };
 
   global.submitHoldNewTab = () => {
-    const lbl = (document.getElementById('holdCartLabelInp') || {}).value || '';
-    const note = (document.getElementById('holdCartNoteInp') || {}).value || '';
+    const st = S().AppState;
+    const cur = st.carts[st.activeCartIdx];
+    const lbl = ((document.getElementById('holdCartLabelInp') || {}).value || '').trim();
+    const note = ((document.getElementById('holdCartNoteInp') || {}).value || '').trim();
+    if (cur) {
+      cur.label = lbl || cur.label || ('Antrean #' + (st.activeCartIdx + 1));
+      cur.held_note = note;
+      cur.held_at = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    }
     S().closeModal();
-    global.addPosCartTab(lbl.trim(), note.trim());
+    global.addPosCartTab('', '');
     global.toast('Tab antrean baru dibuka! Antrean sebelumnya tetap aman tersimpan.', 'ok');
   };
 
@@ -10161,6 +10187,11 @@
    */
   global.openCopyResepFromPosModal = () => {
     const st = S().AppState;
+    const curRole = S().getRole ? S().getRole() : ((st.user && st.user.role) || 'Kasir');
+    if (curRole !== 'Pemilik' && curRole !== 'APJ') {
+      global.toast('Hanya Apoteker Penanggung Jawab (APJ) / Pemilik yang berwenang menerbitkan Salinan Resep (p.c.c).', 'warn');
+      return;
+    }
     const cart = st.carts[st.activeCartIdx];
     if (!cart || !cart.items.length) {
       global.toast('Masukkan item obat resep ke keranjang POS terlebih dahulu!', 'warn');
@@ -10236,6 +10267,11 @@
   global.submitCopyResepFromPos = async () => {
     try {
       const st = S().AppState;
+      const curRole = S().getRole ? S().getRole() : ((st.user && st.user.role) || 'Kasir');
+      if (curRole !== 'Pemilik' && curRole !== 'APJ') {
+        global.toast('Hanya Apoteker Penanggung Jawab (APJ) / Pemilik yang berwenang menerbitkan Salinan Resep (p.c.c).', 'warn');
+        return;
+      }
       const cart = st.carts[st.activeCartIdx];
       const namaPasien = ((document.getElementById('crPasien') || {}).value || '').trim();
       if (!namaPasien) throw new Error('Nama pasien wajib diisi!');

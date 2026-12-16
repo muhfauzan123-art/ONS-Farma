@@ -12233,6 +12233,7 @@
     progress: 0,
     statusText: '',
     rawText: '',
+    pdfDigitalText: '',
     summary: null,
     error: ''
   };
@@ -14732,6 +14733,7 @@
     grnScanState.progress = 0;
     grnScanState.statusText = '';
     grnScanState.rawText = '';
+    grnScanState.pdfDigitalText = '';
     grnScanState.pageImages = [];
     grnScanState.summary = null;
     grnScanState.error = '';
@@ -14761,6 +14763,7 @@
       grnScanState.processedDataUrl = dataUrl;
       grnScanState.fileName = fileName || 'Kamera_Faktur.jpg';
       grnScanState.sourceType = 'KAMERA';
+      grnScanState.pdfDigitalText = '';
       grnScanState.pageImages = [];
       grnScanState.rotateDeg = 0;
       grnScanState.error = '';
@@ -14792,7 +14795,11 @@
         const pageTxt = await scanner.recognizeImageText(imgUrl, _updateGrnScanProgressDom);
         if (String(pageTxt || '').trim()) pageTexts.push(String(pageTxt).trim());
       }
-      const text = pageTexts.join('\n');
+      const ocrText = pageTexts.join('\n').trim();
+      const digitalPrefix = (grnScanState.sourceType === 'PDF' && grnScanState.pdfDigitalText)
+        ? String(grnScanState.pdfDigitalText).trim()
+        : '';
+      const text = [digitalPrefix, ocrText].filter(Boolean).join('\n');
       grnScanState.rawText = text;
       grnScanState.scanning = false;
       if (!String(text || '').trim()) {
@@ -14823,21 +14830,30 @@
       grnScanState.sourceType = 'PDF';
       grnScanState.previewDataUrl = '';
       grnScanState.processedDataUrl = '';
+      grnScanState.pdfDigitalText = '';
       grnScanState.scanning = true;
       global.renderActiveView();
       try {
         const pdfRes = await scanner.extractFromPdfFile(file, _updateGrnScanProgressDom);
-        if (pdfRes.source === 'PDF_TEXT') {
-          grnScanState.rawText = pdfRes.text;
+        const digitalText = (pdfRes && pdfRes.text) ? String(pdfRes.text).trim() : '';
+        if (pdfRes && pdfRes.source === 'PDF_TEXT') {
+          grnScanState.rawText = digitalText;
           grnScanState.scanning = false;
-          global.parseGrnOcrToForm(pdfRes.text);
+          global.parseGrnOcrToForm(digitalText);
           return;
         }
-        if (pdfRes.pageImages && pdfRes.pageImages.length) {
+        if (pdfRes && pdfRes.pageImages && pdfRes.pageImages.length) {
+          grnScanState.pdfDigitalText = (pdfRes.source === 'PDF_HYBRID' || digitalText) ? digitalText : '';
           grnScanState.pageImages = pdfRes.pageImages;
           grnScanState.previewDataUrl = pdfRes.pageImages[0];
           grnScanState.processedDataUrl = pdfRes.pageImages[0];
           await global.runGrnImageScan();
+          return;
+        }
+        if (digitalText) {
+          grnScanState.rawText = digitalText;
+          grnScanState.scanning = false;
+          global.parseGrnOcrToForm(digitalText);
           return;
         }
         grnScanState.scanning = false;
@@ -14854,6 +14870,7 @@
 
     // File Gambar (JPG / PNG / WebP / HEIC)
     grnScanState.sourceType = 'FOTO';
+    grnScanState.pdfDigitalText = '';
     grnScanState.pageImages = [];
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -14883,10 +14900,11 @@
     const scanner = global.ONSInvoiceScanner;
     if (scanner && typeof scanner.parseInvoiceText === 'function') {
       const parsed = scanner.parseInvoiceText(raw, st.masterObat, st.supplierPbf);
-      if (parsed.header.no_faktur_pbf) grnHeader.no_faktur_pbf = parsed.header.no_faktur_pbf;
-      if (parsed.header.no_sp && !grnHeader.id_sp) grnHeader.no_sp = parsed.header.no_sp;
-      if (parsed.header.id_pbf && !grnHeader.id_sp) grnHeader.id_pbf = parsed.header.id_pbf;
-      if (parsed.header.tgl_jatuh_tempo) grnHeader.tgl_jatuh_tempo = parsed.header.tgl_jatuh_tempo;
+      if (parsed.header && parsed.header.no_faktur_pbf) grnHeader.no_faktur_pbf = parsed.header.no_faktur_pbf;
+      if (parsed.header && parsed.header.no_sp && !grnHeader.id_sp) grnHeader.no_sp = parsed.header.no_sp;
+      if (parsed.header && parsed.header.id_pbf && !grnHeader.id_sp) grnHeader.id_pbf = parsed.header.id_pbf;
+      if (parsed.header && parsed.header.tgl_faktur) grnHeader.tgl_faktur = parsed.header.tgl_faktur;
+      if (parsed.header && parsed.header.tgl_jatuh_tempo) grnHeader.tgl_jatuh_tempo = parsed.header.tgl_jatuh_tempo;
       if (parsed.header.diskon_pbf > 0) grnHeader.diskon_pbf = parsed.header.diskon_pbf;
       if (parsed.header.status_bayar) grnHeader.status_bayar = parsed.header.status_bayar;
 
@@ -15472,6 +15490,7 @@
       grnItems = [];
       grnScanState.panelOpen = false;
       grnScanState.rawText = '';
+      grnScanState.pdfDigitalText = '';
       grnScanState.summary = null;
       grnScanState.previewDataUrl = '';
       grnScanState.processedDataUrl = '';
@@ -18328,7 +18347,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.140.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.141.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

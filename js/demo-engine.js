@@ -859,7 +859,7 @@
     const isoToday = toLocalYmd(nowDt);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.141.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1258,24 +1258,48 @@
       const matchBr = (x) => !activeBr || activeBr === 'ALL' || !x.cabang_id || String(x.cabang_id) === activeBr;
       const permsMap = db.rbac_permissions || {};
       const uidBoot = (tokenPayload && (tokenPayload.uid || tokenPayload.id_user)) || '';
-      const dbUserBoot = uidBoot ? (db.users || []).find((u) => String(u.id_user) === String(uidBoot)) : null;
+      const unameBoot = String((tokenPayload && (tokenPayload.u || tokenPayload.username)) || '').trim().toLowerCase();
+      const dbUserBoot = uidBoot
+        ? (db.users || []).find((u) => String(u.id_user) === String(uidBoot))
+        : (unameBoot ? (db.users || []).find((u) => String(u.username || '').trim().toLowerCase() === unameBoot) : null);
+      const effectiveUidBoot = uidBoot || (dbUserBoot && dbUserBoot.id_user) || '';
       const bootUser = Object.assign({}, tokenPayload || {}, {
         custom_role: (dbUserBoot && dbUserBoot.custom_role) || (tokenPayload && tokenPayload.custom_role) || '',
         jabatan: (dbUserBoot && dbUserBoot.jabatan) || (tokenPayload && tokenPayload.jabatan) || '',
-        hak_akses: (uidBoot && permsMap[uidBoot]) || (tokenPayload && tokenPayload.hak_akses) || null
+        hak_akses: (effectiveUidBoot && permsMap[effectiveUidBoot]) || (tokenPayload && tokenPayload.hak_akses) || null
       });
+      let cfgBoot = {};
       let blindCashBoot = true;
       try {
-        const cfgBoot = db.profil_usaha && db.profil_usaha.config_json ? JSON.parse(db.profil_usaha.config_json) : {};
+        cfgBoot = db.profil_usaha && db.profil_usaha.config_json ? JSON.parse(db.profil_usaha.config_json) : {};
         blindCashBoot = (cfgBoot.blind_cash_count !== undefined ? cfgBoot.blind_cash_count : cfgBoot.blind_count_tutup_shift) !== false;
       } catch (_) {}
+      const resolveBootPerms = () => {
+        if (role === 'Pemilik' || role === 'APJ') return ['*'];
+        if (Array.isArray(bootUser.hak_akses) && bootUser.hak_akses.length > 0) return bootUser.hak_akses;
+        const customRoles = Array.isArray(cfgBoot.custom_roles) ? cfgBoot.custom_roles : [];
+        const roleMatchName = String(bootUser.custom_role || bootUser.jabatan || role || '').trim().toLowerCase();
+        if (customRoles.length && roleMatchName) {
+          const cr = customRoles.find((x) => x && String(x.name || x.nama || '').trim().toLowerCase() === roleMatchName);
+          const crPerms = cr && (Array.isArray(cr.perms) ? cr.perms : (Array.isArray(cr.permissions) ? cr.permissions : null));
+          if (Array.isArray(crPerms)) return crPerms;
+        }
+        const ovr = cfgBoot.role_perms_overrides;
+        if (ovr && typeof ovr === 'object') {
+          const rKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
+          if (Array.isArray(ovr[rKey])) return ovr[rKey];
+        }
+        return [];
+      };
+      const bootPerms = resolveBootPerms();
+      const canSeeDelegatedStaffDir = role !== 'Pemilik' && role !== 'APJ' && bootPerms.some((p) => p === 'users' || p === 'users:jadwal');
       const rawActShift = (db.shift_history || []).find((s) => String(s.status_shift || '').toUpperCase() === 'TERBUKA' && matchBr(s)) || null;
       return {
         user: bootUser,
         epoch: db.epoch,
         cabang_id: activeBr,
         store_profile: db.profil_usaha || defaultProfilUsaha(),
-        rbac_permissions: (role === 'Pemilik' || role === 'APJ') ? permsMap : (uidBoot && permsMap[uidBoot] ? { [uidBoot]: permsMap[uidBoot] } : {}),
+        rbac_permissions: (role === 'Pemilik' || role === 'APJ') ? permsMap : (effectiveUidBoot && permsMap[effectiveUidBoot] ? { [effectiveUidBoot]: permsMap[effectiveUidBoot] } : {}),
         staff_directory: (role === 'Pemilik' || role === 'APJ') ? (db.users || []).map((u) => ({
           id_user: u.id_user,
           username: u.username,
@@ -1289,7 +1313,15 @@
           custom_role: String(u.custom_role || '').trim(),
           is_buyer_po: u.is_buyer_po === true || /^(YA|TRUE|1)$/i.test(String(u.is_buyer_po || '').trim()),
           status_aktif: u.status_aktif || 'AKTIF'
-        })) : [],
+        })) : (canSeeDelegatedStaffDir ? (db.users || []).map((u) => ({
+          id_user: u.id_user,
+          nama_lengkap: u.nama_lengkap,
+          role: u.role,
+          cabang_id: u.cabang_id || 'ONS-01',
+          jabatan: String(u.jabatan || '').trim(),
+          custom_role: String(u.custom_role || '').trim(),
+          status_aktif: u.status_aktif || 'AKTIF'
+        })) : []),
         audit_system: db.audit_system || null,
         master_obat: db.master_obat.map((o) => maskRow(o, role)),
         stok_batch: db.stok_batch.filter(matchBr).map((b) => maskRow(b, role)),
@@ -1322,7 +1354,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.140.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.141.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,

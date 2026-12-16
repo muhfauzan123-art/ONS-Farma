@@ -1003,7 +1003,7 @@
       result.meta.unmatchedLines.push('Deteksi angka/batch ditemukan tetapi nama obat belum cocok dengan Master Obat.');
     }
 
-    const hdrKeys = ['no_faktur_pbf', 'no_sp', 'id_pbf', 'tgl_jatuh_tempo', 'diskon_pbf', 'ppn_masukan', 'status_bayar'];
+    const hdrKeys = ['no_faktur_pbf', 'no_sp', 'id_pbf', 'tgl_faktur', 'tgl_jatuh_tempo', 'diskon_pbf', 'ppn_masukan', 'status_bayar'];
     result.meta.detectedHeaderFields = hdrKeys.filter((k) => Boolean(result.header[k])).length;
     result.meta.matchedItemsCount = chunks.length;
 

@@ -11068,10 +11068,7 @@ html.dark .ons-kpi-meter {
   transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Light-mode readability improvement for muted slate-400 text inside app shell */
-html:not(.dark) #mainViewSlot .text-slate-400,
-html:not(.dark) .ons-modal-box .text-slate-400,
-html:not(.dark) .ons-topbar .text-slate-400,
-html:not(.dark) .ons-sidebar .text-slate-400 {
+/* Light-mode readability improvement for muted slate-400 text inside app shell (replaces html:not(.dark) #mainViewSlot .text-slate-400 with low-specificity :where() so Tailwind .hover:text-* & .group-hover:text-* utilities win) */
+:where(html:not(.dark)) :where(#mainViewSlot, .ons-modal-box, .ons-topbar, .ons-sidebar) .text-slate-400:where(:not(:hover)) {
   color: #64748B;
 }

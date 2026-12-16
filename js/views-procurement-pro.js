@@ -46,6 +46,7 @@
       return;
     }
     if (typeof global.playFeedback === 'function') global.playFeedback('key');
+    _pruneSpSelectedIds();
     if (typeof global.renderActiveView === 'function') global.renderActiveView();
   };
 
@@ -69,6 +70,7 @@
       spDateTo = isoToday;
     }
     if (typeof global.playFeedback === 'function') global.playFeedback('key');
+    _pruneSpSelectedIds();
     if (typeof global.renderActiveView === 'function') global.renderActiveView();
   };
 
@@ -273,6 +275,44 @@
   }
 
   async function persistSpPreviewGlobalAndPresets(baseGlobalObj, presetList) {
+    const st = S() && S().AppState;
+    const ls = global.localStorage;
+    let prevPresetsRaw = null;
+    let prevConfigRaw = null;
+    try {
+      if (ls) {
+        prevPresetsRaw = ls.getItem(SP_PREVIEW_PRESETS_KEY);
+        prevConfigRaw = ls.getItem(SP_PREVIEW_CONFIG_KEY);
+      }
+    } catch (_) {}
+    const hadSharedSync = Boolean(st && st.sharedSync && typeof st.sharedSync === 'object');
+    const prevSharedSyncObj = st ? st.sharedSync : undefined;
+    const hadSharedConfigKey = hadSharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, 'sp_preview_config');
+    let prevSharedConfigVal;
+    if (hadSharedConfigKey) {
+      try { prevSharedConfigVal = JSON.parse(JSON.stringify(st.sharedSync.sp_preview_config)); } catch (_) { prevSharedConfigVal = st.sharedSync.sp_preview_config; }
+    }
+
+    const rollbackPreviewPersist = () => {
+      try {
+        if (ls) {
+          if (prevPresetsRaw === null) ls.removeItem(SP_PREVIEW_PRESETS_KEY);
+          else ls.setItem(SP_PREVIEW_PRESETS_KEY, prevPresetsRaw);
+          if (prevConfigRaw === null) ls.removeItem(SP_PREVIEW_CONFIG_KEY);
+          else ls.setItem(SP_PREVIEW_CONFIG_KEY, prevConfigRaw);
+        }
+      } catch (_) {}
+      if (st) {
+        if (!hadSharedSync) {
+          st.sharedSync = prevSharedSyncObj;
+        } else if (hadSharedConfigKey) {
+          st.sharedSync.sp_preview_config = prevSharedConfigVal;
+        } else {
+          delete st.sharedSync.sp_preview_config;
+        }
+      }
+    };
+
     const cleanPresets = sanitizeSpPreviewPresetList(presetList);
     writeLocalSpPreviewPresets(cleanPresets);
     const baseObj = (baseGlobalObj && typeof baseGlobalObj === 'object')
@@ -280,16 +320,23 @@
       : { is_reset: true, updated_at: new Date().toISOString() };
     const payload = Object.assign({}, baseObj, { saved_presets: cleanPresets });
     writeLocalSpPreviewConfigRaw(payload);
-    if (!S().AppState.sharedSync || typeof S().AppState.sharedSync !== 'object') S().AppState.sharedSync = {};
-    S().AppState.sharedSync.sp_preview_config = payload;
+    if (st) {
+      if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
+      st.sharedSync.sp_preview_config = payload;
+    }
     const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
     if (hasSession && API() && typeof API().callApi === 'function') {
-      await API().callApi('sync.saveSharedState', {
-        kv_key: 'sp_preview_config',
-        mode: 'replace',
-        items: payload,
-        cabang_id: (S().AppState && S().AppState.cabangId) || 'ONS-01'
-      }, { isWrite: true });
+      try {
+        await API().callApi('sync.saveSharedState', {
+          kv_key: 'sp_preview_config',
+          mode: 'replace',
+          items: payload,
+          cabang_id: (st && st.cabangId) || 'ONS-01'
+        }, { isWrite: true });
+      } catch (err) {
+        rollbackPreviewPersist();
+        throw err;
+      }
     }
     return { globalPayload: payload, presets: cleanPresets };
   }
@@ -1079,6 +1126,15 @@
     });
   }
 
+  function _pruneSpSelectedIds(activeRows) {
+    if (!spSelectedIds.size) return;
+    const rows = Array.isArray(activeRows) ? activeRows : (_getFilteredSuratPesanan ? _getFilteredSuratPesanan() : (S().AppState.suratPesanan || []));
+    const activeIds = new Set(rows.map((sp) => sp && sp.id_sp).filter(Boolean));
+    Array.from(spSelectedIds).forEach((id) => {
+      if (!activeIds.has(id)) spSelectedIds.delete(id);
+    });
+  }
+
   function renderSuratPesananTab() {
     const st = S().AppState;
     const prof = (S().getStoreProfile && S().getStoreProfile()) || {};
@@ -1112,6 +1168,7 @@
     const archiveQueryOnlyCount = qTokens.length ? allSp.filter((sp) => matchSpQuery(sp, qTokens)).length : 0;
 
     const rows = _getFilteredSuratPesanan();
+    _pruneSpSelectedIds(rows);
 
     if (spSearchRestoreSel) {
       const restore = spSearchRestoreSel;
@@ -1501,8 +1558,11 @@
               <tbody>
                 ${rows.length ? rows.map((sp, idx) => {
                   const items = parseSpItems(sp);
-                  const done = String(sp.status_sp || '').toUpperCase() === 'SELESAI_DITERIMA';
-                  const isBatal = String(sp.status_sp || '').toUpperCase() === 'DIBATALKAN';
+                  const sttUp = String(sp.status_sp || '').toUpperCase();
+                  const done = sttUp === 'SELESAI_DITERIMA';
+                  const isPartial = sttUp === 'DITERIMA_SEBAGIAN';
+                  const isDeleteLocked = done || isPartial;
+                  const isBatal = sttUp === 'DIBATALKAN';
                   const isEditLocked = _isSpEditLocked(sp);
                   const itemPreview = items.slice(0, 2).map((x) => {
                     const q = Number(x.qty || x.qty_pesan || 0);
@@ -1579,7 +1639,7 @@
                           <button type="button" onclick="window.markSpClosed('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 dark:text-emerald-400 font-semibold" title="Tandai Selesai">&#10003;</button>
                           <button type="button" onclick="window.confirmCancelSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40" title="Batalkan SP">&times;</button>
                         ` : ''}
-                        ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-300 dark:border-rose-800 font-bold" title="Hapus SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>` : ''}
+                        ${!isDeleteLocked ? `<button type="button" onclick="window.deleteSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-300 dark:border-rose-800 font-bold" title="Hapus SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>` : ''}
                       </div>
                     </td>
                   </tr>`;
@@ -1921,9 +1981,10 @@
   // ==========================
   // EKSPOR GLOBAL HANDLERS
   // ==========================
-  global.setSpFilterStatus = (v) => { spFilterStatus = v || 'SEMUA'; global.renderActiveView(); };
+  global.setSpFilterStatus = (v) => { spFilterStatus = v || 'SEMUA'; _pruneSpSelectedIds(); global.renderActiveView(); };
   global.setSpSearchQ = (v, inpEl) => {
     spSearchQ = v || '';
+    _pruneSpSelectedIds();
     if (inpEl && typeof inpEl.selectionStart === 'number') {
       spSearchRestoreSel = { start: inpEl.selectionStart, end: inpEl.selectionEnd };
     } else if (v === '') {
@@ -1937,12 +1998,14 @@
     spFilterPbf = '';
     spDateFrom = '';
     spDateTo = '';
+    _pruneSpSelectedIds();
     global.renderActiveView();
   };
   global.setSpDateRange = (which, val) => {
     if (which === 'from') spDateFrom = val || '';
     else if (which === 'to') spDateTo = val || '';
     else if (which === 'clear') { spDateFrom = ''; spDateTo = ''; }
+    _pruneSpSelectedIds();
     global.renderActiveView();
   };
   global.toggleSelectSpRow = (idSp, checked) => {
@@ -1956,11 +2019,14 @@
     } else {
       visibleSp.forEach((sp) => spSelectedIds.add(sp.id_sp));
     }
+    _pruneSpSelectedIds(visibleSp);
     global.renderActiveView();
   };
   global.exportSpList = (fmt) => {
     const baseList = _getFilteredSuratPesanan ? _getFilteredSuratPesanan() : (S().AppState.suratPesanan || []);
-    const allSp = baseList.filter((sp) => !spSelectedIds.size || spSelectedIds.has(sp.id_sp));
+    _pruneSpSelectedIds(baseList);
+    const selectedVisible = baseList.filter((sp) => spSelectedIds.has(sp.id_sp));
+    const allSp = selectedVisible.length ? selectedVisible : baseList;
     const rows = allSp.map((sp, i) => ({
       no: i + 1,
       tanggal: (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || String(sp.tanggal || sp.tgl_sp || '').slice(0, 10),
@@ -2543,12 +2609,14 @@
 
   global.setSpFilterPbf = (pbfId) => {
     spFilterPbf = pbfId || '';
+    _pruneSpSelectedIds();
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
     else global.renderActiveView();
   };
 
   global.setSpFilterGol = (gol) => {
     spFilterGol = gol || 'SEMUA';
+    _pruneSpSelectedIds();
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
     else global.renderActiveView();
   };
@@ -2988,7 +3056,8 @@
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
-    const done = String(sp.status_sp || '').toUpperCase() === 'SELESAI_DITERIMA';
+    const sttUp = String(sp.status_sp || '').toUpperCase();
+    const isDeleteLocked = sttUp === 'SELESAI_DITERIMA' || sttUp === 'DITERIMA_SEBAGIAN';
     const isEditLocked = _isSpEditLocked(sp);
     const items = parseSpItems(sp);
     const pbf = (st.supplierPbf || []).find((p) => p.id_pbf === sp.id_pbf || p.nama_pbf === sp.nama_pbf) || {};
@@ -3003,7 +3072,7 @@
           <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak / Preview A4</button>
           ${!isEditLocked ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">Edit SP</button>` : ''}
           <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Duplikat</button>
-          ${!done ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
+          ${!isDeleteLocked ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
       </div>
@@ -3258,8 +3327,10 @@
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Data Surat Pesanan tidak ditemukan.', 'warn');
-    const done = String(sp.status_sp || '').toUpperCase() === 'SELESAI_DITERIMA';
-    const isBatal = String(sp.status_sp || '').toUpperCase() === 'DIBATALKAN';
+    const sttUp = String(sp.status_sp || '').toUpperCase();
+    const done = sttUp === 'SELESAI_DITERIMA';
+    const isDeleteLocked = done || sttUp === 'DITERIMA_SEBAGIAN';
+    const isBatal = sttUp === 'DIBATALKAN';
     const isEditLocked = _isSpEditLocked(sp);
     const isNarc = String(sp.golongan_sp || '').toUpperCase() === 'NARKOTIKA';
 
@@ -3336,7 +3407,7 @@
             <button type="button" onclick="window.confirmCancelSp('${safeIdJs}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Batalkan SP</button>
             <button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>
           ` : ''}
-          ${!done ? `<button type="button" onclick="window.deleteSp('${safeIdJs}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
+          ${!isDeleteLocked ? `<button type="button" onclick="window.deleteSp('${safeIdJs}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
         </div>
       </div>
@@ -3362,8 +3433,9 @@
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
-    if (String(sp.status_sp || '').toUpperCase() === 'SELESAI_DITERIMA') {
-      return global.toast('Surat Pesanan yang sudah selesai diterima / berfaktur tidak dapat dihapus.', 'warn');
+    const sttUp = String(sp.status_sp || '').toUpperCase();
+    if (sttUp === 'SELESAI_DITERIMA' || sttUp === 'DITERIMA_SEBAGIAN') {
+      return global.toast('Surat Pesanan yang sudah diterima (penuh/sebagian) atau berfaktur tidak dapat dihapus.', 'warn');
     }
     const confirmed = await window.onsConfirmDelete({
       title: 'Konfirmasi Hapus Surat Pesanan',
@@ -3389,12 +3461,17 @@
   });
 
   global.deleteBulkSelectedSp = () => withProLock('deleteBulkSelectedSp', async () => {
+    const baseList = _getFilteredSuratPesanan ? _getFilteredSuratPesanan() : (S().AppState.suratPesanan || []);
+    _pruneSpSelectedIds(baseList);
     if (!spSelectedIds.size) return global.toast('Pilih minimal 1 Surat Pesanan untuk dihapus.', 'warn');
     const st = S().AppState;
-    const selectedList = Array.from(spSelectedIds).map((id) => (st.suratPesanan || []).find((x) => x.id_sp === id)).filter(Boolean);
-    const nonDeletable = selectedList.filter((x) => String(x.status_sp || '').toUpperCase() === 'SELESAI_DITERIMA');
+    const selectedList = Array.from(spSelectedIds).map((id) => baseList.find((x) => x.id_sp === id) || (st.suratPesanan || []).find((x) => x.id_sp === id)).filter(Boolean);
+    const nonDeletable = selectedList.filter((x) => {
+      const sttUp = String(x.status_sp || '').toUpperCase();
+      return sttUp === 'SELESAI_DITERIMA' || sttUp === 'DITERIMA_SEBAGIAN';
+    });
     if (nonDeletable.length > 0) {
-      return global.toast(`${nonDeletable.length} SP yang sudah SELESAI/berfaktur tidak dapat dihapus. Hapus centang pada SP tersebut.`, 'warn');
+      return global.toast(`${nonDeletable.length} SP yang sudah diterima (SELESAI/DITERIMA_SEBAGIAN) tidak dapat dihapus. Hapus centang pada SP tersebut.`, 'warn');
     }
     const confirmed = await window.onsConfirmDelete({
       title: 'Konfirmasi Hapus Massal',
