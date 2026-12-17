@@ -320,6 +320,14 @@
       if (_isLegacySensitive(db.audit_system.apj_nama)) { db.audit_system.apj_nama = 'Apoteker Penanggung Jawab'; changed = true; }
       if (_isLegacySensitive(db.audit_system.apj_sipa)) { db.audit_system.apj_sipa = '-'; changed = true; }
     }
+    if (db.audit_system_branches && typeof db.audit_system_branches === 'object') {
+      Object.keys(db.audit_system_branches).forEach((bKey) => {
+        const bAud = db.audit_system_branches[bKey];
+        if (!bAud || typeof bAud !== 'object') return;
+        if (_isLegacySensitive(bAud.apj_nama)) { bAud.apj_nama = 'Apoteker Penanggung Jawab'; changed = true; }
+        if (_isLegacySensitive(bAud.apj_sipa)) { bAud.apj_sipa = '-'; changed = true; }
+      });
+    }
     if (Array.isArray(db.master_obat)) {
       db.master_obat.forEach((o) => {
         const hu = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
@@ -600,6 +608,130 @@
     } catch (_) {
       return {};
     }
+  }
+
+  function _canonDemoJsonVal(v) {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) return '[' + v.map(_canonDemoJsonVal).join(',') + ']';
+    const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort();
+    return '{' + keys.map((k) => JSON.stringify(k) + ':' + _canonDemoJsonVal(v[k])).join(',') + '}';
+  }
+
+  function _demoDefBranch() {
+    return (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) ? String(global.ONS_CONFIG.DEFAULT_BRANCH) : 'ONS-01';
+  }
+
+  function _getDemoSharedBucket(db, branchId, createIfMissing) {
+    const defBr = _demoDefBranch();
+    const rawBr = String(branchId || defBr).trim();
+    const br = (!rawBr || rawBr.toUpperCase() === 'ALL') ? defBr : rawBr;
+    if (br === defBr) {
+      if (!db.shared_sync || typeof db.shared_sync !== 'object') {
+        if (!createIfMissing) return {};
+        db.shared_sync = {};
+      }
+      return db.shared_sync;
+    }
+    if (!db.shared_sync_branches || typeof db.shared_sync_branches !== 'object') {
+      if (!createIfMissing) return {};
+      db.shared_sync_branches = {};
+    }
+    if (!db.shared_sync_branches[br] || typeof db.shared_sync_branches[br] !== 'object') {
+      if (!createIfMissing) return {};
+      db.shared_sync_branches[br] = {};
+    }
+    return db.shared_sync_branches[br];
+  }
+
+  function _getDemoAuditChecklistState(db, cabangId) {
+    const defBr = _demoDefBranch();
+    const rawBr = String(cabangId || defBr).trim();
+    const br = (!rawBr || rawBr.toUpperCase() === 'ALL') ? defBr : rawBr;
+    const branchStaff = (db.users || []).filter((u) => !u.cabang_id || u.cabang_id === 'ALL' || u.cabang_id === br);
+    const pickStaff = (rName, defObj) =>
+      branchStaff.find((u) => u.role === rName && String(u.status_aktif || 'AKTIF').toUpperCase() === 'AKTIF')
+      || branchStaff.find((u) => u.role === rName)
+      || (db.users || []).find((u) => u.role === rName && String(u.status_aktif || 'AKTIF').toUpperCase() === 'AKTIF')
+      || (db.users || []).find((u) => u.role === rName)
+      || defObj;
+    const uApj = pickStaff('APJ', { id_user: 'USR-002', nama_lengkap: 'Apoteker Penanggung Jawab', no_sipa: '-' });
+    const uKas = pickStaff('Kasir', { id_user: 'USR-003', nama_lengkap: 'Kasir Operasional' });
+    const def = {
+      cabang_id: br,
+      apj_user_id: uApj.id_user,
+      apj_nama: uApj.nama_lengkap,
+      apj_sipa: uApj.no_sipa || '-',
+      kasir_user_id: uKas.id_user,
+      kasir_nama: uKas.nama_lengkap,
+      catatan_audit: 'Pemeriksaan rutin CDOB & kesiapan stok harian.',
+      updated_at: isoToday + 'T07:55:00Z',
+      updated_by: uApj.nama_lengkap,
+      items: [
+        { id: 'AUDC-1', label: 'Verifikasi Laci Narkotika', checked: true, pj_role: 'APJ', pj_nama: uApj.nama_lengkap, keterangan: 'Terkunci ganda & kartu stok sesuai' },
+        { id: 'AUDC-2', label: 'Prioritas Jual Batch FEFO', checked: true, pj_role: 'Kasir', pj_nama: uKas.nama_lengkap, keterangan: 'Batch ED terdekat diprioritaskan di POS' },
+        { id: 'AUDC-3', label: 'Order SP PBF Sebelum 14:00', checked: false, pj_role: 'APJ', pj_nama: uApj.nama_lengkap, keterangan: 'Menunggu approval SP harian' }
+      ]
+    };
+    const saved = (br === defBr)
+      ? ((db && db.audit_system && typeof db.audit_system === 'object' && Array.isArray(db.audit_system.items)) ? db.audit_system : null)
+      : ((db && db.audit_system_branches && db.audit_system_branches[br] && typeof db.audit_system_branches[br] === 'object' && Array.isArray(db.audit_system_branches[br].items)) ? db.audit_system_branches[br] : null);
+    if (!saved) return def;
+    return Object.assign({}, def, saved, {
+      cabang_id: br,
+      items: Array.isArray(saved.items) && saved.items.length ? saved.items : def.items
+    });
+  }
+
+  function _encodeDemoErxToken(cabangId, dokterHint, ttlDays) {
+    const defBr = _demoDefBranch();
+    const rawBr = String(cabangId || defBr).trim();
+    const cleanBr = (!rawBr || rawBr.toUpperCase() === 'ALL') ? defBr : rawBr;
+    const days = Math.max(1, Math.min(90, Number(ttlDays || 30)));
+    const nowSec = Math.floor(Date.now() / 1000);
+    const payload = {
+      t: 'erx1',
+      br: cleanBr,
+      doc: String(dokterHint || '').trim().slice(0, 60),
+      iat: nowSec,
+      exp: nowSec + (days * 86400)
+    };
+    const jsonStr = JSON.stringify(payload);
+    let b64 = '';
+    try {
+      if (typeof btoa === 'function') b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+      else if (typeof Buffer !== 'undefined') b64 = Buffer.from(jsonStr, 'utf8').toString('base64');
+    } catch (_) {}
+    const b64u = String(b64).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return 'ERX1.' + b64u + '.DEMO';
+  }
+
+  function _parseDemoErxToken(tok) {
+    const raw = String(tok || '').trim();
+    if (!raw || raw.indexOf('ERX1.') !== 0) return null;
+    const parts = raw.split('.');
+    const defBr = _demoDefBranch();
+    if (parts.length === 3 && parts[1] && parts[1] !== 'DEMO') {
+      try {
+        let b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        const bin = _safeB64(b64);
+        const jsonStr = (function () {
+          try { return decodeURIComponent(escape(bin)); } catch (_) { return bin; }
+        })();
+        const p = JSON.parse(jsonStr);
+        if (p && typeof p === 'object') {
+          const nowSec = Math.floor(Date.now() / 1000);
+          if (p.exp && Number(p.exp) < nowSec) return null;
+          const pBr = String(p.br || p.cabang_id || defBr).trim();
+          return {
+            br: (!pBr || pBr.toUpperCase() === 'ALL') ? defBr : pBr,
+            doc: String(p.doc || ''),
+            exp: Number(p.exp || 0)
+          };
+        }
+      } catch (_) {}
+    }
+    return { br: defBr, doc: '', exp: 0 };
   }
 
   function _getDemoStoreProfile(db, cabangId) {
@@ -1024,27 +1156,55 @@
     return false;
   }
 
-  function _filterDemoSharedSync(db, role, userId, tokenPayload) {
-    const src = (db.shared_sync && typeof db.shared_sync === 'object') ? db.shared_sync : {};
+  function _filterDemoSharedSync(db, role, userId, tokenPayload, branchScope) {
+    const defBr = _demoDefBranch();
+    const scopeStr = String(branchScope || defBr).trim();
+    const isAllScope = scopeStr.toUpperCase() === 'ALL';
+    const buckets = isAllScope
+      ? [(_getDemoSharedBucket(db, defBr, false))].concat(
+        (db.shared_sync_branches && typeof db.shared_sync_branches === 'object')
+          ? Object.keys(db.shared_sync_branches).filter((b) => b !== defBr).map((b) => db.shared_sync_branches[b])
+          : []
+      )
+      : [_getDemoSharedBucket(db, scopeStr, false)];
     const out = {};
-    Object.keys(src).forEach((k) => {
-      const pol = _DEMO_SHARED_KV_POLICY[k];
-      if (!pol) return;
-      const canRead = pol.read.includes(role) || _hasDemoSharedKvDelegatedPerm(db, k, role, userId, tokenPayload);
-      if (!canRead) return;
-      if (Array.isArray(src[k])) {
-        out[k] = src[k].slice();
-        if (role !== 'Pemilik' && role !== 'APJ' && k === 'purchase_plans') {
-          out[k] = out[k].map((plan) => {
-            if (!plan || typeof plan !== 'object') return plan;
-            const cp = Object.assign({}, plan);
-            ['harga_beli', 'hpp', 'hpp_terakhir', 'hpp_avg', 'estimasi_total', 'subtotal'].forEach((ck) => delete cp[ck]);
-            return cp;
-          });
+    const seenArrIds = {};
+    buckets.forEach((src) => {
+      if (!src || typeof src !== 'object') return;
+      Object.keys(src).forEach((k) => {
+        const pol = _DEMO_SHARED_KV_POLICY[k];
+        if (!pol) return;
+        const canRead = pol.read.includes(role) || _hasDemoSharedKvDelegatedPerm(db, k, role, userId, tokenPayload);
+        if (!canRead) return;
+        if (Array.isArray(src[k])) {
+          if (!isAllScope) {
+            out[k] = src[k].slice();
+          } else {
+            if (!Array.isArray(out[k])) out[k] = [];
+            if (!seenArrIds[k]) seenArrIds[k] = new Set();
+            const idKey = pol.idKey || '';
+            src[k].forEach((item) => {
+              const dedupKey = (idKey && item && item[idKey] !== undefined && item[idKey] !== '')
+                ? String(item[idKey])
+                : JSON.stringify(item);
+              if (!seenArrIds[k].has(dedupKey)) {
+                seenArrIds[k].add(dedupKey);
+                out[k].push(item);
+              }
+            });
+          }
+          if (role !== 'Pemilik' && role !== 'APJ' && k === 'purchase_plans' && Array.isArray(out[k])) {
+            out[k] = out[k].map((plan) => {
+              if (!plan || typeof plan !== 'object') return plan;
+              const cp = Object.assign({}, plan);
+              ['harga_beli', 'hpp', 'hpp_terakhir', 'hpp_avg', 'estimasi_total', 'subtotal'].forEach((ck) => delete cp[ck]);
+              return cp;
+            });
+          }
+        } else if (pol.isObject && src[k] && typeof src[k] === 'object') {
+          out[k] = isAllScope ? Object.assign({}, out[k] || {}, src[k]) : Object.assign({}, src[k]);
         }
-      } else if (pol.isObject && src[k] && typeof src[k] === 'object') {
-        out[k] = Object.assign({}, src[k]);
-      }
+      });
     });
     return out;
   }
@@ -1540,7 +1700,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.155.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -1905,15 +2065,23 @@
 
     if (action === 'auth.erxLinkPreview') {
       const tok = String((d && d.e_resep_token) || '').trim();
-      if (!tok || tok.indexOf('ERX1.') !== 0) {
+      const tokInfo = _parseDemoErxToken(tok);
+      if (!tokInfo) {
         throw new Error('Token E-Resep tidak valid atau sudah kedaluwarsa. Minta tautan resmi bertanda tangan dari Apoteker (APJ).');
       }
-      return { valid: true, cabang_id: 'ONS-01', expires_at: new Date(Date.now() + 30 * 86400000).toISOString(), existing: null };
+      return {
+        valid: true,
+        cabang_id: tokInfo.br || _demoDefBranch(),
+        dokter_hint: tokInfo.doc || '',
+        expires_at: tokInfo.exp ? new Date(tokInfo.exp * 1000).toISOString() : new Date(Date.now() + 30 * 86400000).toISOString(),
+        existing: null
+      };
     }
 
     if (action === 'auth.erxSubmitDoctor') {
       const tok = String((d && d.e_resep_token) || '').trim();
-      if (!tok || tok.indexOf('ERX1.') !== 0) {
+      const tokInfo = _parseDemoErxToken(tok);
+      if (!tokInfo) {
         throw new Error('Token E-Resep dokter tidak valid atau kedaluwarsa.');
       }
       if (!d || !d.nama_pasien || !d.dokter_asal || !d.catatan_resep) {
@@ -1923,7 +2091,7 @@
       db.rekam_klinis.unshift({
         id_klinis: idKlinis,
         tanggal: new Date().toISOString(),
-        cabang_id: 'ONS-01',
+        cabang_id: tokInfo.br || _demoDefBranch(),
         nama_pasien: String(d.nama_pasien).slice(0, 120),
         no_wa_pasien: String(d.no_wa_pasien || '').slice(0, 20),
         dokter_asal: String(d.dokter_asal).slice(0, 120),
@@ -1931,6 +2099,7 @@
         alergi_pasien: String(d.alergi_pasien || '-').slice(0, 200),
         layanan_jenis: 'E_RESEP_DOKTER',
         soap_notes: String(d.catatan_resep || '').slice(0, 1500),
+        etiket_json: Array.isArray(d.obat_list) ? JSON.stringify(d.obat_list.slice(0, 25)) : undefined,
         e_resep_token: tok,
         status_klinis: 'ANTRIAN_VALIDASI_APJ'
       });
@@ -1940,7 +2109,11 @@
     }
 
     if (action === 'klinis.issueErxToken') {
-      return { ok: true, e_resep_token: 'ERX1.DEMO.' + Date.now().toString(36).toUpperCase(), ttl_days: 30 };
+      const erxBr = (role === 'Pemilik' && d && d.cabang_id && String(d.cabang_id).toUpperCase() !== 'ALL')
+        ? String(d.cabang_id).trim()
+        : (cabang || _demoDefBranch());
+      const ttl = Math.max(1, Math.min(90, Number((d && d.ttl_days) || 30)));
+      return { ok: true, e_resep_token: _encodeDemoErxToken(erxBr, d && d.dokter_hint, ttl), ttl_days: ttl };
     }
 
     if (action === 'auth.verifyPin') {
@@ -2010,6 +2183,7 @@
       const bootUser = Object.assign({}, tokenPayload || {}, {
         custom_role: (dbUserBoot && dbUserBoot.custom_role) || (tokenPayload && tokenPayload.custom_role) || '',
         jabatan: (dbUserBoot && dbUserBoot.jabatan) || (tokenPayload && tokenPayload.jabatan) || '',
+        jadwal_delegated: Boolean(dbUserBoot && (dbUserBoot.jadwal_delegated === true || /^(YA|TRUE|1)$/i.test(String(dbUserBoot.jadwal_delegated || '').trim()))),
         hak_akses: hasExplicitBootPerms
           ? ((effectiveUidBoot && Object.prototype.hasOwnProperty.call(permsMap, effectiveUidBoot) && Array.isArray(permsMap[effectiveUidBoot]))
             ? permsMap[effectiveUidBoot]
@@ -2077,7 +2251,7 @@
         epoch: db.epoch,
         cabang_id: activeBr,
         store_profile: _sanitizeDemoStoreProfileForRole(bootProf, role),
-        rbac_permissions: (role === 'Pemilik' || role === 'APJ') ? permsMap : (effectiveUidBoot && Object.prototype.hasOwnProperty.call(permsMap, effectiveUidBoot) ? { [effectiveUidBoot]: permsMap[effectiveUidBoot] } : {}),
+        rbac_permissions: (role === 'Pemilik' || role === 'APJ') ? permsMap : {},
         staff_directory: (role === 'Pemilik' || role === 'APJ') ? (db.users || []).map((u) => ({
           id_user: u.id_user,
           username: u.username,
@@ -2090,6 +2264,7 @@
           jabatan: String(u.jabatan || '').trim(),
           custom_role: String(u.custom_role || '').trim(),
           is_buyer_po: u.is_buyer_po === true || /^(YA|TRUE|1)$/i.test(String(u.is_buyer_po || '').trim()),
+          jadwal_delegated: u.jadwal_delegated === true || /^(YA|TRUE|1)$/i.test(String(u.jadwal_delegated || '').trim()),
           status_aktif: u.status_aktif || 'AKTIF'
         })) : (canSeeDelegatedStaffDir ? (db.users || []).filter(matchBr).map((u) => ({
           id_user: u.id_user,
@@ -2098,9 +2273,10 @@
           cabang_id: u.cabang_id || 'ONS-01',
           jabatan: String(u.jabatan || '').trim(),
           custom_role: String(u.custom_role || '').trim(),
+          jadwal_delegated: u.jadwal_delegated === true || /^(YA|TRUE|1)$/i.test(String(u.jadwal_delegated || '').trim()),
           status_aktif: u.status_aktif || 'AKTIF'
         })) : []),
-        audit_system: db.audit_system || null,
+        audit_system: _getDemoAuditChecklistState(db, activeBr),
         master_obat: db.master_obat.map((o) => maskRow(o, role)),
         stok_batch: db.stok_batch.filter(matchBr).map((b) => maskRow(b, role)),
         members: (db.members || []).filter(matchBr).map((m) => maskRow(m, role)),
@@ -2109,7 +2285,7 @@
         cold_chain: (db.cold_chain || []).filter(matchBr),
         rekam_klinis: (db.rekam_klinis || []).filter(matchBr).map((r) => maskRow(r, role)),
         penjualan: (db.penjualan || []).filter(matchBr).map((p) => Object.assign(maskRow(p, role), { struk_sig: p.no_invoice ? ('DEMOSIG_' + String(p.no_invoice).slice(-6)) : '' })),
-        erx_signed_token: (role === 'Pemilik' || role === 'APJ') ? 'ERX1.DEMO.SIGNEDTOKEN' : '',
+        erx_signed_token: (role === 'Pemilik' || role === 'APJ') ? _encodeDemoErxToken(activeBr, '', 30) : '',
         detail_penjualan: enrichedDetails.filter(matchBr),
         mutasi_stok: (db.mutasi_stok || []).filter(matchBr).map((m) => maskRow(m, role)),
         omnichannel_orders: (db.omnichannel_orders || []).filter(matchBr),
@@ -2125,14 +2301,15 @@
         copy_resep: (db.copy_resep || []).filter(matchBr),
         pemeriksaan_pasien: (db.pemeriksaan_pasien || []).filter(matchBr),
         mutasi_cabang: (db.mutasi_cabang || []).filter((mc) => {
+          if (role === 'Pemilik') return true;
           if (!activeBr || activeBr === 'ALL') return true;
           if (!mc.cabang_asal && !mc.cabang_tujuan && !mc.cabang_id) return true;
           return mc.cabang_asal === activeBr || mc.cabang_tujuan === activeBr || mc.cabang_id === activeBr;
         }).map((mc) => maskRow(mc, role, 'MUTASI_ANTAR_CABANG')),
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
-        shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload),
+        shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.155.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -4698,10 +4875,11 @@
       let kvDrawerKm = 0;
       let kvDrawerKk = 0;
       let kvDrawerCount = 0;
-      const cdListDemo = (db.shared_sync && Array.isArray(db.shared_sync.cash_drawer_tx)) ? db.shared_sync.cash_drawer_tx : [];
+      const cdBucketDemo = _getDemoSharedBucket(db, shiftBranch, false);
+      const cdListDemo = Array.isArray(cdBucketDemo.cash_drawer_tx) ? cdBucketDemo.cash_drawer_tx : [];
       cdListDemo.forEach((cd) => {
         if (!cd || typeof cd !== 'object') return;
-        if ((String(cd.cabang_id || 'ONS-01').trim() || 'ONS-01') !== String(shiftBranch)) return;
+        if ((String(cd.cabang_id || shiftBranch).trim() || shiftBranch) !== String(shiftBranch)) return;
         const cdSid = String(cd.shift_id || '').trim();
         if (row && cdSid && cdSid !== 'SHF-AKTIF') {
           if (cdSid !== String(row.id_shift || '')) return;
@@ -5001,7 +5179,8 @@
           jabatan: String(u.jabatan || '').trim(),
           custom_role: String(u.custom_role || '').trim(),
           is_buyer_po: u.is_buyer_po === true || /^(YA|TRUE|1)$/i.test(String(u.is_buyer_po || '').trim()),
-          hak_akses: permsMap[u.id_user] || null
+          jadwal_delegated: u.jadwal_delegated === true || /^(YA|TRUE|1)$/i.test(String(u.jadwal_delegated || '').trim()),
+          hak_akses: Array.isArray(permsMap[u.id_user]) ? permsMap[u.id_user] : (permsMap[u.id_user] || null)
         });
         delete clean.pin_code;
         delete clean.pin;
@@ -5013,7 +5192,7 @@
       return {
         items: (db.users || []).map(_stripDemoUserAuth),
         rbac_permissions: permsMap,
-        audit_system: db.audit_system || null
+        audit_system: _getDemoAuditChecklistState(db, _demoDefBranch())
       };
     }
     if (action === 'users.save' || action === 'user.save') {
@@ -5025,7 +5204,16 @@
       const idx = targetId ? db.users.findIndex((u) => String(u.id_user) === targetId) : -1;
       const clash = db.users.find((u, i) => i !== idx && String(u.username || '').toLowerCase() === uname.toLowerCase());
       if (clash) throw new Error('Username "' + uname + '" sudah dipakai akun lain.');
-      const parseBuyerPo = (v) => v === true || /^(YA|TRUE|1)$/i.test(String(v || '').trim());
+      const parseBoolFlag = (v) => v === true || /^(YA|TRUE|1)$/i.test(String(v === undefined || v === null ? '' : v).trim());
+      let permsArrayDemo = null;
+      if (d && Array.isArray(d.hak_akses)) {
+        permsArrayDemo = d.hak_akses.map((x) => String(x || '').trim()).filter(Boolean);
+      } else if (d && typeof d.hak_akses === 'string' && d.hak_akses.trim()) {
+        try {
+          const pHakD = JSON.parse(d.hak_akses.trim());
+          if (Array.isArray(pHakD)) permsArrayDemo = pHakD.map((x) => String(x || '').trim()).filter(Boolean);
+        } catch (_) {}
+      }
       if (d.pin_baru !== undefined && String(d.pin_baru).trim() !== '' && !/^\d{6}$/.test(String(d.pin_baru).trim())) {
         const ePinFmt = new Error('PIN Otorisasi wajib tepat 6 digit angka.');
         ePinFmt.statusCode = 400;
@@ -5084,7 +5272,20 @@
         const nextNoHp = d.no_hp !== undefined ? String(d.no_hp || '').trim() : String(old.no_hp || '').trim();
         const nextJabatan = d.jabatan !== undefined ? String(d.jabatan || '').trim() : String(old.jabatan || '').trim();
         const nextCustomRole = d.custom_role !== undefined ? String(d.custom_role || '').trim() : String(old.custom_role || '').trim();
-        const nextIsBuyerPo = d.is_buyer_po !== undefined ? parseBuyerPo(d.is_buyer_po) : parseBuyerPo(old.is_buyer_po);
+        const nextIsBuyerPo = d.is_buyer_po !== undefined ? parseBoolFlag(d.is_buyer_po) : parseBoolFlag(old.is_buyer_po);
+        let nextJadwalDelegated = false;
+        if (nextRole !== 'Pemilik' && nextRole !== 'APJ') {
+          if (d.jadwal_delegated !== undefined) {
+            nextJadwalDelegated = parseBoolFlag(d.jadwal_delegated);
+          } else if (d.hak_akses === null) {
+            nextJadwalDelegated = false;
+          } else if (Array.isArray(permsArrayDemo)) {
+            const hasJdwD = permsArrayDemo.some((p) => p === 'users:jadwal' || p === 'users');
+            nextJadwalDelegated = hasJdwD ? parseBoolFlag(old.jadwal_delegated) : false;
+          } else {
+            nextJadwalDelegated = parseBoolFlag(old.jadwal_delegated);
+          }
+        }
         const updatedUser = Object.assign({}, old, {
           username: uname,
           nama_lengkap: nama,
@@ -5096,6 +5297,7 @@
           jabatan: nextJabatan,
           custom_role: nextCustomRole,
           is_buyer_po: nextIsBuyerPo,
+          jadwal_delegated: nextJadwalDelegated,
           status_aktif: d.status_aktif || old.status_aktif || 'AKTIF'
         });
         if (d.pin_baru && String(d.pin_baru).trim()) {
@@ -5111,10 +5313,18 @@
             delete db.rbac_permissions[old.username];
             delete db.rbac_permissions[String(old.username).toLowerCase()];
           }
-        } else if (Array.isArray(d.hak_akses)) {
-          db.rbac_permissions[updatedUser.id_user] = d.hak_akses.slice();
+        } else if (Array.isArray(permsArrayDemo)) {
+          delete db.rbac_permissions[uname];
+          delete db.rbac_permissions[uname.toLowerCase()];
+          if (old.username) {
+            delete db.rbac_permissions[old.username];
+            delete db.rbac_permissions[String(old.username).toLowerCase()];
+          }
+          db.rbac_permissions[updatedUser.id_user] = permsArrayDemo.slice();
         }
         if (!Array.isArray(db.de_pejabat)) db.de_pejabat = [];
+        const targetAudState = _getDemoAuditChecklistState(db, updatedUser.cabang_id);
+        let dirtyUserAud = false;
         if (updatedUser.role === 'APJ' || updatedUser.id_user === 'USR-002') {
           let pejApj = db.de_pejabat.find((p) => p.UserId === updatedUser.id_user || (updatedUser.id_user === 'USR-002' && p.ID === 'PEJ-01'));
           if (pejApj) {
@@ -5125,9 +5335,10 @@
           } else if (updatedUser.role === 'APJ') {
             db.de_pejabat.push({ ID: 'PEJ-' + Date.now().toString().slice(-5), UserId: updatedUser.id_user, Nama: nama, Jabatan: 'Apoteker Penanggung Jawab (APJ)', NoSIPA: updatedUser.no_sipa || '-', Email: 'apj+' + uname + '@onsfarma.id', Aktif: updatedUser.status_aktif === 'AKTIF' ? 'YA' : 'TIDAK' });
           }
-          if (db.audit_system && (db.audit_system.apj_user_id === updatedUser.id_user || updatedUser.id_user === 'USR-002')) {
-            db.audit_system.apj_nama = nama;
-            db.audit_system.apj_sipa = updatedUser.no_sipa || '-';
+          if (targetAudState && (targetAudState.apj_user_id === updatedUser.id_user || updatedUser.id_user === 'USR-002')) {
+            targetAudState.apj_nama = nama;
+            targetAudState.apj_sipa = updatedUser.no_sipa || '-';
+            dirtyUserAud = true;
           }
         } else if (updatedUser.role === 'Pemilik' || updatedUser.id_user === 'USR-001') {
           let pejPem = db.de_pejabat.find((p) => p.UserId === updatedUser.id_user || (updatedUser.id_user === 'USR-001' && p.ID === 'PEJ-02'));
@@ -5145,19 +5356,28 @@
         } else {
           db.de_pejabat.forEach((p) => { if (String(p.UserId || '') === String(updatedUser.id_user)) p.Aktif = 'TIDAK'; });
         }
-        if (updatedUser.role === 'Kasir' && db.audit_system && (db.audit_system.kasir_user_id === updatedUser.id_user || updatedUser.id_user === 'USR-003')) {
-          db.audit_system.kasir_nama = nama;
+        if (updatedUser.role === 'Kasir' && targetAudState && (targetAudState.kasir_user_id === updatedUser.id_user || updatedUser.id_user === 'USR-003')) {
+          targetAudState.kasir_nama = nama;
+          dirtyUserAud = true;
+        }
+        if (dirtyUserAud) {
+          const audBrSave = (!updatedUser.cabang_id || String(updatedUser.cabang_id).toUpperCase() === 'ALL') ? _demoDefBranch() : String(updatedUser.cabang_id).trim();
+          if (audBrSave === _demoDefBranch()) db.audit_system = targetAudState;
+          else {
+            if (!db.audit_system_branches || typeof db.audit_system_branches !== 'object') db.audit_system_branches = {};
+            db.audit_system_branches[audBrSave] = targetAudState;
+          }
         }
         db.audit_log.unshift({
           id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: updatedUser.cabang_id,
           aksi: 'USER_UPDATED', entitas: 'PENGGUNA_CABANG', entitas_id: updatedUser.id_user,
-          diff_sebelum_json: JSON.stringify({ username: old.username, nama_lengkap: old.nama_lengkap, role: old.role, no_hp: old.no_hp || '', jabatan: old.jabatan || '', custom_role: old.custom_role || '', is_buyer_po: !!old.is_buyer_po }),
-          diff_sesudah_json: JSON.stringify({ username: uname, nama_lengkap: nama, role: updatedUser.role, no_hp: nextNoHp, jabatan: nextJabatan, custom_role: nextCustomRole, is_buyer_po: nextIsBuyerPo, hak_akses_count: Array.isArray(d.hak_akses) ? d.hak_akses.length : 'default' })
+          diff_sebelum_json: JSON.stringify({ username: old.username, nama_lengkap: old.nama_lengkap, role: old.role, no_hp: old.no_hp || '', jabatan: old.jabatan || '', custom_role: old.custom_role || '', is_buyer_po: !!old.is_buyer_po, jadwal_delegated: !!old.jadwal_delegated }),
+          diff_sesudah_json: JSON.stringify({ username: uname, nama_lengkap: nama, role: updatedUser.role, no_hp: nextNoHp, jabatan: nextJabatan, custom_role: nextCustomRole, is_buyer_po: nextIsBuyerPo, jadwal_delegated: nextJadwalDelegated, hak_akses_count: Array.isArray(permsArrayDemo) ? permsArrayDemo.length : 'default' })
         });
         db.epoch++;
         saveDb(db);
         const safeUpd = _stripDemoSavedUser(updatedUser);
-        return { ok: true, mode: 'UPDATED', id_user: updatedUser.id_user, username: uname, user: safeUpd, item: safeUpd, rbac_permissions: db.rbac_permissions, audit_system: db.audit_system };
+        return { ok: true, mode: 'UPDATED', id_user: updatedUser.id_user, username: uname, user: safeUpd, item: safeUpd, rbac_permissions: db.rbac_permissions, audit_system: _getDemoAuditChecklistState(db, updatedUser.cabang_id) };
       }
 
       if (!d.password_baru) throw new Error('Kata sandi awal wajib diisi untuk akun baru.');
@@ -5178,6 +5398,7 @@
         nextNum++;
         newId = 'USR-' + String(nextNum).padStart(3, '0');
       }
+      const newJadwalDelegated = (newRole !== 'Pemilik' && newRole !== 'APJ') ? parseBoolFlag(d.jadwal_delegated) : false;
       const usr = {
         id_user: newId,
         username: uname,
@@ -5190,7 +5411,8 @@
         no_hp: String(d.no_hp || '').trim(),
         jabatan: String(d.jabatan || '').trim(),
         custom_role: String(d.custom_role || '').trim(),
-        is_buyer_po: parseBuyerPo(d.is_buyer_po),
+        is_buyer_po: parseBoolFlag(d.is_buyer_po),
+        jadwal_delegated: newJadwalDelegated,
         status_aktif: d.status_aktif || 'AKTIF'
       };
       db.users.push(usr);
@@ -5211,18 +5433,20 @@
         delete db.rbac_permissions[newId];
         delete db.rbac_permissions[uname];
         delete db.rbac_permissions[uname.toLowerCase()];
-      } else if (Array.isArray(d.hak_akses)) {
-        db.rbac_permissions[newId] = d.hak_akses.slice();
+      } else if (Array.isArray(permsArrayDemo)) {
+        delete db.rbac_permissions[uname];
+        delete db.rbac_permissions[uname.toLowerCase()];
+        db.rbac_permissions[newId] = permsArrayDemo.slice();
       }
       db.audit_log.unshift({
         id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: usr.cabang_id,
         aksi: 'USER_CREATED', entitas: 'PENGGUNA_CABANG', entitas_id: newId,
-        diff_sesudah_json: JSON.stringify({ username: uname, nama_lengkap: nama, role: usr.role, no_hp: usr.no_hp, jabatan: usr.jabatan, custom_role: usr.custom_role, is_buyer_po: usr.is_buyer_po })
+        diff_sesudah_json: JSON.stringify({ username: uname, nama_lengkap: nama, role: usr.role, no_hp: usr.no_hp, jabatan: usr.jabatan, custom_role: usr.custom_role, is_buyer_po: usr.is_buyer_po, jadwal_delegated: usr.jadwal_delegated })
       });
       db.epoch++;
       saveDb(db);
       const safeNew = _stripDemoSavedUser(usr);
-      return { ok: true, mode: 'CREATED', id_user: newId, username: uname, user: safeNew, item: safeNew, rbac_permissions: db.rbac_permissions, audit_system: db.audit_system };
+      return { ok: true, mode: 'CREATED', id_user: newId, username: uname, user: safeNew, item: safeNew, rbac_permissions: db.rbac_permissions, audit_system: _getDemoAuditChecklistState(db, usr.cabang_id) };
     }
     if (action === 'users.changeCredentials') return { ok: true, pesan: 'Sandi/PIN diperbarui pada sesi lokal!' };
     if (action === 'auth.logout') return { ok: true, revoked: true };
@@ -5628,7 +5852,14 @@
     }
     if (action === 'discount.list') {
       const brF = _resolveBillBrFilterDemo();
-      return { items: (db.potongan || []).filter((p) => _matchBillBrDemo(p, brF)) };
+      const defBrDisc = _demoDefBranch();
+      return {
+        items: (db.potongan || []).filter((p) => {
+          const pCab = String((p && p.cabang_id) || defBrDisc).trim() || defBrDisc;
+          if (pCab.toUpperCase() === 'ALL') return true;
+          return _matchBillBrDemo(p, brF);
+        })
+      };
     }
     if (action === 'discount.save') {
       const nilaiRaw = Number(d && d.Nilai !== undefined ? d.Nilai : 0);
@@ -6309,9 +6540,16 @@
         }));
       return { items: itemsAud };
     }
-    if (action === 'audit.getChecklist') return db.audit_system;
+    if (action === 'audit.getChecklist') {
+      const audReadBr = (role !== 'Pemilik') ? cabang : String((d && d.cabang_id) || sessBranchRaw || _demoDefBranch());
+      return _getDemoAuditChecklistState(db, audReadBr);
+    }
     if (action === 'audit.saveChecklist') {
-      const cur = db.audit_system || {};
+      const defBrAud = _demoDefBranch();
+      const audWriteBr = (role === 'Pemilik' && d && d.cabang_id && String(d.cabang_id).toUpperCase() !== 'ALL')
+        ? String(d.cabang_id).trim()
+        : ((cabang && String(cabang).toUpperCase() !== 'ALL') ? cabang : defBrAud);
+      const cur = _getDemoAuditChecklistState(db, audWriteBr);
       const effAuditPerms = _resolveDemoEffectivePerms(db, role, userId, tokenPayload);
       const canEditMeta = role === 'Pemilik' || role === 'APJ' || effAuditPerms.indexOf('settings:audit') !== -1;
       const itemsIn = Array.isArray(d.items) ? d.items : (cur.items || []);
@@ -6334,8 +6572,8 @@
       const apjSipa = canEditMeta && d.apj_sipa !== undefined ? (String(d.apj_sipa).trim() || cur.apj_sipa) : cur.apj_sipa;
       const kasirNama = canEditMeta && d.kasir_nama !== undefined ? (String(d.kasir_nama).trim() || cur.kasir_nama) : cur.kasir_nama;
 
-      db.audit_system = {
-        cabang_id: cabang,
+      const nextAudState = {
+        cabang_id: audWriteBr,
         apj_user_id: apjUid,
         apj_nama: apjNama,
         apj_sipa: apjSipa,
@@ -6346,6 +6584,12 @@
         updated_by: userNama || userId,
         items: cleanItems
       };
+      if (audWriteBr === defBrAud) {
+        db.audit_system = nextAudState;
+      } else {
+        if (!db.audit_system_branches || typeof db.audit_system_branches !== 'object') db.audit_system_branches = {};
+        db.audit_system_branches[audWriteBr] = nextAudState;
+      }
 
       if (role === 'Pemilik' && d.sync_staff_accounts !== false) {
         const apjAcc = db.users.find((u) => u.id_user === apjUid) || db.users.find((u) => u.role === 'APJ');
@@ -6365,19 +6609,20 @@
       }
 
       db.audit_log.unshift({
-        id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: db.audit_system.cabang_id,
-        aksi: 'AUDIT_CHECKLIST_UPDATED', entitas: 'SYSTEM_AUDIT', entitas_id: db.audit_system.cabang_id,
+        id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: audWriteBr,
+        aksi: 'AUDIT_CHECKLIST_UPDATED', entitas: 'SYSTEM_AUDIT', entitas_id: audWriteBr,
         diff_sebelum_json: JSON.stringify({ apj_nama: cur.apj_nama, kasir_nama: cur.kasir_nama }),
         diff_sesudah_json: JSON.stringify({ apj_nama: apjNama, kasir_nama: kasirNama, checked: cleanItems.filter((x) => x.checked).length + '/' + cleanItems.length })
       });
       db.epoch++;
       saveDb(db);
-      const auditRes = { ok: true, audit_system: db.audit_system };
+      const auditRes = { ok: true, audit_system: nextAudState };
       if (role === 'Pemilik' || role === 'APJ') {
         auditRes.staff_directory = (db.users || []).map((u) => ({
           id_user: u.id_user, username: u.username, nama_lengkap: u.nama_lengkap, role: u.role, cabang_id: u.cabang_id, no_sipa: u.no_sipa,
           no_hp: String(u.no_hp || '').trim(), jabatan: String(u.jabatan || '').trim(), custom_role: String(u.custom_role || '').trim(),
           is_buyer_po: u.is_buyer_po === true || /^(YA|TRUE|1)$/i.test(String(u.is_buyer_po || '').trim()),
+          jadwal_delegated: u.jadwal_delegated === true || /^(YA|TRUE|1)$/i.test(String(u.jadwal_delegated || '').trim()),
           status_aktif: u.status_aktif
         }));
       } else if (effAuditPerms.indexOf('users') !== -1 || effAuditPerms.indexOf('users:jadwal') !== -1) {
@@ -6390,6 +6635,7 @@
             cabang_id: u.cabang_id || cabang,
             jabatan: String(u.jabatan || '').trim(),
             custom_role: String(u.custom_role || '').trim(),
+            jadwal_delegated: u.jadwal_delegated === true || /^(YA|TRUE|1)$/i.test(String(u.jadwal_delegated || '').trim()),
             status_aktif: u.status_aktif || 'AKTIF'
           }));
       }
@@ -7263,6 +7509,20 @@
             if (!pIn || typeof pIn !== 'object' || Array.isArray(pIn)) throw new Error('Format config_json harus berupa objek JSON.');
             inCfg = pIn;
           }
+          const defBrProf = _demoDefBranch();
+          if (targetProfBr !== defBrProf) {
+            const centralCfg = _parseDemoProfileCfg((db && db.profil_usaha && db.profil_usaha.config_json) || '');
+            const hasGlobalWriteDiff = _DEMO_GLOBAL_PROFILE_CFG_KEYS.some((gk) => {
+              if (!Object.prototype.hasOwnProperty.call(inCfg, gk) || inCfg[gk] === undefined) return false;
+              if (!Object.prototype.hasOwnProperty.call(centralCfg, gk)) return true;
+              return _canonDemoJsonVal(inCfg[gk]) !== _canonDemoJsonVal(centralCfg[gk]);
+            });
+            if (hasGlobalWriteDiff) {
+              const eGlob = new Error('Pengaturan operasional global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama (' + defBrProf + ').');
+              eGlob.statusCode = 403;
+              throw eGlob;
+            }
+          }
           const mergedCfg = Object.assign({}, exCfg, inCfg);
           ['role_perms_overrides', 'custom_roles'].forEach((govKey) => {
             if (Object.prototype.hasOwnProperty.call(exCfg, govKey)) mergedCfg[govKey] = exCfg[govKey];
@@ -7328,7 +7588,7 @@
     }
 
     if (action === 'cabang.transferList') {
-      const brFilter = cabId || '';
+      const brFilter = (role === 'Pemilik' && d && d.all) ? '' : (cabId || '');
       const rawRows = (db.mutasi_cabang || []).filter((r) => !brFilter || r.cabang_asal === brFilter || r.cabang_tujuan === brFilter);
       const maskedRows = rawRows.map((r) => maskRow(r, role, 'MUTASI_ANTAR_CABANG'));
       return { items: maskedRows };
@@ -8002,6 +8262,9 @@
         if (Array.isArray(db.users) && db.users.length) fresh.users = db.users;
         if (db.rbac_permissions && typeof db.rbac_permissions === 'object') fresh.rbac_permissions = db.rbac_permissions;
         if (db.shared_sync && typeof db.shared_sync === 'object') fresh.shared_sync = db.shared_sync;
+        if (db.shared_sync_branches && typeof db.shared_sync_branches === 'object') fresh.shared_sync_branches = db.shared_sync_branches;
+        if (db.audit_system && typeof db.audit_system === 'object') fresh.audit_system = db.audit_system;
+        if (db.audit_system_branches && typeof db.audit_system_branches === 'object') fresh.audit_system_branches = db.audit_system_branches;
         ensureV11Seed(fresh);
         fresh.audit_log.unshift({
           id_audit: 'AUD-DEMO-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: cabang,
@@ -8063,13 +8326,22 @@
       });
 
       if (!db.shared_sync || typeof db.shared_sync !== 'object') db.shared_sync = {};
-      [
+      const _resetSharedOpKeys = [
         'cash_drawer_tx', 'lost_sales', 'purchase_plans',
         'manual_utang', 'manual_piutang', 'ttf_piutang',
         'opname_hist', 'internal_transfers', 'presensi_logs', 'tele_refill'
-      ].forEach((kvKey) => {
+      ];
+      _resetSharedOpKeys.forEach((kvKey) => {
         delete db.shared_sync[kvKey];
       });
+      if (db.shared_sync_branches && typeof db.shared_sync_branches === 'object') {
+        Object.keys(db.shared_sync_branches).forEach((bKey) => {
+          const bMap = db.shared_sync_branches[bKey];
+          if (bMap && typeof bMap === 'object') {
+            _resetSharedOpKeys.forEach((kvKey) => { delete bMap[kvKey]; });
+          }
+        });
+      }
       db.epoch = Number(db.epoch || 1) + 1;
       saveDb(db);
 
@@ -8103,7 +8375,8 @@
     }
 
     if (action === 'sync.getSharedState') {
-      return { shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload) };
+      const readBrKv = (role !== 'Pemilik') ? cabang : String((d && d.cabang_id) || sessBranchRaw || _demoDefBranch());
+      return { shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, readBrKv) };
     }
 
     if (action === 'sync.saveSharedState') {
@@ -8112,7 +8385,13 @@
       if (!pol) throw new Error('Kunci sinkronisasi tidak dikenal: ' + kvKey);
       const canWriteKv = pol.write.includes(role) || _hasDemoSharedKvDelegatedPerm(db, kvKey, role, userId, tokenPayload);
       if (!canWriteKv) throw new Error('AKSES DITOLAK: Role ' + role + ' tidak berhak mengubah ' + kvKey);
-      if (!db.shared_sync || typeof db.shared_sync !== 'object') db.shared_sync = {};
+      const defBrKv = _demoDefBranch();
+      const writeBrKv = (role === 'Pemilik')
+        ? ((d && d.cabang_id && String(d.cabang_id).toUpperCase() !== 'ALL')
+          ? String(d.cabang_id).trim()
+          : ((sessBranchRaw && sessBranchRaw.toUpperCase() !== 'ALL') ? sessBranchRaw : defBrKv))
+        : cabang;
+      const targetSharedBucket = _getDemoSharedBucket(db, writeBrKv, true);
       const _normPresDateD = (raw) => {
         const s = String(raw == null ? '' : raw).trim();
         return s ? s.slice(0, 10) : '';
@@ -8180,8 +8459,8 @@
       let rejectedCrossStaff = 0;
       let kasirIgnoredExisting = 0;
       if (pol.isObject) {
-        const curObj = (db.shared_sync[kvKey] && typeof db.shared_sync[kvKey] === 'object' && !Array.isArray(db.shared_sync[kvKey]))
-          ? Object.assign({}, db.shared_sync[kvKey]) : {};
+        const curObj = (targetSharedBucket[kvKey] && typeof targetSharedBucket[kvKey] === 'object' && !Array.isArray(targetSharedBucket[kvKey]))
+          ? Object.assign({}, targetSharedBucket[kvKey]) : {};
         if (kasirAppendOnly) {
           const srcKasirObj = (d && d.mode === 'append' && d.item && typeof d.item === 'object' && !Array.isArray(d.item))
             ? d.item
@@ -8196,16 +8475,16 @@
             }
             nextObjK[kk] = srcKasirObj[kk];
           });
-          db.shared_sync[kvKey] = nextObjK;
+          targetSharedBucket[kvKey] = nextObjK;
         } else if (d && d.mode === 'append' && d.item && typeof d.item === 'object' && !Array.isArray(d.item)) {
-          db.shared_sync[kvKey] = Object.assign({}, curObj, d.item);
+          targetSharedBucket[kvKey] = Object.assign({}, curObj, d.item);
         } else {
           const srcObj = (d && d.items && typeof d.items === 'object' && !Array.isArray(d.items))
             ? d.items : ((d && d.item && typeof d.item === 'object' && !Array.isArray(d.item)) ? d.item : {});
-          db.shared_sync[kvKey] = Object.assign({}, srcObj);
+          targetSharedBucket[kvKey] = Object.assign({}, srcObj);
         }
       } else {
-        const curList = Array.isArray(db.shared_sync[kvKey]) ? db.shared_sync[kvKey].slice() : [];
+        const curList = Array.isArray(targetSharedBucket[kvKey]) ? targetSharedBucket[kvKey].slice() : [];
         let nextList;
         if (d && d.mode === 'append' && d.item && typeof d.item === 'object') {
           let itemToSave = d.item;
@@ -8336,11 +8615,11 @@
             nextList = reqArr;
           }
         }
-        db.shared_sync[kvKey] = nextList.slice(-pol.limit);
+        targetSharedBucket[kvKey] = nextList.slice(-pol.limit);
       }
       db.epoch = Number(db.epoch || 1) + 1;
       saveDb(db);
-      const outSyncDemo = { ok: true, kv_key: kvKey, items: db.shared_sync[kvKey], updated_at: nowIso };
+      const outSyncDemo = { ok: true, kv_key: kvKey, items: targetSharedBucket[kvKey], updated_at: nowIso };
       if (rejectedCrossStaff > 0) {
         outSyncDemo.rejected_cross_staff = rejectedCrossStaff;
         outSyncDemo.warning = rejectedCrossStaff + ' entri presensi staf lain ditolak.';

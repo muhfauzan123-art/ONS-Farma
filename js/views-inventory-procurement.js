@@ -245,14 +245,41 @@
   const DOKTER_EXTRA_KEY = 'ONS_DOKTER_EXTRA_V1';
   const SUPPLIER_EXTRA_KEY = 'ONS_SUPPLIER_EXTRA_V1';
 
-  function _syncConfigPatchSafe(patchObj, warnLabel) {
-    if (typeof S().syncConfigPatch !== 'function') return;
-    Promise.resolve(S().syncConfigPatch(patchObj)).catch((e) => {
+  function _canWriteObatInv() {
+    if (S().canSeeFinancialCost && S().canSeeFinancialCost()) return true;
+    if (typeof S().canEditMasterObat === 'function') return S().canEditMasterObat();
+    return Boolean(S().canAccessSubTab && S().canAccessSubTab('obat', 'obat'));
+  }
+
+  function _canWriteDokterInv() {
+    if (S().canSeeFinancialCost && S().canSeeFinancialCost()) return true;
+    if (typeof S().canEditMasterDokter === 'function') return S().canEditMasterDokter();
+    const perms = (typeof S().getUserPermissions === 'function') ? S().getUserPermissions() : [];
+    return perms.includes('obat') || perms.includes('obat:dokter') || perms.includes('kontak:dokter');
+  }
+
+  function _canWriteSupplierInv() {
+    if (S().canSeeFinancialCost && S().canSeeFinancialCost()) return true;
+    if (typeof S().canEditSupplierPbf === 'function') return S().canEditSupplierPbf();
+    return Boolean(S().canAccessSubTab && (S().canAccessSubTab('obat', 'supplier') || S().canAccessSubTab('kontak', 'supplier') || S().canAccessSubTab('faktur', 'pbf')));
+  }
+
+  function _syncConfigPatchSafe(patchObj, warnLabel, opts) {
+    if (typeof S().syncConfigPatch !== 'function') return Promise.resolve();
+    return Promise.resolve(S().syncConfigPatch(patchObj)).catch((e) => {
+      if (opts && typeof opts.onRollback === 'function') {
+        try { opts.onRollback(e); } catch (_) {}
+      }
+      const msg = (e && e.message) ? String(e.message) : 'Koneksi terganggu';
       if (typeof console !== 'undefined' && console.warn) {
-        console.warn('[syncConfigPatch]', warnLabel, (e && e.message) || e);
+        console.warn('[syncConfigPatch]', warnLabel, msg);
       }
       if (typeof global.toast === 'function') {
-        global.toast(warnLabel + ' disimpan lokal, gagal sinkron ke server: ' + ((e && e.message) || 'Koneksi terganggu'), 'warn');
+        const isAuthBlock = /akses ditolak|cabang sekunder|wewenang/i.test(msg);
+        global.toast(
+          isAuthBlock ? msg : `${warnLabel} gagal sinkron ke server (perubahan dibatalkan): ${msg}`,
+          isAuthBlock ? 'err' : 'warn'
+        );
       }
     });
   }
@@ -269,17 +296,37 @@
   }
   function _saveSalesStaffList(list) {
     const clean = Array.isArray(list) ? list : [];
+    const prev = _readJsonLs(SALES_STAFF_KEY, []);
     _writeJsonLs(SALES_STAFF_KEY, clean);
-    _syncConfigPatchSafe({ sales_staff: clean }, 'Daftar sales');
+    _syncConfigPatchSafe({ sales_staff: clean }, 'Daftar sales', {
+      onRollback: () => {
+        _writeJsonLs(SALES_STAFF_KEY, Array.isArray(prev) ? prev : []);
+        if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      }
+    });
   }
   global.getOnsSalesStaffList = _getSalesStaffList;
 
-  let _extraSyncTimer = null;
+  const _extraSyncTimers = {};
   function _getExtraMapMerged(storageKey) {
     const lsMap = _readJsonLs(storageKey, {});
+    const lsObj = (lsMap && typeof lsMap === 'object' && !Array.isArray(lsMap)) ? Object.assign({}, lsMap) : {};
     const st = S() && S().AppState;
-    const cloudBucket = (st && st.sharedSync && st.sharedSync.extra_master_meta && st.sharedSync.extra_master_meta[storageKey]) || {};
-    return Object.assign({}, cloudBucket, (lsMap && typeof lsMap === 'object') ? lsMap : {});
+    const hasCloudRoot = Boolean(st && st.sharedSync && st.sharedSync.extra_master_meta && typeof st.sharedSync.extra_master_meta === 'object');
+    if (!hasCloudRoot) return lsObj;
+    const cloudRaw = st.sharedSync.extra_master_meta[storageKey];
+    const cloudObj = (cloudRaw && typeof cloudRaw === 'object' && !Array.isArray(cloudRaw)) ? cloudRaw : null;
+    if (!cloudObj) return lsObj;
+    const merged = Object.assign({}, lsObj, cloudObj);
+    try {
+      if (Object.keys(cloudObj).length > 0 && typeof localStorage !== 'undefined') {
+        const serialized = JSON.stringify(merged);
+        if (localStorage.getItem(storageKey) !== serialized) {
+          _writeJsonLs(storageKey, merged);
+        }
+      }
+    } catch (_) {}
+    return merged;
   }
   function _getExtraRecord(storageKey, id, nama) {
     const map = _getExtraMapMerged(storageKey);
@@ -304,8 +351,8 @@
     }
     const sess = API() && typeof API().getSession === 'function' ? API().getSession() : null;
     if (sess && sess.token && typeof navigator !== 'undefined' && navigator.onLine !== false) {
-      clearTimeout(_extraSyncTimer);
-      _extraSyncTimer = setTimeout(() => {
+      clearTimeout(_extraSyncTimers[storageKey]);
+      _extraSyncTimers[storageKey] = setTimeout(() => {
         const curMeta = (S() && S().AppState && S().AppState.sharedSync && S().AppState.sharedSync.extra_master_meta) || {};
         API().callApi('sync.saveSharedState', {
           kv_key: 'extra_master_meta',
@@ -662,6 +709,7 @@
   }
 
   function _renderMasterObatResultsHtml(seeCost, allMeta, filtered) {
+    const canWriteObat = _canWriteObatInv();
     const totalCount = allMeta.length;
     let safeCount = 0;
     let critCount = 0;
@@ -781,18 +829,18 @@
 
     const actionButtons = (o) => `<div class="flex items-center gap-1 justify-end">
       <button type="button" onclick="window.openObatDetailModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary ons-btn-xs inline-flex items-center gap-1" title="Detail Monograf Klinis &amp; Batch FEFO"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>Detail</span></button>
-      ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost ons-btn-xs inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400" title="Edit Produk, Harga &amp; Rak"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit</span></button>` : ''}
+      ${canWriteObat ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost ons-btn-xs inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400" title="Edit Produk, Harga &amp; Rak"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit</span></button>` : ''}
       <div class="ons-dd-wrap inline-block">
         <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-ghost ons-btn-xs font-semibold" title="Pilihan Aksi Produk" aria-label="Menu Aksi Lainnya">&#8942;</button>
         <div class="ons-dd-items hidden">
           <div class="ons-float-hdr">${S().esc(String(o.nama_dagang || 'Produk').slice(0, 26))}</div>
-          ${seeCost ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit Produk &amp; Harga</span></button>` : ''}
+          ${canWriteObat ? `<button type="button" onclick="window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit Produk &amp; Harga</span></button>` : ''}
           ${seeCost && _isSupervisorRoleInv() ? `<button type="button" onclick="window.openAddManualBatchModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-teal-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg><span>+ Tambah Batch Manual</span></button>` : ''}
           ${seeCost ? `<button type="button" onclick="window.openObatRiwayatBeliModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg><span>Riwayat Beli &amp; PBF</span></button>` : ''}
           <button type="button" onclick="window.openObatKartuStok('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Kartu Stok &amp; Mutasi</span></button>
           <button type="button" onclick="window.openShelfLabelModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span>Cetak Label Rak</span></button>
           <button type="button" onclick="window.openProductBarcodeModal('${S().escJs(o.id_obat)}')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/></svg><span>Cetak Barcode</span></button>
-          ${seeCost ? `<div class="ons-float-sep"></div><button type="button" onclick="window.confirmDeleteObat('${S().escJs(o.id_obat)}')" class="ons-float-item is-danger"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Hapus dari Katalog</span></button>` : ''}
+          ${canWriteObat ? `<div class="ons-float-sep"></div><button type="button" onclick="window.confirmDeleteObat('${S().escJs(o.id_obat)}')" class="ons-float-item is-danger"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Hapus dari Katalog</span></button>` : ''}
         </div>
       </div>
     </div>`;
@@ -814,8 +862,8 @@
       <div class="flex flex-wrap items-center gap-1.5">
         <button type="button" onclick="window.printSelectedMasterLabels()" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 bg-white dark:bg-slate-800 font-semibold">Cetak Barcode (${selectedCount})</button>
         <button type="button" onclick="window.addSelectedObatToDefecta()" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-semibold">+ Defecta / SP</button>
-        ${seeCost ? `<button type="button" onclick="window.bulkToggleSelectedObatStatus('AKTIF')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Aktifkan</button>` : ''}
-        ${seeCost ? `<button type="button" onclick="window.bulkToggleSelectedObatStatus('NONAKTIF')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-semibold">Nonaktifkan</button>` : ''}
+        ${canWriteObat ? `<button type="button" onclick="window.bulkToggleSelectedObatStatus('AKTIF')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Aktifkan</button>` : ''}
+        ${canWriteObat ? `<button type="button" onclick="window.bulkToggleSelectedObatStatus('NONAKTIF')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 font-semibold">Nonaktifkan</button>` : ''}
         <button type="button" onclick="window.clearMasterObatSelection()" class="ons-btn ons-btn-ghost text-xs py-1 px-2 text-slate-500">&times; Batal</button>
       </div>
     </div>` : '';
@@ -823,8 +871,8 @@
     const listHtml = filtered.length === 0 ? `<div class="ons-card p-6 text-center space-y-2">
       ${totalCount === 0 ? `
         <div class="font-bold text-sm">Katalog Master Obat Masih Kosong</div>
-        <p class="text-xs max-w-md mx-auto" style="color:var(--ons-text-soft)">${seeCost ? 'Tambahkan produk obat pertama melalui Wizard 5 Langkah atau import dari Excel (<code>.xlsx</code> / <code>.csv</code>).' : 'Belum ada data produk di katalog apotek.'}</p>
-        ${seeCost ? `<div class="flex flex-wrap justify-center gap-2 pt-1">
+        <p class="text-xs max-w-md mx-auto" style="color:var(--ons-text-soft)">${canWriteObat ? 'Tambahkan produk obat pertama melalui Wizard 5 Langkah atau import dari Excel (<code>.xlsx</code> / <code>.csv</code>).' : 'Belum ada data produk di katalog apotek.'}</p>
+        ${canWriteObat ? `<div class="flex flex-wrap justify-center gap-2 pt-1">
           <button onclick="window.openObatWizardModal()" class="ons-btn ons-btn-primary text-xs">+ Tambah Produk Obat</button>
           <button onclick="window.openImportObatModal()" class="ons-btn ons-btn-emerald text-xs">Import Excel (.xlsx / .csv)</button>
         </div>` : ''}
@@ -937,8 +985,8 @@
         tone: hasFilter ? 'amber' : 'blue',
         title: hasFilter ? 'Produk Obat Tidak Ditemukan' : 'Master Obat Masih Kosong',
         desc: hasFilter ? 'Tidak ada obat yang cocok dengan pencarian atau filter yang dipilih.' : 'Apotek Anda belum memiliki master data obat.',
-        actionLabel: hasFilter ? 'Reset Filter' : (seeCost ? '+ Tambah Obat Baru' : 'Segarkan'),
-        actionOnClick: hasFilter ? 'window.resetMasterFilter()' : (seeCost ? 'window.openObatWizardModal()' : 'window.renderActiveView()')
+        actionLabel: hasFilter ? 'Reset Filter' : (canWriteObat ? '+ Tambah Obat Baru' : 'Segarkan'),
+        actionOnClick: hasFilter ? 'window.resetMasterFilter()' : (canWriteObat ? 'window.openObatWizardModal()' : 'window.renderActiveView()')
       })}
     </div>
     ${_renderPaginationBar()}` : `
@@ -1063,7 +1111,7 @@
                   ${seeCost && rugiWarn ? '<div class="text-[10px] font-bold text-red-600 dark:text-red-400 mt-0.5">Di Bawah HPP</div>' : ''}
                 </td>
                 <td class="text-center">
-                  ${seeCost ? `
+                  ${canWriteObat ? `
                   <button type="button" onclick="window.toggleObatStatusJual('${S().escJs(o.id_obat)}')" class="badge-bpom ${isAktifJual ? 'bpom-bebas' : 'bpom-prekursor'} cursor-pointer hover:opacity-80 transition-opacity" title="Klik untuk ubah status jual">
                     ${isAktifJual ? 'Dijual' : 'Nonaktif'}
                   </button>` : `
@@ -1076,10 +1124,10 @@
               tone: hasFilter ? 'amber' : 'blue',
               title: hasFilter ? 'Produk Obat Tidak Ditemukan' : 'Master Data Obat Masih Kosong',
               desc: hasFilter ? 'Tidak ada produk obat yang cocok dengan kriteria pencarian atau filter aktif.' : 'Apotek Anda belum memiliki master data obat.',
-              actionLabel: hasFilter ? 'Reset Filter Pencarian' : (seeCost ? '+ Tambah Obat Baru' : 'Segarkan'),
-              actionOnClick: hasFilter ? 'window.resetMasterFilter()' : (seeCost ? 'window.openObatWizardModal()' : 'window.renderActiveView()'),
-              secondaryLabel: hasFilter && seeCost ? '+ Tambah Obat Baru' : undefined,
-              secondaryOnClick: hasFilter && seeCost ? 'window.openObatWizardModal()' : undefined,
+              actionLabel: hasFilter ? 'Reset Filter Pencarian' : (canWriteObat ? '+ Tambah Obat Baru' : 'Segarkan'),
+              actionOnClick: hasFilter ? 'window.resetMasterFilter()' : (canWriteObat ? 'window.openObatWizardModal()' : 'window.renderActiveView()'),
+              secondaryLabel: hasFilter && canWriteObat ? '+ Tambah Obat Baru' : undefined,
+              secondaryOnClick: hasFilter && canWriteObat ? 'window.openObatWizardModal()' : undefined,
               colspan: 7
             })}
           </tbody>
@@ -1279,17 +1327,18 @@
     </div>`;
 
     const canSp = S().canAccessSubTab ? S().canAccessSubTab('faktur', 'sp') : S().canSeeFinancialCost();
-    const actionHtml = (p) => `<div class="flex flex-wrap gap-1">
-      <button type="button" onclick="window.openSupplierPbfModal('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
+    const canWriteSupplier = _canWriteSupplierInv();
+    const actionHtml = (p) => (canWriteSupplier || canSp) ? `<div class="flex flex-wrap gap-1">
+      ${canWriteSupplier ? `<button type="button" onclick="window.openSupplierPbfModal('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>` : ''}
       ${canSp ? `<button type="button" onclick="window.navigateView('defecta','sp')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 font-bold" title="Buat Surat Pesanan PBF">Buat SP</button>` : ''}
-      <button type="button" onclick="window.deleteMasterSupplier('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
-    </div>`;
+      ${canWriteSupplier ? `<button type="button" onclick="window.deleteMasterSupplier('${S().escJs(p.id_pbf)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>` : ''}
+    </div>` : '<span class="text-[11px] text-slate-400">Hanya Lihat</span>';
 
     const bodyHtml = filtered.length === 0 ? `<div class="ons-card p-8 text-center space-y-2">
       ${allPbf.length === 0 ? `
         <div class="font-bold text-sm" style="color:var(--ons-text-main)">Belum Ada Supplier PBF Terdaftar</div>
         <p class="text-xs" style="color:var(--ons-text-soft)">Tambahkan distributor resmi berizin CDOB untuk menerbitkan Surat Pesanan resmi &amp; input faktur penerimaan barang.</p>
-        <button type="button" onclick="window.openSupplierPbfModal('')" class="ons-btn ons-btn-primary text-xs font-bold">+ Tambah Supplier PBF</button>
+        ${canWriteSupplier ? `<button type="button" onclick="window.openSupplierPbfModal('')" class="ons-btn ons-btn-primary text-xs font-bold">+ Tambah Supplier PBF</button>` : ''}
       ` : `
         <div class="font-bold text-sm" style="color:var(--ons-text-main)">Tidak ada Supplier PBF yang sesuai kriteria pencarian.</div>
         <button type="button" onclick="window.resetMasterSupplierFilter()" class="ons-btn ons-btn-ghost text-xs">Reset Filter</button>
@@ -1603,7 +1652,7 @@
       </div>
     </div>`;
 
-    const canWriteDokter = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+    const canWriteDokter = _canWriteDokterInv();
     const actionHtml = (d) => canWriteDokter ? `<div class="flex flex-wrap gap-1">
       <button type="button" onclick="window.openMasterDokterModal('${S().escJs(d.id_dokter)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold">Edit</button>
       <button type="button" onclick="window.deleteMasterDokter('${S().escJs(d.id_dokter)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 font-semibold">Hapus</button>
@@ -1858,10 +1907,25 @@
   };
 
   function _persistMasterRefList(lsKey, stateKey, list) {
+    const prevLsRaw = (typeof localStorage !== 'undefined') ? localStorage.getItem(lsKey) : null;
+    const prevState = Array.isArray(S().AppState[stateKey]) ? S().AppState[stateKey].slice() : S().AppState[stateKey];
     _writeLocalList(lsKey, list);
     S().AppState[stateKey] = list;
     const cloudKey = _MASTER_REF_CLOUD_KEYS[lsKey];
-    if (cloudKey) _syncConfigPatchSafe({ [cloudKey]: list }, 'Data referensi');
+    if (cloudKey) {
+      _syncConfigPatchSafe({ [cloudKey]: list }, 'Data referensi', {
+        onRollback: () => {
+          try {
+            if (typeof localStorage !== 'undefined') {
+              if (prevLsRaw === null) localStorage.removeItem(lsKey);
+              else localStorage.setItem(lsKey, prevLsRaw);
+            }
+          } catch (_) {}
+          S().AppState[stateKey] = prevState;
+          if (typeof global.renderActiveView === 'function') global.renderActiveView();
+        }
+      });
+    }
   }
 
   let mdKategoriSearchQ = '';
@@ -2526,7 +2590,7 @@
     let headerActions = '';
 
     if (masterTab === 'obat') {
-      const canWriteObat = S().canSeeFinancialCost();
+      const canWriteObat = _canWriteObatInv();
       pageTitle = 'Master Produk Obat & Alkes (KFA)';
       pageBadge = 'KFA & NIE BPOM';
       pageDesc = 'Katalog induk sediaan obat, zat aktif, kode KFA SATUSEHAT, nomor izin edar BPOM, multi-satuan, dan harga jual.';
@@ -2539,7 +2603,7 @@
             <div class="ons-float-hdr">Operasi Massal &amp; Alat</div>
             ${canWriteObat ? `<button type="button" onclick="window.openImportObatModal()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Tambah Sekaligus (Import Excel/CSV)</span></button>` : ''}
             ${canWriteObat ? `<button type="button" onclick="window.openObatBatchEditModal()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Ubah Sekaligus</span></button>` : ''}
-            ${canWriteObat ? `<button type="button" onclick="window.openBulkMarginWizard()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Evaluasi Margin Massal</span></button>` : ''}
+            ${seeCost ? `<button type="button" onclick="window.openBulkMarginWizard()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span>Evaluasi Margin Massal</span></button>` : ''}
             <button type="button" onclick="window.openPrintMasterLabelsModal()" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/></svg><span>Cetak Barcode Massal</span></button>
             ${(() => {
               const chgCount = S().getTodayChangedPriceObatIds ? S().getTodayChangedPriceObatIds().length : 0;
@@ -2739,9 +2803,10 @@
       pageDesc = 'Direktori rekanan PBF resmi, izin CDOB, nomor faktur/tagihan, lead-time pengiriman, dan kontak WhatsApp sales.';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`;
       const canSpHdr = S().canAccessSubTab ? S().canAccessSubTab('faktur', 'sp') : seeCost;
+      const canWriteSupplierHdr = _canWriteSupplierInv();
       headerActions = `
-        <button type="button" onclick="window.openSupplierPbfModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Supplier Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Supplier Baru</span></button>
-        <button type="button" onclick="window.openKontakImportModal('supplier')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Import</span></button>
+        ${canWriteSupplierHdr ? `<button type="button" onclick="window.openSupplierPbfModal('')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold" title="+ Supplier Baru"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Supplier Baru</span></button>
+        <button type="button" onclick="window.openKontakImportModal('supplier')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Import</span></button>` : ''}
         ${canSpHdr ? `<button type="button" onclick="window.navigateView('defecta','sp')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg><span>Buat SP</span></button>` : ''}
         ${exportBtns('exportMasterSupplier')}
         ${syncBtn}
@@ -2759,7 +2824,7 @@
         ${syncBtn}
       `;
     } else if (kontakTab === 'dokter') {
-      const canWriteDokterHdr = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+      const canWriteDokterHdr = _canWriteDokterInv();
       pageTitle = 'Master Dokter Penulis Resep & Mitra Medis';
       pageBadge = 'SIP & SatuSehat ID';
       pageDesc = 'Direktori dokter penulis resep, nomor Surat Izin Praktik (SIP), faskes/klinik mitra, dan integrasi SATUSEHAT ID.';
@@ -3381,6 +3446,9 @@
   global.setMasterSupplierStatus = (v) => { supplierStatusFilter = v || 'SEMUA'; global.renderActiveView(); };
   global.resetMasterSupplierFilter = () => { supplierSearchQ = ''; supplierStatusFilter = 'SEMUA'; global.renderActiveView(); };
   global.deleteMasterSupplier = (idPbf) => {
+    if (!_canWriteSupplierInv()) {
+      return global.toast('Kelola / hapus data Supplier PBF memerlukan wewenang Pemilik, APJ, atau izin Supplier PBF.', 'warn');
+    }
     const target = (S().AppState.supplierPbf || []).find((p) => p.id_pbf === idPbf);
     if (!target) return;
     _openDeleteConfirmModal({
@@ -3392,6 +3460,9 @@
     });
   };
   global.confirmDeleteMasterSupplier = async (idPbf) => {
+    if (!_canWriteSupplierInv()) {
+      return global.toast('Anda tidak memiliki izin menghapus data Supplier PBF.', 'warn');
+    }
     try {
       await API().callApi('pbf.delete', { id_pbf: idPbf }, { isWrite: true });
       S().closeModal();
@@ -3655,8 +3726,8 @@
   };
 
   global.openMasterDokterModal = (idDokter) => {
-    if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
-      return global.toast('Kelola data Dokter Mitra merupakan wewenang APJ / Pemilik.', 'warn');
+    if (!_canWriteDokterInv()) {
+      return global.toast('Kelola data Dokter Mitra merupakan wewenang APJ / Pemilik atau staf berizin Master Dokter.', 'warn');
     }
     const existing = idDokter ? (S().AppState.masterDokter || []).find((d) => d.id_dokter === idDokter) : null;
     const exDok = existing ? _getExtraRecord(DOKTER_EXTRA_KEY, existing.id_dokter, existing.nama_dokter) : {};
@@ -3692,6 +3763,10 @@
   };
 
   global.submitMasterDokter = async (idDokter) => {
+    if (!_canWriteDokterInv()) {
+      global.toast('Anda tidak memiliki izin menyimpan data Dokter Mitra.', 'warn');
+      return false;
+    }
     try {
       const nama = ((document.getElementById('mdDokNama') || {}).value || '').trim();
       if (!nama) throw new Error('Nama dokter wajib diisi!');
@@ -3724,8 +3799,8 @@
   };
 
   global.deleteMasterDokter = (idDokter) => {
-    if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
-      return global.toast('Hapus data Dokter Mitra merupakan wewenang APJ / Pemilik.', 'warn');
+    if (!_canWriteDokterInv()) {
+      return global.toast('Hapus data Dokter Mitra merupakan wewenang APJ / Pemilik atau staf berizin Master Dokter.', 'warn');
     }
     const target = (S().AppState.masterDokter || []).find((d) => d.id_dokter === idDokter);
     if (!target) return;
@@ -3739,6 +3814,10 @@
   };
 
   global.confirmDeleteMasterDokter = async (idDokter) => {
+    if (!_canWriteDokterInv()) {
+      global.toast('Anda tidak memiliki izin menghapus data Dokter Mitra.', 'warn');
+      return false;
+    }
     try {
       await API().callApi('dokter.delete', { id_dokter: idDokter }, { isWrite: true });
       S().closeModal();
@@ -4188,7 +4267,7 @@
     if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
   }
   global.bulkToggleSelectedObatStatus = async (targetStatus) => {
-    if (!S().canSeeFinancialCost()) return global.toast('Hanya Pemilik / Apoteker (APJ) yang dapat mengubah status massal.', 'warn');
+    if (!_canWriteObatInv()) return global.toast('Hanya Pemilik / APJ atau staf dengan izin Master Obat yang dapat mengubah status massal.', 'warn');
     const nextStatus = String(targetStatus || 'AKTIF').toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
     const list = S().AppState.masterObat || [];
     const targets = list.filter((o) => masterSelectedIds.has(String(o.id_obat || '').trim()));
@@ -4355,6 +4434,7 @@
   };
 
   global.toggleObatStatusJual = async (idObat) => {
+    if (!_canWriteObatInv()) return global.toast('Anda tidak memiliki izin mengubah status produk Master Obat.', 'warn');
     const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
     if (!o) return;
     const isAktif = String(o.status_aktif || 'AKTIF').toUpperCase() !== 'NONAKTIF';
@@ -4384,6 +4464,7 @@
   };
 
   global.confirmDeleteObat = (idObat) => {
+    if (!_canWriteObatInv()) return global.toast('Anda tidak memiliki izin menghapus produk Master Obat.', 'warn');
     const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
     if (!o) return;
     const stok = S().getSellableStok(idObat);
@@ -4401,6 +4482,10 @@
   };
 
   global.deleteMasterObat = async (idObat) => {
+    if (!_canWriteObatInv()) {
+      if (typeof S().closeModal === 'function') S().closeModal();
+      return global.toast('Anda tidak memiliki izin menonaktifkan produk Master Obat.', 'warn');
+    }
     const st = S().AppState;
     const target = (st.masterObat || []).find((x) => x.id_obat === idObat);
     if (!target) {
@@ -4432,8 +4517,8 @@
   };
 
   global.openQuickEditObatModal = (idObat) => {
-    if (!S().canSeeFinancialCost()) {
-      return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak mengubah data master obat.', 'warn');
+    if (!_canWriteObatInv()) {
+      return global.toast('Hanya Pemilik / APJ atau staf dengan izin Master Obat yang berhak mengubah data master obat.', 'warn');
     }
     return global.openObatWizardModal(idObat);
   };
@@ -4765,6 +4850,9 @@
   };
 
   global.openBulkMarginWizard = () => {
+    if (!S().canSeeFinancialCost()) {
+      return global.toast('Akses dibatasi: Evaluasi Gross Margin hanya untuk Pemilik atau APJ.', 'warn');
+    }
     const st = S().AppState;
     const all = st.masterObat || [];
     S().openModal(`
@@ -4858,22 +4946,24 @@
         const r3 = Number(o.rasio_3 || o.rasio_besar || 1);
         const scale2 = (oldH1 > 0 && oldH2 > 0 && r2 > 1) ? (oldH2 / (oldH1 * r2)) : 1;
         const scale3 = (oldH1 > 0 && oldH3 > 0 && r3 > 1) ? (oldH3 / (oldH1 * r3)) : 1;
-        const hasS2 = Boolean(o.satuan_2 && r2 > 1);
-        const hasS3 = Boolean(o.satuan_3 && r3 > 1);
+        const hasS2 = Boolean((o.satuan_2 || o.satuan_sedang) && r2 > 1);
+        const hasS3 = Boolean((o.satuan_3 || o.satuan_besar) && r3 > 1);
         const h2 = hasS2 ? Math.max(calc, Math.round((calc * r2 * scale2) / rnd) * rnd) : oldH2;
         const h3 = hasS3 ? Math.max(calc, Math.round((calc * r3 * scale3) / rnd) * rnd) : oldH3;
         pendingChanges.push({ o, oldH1, calc, hasS2, h2, hasS3, h3 });
         payloadItems.push({
           id_obat: o.id_obat,
           harga_jual_1: calc,
-          harga_jual_2: hasS2 ? h2 : (o.harga_jual_2 || h2),
-          harga_jual_3: hasS3 ? h3 : (o.harga_jual_3 || h3)
+          harga_jual_2: hasS2 ? h2 : (o.harga_jual_2 || o.harga_sedang || o.harga_strip || h2),
+          harga_jual_3: hasS3 ? h3 : (o.harga_jual_3 || o.harga_besar || o.harga_box || h3)
         });
       }
     });
     if (!payloadItems.length) {
       return global.toast('Tidak ada produk ber-HPP > 0 untuk diperbarui.', 'warn');
     }
+    const priceKeys = ['harga_jual_1', 'harga_umum', 'harga_jual_2', 'harga_sedang', 'harga_strip', 'harga_jual_3', 'harga_besar', 'harga_box'];
+    const snapshots = _snapshotMasterObatFields(pendingChanges.map((x) => x.o), priceKeys);
     try {
       await API().callApi('obat.updatePrices', {
         items: payloadItems,
@@ -4902,6 +4992,9 @@
       if (global.toast) global.toast(`Berhasil menyinkronkan Gross Margin ${pct}% untuk ${payloadItems.length} produk obat.`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.renderActiveView && global.renderActiveView());
     } catch (e) {
+      _restoreMasterObatFields(snapshots);
+      _cachedMasterMeta.masterRef = null;
+      if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
       global.toast('Gagal menyimpan gross margin massal: ' + (e && e.message ? e.message : e), 'err');
     }
   });
@@ -5574,7 +5667,7 @@
   };
 
   const _renderWizPurchaseHistoryBanner = (idObat) => {
-    if (!idObat) return '';
+    if (!idObat || !(S().canSeeFinancialCost && S().canSeeFinancialCost())) return '';
     const data = _getObatPurchaseHistory(idObat);
     if (!data || !data.lastPurchase) return '';
     const last = data.lastPurchase;
@@ -5627,10 +5720,6 @@
     const data = _getObatPurchaseHistory(idObat);
     if (!data) return;
     const activeHpp = data.activeHpp || 0;
-    const memberPriceInp = document.getElementById(`simMemberPriceInp_${idObat}`);
-    if (memberPriceInp) {
-      memberPriceInp.value = Math.round((newPrice * 0.95) / 100) * 100;
-    }
 
     const marginRp = newPrice - activeHpp;
     const rasioBesar = Number(data.rasioBesar || 1);
@@ -5701,12 +5790,12 @@
 
     o.harga_jual_1 = newPrice;
     o.harga_umum = newPrice;
-    if (o.satuan_2 && r2 > 1) {
+    if ((o.satuan_2 || o.satuan_sedang) && r2 > 1) {
       o.harga_jual_2 = newPrice * r2;
       o.harga_sedang = o.harga_jual_2;
       o.harga_strip = o.harga_jual_2;
     }
-    if (o.satuan_3 && r3 > 1) {
+    if ((o.satuan_3 || o.satuan_besar) && r3 > 1) {
       o.harga_jual_3 = newPrice * r3;
       o.harga_besar = o.harga_jual_3;
       o.harga_box = o.harga_jual_3;
@@ -6048,7 +6137,7 @@
         <div class="flex gap-2">
           ${m.isCritical ? `<button type="button" onclick="window.addObatToPurchasePlan('${S().escJs(o.id_obat)}', undefined, 'Defecta dari Detail Master');" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5 font-bold flex items-center gap-1 shadow-xs" title="1-Klik Masukkan ke Defecta">+ Defecta</button>` : ''}
           <button type="button" onclick="ONSStore.closeDrawer();navigateView('defecta','sp')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Buka Form Pemesanan SP Defecta">Buat SP</button>
-          ${seeCost ? `<button type="button" onclick="ONSStore.closeDrawer();window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold">Edit Produk</button>` : ''}
+          ${_canWriteObatInv() ? `<button type="button" onclick="ONSStore.closeDrawer();window.openObatWizardModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold">Edit Produk</button>` : ''}
         </div>
       </div>
     </div>`, '680px');
@@ -6291,8 +6380,8 @@
   }
 
   global.openObatBatchEditModal = () => {
-    if (!S().canSeeFinancialCost()) {
-      return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak mengubah data master obat secara massal.', 'warn');
+    if (!_canWriteObatInv()) {
+      return global.toast('Hanya Pemilik / APJ atau staf dengan izin Master Obat yang berhak mengubah data master obat secara massal.', 'warn');
     }
     const st = S().AppState;
     const { allMeta, filtered } = _getFilteredMasterObatMeta();
@@ -6378,7 +6467,7 @@
     </div>`, '560px');
   };
   global.submitObatBatchEditModal = async () => {
-    if (!S().canSeeFinancialCost()) return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak.', 'warn');
+    if (!_canWriteObatInv()) return global.toast('Anda tidak memiliki izin mengubah data master obat.', 'warn');
     const targetIds = Array.isArray(global._batchEditTargetIds) ? global._batchEditTargetIds : [];
     if (!targetIds.length) return global.toast('Tidak ada produk sasaran.', 'warn');
     const gol = String((document.getElementById('bulkObatGol') || {}).value || '').trim();
@@ -6429,9 +6518,10 @@
   };
 
   global.openObatWizardModal = (editId, _stepOverride, draftObj) => {
-    if (!S().canSeeFinancialCost()) {
-      return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak menambah atau mengubah data master obat.', 'warn');
+    if (!_canWriteObatInv()) {
+      return global.toast('Hanya Pemilik / APJ atau staf dengan izin Master Obat yang berhak menambah atau mengubah data master obat.', 'warn');
     }
+    const seeCostWiz = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const st = S().AppState;
     const sEditId = editId != null ? String(editId).trim() : '';
 
@@ -6613,13 +6703,13 @@
                       <div class="text-[10.5px]" style="color:var(--ons-text-soft)">Atur satuan terkecil untuk kasir &amp; hitung margin otomatis</div>
                     </div>
                   </div>
-                  <div class="flex flex-wrap items-center gap-1.5">
+                  ${seeCostWiz ? `<div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-[10.5px] font-semibold text-slate-500">Markup cepat:</span>
                     <button type="button" onclick="window.applyObatMarkupHelper(20)" class="ons-obat-markup-btn font-mono-num">+20%</button>
                     <button type="button" onclick="window.applyObatMarkupHelper(25)" class="ons-obat-markup-btn font-mono-num">+25%</button>
                     <button type="button" onclick="window.applyObatMarkupHelper(35)" class="ons-obat-markup-btn font-mono-num">+35%</button>
                     <button type="button" onclick="window.applyObatMarkupHelper(50)" class="ons-obat-markup-btn font-mono-num">+50%</button>
-                  </div>
+                  </div>` : ''}
                 </div>
 
                 <div class="p-4 space-y-3.5">
@@ -6631,14 +6721,14 @@
                       <input id="wSatDasar" list="wSatuanDatalist" class="${inpCls} font-semibold" value="${S().esc(sat1Val)}" placeholder="Tablet / Botol"/>
                       <datalist id="wSatuanDatalist">${satOptions.map((s) => `<option value="${S().esc(s)}"></option>`).join('')}</datalist>
                     </div>
-                    <div class="col-span-1 sm:col-span-3 md:col-span-3">
+                    ${seeCostWiz ? `<div class="col-span-1 sm:col-span-3 md:col-span-3">
                       <label class="font-semibold block mb-1" for="wHpp">HPP Modal (Rp)</label>
                       <input id="wHpp" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-semibold" value="${hppCur > 0 ? S().formatDots(hppCur) : ''}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="0"/>
-                    </div>
-                    <div class="col-span-1 sm:col-span-4 md:col-span-4">
+                    </div>` : ''}
+                    <div class="${seeCostWiz ? 'col-span-1 sm:col-span-4 md:col-span-4' : 'col-span-1 sm:col-span-6 md:col-span-6'}">
                       <label id="wizLblHrgUmum" class="font-bold text-blue-600 block mb-1" for="wHrgUmum">Harga Jual (${S().esc(sat1Val || 'Satuan')}) <span class="text-red-500">*</span></label>
                       <input id="wHrgUmum" type="text" inputmode="numeric" class="${inpCls} ons-currency-input font-mono-num font-bold text-blue-600" value="${h1Cur > 0 ? S().formatDots(h1Cur) : ''}" oninput="window.maskNumberInput(this);window.updateObatWizardPreview();" placeholder="0"/>
-                      <div id="wizMarginUmumTxt" class="text-[10.5px] mt-1 font-semibold text-slate-400">Isi HPP &amp; harga untuk lihat margin.</div>
+                      ${seeCostWiz ? `<div id="wizMarginUmumTxt" class="text-[10.5px] mt-1 font-semibold text-slate-400">Isi HPP &amp; harga untuk lihat margin.</div>` : ''}
                     </div>
                     <div class="col-span-1 sm:col-span-2 md:col-span-2">
                       <label class="font-semibold block mb-1" for="wStokMin">Stok Min</label>
@@ -7419,8 +7509,8 @@
 
   global.saveObatFromWizard = async () => {
     try {
-      if (!S().canSeeFinancialCost()) {
-        return global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak menyimpan master obat.', 'warn');
+      if (!_canWriteObatInv()) {
+        return global.toast('Hanya Pemilik / APJ atau staf dengan izin Master Obat yang berhak menyimpan master obat.', 'warn');
       }
       const val = (id) => { const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
       const parseNum = (id, def = 0) => {
@@ -7464,7 +7554,12 @@
       const rasioSedang = satSed ? Math.max(1, parseNum('wRasioSed', 1)) : 1;
       const rasioBesar = satBes ? Math.max(1, parseNum('wRasioBes', 1)) : 1;
 
-      const hppVal = Math.max(0, parseNum('wHpp', 0));
+      const seeCostSave = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+      const existingObatForSavePre = val('wObatId') ? (S().AppState.masterObat || []).find((x) => String(x.id_obat) === String(val('wObatId'))) : null;
+      const hppElSave = document.getElementById('wHpp');
+      const hppVal = (seeCostSave && hppElSave)
+        ? Math.max(0, parseNum('wHpp', 0))
+        : (existingObatForSavePre ? Number(existingObatForSavePre.hpp_avg || 0) : 0);
       const hUmum = Math.max(0, parseNum('wHrgUmum', 0));
       if (hUmum <= 0) return hlErr('wHrgUmum', 'Harga Jual dasar wajib lebih besar dari Rp 0.');
 
@@ -7551,7 +7646,7 @@
         satuan_besar: satBes,
         rasio_besar: rasioBesar,
         hpp_avg: hppVal,
-        hpp_terakhir: hppVal > 0 ? hppVal : (existingObatForLog ? Number(existingObatForLog.hpp_terakhir || 0) : 0),
+        hpp_terakhir: seeCostSave ? (hppVal > 0 ? hppVal : (existingObatForLog ? Number(existingObatForLog.hpp_terakhir || 0) : 0)) : (existingObatForLog ? Number(existingObatForLog.hpp_terakhir || existingObatForLog.hpp_avg || 0) : 0),
         harga_jual_1: hUmum,
         harga_jual_2: hSed,
         harga_jual_3: hBes,
@@ -7796,6 +7891,9 @@
   global._normalizeImportHeader = _normalizeImportHeader;
 
   global.openImportObatModal = () => {
+    if (!_canWriteObatInv()) {
+      return global.toast('Hanya Pemilik / APJ atau staf dengan izin Master Obat yang berhak melakukan import data obat.', 'warn');
+    }
     importObatBuffer = [];
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-start gap-3">
@@ -8143,10 +8241,11 @@
             out.rasio_3 = rasio3;
             out.rasio_besar = rasio3;
           }
-          if (hasHppCol && parsedHpp !== null) {
+          const canSetCostImp = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+          if (canSetCostImp && hasHppCol && parsedHpp !== null) {
             out.hpp_avg = Math.max(0, parsedHpp);
           }
-          if (hasHppLastCol && parsedHppLast !== null) {
+          if (canSetCostImp && hasHppLastCol && parsedHppLast !== null) {
             out.hpp_terakhir = Math.max(0, parsedHppLast);
           }
           if (hasH1Col && parsedH1 !== null) {
@@ -8204,7 +8303,8 @@
       if (!importObatBuffer.length) {
         throw new Error('Tidak ada baris produk dengan kolom nama_dagang yang terisi.');
       }
-      const warnMargin = importObatBuffer.filter((x) => x.hpp_avg > 0 && x.harga_jual_1 > 0 && x.harga_jual_1 < x.hpp_avg).length;
+      const seeCostImpPrev = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+      const warnMargin = seeCostImpPrev ? importObatBuffer.filter((x) => x.hpp_avg > 0 && x.harga_jual_1 > 0 && x.harga_jual_1 < x.hpp_avg).length : 0;
       const withStock = importObatBuffer.filter((x) => x.stok_awal > 0).length;
       box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="flex flex-wrap items-center gap-2">
@@ -8219,7 +8319,7 @@
             <th class="text-left py-1 pr-2">Nama Dagang</th>
             <th class="text-left py-1 pr-2">Pabrikan</th>
             <th class="text-left py-1 pr-2">Konversi Kemasan</th>
-            <th class="text-right py-1 pr-2">HPP</th>
+            ${seeCostImpPrev ? `<th class="text-right py-1 pr-2">HPP</th>` : ''}
             <th class="text-right py-1 pr-2">Harga Jual 1</th>
             <th class="text-right py-1 pr-2 text-emerald-700">Stok Awal</th>
             <th class="text-left py-1">Batch / ED</th>
@@ -8229,7 +8329,7 @@
             <td class="py-1 pr-2 font-semibold">${S().esc(x.nama_dagang)}</td>
             <td class="py-1 pr-2" style="color:var(--ons-text-soft)">${S().esc(x.pabrikan || '-')}</td>
             <td class="py-1 pr-2">${x.satuan_1 || x.satuan_2 || x.satuan_3 ? S().esc(formatKonversiRasio(x.satuan_1, x.satuan_2, x.rasio_2, x.satuan_3, x.rasio_3)) : '-'}</td>
-            <td class="py-1 pr-2 text-right font-mono-num">${x.hpp_avg !== undefined ? S().rp(x.hpp_avg) : '-'}</td>
+            ${seeCostImpPrev ? `<td class="py-1 pr-2 text-right font-mono-num">${x.hpp_avg !== undefined ? S().rp(x.hpp_avg) : '-'}</td>` : ''}
             <td class="py-1 pr-2 text-right font-mono-num font-bold text-blue-600">${x.harga_jual_1 !== undefined ? (S().rp(x.harga_jual_1) + (x.satuan_1 ? ' / ' + S().esc(x.satuan_1) : '')) : '-'}</td>
             <td class="py-1 pr-2 text-right font-mono-num font-bold text-emerald-700">${x.stok_awal ? x.stok_awal.toLocaleString('id-ID') + (x.satuan_1 ? ' ' + S().esc(x.satuan_1) : '') : '-'}</td>
             <td class="py-1 font-mono-num text-[10px]" style="color:var(--ons-text-soft)">${x.no_batch ? S().esc(x.no_batch) : '-'}${x.tgl_kadaluarsa ? ' (' + S().esc(S().formatEd(x.tgl_kadaluarsa)) + ')' : ''}</td>
@@ -8243,6 +8343,9 @@
   };
 
     global.submitImportObatBulk = async () => {
+    if (!_canWriteObatInv()) {
+      return global.toast('Anda tidak memiliki izin mengimport data Master Obat.', 'warn');
+    }
     if (!importObatBuffer.length) {
       return global.toast('Pilih file berisi data produk yang valid terlebih dahulu.', 'warn');
     }
@@ -12370,6 +12473,8 @@
       const sug = (fc && fc.rekomendasi_order > 0)
         ? fc.rekomendasi_order
         : (S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1);
+      const du = _resolveDefectaUnitMeta(o);
+      const qtyOrder = _getDefectaOrderQty(st, o, forecastMap);
       return {
         no: i + 1,
         nama: o.nama_dagang,
@@ -12379,7 +12484,8 @@
         dos: fc.dos || 0,
         stok: s,
         supplier: o.pbf_utama || '-',
-        qty_order: defectaOrderQty[o.id_obat] !== undefined ? Number(defectaOrderQty[o.id_obat]) : sug
+        qty_order: qtyOrder,
+        satuan: du.sat || (o.satuan_1 || o.satuan_dasar || 'Unit')
       };
     });
     const dStamp = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
@@ -12392,13 +12498,17 @@
       { key: 'dos', label: 'Est. Habis (Hari)', type: 'int', width: 14 },
       { key: 'stok', label: 'Stok Saat Ini', type: 'int', width: 12 },
       { key: 'supplier', label: 'Supplier Utama', type: 'wrap', width: 24 },
-      { key: 'qty_order', label: 'Rekomendasi Order', type: 'int', sum: true, width: 15 }
+      { key: 'qty_order', label: 'Rekomendasi Order', type: 'int', width: 15 },
+      { key: 'satuan', label: 'Satuan Order', type: 'text', width: 14 }
     ], rows, { sheetName: 'Defecta' });
   };
   global.setDefectaSupplierQ = (v) => { global.setMasterSupplierSearch(v); };
 
   let _supplierModalOpts = null;
   global.openSupplierPbfModal = (idPbf, opts) => {
+    if (!_canWriteSupplierInv()) {
+      return global.toast('Kelola data Supplier PBF memerlukan wewenang Pemilik, APJ, atau izin Supplier PBF.', 'warn');
+    }
     _supplierModalOpts = (opts && typeof opts === 'object') ? Object.assign({}, opts, { _savedDone: false }) : null;
     const existing = S().AppState.supplierPbf.find((p) => p.id_pbf === idPbf);
     const ex = existing ? _getExtraRecord(SUPPLIER_EXTRA_KEY, existing.id_pbf, existing.nama_pbf) : {};
@@ -12443,6 +12553,10 @@
   };
 
   global.submitSupplierPbf = async (idPbf) => {
+    if (!_canWriteSupplierInv()) {
+      global.toast('Anda tidak memiliki izin menyimpan data Supplier PBF.', 'warn');
+      return false;
+    }
     try {
       const activeOpts = _supplierModalOpts;
       const namaPbf = ((document.getElementById('pbfNamaInp') || {}).value || '').trim();
@@ -14573,18 +14687,24 @@
       return;
     }
     let added = 0;
+    const { forecastMap } = _computeDefectaForecastMeta(st);
     candidates.forEach((o) => {
       if (!plans.some((p) => p.id_obat === o.id_obat)) {
-        const s = S().getSellableStok(o.id_obat);
+        const du = _resolveDefectaUnitMeta(o);
+        const qtyOrd = _getDefectaOrderQty(st, o, forecastMap);
+        const hppBase = Number(o.hpp_terakhir || o.hpp_avg || 0);
         plans.push({
           id_plan: 'PLN-' + Date.now() + '-' + added + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
           id_obat: o.id_obat,
           nama_produk: o.nama_dagang,
           jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
           nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
-          kuantitas: S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, s) : 1,
-          satuan: o.satuan_dasar || 'Unit',
-          harga_beli: Number(o.hpp_terakhir || o.hpp_avg || 0),
+          kuantitas: qtyOrd,
+          satuan: du.sat,
+          satuan_dasar_obat: du.baseSat,
+          faktor_konversi: du.faktor,
+          hpp_dasar: hppBase,
+          harga_beli: hppBase * du.faktor,
           keterangan: 'Rekomendasi Defecta',
           selected: true
         });
@@ -15828,15 +15948,28 @@
           if (oldIt.id_obat && Number(oldIt.qty_sp || 0) > 0) spQtyMap[oldIt.id_obat] = Number(oldIt.qty_sp);
         });
         grnItems = parsed.items.map((it) => {
+          const matchedObat = it.id_obat
+            ? ((st.masterObat || []).find((m) => String(m.id_obat) === String(it.id_obat)) || null)
+            : null;
           const rawQty = Number(it.raw_qty || 0);
           const detUnit = String(it.detected_unit || '').trim();
+          const unitMeta = (scanner && typeof scanner.resolveUnitFactor === 'function' && matchedObat)
+            ? scanner.resolveUnitFactor(matchedObat, detUnit)
+            : null;
+          const rawSat = String(it.satuan || '').trim();
+          const resolvedSatuan = (rawSat && rawSat.toLowerCase() !== 'unit')
+            ? rawSat
+            : ((unitMeta && unitMeta.baseUnit)
+              || (matchedObat && (matchedObat.satuan_1 || matchedObat.satuan_dasar))
+              || detUnit
+              || 'Unit');
           const extHpp = (it.raw_hpp_unit !== undefined)
             ? Number(it.raw_hpp_unit || 0)
             : Number(it.hpp_unit || 0);
           return {
             id_obat: it.id_obat || '',
-            nama_dagang: it.nama_dagang || '',
-            satuan: it.satuan || 'Unit',
+            nama_dagang: it.nama_dagang || (matchedObat && matchedObat.nama_dagang) || '',
+            satuan: resolvedSatuan,
             no_batch: it.no_batch || '',
             tgl_kadaluarsa: it.tgl_kadaluarsa || '',
             ed_missing: Boolean(it.ed_missing || !it.tgl_kadaluarsa),
@@ -16586,8 +16719,8 @@
     const alasan = reasonEl ? reasonEl.value : 'Retur Batch ED Dekat';
     if (!qty || qty <= 0) return global.toast('Qty retur harus lebih dari 0.', 'warn');
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Barang', plainText: 'Konfirmasi Retur Barang:\nKeluarkan ' + qty + ' unit batch ' + (dariKarantina ? 'karantina ' : '') + 'ini untuk retur ke PBF?\nAlasan: ' + alasan, confirmText: 'Ya, Keluarkan Retur' }))) return;
-    S().closeModal();
-    await window.prosesReturBar(idBatch, qty, alasan, dariKarantina);
+    const okReturBar = await window.prosesReturBar(idBatch, qty, alasan, dariKarantina);
+    if (okReturBar) S().closeModal();
   };
 
   global.prosesReturBar = async (idBatch, qtyMax, alasan, dariKarantina) => {
@@ -16643,7 +16776,7 @@
         </div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="window.saveReturDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
-          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup (Esc)</button>
+          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs ons-modal-close">Tutup (Esc)</button>
         </div>
       </div>
       <div class="ons-ws-body space-y-4">
@@ -19462,7 +19595,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.155.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.156.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

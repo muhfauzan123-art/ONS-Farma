@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.155.0"/>
+  <meta name="application-version" content="v18.156.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.155.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.156.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.155.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.155.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.156.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.156.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.155.0"></script>
-  <script src="./js/config.js?v=18.155.0"></script>
-  <script src="./js/struk-engine.js?v=18.155.0"></script>
-  <script src="./js/api-turbo.js?v=18.155.0"></script>
-  <script src="./js/store.js?v=18.155.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.155.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.156.0"></script>
+  <script src="./js/config.js?v=18.156.0"></script>
+  <script src="./js/struk-engine.js?v=18.156.0"></script>
+  <script src="./js/api-turbo.js?v=18.156.0"></script>
+  <script src="./js/store.js?v=18.156.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.156.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1224,6 +1224,18 @@
         adj_meta: 'ONS_ADJ_META_V1'
       };
 
+      const _EXTRA_MASTER_LS_MAP = {
+        pelanggan: 'ONS_PELANGGAN_EXTRA_V1',
+        dokter: 'ONS_DOKTER_EXTRA_V1',
+        supplier: 'ONS_SUPPLIER_EXTRA_V1'
+      };
+
+      function _removeExtraMasterLsMirrors() {
+        Object.values(_EXTRA_MASTER_LS_MAP).forEach((k) => {
+          try { if (typeof localStorage !== 'undefined') localStorage.removeItem(k); } catch (_) {}
+        });
+      }
+
       function _getTeleRefillLsKeys() {
         const prefix = _SHARED_LS_MIRROR.tele_refill + '__';
         const keys = [_SHARED_LS_MIRROR.tele_refill];
@@ -1245,7 +1257,7 @@
       }
 
       function _getAllSharedMirrorLsKeys() {
-        const out = Object.values(_SHARED_LS_MIRROR).concat(['ons_dash_lost_sales_v1']);
+        const out = Object.values(_SHARED_LS_MIRROR).concat(['ons_dash_lost_sales_v1'], Object.values(_EXTRA_MASTER_LS_MAP));
         _getTeleRefillLsKeys().forEach((k) => {
           if (!out.includes(k)) out.push(k);
         });
@@ -1254,6 +1266,24 @@
 
       function _applySharedKvToLocal(kvKey, val) {
         if (!val || typeof val !== 'object') return;
+        if (kvKey === 'extra_master_meta') {
+          if (Array.isArray(val)) return;
+          const stCur = typeof ONSStore !== 'undefined' && ONSStore.AppState;
+          const brCur = String((stCur && stCur.cabangId) || '').trim();
+          if (brCur.toUpperCase() === 'ALL') return;
+          try {
+            if (typeof localStorage !== 'undefined') {
+              Object.keys(_EXTRA_MASTER_LS_MAP).forEach((bucket) => {
+                const targetLs = _EXTRA_MASTER_LS_MAP[bucket];
+                const rawBucket = (val[bucket] && typeof val[bucket] === 'object' && !Array.isArray(val[bucket]))
+                  ? val[bucket]
+                  : ((val[bucket] === undefined && val[targetLs] && typeof val[targetLs] === 'object' && !Array.isArray(val[targetLs])) ? val[targetLs] : {});
+                localStorage.setItem(targetLs, JSON.stringify(rawBucket));
+              });
+            }
+          } catch (_) {}
+          return;
+        }
         const lsKey = _SHARED_LS_MIRROR[kvKey];
         if (!lsKey) return;
         if (kvKey === 'kas_accounts' && Array.isArray(val) && val.length === 0) return;
@@ -1287,6 +1317,17 @@
           : modeOrOpts;
         const st = ONSStore.AppState;
         const isPlainObj = payloadOrItems && typeof payloadOrItems === 'object' && !Array.isArray(payloadOrItems);
+        const hadPrevShared = Boolean(st && st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, kvKey));
+        const prevSharedVal = hadPrevShared
+          ? (Array.isArray(st.sharedSync[kvKey])
+            ? st.sharedSync[kvKey].slice()
+            : (st.sharedSync[kvKey] && typeof st.sharedSync[kvKey] === 'object' ? Object.assign({}, st.sharedSync[kvKey]) : st.sharedSync[kvKey]))
+          : undefined;
+        const restoreSharedOnReject = () => {
+          if (!st || !st.sharedSync || mode === 'append') return;
+          if (hadPrevShared) st.sharedSync[kvKey] = prevSharedVal;
+          else delete st.sharedSync[kvKey];
+        };
         if (st) {
           if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
           if (mode !== 'append') {
@@ -1309,6 +1350,7 @@
                 if (typeof console !== 'undefined' && console.warn) {
                   console.warn('[onsSyncSharedList] Gagal sinkron ' + kvKey + ':', (err && err.message) || err);
                 }
+                if (opts.throwOnError) restoreSharedOnReject();
                 if (opts.toastOnError && typeof window.toast === 'function') {
                   window.toast('Gagal menyinkronkan ' + kvKey + ': ' + ((err && err.message) || 'Koneksi terganggu'), 'err');
                 }
@@ -1320,6 +1362,7 @@
           if (typeof console !== 'undefined' && console.warn) {
             console.warn('[onsSyncSharedList] Error sinkron ' + kvKey + ':', (syncErr && syncErr.message) || syncErr);
           }
+          if (opts.throwOnError) restoreSharedOnReject();
           if (opts.toastOnError && typeof window.toast === 'function') {
             window.toast('Gagal menyinkronkan ' + kvKey + ': ' + ((syncErr && syncErr.message) || 'Kesalahan internal'), 'err');
           }
@@ -2448,6 +2491,9 @@
               _applySharedKvToLocal(k, mergedShared[k]);
             }
           });
+          if (!(mergedShared.extra_master_meta && typeof mergedShared.extra_master_meta === 'object' && !Array.isArray(mergedShared.extra_master_meta)) && !_sharedInFlight.extra_master_meta) {
+            _removeExtraMasterLsMirrors();
+          }
         } else {
           st.sharedSync = st.sharedSync || {};
         }
@@ -3202,10 +3248,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.155.0):
+       * Lazy Module Loader ERP (v18.156.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.155.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.156.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3404,6 +3450,7 @@
             .catch((err) => {
               settled = true;
               clearTimeout(skelTimer);
+              if (ONSStore.AppState.activeView !== v) return;
               slot.innerHTML = `<div class="ons-card p-6 text-center space-y-2"><div class="text-sm font-bold text-red-600">Gagal memuat modul tampilan</div><p class="text-xs" style="color:var(--ons-text-soft)">${ONSStore.esc((err && err.message) || 'Periksa koneksi internet Anda lalu coba lagi.')}</p><button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-primary text-xs">Coba Lagi</button></div>`;
             });
           return;
@@ -4380,7 +4427,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.155.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.156.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

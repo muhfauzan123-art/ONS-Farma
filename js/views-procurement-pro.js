@@ -1834,7 +1834,7 @@
         </div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
-          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup (Esc)</button>
+          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs ons-modal-close">Tutup (Esc)</button>
         </div>
       </div>
       <div class="ons-ws-body space-y-4">
@@ -3198,7 +3198,7 @@
           ${!isEditLocked ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">Edit SP</button>` : ''}
           <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Duplikat</button>
           ${!isDeleteLocked ? `<button type="button" onclick="window.deleteSp('${S().escJs(idSp)}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
-          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
+          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs ons-modal-close">Tutup</button>
         </div>
       </div>
       <div class="ons-ws-body space-y-4">
@@ -3532,7 +3532,7 @@
           ${sttUp === 'DITERIMA_SEBAGIAN' ? `<button type="button" onclick="window.markSpClosed('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs text-emerald-700 dark:text-emerald-300 border border-emerald-400/50 font-semibold">Tutup Sisa SP (Selesai)</button>` : ''}
           ${!done && !isBatal ? `<button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>` : ''}
           ${!isDeleteLocked ? `<button type="button" onclick="window.deleteSp('${safeIdJs}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
-          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
+          <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs ons-modal-close">Tutup</button>
         </div>
       </div>
       <div class="ons-ws-body bg-slate-200 dark:bg-slate-900" style="padding:16px 12px">

@@ -1330,7 +1330,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.155.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1757,6 +1757,8 @@
       _posCartMutationEpoch++;
       _stLogin.user = res.user;
       _stLogin.cabangId = branch;
+      _posCartActiveScope = '';
+      if (typeof global.posRestoreCarts === 'function') global.posRestoreCarts();
       _stLogin.needsPasswordUpgrade = !!(res.security_notice && res.security_notice.needs_password_upgrade);
       if (shift === 'MALAM') S().toggleDarkMode(true);
       _stLogin.activeView = 'dashboard';
@@ -3657,7 +3659,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.155.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5045,7 +5047,7 @@
       return `<div class="p-4 text-sm text-center" style="color:var(--ons-text-soft)">Produk "${S().esc(q)}" tidak ditemukan${canTertolak ? ` &bull; <button type="button" onclick="window.setPosSubTab('tertolak')" class="text-blue-600 font-bold hover:underline">Catat ke Penjualan Tertolak &rarr;</button>` : ''}</div>`;
     }
     return hits.map((o) => {
-      const stok = S().getSellableStok(o.id_obat);
+      const stok = _getPosAvailableSellableStok(o.id_obat);
       const nearest = S().getNearestSellableBatch(o.id_obat);
       const sat1 = String(o.satuan_1 || o.satuan_dasar || 'Unit').trim();
       const sat2 = String(o.satuan_2 !== undefined ? o.satuan_2 : (o.satuan_sedang || '')).trim();
@@ -5125,7 +5127,7 @@
         }
         if (!o._posHay.includes(q) && !batchMatchIds[o.id_obat]) return false;
       }
-      const sellStok = S().getSellableStok(o.id_obat);
+      const sellStok = _getPosAvailableSellableStok(o.id_obat);
       sellStokMap.set(o.id_obat, sellStok);
       if (posStockFilter === 'READY' && sellStok <= 0) return false;
       if (posStockFilter === 'LOW' && !(S().isLowStock ? S().isLowStock(o, sellStok) : false)) return false;
@@ -5189,7 +5191,7 @@
     const allowNegCatalog = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
 
     const cardsHtml = visibleItems.map((o) => {
-      const sellStok = S().getSellableStok(o.id_obat);
+      const sellStok = _getPosAvailableSellableStok(o.id_obat);
       const totalFisik = S().getTotalStok(o.id_obat);
       const expiredQty = Math.max(0, totalFisik - sellStok);
       const nearest = S().getNearestSellableBatch(o.id_obat);
@@ -5315,7 +5317,7 @@
   function pickSmartCrossSellCandidate(cart, masterObat) {
     if (!cart || !cart.items.length || !Array.isArray(masterObat)) return null;
     const inCartIds = new Set(cart.items.map((it) => it.id_obat));
-    const readyList = masterObat.filter((o) => !inCartIds.has(o.id_obat) && S().getSellableStok(o.id_obat) > 0);
+    const readyList = masterObat.filter((o) => !inCartIds.has(o.id_obat) && _getPosAvailableSellableStok(o.id_obat) > 0);
     if (!readyList.length) return null;
 
     const cartNames = cart.items.map((it) => String(it.nama_dagang || '').toLowerCase()).join(' ');
@@ -5435,9 +5437,14 @@
   /**
    * Mengambil detail penanda retur (otorisator PIN, alasan & bukti pemulihan stok) dari nota + MUTASI_STOK.
    */
+  function _isCancelledPosTrxStatus(statusTrx) {
+    const stUp = String(statusTrx || '').trim().toUpperCase();
+    return stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR';
+  }
+
   function _extractPosReturInfo(trx, mutasiStok) {
-    const stUp = String((trx && trx.status_trx) || '').toUpperCase();
-    const isFullRetur = stUp === 'RETUR';
+    const isFullRetur = _isCancelledPosTrxStatus(trx && trx.status_trx);
+    const stUp = String((trx && trx.status_trx) || '').trim().toUpperCase();
     const isPartialRetur = stUp === 'RETUR_SEBAGIAN';
     const noInv = String((trx && trx.no_invoice) || '');
     const muts = (mutasiStok || []).filter((m) => String(m.jenis_mutasi || '') === 'RETUR_PENJUALAN' && String(m.referensi_id || '') === noInv);
@@ -5526,9 +5533,9 @@
 
   function _renderPosHistorySummaryAndRowsHtml(st, filteredSales) {
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    const activeSubset = filteredSales.filter((p) => String(p.status_trx || '').toUpperCase() !== 'RETUR');
-    const returSubset = filteredSales.filter((p) => String(p.status_trx || '').toUpperCase() === 'RETUR');
-    const partialReturSubset = filteredSales.filter((p) => String(p.status_trx || '').toUpperCase() === 'RETUR_SEBAGIAN');
+    const activeSubset = filteredSales.filter((p) => !_isCancelledPosTrxStatus(p && p.status_trx));
+    const returSubset = filteredSales.filter((p) => _isCancelledPosTrxStatus(p && p.status_trx));
+    const partialReturSubset = filteredSales.filter((p) => String(p.status_trx || '').trim().toUpperCase() === 'RETUR_SEBAGIAN');
     const activeNominal = activeSubset.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const activeLaba = seeCost ? activeSubset.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : 0;
     const returNominal = returSubset.reduce((s, p) => s + Number(p.grand_total || 0), 0);
@@ -5660,7 +5667,7 @@
     const filteredMarginPct = activeNominal > 0 ? Math.round((activeLaba / activeNominal) * 1000) / 10 : 0;
     const avgBasketToday = ds.countToday > 0 ? Math.round(ds.omzetToday / ds.countToday) : 0;
 
-    const allReturRows = (st.penjualan || []).filter((p) => String(p.status_trx || '').toUpperCase() === 'RETUR');
+    const allReturRows = (st.penjualan || []).filter((p) => _isCancelledPosTrxStatus(p && p.status_trx));
     const allReturNominal = allReturRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const draftCount = (st.carts || []).filter((c) => (c.items && c.items.length > 0) || c.held_at).length;
     const rekapRangeTxt = _formatIndoRangeCaption(filteredSales, posHistStart, posHistEnd, posHistPeriod);
@@ -6130,7 +6137,7 @@
 
   function renderPosCartPanelHtml(st, cart, member, totals, isBelowHppCart, estHppCart, seeCost) {
     const posCfg = S().getStoreSettings ? S().getStoreSettings() : {};
-    const canManageDokter = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+    const canManageDokter = _canManageDokterPos();
     const masterSales = (typeof global.getOnsSalesStaffList === 'function' ? global.getOnsSalesStaffList() : [])
       .map((x) => x && x.nama_sales)
       .filter(Boolean);
@@ -6312,6 +6319,7 @@
       posSubTab = allowedPosTabs[0];
     }
     if (st.subTabs) st.subTabs.pos = posSubTab;
+    if (typeof global.posRestoreCarts === 'function') global.posRestoreCarts();
     const cart = getPosActiveCart();
     if (!cart.diskon_mode) cart.diskon_mode = 'RP';
     if (cart.diskon_input === undefined) cart.diskon_input = Number(cart.diskon_global || 0);
@@ -6983,6 +6991,7 @@
     cart.diskon_mode = mode === 'PCT' ? 'PCT' : 'RP';
     cart.diskon_input = 0;
     cart.diskon_global = 0;
+    _savePosCartsSafe();
     global.renderActiveView();
   };
 
@@ -6995,6 +7004,7 @@
       nextVal = Math.min(100, nextVal);
     }
     cart[field] = nextVal;
+    _savePosCartsSafe();
     const tots = computePosCartTotals(cart);
     const hero = document.getElementById('posHeroTotalDisplay');
     if (hero) hero.textContent = S().rp(tots.grandTotal);
@@ -7025,6 +7035,7 @@
     _markPosCartMutated(cart);
     const ob = (S().AppState.masterObat || []).find((o) => o.id_obat === it.id_obat);
     _repriceCartItem(ob, it, String(tierMode || 'UMUM').toUpperCase());
+    _savePosCartsSafe();
     global.renderActiveView();
   };
 
@@ -7032,6 +7043,7 @@
     const cart = getPosActiveCart();
     if (!cart) return;
     cart.dokter_nama = String(nama || '').trim();
+    _savePosCartsSafe();
   };
 
   global.openPosQuickAddCustomerModal = () => {
@@ -7081,9 +7093,17 @@
     }
   };
 
+  function _canManageDokterPos() {
+    if (typeof S().canEditMasterDokter === 'function') return S().canEditMasterDokter();
+    const role = S().getRole ? S().getRole() : '';
+    if (['Pemilik', 'APJ'].includes(role)) return true;
+    const perms = (typeof S().getUserPermissions === 'function') ? S().getUserPermissions() : [];
+    return perms.includes('obat') || perms.includes('obat:dokter') || perms.includes('kontak:dokter');
+  }
+
   global.openPosQuickAddDoctorModal = () => {
-    if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
-      return global.toast('Menambah Dokter Mitra hanya dapat dilakukan oleh APJ / Pemilik.', 'warn');
+    if (!_canManageDokterPos()) {
+      return global.toast('Menambah Dokter Mitra hanya dapat dilakukan oleh APJ / Pemilik atau staf dengan izin Master Dokter.', 'warn');
     }
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center">
@@ -7097,6 +7117,9 @@
   };
 
   global.submitPosQuickAddDoctor = async () => {
+    if (!_canManageDokterPos()) {
+      return global.toast('Anda tidak memiliki izin menambah data Dokter Mitra.', 'warn');
+    }
     const nama = ((document.getElementById('posQuickDokNama') || {}).value || '').trim();
     const spec = ((document.getElementById('posQuickDokSpec') || {}).value || '').trim();
     if (!nama) return global.toast('Nama dokter wajib diisi.', 'warn');
@@ -7133,7 +7156,7 @@
       const mem = (st.members || []).find((m) => String(m.id_member) === String(p.id_member));
       const staff = (st.staffDirectory || []).find((u) => String(u.id_user) === String(p.kasir_id) || String(u.username || '').toLowerCase() === String(p.kasir_id || '').toLowerCase());
       const ret = _extractPosReturInfo(p, st.mutasiStok);
-      const isFullVoid = ret.isFullRetur || String(p.status_trx || '').toUpperCase() === 'RETUR' || String(p.status_trx || '').toUpperCase() === 'BATAL_RETUR';
+      const isFullVoid = ret.isFullRetur || _isCancelledPosTrxStatus(p && p.status_trx);
       const returKet = ret.hasReturHistory
         ? `${isFullVoid ? 'RETUR PENUH (Nilai awal ' + S().rp(p.grand_total || 0) + ') ' : 'RETUR SEBAGIAN '}(${ret.authorizer || 'APJ'}${ret.restoredQty > 0 ? ', +' + ret.restoredQty + ' stok pulih' : ''}): ${ret.alasan || '-'}`
         : '-';
@@ -7246,6 +7269,7 @@
     _markPosCartMutated(cart);
     cart.diskon_mode = mode === 'PCT' ? 'PCT' : 'RP';
     cart.diskon_input = Math.max(0, Number(val || 0));
+    _savePosCartsSafe();
     global.renderActiveView();
   };
 
@@ -7498,11 +7522,141 @@
     }
   };
 
-  function _cartBaseQtyForObat(cart, idObat, skipIdx) {
-    return (cart.items || []).reduce((sum, it, i) => {
-      if (i === skipIdx || it.id_obat !== idObat) return sum;
+  const POS_CARTS_LS_PREFIX = 'ONS_POS_CARTS_V1';
+  let _posCartActiveScope = '';
+
+  function _getPosCartScopeKey() {
+    const st = S() && S().AppState;
+    if (!st || !st.user) return '';
+    const uid = String(st.user.id_user || st.user.username || '').trim();
+    if (!uid) return '';
+    const cab = String(st.cabangId || 'ONS-01').trim() || 'ONS-01';
+    return `${POS_CARTS_LS_PREFIX}::${uid}::${cab}`;
+  }
+
+  function _createDefaultPosCart(num, customLabel, heldNote) {
+    const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    return {
+      id: 'K' + (num || 1),
+      label: customLabel || ('Pelanggan #' + (num || 1)),
+      channel: 'Toko Fisik',
+      id_member: 'UMUM',
+      tier_harga: 'UMUM',
+      pelanggan_nama: '',
+      items: [],
+      diskon_global: 0,
+      held_note: heldNote || '',
+      held_at: customLabel ? nowTime : ''
+    };
+  }
+
+  function _isDefaultEmptyPosCartList(carts) {
+    if (!Array.isArray(carts) || !carts.length) return true;
+    if (carts.length > 1) return false;
+    const c = carts[0] || {};
+    return (!Array.isArray(c.items) || c.items.length === 0)
+      && !c.held_at
+      && !c.held_note
+      && (!c.id_member || c.id_member === 'UMUM')
+      && !Number(c.diskon_global || 0)
+      && !Number(c.diskon_input || 0)
+      && !Number(c.biaya_servis || 0)
+      && !Number(c.biaya_embalase || 0)
+      && !Number(c.ongkos_kirim || 0)
+      && !Number(c.biaya_lainnya || 0)
+      && !c.dokter_nama
+      && !c.pelanggan_nama;
+  }
+
+  function _savePosCartsSafe() {
+    if (typeof global.posSaveCarts === 'function') return global.posSaveCarts();
+    return false;
+  }
+
+  global.posSaveCarts = () => {
+    const key = _getPosCartScopeKey();
+    const st = S() && S().AppState;
+    if (!key || !st || typeof localStorage === 'undefined') return false;
+    try {
+      _posCartActiveScope = key;
+      const carts = Array.isArray(st.carts) && st.carts.length ? st.carts : [_createDefaultPosCart(1)];
+      if (_isDefaultEmptyPosCartList(carts)) {
+        localStorage.removeItem(key);
+        return true;
+      }
+      const activeIdx = Math.max(0, Math.min(Number.isInteger(st.activeCartIdx) ? st.activeCartIdx : 0, carts.length - 1));
+      localStorage.setItem(key, JSON.stringify({
+        version: 1,
+        saved_at: new Date().toISOString(),
+        user_id: String((st.user && (st.user.id_user || st.user.username)) || '').trim(),
+        cabang_id: String(st.cabangId || 'ONS-01').trim() || 'ONS-01',
+        activeCartIdx: activeIdx,
+        carts
+      }));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  global.posRestoreCarts = (opts) => {
+    const key = _getPosCartScopeKey();
+    const st = S() && S().AppState;
+    if (!key || !st || typeof localStorage === 'undefined') return false;
+    const force = Boolean(opts && opts.force);
+    if (!force && !_isDefaultEmptyPosCartList(st.carts)) {
+      _posCartActiveScope = key;
+      return false;
+    }
+    try {
+      const raw = localStorage.getItem(key);
+      _posCartActiveScope = key;
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.carts) || !parsed.carts.length) return false;
+      const expectedUid = String((st.user && (st.user.id_user || st.user.username)) || '').trim();
+      const expectedCab = String(st.cabangId || 'ONS-01').trim() || 'ONS-01';
+      if (String(parsed.user_id || '').trim() !== expectedUid || String(parsed.cabang_id || 'ONS-01').trim() !== expectedCab) {
+        return false;
+      }
+      const cleanCarts = parsed.carts.map((c, idx) => Object.assign(_createDefaultPosCart(idx + 1), c || {}, {
+        items: Array.isArray(c && c.items) ? c.items : []
+      }));
+      st.carts = cleanCarts;
+      st.activeCartIdx = Math.max(0, Math.min(Number(parsed.activeCartIdx || 0), cleanCarts.length - 1));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  function _reservedOtherCartsBaseQty(activeCart, idObat) {
+    if (!idObat) return 0;
+    const st = S() && S().AppState;
+    const carts = (st && Array.isArray(st.carts)) ? st.carts : [];
+    return carts.reduce((sum, c) => {
+      if (!c || c === activeCart) return sum;
+      return sum + (c.items || []).reduce((cs, it) => {
+        if (!it || it.id_obat !== idObat) return cs;
+        return cs + Number(it.qty || 0) * Math.max(1, Number(it.faktor_konversi || 1));
+      }, 0);
+    }, 0);
+  }
+
+  function _getPosAvailableSellableStok(idObat, activeCart) {
+    const rawSell = S().getSellableStok(idObat);
+    const refCart = activeCart || getPosActiveCart();
+    const otherBase = _reservedOtherCartsBaseQty(refCart, idObat);
+    return Math.max(0, rawSell - otherBase);
+  }
+
+  function _cartBaseQtyForObat(cart, idObat, skipIdx, opts) {
+    const ownBase = ((cart && cart.items) || []).reduce((sum, it, i) => {
+      if (i === skipIdx || !it || it.id_obat !== idObat) return sum;
       return sum + Number(it.qty || 0) * Math.max(1, Number(it.faktor_konversi || 1));
     }, 0);
+    const includeAllCarts = !opts || opts.includeAllCarts !== false;
+    return ownBase + (includeAllCarts ? _reservedOtherCartsBaseQty(cart, idObat) : 0);
   }
 
   function _repriceCartItem(obat, it, tierMode) {
@@ -7603,6 +7757,7 @@
       const ob = S().AppState.masterObat.find((o) => o.id_obat === it.id_obat);
       _repriceCartItem(ob, it, mode);
     });
+    _savePosCartsSafe();
     global.renderActiveView();
   };
 
@@ -7615,6 +7770,7 @@
       const ob = S().AppState.masterObat.find((o) => o.id_obat === it.id_obat);
       _repriceCartItem(ob, it, cart.tier_harga);
     });
+    _savePosCartsSafe();
     global.toast('Tier harga keranjang diubah ke: ' + cart.tier_harga, 'info');
     global.renderActiveView();
   };
@@ -7628,6 +7784,7 @@
     const pct = info.suggestedDiscPct || 10;
     const gross = Number(it.harga_jual || 0) * Number(it.qty || 1);
     it.diskon_item = Math.round((gross * pct) / 100);
+    _savePosCartsSafe();
     global.toast('Promo Near-ED ' + pct + '% diterapkan untuk ' + it.nama_dagang + ' (-' + S().rp(it.diskon_item) + ')', 'ok');
     global.renderActiveView();
   };
@@ -8017,6 +8174,7 @@
       }
       _posConfirmDraft = null;
       S().closeModal();
+      _savePosCartsSafe();
       global.toast('Detail item diperbarui.', 'ok');
       global.renderActiveView();
       return;
@@ -8077,7 +8235,9 @@
     const usedBase = _cartBaseQtyForObat(cart, idObat, -1);
     if (!allowNeg && usedBase + (reqQty * chosenFaktor) > sellStok) {
       playPosBeep('err');
-      global.toast('Qty keranjang melebihi stok layak jual (' + sellStok + ' ' + baseSat + ').', 'warn');
+      const otherHeld = _reservedOtherCartsBaseQty(cart, idObat);
+      const msgHeld = otherHeld > 0 ? ` (${otherHeld} ${baseSat} tertahan di antrean lain)` : '';
+      global.toast('Qty keranjang melebihi stok layak jual (' + sellStok + ' ' + baseSat + msgHeld + ').', 'warn');
       return false;
     }
     _markPosCartMutated(cart);
@@ -8163,6 +8323,7 @@
       cart.catatan = '';
     }
     S().closeModal();
+    _savePosCartsSafe();
     global.toast('Keranjang antrean dikosongkan.', 'info');
     global.renderActiveView();
   };
@@ -8171,6 +8332,7 @@
     const cart = S().AppState.carts[S().AppState.activeCartIdx];
     if (cart && cart.items[idx]) {
       cart.items[idx].aturan_pakai = String(val || '').trim();
+      _savePosCartsSafe();
     }
   };
 
@@ -8196,6 +8358,7 @@
       it.faktor_konversi = nextFaktor;
       const tierMode = cart.tier_harga || (cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
       _repriceCartItem(ob, it, tierMode);
+      _savePosCartsSafe();
       global.toast('Satuan ' + it.nama_dagang + ' diubah: ' + opt.label + (nextFaktor > 1 ? ' (isi ' + nextFaktor + ' ' + baseSat + ')' : '') + ' • ' + S().rp(it.harga_jual), 'info');
       global.renderActiveView();
     }
@@ -8233,6 +8396,7 @@
     _repriceCartItem(ob, it, tierMode);
     const maxLineGross = Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 0));
     if (Number(it.diskon_item || 0) > maxLineGross) it.diskon_item = maxLineGross;
+    _savePosCartsSafe();
     global.renderActiveView();
   };
 
@@ -8244,6 +8408,7 @@
     const nama = item.nama_dagang || item.id_obat || 'item';
     cart.items.splice(idx, 1);
     _markPosCartMutated(cart);
+    _savePosCartsSafe();
     const expectedCart = cart;
     const expectedCartEpoch = Number(cart._cartEpoch || 0);
     const expectedGlobalEpoch = _posCartMutationEpoch;
@@ -8262,6 +8427,7 @@
           }
           _markPosCartMutated(expectedCart);
           expectedCart.items.splice(Math.min(idx, expectedCart.items.length), 0, item);
+          _savePosCartsSafe();
           global.renderActiveView();
         }
       });
@@ -8270,6 +8436,7 @@
 
   global.switchPosCart = (idx) => {
     S().AppState.activeCartIdx = idx;
+    _savePosCartsSafe();
     global.renderActiveView();
   };
 
@@ -8304,6 +8471,7 @@
       held_at: customLabel ? nowTime : ''
     });
     st.activeCartIdx = st.carts.length - 1;
+    _savePosCartsSafe();
     global.renderActiveView();
   };
 
@@ -8337,6 +8505,7 @@
       cur.held_at = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     }
     S().closeModal();
+    _savePosCartsSafe();
     global.toast('Antrean aktif ditandai: ' + (lbl || 'Hold'), 'ok');
     global.renderActiveView();
   };
@@ -8372,12 +8541,14 @@
       _markPosCartMutated(c);
       st.carts.splice(idx, 1);
       if (st.activeCartIdx >= st.carts.length) st.activeCartIdx = Math.max(0, st.carts.length - 1);
+      _savePosCartsSafe();
       global.renderActiveView();
       return true;
     }
     _markPosCartMutated(c);
     st.carts.splice(idx, 1);
     if (st.activeCartIdx >= st.carts.length) st.activeCartIdx = Math.max(0, st.carts.length - 1);
+    _savePosCartsSafe();
     global.renderActiveView();
     return true;
   };
@@ -8520,7 +8691,7 @@
         ${st.carts.map((c, idx) => {
           const isAct = idx === st.activeCartIdx;
           const itemsCount = (c.items || []).length;
-          const tot = (c.items || []).reduce((s, it) => s + Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 0) - Number(it.diskon_item || 0)), 0);
+          const tot = computePosCartTotals(c).grandTotal;
           return `<div class="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 transition-all ${isAct ? 'bg-blue-500/10 border-blue-500 shadow-sm' : 'hover:border-blue-300'}" style="border-color:${isAct ? '#0066FE' : 'var(--ons-border)'}">
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap">
@@ -9463,7 +9634,9 @@
         const needBase = _cartBaseQtyForObat(cart, it.id_obat, -1);
         const sellStok = S().getSellableStok(it.id_obat);
         if (needBase > sellStok) {
-          global.toast(`Stok layak jual ${it.nama_dagang} tidak mencukupi (tersedia ${sellStok}, butuh ${needBase}).`, 'err');
+          const otherHeld = _reservedOtherCartsBaseQty(cart, it.id_obat);
+          const msgHeld = otherHeld > 0 ? `, tertahan di antrean lain ${otherHeld}` : '';
+          global.toast(`Stok layak jual ${it.nama_dagang} tidak mencukupi (tersedia ${sellStok}${msgHeld}, butuh ${needBase}).`, 'err');
           return;
         }
       }
@@ -10132,6 +10305,7 @@
       if (!navigator.onLine && !API().isDemoMode()) {
         const offYmd = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
         const offIso = S().witaIsoNow ? S().witaIsoNow() : new Date().toISOString();
+        payload.tgl_transaksi = payload.tgl_transaksi || offYmd;
         const offlineInvNo = 'INV-' + offYmd.replace(/-/g, '') + '-O' + String(Date.now()).slice(-4) + Math.random().toString(36).slice(2, 4).toUpperCase();
         payload.no_invoice = offlineInvNo;
         if (mustVerifyPin || requiresSupervisorReauth) {
@@ -10262,6 +10436,7 @@
         cart.held_note = '';
         cart.held_at = '';
         cart.tgl_transaksi = '';
+        _savePosCartsSafe();
       } else {
         cart._activeCheckoutId = null;
         cart._activeCheckoutFp = '';
@@ -10702,6 +10877,14 @@
         const tierMode = cart.tier_harga || (cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
         const nextItems = [];
         const usedBaseByObat = Object.create(null);
+        (S().AppState.carts || []).forEach((oc) => {
+          if (!oc || oc === cart) return;
+          (oc.items || []).forEach((oit) => {
+            if (oit && oit.id_obat) {
+              usedBaseByObat[oit.id_obat] = (usedBaseByObat[oit.id_obat] || 0) + (Math.max(1, Number(oit.qty || 1)) * Math.max(1, Number(oit.faktor_konversi || 1)));
+            }
+          });
+        });
         cart.items.forEach((it, idx) => {
           const ci = copyItems[idx];
           if (!ci || ci.qty_ambil > 0) {
@@ -10728,6 +10911,7 @@
         cart.items = nextItems;
         cart.pelanggan_nama = namaPasien;
         if (dokter) cart.dokter_nama = dokter;
+        _savePosCartsSafe();
       }
 
       S().closeModal();
@@ -11355,6 +11539,7 @@
     s.jasaRacik = 0;
     s.embalase = 0;
 
+    _savePosCartsSafe();
     ONSStore.closeModal();
     global.toast('Racikan ' + racikanLabel + ' berhasil dimasukkan ke Keranjang Kasir (+ ' + addedCount + ' bahan FEFO, Tuslah & Embalase)!', 'ok');
     global.renderActiveView();
@@ -11493,6 +11678,11 @@
 
   function _resetPosModuleDrafts() {
     _posConfirmDraft = null;
+    const stReset = S() && S().AppState;
+    if ((!stReset || !stReset.user) && _posCartActiveScope && typeof localStorage !== 'undefined') {
+      try { localStorage.removeItem(_posCartActiveScope); } catch (_) {}
+    }
+    _posCartActiveScope = '';
     Object.assign(posModalRacikanState, {
       noResep: '',
       tglResep: '',
@@ -11508,11 +11698,13 @@
     });
   }
   function _snapshotPosModuleDrafts() {
+    const snapScope = _posCartActiveScope;
     let snapConfirm = null;
     try { snapConfirm = _posConfirmDraft ? JSON.parse(JSON.stringify(_posConfirmDraft)) : null; } catch (_) { snapConfirm = _posConfirmDraft; }
     let snapRacikan = null;
     try { snapRacikan = JSON.parse(JSON.stringify(posModalRacikanState)); } catch (_) { snapRacikan = Object.assign({}, posModalRacikanState, { ingredients: (posModalRacikanState.ingredients || []).slice() }); }
     return () => {
+      _posCartActiveScope = snapScope;
       _posConfirmDraft = snapConfirm;
       Object.assign(posModalRacikanState, snapRacikan);
     };

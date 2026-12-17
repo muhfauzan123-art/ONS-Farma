@@ -892,6 +892,7 @@
       }
     }
 
+    const resolvedSatuan = matchedObat ? baseUnit : (detectedUnit || '');
     return {
       id_obat: (matchedObat && matchedObat.id_obat) || '',
       nama_dagang: (matchedObat && matchedObat.nama_dagang) || '',
@@ -900,6 +901,9 @@
       ed_missing: !tglEd,
       raw_qty: rawQty,
       detected_unit: detectedUnit || '',
+      satuan: resolvedSatuan,
+      base_unit: matchedObat ? baseUnit : (detectedUnit || ''),
+      unit_factor: multiplier,
       qty_dasar: qtyDasar,
       hpp_unit: Math.max(0, Math.round(hppUnit)),
       raw_hpp_unit: Math.max(0, Math.round(rawHppUnit)),

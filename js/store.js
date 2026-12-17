@@ -968,6 +968,12 @@
       return perms.includes('gudang') || perms.includes(compound) || ((subTab === 'batch' || subTab === 'coldchain') && perms.includes('gudang:daftar'));
     }
     if (viewId === 'obat') {
+      if (subTab === 'dokter') {
+        return canSeeFinancialCost() || perms.includes('obat') || perms.includes('obat:dokter') || perms.includes('kontak:dokter');
+      }
+      if (subTab === 'pelanggan' || subTab === 'sales') {
+        return canSeeFinancialCost() || perms.includes('obat') || perms.includes(compound) || perms.includes('kontak:' + subTab);
+      }
       return perms.includes('obat') || perms.includes(compound) || perms.includes('obat:obat');
     }
     if (viewId === 'finance') {
@@ -1041,6 +1047,24 @@
     const raw = (spOrStatus && typeof spOrStatus === 'object') ? spOrStatus.status_sp : spOrStatus;
     const stUp = String(raw || '').trim().toUpperCase();
     return stUp === '' || stUp === 'MENUNGGU_BARANG' || stUp === 'TERBIT' || stUp === 'DIKIRIM_PBF';
+  }
+
+  function canEditMasterObat() {
+    if (canSeeFinancialCost()) return true;
+    const perms = getUserPermissions(AppState.user);
+    return perms.includes('obat') || perms.includes('obat:obat');
+  }
+
+  function canEditMasterDokter() {
+    if (canSeeFinancialCost()) return true;
+    const perms = getUserPermissions(AppState.user);
+    return perms.includes('obat') || perms.includes('obat:dokter') || perms.includes('kontak:dokter');
+  }
+
+  function canEditSupplierPbf() {
+    if (canSeeFinancialCost()) return true;
+    const perms = getUserPermissions(AppState.user);
+    return perms.includes('obat:supplier') || perms.includes('kontak:supplier') || perms.includes('faktur:pbf') || perms.includes('faktur');
   }
 
   function canSeeFinancialCost() {
@@ -1837,10 +1861,11 @@
     if (!container || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
     const focusSel = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
     const handler = function (e) {
-      const confirmOverlay = (typeof document.querySelector === 'function') ? document.querySelector('.ons-confirm-overlay') : null;
+      const confirmOverlay = (typeof document.querySelector === 'function') ? document.querySelector('.ons-confirm-overlay:not([data-closing="1"])') : null;
+      if (confirmOverlay) return;
       const topModal = (trapKind === 'drawer' && typeof document.getElementById === 'function') ? document.getElementById('onsModalRoot') : null;
-      if (trapKind === 'drawer' && topModal && !confirmOverlay) return;
-      const trapTarget = confirmOverlay || container;
+      if (trapKind === 'drawer' && topModal) return;
+      const trapTarget = container;
       if (e.key !== 'Tab' || typeof trapTarget.querySelectorAll !== 'function') return;
       const list = Array.from(trapTarget.querySelectorAll(focusSel)).filter((el) => el.offsetParent !== null);
       if (!list.length) return;
@@ -1881,8 +1906,15 @@
 
   function openModal(html, widthOrOpts = 'full') {
     const prevEl = (typeof document !== 'undefined') ? document.activeElement : null;
-    closeModal({ force: true });
-    _modalPrevFocus = prevEl;
+    const prevRoot = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById('onsModalRoot')
+      : null;
+    const hasPrevContains = Boolean(prevRoot && typeof prevRoot.contains === 'function');
+    const keepPrevFocus = (isModalOpen() && _modalPrevFocus && (!hasPrevContains || !prevRoot.contains(_modalPrevFocus)))
+      ? _modalPrevFocus
+      : ((prevEl && (!hasPrevContains || !prevRoot.contains(prevEl))) ? prevEl : _modalPrevFocus);
+    closeModal({ force: true, preserveFocus: true });
+    _modalPrevFocus = keepPrevFocus || null;
     const isObj = typeof widthOrOpts === 'object' && widthOrOpts !== null;
     const isSpotlight = isObj && widthOrOpts.mode === 'spotlight';
     const maxWidth = isObj ? (widthOrOpts.maxWidth || '680px') : (typeof widthOrOpts === 'string' && widthOrOpts !== 'full' ? widthOrOpts : '680px');
@@ -1949,6 +1981,7 @@
 
   function closeModal(opts) {
     const force = opts === true || Boolean(opts && typeof opts === 'object' && opts.force === true);
+    const preserveFocus = Boolean(opts && typeof opts === 'object' && opts.preserveFocus === true);
     if (_modalLock && !force) {
       try { if (typeof showToast === 'function') showToast('Transaksi sedang diproses. Mohon tunggu hingga selesai.', 'info'); } catch (_) {}
       return false;
@@ -1962,14 +1995,14 @@
       if (typeof closingEl.remove === 'function') closingEl.remove();
       else if (closingEl.parentNode) closingEl.parentNode.removeChild(closingEl);
     }
-    const toRestore = _modalPrevFocus;
-    _modalPrevFocus = null;
+    const toRestore = preserveFocus ? null : _modalPrevFocus;
+    if (!preserveFocus) _modalPrevFocus = null;
     const hook = _modalCloseHook;
     _modalCloseHook = null;
     if (typeof hook === 'function') {
       try { hook(); } catch (_) {}
     }
-    if (!isModalOpen() && toRestore && typeof toRestore.focus === 'function' && document.body && document.body.contains(toRestore)) {
+    if (!preserveFocus && !isModalOpen() && toRestore && typeof toRestore.focus === 'function' && (!document.body || typeof document.body.contains !== 'function' || document.body.contains(toRestore))) {
       try { toRestore.focus({ preventScroll: true }); } catch (_) {}
     }
     return true;
@@ -3713,23 +3746,78 @@
   }
 
   function syncConfigPatch(patchObj, opts) {
+    const api = (typeof global !== 'undefined' && global.ONSApi) ? global.ONSApi : (typeof window !== 'undefined' ? window.ONSApi : null);
+    const ses = (api && typeof api.getSession === 'function') ? api.getSession() : null;
+    const role = getRole();
+    const defBr = String((typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const activeCab = String((AppState && AppState.cabangId) || (ses && ses.cabang_id) || defBr).trim() || defBr;
+    const targetCab = String((opts && opts.cabang_id !== undefined) ? opts.cabang_id : defBr).trim() || defBr;
+    if (role !== 'Pemilik' && (activeCab !== defBr || targetCab !== defBr)) {
+      return Promise.reject(new Error(`Akses ditolak: ${role || 'Staf'} di cabang sekunder (${activeCab}) tidak berwenang mengubah konfigurasi global.`));
+    }
+
+    const lsKeys = [
+      SETTINGS_CACHE_KEY,
+      'ons_master_kategori_v1',
+      'ons_master_satuan_v1',
+      'ons_master_rak_v1',
+      'ons_master_gudang_v1',
+      'ons_master_kat_pelanggan_v1',
+      'ons_master_pajak_v1',
+      'ons_payment_channels_v1',
+      'ons_custom_roles',
+      'ons_role_perms_overrides',
+      'ONS_SALES_STAFF_V1',
+      'ons_anl_po_cfg',
+      'ons_farma_pos_rounding_v1'
+    ];
+    let prevSettings = null;
+    try { prevSettings = AppState.storeSettings ? JSON.parse(JSON.stringify(AppState.storeSettings)) : null; } catch (_) { prevSettings = AppState.storeSettings || null; }
+    const arrKeys = ['masterKategori', 'masterSatuan', 'masterRak', 'masterGudang', 'masterKategoriPelanggan', 'masterPajak'];
+    const prevArrs = {};
+    arrKeys.forEach((ak) => {
+      try { prevArrs[ak] = Array.isArray(AppState[ak]) ? JSON.parse(JSON.stringify(AppState[ak])) : AppState[ak]; } catch (_) { prevArrs[ak] = AppState[ak]; }
+    });
+    const prevLs = {};
+    if (typeof localStorage !== 'undefined') {
+      lsKeys.forEach((k) => {
+        try { prevLs[k] = localStorage.getItem(k); } catch (_) { prevLs[k] = undefined; }
+      });
+    }
+    const restoreSnapshot = () => {
+      AppState.storeSettings = prevSettings;
+      arrKeys.forEach((ak) => {
+        AppState[ak] = prevArrs[ak];
+      });
+      if (typeof localStorage !== 'undefined') {
+        lsKeys.forEach((k) => {
+          try {
+            if (prevLs[k] === undefined) return;
+            if (prevLs[k] === null) localStorage.removeItem(k);
+            else localStorage.setItem(k, prevLs[k]);
+          } catch (_) {}
+        });
+      }
+    };
+
     const merged = setStoreSettings(patchObj || {});
     applySyncedConfigExtras(merged);
     try {
-      const api = (typeof global !== 'undefined' && global.ONSApi) ? global.ONSApi : (typeof window !== 'undefined' ? window.ONSApi : null);
-      if (api && typeof api.isDemoMode === 'function' && !api.isDemoMode() && typeof api.getSession === 'function' && api.getSession()) {
-        const role = getRole();
+      if (api && typeof api.isDemoMode === 'function' && !api.isDemoMode() && ses) {
         if (role === 'Pemilik' || role === 'APJ') {
-          const targetCab = (opts && opts.cabang_id !== undefined) ? opts.cabang_id : 'ONS-01';
           const callPromise = api.callApi(
             'profil.save',
             { cabang_id: targetCab, config_json: JSON.stringify(merged) },
             { isWrite: true, cabang_id: targetCab }
           );
-          return Promise.resolve(callPromise);
+          return Promise.resolve(callPromise).catch((syncErr) => {
+            restoreSnapshot();
+            throw syncErr;
+          });
         }
       }
     } catch (syncErr) {
+      restoreSnapshot();
       return Promise.reject(syncErr);
     }
     return Promise.resolve(merged);
@@ -4267,7 +4355,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.155.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4578,6 +4666,9 @@
     getUserPermissions,
     canAccessView,
     canAccessSubTab,
+    canEditMasterObat,
+    canEditMasterDokter,
+    canEditSupplierPbf,
     getAuditSystem,
     setAuditSystem,
     canSeeFinancialCost,
@@ -4650,6 +4741,60 @@
    ============================================================ */
 
 // ===== ITEM #4: KONFIRMASI HAPUS GLOBAL ELEGAN & PROMISE-BASED (YA & TIDAK) =====
+(function () {
+  function _cleanupConfirmOverlays() {
+    document.querySelectorAll('.ons-confirm-overlay').forEach((el) => {
+      try { if (typeof el._onsForceCancel === 'function') el._onsForceCancel(); } catch (_) {}
+      try { el.remove(); } catch (_) {}
+    });
+  }
+
+  function _capturePreOverlayFocus() {
+    const el = (typeof document !== 'undefined') ? document.activeElement : null;
+    if (!el) return null;
+    if (typeof el.closest === 'function' && el.closest('.ons-confirm-overlay')) return null;
+    return el;
+  }
+
+  function _handleOverlayTabTrap(overlay, e) {
+    if (!overlay || e.key !== 'Tab') return false;
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+    const raw = Array.from(overlay.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+    ));
+    const focusables = raw.filter((el) => !el.hidden && (!el.style || el.style.display !== 'none') && el.offsetParent !== null);
+    if (!focusables.length) return true;
+    const active = document.activeElement;
+    const inOverlay = typeof overlay.contains === 'function' ? overlay.contains(active) : focusables.includes(active);
+    const curIdx = focusables.indexOf(active);
+    let nextEl;
+    if (!inOverlay || curIdx < 0) {
+      nextEl = e.shiftKey ? focusables[focusables.length - 1] : focusables[0];
+    } else {
+      const nextIdx = (curIdx + (e.shiftKey ? -1 : 1) + focusables.length) % focusables.length;
+      nextEl = focusables[nextIdx];
+    }
+    if (nextEl && typeof nextEl.focus === 'function') {
+      try { nextEl.focus({ preventScroll: true }); } catch (_) {}
+    }
+    return true;
+  }
+
+  function _restoreOverlayFocus(overlay, prevFocused) {
+    if (overlay) {
+      if (!overlay.dataset) overlay.dataset = {};
+      overlay.dataset.closing = '1';
+      if (typeof overlay.setAttribute === 'function') overlay.setAttribute('data-closing', '1');
+    }
+    const activeOverlay = document.querySelector('.ons-confirm-overlay:not([data-closing="1"])');
+    if (activeOverlay) return;
+    if (prevFocused && typeof prevFocused.focus === 'function' && (!document.body || typeof document.body.contains !== 'function' || document.body.contains(prevFocused))) {
+      try { prevFocused.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }
+
 window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
   return new Promise((resolve) => {
     const config = typeof opts === 'string' ? { itemName: opts } : (opts || {});
@@ -4676,10 +4821,8 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
       : '<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>';
 
     // Bersihkan dialog lama jika ada yang masih menggantung (panggil hook cancel dulu agar Promise & listener tidak bocor)
-    document.querySelectorAll('.ons-confirm-overlay').forEach((el) => {
-      try { if (typeof el._onsForceCancel === 'function') el._onsForceCancel(); } catch (_) {}
-      try { el.remove(); } catch (_) {}
-    });
+    _cleanupConfirmOverlays();
+    const prevFocused = _capturePreOverlayFocus();
 
     const overlay = document.createElement('div');
     overlay.className = 'ons-confirm-overlay';
@@ -4718,6 +4861,7 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
       document.removeEventListener('keydown', escHandler, true);
       overlay.style.opacity = '0';
       overlay.style.transition = 'opacity 0.14s ease';
+      _restoreOverlayFocus(overlay, prevFocused);
       setTimeout(() => {
         try { overlay.remove(); } catch (_) {}
       }, 140);
@@ -4760,6 +4904,7 @@ window.onsConfirmDialog = function(opts, onConfirm, onCancel) {
     // diabaikan selama 300 ms pertama agar dialog tidak langsung terkonfirmasi tanpa sengaja.
     const openedAtMs = Date.now();
     function escHandler(e) {
+      if (_handleOverlayTabTrap(overlay, e)) return;
       if (e.key === 'Enter' && (Date.now() - openedAtMs) < 300) {
         e.preventDefault();
         e.stopPropagation();
@@ -4838,10 +4983,8 @@ window.onsPromptDialog = function(opts) {
     const confirmText = config.confirmText || 'Lanjutkan';
     const isDanger = config.tone === 'danger';
 
-    document.querySelectorAll('.ons-confirm-overlay').forEach((el) => {
-      try { if (typeof el._onsForceCancel === 'function') el._onsForceCancel(); } catch (_) {}
-      try { el.remove(); } catch (_) {}
-    });
+    _cleanupConfirmOverlays();
+    const prevFocused = _capturePreOverlayFocus();
 
     const overlay = document.createElement('div');
     overlay.className = 'ons-confirm-overlay';
@@ -4872,6 +5015,7 @@ window.onsPromptDialog = function(opts) {
       document.removeEventListener('keydown', keyHandler, true);
       overlay.style.opacity = '0';
       overlay.style.transition = 'opacity 0.14s ease';
+      _restoreOverlayFocus(overlay, prevFocused);
       setTimeout(() => { try { overlay.remove(); } catch (_) {} }, 140);
       resolve(val);
     };
@@ -4880,6 +5024,7 @@ window.onsPromptDialog = function(opts) {
     if (btnOk) btnOk.onclick = () => finish(inp ? inp.value : '');
     overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(null); });
     function keyHandler(e) {
+      if (_handleOverlayTabTrap(overlay, e)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -4888,14 +5033,21 @@ window.onsPromptDialog = function(opts) {
       } else if (e.key === 'Enter') {
         e.preventDefault();
         e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
         finish(inp ? inp.value : '');
       }
     }
     document.addEventListener('keydown', keyHandler, true);
     overlay._onsForceCancel = () => finish(null);
-    if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    if (inp) {
+      try { inp.focus(); } catch (_) {}
+      setTimeout(() => { if (!finished) { try { inp.focus(); if (typeof inp.select === 'function') inp.select(); } catch (_) {} } }, 50);
+    } else if (btnCancel) {
+      try { btnCancel.focus(); } catch (_) {}
+    }
   });
 };
+})();
 
 // ===== ITEM #5: TOAST NOTIFICATION SYSTEM (Unified with showToast) =====
 // Catatan: fungsi showToast berada di dalam closure modul di atas dan sudah diekspor
@@ -4990,7 +5142,8 @@ window.onsAnimateTab = function(containerEl) {
       if (openModal) {
         consumeEvt();
         if (window.ONSStore && typeof window.ONSStore.isModalLocked === 'function' && window.ONSStore.isModalLocked()) return;
-        var closeBtn = openModal.querySelector('[onclick*="close"], [onclick*="Close"], [onclick*="tutup"], .ons-modal-close, [data-dismiss]');
+        var closeBtn = openModal.querySelector('.ons-ws-close-btn, .ons-modal-close, [data-dismiss="modal"], [data-dismiss]')
+                    || openModal.querySelector('[onclick="window.ONSStore.closeModal()"], [onclick="ONSStore.closeModal()"], [onclick="window.ONSStore.closeModal(true)"], [onclick="ONSStore.closeModal(true)"]');
         if (closeBtn) closeBtn.click();
         else if (window.ONSStore && typeof window.ONSStore.closeModal === 'function') window.ONSStore.closeModal();
         return;
