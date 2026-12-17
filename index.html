@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.156.0"/>
+  <meta name="application-version" content="v18.157.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.156.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.157.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.156.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.156.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.157.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.157.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.156.0"></script>
-  <script src="./js/config.js?v=18.156.0"></script>
-  <script src="./js/struk-engine.js?v=18.156.0"></script>
-  <script src="./js/api-turbo.js?v=18.156.0"></script>
-  <script src="./js/store.js?v=18.156.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.156.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.157.0"></script>
+  <script src="./js/config.js?v=18.157.0"></script>
+  <script src="./js/struk-engine.js?v=18.157.0"></script>
+  <script src="./js/api-turbo.js?v=18.157.0"></script>
+  <script src="./js/store.js?v=18.157.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.157.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1319,9 +1319,13 @@
         const isPlainObj = payloadOrItems && typeof payloadOrItems === 'object' && !Array.isArray(payloadOrItems);
         const hadPrevShared = Boolean(st && st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, kvKey));
         const prevSharedVal = hadPrevShared
-          ? (Array.isArray(st.sharedSync[kvKey])
-            ? st.sharedSync[kvKey].slice()
-            : (st.sharedSync[kvKey] && typeof st.sharedSync[kvKey] === 'object' ? Object.assign({}, st.sharedSync[kvKey]) : st.sharedSync[kvKey]))
+          ? (() => {
+              const raw = st.sharedSync[kvKey];
+              try { return JSON.parse(JSON.stringify(raw)); } catch (_) {}
+              return Array.isArray(raw)
+                ? raw.slice()
+                : (raw && typeof raw === 'object' ? Object.assign({}, raw) : raw);
+            })()
           : undefined;
         const restoreSharedOnReject = () => {
           if (!st || !st.sharedSync || mode === 'append') return;
@@ -1343,6 +1347,12 @@
               : { kv_key: kvKey, mode: 'replace', items: Array.isArray(payloadOrItems) ? payloadOrItems : (isPlainObj ? payloadOrItems : []), cabang_id: (st && st.cabangId) || 'ONS-01' };
             _sharedInFlight[kvKey] = (_sharedInFlight[kvKey] || 0) + 1;
             return ONSApi.callApi('sync.saveSharedState', req, { isWrite: true })
+              .then((res) => {
+                if (opts.throwOnError && res && res.ok === false) {
+                  throw new Error(res.error || res.message || ('Gagal menyinkronkan ' + kvKey));
+                }
+                return res;
+              })
               .finally(() => {
                 _sharedInFlight[kvKey] = Math.max(0, (_sharedInFlight[kvKey] || 1) - 1);
               })
@@ -1892,9 +1902,10 @@
               const qtyBase = Number(it.qty_dasar || it.qty || 0);
               if (qtyBase <= 0 || !it.id_obat) return;
               affectedObatIds.push(it.id_obat);
+              const canSeeCost = Boolean(typeof ONSStore !== 'undefined' && ONSStore.canSeeFinancialCost && ONSStore.canSeeFinancialCost());
               const hppUnit = Number(it.hpp_unit || 0);
               const obat = (st.masterObat || []).find((o) => String(o.id_obat) === String(it.id_obat));
-              if (obat && hppUnit > 0) {
+              if (canSeeCost && obat && hppUnit > 0) {
                 obat.hpp_terakhir = hppUnit;
                 if (!Number(obat.hpp_avg || 0)) obat.hpp_avg = hppUnit;
               }
@@ -3248,10 +3259,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.156.0):
+       * Lazy Module Loader ERP (v18.157.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.156.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.157.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4427,12 +4438,12 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.156.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.157.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
         if (e.key === 'Escape') {
-          if (document.querySelector('.ons-confirm-overlay')) return;
+          if (document.querySelector('.ons-confirm-overlay:not([data-closing="1"])')) return;
           if (document.getElementById('headerAlertPopover')) { window.closeHeaderAlerts(); return; }
           if (ONSStore.isModalOpen && ONSStore.isModalOpen()) { ONSStore.closeModal(); return; }
           if (document.getElementById('mobileNavDrawer') && typeof window.closeMobileDrawer === 'function') {
@@ -4608,6 +4619,19 @@
             try { localStorage.removeItem(k); } catch (_) {}
           });
           _removeTeleRefillLsMirrors();
+          try {
+            const posCartKeys = ['ONS_POS_CARTS_V1'];
+            if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+              for (let pi = 0; pi < localStorage.length; pi++) {
+                const pk = localStorage.key(pi);
+                if (pk && pk.indexOf('ONS_POS_CARTS_V1::') === 0 && posCartKeys.indexOf(pk) === -1) posCartKeys.push(pk);
+              }
+            }
+            Object.keys(localStorage).forEach((pk) => {
+              if (pk && pk.indexOf('ONS_POS_CARTS_V1::') === 0 && posCartKeys.indexOf(pk) === -1) posCartKeys.push(pk);
+            });
+            posCartKeys.forEach((pk) => { try { localStorage.removeItem(pk); } catch (_) {} });
+          } catch (_) {}
           if (window.ONSApi && typeof window.ONSApi.clearCachedReads === 'function') {
             window.ONSApi.clearCachedReads();
           }

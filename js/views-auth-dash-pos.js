@@ -1330,7 +1330,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.157.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3659,7 +3659,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.157.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -7634,6 +7634,10 @@
     if (!idObat) return 0;
     const st = S() && S().AppState;
     const carts = (st && Array.isArray(st.carts)) ? st.carts : [];
+    const idx = activeCart ? carts.indexOf(activeCart) : (st && Number.isFinite(Number(st.activeCartIdx)) ? Number(st.activeCartIdx) : 0);
+    if (S() && typeof S().getReservedOtherCartsQty === 'function') {
+      return S().getReservedOtherCartsQty(idObat, idx >= 0 ? idx : activeCart);
+    }
     return carts.reduce((sum, c) => {
       if (!c || c === activeCart) return sum;
       return sum + (c.items || []).reduce((cs, it) => {
@@ -7644,8 +7648,14 @@
   }
 
   function _getPosAvailableSellableStok(idObat, activeCart) {
-    const rawSell = S().getSellableStok(idObat);
+    const st = S() && S().AppState;
+    const carts = (st && Array.isArray(st.carts)) ? st.carts : [];
     const refCart = activeCart || getPosActiveCart();
+    if (S() && typeof S().getAvailableSellableStokForCart === 'function') {
+      const idx = refCart ? carts.indexOf(refCart) : (st && Number.isFinite(Number(st.activeCartIdx)) ? Number(st.activeCartIdx) : 0);
+      return S().getAvailableSellableStokForCart(idObat, idx >= 0 ? idx : refCart);
+    }
+    const rawSell = S().getSellableStok(idObat);
     const otherBase = _reservedOtherCartsBaseQty(refCart, idObat);
     return Math.max(0, rawSell - otherBase);
   }
@@ -10633,7 +10643,8 @@
     API().discardOfflineQueueItem(offlineSyncId);
     const st = S().AppState;
     if (qItem && Array.isArray(qItem.items)) {
-      global.restoreOfflineLocalStockDeduction(qItem.items);
+      const qBr = qItem.cabang_id || qItem._queued_branch || (st && st.cabangId);
+      global.restoreOfflineLocalStockDeduction(qItem.items, qBr);
     }
     if (st && qItem && qItem.id_member && Number(qItem.redeem_poin || 0) > 0 && Array.isArray(st.members)) {
       const mb = st.members.find((m) => m && String(m.id_member) === String(qItem.id_member));

@@ -1067,6 +1067,17 @@
     return perms.includes('obat:supplier') || perms.includes('kontak:supplier') || perms.includes('faktur:pbf') || perms.includes('faktur');
   }
 
+  function canEditMasterSales() {
+    const r = getRole();
+    if (r === 'Pemilik') return true;
+    if (r !== 'APJ') return false;
+    const api = (typeof global !== 'undefined' && global.ONSApi) ? global.ONSApi : (typeof window !== 'undefined' ? window.ONSApi : null);
+    const ses = (api && typeof api.getSession === 'function') ? api.getSession() : null;
+    const defBr = String((typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCab = String((AppState && AppState.cabangId) || (ses && ses.cabang_id) || defBr).trim() || defBr;
+    return curCab === defBr;
+  }
+
   function canSeeFinancialCost() {
     const r = getRole();
     return r === 'Pemilik' || r === 'APJ';
@@ -1264,6 +1275,82 @@
     if (idObat == null || idObat === '') return 0;
     const ent = _getBatchIndex().get(String(idObat).trim());
     return ent ? ent.sellableStok : 0;
+  }
+
+  /**
+   * Menghitung total kuantitas (satuan dasar) suatu obat yang sedang ditahan
+   * di seluruh antrean keranjang POS lain selain excludeCartIdx.
+   */
+  function getReservedOtherCartsQty(idObat, excludeCartIdx) {
+    if (idObat == null || idObat === '') return 0;
+    const targetId = String(idObat).trim();
+    const carts = (AppState && Array.isArray(AppState.carts)) ? AppState.carts : [];
+    let skipCartRef = null;
+    let skipIdx = -1;
+    if (excludeCartIdx === undefined) {
+      skipIdx = Number.isFinite(Number(AppState && AppState.activeCartIdx)) ? Number(AppState.activeCartIdx) : 0;
+    } else if (excludeCartIdx !== null) {
+      if (typeof excludeCartIdx === 'object') {
+        skipCartRef = excludeCartIdx;
+        skipIdx = carts.indexOf(excludeCartIdx);
+      } else {
+        const parsed = Number(excludeCartIdx);
+        if (Number.isFinite(parsed)) skipIdx = parsed;
+      }
+    }
+    let total = 0;
+    for (let ci = 0; ci < carts.length; ci++) {
+      const c = carts[ci];
+      if (!c) continue;
+      if (skipCartRef && c === skipCartRef) continue;
+      if (skipIdx >= 0 && ci === skipIdx) continue;
+      const items = Array.isArray(c.items) ? c.items : [];
+      for (let ii = 0; ii < items.length; ii++) {
+        const it = items[ii];
+        if (!it) continue;
+        if (it.id_obat != null && String(it.id_obat).trim() === targetId) {
+          const fak = Math.max(1, Number(it.unitFactor || it.faktor_konversi || 1));
+          const q = Math.max(0, Number(it.qty || 0));
+          total += q * fak;
+          continue;
+        }
+        const ingList = Array.isArray(it.ingredients)
+          ? it.ingredients
+          : (Array.isArray(it.komposisi)
+            ? it.komposisi
+            : (it.racikan && Array.isArray(it.racikan.ingredients) ? it.racikan.ingredients : null));
+        if (ingList) {
+          for (let ri = 0; ri < ingList.length; ri++) {
+            const ing = ingList[ri];
+            if (!ing || ing.id_obat == null || String(ing.id_obat).trim() !== targetId) continue;
+            const rawIngQty = ing.qty_base !== undefined && ing.qty_base !== null
+              ? ing.qty_base
+              : (ing.qty_total !== undefined && ing.qty_total !== null
+                ? ing.qty_total
+                : (ing.qtyBulat !== undefined && ing.qtyBulat !== null ? ing.qtyBulat : ing.qty));
+            if (rawIngQty !== undefined && rawIngQty !== null) {
+              const iFak = Math.max(1, Number(ing.unitFactor || ing.faktor_konversi || 1));
+              total += Math.max(0, Number(rawIngQty || 0)) * iFak;
+            } else if (ing.qty_per_bungkus !== undefined && ing.qty_per_bungkus !== null) {
+              const bQty = Math.max(1, Number(it.qty || it.jumlahBungkus || 1));
+              total += bQty * Math.max(0, Number(ing.qty_per_bungkus || 0));
+            } else if (ing.dosis_mg !== undefined && ing.dosis_mg !== null) {
+              const bQty = Math.max(1, Number(it.qty || it.jumlahBungkus || 1));
+              const dMg = Math.max(0.1, Number(ing.dosis_mg || 1));
+              const kMg = Math.max(0.1, Number(ing.kekuatan_mg || 1));
+              total += Math.max(1, Math.ceil((bQty * dMg) / kMg));
+            }
+          }
+        }
+      }
+    }
+    return total;
+  }
+
+  function getAvailableSellableStokForCart(idObat, cartIdx) {
+    const rawSell = getSellableStok(idObat);
+    const otherCartsQty = getReservedOtherCartsQty(idObat, cartIdx);
+    return Math.max(0, rawSell - otherCartsQty);
   }
 
   function getNearestEdBatch(idObat) {
@@ -3705,7 +3792,8 @@
   }
 
   function setStoreSettings(s) {
-    const merged = Object.assign({}, defaultStoreSettings(), AppState.storeSettings || {}, s || {});
+    const base = getStoreSettings();
+    const merged = Object.assign({}, defaultStoreSettings(), base || {}, s || {});
     AppState.storeSettings = merged;
     try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(merged)); } catch (e) {}
     return merged;
@@ -4355,7 +4443,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.157.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4669,6 +4757,7 @@
     canEditMasterObat,
     canEditMasterDokter,
     canEditSupplierPbf,
+    canEditMasterSales,
     getAuditSystem,
     setAuditSystem,
     canSeeFinancialCost,
@@ -4690,6 +4779,8 @@
     getObatById,
     getTotalStok,
     getSellableStok,
+    getReservedOtherCartsQty,
+    getAvailableSellableStokForCart,
     getNearestEdBatch,
     getNearestSellableBatch,
     estimateFefoCost,
@@ -5122,7 +5213,7 @@ window.onsAnimateTab = function(containerEl) {
     };
     // Escape tetap diizinkan menutup dialog/modal teratas walau fokus di dalam input (mis. halaman login/portal)
     if (key === 'Escape') {
-      var modal = document.querySelector('.ons-confirm-overlay');
+      var modal = document.querySelector('.ons-confirm-overlay:not([data-closing="1"])');
       if (modal) {
         consumeEvt();
         var cBtn = modal.querySelector('#ons-prompt-cancel, #ons-confirm-cancel');

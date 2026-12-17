@@ -1134,9 +1134,36 @@
     adj_meta:           { read: ['Pemilik', 'APJ', 'Kasir'], write: ['Pemilik', 'APJ', 'Kasir'], isObject: true, limit: 1 }
   };
 
+  function _getDemoExtraMasterAllowedBuckets(db, role, userId, tokenPayload) {
+    if (role === 'Pemilik' || role === 'APJ') {
+      return ['ONS_PELANGGAN_EXTRA_V1', 'ONS_DOKTER_EXTRA_V1', 'ONS_SUPPLIER_EXTRA_V1'];
+    }
+    const meta = _resolveDemoPermsMeta(db, role, userId, tokenPayload);
+    const uPerms = Array.isArray(meta.perms) ? meta.perms : [];
+    if (uPerms.includes('*')) {
+      return ['ONS_PELANGGAN_EXTRA_V1', 'ONS_DOKTER_EXTRA_V1', 'ONS_SUPPLIER_EXTRA_V1'];
+    }
+    const isDefaultKasir = (meta.source === 'default' && role === 'Kasir');
+    const hasAny = (arr) => arr.some((p) => uPerms.indexOf(p) !== -1);
+    const allowed = [];
+    if (isDefaultKasir || hasAny(['pos', 'kontak:pelanggan', 'kontak', 'obat:pelanggan'])) {
+      allowed.push('ONS_PELANGGAN_EXTRA_V1');
+    }
+    if (hasAny(['obat:dokter', 'kontak:dokter', 'obat'])) {
+      allowed.push('ONS_DOKTER_EXTRA_V1');
+    }
+    if (hasAny(['obat:supplier', 'kontak:supplier', 'faktur:pbf', 'faktur', 'obat'])) {
+      allowed.push('ONS_SUPPLIER_EXTRA_V1');
+    }
+    return allowed;
+  }
+
   function _hasDemoSharedKvDelegatedPerm(db, kvKey, role, userId, tokenPayload) {
     if (!kvKey || kvKey === 'kas_accounts' || kvKey === 'payroll_config') return false;
     if (!userId && !tokenPayload) return false;
+    if (kvKey === 'extra_master_meta') {
+      return _getDemoExtraMasterAllowedBuckets(db, role, userId, tokenPayload).length > 0;
+    }
     const uPerms = _resolveDemoEffectivePerms(db, role, userId, tokenPayload);
     if (!Array.isArray(uPerms) || !uPerms.length) return false;
     if (uPerms.includes('*')) return true;
@@ -1144,7 +1171,6 @@
     if (kvKey === 'opname_hist') return hasAny(['gudang:opname', 'gudang:penyesuaian']);
     if (kvKey === 'purchase_plans') return hasAny(['faktur:rencana', 'defecta:order', 'defecta', 'faktur']);
     if (kvKey === 'sp_preview_config') return hasAny(['faktur:sp', 'defecta:sp', 'faktur']);
-    if (kvKey === 'extra_master_meta') return hasAny(['obat:obat', 'obat', 'obat:supplier', 'kontak:supplier']);
     if (kvKey === 'custom_units_meta') return hasAny(['obat:obat', 'obat']);
     if (kvKey === 'manual_utang' || kvKey === 'manual_piutang' || kvKey === 'ttf_piutang' || kvKey === 'buku_kas_pajak') {
       return uPerms.some((p) => {
@@ -1457,8 +1483,8 @@
     return [];
   }
 
-  function _resolveDemoEffectivePerms(db, role, userId, tokenPayload) {
-    if (role === 'Pemilik' || role === 'APJ') return ['*'];
+  function _resolveDemoPermsMeta(db, role, userId, tokenPayload) {
+    if (role === 'Pemilik' || role === 'APJ') return { perms: ['*'], source: 'supervisor' };
     const permsMap = (db && db.rbac_permissions) || {};
     const uname = String((tokenPayload && (tokenPayload.u || tokenPayload.username)) || '').trim().toLowerCase();
     const dbUser = userId
@@ -1466,16 +1492,16 @@
       : (uname ? (db.users || []).find((u) => String(u.username || '').trim().toLowerCase() === uname) : null);
     const effUid = userId || (dbUser && dbUser.id_user) || '';
     if (effUid && Object.prototype.hasOwnProperty.call(permsMap, effUid) && Array.isArray(permsMap[effUid])) {
-      return _parseDemoPermList(permsMap[effUid]);
+      return { perms: _parseDemoPermList(permsMap[effUid]), source: 'rbac_uid' };
     }
     if (uname && Object.prototype.hasOwnProperty.call(permsMap, uname) && Array.isArray(permsMap[uname])) {
-      return _parseDemoPermList(permsMap[uname]);
+      return { perms: _parseDemoPermList(permsMap[uname]), source: 'rbac_uname' };
     }
-    if (dbUser && Array.isArray(dbUser.hak_akses)) return _parseDemoPermList(dbUser.hak_akses);
-    if (dbUser && typeof dbUser.hak_akses === 'string' && dbUser.hak_akses.trim()) return _parseDemoPermList(dbUser.hak_akses);
-    if (tokenPayload && Array.isArray(tokenPayload.hak_akses)) return _parseDemoPermList(tokenPayload.hak_akses);
+    if (dbUser && Array.isArray(dbUser.hak_akses)) return { perms: _parseDemoPermList(dbUser.hak_akses), source: 'row_hak_akses' };
+    if (dbUser && typeof dbUser.hak_akses === 'string' && dbUser.hak_akses.trim()) return { perms: _parseDemoPermList(dbUser.hak_akses), source: 'row_hak_akses' };
+    if (tokenPayload && Array.isArray(tokenPayload.hak_akses)) return { perms: _parseDemoPermList(tokenPayload.hak_akses), source: 'session_hak_akses' };
     const tokExtra = tokenPayload ? _parseDemoPermList(tokenPayload.permissions || tokenPayload.rbac) : [];
-    if (tokExtra.length > 0) return tokExtra;
+    if (tokExtra.length > 0) return { perms: tokExtra, source: 'session_perms' };
     let cfg = {};
     try {
       cfg = db && db.profil_usaha && db.profil_usaha.config_json ? JSON.parse(db.profil_usaha.config_json) : {};
@@ -1485,14 +1511,18 @@
     if (customRoles.length && roleMatchName) {
       const cr = customRoles.find((x) => x && String(x.name || x.nama || '').trim().toLowerCase() === roleMatchName);
       const crPerms = cr && (Array.isArray(cr.perms) ? cr.perms : (Array.isArray(cr.permissions) ? cr.permissions : null));
-      if (Array.isArray(crPerms)) return _parseDemoPermList(crPerms);
+      if (Array.isArray(crPerms)) return { perms: _parseDemoPermList(crPerms), source: 'custom_role' };
     }
     const ovr = cfg.role_perms_overrides;
     if (ovr && typeof ovr === 'object') {
       const rKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
-      if (Array.isArray(ovr[rKey])) return _parseDemoPermList(ovr[rKey]);
+      if (Array.isArray(ovr[rKey])) return { perms: _parseDemoPermList(ovr[rKey]), source: 'role_override' };
     }
-    return [];
+    return { perms: [], source: 'default' };
+  }
+
+  function _resolveDemoEffectivePerms(db, role, userId, tokenPayload) {
+    return _resolveDemoPermsMeta(db, role, userId, tokenPayload).perms;
   }
 
   function _demoMapActionToPermKey(action) {
@@ -1700,7 +1730,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.157.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2309,7 +2339,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.156.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.157.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -2395,8 +2425,8 @@
       if (!isSupvObat) {
         if (prevRow) {
           item.golongan_bpom = prevRow.golongan_bpom || 'BEBAS';
-          item.hpp_avg = sanitizeNum(prevRow.hpp_avg, 0);
-          item.hpp_terakhir = sanitizeNum(prevRow.hpp_terakhir, 0);
+          item.hpp_avg = sanitizeNum(prevRow.hpp_avg !== undefined && prevRow.hpp_avg !== '' ? prevRow.hpp_avg : prevRow.hpp_terakhir, 0);
+          item.hpp_terakhir = sanitizeNum(prevRow.hpp_terakhir !== undefined && prevRow.hpp_terakhir !== '' ? prevRow.hpp_terakhir : prevRow.hpp_avg, 0);
         } else {
           item.golongan_bpom = 'BEBAS';
           item.hpp_avg = 0;
@@ -2511,13 +2541,39 @@
 
     if (action === 'obat.updateBatch') {
       const list = Array.isArray(d.items) ? d.items : [];
+      const isKasirBulkActor = role !== 'Pemilik' && role !== 'APJ';
+      if (isKasirBulkActor) {
+        list.forEach((p) => {
+          if (!p || !p.id_obat) return;
+          const hasHppAttempt = (p.hpp_avg !== undefined && p.hpp_avg !== null && String(p.hpp_avg).trim() !== '')
+            || (p.hpp_terakhir !== undefined && p.hpp_terakhir !== null && String(p.hpp_terakhir).trim() !== '')
+            || (p.hpp !== undefined && p.hpp !== null && String(p.hpp).trim() !== '');
+          if (hasHppAttempt) {
+            const eHpp = new Error('AKSES DITOLAK: Peran ' + role + ' tidak berhak mengubah HPP obat melalui update batch.');
+            eHpp.statusCode = 403;
+            throw eHpp;
+          }
+          if (p.golongan_bpom !== undefined && String(p.golongan_bpom).trim() !== '') {
+            const curOb = db.master_obat.find((o) => String(o.id_obat) === String(p.id_obat));
+            if (curOb) {
+              const curGolUp = String(curOb.golongan_bpom || 'BEBAS').trim().toUpperCase();
+              const reqGolUp = String(p.golongan_bpom).trim().toUpperCase();
+              if (reqGolUp !== curGolUp) {
+                const eGol = new Error('AKSES DITOLAK: Peran ' + role + ' tidak berhak mengubah golongan_bpom melalui update batch.');
+                eGol.statusCode = 403;
+                throw eGol;
+              }
+            }
+          }
+        });
+      }
       let updatedCount = 0;
       list.forEach((p) => {
         if (!p || !p.id_obat) return;
-        const idx = db.master_obat.findIndex((o) => o.id_obat === p.id_obat);
+        const idx = db.master_obat.findIndex((o) => String(o.id_obat) === String(p.id_obat));
         if (idx < 0) return;
         const m = db.master_obat[idx];
-        if (p.golongan_bpom && (role === 'Pemilik' || role === 'APJ')) m.golongan_bpom = p.golongan_bpom;
+        if (p.golongan_bpom && !isKasirBulkActor) m.golongan_bpom = p.golongan_bpom;
         if (p.kategori) m.kategori = p.kategori;
         if (p.bentuk_sediaan) m.bentuk_sediaan = p.bentuk_sediaan;
         if (p.rak_lokasi !== undefined && p.rak_lokasi !== '') m.rak_lokasi = String(p.rak_lokasi).trim();
@@ -5509,7 +5565,29 @@
       const list = Array.isArray(d.items) ? d.items : [];
       const now = new Date().toISOString();
       const createStok = Boolean(d.create_stok_awal !== false);
-      const isKasirImportActor = (role === 'Kasir');
+      const isKasirImportActor = (role !== 'Pemilik' && role !== 'APJ');
+      if (isKasirImportActor && createStok) {
+        const simIds = new Set((db.master_obat || []).map((m) => String(m.id_obat || '')));
+        const simKfas = new Set((db.master_obat || []).map((m) => String(m.kode_kfa || '').trim()).filter(Boolean));
+        const simNames = new Set((db.master_obat || []).map((m) => String(m.nama_dagang || '').trim().toLowerCase()).filter(Boolean));
+        list.slice(0, 1000).forEach((raw) => {
+          if (!raw || !raw.nama_dagang) return;
+          const kfaChk = String(raw.kode_kfa || '').trim();
+          const cnameChk = String(raw.nama_dagang).trim().toLowerCase();
+          const existsChk = (raw.id_obat && simIds.has(String(raw.id_obat))) || (kfaChk && simKfas.has(kfaChk)) || (cnameChk && simNames.has(cnameChk));
+          const sAwalChk = Math.max(0, Number((raw.stok_awal !== undefined && raw.stok_awal !== '') ? raw.stok_awal : (raw.stok || 0)) || 0);
+          if (!existsChk && sAwalChk > 0) {
+            const eImp = new Error('AKSES DITOLAK: Import stok awal (batch pertama) hanya dapat dilakukan oleh Pemilik atau APJ.');
+            eImp.statusCode = 403;
+            throw eImp;
+          }
+          if (!existsChk) {
+            if (raw.id_obat) simIds.add(String(raw.id_obat));
+            if (kfaChk) simKfas.add(kfaChk);
+            if (cnameChk) simNames.add(cnameChk);
+          }
+        });
+      }
       const _pickImp = (...vals) => {
         for (let vi = 0; vi < vals.length; vi++) {
           const v = vals[vi];
@@ -5632,7 +5710,7 @@
             zat_aktif: raw.zat_aktif || '',
             kekuatan: raw.kekuatan || '',
             kategori: raw.kategori || '',
-            golongan_bpom: raw.golongan_bpom && raw.golongan_bpom !== 'BEBAS' ? raw.golongan_bpom : (typeof global.autoDetectGolonganBpom === 'function' ? global.autoDetectGolonganBpom(raw) : (raw.golongan_bpom || 'BEBAS')),
+            golongan_bpom: isKasirImportActor ? 'BEBAS' : (raw.golongan_bpom && raw.golongan_bpom !== 'BEBAS' ? raw.golongan_bpom : (typeof global.autoDetectGolonganBpom === 'function' ? global.autoDetectGolonganBpom(raw) : (raw.golongan_bpom || 'BEBAS'))),
             bentuk_sediaan: raw.bentuk_sediaan || sat1,
             nie_bpom: raw.nie_bpom || '',
             pabrikan: raw.pabrikan || '',
@@ -5653,8 +5731,8 @@
             rasio_besar: ras3,
             stok_min: (raw.stok_min !== undefined && raw.stok_min !== null && raw.stok_min !== '' && Number(raw.stok_min) > 0) ? Number(raw.stok_min) : '',
             stok_max: (raw.stok_max !== undefined && raw.stok_max !== null && raw.stok_max !== '' && Number(raw.stok_max) > 0) ? Number(raw.stok_max) : '',
-            hpp_avg: Math.max(0, impNum(raw.hpp_avg, 0)),
-            hpp_terakhir: Math.max(0, impNum(_pickImp(raw.hpp_terakhir, raw.hpp_avg), 0)),
+            hpp_avg: isKasirImportActor ? 0 : Math.max(0, impNum(raw.hpp_avg, 0)),
+            hpp_terakhir: isKasirImportActor ? 0 : Math.max(0, impNum(_pickImp(raw.hpp_terakhir, raw.hpp_avg), 0)),
             harga_umum: hrg1,
             harga_sedang: hrg2,
             harga_besar: hrg3,
@@ -7492,25 +7570,58 @@
           'file_ktp_url', 'file_ktp_name', 'file_npwp_pemilik_url', 'file_npwp_pemilik_name',
           'file_buku_rekening_url', 'file_buku_rekening_name'
         ].forEach((k) => { delete safePayload[k]; });
-        if (safePayload.config_json !== undefined) {
+      }
+      if (safePayload.config_json !== undefined) {
+        if (!isOwnerProf && role !== 'APJ') {
+          safePayload.config_json = existingProf.config_json;
+        } else {
+          const existingCfgStr = typeof existingProf.config_json === 'string'
+            ? existingProf.config_json
+            : (existingProf.config_json ? JSON.stringify(existingProf.config_json) : '');
           let exCfg = {};
-          if (existingProf.config_json) {
+          if (existingCfgStr.trim()) {
             try {
-              const pEx = typeof existingProf.config_json === 'string' ? JSON.parse(existingProf.config_json) : existingProf.config_json;
+              const pEx = JSON.parse(existingCfgStr);
               if (pEx && typeof pEx === 'object' && !Array.isArray(pEx)) exCfg = pEx;
             } catch (_) {}
           }
           let inCfg = {};
-          if (typeof safePayload.config_json === 'object' && safePayload.config_json !== null && !Array.isArray(safePayload.config_json)) {
-            inCfg = Object.assign({}, safePayload.config_json);
-          } else if (String(safePayload.config_json || '').trim()) {
-            let pIn;
-            try { pIn = JSON.parse(String(safePayload.config_json).trim()); } catch (_) { throw new Error('Format config_json tidak valid.'); }
-            if (!pIn || typeof pIn !== 'object' || Array.isArray(pIn)) throw new Error('Format config_json harus berupa objek JSON.');
-            inCfg = pIn;
+          let hadNonEmptyCfg = false;
+          if (typeof safePayload.config_json === 'object') {
+            if (safePayload.config_json !== null) {
+              if (Array.isArray(safePayload.config_json)) {
+                const eArr = new Error('Format config_json harus berupa objek JSON.');
+                eArr.statusCode = 400;
+                throw eArr;
+              }
+              inCfg = Object.assign({}, safePayload.config_json);
+              hadNonEmptyCfg = true;
+            }
+          } else {
+            const rawCfgIn = String(safePayload.config_json || '').trim();
+            if (rawCfgIn.length > 45000) {
+              const eBig = new Error('Ukuran konfigurasi sistem terlalu besar (>45.000 karakter) untuk satu sel.');
+              eBig.statusCode = 400;
+              throw eBig;
+            }
+            if (rawCfgIn) {
+              hadNonEmptyCfg = true;
+              let pIn;
+              try { pIn = JSON.parse(rawCfgIn); } catch (_) {
+                const eFmt = new Error('Format config_json tidak valid.');
+                eFmt.statusCode = 400;
+                throw eFmt;
+              }
+              if (!pIn || typeof pIn !== 'object' || Array.isArray(pIn)) {
+                const eObj = new Error('Format config_json harus berupa objek JSON.');
+                eObj.statusCode = 400;
+                throw eObj;
+              }
+              inCfg = pIn;
+            }
           }
           const defBrProf = _demoDefBranch();
-          if (targetProfBr !== defBrProf) {
+          if (!isOwnerProf && targetProfBr !== defBrProf) {
             const centralCfg = _parseDemoProfileCfg((db && db.profil_usaha && db.profil_usaha.config_json) || '');
             const hasGlobalWriteDiff = _DEMO_GLOBAL_PROFILE_CFG_KEYS.some((gk) => {
               if (!Object.prototype.hasOwnProperty.call(inCfg, gk) || inCfg[gk] === undefined) return false;
@@ -7524,11 +7635,19 @@
             }
           }
           const mergedCfg = Object.assign({}, exCfg, inCfg);
-          ['role_perms_overrides', 'custom_roles'].forEach((govKey) => {
-            if (Object.prototype.hasOwnProperty.call(exCfg, govKey)) mergedCfg[govKey] = exCfg[govKey];
-            else delete mergedCfg[govKey];
-          });
-          safePayload.config_json = JSON.stringify(mergedCfg);
+          if (!isOwnerProf) {
+            ['role_perms_overrides', 'custom_roles'].forEach((govKey) => {
+              if (Object.prototype.hasOwnProperty.call(exCfg, govKey)) mergedCfg[govKey] = exCfg[govKey];
+              else delete mergedCfg[govKey];
+            });
+          }
+          const cfgOutStr = (!hadNonEmptyCfg && !existingCfgStr.trim()) ? '' : JSON.stringify(mergedCfg);
+          if (cfgOutStr.length > 45000) {
+            const eBigOut = new Error('Ukuran konfigurasi sistem terlalu besar (>45.000 karakter) untuk satu sel.');
+            eBigOut.statusCode = 400;
+            throw eBigOut;
+          }
+          safePayload.config_json = cfgOutStr;
         }
       }
       const confName = isPartialCfgOnly
@@ -8334,11 +8453,19 @@
       _resetSharedOpKeys.forEach((kvKey) => {
         delete db.shared_sync[kvKey];
       });
+      if (hapusMaster) {
+        if (Object.prototype.hasOwnProperty.call(db.shared_sync, 'extra_master_meta')) {
+          db.shared_sync.extra_master_meta = {};
+        }
+      }
       if (db.shared_sync_branches && typeof db.shared_sync_branches === 'object') {
         Object.keys(db.shared_sync_branches).forEach((bKey) => {
           const bMap = db.shared_sync_branches[bKey];
           if (bMap && typeof bMap === 'object') {
             _resetSharedOpKeys.forEach((kvKey) => { delete bMap[kvKey]; });
+            if (hapusMaster && Object.prototype.hasOwnProperty.call(bMap, 'extra_master_meta')) {
+              bMap.extra_master_meta = {};
+            }
           }
         });
       }
@@ -8347,7 +8474,7 @@
 
       // Bersihkan juga cache browser & storage transaksi lokal
       try {
-        [
+        const lsKeysClear = [
           'ons_cash_drawer_tx_v1', 'ONS_KAS_ACCOUNTS_V1',
           'ons_lost_sales_v10', 'ons_lost_sales_v1', 'ons_pos_lost_sales',
           'ons_dash_lost_sales_v1',
@@ -8357,7 +8484,11 @@
           'ONS_INTERNAL_TRANSFERS_V1', 'ONS_TRANSFER_DRAFTS_V1', 'ONS_ADJ_META_V1',
           'ONS_OPNAME_HIST_V1', 'ONS_SALES_STAFF_V1', 'ons_pub_recent_orders_v1',
           'ons_pub_customer_v1', 'ons_farma_offline_queue', 'ons_farma_v10_offline_queue'
-        ].forEach((k) => {
+        ];
+        if (hapusMaster) {
+          lsKeysClear.push('ONS_PELANGGAN_EXTRA_V1', 'ONS_DOKTER_EXTRA_V1', 'ONS_SUPPLIER_EXTRA_V1');
+        }
+        lsKeysClear.forEach((k) => {
           try { localStorage.removeItem(k); } catch (_) {}
         });
         if (global.ONSApi && typeof global.ONSApi.clearCachedReads === 'function') {
@@ -8384,7 +8515,11 @@
       const pol = _DEMO_SHARED_KV_POLICY[kvKey];
       if (!pol) throw new Error('Kunci sinkronisasi tidak dikenal: ' + kvKey);
       const canWriteKv = pol.write.includes(role) || _hasDemoSharedKvDelegatedPerm(db, kvKey, role, userId, tokenPayload);
-      if (!canWriteKv) throw new Error('AKSES DITOLAK: Role ' + role + ' tidak berhak mengubah ' + kvKey);
+      if (!canWriteKv) {
+        const eKv = new Error('AKSES DITOLAK: Role ' + role + ' tidak berhak mengubah ' + kvKey);
+        eKv.statusCode = 403;
+        throw eKv;
+      }
       const defBrKv = _demoDefBranch();
       const writeBrKv = (role === 'Pemilik')
         ? ((d && d.cabang_id && String(d.cabang_id).toUpperCase() !== 'ALL')
@@ -8461,7 +8596,28 @@
       if (pol.isObject) {
         const curObj = (targetSharedBucket[kvKey] && typeof targetSharedBucket[kvKey] === 'object' && !Array.isArray(targetSharedBucket[kvKey]))
           ? Object.assign({}, targetSharedBucket[kvKey]) : {};
-        if (kasirAppendOnly) {
+        const isSupvDemoKv = role === 'Pemilik' || role === 'APJ';
+        if (kvKey === 'extra_master_meta' && !isSupvDemoKv) {
+          const allowedBuckets = _getDemoExtraMasterAllowedBuckets(db, role, userId, tokenPayload);
+          const srcExtraObj = (d && d.mode === 'append' && d.item && typeof d.item === 'object' && !Array.isArray(d.item))
+            ? d.item
+            : ((d && d.items && typeof d.items === 'object' && !Array.isArray(d.items))
+              ? d.items
+              : ((d && d.item && typeof d.item === 'object' && !Array.isArray(d.item)) ? d.item : {}));
+          const reqBuckets = Object.keys(srcExtraObj);
+          if (!reqBuckets.length && (!d || d.mode !== 'append')) {
+            const eEmptyExtra = new Error('AKSES DITOLAK: Peran ' + role + ' tidak berhak mengosongkan sub-bucket extra_master_meta.');
+            eEmptyExtra.statusCode = 403;
+            throw eEmptyExtra;
+          }
+          const deniedBuckets = reqBuckets.filter((bk) => allowedBuckets.indexOf(bk) === -1);
+          if (deniedBuckets.length > 0) {
+            const eDeniedExtra = new Error('AKSES DITOLAK: Tidak berhak menulis sub-bucket extra_master_meta (' + deniedBuckets.join(', ') + ').');
+            eDeniedExtra.statusCode = 403;
+            throw eDeniedExtra;
+          }
+          targetSharedBucket[kvKey] = Object.assign({}, curObj, srcExtraObj);
+        } else if (kasirAppendOnly) {
           const srcKasirObj = (d && d.mode === 'append' && d.item && typeof d.item === 'object' && !Array.isArray(d.item))
             ? d.item
             : ((d && d.items && typeof d.items === 'object' && !Array.isArray(d.items))

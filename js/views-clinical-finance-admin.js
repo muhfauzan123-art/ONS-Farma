@@ -2761,7 +2761,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const st = S().AppState;
     const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
     const allowNeg = !!cfg.allow_negative_stock;
-    const cart = st.carts[st.activeCartIdx] || st.carts[0];
+    const targetCartIdx = (st.carts && st.carts[st.activeCartIdx]) ? st.activeCartIdx : 0;
+    const cart = st.carts[targetCartIdx] || st.carts[0];
     if (!cart) return;
     const nonEmptyIngs = (racikanState.ingredients || []).filter((ing) => ing && ing.id_obat);
     if (!nonEmptyIngs.length) {
@@ -2793,7 +2794,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const kekuatanMg = Math.max(0.1, Number(ing.kekuatan_mg || 1));
       const qtyBulat = _ceilRacikanTabs((Math.max(1, Number(racikanState.jumlahBungkus || 1)) * dosisMg) / kekuatanMg);
       const obat = (st.masterObat || []).find((o) => o.id_obat === ing.id_obat);
-      const avail = typeof S().getSellableStok === 'function' ? S().getSellableStok(ing.id_obat) : Number((obat && obat.stok) || 0);
+      const rawSell = typeof S().getSellableStok === 'function' ? S().getSellableStok(ing.id_obat) : Number((obat && obat.stok) || 0);
+      const reservedOther = _getReservedOtherCartsQty(ing.id_obat, targetCartIdx);
+      const avail = Math.max(0, rawSell - reservedOther);
       const curUsed = precheckUsedMap[ing.id_obat] || 0;
       const labelName = (obat && obat.nama_dagang) || ing.nama || ing.id_obat;
       if (!allowNeg && (curUsed + qtyBulat) > avail) {
@@ -3352,11 +3355,83 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     [MANUAL_PIUTANG_KEY]: 'manual_piutang',
     [TTF_PIUTANG_KEY]: 'ttf_piutang'
   };
-  function _writeFinLocalList(key, arr, skipCloud) {
+  function _getReservedOtherCartsQty(idObat, excludeCartIdx) {
+    if (!idObat) return 0;
+    if (typeof S().getReservedOtherCartsQty === 'function') {
+      return Math.max(0, Number(S().getReservedOtherCartsQty(idObat, excludeCartIdx) || 0));
+    }
+    const st = S() && S().AppState;
+    const carts = (st && Array.isArray(st.carts)) ? st.carts : [];
+    const exIdx = Number.isInteger(excludeCartIdx) ? excludeCartIdx : -1;
+    let sum = 0;
+    carts.forEach((c, idx) => {
+      if (!c || idx === exIdx) return;
+      (c.items || []).forEach((it) => {
+        if (!it || String(it.id_obat || '') !== String(idObat)) return;
+        const f = Math.max(1, Number(it.faktor_konversi || 1));
+        sum += Math.max(0, Number(it.qty || 0)) * f;
+      });
+    });
+    return sum;
+  }
+  function _snapshotSharedLsState(lsKey, kvKey, extraLsKeys) {
+    let prevRaw = null;
+    let hasLs = false;
+    const extraPrev = {};
+    try {
+      if (typeof localStorage !== 'undefined') {
+        prevRaw = localStorage.getItem(lsKey);
+        hasLs = true;
+        if (Array.isArray(extraLsKeys)) {
+          extraLsKeys.forEach((ek) => {
+            if (ek) extraPrev[ek] = localStorage.getItem(ek);
+          });
+        }
+      }
+    } catch (_) {}
+    const st = S() && S().AppState;
+    const hasSharedObj = Boolean(st && st.sharedSync && typeof st.sharedSync === 'object');
+    const hadPrevShared = Boolean(kvKey && hasSharedObj && Object.prototype.hasOwnProperty.call(st.sharedSync, kvKey));
+    let prevShared = undefined;
+    if (hadPrevShared) {
+      const curVal = st.sharedSync[kvKey];
+      try {
+        prevShared = JSON.parse(JSON.stringify(curVal));
+      } catch (_) {
+        prevShared = Array.isArray(curVal)
+          ? curVal.slice()
+          : (curVal && typeof curVal === 'object' ? Object.assign({}, curVal) : curVal);
+      }
+    }
+    return () => {
+      try {
+        if (hasLs && typeof localStorage !== 'undefined') {
+          if (prevRaw === null) localStorage.removeItem(lsKey);
+          else localStorage.setItem(lsKey, prevRaw);
+          Object.keys(extraPrev).forEach((ek) => {
+            if (extraPrev[ek] === null) localStorage.removeItem(ek);
+            else localStorage.setItem(ek, extraPrev[ek]);
+          });
+        }
+      } catch (_) {}
+      if (kvKey && st && st.sharedSync && typeof st.sharedSync === 'object') {
+        if (hadPrevShared) st.sharedSync[kvKey] = prevShared;
+        else delete st.sharedSync[kvKey];
+      }
+    };
+  }
+  function _writeFinLocalList(key, arr, skipCloud, syncOpts) {
     try { localStorage.setItem(key, JSON.stringify(arr || [])); } catch (e) {}
     const kvKey = _FIN_SHARED_KV_MAP[key];
     if (!skipCloud && kvKey && typeof global.onsSyncSharedList === 'function') {
-      return global.onsSyncSharedList(kvKey, Array.isArray(arr) ? arr : [], 'replace');
+      const opts = Object.assign({ throwOnError: true }, (syncOpts && typeof syncOpts === 'object') ? syncOpts : {});
+      return Promise.resolve(global.onsSyncSharedList(kvKey, Array.isArray(arr) ? arr : [], 'replace', opts))
+        .then((res) => {
+          if (opts.throwOnError && res && res.ok === false) {
+            throw new Error(res.error || res.message || ('Gagal menyinkronkan ' + kvKey + ' ke server'));
+          }
+          return res;
+        });
     }
     return Promise.resolve();
   }
@@ -3369,14 +3444,18 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   }
   function _normKasJenisFin(acc) {
     const j = String((acc && acc.jenis) || '').trim().toLowerCase();
+    if (j === 'other' || j === 'lainnya' || j === 'lain' || j === 'non_cash' || j === 'non-cash') return 'other';
     if (j === 'cash' || j === 'tunai' || j === 'kas' || j === 'kas_tunai') return 'cash';
     if (j === 'ewallet' || j === 'e-wallet' || j === 'e_wallet' || j === 'wallet' || j === 'qris') return 'ewallet';
     if (j === 'bank' || j === 'giro' || j === 'rekening' || j === 'transfer' || j === 'transfer_bank') return 'bank';
-    const id = String((acc && acc.id_akun) || '').trim().toUpperCase();
-    if (id.startsWith('KAS')) return 'cash';
-    if (id.startsWith('WALLET') || id.startsWith('QRIS')) return 'ewallet';
-    if (id.startsWith('BANK')) return 'bank';
-    return 'cash';
+    if (!j) {
+      const id = String((acc && acc.id_akun) || '').trim().toUpperCase();
+      if (id.startsWith('KAS')) return 'cash';
+      if (id.startsWith('WALLET') || id.startsWith('QRIS')) return 'ewallet';
+      if (id.startsWith('BANK')) return 'bank';
+      return 'cash';
+    }
+    return 'other';
   }
   function _defaultCashAkunFin() {
     try {
@@ -3406,6 +3485,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const j = _normKasJenisFin(acc);
     if (j === 'cash') return 'KAS_TUNAI';
     if (j === 'ewallet') return 'QRIS';
+    if (j === 'other') return 'LAINNYA';
     return 'TRANSFER_BANK';
   }
   function _getKasAccountsList() {
@@ -4913,9 +4993,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const nama = String((document.getElementById('akNamaInp') || {}).value || '').trim();
     if (!nama) return global.toast('Nama Akun Kas wajib diisi.', 'warn');
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Tambahkan Akun Kas baru "' + nama + '"?'))) return;
-    const prevRaw = (typeof localStorage !== 'undefined') ? localStorage.getItem(KAS_ACCOUNTS_KEY) : null;
-    const prevShared = (S().AppState && S().AppState.sharedSync && Array.isArray(S().AppState.sharedSync.kas_accounts))
-      ? S().AppState.sharedSync.kas_accounts.slice() : null;
+    const restoreKasSnap = _snapshotSharedLsState(KAS_ACCOUNTS_KEY, 'kas_accounts');
     const list = _getKasAccountsList().slice();
     list.push({
       id_akun: 'KAS-' + Date.now().toString().slice(-5),
@@ -4934,16 +5012,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       global.toast('Akun Kas "' + nama + '" berhasil ditambahkan.', 'ok');
       global.renderActiveView();
     } catch (err) {
-      try {
-        if (typeof localStorage !== 'undefined') {
-          if (prevRaw === null) localStorage.removeItem(KAS_ACCOUNTS_KEY);
-          else localStorage.setItem(KAS_ACCOUNTS_KEY, prevRaw);
-        }
-        if (S().AppState && S().AppState.sharedSync) {
-          if (prevShared === null) delete S().AppState.sharedSync.kas_accounts;
-          else S().AppState.sharedSync.kas_accounts = prevShared;
-        }
-      } catch (_) {}
+      restoreKasSnap();
       global.toast('Gagal menyimpan Akun Kas ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
     }
   });
@@ -4952,26 +5021,43 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     global.exportSipnapExcel('csv');
   };
 
+  global.syncTransferKasDest = (fromVal) => {
+    const toSelect = document.getElementById('trfKasTo');
+    if (!toSelect || !toSelect.options) return;
+    const opts = Array.from(toSelect.options);
+    opts.forEach((opt) => {
+      opt.disabled = Boolean(fromVal && opt.value === fromVal);
+    });
+    if (toSelect.value === fromVal) {
+      const alt = opts.find((opt) => opt.value !== fromVal && !opt.disabled);
+      if (alt) toSelect.value = alt.value;
+    }
+  };
+
   global.quickSetorKasir = (destType) => {
     const fromSelect = document.getElementById('trfKasFrom');
     const toSelect = document.getElementById('trfKasTo');
     const noteInput = document.getElementById('trfKasNote');
     if (!fromSelect || !toSelect) return;
-    
-    // Select KAS-01 as source if available
-    for (let opt of fromSelect.options) {
-      if (opt.value === 'KAS-01' || /kasir|tunai|utama/i.test(opt.text)) {
-        fromSelect.value = opt.value;
-        break;
-      }
+
+    const fromOpts = Array.from(fromSelect.options || []);
+    const srcOpt = fromOpts.find((opt) => opt.value === 'KAS-01')
+      || fromOpts.find((opt) => /kasir|tunai|utama/i.test(opt.text));
+    if (srcOpt) fromSelect.value = srcOpt.value;
+    if (typeof global.syncTransferKasDest === 'function') {
+      global.syncTransferKasDest(fromSelect.value);
     }
-    // Select Bank or Brankas
-    for (let opt of toSelect.options) {
-      if (destType === 'BANK' && (/bca|bank|mandiri/i.test(opt.text) || opt.value === 'BANK-01')) {
+
+    const toOpts = Array.from(toSelect.options || []);
+    for (let opt of toOpts) {
+      if (opt.value === fromSelect.value) continue;
+      if (destType === 'BANK' && (opt.value === 'BANK-01' || /bca|bank|mandiri/i.test(opt.text))) {
+        opt.disabled = false;
         toSelect.value = opt.value;
         if (noteInput) noteInput.value = 'Setoran Kasir Tunai ke Rekening Bank BCA';
         break;
-      } else if (destType === 'BRANKAS' && (/brankas|owner|pemilik/i.test(opt.text) || opt.value === 'KAS-02')) {
+      } else if (destType === 'BRANKAS' && (opt.value === 'KAS-02' || /brankas|owner|pemilik/i.test(opt.text))) {
+        opt.disabled = false;
         toSelect.value = opt.value;
         if (noteInput) noteInput.value = 'Setoran Kasir Tunai ke Brankas Utama Apotek';
         break;
@@ -5023,6 +5109,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
       // Add to Rencana Pembelian (Defecta) — selaras dengan PLANS_KEY ('ONS_PURCHASE_PLANS_V1') & sinkronisasi cloud
       const RENCANA_KEY = 'ONS_PURCHASE_PLANS_V1';
+      const restorePlansSnap = _snapshotSharedLsState(RENCANA_KEY, 'purchase_plans');
       let rList = [];
       try { rList = JSON.parse(localStorage.getItem(RENCANA_KEY) || '[]'); } catch(e){}
       if (!Array.isArray(rList)) rList = [];
@@ -5048,13 +5135,21 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         }
       });
       localStorage.setItem(RENCANA_KEY, JSON.stringify(rList));
-      if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('purchase_plans', rList, 'replace');
+      try {
+        if (typeof global.onsSyncSharedList === 'function') {
+          const syncRes = await global.onsSyncSharedList('purchase_plans', rList, 'replace', { throwOnError: true });
+          if (syncRes && syncRes.ok === false) throw new Error(syncRes.error || 'Gagal menyinkronkan Rencana Pembelian');
+        }
+      } catch (syncErr) {
+        restorePlansSnap();
+        throw syncErr;
+      }
       global.toast(`✓ Berhasil menambahkan ${addedCount} produk Kelas A ke Rencana Pembelian (Defecta)!`, 'ok');
       if (typeof global.navigateView === 'function') {
         global.navigateView('faktur', 'rencana');
       }
     } catch(e) {
-      global.toast(e.message, 'err');
+      global.toast((e && e.message) || 'Gagal menyinkronkan Pareto ke Defecta.', 'err');
     }
   };
 
@@ -5064,7 +5159,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (accounts.length < 2) {
       return global.toast('Tambahkan minimal 1 akun kas tujuan terlebih dahulu (+ Akun Kas Baru).', 'warn');
     }
-    const targets = accounts.filter((a) => a.id_akun !== fromAkunId);
+    const defaultFrom = (accounts.find((a) => a.id_akun === fromAkunId) || accounts[0]).id_akun;
+    const defaultTo = (accounts.find((a) => a.id_akun !== defaultFrom) || accounts[0]).id_akun;
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <div>
@@ -5079,13 +5175,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         <button type="button" onclick="window.quickSetorKasir('BRANKAS')" class="ons-wiz-chip text-[10.5px] py-0.5 px-2">Setor ke Brankas</button>
       </div>
       <div><label class="font-semibold block mb-1">Dari Akun Kas</label>
-        <select id="trfKasFrom" class="ons-select w-full">
-          ${accounts.map((a) => `<option value="${S().esc(a.id_akun)}" ${a.id_akun === fromAkunId ? 'selected' : ''}>${S().esc(a.nama)} (Saldo: ${S().rp(a.saldo_saat_ini)})</option>`).join('')}
+        <select id="trfKasFrom" onchange="window.syncTransferKasDest(this.value)" class="ons-select w-full">
+          ${accounts.map((a) => `<option value="${S().esc(a.id_akun)}" ${a.id_akun === defaultFrom ? 'selected' : ''}>${S().esc(a.nama)} (Saldo: ${S().rp(a.saldo_saat_ini)})</option>`).join('')}
         </select>
       </div>
       <div><label class="font-semibold block mb-1">Ke Akun Kas Tujuan</label>
         <select id="trfKasTo" class="ons-select w-full">
-          ${targets.map((a) => `<option value="${S().esc(a.id_akun)}">${S().esc(a.nama)} (Saldo: ${S().rp(a.saldo_saat_ini)})</option>`).join('')}
+          ${accounts.map((a) => `<option value="${S().esc(a.id_akun)}" ${a.id_akun === defaultTo ? 'selected' : ''} ${a.id_akun === defaultFrom ? 'disabled' : ''}>${S().esc(a.nama)} (Saldo: ${S().rp(a.saldo_saat_ini)})</option>`).join('')}
         </select>
       </div>
       <div><label class="font-semibold block mb-1">Nominal Transfer (Rp) *</label><input id="trfKasAmt" type="number" min="1" class="ons-input font-mono-num" value="100000"/></div>
@@ -5467,6 +5563,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (amt <= 0) return global.toast('Jumlah Utang harus lebih dari 0.', 'warn');
     const sup = (document.getElementById('cuSupplier') || {}).value || 'Supplier';
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Catat utang usaha baru sebesar ' + S().rp(amt) + ' kepada ' + sup + '?'))) return;
+    const restoreUtangSnap = _snapshotSharedLsState(MANUAL_UTANG_KEY, 'manual_utang');
     const list = _readFinLocalList(MANUAL_UTANG_KEY);
     list.unshift({
       id_utang: _uniqManualIdFin('UTG'),
@@ -5481,14 +5578,21 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       akun_lawan: (document.getElementById('cuAkunLawan') || {}).value || 'Persediaan Obat & Alkes',
       status_bayar: 'BELUM_LUNAS'
     });
-    _writeFinLocalList(MANUAL_UTANG_KEY, list);
-    S().closeModal();
-    global.toast('Catatan Utang Usaha baru berhasil disimpan.', 'ok');
-    global.renderActiveView();
+    try {
+      await _writeFinLocalList(MANUAL_UTANG_KEY, list);
+      S().closeModal();
+      global.toast('Catatan Utang Usaha baru berhasil disimpan.', 'ok');
+      global.renderActiveView();
+    } catch (err) {
+      restoreUtangSnap();
+      global.toast('Gagal menyimpan catatan Utang Usaha ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+    }
   });
   global.payManualUtang = (idUtang, nom, idAkun) => withInflightLock('payManualUtang:' + idUtang, async () => {
     try {
       if (S().getRole() !== 'Pemilik') throw new Error('Akses dibatasi: hanya Pemilik yang dapat melunasi hutang manual.');
+      const restoreUtangSnap = _snapshotSharedLsState(MANUAL_UTANG_KEY, 'manual_utang');
+      const prevList = _readFinLocalList(MANUAL_UTANG_KEY).map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
       const list = _readFinLocalList(MANUAL_UTANG_KEY);
       const target = list.find((u) => u.id_utang === idUtang);
       if (!target) throw new Error('Data utang manual tidak ditemukan.');
@@ -5511,21 +5615,40 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         const selPost = document.getElementById('payManualUtangAkun');
         if (selPost && selPost.value) chosenAkun = selPost.value;
       }
-      await API().callApi('finance.saveJurnal', {
-        jenis_trx: 'KELUAR_PEMBAYARAN_UTANG',
-        kategori: `Bayar Utang ${target.kode_faktur} (${target.id_pbf})`,
-        nominal: nomBayar,
-        metode: _resolveMetodeFromAkunFin(chosenAkun),
-        id_akun: chosenAkun,
-        referensi_id: `${target.kode_faktur} [AKUN:${chosenAkun}]`,
-        periode_bulan: (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7))
-      }, { isWrite: true });
       target.sisa_utang = 0;
       target.status_bayar = 'LUNAS';
-      _writeFinLocalList(MANUAL_UTANG_KEY, list);
+      try {
+        await _writeFinLocalList(MANUAL_UTANG_KEY, list);
+      } catch (syncErr) {
+        restoreUtangSnap();
+        throw syncErr;
+      }
+      try {
+        await API().callApi('finance.saveJurnal', {
+          jenis_trx: 'KELUAR_PEMBAYARAN_UTANG',
+          kategori: `Bayar Utang ${target.kode_faktur} (${target.id_pbf})`,
+          nominal: nomBayar,
+          metode: _resolveMetodeFromAkunFin(chosenAkun),
+          id_akun: chosenAkun,
+          referensi_id: `${target.kode_faktur} [AKUN:${chosenAkun}]`,
+          periode_bulan: (S().localYm ? S().localYm() : new Date().toISOString().slice(0, 7))
+        }, { isWrite: true });
+      } catch (jrnErr) {
+        let rbCloudFailed = false;
+        try {
+          await _writeFinLocalList(MANUAL_UTANG_KEY, prevList);
+        } catch (_) {
+          rbCloudFailed = true;
+        }
+        restoreUtangSnap();
+        if (rbCloudFailed && jrnErr) {
+          jrnErr.message = ((jrnErr && jrnErr.message) || 'Gagal mencatat jurnal pelunasan utang') + ' (peringatan: rollback status utang di server gagal)';
+        }
+        throw jrnErr;
+      }
       global.toast('Pelunasan Utang Usaha dicatat ke Buku Kas!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-    } catch (e) { global.toast(e.message, 'err'); }
+    } catch (e) { global.toast((e && e.message) || 'Gagal melunasi utang manual.', 'err'); }
   });
   global.openImportUtangInfoModal = () => {
     global.toast('Gunakan Import Faktur PBF di menu Pembelian & Faktur atau + Catat Utang untuk saldo awal.', 'info');
@@ -5640,6 +5763,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (!cust) return global.toast('Customer wajib diisi.', 'warn');
     if (amt <= 0) return global.toast('Jumlah Piutang harus lebih dari 0.', 'warn');
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Catat piutang baru sebesar ' + S().rp(amt) + ' untuk ' + cust + '?'))) return;
+    const restorePiutangSnap = _snapshotSharedLsState(MANUAL_PIUTANG_KEY, 'manual_piutang');
     const list = _readFinLocalList(MANUAL_PIUTANG_KEY);
     list.unshift({
       id_piutang: _uniqManualIdFin('PTGM'),
@@ -5656,10 +5780,15 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       akun_lawan: (document.getElementById('cpAkunLawan') || {}).value || 'Pendapatan Penjualan Obat',
       status_piutang: 'BELUM_LUNAS'
     });
-    _writeFinLocalList(MANUAL_PIUTANG_KEY, list);
-    S().closeModal();
-    global.toast('Catatan Piutang Usaha berhasil disimpan.', 'ok');
-    global.renderActiveView();
+    try {
+      await _writeFinLocalList(MANUAL_PIUTANG_KEY, list);
+      S().closeModal();
+      global.toast('Catatan Piutang Usaha berhasil disimpan.', 'ok');
+      global.renderActiveView();
+    } catch (err) {
+      restorePiutangSnap();
+      global.toast('Gagal menyimpan catatan Piutang Usaha ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+    }
   });
   global.openBuatTtfModal = (kodeFaktur, namaPel, tagihan) => {
     const autoTtf = 'TTF-' + (S().localYmd ? S().localYmd(0).slice(2, 10) : new Date().toISOString().slice(2, 10)).replace(/-/g, '') + '-' + Math.floor(10 + Math.random() * 89);
@@ -5683,6 +5812,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const noTtf = String((document.getElementById('ttfNoInp') || {}).value || '').trim();
     const kodeF = String((document.getElementById('ttfFakInp') || {}).value || '').trim();
     if (!noTtf || !kodeF) return global.toast('No. TTF dan Kode Faktur wajib diisi.', 'warn');
+    const restoreTtfSnap = _snapshotSharedLsState(TTF_PIUTANG_KEY, 'ttf_piutang');
     const list = _readFinLocalList(TTF_PIUTANG_KEY);
     list.unshift({
       id_ttf: _uniqManualIdFin('TTF'),
@@ -5695,11 +5825,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       status: 'TERBIT',
       tagihan_awal: Number((document.getElementById('ttfTagihanInp') || {}).value || 0)
     });
-    _writeFinLocalList(TTF_PIUTANG_KEY, list);
-    S().closeModal();
-    piutangSubView = 'ttf';
-    global.toast('Tanda Terima Faktur (TTF) berhasil diterbitkan.', 'ok');
-    global.renderActiveView();
+    try {
+      await _writeFinLocalList(TTF_PIUTANG_KEY, list);
+      S().closeModal();
+      piutangSubView = 'ttf';
+      global.toast('Tanda Terima Faktur (TTF) berhasil diterbitkan.', 'ok');
+      global.renderActiveView();
+    } catch (err) {
+      restoreTtfSnap();
+      global.toast('Gagal menyimpan Tanda Terima Faktur ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+    }
   });
   global.printKwitansiPiutang = (idJurnal) => {
     const j = (S().AppState.jurnalKeuangan || []).find((x) => String(x.id_jurnal || '') === String(idJurnal));
@@ -6147,6 +6282,18 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         if (t.is_manual) {
           const mIdx = manualList.findIndex((u) => u.id_utang === (t.id_utang || t.id_beli));
           const mRow = mIdx >= 0 ? manualList[mIdx] : null;
+          const prevPieceList = manualList.map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
+          const restorePieceSnap = _snapshotSharedLsState(MANUAL_UTANG_KEY, 'manual_utang');
+          if (mRow) {
+            mRow.sisa_utang = Math.max(0, Number(mRow.sisa_utang || 0) - payPiece);
+            mRow.status_bayar = mRow.sisa_utang <= 0 ? 'LUNAS' : 'SEBAGIAN';
+            try {
+              await _writeFinLocalList(MANUAL_UTANG_KEY, manualList);
+            } catch (syncPieceErr) {
+              restorePieceSnap();
+              throw syncPieceErr;
+            }
+          }
           const jrnPayload = {
             jenis_trx: 'KELUAR_PEMBAYARAN_UTANG',
             kategori: `Bayar Utang ${t.no_faktur_pbf || t.id_beli} (${t.id_pbf || 'Supplier'})`,
@@ -6157,20 +6304,23 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             ref_no: ref,
             periode_bulan: _localYmdFin().slice(0, 7)
           };
-          const jRes = await API().callApi('finance.saveJurnal', jrnPayload, { isWrite: true });
+          let jRes = null;
+          try {
+            jRes = await API().callApi('finance.saveJurnal', jrnPayload, { isWrite: true });
+          } catch (jrnPieceErr) {
+            if (mRow) {
+              try {
+                await _writeFinLocalList(MANUAL_UTANG_KEY, prevPieceList);
+              } catch (_) {}
+              restorePieceSnap();
+            }
+            throw jrnPieceErr;
+          }
           const jEntry = (jRes && (jRes.jurnal_entry || jRes.item)) || Object.assign({
             id_jurnal: 'JRN-LOC-' + Date.now() + '-' + i,
             tanggal: new Date().toISOString()
           }, jrnPayload);
           createdJrns.push(jEntry);
-          if (mRow) {
-            mRow.sisa_utang = Math.max(0, Number(mRow.sisa_utang || 0) - payPiece);
-            mRow.status_bayar = mRow.sisa_utang <= 0 ? 'LUNAS' : 'SEBAGIAN';
-            manualDirty = true;
-            // v18.139: tulis per iterasi — jika iterasi berikutnya gagal, pembayaran ini tidak bisa dibayar ulang.
-            _writeFinLocalList(MANUAL_UTANG_KEY, manualList);
-            manualDirty = false;
-          }
         } else {
           const pbfRes = await API().callApi('finance.payHutangPbf', { id_beli: t.id_beli, nominal_bayar: payPiece, metode: met, id_akun: akunKas, ref_no: ref }, { isWrite: true });
           const pbfJrn = pbfRes && (pbfRes.jurnal_entry || pbfRes.jurnal || pbfRes.item);
@@ -8408,24 +8558,45 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }
       if (isManual) {
         if (S().getRole() !== 'Pemilik') throw new Error('Akses dibatasi: pembayaran piutang manual hanya oleh Pemilik.');
+        const restorePiutangSnap = _snapshotSharedLsState(MANUAL_PIUTANG_KEY, 'manual_piutang');
+        const prevList = _readFinLocalList(MANUAL_PIUTANG_KEY).map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
         const list = _readFinLocalList(MANUAL_PIUTANG_KEY);
         const target = list.find((p) => p.id_piutang === idPiutang);
         if (!target) throw new Error('Data piutang manual tidak ditemukan.');
         const sisa = Math.max(0, Number(target.sisa_piutang || 0));
         if (nom > sisa) throw new Error('Nominal bayar melebihi sisa piutang (' + sisa + ').');
-        await API().callApi('finance.saveJurnal', {
-          jenis_trx: 'MASUK_PIUTANG',
-          kategori: `Pelunasan Piutang ${target.nama_pelanggan} (${target.kode_faktur})${cat ? ' - ' + cat : ''}`,
-          nominal: nom,
-          metode: met,
-          id_akun: resolvedPayAkunTag,
-          referensi_id: `${target.kode_faktur || target.id_piutang} [AKUN:${resolvedPayAkunTag}]`,
-          periode_bulan: _localYmdFin().slice(0, 7)
-        }, { isWrite: true });
         target.total_dibayar = Number(target.total_dibayar || 0) + nom;
         target.sisa_piutang = Math.max(0, sisa - nom);
         target.status_piutang = target.sisa_piutang <= 0 ? 'LUNAS' : 'SEBAGIAN';
-        _writeFinLocalList(MANUAL_PIUTANG_KEY, list);
+        try {
+          await _writeFinLocalList(MANUAL_PIUTANG_KEY, list);
+        } catch (syncErr) {
+          restorePiutangSnap();
+          throw syncErr;
+        }
+        try {
+          await API().callApi('finance.saveJurnal', {
+            jenis_trx: 'MASUK_PIUTANG',
+            kategori: `Pelunasan Piutang ${target.nama_pelanggan} (${target.kode_faktur})${cat ? ' - ' + cat : ''}`,
+            nominal: nom,
+            metode: met,
+            id_akun: resolvedPayAkunTag,
+            referensi_id: `${target.kode_faktur || target.id_piutang} [AKUN:${resolvedPayAkunTag}]`,
+            periode_bulan: _localYmdFin().slice(0, 7)
+          }, { isWrite: true });
+        } catch (jrnErr) {
+          let rbCloudFailed = false;
+          try {
+            await _writeFinLocalList(MANUAL_PIUTANG_KEY, prevList);
+          } catch (_) {
+            rbCloudFailed = true;
+          }
+          restorePiutangSnap();
+          if (rbCloudFailed && jrnErr) {
+            jrnErr.message = ((jrnErr && jrnErr.message) || 'Gagal mencatat jurnal pelunasan piutang') + ' (peringatan: rollback status piutang di server gagal)';
+          }
+          throw jrnErr;
+        }
         S().closeModal();
         global.toast('Pembayaran piutang dicatat! Status: ' + target.status_piutang, 'ok');
         await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -11310,6 +11481,9 @@ S. 2 dd 1 tab p.c
     if (S().getRole && !['Pemilik', 'APJ'].includes(S().getRole())) {
       return global.toast('Akses dibatasi: hanya Pemilik atau APJ yang dapat mengubah pembulatan kasir POS.', 'warn');
     }
+    if (!_isMainBranchOrOwnerForGlobalConfig()) {
+      return global.toast('Pembulatan kasir POS global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama.', 'warn');
+    }
     const prevCfg = (typeof S().getPosRoundingConfig === 'function') ? S().getPosRoundingConfig() : null;
     const prevSettings = (typeof S().getStoreSettings === 'function') ? Object.assign({}, S().getStoreSettings()) : null;
     const { nominal, arah } = _readRoundingInputs();
@@ -11388,7 +11562,7 @@ S. 2 dd 1 tab p.c
     </div>`, '760px');
   };
 
-  global.addLostSaleNow = () => {
+  global.addLostSaleNow = async () => {
     const nama = (document.getElementById('lsNama') || {}).value || '';
     if (!nama.trim()) return global.toast('Tulis nama obat yang ditanyakan pasien.', 'warn');
     const rawVal = (document.getElementById('lsQty') || {}).value;
@@ -11397,13 +11571,25 @@ S. 2 dd 1 tab p.c
       return global.toast('Jumlah permintaan tertolak wajib bilangan bulat minimal 1.', 'warn');
     }
     const qty = rawQty;
+    const restoreLostSnap = _snapshotSharedLsState(LOST_SALES_KEY, 'lost_sales', ['ons_dash_lost_sales_v1']);
     const arr = _getLostSales();
     arr.push({ tanggal: (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)), nama_obat: nama.trim(), qty, alasan: 'Tidak tersedia saat diminta' });
     const trimmed = arr.slice(-30);
-    localStorage.setItem(LOST_SALES_KEY, JSON.stringify(trimmed));
-    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', trimmed, 'replace');
-    global.toast('Permintaan tertolak dicatat untuk pertimbangan pengadaan PBF!', 'ok');
-    global.renderActiveView();
+    try {
+      localStorage.setItem(LOST_SALES_KEY, JSON.stringify(trimmed));
+      try { localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(trimmed)); } catch (_) {}
+      if (typeof global.onsSyncSharedList === 'function') {
+        const syncRes = await global.onsSyncSharedList('lost_sales', trimmed, 'replace', { throwOnError: true });
+        if (syncRes && syncRes.ok === false) {
+          throw new Error(syncRes.error || syncRes.message || 'Gagal menyinkronkan permintaan tertolak');
+        }
+      }
+      global.toast('Permintaan tertolak dicatat untuk pertimbangan pengadaan PBF!', 'ok');
+      global.renderActiveView();
+    } catch (err) {
+      restoreLostSnap();
+      global.toast('Gagal menyimpan permintaan tertolak ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+    }
   };
 
   global.exportSipnapExcel = (fmt) => {
@@ -12858,6 +13044,20 @@ S. 2 dd 1 tab p.c
     'finance:lock', 'migrasi',
     'dashboard:pembelian', 'sipnap:pembelian', 'sipnap:keuangan', 'analisis:harga'
   ]);
+  const USERS_SUBKEYS_NO_JADWAL = ['users:daftar', 'users:peran', 'users:presensi', 'users:shift', 'users:log'];
+  function _revokeOnlyUsersJadwal(perms) {
+    const arr = Array.isArray(perms) ? perms : [];
+    const hasParentUsers = arr.includes('users');
+    const out = arr.filter((k) => k !== 'users' && k !== 'users:jadwal');
+    if (hasParentUsers) {
+      USERS_SUBKEYS_NO_JADWAL.forEach((subk) => {
+        if (!KASIR_LOCKED_PERM_KEYS.has(subk) && !out.includes(subk)) {
+          out.push(subk);
+        }
+      });
+    }
+    return out;
+  }
 
   function _userMatchesCustomRole(u, roleNorm) {
     if (!u || !roleNorm) return false;
@@ -13592,7 +13792,7 @@ S. 2 dd 1 tab p.c
       durasiStr = `${j}j ${m}m (${jamKerja} Jam)`;
     } else if (inMin !== null) {
       jamKerja = 0;
-      durasiStr = 'Sedang Berjalan (Belum Pulang)';
+      durasiStr = 'Belum Pulang';
     }
 
     let terlambatMin = 0;
@@ -13606,7 +13806,9 @@ S. 2 dd 1 tab p.c
     }
 
     let status = 'Tepat Waktu';
-    if (terlambatMin > 0 && lemburJam > 0) {
+    if (inMin !== null && outMin === null) {
+      status = terlambatMin > 0 ? `Terlambat (${terlambatMin} mnt) • Belum Pulang` : 'Hadir (Belum Pulang)';
+    } else if (terlambatMin > 0 && lemburJam > 0) {
       status = `Terlambat (${terlambatMin}m) & Lembur (${lemburJam}j)`;
     } else if (terlambatMin > 0) {
       status = `Terlambat (${terlambatMin} mnt)`;
@@ -13615,6 +13817,24 @@ S. 2 dd 1 tab p.c
     }
 
     return { jamKerja, durasiStr, terlambatMin, lemburJam, status };
+  }
+
+  function _presensiTodayWita() {
+    return (typeof S().witaYmd === 'function') ? S().witaYmd(0) : _localYmdFin();
+  }
+
+  function _isKasirOwnOpenTodayPresensi(logRow, curRole, curUid, todayWita) {
+    if (!logRow || typeof logRow !== 'object') return false;
+    if (curRole === 'Pemilik' || curRole === 'APJ') return false;
+    const uid = String(curUid || '').trim();
+    if (!uid || String(logRow.id_user || '').trim() !== uid) return false;
+    const kor = String(logRow.koreksi_oleh === null || logRow.koreksi_oleh === undefined ? '' : logRow.koreksi_oleh).trim();
+    if (kor && kor !== 'null') return false;
+    const outTime = String(logRow.jam_pulang || logRow.jam_keluar || '').trim();
+    if (outTime && outTime !== '-') return false;
+    const ymd = _localYmdFin(logRow.tgl || logRow.tanggal || '');
+    if (ymd && todayWita && ymd !== todayWita) return false;
+    return true;
   }
 
   function _getPresensiLogs() {
@@ -13711,7 +13931,7 @@ S. 2 dd 1 tab p.c
         if (raw.length > 36000 || out.some((x, idx) => idx >= 3 && x && x.foto_presensi)) {
           out = out.map((x, idx) => {
             if (!x || typeof x !== 'object') return x;
-            if (idx >= 3 && x.foto_presensi) return Object.assign({}, x, { foto_presensi: '' });
+            if (idx >= 3 && x.foto_presensi) return Object.assign({}, x, { foto_presensi: '', foto_nama: '' });
             if (typeof x.foto_presensi === 'string' && x.foto_presensi.length > 3000) return Object.assign({}, x, { foto_presensi: '', foto_nama: '' });
             return x;
           });
@@ -13737,7 +13957,7 @@ S. 2 dd 1 tab p.c
             if ((idx >= 3 || raw.length > 36000) && x.foto_presensi) {
               const isJustAdded = isSameAsNewLog(x);
               if (idx >= 3 || !isJustAdded) {
-                return Object.assign({}, x, { foto_presensi: '' });
+                return Object.assign({}, x, { foto_presensi: '', foto_nama: '' });
               }
             }
             return x;
@@ -13823,12 +14043,20 @@ S. 2 dd 1 tab p.c
     return defaults;
   }
 
-  function _savePayrollConfig(cfg, skipSync) {
-    if (!skipSync && S().getRole && S().getRole() !== 'Pemilik') return;
+  function _savePayrollConfig(cfg, skipSync, opts) {
+    if (!skipSync && S().getRole && S().getRole() !== 'Pemilik') return Promise.resolve();
     try { localStorage.setItem(PAYROLL_CONFIG_KEY, JSON.stringify(cfg)); } catch (_) {}
     if (!skipSync && typeof global.onsSyncSharedList === 'function') {
-      global.onsSyncSharedList('payroll_config', cfg, 'replace');
+      const throwOnError = opts ? (opts.throwOnError !== false) : true;
+      return Promise.resolve(global.onsSyncSharedList('payroll_config', cfg, 'replace', { throwOnError }))
+        .then((res) => {
+          if (throwOnError && res && res.ok === false) {
+            throw new Error(res.error || res.message || 'Gagal menyinkronkan konfigurasi gaji ke server');
+          }
+          return res;
+        });
     }
+    return Promise.resolve();
   }
 
   function _calculateStaffPayroll(idUser, periodeBulan, overrides) {
@@ -14199,7 +14427,12 @@ S. 2 dd 1 tab p.c
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const staffList = typeof _getStaffList === 'function' ? _getStaffList() : [];
     const filtered = _getFilteredPresensiLogs();
-    const canEditPresensi = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+    const curRolePrs = S().getRole ? S().getRole() : '';
+    const canEditPresensi = ['Pemilik', 'APJ'].includes(curRolePrs);
+    const curUidPrs = String((st && st.user && st.user.id_user) || '').trim();
+    const todayWitaPrs = _presensiTodayWita();
+    const hasKasirClockOutRow = !canEditPresensi && filtered.some((l) => _isKasirOwnOpenTodayPresensi(l, curRolePrs, curUidPrs, todayWitaPrs));
+    const showActionCol = canEditPresensi || hasKasirClockOutRow;
 
     const totalHari = filtered.length;
     const tepatWaktuCount = filtered.filter((l) => String(l.status || '').toLowerCase().includes('tepat waktu')).length;
@@ -14314,18 +14547,21 @@ S. 2 dd 1 tab p.c
                 <th style="text-align:right">Jam Kerja</th>
                 <th>Status Kehadiran</th>
                 <th>Catatan / Lokasi</th>
-                ${canEditPresensi ? '<th class="text-right">Aksi</th>' : ''}
+                ${showActionCol ? '<th class="text-right">Aksi</th>' : ''}
               </tr>
             </thead>
             <tbody>
               ${filtered.length === 0 ? `
-                <tr><td colspan="${canEditPresensi ? 9 : 8}" class="text-center py-8 text-xs text-slate-400">Belum ada catatan presensi pada filter ini.</td></tr>
+                <tr><td colspan="${showActionCol ? 9 : 8}" class="text-center py-8 text-xs text-slate-400">Belum ada catatan presensi pada filter ini.</td></tr>
               ` : filtered.map((l, i) => {
                 let badgeCls = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300';
                 if (String(l.status || '').toLowerCase().includes('terlambat')) {
                   badgeCls = 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300 border-amber-300 font-bold';
+                } else if (String(l.status || '').toLowerCase().includes('belum pulang')) {
+                  badgeCls = 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border-blue-300 font-semibold';
                 }
                 const dRole = typeof formatRoleDisplay === 'function' ? formatRoleDisplay(l.role) : (l.role || 'Staf');
+                const isRowKasirClockOut = !canEditPresensi && _isKasirOwnOpenTodayPresensi(l, curRolePrs, curUidPrs, todayWitaPrs);
                 return `<tr>
                   <td class="font-mono-num text-xs">${i + 1}</td>
                   <td class="font-mono-num text-xs font-semibold">${S().esc(l.tgl || '-')}</td>
@@ -14356,9 +14592,13 @@ S. 2 dd 1 tab p.c
                       ${(l.foto_nama || l.foto_presensi) ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px]">Foto: ${S().esc(l.foto_nama || 'Terlampir')}</span>` : ''}
                     </div>` : ''}
                   </td>
-                  ${canEditPresensi ? `<td class="text-right whitespace-nowrap">
-                    <button type="button" onclick="window.openEditPresensiModal('${S().escJs(l.id_presensi || l.id || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-blue-600 hover:text-blue-800 mr-1" title="Koreksi Presensi">Edit</button>
-                    <button type="button" onclick="window.deletePresensiLog('${S().escJs(l.id_presensi || l.id || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-red-500 hover:text-red-700" title="Hapus Log" aria-label="Hapus log presensi">&times;</button>
+                  ${showActionCol ? `<td class="text-right whitespace-nowrap">
+                    ${canEditPresensi ? `
+                      <button type="button" onclick="window.openEditPresensiModal('${S().escJs(l.id_presensi || l.id || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-blue-600 hover:text-blue-800 mr-1" title="Koreksi Presensi">Edit</button>
+                      <button type="button" onclick="window.deletePresensiLog('${S().escJs(l.id_presensi || l.id || '')}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-red-500 hover:text-red-700" title="Hapus Log" aria-label="Hapus log presensi">&times;</button>
+                    ` : (isRowKasirClockOut ? `
+                      <button type="button" onclick="window.openEditPresensiModal('${S().escJs(l.id_presensi || l.id || '')}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 font-bold" title="Catat Jam Pulang Shift">Catat Pulang</button>
+                    ` : '<span class="text-[11px] text-slate-400">-</span>')}
                   </td>` : ''}
                 </tr>`;
               }).join('')}
@@ -15045,9 +15285,13 @@ S. 2 dd 1 tab p.c
       const target = list.find((u) => String(u.id_user) === String(idUser));
       if (!target) throw new Error('Akun kasir tidak ditemukan.');
       const curPerms = S().getUserPermissions ? S().getUserPermissions(target).slice() : ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'billing', 'tutup-shift', 'kontak'];
-      let nextPerms = curPerms.filter((p) => p !== 'users:jadwal');
-      if (allow) nextPerms.push('users:jadwal');
-      else nextPerms = nextPerms.filter((p) => p !== 'users');
+      let nextPerms;
+      if (allow) {
+        nextPerms = curPerms.slice();
+        if (!nextPerms.includes('users:jadwal')) nextPerms.push('users:jadwal');
+      } else {
+        nextPerms = _revokeOnlyUsersJadwal(curPerms);
+      }
 
       const res = await API().callApi('users.save', {
         id_user: target.id_user,
@@ -15626,12 +15870,13 @@ S. 2 dd 1 tab p.c
     const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
     const needFoto = Boolean(cfg.wajib_foto_presensi);
     const needGps = Boolean(cfg.wajib_gps_presensi);
-    const todayStr = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const todayStr = _presensiTodayWita();
     const dmy = todayStr.split('-').reverse().join('-');
     const nowH = new Date().getHours();
     const autoShift = (nowH >= 15 && nowH < 22) ? 'SORE' : 'PAGI';
     const defMasuk = autoShift === 'SORE' ? '14:55' : '07:55';
     const defPulang = autoShift === 'SORE' ? '22:00' : '15:00';
+    const defaultClockInOnly = !isSupPrs;
 
     S().openModal(`
       <div class="p-6 space-y-4 text-xs">
@@ -15653,7 +15898,7 @@ S. 2 dd 1 tab p.c
           </div>
           <div>
             <label class="font-semibold block mb-1">Tanggal Presensi</label>
-            <input type="date" id="inpPrsTgl" class="ons-input font-mono-num" value="${todayStr}"/>
+            <input type="date" id="inpPrsTgl" class="ons-input font-mono-num ${!isSupPrs ? 'opacity-80 cursor-not-allowed' : ''}" value="${todayStr}" ${!isSupPrs ? 'readonly disabled' : ''}/>
           </div>
           <div>
             <label class="font-semibold block mb-1">Shift</label>
@@ -15663,13 +15908,20 @@ S. 2 dd 1 tab p.c
               <option value="FULL">Full Day (08:00 - 22:00)</option>
             </select>
           </div>
+          <div class="col-span-2 p-2.5 rounded-xl border bg-slate-50 dark:bg-slate-900/40" style="border-color:var(--ons-border)">
+            <label class="flex items-center gap-2 cursor-pointer font-semibold text-xs select-none">
+              <input type="checkbox" id="inpPrsClockInOnly" ${defaultClockInOnly ? 'checked' : ''} onchange="window.toggleInputPresensiClockInOnly(this.checked)" class="w-4 h-4 rounded accent-blue-600"/>
+              <span>Clock-In (Masuk Shift / Belum Pulang)</span>
+            </label>
+            <div class="text-[10.5px] mt-0.5 text-slate-500">Centang bila baru masuk shift &mdash; jam pulang dapat dicatat nanti lewat tombol <b>Catat Pulang</b> saat selesai shift.</div>
+          </div>
           <div>
             <label class="font-semibold block mb-1">Jam Masuk</label>
             <input type="time" id="inpPrsMasuk" class="ons-input font-mono-num" value="${defMasuk}"/>
           </div>
           <div>
             <label class="font-semibold block mb-1">Jam Pulang</label>
-            <input type="time" id="inpPrsPulang" class="ons-input font-mono-num" value="${defPulang}"/>
+            <input type="time" id="inpPrsPulang" class="ons-input font-mono-num ${defaultClockInOnly ? 'opacity-60 cursor-not-allowed' : ''}" value="${defaultClockInOnly ? '' : defPulang}" ${defaultClockInOnly ? 'disabled' : ''}/>
           </div>
           ${needFoto ? `
           <div class="col-span-2 p-2.5 rounded-xl border bg-blue-500/8" style="border-color:var(--ons-border)">
@@ -15722,13 +15974,29 @@ S. 2 dd 1 tab p.c
     );
   };
 
+  global.toggleInputPresensiClockInOnly = (checked) => {
+    const elOut = document.getElementById('inpPrsPulang');
+    if (!elOut) return;
+    if (checked) {
+      elOut.value = '';
+      elOut.disabled = true;
+      if (elOut.classList) { elOut.classList.add('opacity-60', 'cursor-not-allowed'); }
+    } else {
+      elOut.disabled = false;
+      if (elOut.classList) { elOut.classList.remove('opacity-60', 'cursor-not-allowed'); }
+      const shift = (document.getElementById('inpPrsShift') || {}).value || 'PAGI';
+      elOut.value = (shift === 'SORE' || shift === 'FULL') ? '22:00' : '15:00';
+    }
+  };
+
   global.adjustInputPresensiShiftTimes = (shift) => {
     const elIn = document.getElementById('inpPrsMasuk');
     const elOut = document.getElementById('inpPrsPulang');
-    if (!elIn || !elOut) return;
-    if (shift === 'SORE') { elIn.value = '14:55'; elOut.value = '22:00'; }
-    else if (shift === 'FULL') { elIn.value = '07:55'; elOut.value = '22:00'; }
-    else { elIn.value = '07:55'; elOut.value = '15:00'; }
+    const isClockIn = Boolean((document.getElementById('inpPrsClockInOnly') || {}).checked);
+    if (!elIn) return;
+    if (shift === 'SORE') { elIn.value = '14:55'; if (elOut) elOut.value = isClockIn ? '' : '22:00'; }
+    else if (shift === 'FULL') { elIn.value = '07:55'; if (elOut) elOut.value = isClockIn ? '' : '22:00'; }
+    else { elIn.value = '07:55'; if (elOut) elOut.value = isClockIn ? '' : '15:00'; }
   };
 
   global.saveInputPresensi = async () => {
@@ -15775,7 +16043,9 @@ S. 2 dd 1 tab p.c
     }
     const shift = document.getElementById('inpPrsShift')?.value || '';
     const masuk = document.getElementById('inpPrsMasuk')?.value || '';
-    const pulang = document.getElementById('inpPrsPulang')?.value || '';
+    const isClockInOnly = Boolean(document.getElementById('inpPrsClockInOnly')?.checked);
+    const rawPulang = isClockInOnly ? '' : String(document.getElementById('inpPrsPulang')?.value || '').trim();
+    const pulang = (rawPulang === '-') ? '' : rawPulang;
     const catatan = document.getElementById('inpPrsCatatan')?.value || '';
 
     let fotoDataUrl = '';
@@ -15871,23 +16141,36 @@ S. 2 dd 1 tab p.c
 
   // ── MODAL EDIT / KOREKSI PRESENSI ──
   global.openEditPresensiModal = (idPresensi) => {
-    if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
-      return global.toast('Akses ditolak: hanya Pemilik atau APJ yang berwenang mengoreksi log presensi.', 'warn');
-    }
+    const curRole = S().getRole ? S().getRole() : '';
+    const isSup = ['Pemilik', 'APJ'].includes(curRole);
+    const curUid = String((S().AppState && S().AppState.user && S().AppState.user.id_user) || '').trim();
+    const todayWita = _presensiTodayWita();
     const logs = _getPresensiLogs();
     const targetKey = String(idPresensi || '');
     const l = targetKey ? logs.find((x) => String(x.id_presensi || '') === targetKey || String(x.id || '') === targetKey) : null;
-    if (!l) return global.toast('Log presensi tidak ditemukan.', 'err');
+    if (!l) {
+      if (!isSup) return global.toast('Akses ditolak: hanya Pemilik atau APJ yang berwenang mengoreksi log presensi.', 'warn');
+      return global.toast('Log presensi tidak ditemukan.', 'err');
+    }
+    const isKasirClockOut = !isSup && (_isKasirOwnOpenTodayPresensi(l, curRole, curUid, todayWita) || _isKasirOwnOpenTodayPresensi(l, curRole, curUid, _localYmdFin()));
+    if (!isSup && !isKasirClockOut) {
+      return global.toast('Akses ditolak: Kasir hanya dapat mencatat jam pulang pada log shift terbuka hari ini miliknya sendiri.', 'warn');
+    }
     const entryId = l.id_presensi || l.id || '';
     const autoMetrics = _computePresensiMetrics(l.shift, l.jam_masuk, l.jam_pulang);
     const initialCustomStatus = (l.status && l.status !== autoMetrics.status) ? l.status : '';
+    const nowDt = new Date();
+    const nowHm = `${String(nowDt.getHours()).padStart(2, '0')}:${String(nowDt.getMinutes()).padStart(2, '0')}`;
+    const rawPulangVal = String(l.jam_pulang || l.jam_keluar || '').trim();
+    const defPulangVal = (rawPulangVal && rawPulangVal !== '-') ? rawPulangVal : (isKasirClockOut ? nowHm : '15:00');
+    const lockRo = isKasirClockOut ? 'readonly disabled' : '';
 
     S().openModal(`
       <div class="p-6 space-y-4 text-xs">
         <div class="flex justify-between items-center border-b pb-3" style="border-color:var(--ons-border)">
           <div>
-            <h3 class="font-bold text-base text-slate-900 dark:text-white">Koreksi Presensi Staf</h3>
-            <p class="text-xs text-slate-500">Edit jam masuk, jam pulang, atau status jika ada kendala tap absensi.</p>
+            <h3 class="font-bold text-base text-slate-900 dark:text-white">${isKasirClockOut ? 'Catat Jam Pulang Shift (Clock-Out)' : 'Koreksi Presensi Staf'}</h3>
+            <p class="text-xs text-slate-500">${isKasirClockOut ? 'Lengkapi jam pulang, catatan akhir shift, atau foto check-out Anda untuk hari ini.' : 'Edit jam masuk, jam pulang, atau status jika ada kendala tap absensi.'}</p>
           </div>
           <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl text-slate-400 hover:text-slate-600">&times;</button>
         </div>
@@ -15899,56 +16182,98 @@ S. 2 dd 1 tab p.c
 
         <div class="grid grid-cols-2 gap-3">
           <div>
+            <label class="font-semibold block mb-1">Tanggal</label>
+            <input type="text" id="edtPrsTgl" class="ons-input font-mono-num opacity-80 cursor-not-allowed" value="${S().esc(l.tgl || '')}" readonly disabled/>
+          </div>
+          <div>
             <label class="font-semibold block mb-1">Shift</label>
-            <select id="editPrsShift" class="ons-select w-full">
+            <select id="editPrsShift" class="ons-select w-full ${isKasirClockOut ? 'opacity-70 cursor-not-allowed' : ''}" ${isKasirClockOut ? 'disabled' : ''}>
               <option value="PAGI" ${l.shift === 'PAGI' ? 'selected' : ''}>Shift Pagi (08:00 - 15:00)</option>
               <option value="SORE" ${l.shift === 'SORE' ? 'selected' : ''}>Shift Sore (15:00 - 22:00)</option>
               <option value="FULL" ${l.shift === 'FULL' ? 'selected' : ''}>Full Day (08:00 - 22:00)</option>
             </select>
           </div>
           <div>
-            <label class="font-semibold block mb-1">Status Kustom (Opsional)</label>
-            <input type="text" id="editPrsStatus" class="ons-input" value="${S().esc(initialCustomStatus)}" placeholder="Otomatis (Ikuti Jam Masuk)"/>
-          </div>
-          <div>
             <label class="font-semibold block mb-1">Jam Masuk</label>
-            <input type="time" id="editPrsMasuk" class="ons-input font-mono-num" value="${S().esc(l.jam_masuk)}"/>
+            <input type="time" id="editPrsMasuk" class="ons-input font-mono-num ${isKasirClockOut ? 'opacity-70 cursor-not-allowed' : ''}" value="${S().esc(l.jam_masuk)}" ${lockRo}/>
           </div>
           <div>
             <label class="font-semibold block mb-1">Jam Pulang</label>
-            <input type="time" id="editPrsPulang" class="ons-input font-mono-num" value="${S().esc(l.jam_pulang || '15:00')}"/>
+            <input type="time" id="editPrsPulang" class="ons-input font-mono-num" value="${S().esc(defPulangVal)}"/>
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Status Kustom (Opsional)</label>
+            <input type="text" id="editPrsStatus" class="ons-input ${isKasirClockOut ? 'opacity-70 cursor-not-allowed' : ''}" value="${S().esc(initialCustomStatus)}" placeholder="Otomatis (Ikuti Jam Masuk)" ${lockRo}/>
+          </div>
+          <div>
+            <label class="font-semibold block mb-1">Koreksi Supervisor</label>
+            <input type="text" id="edtPrsKoreksi" class="ons-input opacity-80 cursor-not-allowed" value="${S().esc(l.koreksi_oleh || (isKasirClockOut ? '-' : ((S().AppState.user && S().AppState.user.nama_lengkap) || curRole)))}" readonly disabled/>
           </div>
           <div class="col-span-2">
-            <label class="font-semibold block mb-1">Alasan Koreksi / Catatan Supervisor</label>
-            <input type="text" id="editPrsAlasan" class="ons-input" placeholder="Misal: Lupa absen pulang karena melayani racikan antrean resep"/>
+            <label class="font-semibold block mb-1">${isKasirClockOut ? 'Catatan Akhir Shift (Opsional)' : 'Alasan Koreksi / Catatan Supervisor'}</label>
+            <input type="text" id="editPrsAlasan" class="ons-input" value="${isKasirClockOut ? S().esc(l.catatan || '') : ''}" placeholder="${isKasirClockOut ? 'Misal: Shift selesai, uang kasir sudah disetor' : 'Misal: Lupa absen pulang karena melayani racikan antrean resep'}"/>
           </div>
+          ${isKasirClockOut ? `
+          <div class="col-span-2 p-2.5 rounded-xl border bg-blue-500/8" style="border-color:var(--ons-border)">
+            <label class="font-semibold block mb-1 text-blue-700 dark:text-sky-300">Foto Selfie Check-Out (Opsional)</label>
+            <input type="file" id="editPrsFoto" accept="image/*" capture="user" class="ons-input text-xs"/>
+          </div>` : ''}
         </div>
 
         <div class="flex justify-between items-center pt-3 border-t" style="border-color:var(--ons-border)">
-          <button type="button" onclick="window.deletePresensi('${S().escJs(entryId)}')" class="ons-btn text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 py-1.5 px-3 rounded">Hapus Log Ini</button>
+          ${isSup ? `<button type="button" onclick="window.deletePresensi('${S().escJs(entryId)}')" class="ons-btn text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 py-1.5 px-3 rounded">Hapus Log Ini</button>` : '<span></span>'}
           <div class="flex gap-2">
             <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-            <button type="button" onclick="window.saveEditPresensi('${S().escJs(entryId)}')" class="ons-btn ons-btn-primary text-xs px-5">Simpan Perubahan</button>
+            <button type="button" onclick="window.saveEditPresensi('${S().escJs(entryId)}')" class="ons-btn ons-btn-primary text-xs px-5">${isKasirClockOut ? 'Simpan Jam Pulang' : 'Simpan Perubahan'}</button>
           </div>
         </div>
       </div>
     `, '500px');
   };
 
-  global.saveEditPresensi = (idPresensi) => {
-    if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
-      return global.toast('Akses ditolak: hanya Pemilik atau APJ yang berwenang mengoreksi log presensi.', 'warn');
-    }
+  global.saveEditPresensi = async (idPresensi) => {
+    const curRole = S().getRole ? S().getRole() : '';
+    const isSup = ['Pemilik', 'APJ'].includes(curRole);
+    const curUid = String((S().AppState && S().AppState.user && S().AppState.user.id_user) || '').trim();
+    const todayWita = _presensiTodayWita();
+    const restorePrsSnap = _snapshotSharedLsState(PRESENSI_KEY, 'presensi_logs');
     const logs = _getPresensiLogs();
     const targetKey = String(idPresensi || '');
     const l = targetKey ? logs.find((x) => String(x.id_presensi || '') === targetKey || String(x.id || '') === targetKey) : null;
-    if (!l) return;
+    if (!l) {
+      if (!isSup) return global.toast('Akses ditolak: hanya Pemilik atau APJ yang berwenang mengoreksi log presensi.', 'warn');
+      return;
+    }
+    const isKasirClockOut = !isSup && (_isKasirOwnOpenTodayPresensi(l, curRole, curUid, todayWita) || _isKasirOwnOpenTodayPresensi(l, curRole, curUid, _localYmdFin()));
+    if (!isSup && !isKasirClockOut) {
+      return global.toast('Akses ditolak: hanya Pemilik atau APJ yang berwenang mengoreksi log presensi.', 'warn');
+    }
 
-    const shift = document.getElementById('editPrsShift')?.value || '';
-    const masuk = document.getElementById('editPrsMasuk')?.value || '';
-    const pulang = document.getElementById('editPrsPulang')?.value || '';
-    const customStatus = String(document.getElementById('editPrsStatus')?.value || '').trim();
+    const shift = isKasirClockOut ? (l.shift || 'PAGI') : (document.getElementById('editPrsShift')?.value || '');
+    const masuk = isKasirClockOut ? (l.jam_masuk || '') : (document.getElementById('editPrsMasuk')?.value || '');
+    const rawPulang = String(document.getElementById('editPrsPulang')?.value || '').trim();
+    const pulang = (rawPulang === '-') ? '' : rawPulang;
+    if (isKasirClockOut && !pulang) {
+      return global.toast('Jam pulang wajib diisi untuk mencatat clock-out shift.', 'warn');
+    }
+    const customStatus = isKasirClockOut ? '' : String(document.getElementById('editPrsStatus')?.value || '').trim();
     const alasan = document.getElementById('editPrsAlasan')?.value || '';
+
+    let fotoDataUrl = l.foto_presensi || '';
+    let fotoNama = l.foto_nama || '';
+    if (isKasirClockOut) {
+      const fotoEl = document.getElementById('editPrsFoto');
+      const fotoFile = (fotoEl && fotoEl.files && fotoEl.files[0]) ? fotoEl.files[0] : null;
+      if (fotoFile && typeof S().compressImageFile === 'function') {
+        try {
+          const compressed = await S().compressImageFile(fotoFile, 140, 0.55);
+          if (typeof compressed === 'string' && compressed && compressed.length <= 3000) {
+            fotoDataUrl = compressed;
+            fotoNama = String(fotoFile.name || 'checkout.jpg');
+          }
+        } catch (_) {}
+      }
+    }
 
     const m = _computePresensiMetrics(shift, masuk, pulang);
     l.shift = shift;
@@ -15959,15 +16284,36 @@ S. 2 dd 1 tab p.c
     l.menit_terlambat = m.terlambatMin;
     l.jam_lembur = m.lemburJam;
     l.status = customStatus || m.status;
-    const actUser = (S().AppState && S().AppState.user) || {};
-    l.koreksi_oleh = actUser.nama_lengkap || actUser.username || (S().getRole ? S().getRole() : '') || actUser.role || 'Admin';
+    if (isKasirClockOut) {
+      l.koreksi_oleh = null;
+      if (fotoDataUrl) {
+        l.foto_presensi = fotoDataUrl;
+        l.foto_nama = fotoNama;
+      }
+    } else {
+      const actUser = (S().AppState && S().AppState.user) || {};
+      l.koreksi_oleh = actUser.nama_lengkap || actUser.username || curRole || actUser.role || 'Admin';
+    }
     if (alasan) l.catatan = alasan;
     l.updated_at = new Date().toISOString();
 
-    _savePresensiLogs(logs);
-    S().closeModal();
-    global.toast('Presensi ' + l.nama + ' berhasil diperbarui (' + l.durasi_str + ').', 'ok');
-    global.renderActiveView();
+    try {
+      const syncRes = await _savePresensiLogs(logs, false, { throwOnError: true });
+      if (syncRes && syncRes.ok === false && syncRes.error) {
+        throw new Error(syncRes.error);
+      }
+      S().closeModal();
+      global.toast(
+        isKasirClockOut
+          ? ('Jam pulang ' + l.nama + ' berhasil dicatat (' + l.durasi_str + ').')
+          : ('Presensi ' + l.nama + ' berhasil diperbarui (' + l.durasi_str + ').'),
+        'ok'
+      );
+      global.renderActiveView();
+    } catch (syncErr) {
+      restorePrsSnap();
+      global.toast('Gagal menyimpan presensi ke server: ' + ((syncErr && syncErr.message) || syncErr || 'Koneksi terganggu'), 'err');
+    }
   };
 
   global.deletePresensi = async (idPresensi) => {
@@ -15981,13 +16327,22 @@ S. 2 dd 1 tab p.c
       cancelText: 'Batal'
     });
     if (!ok) return;
+    const restorePrsSnap = _snapshotSharedLsState(PRESENSI_KEY, 'presensi_logs');
     const targetKey = String(idPresensi || '');
     let logs = _getPresensiLogs();
     logs = logs.filter((x) => String(x.id_presensi || '') !== targetKey && String(x.id || '') !== targetKey);
-    _savePresensiLogs(logs);
-    S().closeModal();
-    global.toast('Catatan presensi berhasil dihapus.', 'ok');
-    global.renderActiveView();
+    try {
+      const syncRes = await _savePresensiLogs(logs, false, { throwOnError: true });
+      if (syncRes && syncRes.ok === false && syncRes.error) {
+        throw new Error(syncRes.error);
+      }
+      S().closeModal();
+      global.toast('Catatan presensi berhasil dihapus.', 'ok');
+      global.renderActiveView();
+    } catch (syncErr) {
+      restorePrsSnap();
+      global.toast('Gagal menghapus presensi di server: ' + ((syncErr && syncErr.message) || syncErr || 'Koneksi terganggu'), 'err');
+    }
   };
 
   // ── EKSPOR EXCEL PRESENSI RIIL ──
@@ -16131,10 +16486,11 @@ S. 2 dd 1 tab p.c
     `, '540px');
   };
 
-  global.savePengaturanGaji = (idUser) => {
+  global.savePengaturanGaji = async (idUser) => {
     if ((S().getRole && S().getRole()) !== 'Pemilik') {
       return global.toast('Akses dibatasi: hanya Pemilik yang dapat menyimpan konfigurasi tarif gaji.', 'warn');
     }
+    const restorePayrollSnap = _snapshotSharedLsState(PAYROLL_CONFIG_KEY, 'payroll_config');
     const allCfg = _getPayrollConfig();
     const parseN = (id, def) => {
       const el = document.getElementById(id);
@@ -16156,10 +16512,15 @@ S. 2 dd 1 tab p.c
       tunjangan_profesi: parseN('cfgTunjProfesi', 0)
     };
 
-    _savePayrollConfig(allCfg);
-    S().closeModal();
-    global.toast('Konfigurasi tarif gaji staf berhasil disimpan!', 'ok');
-    global.renderActiveView();
+    try {
+      await _savePayrollConfig(allCfg, false, { throwOnError: true });
+      S().closeModal();
+      global.toast('Konfigurasi tarif gaji staf berhasil disimpan!', 'ok');
+      global.renderActiveView();
+    } catch (err) {
+      restorePayrollSnap();
+      global.toast('Gagal menyimpan konfigurasi tarif gaji ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+    }
   };
 
   function _getDefaultPayrollKasAkun(accounts) {
@@ -17018,7 +17379,10 @@ S. 2 dd 1 tab p.c
     const hasMatchedCustomRole = Boolean(matchedTargetCustom);
     const targetPerms = target && S().getUserPermissions ? S().getUserPermissions(target) : (S().DEFAULT_ROLE_PERMS ? S().DEFAULT_ROLE_PERMS.Kasir : []);
     const isTargetSupervisor = Boolean(target && !hasMatchedCustomRole && (curRoleDisplay === 'admin' || curRoleDisplay === 'apoteker penanggung jawab'));
-    const hasJadwalDelegated = !target || isTargetSupervisor ? true : (Array.isArray(targetPerms) && (targetPerms.includes('users:jadwal') || targetPerms.includes('users')));
+    const defaultAddRolePerms = _resolveRoleBasePerms('Kasir', null);
+    const hasJadwalDelegated = target
+      ? (isTargetSupervisor ? true : (Array.isArray(targetPerms) && (targetPerms.includes('users:jadwal') || targetPerms.includes('users'))))
+      : (defaultAddRolePerms.includes('users:jadwal') || defaultAddRolePerms.includes('users'));
 
     S().openModal(`
       <div class="rounded-xl overflow-hidden text-xs">
@@ -17096,7 +17460,7 @@ S. 2 dd 1 tab p.c
               <span class="text-slate-700 dark:text-slate-200">Tampilkan sebagai pemesan di pesanan pembelian</span>
             </label>
             <label class="flex items-center gap-2.5 cursor-pointer text-xs select-none">
-              <input type="checkbox" id="modalUsrAllowJadwal" ${isEdit ? (hasJadwalDelegated ? 'checked' : '') : ''} class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"/>
+              <input type="checkbox" id="modalUsrAllowJadwal" ${hasJadwalDelegated ? 'checked' : ''} class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"/>
               <span class="text-slate-700 dark:text-slate-200 font-semibold">Izinkan akun ini mengisi &amp; mengatur Jadwal Kerja (tanpa APJ login)</span>
             </label>
           </div>
@@ -17229,7 +17593,7 @@ S. 2 dd 1 tab p.c
             (existingFromCache && existingFromCache.jadwal_delegated === true)
           );
         } else {
-          basePerms = basePerms.filter((p) => p !== 'users:jadwal' && p !== 'users');
+          basePerms = _revokeOnlyUsersJadwal(basePerms);
           jadwalDelegatedFlag = false;
         }
       }
@@ -18811,6 +19175,9 @@ S. 2 dd 1 tab p.c
     if (!['Pemilik', 'APJ'].includes(S().getRole())) {
       return global.toast('Akses dibatasi: hanya Pemilik/APJ yang dapat mengelola metode pembayaran.', 'warn');
     }
+    if (!_isMainBranchOrOwnerForGlobalConfig()) {
+      return global.toast('Pengaturan saluran pembayaran global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama.', 'warn');
+    }
     const list = getPaymentChannelsList();
     const target = targetId ? list.find((p) => p.id === targetId) : null;
     const isEdit = !!target;
@@ -18945,6 +19312,9 @@ S. 2 dd 1 tab p.c
       if (!['Pemilik', 'APJ'].includes(S().getRole())) {
         throw new Error('Akses dibatasi: hanya Pemilik/APJ yang dapat mengubah metode pembayaran.');
       }
+      if (!_isMainBranchOrOwnerForGlobalConfig()) {
+        throw new Error('Pengaturan saluran pembayaran global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama.');
+      }
       const id = (document.getElementById('modalPayId') || {}).value || '';
       const nama = ((document.getElementById('modalPayNama') || {}).value || '').trim();
       const deskripsi = ((document.getElementById('modalPayDeskripsi') || {}).value || '').trim();
@@ -19078,6 +19448,9 @@ S. 2 dd 1 tab p.c
     if (!['Pemilik', 'APJ'].includes(S().getRole())) {
       return global.toast('Akses dibatasi: hanya Pemilik/APJ yang dapat menghapus metode pembayaran.', 'warn');
     }
+    if (!_isMainBranchOrOwnerForGlobalConfig()) {
+      return global.toast('Pengaturan saluran pembayaran global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama.', 'warn');
+    }
     const list = getPaymentChannelsList();
     const item = list.find((p) => p.id === targetId);
     if (!item) return;
@@ -19148,12 +19521,18 @@ S. 2 dd 1 tab p.c
   };
 
   function renderPaymentMethodsTabHtml(canEdit) {
+    const canEditRole = S().getRole ? ['Pemilik', 'APJ'].includes(S().getRole()) : false;
+    const isGlobalCfgAllowed = _isMainBranchOrOwnerForGlobalConfig();
+    const effectiveCanEdit = (canEdit !== undefined ? Boolean(canEdit) : canEditRole) && isGlobalCfgAllowed;
+    const isSecondaryApj = !isGlobalCfgAllowed && S().getRole && S().getRole() === 'APJ';
+    const defBrPay = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
     const allList = getPaymentChannelsList();
     const list = _getFilteredPaymentChannels();
     const activeCount = allList.filter((p) => p.status === 'Aktif' || !p.status).length;
     const nonCashCount = allList.filter((p) => String(p.nama || '').toLowerCase() !== 'tunai').length;
 
     return `<div class="space-y-4 ons-view-enter text-xs">
+      ${!effectiveCanEdit ? `<div class="p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 font-semibold">${isSecondaryApj ? `Mode Baca (Cabang Sekunder): Pengaturan metode pembayaran global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama (${S().esc(defBrPay)}).` : 'Mode Baca: Hanya Pemilik atau APJ yang berwenang mengubah metode pembayaran apotek.'}</div>` : ''}
       <!-- Workstation Card: Metode Pembayaran Apotek Digital -->
       <div class="ons-card p-5 space-y-4">
         <!-- Filter & Search Toolbar -->
@@ -19177,7 +19556,7 @@ S. 2 dd 1 tab p.c
               <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
               <span>Ekspor XLSX</span>
             </button>
-            ${canEdit ? `<button type="button" onclick="window.openAddPaymentChannelModal()" class="ons-btn ons-btn-primary text-xs font-bold px-3 py-2 flex items-center gap-1.5 shadow-sm">
+            ${effectiveCanEdit ? `<button type="button" onclick="window.openAddPaymentChannelModal()" class="ons-btn ons-btn-primary text-xs font-bold px-3 py-2 flex items-center gap-1.5 shadow-sm">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               + Saluran Baru
             </button>` : ''}
@@ -19227,7 +19606,7 @@ S. 2 dd 1 tab p.c
                     </span>
                   </td>
                   <td style="text-align:center">
-                    ${canEdit ? `<div class="inline-flex items-center justify-center gap-1.5">
+                    ${effectiveCanEdit ? `<div class="inline-flex items-center justify-center gap-1.5">
                       <button type="button" onclick="window.openAddPaymentChannelModal('${S().escJs(p.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-medium">Edit</button>
                       <button type="button" onclick="window.deletePaymentChannelConfirm('${S().escJs(p.id)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                     </div>` : '<span class="text-[11px] font-medium text-slate-400">Hanya Lihat</span>'}
@@ -19332,7 +19711,7 @@ S. 2 dd 1 tab p.c
     let contentHtml = '';
     if (settingsTab === 'profil' && canSub('profil')) contentHtml = renderProfileTabHtml(prof, canEditProfile);
     else if (settingsTab === 'konfigurasi' && canSub('konfigurasi')) contentHtml = renderConfigurationTabHtml(canEditGlobalConfig);
-    else if (settingsTab === 'metode-bayar' && canSub('metode-bayar')) contentHtml = renderPaymentMethodsTabHtml(canEditProfile);
+    else if (settingsTab === 'metode-bayar' && canSub('metode-bayar')) contentHtml = renderPaymentMethodsTabHtml(canEditGlobalConfig);
     else if (settingsTab === 'akun' && canSub('akun')) contentHtml = _renderSettingsAkunSubTab(isOwner, users, prof, staffList, apjAcc, kasirAcc);
     else if (settingsTab === 'struk' && canSub('struk')) contentHtml = _renderSettingsStrukSubTab(prof, tpls, safeIdx, curTpl, widthNum);
     else if (settingsTab === 'vault' && canSub('vault')) contentHtml = _renderSettingsVaultSubTab(isOwner, secrets, bk, isDemo);
@@ -19405,7 +19784,7 @@ S. 2 dd 1 tab p.c
           ${canEditGlobalConfig ? `<button type="button" onclick="window.saveStoreSettings()" class="ons-btn ons-btn-emerald text-xs font-bold px-4 py-2 shadow-sm inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Simpan Konfigurasi</span></button>` : ''}
           <button onclick="window.openChangeCredModal()" class="ons-btn ons-btn-ghost text-xs">Ganti Sandi / PIN</button>
         ` : (settingsTab === 'metode-bayar' ? `
-          ${canEditProfile ? `<button type="button" onclick="window.openAddPaymentChannelModal()" class="ons-btn ons-btn-primary text-xs font-bold">+ Metode Baru</button>` : ''}
+          ${canEditGlobalConfig ? `<button type="button" onclick="window.openAddPaymentChannelModal()" class="ons-btn ons-btn-primary text-xs font-bold">+ Metode Baru</button>` : ''}
           <button type="button" onclick="window.exportPaymentChannels('xlsx')" class="ons-btn ons-btn-ghost text-xs">Ekspor Saluran</button>
         ` : (settingsTab === 'akun' ? `
           ${isOwner ? `<button onclick="window.openAddUserModal()" class="ons-btn ons-btn-primary text-xs font-bold">+ Tambah Akun Staf</button>` : ''}
@@ -19830,7 +20209,10 @@ S. 2 dd 1 tab p.c
             <!-- Card 2: Konfigurasi Pembulatan Otomatis Kasir POS -->
             ${(() => {
               const curRoleStruk = S().getRole ? S().getRole() : 'Kasir';
-              const canEditRounding = curRoleStruk === 'Pemilik' || curRoleStruk === 'APJ';
+              const isMainForGlobal = _isMainBranchOrOwnerForGlobalConfig();
+              const canEditRounding = (curRoleStruk === 'Pemilik' || curRoleStruk === 'APJ') && isMainForGlobal;
+              const isSecApjRounding = curRoleStruk === 'APJ' && !isMainForGlobal;
+              const defBrRounding = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
               const rCfg = S().getPosRoundingConfig ? S().getPosRoundingConfig() : { nominal: Number(cfg.pos_rounding_value || 100), arah: 'terdekat' };
               const rNom = Number(rCfg.nominal !== undefined ? rCfg.nominal : (cfg.pos_rounding_value !== undefined ? cfg.pos_rounding_value : 100));
               const rawDir = String(rCfg.arah || cfg.pos_rounding_direction || 'terdekat').toLowerCase();
@@ -19842,8 +20224,9 @@ S. 2 dd 1 tab p.c
               return `<div class="ons-card p-4 space-y-3 text-xs border-l-4 ${canEditRounding ? '' : 'opacity-80'}" style="border-left-color:#3B82F6">
               <div class="flex flex-wrap items-center justify-between gap-1.5">
                 <div class="font-bold text-sm">Pembulatan Otomatis Kasir POS:</div>
-                ${canEditRounding ? '' : '<span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold">Khusus Pemilik / APJ</span>'}
+                ${canEditRounding ? '' : `<span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold">${isSecApjRounding ? `Mode Baca (${S().esc(defBrRounding)} / Pemilik)` : 'Khusus Pemilik / APJ'}</span>`}
               </div>
+              ${isSecApjRounding ? `<div class="p-2.5 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 text-[11px] font-semibold">Mode Baca (Cabang Sekunder): Pembulatan POS global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama (${S().esc(defBrRounding)}).</div>` : ''}
               <div class="space-y-2">
                 <div class="grid grid-cols-2 gap-2">
                   <div>
@@ -19918,7 +20301,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.156.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.157.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -22238,7 +22621,6 @@ S. 2 dd 1 tab p.c
         'ONS_OPNAME_HIST_V1', 'ONS_SALES_STAFF_V1', 'ons_pub_recent_orders_v1',
         'ons_pub_customer_v1', 'ons_farma_offline_queue', 'ons_farma_v10_offline_queue',
         'ons_farma_tele_refill_patients_v2', 'ons_cash_drawer_tx_v1', 'ONS_PRESENSI_LOGS_V1',
-        'ONS_PELANGGAN_EXTRA_V1', 'ONS_DOKTER_EXTRA_V1', 'ONS_SUPPLIER_EXTRA_V1',
         'ONS_TRANSFER_DRAFTS_V1', 'ons_dash_lost_sales_v1', 'ons_cash_drawer_tx_v1'
       ].forEach((k) => {
         try { localStorage.removeItem(k); } catch (_) {}
@@ -22246,11 +22628,15 @@ S. 2 dd 1 tab p.c
       try {
         if (typeof localStorage !== 'undefined') {
           const teleKeysToDelete = [];
+          const posCartKeysToDelete = ['ONS_POS_CARTS_V1'];
           if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
             for (let ti = 0; ti < localStorage.length; ti++) {
               const lk = localStorage.key(ti);
               if (lk && (lk === 'ons_farma_tele_refill_patients_v2' || lk.indexOf('ons_farma_tele_refill_patients_v2__') === 0)) {
                 teleKeysToDelete.push(lk);
+              }
+              if (lk && lk.indexOf('ONS_POS_CARTS_V1::') === 0 && posCartKeysToDelete.indexOf(lk) === -1) {
+                posCartKeysToDelete.push(lk);
               }
             }
           }
@@ -22258,6 +22644,9 @@ S. 2 dd 1 tab p.c
             Object.keys(localStorage).forEach((lk) => {
               if (lk && (lk === 'ons_farma_tele_refill_patients_v2' || lk.indexOf('ons_farma_tele_refill_patients_v2__') === 0) && teleKeysToDelete.indexOf(lk) === -1) {
                 teleKeysToDelete.push(lk);
+              }
+              if (lk && lk.indexOf('ONS_POS_CARTS_V1::') === 0 && posCartKeysToDelete.indexOf(lk) === -1) {
+                posCartKeysToDelete.push(lk);
               }
             });
           } catch (_) {}
@@ -22269,6 +22658,7 @@ S. 2 dd 1 tab p.c
             }
           });
           teleKeysToDelete.forEach((lk) => { try { localStorage.removeItem(lk); } catch (_) {} });
+          posCartKeysToDelete.forEach((pk) => { try { localStorage.removeItem(pk); } catch (_) {} });
         }
       } catch (_) {}
 
@@ -22297,11 +22687,17 @@ S. 2 dd 1 tab p.c
         ['cash_drawer_tx', 'lost_sales', 'purchase_plans', 'manual_utang', 'manual_piutang', 'ttf_piutang', 'opname_hist', 'internal_transfers', 'presensi_logs', 'tele_refill'].forEach((kvK) => {
           st.sharedSync[kvK] = [];
         });
-        ['payroll_config', 'sp_preview_config', 'extra_master_meta', 'adj_meta'].forEach((kvObj) => {
+        ['payroll_config', 'sp_preview_config', 'adj_meta'].forEach((kvObj) => {
           st.sharedSync[kvObj] = {};
         });
       }
       if (hapusMaster) {
+        ['ONS_PELANGGAN_EXTRA_V1', 'ONS_DOKTER_EXTRA_V1', 'ONS_SUPPLIER_EXTRA_V1'].forEach((mk) => {
+          try { localStorage.removeItem(mk); } catch (_) {}
+        });
+        if (st.sharedSync && typeof st.sharedSync === 'object') {
+          st.sharedSync.extra_master_meta = {};
+        }
         st.masterObat = [];
         st.supplierPbf = [];
         st.members = [];
@@ -22461,6 +22857,20 @@ S. 2 dd 1 tab p.c
       return global.toast('Tidak ada obat dari E-Resep ini yang cocok dengan Master Obat. Pilih manual di Kasir POS.', 'warn');
     }
     let cart = st.carts[st.activeCartIdx];
+    let targetCartIdx = (st.carts && st.carts[st.activeCartIdx]) ? st.activeCartIdx : 0;
+    let cartDecision = 'active';
+    const emptyIdx = st.carts.findIndex((c) => !c.items || c.items.length === 0);
+    if (cart && cart.items && cart.items.length > 0) {
+      if (emptyIdx >= 0) {
+        targetCartIdx = emptyIdx;
+        cartDecision = 'empty';
+      } else if (st.carts.length < 4) {
+        targetCartIdx = st.carts.length;
+        cartDecision = 'new';
+      } else {
+        cartDecision = 'overwrite';
+      }
+    }
     const mem = (st.members || []).find((m) => m.id_member === rx.pasien_id || m.nama_pasien === rx.nama_pasien);
     const erxTier = mem ? 'MEMBER' : 'UMUM';
     const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
@@ -22470,7 +22880,9 @@ S. 2 dd 1 tab p.c
     cartEntries.forEach(({ obat: o, qty, aturan_pakai }) => {
       let addQty = Math.max(1, Number(qty || 1));
       if (!allowNeg && typeof S().getSellableStok === 'function') {
-        const prevRem = availByObat[o.id_obat] !== undefined ? availByObat[o.id_obat] : S().getSellableStok(o.id_obat);
+        const reservedOther = _getReservedOtherCartsQty(o.id_obat, targetCartIdx);
+        const availStart = Math.max(0, Number(S().getSellableStok(o.id_obat) || 0) - reservedOther);
+        const prevRem = availByObat[o.id_obat] !== undefined ? availByObat[o.id_obat] : availStart;
         if (prevRem <= 0) {
           lowStockErx.push(o.nama_dagang);
           return;
@@ -22531,56 +22943,53 @@ S. 2 dd 1 tab p.c
       targetCart._activeCheckoutFp = '';
       if (typeof global.posSaveCarts === 'function') global.posSaveCarts();
     };
-    if (cart && cart.items && cart.items.length > 0) {
-      const emptyIdx = st.carts.findIndex((c) => !c.items || c.items.length === 0);
-      if (emptyIdx >= 0) {
-        st.activeCartIdx = emptyIdx;
-        cart = st.carts[emptyIdx];
-      } else if (st.carts.length < 4) {
-        st.carts.push({
-          id: 'K' + (st.carts.length + 1),
-          label: 'E-Resep ' + String(idKlinis).slice(-4),
-          channel: 'Resep WA',
-          id_member: mem ? mem.id_member : 'UMUM',
-          tier_harga: erxTier,
-          pelanggan_nama: rx.nama_pasien,
-          no_wa: rx.no_wa_pasien || (mem && mem.no_hp) || '',
-          id_order: '',
-          kode_eksternal: idKlinis,
-          items: [],
-          diskon_global: 0,
-          diskon_input: 0,
-          diskon_mode: 'RP',
-          biaya_servis: 0,
-          biaya_embalase: 0,
-          ongkos_kirim: 0,
-          biaya_lainnya: 0,
-          pajak_ppn: 0,
-          tgl_transaksi: '',
-          delivery_info: null,
-          dokter_nama: rx.dokter_asal || '',
-          sales_nama: '',
-          catatan: '',
-          held_note: '',
-          held_at: ''
-        });
-        st.activeCartIdx = st.carts.length - 1;
-        cart = st.carts[st.activeCartIdx];
-      } else if (typeof window.onsConfirmAction === 'function') {
-        return window.onsConfirmAction({
-          tone: 'warn',
-          title: 'Ganti Isi Keranjang Aktif?',
-          plainText: 'Semua 4 keranjang kasir sedang terisi item. Timpa keranjang aktif dengan obat dari E-Resep ' + idKlinis + '?',
-          confirmText: 'Ya, Timpa Keranjang'
-        }).then((ok) => {
-          if (!ok) return;
-          applyErxCart(cart);
-          if (lowStockErx.length) global.toast('Perhatian stok E-Resep: ' + lowStockErx.join(', '), 'warn');
-          if (zatAmbiguousWarnings.length) global.toast('Zat aktif cocok beberapa varian: ' + zatAmbiguousWarnings.join('; ') + '. Cek pilihan di kasir.', 'warn');
-          global.toast(builtItems.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
-          global.navigateView('pos');
-        });
-      }
+    if (cartDecision === 'empty') {
+      st.activeCartIdx = emptyIdx;
+      cart = st.carts[emptyIdx];
+    } else if (cartDecision === 'new') {
+      st.carts.push({
+        id: 'K' + (st.carts.length + 1),
+        label: 'E-Resep ' + String(idKlinis).slice(-4),
+        channel: 'Resep WA',
+        id_member: mem ? mem.id_member : 'UMUM',
+        tier_harga: erxTier,
+        pelanggan_nama: rx.nama_pasien,
+        no_wa: rx.no_wa_pasien || (mem && mem.no_hp) || '',
+        id_order: '',
+        kode_eksternal: idKlinis,
+        items: [],
+        diskon_global: 0,
+        diskon_input: 0,
+        diskon_mode: 'RP',
+        biaya_servis: 0,
+        biaya_embalase: 0,
+        ongkos_kirim: 0,
+        biaya_lainnya: 0,
+        pajak_ppn: 0,
+        tgl_transaksi: '',
+        delivery_info: null,
+        dokter_nama: rx.dokter_asal || '',
+        sales_nama: '',
+        catatan: '',
+        held_note: '',
+        held_at: ''
+      });
+      st.activeCartIdx = st.carts.length - 1;
+      cart = st.carts[st.activeCartIdx];
+    } else if (cartDecision === 'overwrite' && typeof window.onsConfirmAction === 'function') {
+      return window.onsConfirmAction({
+        tone: 'warn',
+        title: 'Ganti Isi Keranjang Aktif?',
+        plainText: 'Semua 4 keranjang kasir sedang terisi item. Timpa keranjang aktif dengan obat dari E-Resep ' + idKlinis + '?',
+        confirmText: 'Ya, Timpa Keranjang'
+      }).then((ok) => {
+        if (!ok) return;
+        applyErxCart(cart);
+        if (lowStockErx.length) global.toast('Perhatian stok E-Resep: ' + lowStockErx.join(', '), 'warn');
+        if (zatAmbiguousWarnings.length) global.toast('Zat aktif cocok beberapa varian: ' + zatAmbiguousWarnings.join('; ') + '. Cek pilihan di kasir.', 'warn');
+        global.toast(builtItems.length + ' obat dari E-Resep ' + idKlinis + ' dimuat ke Kasir POS!', 'ok');
+        global.navigateView('pos');
+      });
     }
     if (cart) applyErxCart(cart);
     if (lowStockErx.length) global.toast('Perhatian stok E-Resep: ' + lowStockErx.join(', '), 'warn');
@@ -22619,7 +23028,7 @@ S. 2 dd 1 tab p.c
 
   global.saveStoreProfile = global.submitStoreProfileForm;
 
-  global.convertLostSaleToRencanaOrder = (lsOrIdx) => {
+  global.convertLostSaleToRencanaOrder = async (lsOrIdx) => {
     const ls = (typeof lsOrIdx === 'number' || /^\d+$/.test(String(lsOrIdx || '')))
       ? ((typeof _getLostSales === 'function' ? _getLostSales() : [])[Number(lsOrIdx)] || null)
       : lsOrIdx;
@@ -22627,6 +23036,7 @@ S. 2 dd 1 tab p.c
     const st = S().AppState;
     const ob = (st.masterObat || []).find((m) => m.id_obat === ls.id_obat || m.nama_dagang === ls.nama_obat);
     const plansKey = 'ONS_PURCHASE_PLANS_V1';
+    const restorePlansSnap = _snapshotSharedLsState(plansKey, 'purchase_plans');
     let plans = [];
     try { plans = JSON.parse(localStorage.getItem(plansKey) || '[]'); } catch (e) {}
     if (!Array.isArray(plans)) plans = [];
@@ -22648,9 +23058,17 @@ S. 2 dd 1 tab p.c
         keterangan: 'Konversi dari Permintaan Tertolak (Lost Sales)'
       });
     }
-    try { localStorage.setItem(plansKey, JSON.stringify(plans)); } catch (e) {}
-    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('purchase_plans', plans, 'replace');
-    if (global.toast) global.toast(`"${namaProd}" berhasil dimasukkan ke Rencana Pembelian (Defecta).`, 'ok');
+    try {
+      localStorage.setItem(plansKey, JSON.stringify(plans));
+      if (typeof global.onsSyncSharedList === 'function') {
+        const syncRes = await global.onsSyncSharedList('purchase_plans', plans, 'replace', { throwOnError: true });
+        if (syncRes && syncRes.ok === false) throw new Error(syncRes.error || 'Gagal menyinkronkan Rencana Pembelian');
+      }
+      if (global.toast) global.toast(`"${namaProd}" berhasil dimasukkan ke Rencana Pembelian (Defecta).`, 'ok');
+    } catch (err) {
+      restorePlansSnap();
+      if (global.toast) global.toast('Gagal menyinkronkan Rencana Pembelian ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+    }
   };
 
   function _collectAllUserPoolsFin() {
@@ -23348,9 +23766,25 @@ S. 2 dd 1 tab p.c
     const res = computeDosageCalculation(dosageState, p);
     const aturan = res.aturanText;
     const calcQty = Math.max(1, Math.round(Number((res && res.botolCount) || 1)));
+    const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);
+    const targetCartIdx = (st.carts && st.carts[st.activeCartIdx]) ? st.activeCartIdx : 0;
+    const targetCart = st.carts && st.carts[targetCartIdx];
+
+    if (matching && targetCart && !allowNeg && typeof S().getSellableStok === 'function') {
+      const sellStokChk = Number(S().getSellableStok(matching.id_obat) || 0);
+      const reservedOtherChk = _getReservedOtherCartsQty(matching.id_obat, targetCartIdx);
+      const usedQtyChk = (targetCart.items || [])
+        .filter((it) => it && String(it.id_obat || '') === String(matching.id_obat))
+        .reduce((s, it) => s + (Number(it.qty || 0) * Math.max(1, Number(it.faktor_konversi || 1))), 0);
+      const availChk = Math.max(0, sellStokChk - reservedOtherChk);
+      if ((sellStokChk > 0 || reservedOtherChk > 0) && usedQtyChk + calcQty > availChk) {
+        global.toast('Stok layak jual ' + matching.nama_dagang + ' habis atau tidak mencukupi' + (reservedOtherChk > 0 ? ' (sebagian tertahan di keranjang lain).' : '.'), 'err');
+        return;
+      }
+    }
 
     if (matching && typeof global.posAddToCart === 'function') {
-      const curCart = st.carts && st.carts[st.activeCartIdx];
+      const curCart = targetCart || (st.carts && st.carts[st.activeCartIdx]);
       const prevQtySum = (curCart && Array.isArray(curCart.items))
         ? curCart.items
             .filter((it) => it && !it.racikan_nama && it.id_obat === matching.id_obat)
@@ -23377,14 +23811,15 @@ S. 2 dd 1 tab p.c
       if ((st.activeView === 'pos' || st.currentView === 'pos') && typeof global.renderActiveView === 'function') {
         global.renderActiveView();
       }
-    } else if (matching && st.carts && st.carts[st.activeCartIdx]) {
+    } else if (matching && targetCart) {
       const sellStok = typeof S().getSellableStok === 'function' ? S().getSellableStok(matching.id_obat) : Number(matching.stok || 0);
-      const targetCart = st.carts[st.activeCartIdx];
+      const reservedOther = _getReservedOtherCartsQty(matching.id_obat, targetCartIdx);
+      const avail = Math.max(0, sellStok - reservedOther);
       const usedQty = (targetCart.items || [])
-        .filter((it) => it && !it.racikan_nama && it.id_obat === matching.id_obat)
+        .filter((it) => it && String(it.id_obat || '') === String(matching.id_obat))
         .reduce((s, it) => s + (Number(it.qty || 0) * Math.max(1, Number(it.faktor_konversi || 1))), 0);
-      if (typeof S().getSellableStok === 'function' && (sellStok <= 0 || usedQty + calcQty > sellStok)) {
-        global.toast('Stok layak jual ' + matching.nama_dagang + ' habis atau tidak mencukupi.', 'err');
+      if (!allowNeg && (sellStok <= 0 || usedQty + calcQty > avail)) {
+        global.toast('Stok layak jual ' + matching.nama_dagang + ' habis atau tidak mencukupi' + (reservedOther > 0 ? ' (sebagian tertahan di keranjang lain).' : '.'), 'err');
         return;
       }
       const uOpts = typeof S().getObatUnitOptions === 'function'

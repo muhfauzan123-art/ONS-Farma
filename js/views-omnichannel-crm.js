@@ -104,6 +104,27 @@
     const lowStockItems = [];
     const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
     const allowNeg = Boolean(cfg.allow_negative_stock);
+    const currentCart = st.carts[st.activeCartIdx];
+    const emptyIdx = st.carts.findIndex((c) => !c.items || c.items.length === 0);
+    let targetCartIdx = (st.carts && st.carts[st.activeCartIdx]) ? st.activeCartIdx : 0;
+    if (currentCart && currentCart.items && currentCart.items.length > 0) {
+      if (emptyIdx >= 0) targetCartIdx = emptyIdx;
+      else if (st.carts.length < 4) targetCartIdx = st.carts.length;
+    }
+    const _getReservedOtherCartsQtyOmni = (obatId, exIdx) => {
+      if (!obatId) return 0;
+      if (typeof S().getReservedOtherCartsQty === 'function') {
+        return Math.max(0, Number(S().getReservedOtherCartsQty(obatId, exIdx) || 0));
+      }
+      const cartsArr = (st && Array.isArray(st.carts)) ? st.carts : [];
+      return cartsArr.reduce((sum, c, idx) => {
+        if (!c || idx === exIdx) return sum;
+        return sum + (c.items || []).reduce((cs, item) => {
+          if (!item || String(item.id_obat || '') !== String(obatId)) return cs;
+          return cs + Math.max(0, Number(item.qty || 0)) * Math.max(1, Number(item.faktor_konversi || 1));
+        }, 0);
+      }, 0);
+    };
     const availByObat = Object.create(null);
     const cartItems = parsedItems.map((it) => {
       const obat = st.masterObat.find((o) => o.id_obat === it.id_obat) || {};
@@ -115,7 +136,9 @@
       let itemQty = Math.max(1, Number(it.qty || 1));
       const faktor = Math.max(1, Number(it.faktor_konversi || 1));
       if (!allowNeg && typeof S().getSellableStok === 'function') {
-        const prevRemBase = availByObat[resolvedId] !== undefined ? availByObat[resolvedId] : S().getSellableStok(resolvedId);
+        const reservedOther = _getReservedOtherCartsQtyOmni(resolvedId, targetCartIdx);
+        const availStart = Math.max(0, Number(S().getSellableStok(resolvedId) || 0) - reservedOther);
+        const prevRemBase = availByObat[resolvedId] !== undefined ? availByObat[resolvedId] : availStart;
         const maxUnits = Math.floor(Math.max(0, prevRemBase) / faktor);
         if (maxUnits <= 0) {
           lowStockItems.push(it.nama || obat.nama_dagang || resolvedId);
@@ -202,9 +225,7 @@
       if (typeof global.navigateView === 'function') global.navigateView('pos');
     };
 
-    const currentCart = st.carts[st.activeCartIdx];
-    const emptyIdx = st.carts.findIndex((c) => !c.items || c.items.length === 0);
-    if (currentCart && currentCart.items.length > 0 && emptyIdx >= 0) {
+    if (currentCart && currentCart.items && currentCart.items.length > 0 && emptyIdx >= 0) {
       st.activeCartIdx = emptyIdx;
       return applyToCart(st.carts[emptyIdx]);
     }
