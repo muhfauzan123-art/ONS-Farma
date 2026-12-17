@@ -715,7 +715,7 @@
         const sa = r.status_asam_urat || ev.status_asam_urat;
         return (sk && sk !== 'NORMAL') || (sa && sa !== 'NORMAL');
       }).length;
-      return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3.5">
+      return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
         <div class="ons-glance-tile">
           <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Pemeriksaan</span>
           <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${allRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
@@ -797,7 +797,7 @@
       return d && d.tone === 'good';
     }).length;
 
-    return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3.5">
+    return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
       <div class="ons-glance-tile">
         <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Cek ${cfg.title}</span>
         <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${subRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">rekam</span></div>
@@ -1866,7 +1866,6 @@
               <span id="chkFilledCountPill" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400">0/4 Cek Terisi</span>
               <span id="chkHeaderRiskPill" class="px-2.5 py-0.5 rounded-full border text-[11px] font-bold bg-slate-500/10 text-slate-500 border-slate-500/20">Menunggu Input</span>
             </div>
-            <p class="text-xs truncate" style="color:var(--ons-text-soft)">Isi hasil POCT, tinjau triage otomatis &amp; pratinjau WA di kanan, lalu simpan 1 klik dari header atau bilah bawah.</p>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -2019,7 +2018,6 @@
               <div class="font-bold text-sm">Pratinjau WhatsApp Pasien (Real-Time)</div>
               <button type="button" onclick="window.copyLiveWaPreviewPemeriksaan()" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Salin Teks</button>
             </div>
-            <p class="text-[11px]" style="color:var(--ons-text-soft)">Delta vs cek sebelumnya, status rujukan klinis &amp; jadwal kontrol langsung terformat rapi.</p>
             <pre id="chkWaLivePreview" class="p-3 rounded-xl border whitespace-pre-wrap font-mono-num text-[11px] leading-relaxed overflow-auto max-h-[38vh]" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)"></pre>
           </div>
 
@@ -2271,7 +2269,7 @@
       <div class="ons-ws-topbar">
         <div>
           <h3 class="font-extrabold text-base">Kirim Hasil &amp; Pengingat ke WhatsApp Pasien</h3>
-          <p class="text-xs" style="color:var(--ons-text-soft)">${S().esc(rec.nama_pasien)} &bull; ${S().formatTgl(rec.tanggal)}${rec.tgl_kontrol ? (' &bull; Kontrol: ' + S().esc(rec.tgl_kontrol)) : ''}</p>
+          <div class="text-xs" style="color:var(--ons-text-soft)">${S().esc(rec.nama_pasien)} &bull; ${S().formatTgl(rec.tanggal)}${rec.tgl_kontrol ? (' &bull; Kontrol: ' + S().esc(rec.tgl_kontrol)) : ''}</div>
         </div>
         <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup &times;</button>
       </div>

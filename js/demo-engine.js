@@ -826,14 +826,57 @@
       }
       return fallback;
     };
-    const hasNonEmpty = (v) => v !== undefined && v !== null && String(v).trim() !== '';
+    const pickExStr = (keys, fallback) => {
+      for (let i = 0; i < keys.length; i++) {
+        const v = existing[keys[i]];
+        if (v !== undefined && v !== null && String(v).trim() !== '') {
+          return String(v).trim();
+        }
+      }
+      return fallback;
+    };
+    const isBlankRaw = (v) => v === null || (typeof v === 'string' && v.trim() === '');
+    const checkUnitGroup = (inKeys, exKeys, fallback) => {
+      const curStr = pickExStr(exKeys, fallback);
+      for (let i = 0; i < inKeys.length; i++) {
+        const k = inKeys[i];
+        if (!Object.prototype.hasOwnProperty.call(raw, k) || raw[k] === undefined) continue;
+        const vStr = raw[k] === null ? '' : String(raw[k]).trim();
+        if (vStr !== curStr) {
+          const errU = new Error('Akses ditolak: Non-admin dilarang mengubah atau menghapus satuan kemasan obat (' + k + ').');
+          errU.statusCode = 403;
+          throw errU;
+        }
+      }
+    };
+    checkUnitGroup(['satuan_1', 'satuan_dasar'], ['satuan_1', 'satuan_dasar'], 'Tablet');
+    checkUnitGroup(['satuan_2', 'satuan_sedang'], ['satuan_2', 'satuan_sedang'], '');
+    checkUnitGroup(['satuan_3', 'satuan_besar'], ['satuan_3', 'satuan_besar'], '');
+
     const checkGroup = (inKeys, exKeys, fallback) => {
       const curVal = pickExNum(exKeys, fallback);
       for (let i = 0; i < inKeys.length; i++) {
         const k = inKeys[i];
-        if (!hasNonEmpty(raw[k])) continue;
+        if (!Object.prototype.hasOwnProperty.call(raw, k) || raw[k] === undefined) continue;
+        if (isBlankRaw(raw[k])) {
+          if (curVal > fallback) {
+            const errBlk = new Error('Akses ditolak: Non-admin dilarang mengosongkan harga atau rasio obat.');
+            errBlk.statusCode = 403;
+            throw errBlk;
+          }
+          continue;
+        }
         const parsed = _demoCleanNumGlobal(raw[k], NaN);
-        if (Number.isFinite(parsed) && parsed !== curVal) {
+        if (!Number.isFinite(parsed)) {
+          const errNan = new Error(
+            curVal > fallback
+              ? 'Akses ditolak: Non-admin dilarang mengubah harga jual obat.'
+              : ('Format angka harga/rasio tidak valid (' + k + ').')
+          );
+          errNan.statusCode = curVal > fallback ? 403 : 400;
+          throw errNan;
+        }
+        if (parsed !== curVal) {
           const errPr = new Error('Akses ditolak: Non-admin dilarang mengubah harga jual obat.');
           errPr.statusCode = 403;
           throw errPr;
@@ -847,9 +890,24 @@
     checkGroup(['harga_grosir'], ['harga_grosir'], 0);
     checkGroup(['harga_faskes'], ['harga_faskes'], 0);
     const curMinGrosir = pickExNum(['min_qty_grosir'], NaN);
-    if (hasNonEmpty(raw.min_qty_grosir)) {
-      const parsedMinG = _demoCleanNumGlobal(raw.min_qty_grosir, NaN);
-      if (Number.isFinite(parsedMinG)) {
+    if (Object.prototype.hasOwnProperty.call(raw, 'min_qty_grosir') && raw.min_qty_grosir !== undefined) {
+      if (isBlankRaw(raw.min_qty_grosir)) {
+        if (Number.isFinite(curMinGrosir) && curMinGrosir > 1) {
+          const errMgBlk = new Error('Akses ditolak: Non-admin dilarang mengosongkan min_qty_grosir obat.');
+          errMgBlk.statusCode = 403;
+          throw errMgBlk;
+        }
+      } else {
+        const parsedMinG = _demoCleanNumGlobal(raw.min_qty_grosir, NaN);
+        if (!Number.isFinite(parsedMinG)) {
+          const errMgNan = new Error(
+            (Number.isFinite(curMinGrosir) && curMinGrosir > 1)
+              ? 'Akses ditolak: Non-admin dilarang mengubah harga jual obat.'
+              : 'Format angka tidak valid (min_qty_grosir).'
+          );
+          errMgNan.statusCode = (Number.isFinite(curMinGrosir) && curMinGrosir > 1) ? 403 : 400;
+          throw errMgNan;
+        }
         if (Number.isFinite(curMinGrosir)) {
           if (parsedMinG !== curMinGrosir) {
             const errMg = new Error('Akses ditolak: Non-admin dilarang mengubah harga jual obat.');
@@ -895,7 +953,7 @@
   }
 
   function _isDemoDescendingKvList(arr) {
-    if (!Array.isArray(arr) || arr.length <= 1) return false;
+    if (!Array.isArray(arr) || arr.length <= 1) return true;
     let firstTs = null;
     let lastTs = null;
     let prevTs = null;
@@ -925,11 +983,53 @@
 
   function _trimDemoSharedKvVal(val, limit, isObject) {
     if (isObject) {
-      const obj = (val && typeof val === 'object' && !Array.isArray(val)) ? Object.assign({}, val) : {};
-      const keys = Object.keys(obj);
+      const obj = {};
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        Object.keys(val).forEach((bk) => {
+          const bv = val[bk];
+          if (bv && typeof bv === 'object') {
+            obj[bk] = Array.isArray(bv) ? bv.slice() : Object.assign({}, bv);
+          } else {
+            obj[bk] = bv;
+          }
+        });
+      }
       let serialized = JSON.stringify(obj);
-      while (serialized.length > 45000 && keys.length > 1) {
-        delete obj[keys.shift()];
+      while (serialized.length > 45000) {
+        const topKeys = Object.keys(obj);
+        if (!topKeys.length) break;
+        let largestKey = '';
+        let largestLen = -1;
+        for (let i = 0; i < topKeys.length; i++) {
+          const tk = topKeys[i];
+          const bLen = JSON.stringify(obj[tk] === undefined ? null : obj[tk]).length;
+          if (bLen > largestLen) { largestLen = bLen; largestKey = tk; }
+        }
+        const targetBucket = obj[largestKey];
+        let trimmedInner = false;
+        if (targetBucket && typeof targetBucket === 'object') {
+          if (Array.isArray(targetBucket) && targetBucket.length > 0) {
+            targetBucket.shift();
+            trimmedInner = true;
+            if (targetBucket.length === 0 && topKeys.length > 1) delete obj[largestKey];
+          } else if (!Array.isArray(targetBucket)) {
+            const subKeys = Object.keys(targetBucket);
+            if (subKeys.length > 0) {
+              delete targetBucket[subKeys[0]];
+              trimmedInner = true;
+              if (subKeys.length === 1 && topKeys.length > 1) delete obj[largestKey];
+            }
+          }
+        }
+        if (!trimmedInner) {
+          if (topKeys.length > 1) {
+            delete obj[topKeys[0]];
+          } else if (serialized.length > 48000) {
+            delete obj[largestKey];
+          } else {
+            break;
+          }
+        }
         serialized = JSON.stringify(obj);
       }
       return obj;
@@ -1327,7 +1427,10 @@
   }
 
   function _estimateCheckoutHppDemo(db, itemsReq, branchId, allowNegativeStock, tierHarga) {
+    const defBrEst = _demoDefBranch();
+    const targetBrEst = String(branchId || defBrEst).trim() || defBrEst;
     const cutTmp = {};
+    const virtUsedTmp = {};
     let estHpp = 0;
     let estBruto = 0;
     let hasCustomBelowMaster = false;
@@ -1337,8 +1440,14 @@
       if (priced.customBelowMaster) hasCustomBelowMaster = true;
       const faktor = priced.faktor;
       let rem = Number(it.qty || 1) * faktor;
+      let hasAnyBatchHere = false;
       const avail = (db.stok_batch || [])
-        .filter((b) => (!b.cabang_id || b.cabang_id === branchId) && b.id_obat === it.id_obat && String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && (_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31') >= isoToday)
+        .filter((b) => {
+          const bCab = String((b && b.cabang_id) || defBrEst).trim() || defBrEst;
+          if (bCab !== targetBrEst || b.id_obat !== it.id_obat) return false;
+          hasAnyBatchHere = true;
+          return String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && (_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31') >= isoToday;
+        })
         .sort((a, b) => (_normalizeDateIsoDemo(a.tgl_kadaluarsa) || '9999-12-31').localeCompare(_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31'));
       const unitSell = priced.unitSell;
       avail.forEach((b) => {
@@ -1351,6 +1460,17 @@
         estHpp += cut * Number(b.hpp_beli || b.hpp_batch || obat.hpp_avg || obat.hpp_terakhir || 0);
         estBruto += Math.round(cut * unitSell);
       });
+      const mStokEst = Number(obat.stok !== undefined ? obat.stok : (obat.stok_akhir !== undefined ? obat.stok_akhir : (obat.stok_total || 0)));
+      if (rem > 0 && !hasAnyBatchHere && targetBrEst === defBrEst && mStokEst > 0) {
+        const freeVirt = Math.max(0, mStokEst - Number(virtUsedTmp[it.id_obat] || 0));
+        const cutVirt = Math.min(rem, freeVirt);
+        if (cutVirt > 0) {
+          virtUsedTmp[it.id_obat] = Number(virtUsedTmp[it.id_obat] || 0) + cutVirt;
+          rem -= cutVirt;
+          estHpp += cutVirt * Number(obat.hpp_avg || obat.hpp_terakhir || 0);
+          estBruto += Math.round(cutVirt * unitSell);
+        }
+      }
       if (rem > 0 && allowNegativeStock) {
         estHpp += rem * Number(obat.hpp_avg || obat.hpp_terakhir || 0);
         estBruto += Math.round(rem * unitSell);
@@ -1506,8 +1626,11 @@
             if (!seenArrIds[k]) seenArrIds[k] = new Set();
             const idKey = pol.idKey || '';
             src[k].forEach((item) => {
-              const dedupKey = (idKey && item && item[idKey] !== undefined && item[idKey] !== '')
-                ? String(item[idKey])
+              const rawIdD = (idKey && item && item[idKey] !== undefined && item[idKey] !== '')
+                ? item[idKey]
+                : ((k === 'presensi_logs' && item && item.id !== undefined && item.id !== '') ? item.id : '');
+              const dedupKey = rawIdD !== ''
+                ? String(rawIdD)
                 : JSON.stringify(item);
               if (!seenArrIds[k].has(dedupKey)) {
                 seenArrIds[k].add(dedupKey);
@@ -1793,9 +1916,14 @@
     if (uname && Object.prototype.hasOwnProperty.call(permsMap, uname) && Array.isArray(permsMap[uname])) {
       return { perms: _parseDemoPermList(permsMap[uname]), source: 'rbac_uname' };
     }
-    if (dbUser && Array.isArray(dbUser.hak_akses)) return { perms: _parseDemoPermList(dbUser.hak_akses), source: 'row_hak_akses' };
-    if (dbUser && typeof dbUser.hak_akses === 'string' && dbUser.hak_akses.trim()) return { perms: _parseDemoPermList(dbUser.hak_akses), source: 'row_hak_akses' };
-    if (tokenPayload && Array.isArray(tokenPayload.hak_akses)) return { perms: _parseDemoPermList(tokenPayload.hak_akses), source: 'session_hak_akses' };
+    if (dbUser && (Array.isArray(dbUser.hak_akses) || (typeof dbUser.hak_akses === 'string' && dbUser.hak_akses.trim()))) {
+      const rowHakD = _parseDemoPermList(dbUser.hak_akses);
+      if (rowHakD.length > 0) return { perms: rowHakD, source: 'row_hak_akses' };
+    }
+    if (tokenPayload && (Array.isArray(tokenPayload.hak_akses) || (typeof tokenPayload.hak_akses === 'string' && tokenPayload.hak_akses.trim()))) {
+      const tokHakD = _parseDemoPermList(tokenPayload.hak_akses);
+      if (tokHakD.length > 0) return { perms: tokHakD, source: 'session_hak_akses' };
+    }
     const tokExtra = tokenPayload ? _parseDemoPermList(tokenPayload.permissions || tokenPayload.rbac) : [];
     if (tokExtra.length > 0) return { perms: tokExtra, source: 'session_perms' };
     let cfg = {};
@@ -1811,8 +1939,17 @@
     }
     const ovr = cfg.role_perms_overrides;
     if (ovr && typeof ovr === 'object') {
-      const rKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
-      if (Array.isArray(ovr[rKey])) return { perms: _parseDemoPermList(ovr[rKey]), source: 'role_override' };
+      const rLowD = String(role || '').toLowerCase().trim();
+      const rKey = (rLowD === 'pemilik' || rLowD === 'admin')
+        ? 'admin'
+        : ((rLowD === 'apj' || rLowD.indexOf('apoteker') !== -1) ? 'apoteker penanggung jawab' : 'cashier');
+      const candKeysD = (rKey === 'cashier')
+        ? ['cashier', 'kasir', rLowD]
+        : ((rKey === 'admin') ? ['admin', 'pemilik', rLowD] : ['apoteker penanggung jawab', 'apj', rLowD]);
+      for (let ci = 0; ci < candKeysD.length; ci++) {
+        const ck = candKeysD[ci];
+        if (ck && Array.isArray(ovr[ck])) return { perms: _parseDemoPermList(ovr[ck]), source: 'role_override' };
+      }
     }
     return { perms: [], source: 'default' };
   }
@@ -1851,6 +1988,7 @@
 
   function _demoHasDelegatedPerm(uPerms, action, pKey) {
     if (!Array.isArray(uPerms) || !uPerms.length || !pKey) return false;
+    if (uPerms.indexOf('*') !== -1) return true;
     if (uPerms.indexOf(pKey) !== -1) return true;
     const colonIdx = pKey.indexOf(':');
     const strictCompound = pKey === 'gudang:opname' || pKey === 'gudang:penyesuaian' || pKey === 'gudang:transfer' || pKey === 'settings:audit';
@@ -2027,7 +2165,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.159.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.160.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2125,9 +2263,10 @@
       const catBranch = rawPublicReqBr || (db.profil_usaha && db.profil_usaha.cabang_id) || cabang;
       const prof = _getDemoStoreProfile(db, catBranch);
       const stockMap = {};
+      const defBrCat = _demoDefBranch();
       db.stok_batch.filter((b) => {
         if (String(b.status_batch || 'AKTIF') !== 'AKTIF' || Number(b.qty_sisa || 0) <= 0) return false;
-        if (b.cabang_id && String(b.cabang_id) !== catBranch) return false;
+        if ((String(b.cabang_id || defBrCat).trim() || defBrCat) !== catBranch) return false;
         const ed = _normalizeDateIsoDemo(b.tgl_kadaluarsa);
         return !ed || ed >= isoToday;
       }).forEach((b) => {
@@ -2203,9 +2342,10 @@
       }
       const ordBranch = rawPublicReqBr || cabang;
       const stockMap = {};
+      const defBrOrd = _demoDefBranch();
       db.stok_batch.filter((b) => {
         if (String(b.status_batch || 'AKTIF') !== 'AKTIF' || Number(b.qty_sisa || 0) <= 0) return false;
-        if (b.cabang_id && String(b.cabang_id) !== ordBranch) return false;
+        if ((String(b.cabang_id || defBrOrd).trim() || defBrOrd) !== ordBranch) return false;
         const ed = _normalizeDateIsoDemo(b.tgl_kadaluarsa);
         return !ed || ed >= isoToday;
       }).forEach((b) => {
@@ -2660,7 +2800,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.159.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.160.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -2726,10 +2866,21 @@
         throw eObName;
       }
       const sanitizeNum = (val, def = 0) => _demoCleanNumGlobal(val, def);
-      const resolvedObatId = (d.id_obat && String(d.id_obat).trim())
+      const hasNumInput = (val) => val !== undefined && val !== null && String(val).trim() !== '';
+      const parseStrictOptNum = (val, fieldLabel) => {
+        if (!hasNumInput(val)) return NaN;
+        const parsed = _demoCleanNumGlobal(val, NaN);
+        if (!Number.isFinite(parsed)) {
+          const eNan = new Error('Format angka tidak valid untuk ' + fieldLabel + '.');
+          eNan.statusCode = 400;
+          throw eNan;
+        }
+        return parsed;
+      };
+      const resolvedObatId = (d.id_obat !== undefined && d.id_obat !== null && String(d.id_obat).trim())
         ? String(d.id_obat).trim()
         : ('OBT-' + String(db.master_obat.length + 1).padStart(3, '0') + '-' + Date.now().toString(36).slice(-3).toUpperCase());
-      const existingIdx = db.master_obat.findIndex((o) => o.id_obat === resolvedObatId);
+      const existingIdx = db.master_obat.findIndex((o) => String(o.id_obat || '').trim() === resolvedObatId);
       const prevRow = existingIdx >= 0 ? db.master_obat[existingIdx] : null;
       const isSupvObat = role === 'Pemilik' || role === 'APJ';
       const cegahObatSave = _isDemoCegahUbahHargaNonAdminActive(db, cabang);
@@ -2751,60 +2902,79 @@
         _assertDemoKasirNoPriceChange(prevRow, d);
       }
 
-      const sat1 = String(d.satuan_1 || d.satuan_dasar || (prevRow && (prevRow.satuan_1 || prevRow.satuan_dasar)) || 'Tablet').trim();
-      const sat2 = String(d.satuan_2 !== undefined ? d.satuan_2 : (d.satuan_sedang !== undefined ? d.satuan_sedang : (prevRow ? (prevRow.satuan_2 || prevRow.satuan_sedang || '') : ''))).trim();
-      const sat3 = String(d.satuan_3 !== undefined ? d.satuan_3 : (d.satuan_besar !== undefined ? d.satuan_besar : (prevRow ? (prevRow.satuan_3 || prevRow.satuan_besar || '') : ''))).trim();
+      const sat1 = lockKasirObatPrice
+        ? String(prevRow.satuan_1 || prevRow.satuan_dasar || 'Tablet').trim()
+        : String(d.satuan_1 || d.satuan_dasar || (prevRow && (prevRow.satuan_1 || prevRow.satuan_dasar)) || 'Tablet').trim();
+      const sat2 = lockKasirObatPrice
+        ? String(prevRow.satuan_2 || prevRow.satuan_sedang || '').trim()
+        : String(d.satuan_2 !== undefined && d.satuan_2 !== null ? d.satuan_2 : (d.satuan_sedang !== undefined && d.satuan_sedang !== null ? d.satuan_sedang : (prevRow ? (prevRow.satuan_2 || prevRow.satuan_sedang || '') : ''))).trim();
+      const sat3 = lockKasirObatPrice
+        ? String(prevRow.satuan_3 || prevRow.satuan_besar || '').trim()
+        : String(d.satuan_3 !== undefined && d.satuan_3 !== null ? d.satuan_3 : (d.satuan_besar !== undefined && d.satuan_besar !== null ? d.satuan_besar : (prevRow ? (prevRow.satuan_3 || prevRow.satuan_besar || '') : ''))).trim();
+
+      const rawRas2 = hasNumInput(d.rasio_2) ? d.rasio_2 : (hasNumInput(d.rasio_sedang) ? d.rasio_sedang : undefined);
+      const rawRas3 = hasNumInput(d.rasio_3) ? d.rasio_3 : (hasNumInput(d.rasio_besar) ? d.rasio_besar : undefined);
       const ras2 = lockKasirObatPrice
         ? Math.max(1, sanitizeNum(prevRow.rasio_2 !== undefined && prevRow.rasio_2 !== '' ? prevRow.rasio_2 : prevRow.rasio_sedang, 1))
-        : (sat2 ? Math.max(1, sanitizeNum(d.rasio_2 !== undefined ? d.rasio_2 : (d.rasio_sedang !== undefined ? d.rasio_sedang : (prevRow ? (prevRow.rasio_2 || prevRow.rasio_sedang) : 1)), 1)) : 1);
+        : (rawRas2 !== undefined
+          ? (() => { const n = parseStrictOptNum(rawRas2, 'rasio_2'); return sat2 ? Math.max(1, n) : 1; })()
+          : (sat2 ? Math.max(1, sanitizeNum(prevRow ? (prevRow.rasio_2 || prevRow.rasio_sedang) : 1, 1)) : 1));
       const ras3 = lockKasirObatPrice
         ? Math.max(1, sanitizeNum(prevRow.rasio_3 !== undefined && prevRow.rasio_3 !== '' ? prevRow.rasio_3 : prevRow.rasio_besar, 1))
-        : (sat3 ? Math.max(1, sanitizeNum(d.rasio_3 !== undefined ? d.rasio_3 : (d.rasio_besar !== undefined ? d.rasio_besar : (prevRow ? (prevRow.rasio_3 || prevRow.rasio_besar) : 1)), 1)) : 1);
+        : (rawRas3 !== undefined
+          ? (() => { const n = parseStrictOptNum(rawRas3, 'rasio_3'); return sat3 ? Math.max(1, n) : 1; })()
+          : (sat3 ? Math.max(1, sanitizeNum(prevRow ? (prevRow.rasio_3 || prevRow.rasio_besar) : 1, 1)) : 1));
 
-      const hasHrg1 = (d.harga_jual_1 !== undefined && d.harga_jual_1 !== '') || (d.harga_umum !== undefined && d.harga_umum !== '');
-      const hrg1 = hasHrg1
-        ? sanitizeNum(d.harga_jual_1 !== undefined && d.harga_jual_1 !== '' ? d.harga_jual_1 : d.harga_umum, 0)
-        : (prevRow ? sanitizeNum(prevRow.harga_jual_1 !== undefined && prevRow.harga_jual_1 !== '' ? prevRow.harga_jual_1 : prevRow.harga_umum, 0) : 0);
+      const rawHrg1 = hasNumInput(d.harga_jual_1) ? d.harga_jual_1 : (hasNumInput(d.harga_umum) ? d.harga_umum : undefined);
+      const hasHrg1 = rawHrg1 !== undefined;
+      const hrg1 = lockKasirObatPrice
+        ? sanitizeNum(prevRow.harga_jual_1 !== undefined && prevRow.harga_jual_1 !== '' ? prevRow.harga_jual_1 : prevRow.harga_umum, 0)
+        : (hasHrg1
+          ? parseStrictOptNum(rawHrg1, 'harga_jual_1')
+          : (prevRow ? sanitizeNum(prevRow.harga_jual_1 !== undefined && prevRow.harga_jual_1 !== '' ? prevRow.harga_jual_1 : prevRow.harga_umum, 0) : 0));
       const defHrg2 = (sat2 && ras2 > 1) ? Math.round(hrg1 * ras2) : 0;
       const defHrg3 = (sat3 && ras3 > 1) ? Math.round(hrg1 * ras3) : 0;
-      const hasHrg2 = (d.harga_jual_2 !== undefined && d.harga_jual_2 !== '') || (d.harga_sedang !== undefined && d.harga_sedang !== '') || (d.harga_strip !== undefined && d.harga_strip !== '');
+      const rawHrg2 = hasNumInput(d.harga_jual_2) ? d.harga_jual_2 : (hasNumInput(d.harga_sedang) ? d.harga_sedang : (hasNumInput(d.harga_strip) ? d.harga_strip : undefined));
+      const hasHrg2 = rawHrg2 !== undefined;
       const oldHrg2 = prevRow ? (prevRow.harga_jual_2 !== undefined && prevRow.harga_jual_2 !== '' ? prevRow.harga_jual_2 : (prevRow.harga_sedang !== undefined && prevRow.harga_sedang !== '' ? prevRow.harga_sedang : prevRow.harga_strip)) : undefined;
+      const parsedRawHrg2 = (!lockKasirObatPrice && hasHrg2) ? parseStrictOptNum(rawHrg2, 'harga_jual_2') : NaN;
       const hrg2 = lockKasirObatPrice
         ? sanitizeNum(oldHrg2, 0)
-        : (sat2 ? sanitizeNum(hasHrg2 ? (d.harga_jual_2 !== undefined && d.harga_jual_2 !== '' ? d.harga_jual_2 : (d.harga_sedang !== undefined && d.harga_sedang !== '' ? d.harga_sedang : d.harga_strip)) : (oldHrg2 !== undefined && oldHrg2 !== '' ? oldHrg2 : defHrg2), 0) : 0);
-      const hasHrg3 = (d.harga_jual_3 !== undefined && d.harga_jual_3 !== '') || (d.harga_besar !== undefined && d.harga_besar !== '') || (d.harga_box !== undefined && d.harga_box !== '');
+        : (sat2 ? (hasHrg2 ? parsedRawHrg2 : sanitizeNum(oldHrg2 !== undefined && oldHrg2 !== '' ? oldHrg2 : defHrg2, 0)) : 0);
+      const rawHrg3 = hasNumInput(d.harga_jual_3) ? d.harga_jual_3 : (hasNumInput(d.harga_besar) ? d.harga_besar : (hasNumInput(d.harga_box) ? d.harga_box : undefined));
+      const hasHrg3 = rawHrg3 !== undefined;
       const oldHrg3 = prevRow ? (prevRow.harga_jual_3 !== undefined && prevRow.harga_jual_3 !== '' ? prevRow.harga_jual_3 : (prevRow.harga_besar !== undefined && prevRow.harga_besar !== '' ? prevRow.harga_besar : prevRow.harga_box)) : undefined;
+      const parsedRawHrg3 = (!lockKasirObatPrice && hasHrg3) ? parseStrictOptNum(rawHrg3, 'harga_jual_3') : NaN;
       const hrg3 = lockKasirObatPrice
         ? sanitizeNum(oldHrg3, 0)
-        : (sat3 ? sanitizeNum(hasHrg3 ? (d.harga_jual_3 !== undefined && d.harga_jual_3 !== '' ? d.harga_jual_3 : (d.harga_besar !== undefined && d.harga_besar !== '' ? d.harga_besar : d.harga_box)) : (oldHrg3 !== undefined && oldHrg3 !== '' ? oldHrg3 : defHrg3), 0) : 0);
+        : (sat3 ? (hasHrg3 ? parsedRawHrg3 : sanitizeNum(oldHrg3 !== undefined && oldHrg3 !== '' ? oldHrg3 : defHrg3, 0)) : 0);
       if (lockKasirObatPrice && ((d.satuan_2 !== undefined && !sat2 && hrg2 > 0) || (d.satuan_3 !== undefined && !sat3 && hrg3 > 0))) {
         const errTierClr = new Error('Akses ditolak: Non-admin dilarang mengubah harga jual obat.');
         errTierClr.statusCode = 403;
         throw errTierClr;
       }
 
-      const hasHppAvgInp = d.hpp_avg !== undefined && d.hpp_avg !== null && String(d.hpp_avg).trim() !== '';
-      const hasHppLastInp = d.hpp_terakhir !== undefined && d.hpp_terakhir !== null && String(d.hpp_terakhir).trim() !== '';
+      const hasHppAvgInp = hasNumInput(d.hpp_avg);
+      const hasHppLastInp = hasNumInput(d.hpp_terakhir);
       const prevHppAvg = prevRow ? sanitizeNum(prevRow.hpp_avg !== undefined && prevRow.hpp_avg !== '' ? prevRow.hpp_avg : prevRow.hpp_terakhir, 0) : 0;
       const prevHppLast = prevRow ? sanitizeNum(prevRow.hpp_terakhir !== undefined && prevRow.hpp_terakhir !== '' ? prevRow.hpp_terakhir : prevRow.hpp_avg, 0) : 0;
       const hppAvgVal = !isSupvObat
         ? (prevRow ? prevHppAvg : 0)
-        : (hasHppAvgInp ? sanitizeNum(d.hpp_avg, 0) : (hasHppLastInp && !prevRow ? sanitizeNum(d.hpp_terakhir, 0) : prevHppAvg));
+        : (hasHppAvgInp ? parseStrictOptNum(d.hpp_avg, 'hpp_avg') : (hasHppLastInp && !prevRow ? parseStrictOptNum(d.hpp_terakhir, 'hpp_terakhir') : prevHppAvg));
       const hppLastVal = !isSupvObat
         ? (prevRow ? prevHppLast : 0)
-        : (hasHppLastInp ? sanitizeNum(d.hpp_terakhir, 0) : (hasHppAvgInp && !prevRow ? sanitizeNum(d.hpp_avg, 0) : prevHppLast));
-      const hrgMemberVal = (lockKasirObatPrice && (d.harga_member === undefined || d.harga_member === ''))
-        ? (prevRow && prevRow.harga_member !== undefined ? prevRow.harga_member : '')
-        : (d.harga_member !== undefined ? sanitizeNum(d.harga_member, 0) : (prevRow && prevRow.harga_member !== undefined ? prevRow.harga_member : ''));
-      const hrgGrosirVal = (lockKasirObatPrice && (d.harga_grosir === undefined || d.harga_grosir === ''))
-        ? (prevRow && prevRow.harga_grosir !== undefined ? prevRow.harga_grosir : '')
-        : (d.harga_grosir !== undefined ? sanitizeNum(d.harga_grosir, 0) : (prevRow && prevRow.harga_grosir !== undefined ? prevRow.harga_grosir : ''));
-      const minQtyGrosirVal = (lockKasirObatPrice && (d.min_qty_grosir === undefined || d.min_qty_grosir === ''))
-        ? (prevRow && prevRow.min_qty_grosir !== undefined ? prevRow.min_qty_grosir : '')
-        : (d.min_qty_grosir !== undefined ? sanitizeNum(d.min_qty_grosir, 1) : (prevRow && prevRow.min_qty_grosir !== undefined ? prevRow.min_qty_grosir : ''));
-      const hrgFaskesVal = (lockKasirObatPrice && (d.harga_faskes === undefined || d.harga_faskes === ''))
-        ? (prevRow && prevRow.harga_faskes !== undefined ? prevRow.harga_faskes : '')
-        : (d.harga_faskes !== undefined ? sanitizeNum(d.harga_faskes, 0) : (prevRow && prevRow.harga_faskes !== undefined ? prevRow.harga_faskes : ''));
+        : (hasHppLastInp ? parseStrictOptNum(d.hpp_terakhir, 'hpp_terakhir') : (hasHppAvgInp && !prevRow ? hppAvgVal : prevHppLast));
+      const resolveTierPrice = (fieldKey, label) => {
+        const exVal = prevRow && prevRow[fieldKey] !== undefined ? prevRow[fieldKey] : '';
+        if (lockKasirObatPrice) return exVal;
+        const rawVal = d[fieldKey];
+        if (!hasNumInput(rawVal)) return exVal;
+        return parseStrictOptNum(rawVal, label);
+      };
+      const hrgMemberVal = resolveTierPrice('harga_member', 'harga_member');
+      const hrgGrosirVal = resolveTierPrice('harga_grosir', 'harga_grosir');
+      const minQtyGrosirVal = resolveTierPrice('min_qty_grosir', 'min_qty_grosir');
+      const hrgFaskesVal = resolveTierPrice('harga_faskes', 'harga_faskes');
 
       if (hrg1 < 0 || hrg2 < 0 || hrg3 < 0 || hppAvgVal < 0 || hppLastVal < 0 || Number(hrgMemberVal || 0) < 0 || Number(hrgGrosirVal || 0) < 0 || Number(hrgFaskesVal || 0) < 0) {
         const eNegOb = new Error('Harga jual dan HPP tidak boleh bernilai negatif.');
@@ -2893,26 +3063,56 @@
         const idx = db.master_obat.findIndex((o) => o.id_obat === p.id_obat);
         if (idx < 0) return;
         const m = db.master_obat[idx];
-        if (p.harga_jual_1 !== undefined && Number(p.harga_jual_1) > 0) m.harga_jual_1 = Math.round(Number(p.harga_jual_1));
-        else if (p.harga_umum !== undefined && Number(p.harga_umum) > 0) m.harga_jual_1 = Math.round(Number(p.harga_umum));
+        const isOmittedPr = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+        const safeOptNum = (v, label) => {
+          if (isOmittedPr(v)) return NaN;
+          const n = _demoCleanNumGlobal(v, NaN);
+          if (!Number.isFinite(n) || n < 0) {
+            const ePrBad = new Error('Format atau nilai harga tidak valid untuk ' + label + '.');
+            ePrBad.statusCode = 400;
+            throw ePrBad;
+          }
+          return n;
+        };
+        const pickPriceVal = (keys, label) => {
+          for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (Object.prototype.hasOwnProperty.call(p, k) && !isOmittedPr(p[k])) {
+              return safeOptNum(p[k], label);
+            }
+          }
+          return NaN;
+        };
+        const r1 = pickPriceVal(['harga_jual_1', 'harga_umum'], 'harga_jual_1');
+        if (Number.isFinite(r1)) m.harga_jual_1 = Math.round(r1);
+        else if (m.harga_jual_1 === undefined) m.harga_jual_1 = Number(m.harga_umum || 0);
 
-        if (p.harga_jual_2 !== undefined) m.harga_jual_2 = Math.round(Number(p.harga_jual_2) || 0);
-        else if (p.harga_sedang !== undefined) m.harga_jual_2 = Math.round(Number(p.harga_sedang) || 0);
-        else if (p.harga_strip !== undefined) m.harga_jual_2 = Math.round(Number(p.harga_strip) || 0);
+        const r2 = pickPriceVal(['harga_jual_2', 'harga_sedang', 'harga_strip'], 'harga_jual_2');
+        if (Number.isFinite(r2)) m.harga_jual_2 = Math.round(r2);
+        else if (m.harga_jual_2 === undefined) m.harga_jual_2 = Number(m.harga_sedang || 0);
 
-        if (p.harga_jual_3 !== undefined) m.harga_jual_3 = Math.round(Number(p.harga_jual_3) || 0);
-        else if (p.harga_besar !== undefined) m.harga_jual_3 = Math.round(Number(p.harga_besar) || 0);
-        else if (p.harga_box !== undefined) m.harga_jual_3 = Math.round(Number(p.harga_box) || 0);
+        const r3 = pickPriceVal(['harga_jual_3', 'harga_besar', 'harga_box'], 'harga_jual_3');
+        if (Number.isFinite(r3)) m.harga_jual_3 = Math.round(r3);
+        else if (m.harga_jual_3 === undefined) m.harga_jual_3 = Number(m.harga_besar || 0);
 
         m.harga_umum = m.harga_jual_1 || 0;
         m.harga_sedang = m.harga_jual_2 || 0;
         m.harga_besar = m.harga_jual_3 || 0;
         m.harga_strip = m.harga_jual_2 || 0;
         m.harga_box = m.harga_jual_3 || 0;
-        if (p.harga_member !== undefined && Number.isFinite(Number(p.harga_member))) m.harga_member = Math.max(0, Math.round(Number(p.harga_member)));
-        if (p.harga_grosir !== undefined && Number.isFinite(Number(p.harga_grosir))) m.harga_grosir = Math.max(0, Math.round(Number(p.harga_grosir)));
-        if (p.min_qty_grosir !== undefined && Number.isFinite(Number(p.min_qty_grosir)) && Number(p.min_qty_grosir) >= 1) m.min_qty_grosir = Math.round(Number(p.min_qty_grosir));
-        if (p.harga_faskes !== undefined && Number.isFinite(Number(p.harga_faskes))) m.harga_faskes = Math.max(0, Math.round(Number(p.harga_faskes)));
+
+        const rMem = pickPriceVal(['harga_member'], 'harga_member');
+        if (Number.isFinite(rMem)) m.harga_member = Math.round(rMem);
+
+        const rGro = pickPriceVal(['harga_grosir'], 'harga_grosir');
+        if (Number.isFinite(rGro)) m.harga_grosir = Math.round(rGro);
+
+        const rMinGro = pickPriceVal(['min_qty_grosir'], 'min_qty_grosir');
+        if (Number.isFinite(rMinGro) && rMinGro >= 1) m.min_qty_grosir = Math.round(rMinGro);
+
+        const rFas = pickPriceVal(['harga_faskes'], 'harga_faskes');
+        if (Number.isFinite(rFas)) m.harga_faskes = Math.round(rFas);
+
         m.updated_at = nowIso;
         updatedRows.push({
           id_obat: m.id_obat,
@@ -3014,6 +3214,16 @@
     if (action === 'pos.checkout') {
       const itemsReq = Array.isArray(d.items) ? d.items : [];
       if (!itemsReq.length) throw new Error('Keranjang POS masih kosong.');
+      const _assertDemoOptFiniteNum = (val, label) => {
+        if (val === undefined || val === null || (typeof val === 'string' && val.trim() === '')) return 0;
+        const n = Number(val);
+        if (!Number.isFinite(n)) {
+          const eNanCo = new Error('Format angka tidak valid untuk ' + label + '.');
+          eNanCo.statusCode = 400;
+          throw eNanCo;
+        }
+        return n;
+      };
       itemsReq.forEach((it) => {
         const rawQty = Number(it && it.qty);
         if (!it || !it.id_obat || !Number.isFinite(rawQty) || rawQty <= 0) {
@@ -3021,7 +3231,26 @@
           errQty.statusCode = 400;
           throw errQty;
         }
+        const matchedObat = (db.master_obat || []).find((o) => String(o.id_obat) === String(it.id_obat));
+        if (!matchedObat) {
+          const errUnkOb = new Error('Obat tidak ditemukan di Master Obat: ' + String(it.id_obat));
+          errUnkOb.statusCode = 400;
+          throw errUnkOb;
+        }
+        if (it.diskon_item !== undefined) _assertDemoOptFiniteNum(it.diskon_item, 'diskon_item');
+        if (it.harga_jual !== undefined) _assertDemoOptFiniteNum(it.harga_jual, 'harga_jual');
       });
+      _assertDemoOptFiniteNum(d.diskon_total, 'diskon_total');
+      _assertDemoOptFiniteNum(d.redeem_poin, 'redeem_poin');
+      _assertDemoOptFiniteNum(d.biaya_servis, 'biaya_servis');
+      _assertDemoOptFiniteNum(d.biaya_embalase, 'biaya_embalase');
+      _assertDemoOptFiniteNum(d.ongkos_kirim, 'ongkos_kirim');
+      _assertDemoOptFiniteNum(d.biaya_lainnya, 'biaya_lainnya');
+      _assertDemoOptFiniteNum(d.pajak_ppn, 'pajak_ppn');
+      _assertDemoOptFiniteNum(d.pembulatan, 'pembulatan');
+      _assertDemoOptFiniteNum(d.dp_bayar, 'dp_bayar');
+      _assertDemoOptFiniteNum(d.tunai_diterima, 'tunai_diterima');
+      _assertDemoOptFiniteNum(d.tempo_hari, 'tempo_hari');
       const syncKey = String(d.offline_sync_id || d.request_id || d.client_tx_id || '').trim();
       if (syncKey) {
         const existingTrx = (db.penjualan || []).find((p) => {
@@ -3391,9 +3620,10 @@
         });
 
         if (rem > 0 && allowNegativeStock) {
+          const defBrNegD = _demoDefBranch();
           const poolNegDemo = (db.stok_batch || []).filter((b) => {
             if (!b || b.id_obat !== it.id_obat) return false;
-            if (b.cabang_id && String(b.cabang_id) !== String(cabang)) return false;
+            if ((String(b.cabang_id || defBrNegD).trim() || defBrNegD) !== String(cabang)) return false;
             const stUp = String(b.status_batch || 'AKTIF').toUpperCase();
             if (stUp === 'DIBATALKAN' || stUp === 'BATAL' || stUp === 'RETUR_PBF' || stUp.indexOf('KARANTINA') !== -1 || stUp.indexOf('RECALL') !== -1) return false;
             const edNorm = _normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31';
@@ -3514,6 +3744,7 @@
         id_member: d.id_member || 'UMUM',
         pelanggan_nama: String(d.pelanggan_nama || 'Pasien Umum').trim(),
         dokter_nama: String(d.dokter_nama || '').trim(),
+        apj_override_id: verifiedDemoPinName,
         metode_bayar: d.metode_bayar || 'TUNAI',
         detail_split: detailSplit,
         subtotal: subCalc,
@@ -6094,16 +6325,17 @@
         list.slice(0, 1000).forEach((raw) => {
           if (!raw || !raw.nama_dagang) return;
           const kfaChk = String(raw.kode_kfa || '').trim();
+          const rawIdChk = (raw.id_obat !== undefined && raw.id_obat !== null) ? String(raw.id_obat).trim() : '';
           const cnameChk = String(raw.nama_dagang).trim().toLowerCase();
           const preEx = (db.master_obat || []).find((m) =>
-            (raw.id_obat && String(m.id_obat) === String(raw.id_obat)) ||
+            (rawIdChk && String(m.id_obat || '').trim() === rawIdChk) ||
             (kfaChk && String(m.kode_kfa || '').trim() === kfaChk) ||
             (String(m.nama_dagang || '').trim().toLowerCase() === cnameChk)
           );
           if (guardKasirPriceImp && preEx) {
             _assertDemoKasirNoPriceChange(preEx, raw);
           }
-          const newKey = raw.id_obat ? ('ID:' + String(raw.id_obat)) : (kfaChk ? ('KFA:' + kfaChk) : ('NM:' + cnameChk));
+          const newKey = rawIdChk ? ('ID:' + rawIdChk) : (kfaChk ? ('KFA:' + kfaChk) : ('NM:' + cnameChk));
           const isNewSkuPre = !preEx;
           if (isNewSkuPre) preIds.add(newKey);
           const rawSaPre = _pickImp(raw.stok_awal, raw.stok);
@@ -6125,9 +6357,10 @@
       list.slice(0, 1000).forEach((raw, idx) => {
         if (!raw || !raw.nama_dagang) return;
         const kfa = String(raw.kode_kfa || '').trim();
-        let targetId = raw.id_obat;
+        const rawImpId = (raw.id_obat !== undefined && raw.id_obat !== null) ? String(raw.id_obat).trim() : '';
+        let targetId = rawImpId;
         const existing = db.master_obat.find((m) =>
-          (raw.id_obat && String(m.id_obat) === String(raw.id_obat)) ||
+          (rawImpId && String(m.id_obat || '').trim() === rawImpId) ||
           (kfa && String(m.kode_kfa || '').trim() === kfa) ||
           (String(m.nama_dagang || '').trim().toLowerCase() === String(raw.nama_dagang).trim().toLowerCase())
         );
@@ -6147,27 +6380,40 @@
 
         if (existing) {
           targetId = existing.id_obat;
+          const lockRowImp = Boolean(guardKasirPriceImp && !insertedInBatchIds.has(String(targetId)));
           const hasS1 = _pickImp(raw.satuan_1, raw.satuan_dasar) !== undefined;
-          const nSat1 = hasS1 ? sat1 : String(_pickImp(existing.satuan_1, existing.satuan_dasar, sat1)).trim();
+          const nSat1 = lockRowImp
+            ? String(_pickImp(existing.satuan_1, existing.satuan_dasar) || 'Tablet').trim()
+            : (hasS1 ? sat1 : String(_pickImp(existing.satuan_1, existing.satuan_dasar, sat1)).trim());
           const hasS2 = _pickImp(raw.satuan_2, raw.satuan_sedang) !== undefined;
-          const nSat2 = hasS2 ? sat2 : String(_pickImp(existing.satuan_2, existing.satuan_sedang) || '').trim();
+          const nSat2 = lockRowImp
+            ? String(_pickImp(existing.satuan_2, existing.satuan_sedang) || '').trim()
+            : (hasS2 ? sat2 : String(_pickImp(existing.satuan_2, existing.satuan_sedang) || '').trim());
           const hasS3 = _pickImp(raw.satuan_3, raw.satuan_besar) !== undefined;
-          const nSat3 = hasS3 ? sat3 : String(_pickImp(existing.satuan_3, existing.satuan_besar) || '').trim();
-          const nRas2 = nSat2 ? Math.max(1, Math.round(impNum(_pickImp(raw.rasio_2, raw.rasio_sedang), impNum(_pickImp(existing.rasio_2, existing.rasio_sedang), 1)))) : 1;
-          const nRas3 = nSat3 ? Math.max(1, Math.round(impNum(_pickImp(raw.rasio_3, raw.rasio_besar), impNum(_pickImp(existing.rasio_3, existing.rasio_besar), 1)))) : 1;
+          const nSat3 = lockRowImp
+            ? String(_pickImp(existing.satuan_3, existing.satuan_besar) || '').trim()
+            : (hasS3 ? sat3 : String(_pickImp(existing.satuan_3, existing.satuan_besar) || '').trim());
+          const curR2 = Math.max(1, Math.round(impNum(_pickImp(existing.rasio_2, existing.rasio_sedang), 1)));
+          const nRas2 = lockRowImp ? curR2 : (nSat2 ? Math.max(1, Math.round(impNum(_pickImp(raw.rasio_2, raw.rasio_sedang), curR2))) : 1);
+          const curR3 = Math.max(1, Math.round(impNum(_pickImp(existing.rasio_3, existing.rasio_besar), 1)));
+          const nRas3 = lockRowImp ? curR3 : (nSat3 ? Math.max(1, Math.round(impNum(_pickImp(raw.rasio_3, raw.rasio_besar), curR3))) : 1);
           const curH1 = impNum(_pickImp(existing.harga_jual_1, existing.harga_umum), 0);
           const rawH1Upd = _pickImp(raw.harga_jual_1, raw.harga_umum);
-          const nH1 = rawH1Upd !== undefined ? Math.max(0, impNum(rawH1Upd, curH1)) : curH1;
+          const nH1 = lockRowImp ? curH1 : (rawH1Upd !== undefined ? Math.max(0, impNum(rawH1Upd, curH1)) : curH1);
           const defUpdH2 = (nSat2 && nRas2 > 1) ? Math.round(nH1 * nRas2) : 0;
           const defUpdH3 = (nSat3 && nRas3 > 1) ? Math.round(nH1 * nRas3) : 0;
           const hadPrevS2 = Boolean(_pickImp(existing.satuan_2, existing.satuan_sedang));
           const curH2 = hadPrevS2 ? impNum(_pickImp(existing.harga_jual_2, existing.harga_sedang, existing.harga_strip), defUpdH2) : defUpdH2;
           const rawH2Upd = _pickImp(raw.harga_jual_2, raw.harga_sedang, raw.harga_strip);
-          const nH2 = nSat2 ? Math.max(0, rawH2Upd !== undefined ? impNum(rawH2Upd, curH2) : curH2) : 0;
+          const nH2 = lockRowImp
+            ? impNum(_pickImp(existing.harga_jual_2, existing.harga_sedang, existing.harga_strip), 0)
+            : (nSat2 ? Math.max(0, rawH2Upd !== undefined ? impNum(rawH2Upd, curH2) : curH2) : 0);
           const hadPrevS3 = Boolean(_pickImp(existing.satuan_3, existing.satuan_besar));
           const curH3 = hadPrevS3 ? impNum(_pickImp(existing.harga_jual_3, existing.harga_besar, existing.harga_box), defUpdH3) : defUpdH3;
           const rawH3Upd = _pickImp(raw.harga_jual_3, raw.harga_besar, raw.harga_box);
-          const nH3 = nSat3 ? Math.max(0, rawH3Upd !== undefined ? impNum(rawH3Upd, curH3) : curH3) : 0;
+          const nH3 = lockRowImp
+            ? impNum(_pickImp(existing.harga_jual_3, existing.harga_besar, existing.harga_box), 0)
+            : (nSat3 ? Math.max(0, rawH3Upd !== undefined ? impNum(rawH3Upd, curH3) : curH3) : 0);
 
           const skipUpdCols = {
             _rowNum: 1, __proto__: 1, constructor: 1, prototype: 1,
@@ -6230,18 +6476,21 @@
           existing.harga_besar = nH3;
           existing.harga_strip = nH2;
           existing.harga_box = nH3;
-          ['harga_member', 'harga_grosir', 'min_qty_grosir', 'harga_faskes'].forEach((pf) => {
-            if (raw[pf] !== undefined && raw[pf] !== null && raw[pf] !== '') {
-              existing[pf] = Math.max(0, impNum(raw[pf], Number(existing[pf] || 0)));
-            }
-          });
+          if (!lockRowImp) {
+            ['harga_member', 'harga_grosir', 'min_qty_grosir', 'harga_faskes'].forEach((pf) => {
+              if (raw[pf] !== undefined && raw[pf] !== null && String(raw[pf]).trim() !== '') {
+                const pv = impNum(raw[pf], NaN);
+                if (Number.isFinite(pv)) existing[pf] = Math.max(0, pv);
+              }
+            });
+          }
           existing.updated_at = now;
           if (!insertedInBatchIds.has(String(targetId)) && !updatedInBatchIds.has(String(targetId))) {
             updatedInBatchIds.add(String(targetId));
             updated++;
           }
         } else {
-          targetId = raw.id_obat || ('OBT-IMP-' + Date.now().toString(36).toUpperCase() + idx);
+          targetId = rawImpId || ('OBT-IMP-' + Date.now().toString(36).toUpperCase() + idx);
           insertedInBatchIds.add(String(targetId));
           db.master_obat.push({
             id_obat: targetId,
@@ -6726,10 +6975,14 @@
         throw ePend;
       }
       let hitCancel = 0;
+      let beforeCanBill = null;
+      let afterCanBill = null;
       (db.tagihan || []).forEach((t) => {
         if (String(t.ID) === cancelId && Number(t.Terbayar || 0) === 0) {
+          beforeCanBill = Object.assign({}, t);
           t.Status = 'BATAL';
           t.Catatan = (t.Catatan ? t.Catatan + ' | ' : '') + 'Dibatalkan oleh ' + userNama + ': ' + ((d && d.alasan) || '-');
+          afterCanBill = Object.assign({}, t);
           hitCancel++;
         }
       });
@@ -6738,6 +6991,14 @@
         eC.statusCode = 400;
         throw eC;
       }
+      if (!Array.isArray(db.audit_log)) db.audit_log = [];
+      db.audit_log.unshift({
+        id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role,
+        cabang_id: (beforeCanBill && beforeCanBill.cabang_id) || cabang || 'ONS-01',
+        aksi: 'BILLING_CANCEL', entitas: 'Tagihan', entitas_id: cancelId,
+        diff_sebelum_json: JSON.stringify(beforeCanBill),
+        diff_sesudah_json: JSON.stringify(afterCanBill)
+      });
       saveDb(db);
       return { ok: true, id: cancelId, status: 'BATAL' };
     }
@@ -6767,10 +7028,19 @@
         eMin.statusCode = 400;
         throw eMin;
       }
+      const beforeNomBill = Object.assign({}, tRow);
       tRow.Nominal = nom;
       tRow.Netto = nettoBaru;
       tRow.Status = terbayar >= nettoBaru ? 'LUNAS' : (terbayar > 0 ? 'SEBAGIAN' : 'BELUM_BAYAR');
       tRow.Catatan = (tRow.Catatan ? tRow.Catatan + ' | ' : '') + 'Nominal diubah oleh ' + userNama;
+      if (!Array.isArray(db.audit_log)) db.audit_log = [];
+      db.audit_log.unshift({
+        id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role,
+        cabang_id: tRow.cabang_id || cabang || 'ONS-01',
+        aksi: 'BILLING_UBAH_NOMINAL', entitas: 'Tagihan', entitas_id: cleanId,
+        diff_sebelum_json: JSON.stringify(beforeNomBill),
+        diff_sesudah_json: JSON.stringify(tRow)
+      });
       saveDb(db);
       return { ok: true, id: cleanId, nominal: nom };
     }
@@ -6865,13 +7135,29 @@
         const tIdsTolak = pays.map((p) => p.ID_Tagihan);
         pays.forEach((p) => { p.Status = 'DITOLAK'; p.Verifikator = userNama; p.TglVerifikasi = nowIso; });
         db.tagihan.forEach((t) => {
-          if (tIdsTolak.includes(t.ID)) t.Status = Number(t.Terbayar || 0) > 0 ? 'SEBAGIAN' : 'BELUM_BAYAR';
+          if (tIdsTolak.includes(t.ID) && t.Status !== 'BATAL') t.Status = Number(t.Terbayar || 0) > 0 ? 'SEBAGIAN' : 'BELUM_BAYAR';
         });
         saveDb(db);
         return { keputusan: 'TOLAK' };
       }
+      const activeBillByIdD = {};
+      matchedBillsVer.forEach((t) => {
+        if (t && t.Status !== 'BATAL') activeBillByIdD[String(t.ID)] = t;
+      });
+      const activePaysD = pays.filter((p) => !!activeBillByIdD[String(p.ID_Tagihan || '')]);
+      if (!activePaysD.length) {
+        const eNoActBill = new Error('Tidak ada tagihan aktif (non-BATAL) yang dapat diverifikasi pada grup pembayaran ini.');
+        eNoActBill.statusCode = 400;
+        throw eNoActBill;
+      }
+      const activeCabsVer = [];
+      const activeCabSeenVer = {};
+      Object.keys(activeBillByIdD).forEach((tId) => {
+        const c = resolveBillCabVer(activeBillByIdD[tId]);
+        if (!activeCabSeenVer[c]) { activeCabSeenVer[c] = true; activeCabsVer.push(c); }
+      });
       const perBillVer = _witaMonthDemo(nowDt) || nowIso.slice(0, 7);
-      billCabsVer.forEach((cabLock) => {
+      activeCabsVer.forEach((cabLock) => {
         _assertDemoPeriodNotLocked(db, perBillVer, cabLock);
       });
       db.kw_counter++;
@@ -6880,23 +7166,29 @@
       let totalGrup = 0;
       const allocByBranchDemo = {};
       pays.forEach((p) => {
+        const b = activeBillByIdD[String(p.ID_Tagihan || '')] || null;
+        if (!b) {
+          p.Status = 'DITOLAK';
+          p.NoKwitansi = '';
+          p.Verifikator = userNama;
+          p.TglVerifikasi = nowIso;
+          p.Catatan = (p.Catatan ? p.Catatan + ' | ' : '') + 'Tagihan dibatalkan atau tidak ditemukan saat verifikasi grup';
+          return;
+        }
         p.Status = 'TERVERIFIKASI';
         p.NoKwitansi = kw;
         p.Verifikator = userNama;
         p.TglVerifikasi = nowIso;
         const nomPay = Number(p.NominalBayar || 0);
         totalGrup += nomPay;
-        const b = db.tagihan.find((t) => t.ID === p.ID_Tagihan);
-        const bCab = b ? resolveBillCabVer(b) : (String(p.cabang_id || '').trim() || billCab);
+        const bCab = resolveBillCabVer(b);
         allocByBranchDemo[bCab] = (allocByBranchDemo[bCab] || 0) + nomPay;
-        if (b) {
-          b.Terbayar += nomPay;
-          b.Status = b.Terbayar >= b.Netto ? 'LUNAS' : 'SEBAGIAN';
-        }
+        b.Terbayar = Number(b.Terbayar || 0) + nomPay;
+        b.Status = b.Terbayar >= Number(b.Netto || 0) ? 'LUNAS' : (b.Terbayar > 0 ? 'SEBAGIAN' : 'BELUM_BAYAR');
       });
       if (totalGrup > 0) {
         const jBranchesDemo = Object.keys(allocByBranchDemo);
-        const metVerDemo = pays[0].Metode || 'TRANSFER';
+        const metVerDemo = activePaysD[0].Metode || 'TRANSFER';
         const akVerDemo = _resolveDemoCashAccountTag(metVerDemo);
         jBranchesDemo.forEach((jCab, jIdx) => {
           const jNom = Number(allocByBranchDemo[jCab] || 0);
@@ -7213,7 +7505,7 @@
         : ((cabang && String(cabang).toUpperCase() !== 'ALL') ? cabang : defBrAud);
       const cur = _getDemoAuditChecklistState(db, audWriteBr);
       const effAuditPerms = _resolveDemoEffectivePerms(db, role, userId, tokenPayload);
-      const canEditMeta = role === 'Pemilik' || role === 'APJ' || effAuditPerms.indexOf('settings:audit') !== -1;
+      const canEditMeta = role === 'Pemilik' || role === 'APJ' || effAuditPerms.indexOf('settings:audit') !== -1 || effAuditPerms.indexOf('*') !== -1;
       const itemsIn = Array.isArray(d.items) ? d.items : (cur.items || []);
       const cleanItems = itemsIn.map((it, idx) => {
         const oldIt = (cur.items && cur.items[idx]) || {};
@@ -7304,22 +7596,183 @@
       return auditRes;
     }
     if (action === 'backup.driveSnapshot') return { ok: true, file_name: 'ONS_Farma_Backup_' + isoToday + '.json', file_url: '#' };
-    if (action === 'migrasi.preview') {
+    if (action === 'migrasi.preview' || action === 'migrasi.run') {
+      const DEMO_ALLOWED_MIGRATION_TARGETS = [
+        'MASTER_OBAT', 'STOK_BATCH', 'SUPPLIER_PBF', 'MEMBER_PRB_KRONIS',
+        'SURAT_PESANAN', 'PEMBELIAN_PBF', 'MUTASI_STOK'
+      ];
+      const MIG_TARGET_DB_KEY = {
+        MASTER_OBAT: { dbKey: 'master_obat', keyCol: 'id_obat' },
+        STOK_BATCH: { dbKey: 'stok_batch', keyCol: 'id_batch' },
+        SUPPLIER_PBF: { dbKey: 'supplier_pbf', keyCol: 'id_pbf' },
+        MEMBER_PRB_KRONIS: { dbKey: 'members', keyCol: 'id_member' },
+        SURAT_PESANAN: { dbKey: 'surat_pesanan', keyCol: 'id_sp' },
+        PEMBELIAN_PBF: { dbKey: 'faktur_pbf', keyCol: 'id_beli' },
+        MUTASI_STOK: { dbKey: 'mutasi_stok', keyCol: 'id_mutasi' }
+      };
+      const sheetMap = (d && d.sheet_map && typeof d.sheet_map === 'object' && !Array.isArray(d.sheet_map))
+        ? d.sheet_map
+        : { MASTER_OBAT: 'MASTER_OBAT', STOK_BATCH: 'STOK_BATCH', MEMBER_PRB_KRONIS: 'MEMBER_PRB_KRONIS' };
+      const targetSheets = Object.keys(sheetMap);
+      targetSheets.forEach((tSh) => {
+        if (DEMO_ALLOWED_MIGRATION_TARGETS.indexOf(tSh) === -1) {
+          const eMig = new Error('Sheet target "' + tSh + '" tidak diizinkan untuk migrasi. Sheet sistem & kredensial dilindungi.');
+          eMig.statusCode = 403;
+          throw eMig;
+        }
+      });
+      const srcPayloads = (d && d.source_data && typeof d.source_data === 'object') ? d.source_data : null;
+      const isDryRun = action === 'migrasi.preview';
+      const summary = [];
+      const runResults = [];
+      const checkpoints = [];
+      targetSheets.forEach((tSh) => {
+        const meta = MIG_TARGET_DB_KEY[tSh];
+        const srcName = String(sheetMap[tSh] || tSh);
+        if (!Array.isArray(db[meta.dbKey])) db[meta.dbKey] = [];
+        const targetArr = db[meta.dbKey];
+        const existingMap = {};
+        targetArr.forEach((r) => {
+          const kv = String((r && r[meta.keyCol]) || '').trim();
+          if (kv) existingMap[kv] = r;
+        });
+        const rawSrcRows = (srcPayloads && Array.isArray(srcPayloads[srcName]))
+          ? srcPayloads[srcName]
+          : (srcPayloads && Array.isArray(srcPayloads[tSh]) ? srcPayloads[tSh] : null);
+        if (rawSrcRows) {
+          const deduped = [];
+          const idxByK = {};
+          let skipped = 0;
+          let dupCount = 0;
+          rawSrcRows.forEach((row) => {
+            if (!row || typeof row !== 'object') { skipped++; return; }
+            const kVal = String(row[meta.keyCol] || '').trim();
+            if (!kVal) { skipped++; return; }
+            if (Object.prototype.hasOwnProperty.call(idxByK, kVal)) {
+              dupCount++;
+              const base = Object.assign({}, deduped[idxByK[kVal]]);
+              Object.keys(row).forEach((rk) => {
+                const rv = row[rk];
+                if (rv !== '' && rv !== null && rv !== undefined && (typeof rv !== 'string' || rv.trim() !== '')) base[rk] = rv;
+              });
+              deduped[idxByK[kVal]] = base;
+            } else {
+              idxByK[kVal] = deduped.length;
+              deduped.push(Object.assign({}, row));
+            }
+          });
+          let insCnt = 0;
+          let updCnt = 0;
+          deduped.forEach((row) => {
+            const kVal = String(row[meta.keyCol] || '').trim();
+            if (existingMap[kVal]) {
+              updCnt++;
+              if (!isDryRun) {
+                const targetRow = existingMap[kVal];
+                Object.keys(row).forEach((rk) => {
+                  const rv = row[rk];
+                  if (rv !== '' && rv !== null && rv !== undefined && (typeof rv !== 'string' || rv.trim() !== '')) {
+                    targetRow[rk] = rv;
+                  }
+                });
+              }
+            } else {
+              insCnt++;
+              if (!isDryRun) targetArr.push(row);
+            }
+          });
+          summary.push({
+            target_sheet: tSh, source_sheet: srcName,
+            total_sumber: rawSrcRows.length, akan_ditambah: insCnt, akan_diperbarui: updCnt,
+            duplikat_sumber_dibersihkan: dupCount, dilewati: skipped
+          });
+          runResults.push({
+            target_sheet: tSh, total_sumber: rawSrcRows.length, total_rows: deduped.length,
+            inserted: insCnt, updated: updCnt, duplikat_sumber_dibersihkan: dupCount
+          });
+          checkpoints.push({ target_sheet: tSh, status: 'COMMITTED', inserted: insCnt, updated: updCnt });
+        } else {
+          const totalDbRows = targetArr.length;
+          summary.push({
+            target_sheet: tSh, source_sheet: srcName,
+            total_sumber: totalDbRows, akan_ditambah: 0, akan_diperbarui: totalDbRows,
+            duplikat_sumber_dibersihkan: 0, dilewati: 0
+          });
+          runResults.push({
+            target_sheet: tSh, total_sumber: totalDbRows, total_rows: totalDbRows,
+            inserted: 0, updated: totalDbRows, duplikat_sumber_dibersihkan: 0
+          });
+          checkpoints.push({ target_sheet: tSh, status: 'COMMITTED', inserted: 0, updated: totalDbRows });
+        }
+      });
+      if (isDryRun) {
+        return {
+          source_name: 'Database_Apotek_Demo (' + ((d && d.source_id) || 'LOCAL_DB') + ')',
+          source_sheets: targetSheets,
+          dry_run_summary: summary
+        };
+      }
+      db.epoch = Number(db.epoch || 1) + 1;
+      saveDb(db);
+      return { ok: true, results: runResults, checkpoints, warnings: [] };
+    }
+
+    if (action === 'finance.summary') {
+      const defBrFinD = _demoDefBranch();
+      const reqCabFinD = (role === 'Pemilik' && d && d.cabang_id) ? String(d.cabang_id).trim() : cabang;
+      const perFilterD = d && d.periode ? String(d.periode).trim() : '';
+      const filteredJrn = (db.jurnal_keuangan || []).filter((j) => {
+        if (reqCabFinD && reqCabFinD.toUpperCase() !== 'ALL') {
+          const jCab = String(j.cabang_id || defBrFinD).trim() || defBrFinD;
+          if (jCab !== reqCabFinD) return false;
+        }
+        if (perFilterD && String(j.periode_bulan || '') !== perFilterD) return false;
+        return true;
+      });
+      let totalMasukD = 0;
+      let totalKeluarD = 0;
+      filteredJrn.forEach((j) => {
+        const jt = String(j.jenis_trx || '').toUpperCase();
+        if (jt === 'MASUK_TRANSFER_KAS' || jt === 'KELUAR_TRANSFER_KAS') return;
+        if (jt.indexOf('PENYESUAIAN_STOK') !== -1 || String(j.referensi_id || '').indexOf('[AKUN:NON_KAS_STOK]') !== -1) return;
+        const nom = Number(j.nominal || 0);
+        if (!Number.isFinite(nom)) return;
+        if (jt.indexOf('MASUK') !== -1) totalMasukD += nom;
+        else totalKeluarD += nom;
+      });
       return {
-        source_name: 'Database_Apotek_v9_Legacy (' + (d.source_id || 'SAMPLE') + ')',
-        dry_run_summary: [
-          { target_sheet: 'MASTER_OBAT', source_sheet: 'OBAT_LAMA', total_sumber: 342, akan_ditambah: 18, akan_diperbarui: 324, dilewati: 0 },
-          { target_sheet: 'STOK_BATCH', source_sheet: 'BATCH_STOK', total_sumber: 512, akan_ditambah: 42, akan_diperbarui: 470, dilewati: 0 },
-          { target_sheet: 'MEMBER_PRB_KRONIS', source_sheet: 'DATA_PASIEN', total_sumber: 129, akan_ditambah: 9, akan_diperbarui: 120, dilewati: 0 }
-        ]
+        total_masuk: totalMasukD,
+        total_keluar: totalKeluarD,
+        saldo_bersih: totalMasukD - totalKeluarD,
+        jurnal: filteredJrn.slice(-100)
       };
     }
-    if (action === 'migrasi.run') {
-      return { ok: true, results: [{ target_sheet: 'MASTER_OBAT', inserted: 18, updated: 324 }, { target_sheet: 'STOK_BATCH', inserted: 42, updated: 470 }] };
+
+    if (action === 'pengadaan.fakturList') {
+      const itemsFak = (db.faktur_pbf || []).filter(matchListBranch).map((r) => maskRow(r, role));
+      return { items: itemsFak };
+    }
+
+    if (action === 'system.drainQueue') {
+      const qList = Array.isArray(db.antrian_notif) ? db.antrian_notif : [];
+      let processedD = 0;
+      let sentD = 0;
+      qList.forEach((q) => {
+        if (!q || typeof q !== 'object') return;
+        const st = String(q.status || '').toUpperCase();
+        if (st === 'ANTRIAN' || st === 'PENDING') {
+          processedD++;
+          q.status = 'TERKIRIM';
+          q.processed_at = nowIso;
+          sentD++;
+        }
+      });
+      if (processedD > 0) saveDb(db);
+      return { ok: true, processed: processedD, sent: sentD, gagal: 0, cache_drained: 0, cache_sent: 0 };
     }
 
     // --- MODUL v11.0 (RETUR POS PIN, KARTU STOK, E-RX APJ, OMNICHANNEL, WA CRM & THERMAL STRUK) ---
-    if (action === 'pos.details') {
+    if (action === 'pos.details' || action === 'pos.detail') {
       const detCand = (db.penjualan || []).filter((p) => (d.no_invoice && p.no_invoice === d.no_invoice) || (d.id_transaksi && p.id_transaksi === d.id_transaksi));
       const reqDetCabD = (role !== 'Pemilik') ? cabang : ((d && d.cabang_id && String(d.cabang_id).toUpperCase() !== 'ALL') ? String(d.cabang_id).trim() : '');
       const detBrMatch = reqDetCabD ? detCand.filter((p) => (String(p.cabang_id || 'ONS-01').trim() || 'ONS-01') === reqDetCabD) : detCand;
@@ -8195,14 +8648,25 @@
       const defBrProf = _demoDefBranch();
       const centralProfSave = Object.assign({}, defaultProfilUsaha(), (db && db.profil_usaha) || {});
       const centralStatusPkpSave = _normDemoStatusPkpVal(centralProfSave.status_pkp, 'NON_PKP');
-      if (!isOwnerProf && targetProfBr !== defBrProf && safePayload.status_pkp !== undefined && String(safePayload.status_pkp).trim() !== '') {
+      const canManageGlobalProf = Boolean(isOwnerProf || (role === 'APJ' && targetProfBr === defBrProf));
+      const hasExplicitPkpProf = Boolean(safePayload.status_pkp !== undefined && safePayload.status_pkp !== null && String(safePayload.status_pkp).trim() !== '');
+      const _parseDemoPkpBool = (v) => {
+        if (typeof v === 'boolean') return v;
+        if (typeof v === 'number') return v !== 0;
+        const low = String(v === undefined || v === null ? '' : v).trim().toLowerCase();
+        if (!low || low === 'false' || low === '0' || low === 'no' || low === 'off' || low === 'tidak' || low === 'non_pkp') return false;
+        return true;
+      };
+      if (!isOwnerProf && targetProfBr !== defBrProf && hasExplicitPkpProf) {
         if (_normDemoStatusPkpVal(safePayload.status_pkp, 'NON_PKP') !== centralStatusPkpSave) {
           const ePkpLock = new Error('Status PKP perusahaan adalah pengaturan pajak global dan hanya dapat diubah oleh Pemilik di Cabang Utama (' + defBrProf + ').');
           ePkpLock.statusCode = 403;
           throw ePkpLock;
         }
       }
-      if (isOwnerProf && targetProfBr === defBrProf && safePayload.status_pkp !== undefined && String(safePayload.status_pkp).trim() !== '' && safePayload.config_json === undefined) {
+      let inCfgSubmittedGlobalKeys = [];
+      let submittedPembukuanPkpInput = false;
+      if (canManageGlobalProf && hasExplicitPkpProf && safePayload.config_json === undefined) {
         const curCfgSync = _parseDemoProfileCfg(existingProf.config_json);
         curCfgSync.pembukuan_pkp = (_normDemoStatusPkpVal(safePayload.status_pkp, 'NON_PKP') === 'PKP');
         safePayload.config_json = JSON.stringify(curCfgSync);
@@ -8260,6 +8724,21 @@
               inCfg = pIn;
             }
           }
+          submittedPembukuanPkpInput = Object.prototype.hasOwnProperty.call(inCfg, 'pembukuan_pkp') && inCfg.pembukuan_pkp !== undefined;
+          if (hasExplicitPkpProf && submittedPembukuanPkpInput) {
+            const normPkpS = _normDemoStatusPkpVal(safePayload.status_pkp, 'NON_PKP');
+            const pkpBoolD = _parseDemoPkpBool(inCfg.pembukuan_pkp);
+            if ((normPkpS === 'PKP') !== pkpBoolD) {
+              const ePkpConf = new Error('Konflik antara status_pkp dan config_json.pembukuan_pkp dalam satu permintaan.');
+              ePkpConf.statusCode = 400;
+              throw ePkpConf;
+            }
+          }
+          inCfgSubmittedGlobalKeys = _DEMO_GLOBAL_PROFILE_CFG_KEYS.filter((gk) => {
+            if (!Object.prototype.hasOwnProperty.call(inCfg, gk) || inCfg[gk] === undefined) return false;
+            if (targetProfBr !== defBrProf && gk === 'custom_roles' && Array.isArray(inCfg[gk]) && inCfg[gk].length === 0) return false;
+            return true;
+          });
           const centralCfg = _parseDemoProfileCfg((db && db.profil_usaha && db.profil_usaha.config_json) || '');
           if (!isOwnerProf && targetProfBr !== defBrProf) {
             const hasGlobalWriteDiff = _DEMO_GLOBAL_PROFILE_CFG_KEYS.some((gk) => {
@@ -8274,18 +8753,30 @@
             }
           }
           const mergedCfg = Object.assign({}, exCfg, inCfg);
-          if (targetProfBr !== defBrProf) {
+          if (canManageGlobalProf) {
+            if (submittedPembukuanPkpInput && !hasExplicitPkpProf) {
+              const pkpBoolOnly = _parseDemoPkpBool(inCfg.pembukuan_pkp);
+              safePayload.status_pkp = pkpBoolOnly ? 'PKP' : 'NON_PKP';
+              mergedCfg.pembukuan_pkp = pkpBoolOnly;
+            } else if (hasExplicitPkpProf && !submittedPembukuanPkpInput) {
+              mergedCfg.pembukuan_pkp = (_normDemoStatusPkpVal(safePayload.status_pkp, 'NON_PKP') === 'PKP');
+              hadNonEmptyCfg = true;
+            } else if (submittedPembukuanPkpInput) {
+              mergedCfg.pembukuan_pkp = _parseDemoPkpBool(inCfg.pembukuan_pkp);
+            }
+          }
+          if (targetProfBr !== defBrProf && !isOwnerProf) {
             _DEMO_GLOBAL_PROFILE_CFG_KEYS.forEach((gk) => {
               if (Object.prototype.hasOwnProperty.call(centralCfg, gk) && centralCfg[gk] !== undefined) mergedCfg[gk] = centralCfg[gk];
               else delete mergedCfg[gk];
             });
-          } else if (isOwnerProf) {
-            if (Object.prototype.hasOwnProperty.call(inCfg, 'pembukuan_pkp') && (safePayload.status_pkp === undefined || String(safePayload.status_pkp).trim() === '')) {
-              safePayload.status_pkp = (inCfg.pembukuan_pkp === true || String(inCfg.pembukuan_pkp).toLowerCase() === 'true' || String(inCfg.pembukuan_pkp).toUpperCase() === 'PKP' || String(inCfg.pembukuan_pkp).toUpperCase() === 'YA') ? 'PKP' : 'NON_PKP';
-            } else if (safePayload.status_pkp !== undefined && String(safePayload.status_pkp).trim() !== '' && !Object.prototype.hasOwnProperty.call(inCfg, 'pembukuan_pkp')) {
-              mergedCfg.pembukuan_pkp = (_normDemoStatusPkpVal(safePayload.status_pkp, 'NON_PKP') === 'PKP');
-              hadNonEmptyCfg = true;
-            }
+          } else if (targetProfBr !== defBrProf && isOwnerProf) {
+            _DEMO_GLOBAL_PROFILE_CFG_KEYS.forEach((gk) => {
+              const submittedThisKey = inCfgSubmittedGlobalKeys.indexOf(gk) !== -1 || (gk === 'pembukuan_pkp' && hasExplicitPkpProf);
+              if (submittedThisKey) return;
+              if (Object.prototype.hasOwnProperty.call(centralCfg, gk) && centralCfg[gk] !== undefined) mergedCfg[gk] = centralCfg[gk];
+              else delete mergedCfg[gk];
+            });
           }
           if (!isOwnerProf) {
             ['role_perms_overrides', 'custom_roles'].forEach((govKey) => {
@@ -8310,7 +8801,9 @@
       if (safePayload.status_pkp !== undefined && String(safePayload.status_pkp).trim() !== '') {
         safePayload.status_pkp = _normDemoStatusPkpVal(safePayload.status_pkp, 'NON_PKP');
       }
-      if (targetProfBr !== defBrProf) {
+      if (targetProfBr !== defBrProf && !isOwnerProf) {
+        safePayload.status_pkp = centralStatusPkpSave;
+      } else if (targetProfBr !== defBrProf && isOwnerProf && !hasExplicitPkpProf && !submittedPembukuanPkpInput) {
         safePayload.status_pkp = centralStatusPkpSave;
       }
       const next = Object.assign({}, existingProf, safePayload, {
@@ -8327,6 +8820,20 @@
       } else {
         if (!db.profil_usaha_branches || typeof db.profil_usaha_branches !== 'object') db.profil_usaha_branches = {};
         db.profil_usaha_branches[targetProfBr] = next;
+        if (isOwnerProf && (inCfgSubmittedGlobalKeys.length > 0 || hasExplicitPkpProf || submittedPembukuanPkpInput)) {
+          const centralUpdated = Object.assign({}, centralProfSave);
+          const centralCfgUpd = _parseDemoProfileCfg(centralUpdated.config_json);
+          const branchCfgSaved = _parseDemoProfileCfg(next.config_json);
+          inCfgSubmittedGlobalKeys.forEach((gk) => { centralCfgUpd[gk] = branchCfgSaved[gk]; });
+          if (hasExplicitPkpProf || submittedPembukuanPkpInput) {
+            centralUpdated.status_pkp = next.status_pkp;
+            centralCfgUpd.pembukuan_pkp = next.status_pkp === 'PKP';
+          }
+          centralUpdated.config_json = Object.keys(centralCfgUpd).length ? JSON.stringify(centralCfgUpd) : '';
+          centralUpdated.updated_at = nowIso;
+          db.profil_usaha = centralUpdated;
+          db.store_profile = centralUpdated;
+        }
       }
       if (isOwnerProf && targetProfBr === defBrSave && d.sync_akun_pemilik !== false) {
         const uPem = db.users.find((u) => u.id_user === 'USR-001' || u.username === 'pemilik');
@@ -9187,11 +9694,13 @@
       const _resetSharedOpKeys = [
         'cash_drawer_tx', 'lost_sales', 'purchase_plans',
         'manual_utang', 'manual_piutang', 'ttf_piutang',
-        'opname_hist', 'internal_transfers', 'presensi_logs', 'tele_refill'
+        'opname_hist', 'internal_transfers'
       ];
       _resetSharedOpKeys.forEach((kvKey) => {
         delete db.shared_sync[kvKey];
       });
+      db.shared_sync.presensi_logs = [];
+      db.shared_sync.tele_refill = [];
       if (Object.prototype.hasOwnProperty.call(db.shared_sync, 'adj_meta')) {
         db.shared_sync.adj_meta = {};
       }
@@ -9205,6 +9714,8 @@
           const bMap = db.shared_sync_branches[bKey];
           if (bMap && typeof bMap === 'object') {
             _resetSharedOpKeys.forEach((kvKey) => { delete bMap[kvKey]; });
+            bMap.presensi_logs = [];
+            bMap.tele_refill = [];
             if (Object.prototype.hasOwnProperty.call(bMap, 'adj_meta')) {
               bMap.adj_meta = {};
             }
@@ -9253,7 +9764,23 @@
       const targetSharedBucket = _getDemoSharedBucket(db, writeBrKv, true);
       const _normPresDateD = (raw) => {
         const s = String(raw == null ? '' : raw).trim();
-        return s ? s.slice(0, 10) : '';
+        if (!s || s === '-') return '';
+        const validYmdD = (yr, mo, dy) => {
+          if (!Number.isFinite(yr) || !Number.isFinite(mo) || !Number.isFinite(dy) || mo < 1 || mo > 12 || dy < 1 || dy > 31) return '';
+          const dt = new Date(Date.UTC(yr, mo - 1, dy));
+          if (dt.getUTCFullYear() !== yr || (dt.getUTCMonth() + 1) !== mo || dt.getUTCDate() !== dy) return '';
+          return String(yr) + '-' + ('0' + mo).slice(-2) + '-' + ('0' + dy).slice(-2);
+        };
+        let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T\s].*)?$/);
+        if (m) return validYmdD(Number(m[1]), Number(m[2]), Number(m[3]));
+        m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:\s.*)?$/);
+        if (m) {
+          let dy = Number(m[1]), mo = Number(m[2]);
+          const yr = Number(m[3]);
+          if (mo > 12 && dy <= 12) { const t = dy; dy = mo; mo = t; }
+          return validYmdD(yr, mo, dy);
+        }
+        return '';
       };
       const _sameCanonD = (a, b) => {
         const _canonSortD = (v) => {
@@ -9271,11 +9798,26 @@
           eFmt.statusCode = 400;
           throw eFmt;
         }
-        const nextYmd = _normPresDateD(nextItem.tgl || nextItem.tanggal || '');
+        const rawNextDateD = (nextItem.tgl !== undefined && nextItem.tgl !== null && String(nextItem.tgl).trim() !== '' && String(nextItem.tgl).trim() !== '-')
+          ? String(nextItem.tgl).trim()
+          : ((nextItem.tanggal !== undefined && nextItem.tanggal !== null && String(nextItem.tanggal).trim() !== '' && String(nextItem.tanggal).trim() !== '-')
+            ? String(nextItem.tanggal).trim()
+            : '');
+        const nextYmd = _normPresDateD(rawNextDateD);
+        if (rawNextDateD && !nextYmd) {
+          const eInvDt = new Error('Format tanggal presensi tidak valid (gunakan YYYY-MM-DD).');
+          eInvDt.statusCode = 400;
+          throw eInvDt;
+        }
         const nextKor = String(nextItem.koreksi_oleh === null || nextItem.koreksi_oleh === undefined ? '' : nextItem.koreksi_oleh).trim();
         const hasNextKor = Boolean(nextKor && nextKor !== 'null');
         if (!prevItem) {
-          if (nextYmd && nextYmd !== todayWitaYmd) {
+          if (!nextYmd) {
+            const eMissDt = new Error('Tanggal presensi wajib diisi (YYYY-MM-DD).');
+            eMissDt.statusCode = 400;
+            throw eMissDt;
+          }
+          if (nextYmd !== todayWitaYmd) {
             const eDt = new Error('Akses ditolak: Kasir hanya dapat mencatat presensi untuk hari ini (' + todayWitaYmd + ' WITA).');
             eDt.statusCode = 403;
             throw eDt;
@@ -9300,7 +9842,7 @@
           throw ePast;
         }
         if ((prevYmd && nextYmd !== prevYmd) || (!prevYmd && nextYmd && nextYmd !== todayWitaYmd)) {
-          const eChDt = new Error('Akses ditolak: Kasir tidak dapat mengubah tanggal presensi.');
+          const eChDt = new Error('Akses ditolak: Kasir tidak dapat mengubah atau menghapus tanggal presensi.');
           eChDt.statusCode = 403;
           throw eChDt;
         }
@@ -9355,12 +9897,31 @@
             throw eEmpObj;
           }
         }
-        const _mergeExtraMasterObjD = (baseMap, patchMap) => {
+        const _stripExtraTombstonesD = (srcMap) => {
+          const cleanTop = {};
+          Object.keys(srcMap || {}).forEach((bk) => {
+            const bVal = srcMap[bk];
+            if (bVal && typeof bVal === 'object' && !Array.isArray(bVal)) {
+              if (bVal.__deleted === true) return;
+              const cleanSub = {};
+              Object.keys(bVal).forEach((ek) => {
+                const ev = bVal[ek];
+                if (ev && typeof ev === 'object' && !Array.isArray(ev) && ev.__deleted === true) return;
+                if (ev !== undefined && ev !== null) cleanSub[ek] = ev;
+              });
+              cleanTop[bk] = cleanSub;
+            } else if (bVal !== undefined) {
+              cleanTop[bk] = bVal;
+            }
+          });
+          return cleanTop;
+        };
+        const _mergeExtraMasterObjD = (baseMap, patchMap, allowDeleteBucket) => {
           const out = Object.assign({}, (baseMap && typeof baseMap === 'object' && !Array.isArray(baseMap)) ? baseMap : {});
           Object.keys(patchMap || {}).forEach((bk) => {
             const bkVal = patchMap[bk];
             if (bkVal && typeof bkVal === 'object' && !Array.isArray(bkVal) && bkVal.__deleted === true) {
-              delete out[bk];
+              if (allowDeleteBucket) delete out[bk];
               return;
             }
             if (bkVal && typeof bkVal === 'object' && !Array.isArray(bkVal)) {
@@ -9370,13 +9931,13 @@
                 if (ev && typeof ev === 'object' && !Array.isArray(ev) && ev.__deleted === true) {
                   delete curSub[entryId];
                 } else if (ev === undefined || ev === null) {
-                  delete curSub[entryId];
+                  if (allowDeleteBucket) delete curSub[entryId];
                 } else {
                   curSub[entryId] = ev;
                 }
               });
               out[bk] = curSub;
-            } else if (bkVal !== undefined) {
+            } else if (bkVal !== undefined && (allowDeleteBucket || !Object.prototype.hasOwnProperty.call(out, bk))) {
               out[bk] = bkVal;
             }
           });
@@ -9402,9 +9963,9 @@
             eDeniedExtra.statusCode = 403;
             throw eDeniedExtra;
           }
-          targetSharedBucket[kvKey] = _mergeExtraMasterObjD(curObj, srcExtraObj);
+          targetSharedBucket[kvKey] = _mergeExtraMasterObjD(curObj, srcExtraObj, false);
         } else if (kvKey === 'extra_master_meta' && isAppendModeDemo) {
-          targetSharedBucket[kvKey] = _mergeExtraMasterObjD(curObj, appendObjDemo);
+          targetSharedBucket[kvKey] = _mergeExtraMasterObjD(curObj, appendObjDemo, true);
         } else if (kasirAppendOnly) {
           const srcKasirObj = isAppendModeDemo
             ? appendObjDemo
@@ -9426,7 +9987,7 @@
           const srcObj = (d && d.items && typeof d.items === 'object' && !Array.isArray(d.items))
             ? d.items : ((d && d.item && typeof d.item === 'object' && !Array.isArray(d.item)) ? d.item : {});
           targetSharedBucket[kvKey] = (kvKey === 'extra_master_meta')
-            ? _mergeExtraMasterObjD({}, srcObj)
+            ? _stripExtraTombstonesD(srcObj)
             : Object.assign({}, srcObj);
         }
         targetSharedBucket[kvKey] = _trimDemoSharedKvVal(targetSharedBucket[kvKey], pol.limit, true);
@@ -9575,6 +10136,7 @@
             const ownNext = [];
             const mergedD = [];
             let ownChangedD = 0;
+            let rejectedNewCrossStaffD = 0;
             reqArr.forEach((x) => {
               if (!x || typeof x !== 'object') return;
               const k = _pkD(x);
@@ -9590,9 +10152,10 @@
                 if (!seenOtherD[k]) { seenOtherD[k] = true; mergedD.push(othersByIdD[k]); }
               } else {
                 rejectedCrossStaff++;
+                rejectedNewCrossStaffD++;
               }
             });
-            if (rejectedCrossStaff > 0 && ownChangedD === 0) {
+            if (rejectedNewCrossStaffD > 0 || (rejectedCrossStaff > 0 && ownChangedD === 0)) {
               const errCrossR = new Error('Akses ditolak: Kasir tidak dapat menambah atau mengubah data presensi milik staf lain.');
               errCrossR.statusCode = 403;
               throw errCrossR;

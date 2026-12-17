@@ -217,18 +217,18 @@
               : 'LUNAS'));
         const isPartialReturTrx = rawStatusTrx === 'RETUR_SEBAGIAN';
         const notaBadgeTone = isCancelledTrx
-          ? { wrap: 'border-red-500/40 bg-red-950/30', txt: 'text-red-300', dot: 'bg-red-400', label: 'Nota Dibatalkan / Retur', pill: 'bg-red-500/20 text-red-300 border-red-500/40' }
+          ? { wrap: 'border-red-500/40 bg-red-500/10', txt: 'text-red-300', dot: 'bg-red-400', label: 'Nota Dibatalkan / Retur', pill: 'bg-red-500/15 text-red-300 border-red-500/40' }
           : (isPartialReturTrx
-            ? { wrap: 'border-amber-500/40 bg-amber-950/30', txt: 'text-amber-300', dot: 'bg-amber-400', label: 'Nota Retur Sebagian', pill: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
+            ? { wrap: 'border-amber-500/40 bg-amber-500/10', txt: 'text-amber-300', dot: 'bg-amber-400', label: 'Nota Retur Sebagian', pill: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
             : (isUnpaidPiutang
-              ? { wrap: 'border-amber-500/40 bg-amber-950/30', txt: 'text-amber-300', dot: 'bg-amber-400', label: `Nota Piutang / ${statusNotaLabel}`, pill: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
+              ? { wrap: 'border-amber-500/40 bg-amber-500/10', txt: 'text-amber-300', dot: 'bg-amber-400', label: `Nota Piutang / ${statusNotaLabel}`, pill: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
               : { wrap: 'border-emerald-500/40 bg-emerald-950/40', txt: 'text-emerald-300', dot: 'bg-emerald-400 animate-pulse', label: 'Bukti Pembelian Sah &amp; Resmi', pill: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' }));
         const statusNotaCls = isCancelledTrx
           ? 'text-red-400'
           : (statusNotaLabel !== 'LUNAS' ? 'text-amber-300' : 'text-emerald-300');
 
-        return `<div class="min-h-screen py-6 px-3 sm:px-6 flex items-center justify-center" style="background: radial-gradient(circle at 50% 10%, #0d2331 0%, #061117 100%);">
-          <div class="ons-card max-w-xl w-full p-5 sm:p-7 space-y-5 shadow-2xl rounded-2xl border border-emerald-500/30 bg-slate-900/95 text-slate-100">
+        return `<div class="ons-public-receipt-wrap min-h-screen py-6 px-3 sm:px-6 flex items-center justify-center" style="background: radial-gradient(circle at 50% 10%, #0d2331 0%, #061117 100%);">
+          <div class="ons-card ons-public-receipt-card max-w-xl w-full p-5 sm:p-7 space-y-5 shadow-2xl rounded-2xl border border-emerald-500/30 bg-slate-900/95 text-slate-100">
             <!-- Header Apotek -->
             <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-700">
               <div class="flex items-center gap-3">
@@ -327,7 +327,7 @@
             </div>
 
             <!-- Tombol Aksi Pasien -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            <div class="no-print grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
               <a href="${S().esc(waKonsul)}" target="_blank" rel="noopener" class="ons-btn text-white text-xs font-bold py-2.5 px-3 rounded-xl text-center shadow flex items-center justify-center gap-1.5" style="background:linear-gradient(135deg, #25D366 0%, #128C7E 100%);">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                 <span>Konsultasi Apoteker (WA)</span>
@@ -338,7 +338,7 @@
               </button>
             </div>
 
-            <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-800 text-slate-400">
+            <div class="no-print flex items-center justify-between text-xs pt-2 border-t border-slate-800 text-slate-400">
               <a href="./index.html?katalog=1" class="text-emerald-400 hover:underline font-semibold inline-flex items-center gap-1.5">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                 <span>Pesan Obat Lagi Online</span>
@@ -1330,7 +1330,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.159.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.160.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1661,7 +1661,6 @@
       <div class="flex items-start justify-between gap-2">
         <div>
           <h3 class="font-bold text-lg">Verifikasi Keaslian Dokumen &amp; Kwitansi</h3>
-          <p class="text-xs mt-0.5" style="color:var(--ons-text-soft)">Validasi tanda tangan kriptografis HMAC-SHA256 dokumen resmi apotek.</p>
         </div>
       </div>
       <div class="space-y-3">
@@ -1669,7 +1668,7 @@
           <label for="manDocKode" class="text-xs font-semibold block mb-1">Kode Verifikasi Surat / Tautan QR</label>
           <input id="manDocKode" class="ons-input font-mono-num" placeholder="Masukkan 20 karakter kode surat resmi (contoh: ONS...)"/>
         </div>
-        <button type="button" onclick="const v=(document.getElementById('manDocKode').value||'').trim();if(!v){toast('Masukkan kode verifikasi terlebih dahulu.','warn');return;}window.location.hash=v.indexOf('=')!==-1?v.replace(/^#/,''):('doc='+encodeURIComponent(v));ONSStore.closeModal();renderApp();" class="ons-btn ons-btn-primary w-full">Verifikasi Dokumen Resmi</button>
+        <button type="button" onclick="const el=document.getElementById('manDocKode');const v=((el&&el.value)||'').trim();if(!v){toast('Masukkan kode verifikasi terlebih dahulu.','warn');return;}window.location.hash=v.indexOf('=')!==-1?v.replace(/^#/,''):('doc='+encodeURIComponent(v));ONSStore.closeModal();renderApp();" class="ons-btn ons-btn-primary w-full">Verifikasi Dokumen Resmi</button>
       </div>
     </div>`, '460px');
   };
@@ -3616,7 +3615,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.159.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.160.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -6230,10 +6229,14 @@
     const fGol = st.posFilterGol || '';
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const cfg = S().getStoreSettings ? S().getStoreSettings() : {};
-    const pkpRawPos = String(prof.status_pkp || '').trim().toUpperCase();
-    const isPkpPos = pkpRawPos.indexOf('PKP') === 0 && pkpRawPos.indexOf('NON') !== 0
-      ? true
-      : (!pkpRawPos && Boolean(cfg && cfg.pembukuan_pkp));
+    const isPkpPos = typeof S().resolveEffectiveStatusPkp === 'function'
+      ? (S().resolveEffectiveStatusPkp(prof, cfg) === 'PKP')
+      : (() => {
+          const pkpRawPos = String(prof.status_pkp || '').trim().toUpperCase();
+          return pkpRawPos.indexOf('PKP') === 0 && pkpRawPos.indexOf('NON') !== 0
+            ? true
+            : (!pkpRawPos && Boolean(cfg && cfg.pembukuan_pkp));
+        })();
     const branchLabel = (S().getBranchLabel && S().getBranchLabel(st.cabangId || 'ONS-01')) || (st.cabangId || 'Gudang Utama');
     const todayYmd = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
 
@@ -6284,7 +6287,7 @@
             <svg class="w-3.5 h-3.5 shrink-0 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
             <span class="hidden md:inline">Pintasan [?]</span>
           </button>
-          <span class="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
+          <span class="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
             <span>${S().esc(branchLabel)} &bull; Kasir Aktif</span>
           </span>
@@ -6759,7 +6762,6 @@
           </div>
           <div>
             <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">Catat Kas Masuk Laci (Cash In)</h3>
-            <p class="text-[11px] text-slate-500">Uang tambahan ke laci kasir (tambah modal receh / tukar uang kembalian).</p>
           </div>
         </div>
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl font-bold text-slate-400 hover:text-slate-600">&times;</button>
@@ -6793,7 +6795,6 @@
           </div>
           <div>
             <h3 class="font-extrabold text-sm text-slate-900 dark:text-white">Catat Kas Keluar Laci (Petty Cash Out)</h3>
-            <p class="text-[11px] text-slate-500">Pengeluaran kecil dari laci kasir (beli kantong plastik, galon air, operasional).</p>
           </div>
         </div>
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl font-bold text-slate-400 hover:text-slate-600">&times;</button>
@@ -7341,7 +7342,6 @@
           </div>
           <div>
             <h3 class="font-extrabold text-base text-slate-900 dark:text-white">Cetak Etiket Aturan Pakai Obat</h3>
-            <p class="text-[11px] text-slate-500">Standar BPOM: Etiket Putih (Oral/Dalam) &amp; Etiket Biru (Obat Luar) + BUD.</p>
           </div>
         </div>
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl font-bold text-slate-400 hover:text-slate-600">&times;</button>
@@ -8773,7 +8773,6 @@
             <span>Daftar Antrean / Transaksi Tertahan</span>
             <span class="ons-badge ons-badge-blue text-xs">${st.carts.length} Antrean</span>
           </h3>
-          <p class="text-xs" style="color:var(--ons-text-soft)">Pilih antrean pelanggan untuk dilanjutkan atau buka antrean baru.</p>
         </div>
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl font-bold">&times;</button>
       </div>

@@ -1222,6 +1222,72 @@ html.dark .ons-wiz-chip:hover {
   #onsPrintZone table { page-break-inside: auto; }
   #onsPrintZone tr { page-break-inside: avoid; break-inside: avoid; }
   #onsPrintZone thead { display: table-header-group; }
+
+  /* Public Digital Receipt (window.print) crisp light/white paper override */
+  html:has(.ons-public-receipt-wrap),
+  body:has(.ons-public-receipt-wrap),
+  #appRoot:has(.ons-public-receipt-wrap),
+  .ons-public-receipt-wrap {
+    background: #FFFFFF !important;
+    background-image: none !important;
+    color: #0F172A !important;
+  }
+  .ons-public-receipt-wrap {
+    min-height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+  .ons-public-receipt-card,
+  html.dark .ons-public-receipt-card {
+    max-width: 100% !important;
+    width: 100% !important;
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #CBD5E1 !important;
+    box-shadow: none !important;
+    border-radius: 8px !important;
+    padding: 18px !important;
+  }
+  .ons-public-receipt-card .text-slate-100,
+  .ons-public-receipt-card .text-slate-200,
+  .ons-public-receipt-card .text-white {
+    color: #0F172A !important;
+  }
+  .ons-public-receipt-card .text-slate-300,
+  .ons-public-receipt-card .text-slate-400 {
+    color: #475569 !important;
+  }
+  .ons-public-receipt-card .text-emerald-300,
+  .ons-public-receipt-card .text-emerald-400 {
+    color: #047857 !important;
+  }
+  .ons-public-receipt-card .text-amber-300,
+  .ons-public-receipt-card .text-amber-400 {
+    color: #B45309 !important;
+  }
+  .ons-public-receipt-card .text-red-300,
+  .ons-public-receipt-card .text-red-400 {
+    color: #B91C1C !important;
+  }
+  .ons-public-receipt-card .text-blue-300,
+  .ons-public-receipt-card .text-blue-400 {
+    color: #1D4ED8 !important;
+  }
+  .ons-public-receipt-card [class*="bg-slate-9"],
+  .ons-public-receipt-card [class*="bg-emerald-9"],
+  .ons-public-receipt-card [class*="bg-blue-9"],
+  .ons-public-receipt-card [class*="bg-red-9"],
+  .ons-public-receipt-card [class*="bg-amber-9"],
+  .ons-public-receipt-card [class*="bg-emerald-500"],
+  .ons-public-receipt-card [class*="bg-amber-500"],
+  .ons-public-receipt-card [class*="bg-red-500"] {
+    background-color: #F8FAFC !important;
+  }
+  .ons-public-receipt-card [class*="border-slate-"],
+  .ons-public-receipt-card [class*="divide-slate-"] > * {
+    border-color: #E2E8F0 !important;
+  }
 }
 
 /* Zero-specificity :where() PWA Offline Fallback (jika CDN Tailwind tidak tersedia offline) */
@@ -11517,7 +11583,14 @@ html.dark .ons-info-tip:focus-visible {
 #onsDrawerRoot [class*="text-[10px]"],
 #onsDrawerRoot [class*="text-[10.5px]"],
 #onsDrawerRoot [class*="text-[11px]"],
-#onsDrawerRoot [class*="text-[11.5px]"] {
+#onsDrawerRoot [class*="text-[11.5px]"],
+#onsPinLockOverlay [class*="text-[8px]"],
+#onsPinLockOverlay [class*="text-[9px]"],
+#onsPinLockOverlay [class*="text-[9.5px]"],
+#onsPinLockOverlay [class*="text-[10px]"],
+#onsPinLockOverlay [class*="text-[10.5px]"],
+#onsPinLockOverlay [class*="text-[11px]"],
+#onsPinLockOverlay [class*="text-[11.5px]"] {
   font-size: 12px !important;
   line-height: 1.42 !important;
 }
@@ -11543,6 +11616,7 @@ html.dark .ons-info-tip:focus-visible {
 #appRoot .text-xs,
 .ons-modal-box .text-xs,
 #onsDrawerRoot .text-xs,
+#onsPinLockOverlay .text-xs,
 #appRoot .ons-form-sublabel,
 .ons-modal-box .ons-form-sublabel,
 #onsDrawerRoot .ons-form-sublabel,

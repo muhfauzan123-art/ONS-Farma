@@ -1162,7 +1162,7 @@
   const TELE_REFILL_KEY = 'ons_farma_tele_refill_patients_v2';
 
   function _getTeleRefillSeed() {
-    const _ymd = (off) => (typeof S === 'function' && S().localYmd) ? S().localYmd(off) : toLocalYmdCrm_(off);
+    const _ymd = (off) => toWitaYmdCrm_(off);
     const dMinus1 = _ymd(-1);
     const dPlus2 = _ymd(2);
     const dPlus8 = _ymd(8);
@@ -1175,10 +1175,72 @@
     ];
   }
 
+  function toWitaYmdCrm_(off) {
+    let ymd = '';
+    try {
+      if (typeof S === 'function' && S() && typeof S().witaYmd === 'function') {
+        const cand = S().witaYmd(off);
+        if (cand && /^\d{4}-\d{2}-\d{2}$/.test(String(cand))) return String(cand);
+      }
+    } catch (_) {}
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(new Date()).forEach((p) => { parts[p.type] = p.value; });
+      if (parts.year && parts.month && parts.day) ymd = `${parts.year}-${parts.month}-${parts.day}`;
+    } catch (_) {}
+    if (!ymd) {
+      ymd = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+    }
+    const offsetDays = Number(off || 0);
+    if (!offsetDays) return ymd;
+    const [yy, mm, dd] = ymd.split('-').map(Number);
+    return new Date(Date.UTC(yy, mm - 1, dd) + (offsetDays * 86400000)).toISOString().slice(0, 10);
+  }
+
   function toLocalYmdCrm_(off) {
-    const now = new Date();
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Number(off || 0));
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return toWitaYmdCrm_(off);
+  }
+
+  function _witaYmdFromValCrm(val) {
+    if (!val) return toWitaYmdCrm_(0);
+    const raw = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+      return raw.slice(0, 10);
+    }
+    const dt = new Date(raw);
+    if (isNaN(dt.getTime())) return raw.slice(0, 10);
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(dt).forEach((p) => { parts[p.type] = p.value; });
+      if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
+    } catch (_) {}
+    const w = new Date(dt.getTime() + 8 * 3600000);
+    return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  function _parseWitaDateMsCrm(raw) {
+    const ymd = raw ? _witaYmdFromValCrm(raw) : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return NaN;
+    const [yy, mm, dd] = ymd.split('-').map(Number);
+    const check = new Date(Date.UTC(yy, mm - 1, dd));
+    if (check.getUTCFullYear() !== yy || (check.getUTCMonth() + 1) !== mm || check.getUTCDate() !== dd) return NaN;
+    return Date.parse(ymd + 'T00:00:00+08:00');
+  }
+
+  function _isDemoCleanResetActiveCrm_(st) {
+    if (st && st._factoryResetClean === true) return true;
+    try {
+      if (global.ONS_DEMO_ENGINE && typeof global.ONS_DEMO_ENGINE._getRawDb === 'function') {
+        const db = global.ONS_DEMO_ENGINE._getRawDb();
+        if (db && db._factory_reset_clean === true) return true;
+      }
+    } catch (_) {}
+    return false;
   }
 
   const _teleRefillLastSyncByBranch = Object.create(null);
@@ -1255,11 +1317,12 @@
   function _getTeleRefillList() {
     const st = S() && S().AppState;
     const isDemo = (typeof API === 'function' && API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
+    const isCleanReset = _isDemoCleanResetActiveCrm_(st);
     if (_isTeleRefillAllMode()) {
       const sharedArrAll = st && st.sharedSync && Array.isArray(st.sharedSync.tele_refill) ? st.sharedSync.tele_refill : null;
       if (sharedArrAll) return sharedArrAll.map((x) => Object.assign({}, x));
       const union = _collectTeleRefillAllModeUnion();
-      if (union.length || !isDemo) return union;
+      if (union.length || !isDemo || isCleanReset) return union;
       return _getTeleRefillSeed();
     }
     const br = _getTeleRefillBranchId();
@@ -1294,7 +1357,8 @@
     } catch (e) {
       renderCrmWaView._autoFetched = false;
     }
-    if (!isDemo) return [];
+    if (sharedArr) return sharedArr.map((x) => Object.assign({}, x));
+    if (!isDemo || isCleanReset) return [];
     const seed = _getTeleRefillSeed();
     _saveTeleRefillList(seed, true);
     return seed;
@@ -1361,13 +1425,13 @@
   function _renderTeleRefillSubTab() {
     const isAllBranchMode = _isTeleRefillAllMode();
     const allList = _getTeleRefillList();
-    const today = toLocalYmdCrm_(0);
-    const todayMs = new Date(today + 'T00:00:00').getTime();
+    const today = toWitaYmdCrm_(0);
+    const todayMs = _parseWitaDateMsCrm(today);
 
     // Recalculate countdown days
     const computed = allList.map((p) => {
       const rawH = String(p.tgl_habis || '').trim();
-      const hMs = rawH ? new Date(rawH + 'T00:00:00').getTime() : NaN;
+      const hMs = rawH ? _parseWitaDateMsCrm(rawH) : NaN;
       const diffDays = Number.isFinite(hMs) ? Math.round((hMs - todayMs) / 86400000) : NaN;
       let statusGroup = 'AMAN';
       if (!Number.isFinite(diffDays)) statusGroup = 'INVALID';
@@ -1632,12 +1696,13 @@
     const filteredTargets = contacts.filter((c) => (crmFilterSeg === 'SEMUA' || normSeg(c.segmen) === crmFilterSeg || c.segmen === crmFilterSeg) && c.status_aktif !== 'OPT_OUT');
 
     const teleList = _getTeleRefillList();
-    const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
-    const todayMs = new Date(today + 'T00:00:00').getTime();
+    const today = toWitaYmdCrm_(0);
+    const todayMs = _parseWitaDateMsCrm(today);
     const teleUrgent = teleList.filter((p) => {
       const rawH = String(p.tgl_habis || '').trim();
       if (!rawH) return false;
-      const diff = Math.round((new Date(rawH + 'T00:00:00').getTime() - todayMs) / 86400000);
+      const hMs = _parseWitaDateMsCrm(rawH);
+      const diff = Number.isFinite(hMs) ? Math.round((hMs - todayMs) / 86400000) : NaN;
       return Number.isFinite(diff) && diff <= 3;
     }).length;
 
@@ -1852,8 +1917,8 @@
         global.toast('Format nomor WhatsApp tidak valid (gunakan 8–16 digit angka, misal 08xxx atau 628xxx).', 'warning');
         return Promise.resolve();
       }
-      const tebMs = tglTebus ? new Date(tglTebus + 'T00:00:00').getTime() : NaN;
-      const habMs = tglHabis ? new Date(tglHabis + 'T00:00:00').getTime() : NaN;
+      const tebMs = tglTebus ? _parseWitaDateMsCrm(tglTebus) : NaN;
+      const habMs = tglHabis ? _parseWitaDateMsCrm(tglHabis) : NaN;
       if (!Number.isFinite(tebMs) || !Number.isFinite(habMs) || tebMs > habMs) {
         global.toast('Tanggal habis harus valid dan tidak boleh lebih awal dari tanggal tebus terakhir!', 'warning');
         return Promise.resolve();

@@ -1817,7 +1817,6 @@
       <div class="ons-ws-header">
         <div>
           <h2 class="text-base sm:text-lg font-extrabold tracking-tight">${isEdit ? `Edit Surat Pesanan (SP) &mdash; ${S().esc(spDraftNoSp || spEditingId)}` : 'Buat Surat Pesanan (SP) Manual &mdash; Pesanan Pembelian'}</h2>
-          <p class="text-[11px]" style="color:var(--ons-text-soft)">${isEdit ? 'Ubah nomor surat, tanggal, PBF, daftar obat, satuan, atau jumlah pesanan sebelum dicetak ke kertas A4.' : 'Pilih supplier, jenis SP BPOM, metode bayar, dan item pesanan. Stok sistem &amp; qty sedang dipesan tampil otomatis.'}</p>
         </div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
@@ -2556,24 +2555,27 @@
 
   function _refreshSpDraftRowTotalsDom(idx) {
     const it = spDraftItems[idx];
+    const seeCostDom = _canSeeCostPro();
+    let f = 1;
+    let subEl = null;
+    let baseHppEl = null;
     if (it) {
-      const f = _resolveSpItemFaktor(it);
+      f = _resolveSpItemFaktor(it);
       const q = Math.max(1, Number(it.qty || 1));
       const h = Math.max(0, Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || 0)));
       const obRef = (it.id_obat && !String(it.id_obat).startsWith('CUSTOM-'))
         ? (S().AppState.masterObat || []).find((m) => String(m.id_obat) === String(it.id_obat))
         : null;
       const baseSat = String(it.satuan_dasar_obat || (obRef && (obRef.satuan_1 || obRef.satuan_dasar)) || it.satuan || 'Unit').trim();
-      const subEl = document.getElementById('spDraftSubCell_' + idx);
-      if (subEl) subEl.textContent = S().rp(q * h);
+      subEl = document.getElementById('spDraftSubCell_' + idx);
+      if (subEl) subEl.textContent = seeCostDom ? S().rp(q * h) : '*** Terbatas';
       const baseQtyEl = document.getElementById('spDraftBaseQty_' + idx);
       if (baseQtyEl && f > 1) baseQtyEl.textContent = '= ' + (q * f) + ' ' + baseSat;
-      const baseHppEl = document.getElementById('spDraftBaseHpp_' + idx);
-      if (baseHppEl && f > 1) baseHppEl.textContent = S().rp(Math.round(h / f)) + '/' + baseSat;
+      baseHppEl = document.getElementById('spDraftBaseHpp_' + idx);
+      if (baseHppEl && f > 1) baseHppEl.textContent = seeCostDom ? (S().rp(Math.round(h / f)) + '/' + baseSat) : '*** Terbatas';
     }
     const grand = spDraftItems.reduce((s, r) => s + (Math.max(1, Number(r.qty || 1)) * Math.max(0, Number(r.hpp_terakhir !== undefined ? r.hpp_terakhir : (r.hpp_unit || 0)))), 0);
     const hdrBadge = document.getElementById('spDraftEstTotalBadge');
-    const seeCostDom = _canSeeCostPro();
     if (subEl && it && !seeCostDom) subEl.textContent = '*** Terbatas';
     if (baseHppEl && f > 1 && !seeCostDom) baseHppEl.textContent = '*** Terbatas';
     if (hdrBadge) hdrBadge.textContent = 'TOTAL ' + (seeCostDom ? S().rp(grand) : '*** Terbatas');
@@ -3190,7 +3192,6 @@
       <div class="ons-ws-header">
         <div>
           <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Detail Surat Pesanan &mdash; ${S().esc(sp.no_sp)}</h2>
-          <p class="text-[11px]" style="color:var(--ons-text-soft)">Rincian lengkap data pemesanan obat ke supplier distributor PBF.</p>
         </div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak / Preview A4</button>
@@ -3259,7 +3260,6 @@
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
             <span>Editor Preview Surat Pesanan</span>
           </div>
-          <p class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">Ubah tata letak atau klik langsung teks pada kertas sebelah kanan, lalu simpan agar tidak kembali ke format bawaan.</p>
         </div>
         <button type="button" onclick="window.toggleSpPreviewEditMode('${safeIdJs}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Tutup panel editor">&times;</button>
       </div>
@@ -3491,7 +3491,6 @@
                 : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Format Bawaan</span>')}
             <span id="spPreviewDirtyIndicator" class="${spPreviewDirty ? '' : 'hidden'} px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">Belum Disimpan</span>
           </div>
-          <p class="text-[11px]" style="color:var(--ons-text-soft)">Pratinjau proporsi kertas ${S().esc(cfg.paper_size)} Portrait standar BPOM. Klik <b>Edit Preview</b> untuk mengubah tampilan &amp; menjadikannya preview terbaru.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           ${seeCostPrev ? `<label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
