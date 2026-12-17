@@ -1155,26 +1155,95 @@
 
   const _teleRefillLastSyncByBranch = Object.create(null);
 
-  function _getTeleRefillBranchId() {
+  function _getTeleRefillRawBranchId() {
     const br = String((S() && S().AppState && S().AppState.cabangId) || '').trim();
     const def = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
-    if (!br || br.toUpperCase() === 'ALL') return def;
-    return br;
+    return br || def;
+  }
+
+  function _isTeleRefillAllMode() {
+    return _getTeleRefillRawBranchId().toUpperCase() === 'ALL';
+  }
+
+  function _getTeleRefillBranchId() {
+    const raw = _getTeleRefillRawBranchId();
+    const def = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    if (!raw || raw.toUpperCase() === 'ALL') return def;
+    return raw;
   }
 
   function _getTeleRefillStorageKey() {
     return TELE_REFILL_KEY + '__' + _getTeleRefillBranchId();
   }
 
+  function _collectTeleRefillAllModeUnion() {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const keys = [];
+    const addKey = (k) => {
+      if (k && keys.indexOf(k) === -1) keys.push(k);
+    };
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+          for (let i = 0; i < localStorage.length; i++) {
+            const lk = localStorage.key(i);
+            if (lk && lk.indexOf(TELE_REFILL_KEY + '__') === 0) addKey(lk);
+          }
+        }
+        try {
+          Object.keys(localStorage).forEach((lk) => {
+            if (lk && lk.indexOf(TELE_REFILL_KEY + '__') === 0) addKey(lk);
+          });
+        } catch (_) {}
+        const st = S() && S().AppState;
+        const brList = (st && Array.isArray(st.branchesList) && st.branchesList.length) ? st.branchesList : [defBr, 'ONS-02'];
+        brList.forEach((b) => { if (b) addKey(TELE_REFILL_KEY + '__' + String(b).trim()); });
+        if (localStorage.getItem(TELE_REFILL_KEY + '__' + defBr) === null && localStorage.getItem(TELE_REFILL_KEY) !== null) {
+          addKey(TELE_REFILL_KEY);
+        }
+      }
+    } catch (_) {}
+    const seen = new Set();
+    const union = [];
+    keys.forEach((k) => {
+      try {
+        const raw = localStorage.getItem(k);
+        if (!raw) return;
+        const arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return;
+        arr.forEach((item) => {
+          if (!item || typeof item !== 'object') return;
+          const dedup = item.id ? ('ID:' + String(item.id)) : ('JS:' + JSON.stringify(item));
+          if (!seen.has(dedup)) {
+            seen.add(dedup);
+            union.push(Object.assign({}, item));
+          }
+        });
+      } catch (_) {}
+    });
+    return union;
+  }
+
   function _getTeleRefillList() {
     const st = S() && S().AppState;
+    const isDemo = (typeof API === 'function' && API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
+    if (_isTeleRefillAllMode()) {
+      const sharedArrAll = st && st.sharedSync && Array.isArray(st.sharedSync.tele_refill) ? st.sharedSync.tele_refill : null;
+      if (sharedArrAll) return sharedArrAll.map((x) => Object.assign({}, x));
+      const union = _collectTeleRefillAllModeUnion();
+      if (union.length || !isDemo) return union;
+      return _getTeleRefillSeed();
+    }
     const br = _getTeleRefillBranchId();
     const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
     const branchKey = _getTeleRefillStorageKey();
     const sharedArr = st && st.sharedSync && Array.isArray(st.sharedSync.tele_refill) ? st.sharedSync.tele_refill : null;
     if (sharedArr && _teleRefillLastSyncByBranch[br] !== sharedArr) {
       _teleRefillLastSyncByBranch[br] = sharedArr;
-      try { localStorage.setItem(branchKey, JSON.stringify(sharedArr)); } catch (_) {}
+      try {
+        localStorage.setItem(branchKey, JSON.stringify(sharedArr));
+        if (br === defBr) localStorage.removeItem(TELE_REFILL_KEY);
+      } catch (_) {}
       return sharedArr.map((x) => Object.assign({}, x));
     }
     try {
@@ -1189,6 +1258,7 @@
           const legArr = JSON.parse(rawLegacy);
           if (Array.isArray(legArr)) {
             localStorage.setItem(branchKey, JSON.stringify(legArr));
+            try { localStorage.removeItem(TELE_REFILL_KEY); } catch (_) {}
             return legArr;
           }
         }
@@ -1196,7 +1266,6 @@
     } catch (e) {
       renderCrmWaView._autoFetched = false;
     }
-    const isDemo = (typeof API === 'function' && API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
     if (!isDemo) return [];
     const seed = _getTeleRefillSeed();
     _saveTeleRefillList(seed, true);
@@ -1204,11 +1273,18 @@
   }
 
   function _saveTeleRefillList(list, skipSync) {
+    if (_isTeleRefillAllMode()) {
+      return Promise.reject(new Error('Pilih cabang spesifik terlebih dahulu sebelum mengubah data Tele-Refill.'));
+    }
     const cleanList = Array.isArray(list) ? list : [];
     const br = _getTeleRefillBranchId();
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
     const branchKey = _getTeleRefillStorageKey();
     try {
       localStorage.setItem(branchKey, JSON.stringify(cleanList));
+      if (br === defBr) {
+        try { localStorage.removeItem(TELE_REFILL_KEY); } catch (_) {}
+      }
       const st = S() && S().AppState;
       if (st) {
         if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
@@ -1255,6 +1331,7 @@
   let teleRefillFilterStatus = 'SEMUA';
 
   function _renderTeleRefillSubTab() {
+    const isAllBranchMode = _isTeleRefillAllMode();
     const allList = _getTeleRefillList();
     const today = toLocalYmdCrm_(0);
     const todayMs = new Date(today + 'T00:00:00').getTime();
@@ -1305,7 +1382,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">Tele-Refill Guardian Aktif</span>
-            <button type="button" onclick="ONSViewsOmniCrm.openAddTeleRefillModal()" class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold" title="Daftarkan Pasien Terapi Rutin">
+            <button type="button" onclick="ONSViewsOmniCrm.openAddTeleRefillModal()" ${isAllBranchMode ? 'disabled' : ''} class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="${isAllBranchMode ? 'Pilih cabang spesifik terlebih dahulu' : 'Daftarkan Pasien Terapi Rutin'}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <span>Pasien Terapi Rutin</span>
             </button>
@@ -1358,6 +1435,9 @@
 
       <!-- WORKSTATION CARD: TABEL PANTAUAN TERAPI RUTIN -->
       <div class="ons-card p-4 space-y-4">
+        ${isAllBranchMode ? `<div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
+          <b>Mode Semua Cabang (ALL) — Hanya Baca:</b> Menampilkan gabungan pasien terapi rutin lintas cabang. Pilih cabang spesifik (mis. <code>ONS-01</code> / <code>ONS-02</code>) di bilah atas untuk menambah, memperbarui, atau menghapus jadwal refill.
+        </div>` : ''}
         <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b" style="border-color:var(--ons-border)">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-xs font-bold mr-1" style="color:var(--ons-text-soft)">Filter Countdown:</span>
@@ -1453,8 +1533,8 @@
                           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                           <span>Kirim WA H-3</span>
                         </a>
-                        <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().escJs(p.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Catat Penebusan Baru (+30 Hari)">+30 Hari</button>
-                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" aria-label="Hapus Pasien Terapi Rutin" class="ons-btn ons-btn-danger text-[11px] py-1 px-2" title="Hapus">&times;</button>
+                        <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().escJs(p.id)}')" ${isAllBranchMode ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="Catat Penebusan Baru (+30 Hari)">+30 Hari</button>
+                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" ${isAllBranchMode ? 'disabled' : ''} aria-label="Hapus Pasien Terapi Rutin" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="Hapus">&times;</button>
                       </div>
                     </td>
                   </tr>
@@ -1597,40 +1677,68 @@
     setOmniSearch: (q) => { omniSearchQ = q; if (typeof global.renderActiveViewDebounced === 'function') global.renderActiveViewDebounced(90); else if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     setTeleRefillSearch: (q) => { teleRefillSearchQ = q || ''; if (typeof global.renderActiveViewDebounced === 'function') global.renderActiveViewDebounced(90); else if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     setTeleRefillFilter: (st) => { teleRefillFilterStatus = st || 'SEMUA'; if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
-    renewTeleRefill: async (id) => {
-      const prevList = _getTeleRefillList();
-      const nextList = prevList.map((x) => Object.assign({}, x));
-      const item = nextList.find((x) => x.id === id);
-      if (!item) return;
-      const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
-      const nextHabis = S().localYmd ? S().localYmd(30) : toLocalYmdCrm_(30);
-      item.tgl_tebus = today;
-      item.tgl_habis = nextHabis;
-      const syncRes = await _saveTeleRefillWithRollback(nextList, prevList);
-      if (!syncRes.ok) {
-        global.toast('Gagal memperbarui jadwal refill: ' + syncRes.error, 'err');
-        if (typeof global.renderActiveView === 'function') global.renderActiveView();
-        return;
+    renewTeleRefill: (id) => {
+      if (_isTeleRefillAllMode()) {
+        global.toast('Mode Semua Cabang (ALL) bersifat baca-saja untuk Tele-Refill. Pilih cabang spesifik terlebih dahulu.', 'warning');
+        return Promise.resolve();
       }
-      global.toast('Jadwal refill ' + item.nama_pasien + ' diperbarui +30 hari!', 'ok');
-      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      return withOmniLock('renewTeleRefill:' + id, async () => {
+        const prevList = _getTeleRefillList();
+        const nextList = prevList.map((x) => Object.assign({}, x));
+        const item = nextList.find((x) => x.id === id);
+        if (!item) return;
+        const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
+        const nextHabis = S().localYmd ? S().localYmd(30) : toLocalYmdCrm_(30);
+        item.tgl_tebus = today;
+        item.tgl_habis = nextHabis;
+        const btnKey = "renewTeleRefill('" + S().escJs(id) + "'";
+        _setOmniBtnsBusy(btnKey, true);
+        try {
+          const syncRes = await _saveTeleRefillWithRollback(nextList, prevList);
+          if (!syncRes.ok) {
+            global.toast('Gagal memperbarui jadwal refill: ' + syncRes.error, 'err');
+            if (typeof global.renderActiveView === 'function') global.renderActiveView();
+            return;
+          }
+          global.toast('Jadwal refill ' + item.nama_pasien + ' diperbarui +30 hari!', 'ok');
+          if (typeof global.renderActiveView === 'function') global.renderActiveView();
+        } finally {
+          _setOmniBtnsBusy(btnKey, false);
+        }
+      });
     },
-    deleteTeleRefill: async (id) => {
-      const prevList = _getTeleRefillList();
-      const target = prevList.find((x) => x.id === id);
-      const nameLbl = target ? target.nama_pasien : id;
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Hapus Pantauan Terapi Rutin', plainText: 'Hapus pasien "' + nameLbl + '" dari pantauan terapi rutin?', confirmText: 'Ya, Hapus' }))) return;
-      const nextList = prevList.filter((x) => x.id !== id);
-      const syncRes = await _saveTeleRefillWithRollback(nextList, prevList);
-      if (!syncRes.ok) {
-        global.toast('Gagal menghapus pasien terapi rutin: ' + syncRes.error, 'err');
-        if (typeof global.renderActiveView === 'function') global.renderActiveView();
-        return;
+    deleteTeleRefill: (id) => {
+      if (_isTeleRefillAllMode()) {
+        global.toast('Mode Semua Cabang (ALL) bersifat baca-saja untuk Tele-Refill. Pilih cabang spesifik terlebih dahulu.', 'warning');
+        return Promise.resolve();
       }
-      global.toast('Pasien dihapus dari pantauan terapi rutin.', 'ok');
-      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      return withOmniLock('deleteTeleRefill:' + id, async () => {
+        const prevList = _getTeleRefillList();
+        const target = prevList.find((x) => x.id === id);
+        const nameLbl = target ? target.nama_pasien : id;
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Hapus Pantauan Terapi Rutin', plainText: 'Hapus pasien "' + nameLbl + '" dari pantauan terapi rutin?', confirmText: 'Ya, Hapus' }))) return;
+        const nextList = prevList.filter((x) => x.id !== id);
+        const btnKey = "deleteTeleRefill('" + S().escJs(id) + "'";
+        _setOmniBtnsBusy(btnKey, true);
+        try {
+          const syncRes = await _saveTeleRefillWithRollback(nextList, prevList);
+          if (!syncRes.ok) {
+            global.toast('Gagal menghapus pasien terapi rutin: ' + syncRes.error, 'err');
+            if (typeof global.renderActiveView === 'function') global.renderActiveView();
+            return;
+          }
+          global.toast('Pasien dihapus dari pantauan terapi rutin.', 'ok');
+          if (typeof global.renderActiveView === 'function') global.renderActiveView();
+        } finally {
+          _setOmniBtnsBusy(btnKey, false);
+        }
+      });
     },
     openAddTeleRefillModal: () => {
+      if (_isTeleRefillAllMode()) {
+        global.toast('Mode Semua Cabang (ALL) bersifat baca-saja untuk Tele-Refill. Pilih cabang spesifik terlebih dahulu.', 'warning');
+        return;
+      }
       const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
       const nextHabis = S().localYmd ? S().localYmd(30) : toLocalYmdCrm_(30);
       const members = S().AppState.members || [];
@@ -1694,7 +1802,11 @@
         </div>
       </div>`, '540px');
     },
-    submitAddTeleRefill: async () => {
+    submitAddTeleRefill: () => {
+      if (_isTeleRefillAllMode()) {
+        global.toast('Mode Semua Cabang (ALL) bersifat baca-saja untuk Tele-Refill. Pilih cabang spesifik terlebih dahulu.', 'warning');
+        return Promise.resolve();
+      }
       const nama = ((document.getElementById('trfNama') || {}).value || '').trim();
       const wa = ((document.getElementById('trfWa') || {}).value || '').trim();
       const obat = ((document.getElementById('trfObat') || {}).value || '').trim();
@@ -1703,38 +1815,50 @@
       const tglHabis = (document.getElementById('trfTglHabis') || {}).value || '';
       const prog = (document.getElementById('trfProg') || {}).value || 'Hipertensi';
 
-      if (!nama || !wa || !obat) return global.toast('Nama pasien, nomor WA, dan obat wajib diisi!', 'warning');
+      if (!nama || !wa || !obat) {
+        global.toast('Nama pasien, nomor WA, dan obat wajib diisi!', 'warning');
+        return Promise.resolve();
+      }
       const waDigits = wa.replace(/[^0-9]/g, '');
       if (waDigits.length < 8 || waDigits.length > 16) {
-        return global.toast('Format nomor WhatsApp tidak valid (gunakan 8–16 digit angka, misal 08xxx atau 628xxx).', 'warning');
+        global.toast('Format nomor WhatsApp tidak valid (gunakan 8–16 digit angka, misal 08xxx atau 628xxx).', 'warning');
+        return Promise.resolve();
       }
       const tebMs = tglTebus ? new Date(tglTebus + 'T00:00:00').getTime() : NaN;
       const habMs = tglHabis ? new Date(tglHabis + 'T00:00:00').getTime() : NaN;
       if (!Number.isFinite(tebMs) || !Number.isFinite(habMs) || tebMs > habMs) {
-        return global.toast('Tanggal habis harus valid dan tidak boleh lebih awal dari tanggal tebus terakhir!', 'warning');
+        global.toast('Tanggal habis harus valid dan tidak boleh lebih awal dari tanggal tebus terakhir!', 'warning');
+        return Promise.resolve();
       }
 
-      const prevList = _getTeleRefillList();
-      const nextList = prevList.map((x) => Object.assign({}, x));
-      const newId = 'TRF-' + Date.now().toString(36).toUpperCase();
-      nextList.push({
-        id: newId,
-        nama_pasien: nama,
-        no_wa: wa,
-        nama_obat: obat,
-        aturan_pakai: signa || '1x1 Sehari',
-        tgl_tebus: tglTebus,
-        tgl_habis: tglHabis,
-        status_prb: prog
+      return withOmniLock('submitAddTeleRefill', async () => {
+        const prevList = _getTeleRefillList();
+        const nextList = prevList.map((x) => Object.assign({}, x));
+        const newId = 'TRF-' + Date.now().toString(36).toUpperCase();
+        nextList.push({
+          id: newId,
+          nama_pasien: nama,
+          no_wa: wa,
+          nama_obat: obat,
+          aturan_pakai: signa || '1x1 Sehari',
+          tgl_tebus: tglTebus,
+          tgl_habis: tglHabis,
+          status_prb: prog
+        });
+        _setOmniBtnsBusy('submitAddTeleRefill', true);
+        try {
+          const syncRes = await _saveTeleRefillWithRollback(nextList, prevList);
+          if (!syncRes.ok) {
+            global.toast('Gagal menyimpan pasien terapi rutin ke server: ' + syncRes.error, 'err');
+            return;
+          }
+          S().closeModal();
+          global.toast('Pasien ' + nama + ' berhasil ditambahkan ke Tele-Refill Tracker!', 'ok');
+          if (typeof global.renderActiveView === 'function') global.renderActiveView();
+        } finally {
+          _setOmniBtnsBusy('submitAddTeleRefill', false);
+        }
       });
-      const syncRes = await _saveTeleRefillWithRollback(nextList, prevList);
-      if (!syncRes.ok) {
-        global.toast('Gagal menyimpan pasien terapi rutin ke server: ' + syncRes.error, 'err');
-        return;
-      }
-      S().closeModal();
-      global.toast('Pasien ' + nama + ' berhasil ditambahkan ke Tele-Refill Tracker!', 'ok');
-      if (typeof global.renderActiveView === 'function') global.renderActiveView();
     },
     printTeleRefillReportA4: () => {
       const list = _getTeleRefillList();

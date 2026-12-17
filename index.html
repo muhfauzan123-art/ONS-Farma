@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.153.0"/>
+  <meta name="application-version" content="v18.154.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.153.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.154.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.153.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.153.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.154.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.154.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.153.0"></script>
-  <script src="./js/config.js?v=18.153.0"></script>
-  <script src="./js/struk-engine.js?v=18.153.0"></script>
-  <script src="./js/api-turbo.js?v=18.153.0"></script>
-  <script src="./js/store.js?v=18.153.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.153.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.154.0"></script>
+  <script src="./js/config.js?v=18.154.0"></script>
+  <script src="./js/struk-engine.js?v=18.154.0"></script>
+  <script src="./js/api-turbo.js?v=18.154.0"></script>
+  <script src="./js/store.js?v=18.154.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.154.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1224,6 +1224,34 @@
         adj_meta: 'ONS_ADJ_META_V1'
       };
 
+      function _getTeleRefillLsKeys() {
+        const prefix = _SHARED_LS_MIRROR.tele_refill + '__';
+        const keys = [_SHARED_LS_MIRROR.tele_refill];
+        try {
+          if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && String(k).indexOf(prefix) === 0 && !keys.includes(k)) keys.push(k);
+            }
+          }
+        } catch (_) {}
+        return keys;
+      }
+
+      function _removeTeleRefillLsMirrors() {
+        _getTeleRefillLsKeys().forEach((k) => {
+          try { if (typeof localStorage !== 'undefined') localStorage.removeItem(k); } catch (_) {}
+        });
+      }
+
+      function _getAllSharedMirrorLsKeys() {
+        const out = Object.values(_SHARED_LS_MIRROR).concat(['ons_dash_lost_sales_v1']);
+        _getTeleRefillLsKeys().forEach((k) => {
+          if (!out.includes(k)) out.push(k);
+        });
+        return out;
+      }
+
       function _applySharedKvToLocal(kvKey, val) {
         if (!val || typeof val !== 'object') return;
         const lsKey = _SHARED_LS_MIRROR[kvKey];
@@ -1232,7 +1260,16 @@
         if ((kvKey === 'payroll_config' || kvKey === 'sp_preview_config') && !Array.isArray(val) && Object.keys(val).length === 0) return;
         try {
           if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(lsKey, JSON.stringify(val));
+            if (kvKey === 'tele_refill') {
+              const stCur = typeof ONSStore !== 'undefined' && ONSStore.AppState;
+              const brCur = String((stCur && stCur.cabangId) || '').trim();
+              const defBr = String((window.ONS_CONFIG && window.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+              if (brCur.toUpperCase() === 'ALL') return;
+              const targetBr = brCur || defBr;
+              localStorage.setItem(lsKey + '__' + targetBr, JSON.stringify(val));
+            } else {
+              localStorage.setItem(lsKey, JSON.stringify(val));
+            }
             if (kvKey === 'lost_sales' && Array.isArray(val)) {
               localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(val));
             }
@@ -2401,6 +2438,7 @@
                 if (typeof localStorage !== 'undefined') {
                   localStorage.removeItem(_SHARED_LS_MIRROR[k]);
                   if (k === 'lost_sales') localStorage.removeItem('ons_dash_lost_sales_v1');
+                  if (k === 'tele_refill') _removeTeleRefillLsMirrors();
                 }
               } catch (_) {}
             }
@@ -2570,8 +2608,7 @@
         if (typeof window.renderCrmWaView === 'function') window.renderCrmWaView._autoFetched = false;
         try {
           if (typeof localStorage !== 'undefined') {
-            Object.values(_SHARED_LS_MIRROR).forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
-            localStorage.removeItem('ons_dash_lost_sales_v1');
+            _getAllSharedMirrorLsKeys().forEach((k) => { try { localStorage.removeItem(k); } catch (_) {} });
           }
         } catch (_) {}
         if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
@@ -2857,7 +2894,7 @@
           const prevSharedLs = {};
           try {
             if (typeof localStorage !== 'undefined') {
-              Object.values(_SHARED_LS_MIRROR).concat(['ons_dash_lost_sales_v1']).forEach((lsKey) => {
+              _getAllSharedMirrorLsKeys().forEach((lsKey) => {
                 prevSharedLs[lsKey] = localStorage.getItem(lsKey);
               });
             }
@@ -2887,7 +2924,7 @@
           if (typeof window.onsResetViewDrafts === 'function') window.onsResetViewDrafts();
           try {
             if (typeof localStorage !== 'undefined') {
-              Object.values(_SHARED_LS_MIRROR).concat(['ons_dash_lost_sales_v1']).forEach((lsKey) => {
+              _getAllSharedMirrorLsKeys().forEach((lsKey) => {
                 try { localStorage.removeItem(lsKey); } catch (_) {}
               });
             }
@@ -3165,10 +3202,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.153.0):
+       * Lazy Module Loader ERP (v18.154.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.153.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.154.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4343,7 +4380,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.153.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.154.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
@@ -4523,6 +4560,7 @@
           ].forEach((k) => {
             try { localStorage.removeItem(k); } catch (_) {}
           });
+          _removeTeleRefillLsMirrors();
           if (window.ONSApi && typeof window.ONSApi.clearCachedReads === 'function') {
             window.ONSApi.clearCachedReads();
           }

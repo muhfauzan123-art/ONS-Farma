@@ -3369,9 +3369,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   }
   function _normKasJenisFin(acc) {
     const j = String((acc && acc.jenis) || '').trim().toLowerCase();
-    if (j === 'cash' || j === 'tunai' || j === 'kas') return 'cash';
-    if (j === 'ewallet' || j === 'e-wallet' || j === 'wallet' || j === 'qris') return 'ewallet';
-    if (j === 'bank' || j === 'giro' || j === 'rekening' || j === 'transfer') return 'bank';
+    if (j === 'cash' || j === 'tunai' || j === 'kas' || j === 'kas_tunai') return 'cash';
+    if (j === 'ewallet' || j === 'e-wallet' || j === 'e_wallet' || j === 'wallet' || j === 'qris') return 'ewallet';
+    if (j === 'bank' || j === 'giro' || j === 'rekening' || j === 'transfer' || j === 'transfer_bank') return 'bank';
     const id = String((acc && acc.id_akun) || '').trim().toUpperCase();
     if (id.startsWith('KAS')) return 'cash';
     if (id.startsWith('WALLET') || id.startsWith('QRIS')) return 'ewallet';
@@ -3448,20 +3448,20 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       if (!t) return '';
       const direct = accounts.find((a) => String(a.id_akun || '').toUpperCase() === t);
       if (direct) return direct.id_akun;
-      if (/^(WALLET|QRIS|EWALLET|GOPAY|OVO|DANA)/.test(t)) {
-        const ew = accounts.find((a) => a.jenis === 'ewallet') || accounts.find((a) => a.id_akun === 'WALLET-01');
+      if (/^(WALLET|QRIS|EWALLET|E_WALLET|GOPAY|OVO|DANA)/.test(t)) {
+        const ew = accounts.find((a) => _normKasJenisFin(a) === 'ewallet') || accounts.find((a) => a.id_akun === 'WALLET-01');
         if (ew) return ew.id_akun;
       }
-      if (/^(BANK|EDC|TRANSFER|GIRO|BCA|MANDIRI|BNI|BRI)/.test(t)) {
-        const bk = accounts.find((a) => a.jenis === 'bank') || accounts.find((a) => a.id_akun === 'BANK-01');
+      if (/^(BANK|EDC|TRANSFER_BANK|TRANSFER|GIRO|BCA|MANDIRI|BNI|BRI)/.test(t)) {
+        const bk = accounts.find((a) => _normKasJenisFin(a) === 'bank') || accounts.find((a) => a.id_akun === 'BANK-01');
         if (bk) return bk.id_akun;
       }
       if (/^(KAS_UTAMA|BRANKAS|VAULT|KAS-02)/.test(t)) {
         const br = accounts.find((a) => a.id_akun === 'KAS-02') || accounts.find((a) => /brankas|utama/i.test(a.nama || ''));
         if (br) return br.id_akun;
       }
-      if (/^(KAS|KAS_KASIR|TUNAI|CASH|KAS-01)/.test(t)) {
-        const cs = accounts.find((a) => a.id_akun === 'KAS-01') || accounts.find((a) => a.jenis === 'cash');
+      if (/^(KAS_TUNAI|KAS|KAS_KASIR|TUNAI|CASH|KAS-01)/.test(t)) {
+        const cs = accounts.find((a) => a.id_akun === 'KAS-01') || accounts.find((a) => _normKasJenisFin(a) === 'cash');
         if (cs) return cs.id_akun;
       }
       return '';
@@ -3479,20 +3479,20 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const metLower = String(j.metode || '').toLowerCase().trim();
     const byName = accounts.find((a) => metLower && (metLower === String(a.nama || '').toLowerCase() || metLower.includes(String(a.nama || '').toLowerCase())));
     if (byName) return byName.id_akun;
-    if (/qris|e-?wallet|gopay|ovo|dana|shopeepay|linkaja/.test(metLower)) {
-      const ew = accounts.find((a) => a.jenis === 'ewallet') || accounts.find((a) => a.id_akun === 'WALLET-01');
+    if (metLower === 'qris' || /qris|e-?wallet|gopay|ovo|dana|shopeepay|linkaja/.test(metLower)) {
+      const ew = accounts.find((a) => _normKasJenisFin(a) === 'ewallet') || accounts.find((a) => a.id_akun === 'WALLET-01');
       if (ew) return ew.id_akun;
     }
-    if (/transfer|bank|edc|debit|kredit|bca|mandiri|bni|bri|giro|cek|virtual/.test(metLower)) {
-      const bk = accounts.find((a) => a.jenis === 'bank') || accounts.find((a) => a.id_akun === 'BANK-01');
+    if (metLower === 'transfer_bank' || /transfer|bank|edc|debit|kredit|bca|mandiri|bni|bri|giro|cek|virtual/.test(metLower)) {
+      const bk = accounts.find((a) => _normKasJenisFin(a) === 'bank') || accounts.find((a) => a.id_akun === 'BANK-01');
       if (bk) return bk.id_akun;
     }
     if (/brankas|vault/.test(metLower)) {
       const br = accounts.find((a) => a.id_akun === 'KAS-02') || accounts.find((a) => /brankas/i.test(a.nama || ''));
       if (br) return br.id_akun;
     }
-    if (/tunai|cash|kasir|kas/.test(metLower)) {
-      const cs = accounts.find((a) => a.id_akun === 'KAS-01') || accounts.find((a) => a.jenis === 'cash');
+    if (metLower === 'kas_tunai' || /tunai|cash|kasir|kas/.test(metLower)) {
+      const cs = accounts.find((a) => a.id_akun === 'KAS-01') || accounts.find((a) => _normKasJenisFin(a) === 'cash');
       if (cs) return cs.id_akun;
     }
     return (accounts[0] && accounts[0].id_akun) || 'KAS-01';
@@ -4686,7 +4686,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           ${canFinTab('pnl') ? `<button type="button" onclick="window.setFinanceTab('pnl')" class="ons-dash-tab-btn ${financeTab === 'pnl' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
             <span>Laba-Rugi (P&amp;L)</span>
-            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${financeTab === 'pnl' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${grossMarginPct}%</span>
+            ${(S().canSeeFinancialCost && S().canSeeFinancialCost()) ? `<span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${financeTab === 'pnl' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${grossMarginPct}%</span>` : ''}
           </button>` : ''}
           ${canFinTab('akun-kas') ? `<button type="button" onclick="window.setFinanceTab('akun-kas')" class="ons-dash-tab-btn ${financeTab === 'akun-kas' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
@@ -5772,13 +5772,15 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const nom = window.parseNumber ? window.parseNumber((document.getElementById('jrInlineNom') || {}).value || 0) : Number((document.getElementById('jrInlineNom') || {}).value || 0);
       if (!kat.trim() || nom <= 0) throw new Error('Isi keterangan & nominal kas valid (>0).');
       const chosenAkun = String((document.getElementById('jrInlineAkun') || {}).value || '').trim() || _defaultCashAkunFin();
+      const rawRefInline = String((document.getElementById('jrInlineRef') || {}).value || '').replace(/\s*\[AKUN:[^\]]*\]/gi, '').trim();
       await API().callApi('finance.saveJurnal', {
         jenis_trx: (document.getElementById('jrInlineJenis') || {}).value || 'KELUAR_OPERASIONAL',
         kategori: kat.trim(),
         nominal: nom,
         periode_bulan: _witaYmNowFin(),
         metode: _resolveMetodeFromAkunFin(chosenAkun),
-        id_akun: chosenAkun
+        id_akun: chosenAkun,
+        referensi_id: (rawRefInline || '-') + ' [AKUN:' + chosenAkun + ']'
       }, { isWrite: true });
       global.toast('Jurnal kas tersimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -6319,13 +6321,15 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     try {
       if (S().getRole && S().getRole() !== 'Pemilik') throw new Error('Akses dibatasi: hanya Pemilik yang berwenang menyimpan jurnal keuangan manual.');
       const chosenAkun = String((document.getElementById('jrAkun') || {}).value || '').trim() || _defaultCashAkunFin();
+      const rawRefModal = String((document.getElementById('jrRef') || {}).value || '').replace(/\s*\[AKUN:[^\]]*\]/gi, '').trim();
       await API().callApi('finance.saveJurnal', {
         jenis_trx: document.getElementById('jrJenis')?.value || 'KELUAR_OPERASIONAL',
         kategori: document.getElementById('jrKat')?.value || '',
         nominal: window.parseNumber ? window.parseNumber(document.getElementById('jrNom')?.value || 0) : Number(document.getElementById('jrNom')?.value || 0),
         periode_bulan: _witaYmNowFin(),
         metode: _resolveMetodeFromAkunFin(chosenAkun),
-        id_akun: chosenAkun
+        id_akun: chosenAkun,
+        referensi_id: (rawRefModal || '-') + ' [AKUN:' + chosenAkun + ']'
       }, { isWrite: true });
       S().closeModal();
       global.toast('Jurnal keuangan tersimpan!', 'ok');
@@ -6835,7 +6839,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           </table>
         </div>
       </div>` : `<div class="ons-card p-4 space-y-4 text-xs">
-        <div class="p-3 rounded-xl border space-y-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+        ${(S().getRole && S().getRole() === 'Pemilik') ? `<div class="p-3 rounded-xl border space-y-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
           <h3 class="font-bold text-sm">Pemindai Templat Google Docs / Sheets / Slides ({{...}})</h3>
           <p style="color:var(--ons-text-soft)">Tempel ID File Google Docs/Sheets/Slides Anda untuk memindai tag <code>{{PLACEHOLDER}}</code> secara otomatis dan membuat form isian surat.</p>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -6847,7 +6851,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             </div>
           </div>
           <div id="deScanResultBox" class="hidden p-2.5 rounded-lg border bg-white/60 dark:bg-black/20"></div>
-        </div>
+        </div>` : `<div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200">
+          <b>Pemindaian Templat Baru (ID File Drive):</b> Dibatasi khusus <b>Pemilik</b> sesuai kebijakan akses server. Anda dapat langsung menggunakan seluruh templat aktif terdaftar di bawah untuk membuat dan menandatangani dokumen resmi.
+        </div>`}
         <h3 class="font-bold text-sm">Templat Terdaftar ({{...}} + Modifier |kapital, |rupiah, |terbilang, |tanggal)</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           ${tpls.length ? tpls.map((t) => `<div class="p-3 rounded-xl border space-y-2">
@@ -6856,7 +6862,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <button onclick="window.openCreateDocModal('${S().escJs(t.Kode)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Buat Surat &rarr;</button>
             </div>
             <div style="color:var(--ons-text-soft)">Placeholder: ${S().esc(t.PlaceholderJson)}</div>
-          </div>`).join('') : '<div class="col-span-full p-6 text-center rounded-xl border border-dashed text-xs" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Belum ada templat surat terdaftar. Tempel ID file Google Docs/Sheets/Slides di atas untuk memindai templat.</div>'}
+          </div>`).join('') : `<div class="col-span-full p-6 text-center rounded-xl border border-dashed text-xs" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${(S().getRole && S().getRole() === 'Pemilik') ? 'Belum ada templat surat terdaftar. Tempel ID file Google Docs/Sheets/Slides di atas untuk memindai templat.' : 'Belum ada templat surat terdaftar. Hubungi Pemilik untuk mendaftarkan templat Google Docs/Sheets/Slides.'}</div>`}
         </div>
       </div>`}
     </div>`;
@@ -6895,6 +6901,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   global.runDocScanTemplate = async () => {
+    if (S().getRole && S().getRole() !== 'Pemilik') {
+      return global.toast('Akses dibatasi: pemindaian & pendaftaran ID File Drive templat baru khusus Pemilik.', 'warn');
+    }
     const fileId = (document.getElementById('deScanFileId') || {}).value || '';
     const nama = (document.getElementById('deScanNama') || {}).value || 'Templat Baru';
     const jenis = (document.getElementById('deScanJenis') || {}).value || 'Google Docs';
@@ -9859,8 +9868,8 @@ S. 2 dd 1 tab p.c
     const pajak = Math.round(omzet * 0.005);
     const eat = ebit - pajak;
     const kasAccounts = _computeKasAccountsWithBalance(st);
-    const kasTunaiTotal = kasAccounts.filter((a) => a.jenis === 'cash').reduce((s, a) => s + Number(a.saldo_saat_ini || 0), 0);
-    const bankWalletTotal = kasAccounts.filter((a) => a.jenis !== 'cash').reduce((s, a) => s + Number(a.saldo_saat_ini || 0), 0);
+    const kasTunaiTotal = kasAccounts.filter((a) => _normKasJenisFin(a) === 'cash').reduce((s, a) => s + Number(a.saldo_saat_ini || 0), 0);
+    const bankWalletTotal = kasAccounts.filter((a) => _normKasJenisFin(a) !== 'cash').reduce((s, a) => s + Number(a.saldo_saat_ini || 0), 0);
     const kasTotal = kasTunaiTotal + bankWalletTotal;
     // v18.139 (Paket 18 #11): status piutang terbuka diselaraskan dengan tab Piutang (termasuk piutang manual).
     const piutangUsaha = (st.piutangPelanggan || []).filter((p) => inFinBranch(p) && _isOpenPiutangFin(p)).reduce((s, p) => s + Math.max(0, Number(p.sisa_piutang || 0)), 0)
@@ -11293,19 +11302,28 @@ S. 2 dd 1 tab p.c
     if (typeof global.renderActiveView === 'function') global.renderActiveView();
   };
 
-  global.savePosRoundingSettings = () => {
+  global.savePosRoundingSettings = async () => {
     if (S().getRole && !['Pemilik', 'APJ'].includes(S().getRole())) {
       return global.toast('Akses dibatasi: hanya Pemilik atau APJ yang dapat mengubah pembulatan kasir POS.', 'warn');
     }
+    const prevCfg = (typeof S().getPosRoundingConfig === 'function') ? S().getPosRoundingConfig() : null;
+    const prevSettings = (typeof S().getStoreSettings === 'function') ? Object.assign({}, S().getStoreSettings()) : null;
     const { nominal, arah } = _readRoundingInputs();
     if (typeof S().savePosRoundingConfig === 'function') {
       S().savePosRoundingConfig({ nominal, arah });
     }
-    if (typeof S().syncConfigPatch === 'function') {
-      S().syncConfigPatch({ pos_rounding: { nominal, arah }, pembulatan_kasir: nominal, arah_pembulatan: arah });
+    try {
+      if (typeof S().syncConfigPatch === 'function') {
+        await S().syncConfigPatch({ pos_rounding: { nominal, arah }, pembulatan_kasir: nominal, arah_pembulatan: arah });
+      }
+      if (typeof global.simulasiPosRounding === 'function') global.simulasiPosRounding();
+      global.toast(nominal > 0 ? `Pembulatan POS diatur ke kelipatan ${S().rp(nominal)} (${arah}).` : 'Pembulatan otomatis POS dinonaktifkan.', 'ok');
+    } catch (e) {
+      if (prevCfg && typeof S().savePosRoundingConfig === 'function') S().savePosRoundingConfig(prevCfg);
+      if (prevSettings && typeof S().setStoreSettings === 'function') S().setStoreSettings(prevSettings);
+      if (typeof global.simulasiPosRounding === 'function') global.simulasiPosRounding();
+      global.toast('Gagal menyinkronkan pembulatan POS ke server: ' + ((e && e.message) || e || 'kesalahan jaringan'), 'err');
     }
-    if (typeof global.simulasiPosRounding === 'function') global.simulasiPosRounding();
-    global.toast(nominal > 0 ? `Pembulatan POS diatur ke kelipatan ${S().rp(nominal)} (${arah}).` : 'Pembulatan otomatis POS dinonaktifkan.', 'ok');
   };
   global.savePosRoundingConfig = global.savePosRoundingSettings;
 
@@ -12367,7 +12385,13 @@ S. 2 dd 1 tab p.c
     `, '480px');
   };
 
-  global.saveAnlPoConfig = (lead, review, buf) => {
+  global.saveAnlPoConfig = async (lead, review, buf) => {
+    const prevLead = anlPoLeadTime;
+    const prevRev = anlPoReviewPeriod;
+    const prevBuf = anlPoBufferPct;
+    let prevRaw = null;
+    try { prevRaw = localStorage.getItem('ons_anl_po_cfg'); } catch (_) {}
+    const prevSettings = (typeof S().getStoreSettings === 'function') ? Object.assign({}, S().getStoreSettings()) : null;
     anlPoLeadTime = Math.max(1, Number(lead || 3));
     anlPoReviewPeriod = Math.max(1, Number(review || 14));
     anlPoBufferPct = Math.max(0, Number(buf || 20));
@@ -12375,10 +12399,24 @@ S. 2 dd 1 tab p.c
     try {
       localStorage.setItem('ons_anl_po_cfg', JSON.stringify(poCfg));
     } catch (e) {}
-    if (typeof S().syncConfigPatch === 'function') S().syncConfigPatch({ anl_po_cfg: poCfg });
-    S().closeModal();
-    global.toast('Konfigurasi PO berhasil disimpan & disinkronkan!', 'ok');
-    global.renderActiveView();
+    try {
+      if (typeof S().syncConfigPatch === 'function') {
+        await S().syncConfigPatch({ anl_po_cfg: poCfg });
+      }
+      S().closeModal();
+      global.toast('Konfigurasi PO berhasil disimpan & disinkronkan!', 'ok');
+      global.renderActiveView();
+    } catch (e) {
+      anlPoLeadTime = prevLead;
+      anlPoReviewPeriod = prevRev;
+      anlPoBufferPct = prevBuf;
+      try {
+        if (prevRaw === null) localStorage.removeItem('ons_anl_po_cfg');
+        else localStorage.setItem('ons_anl_po_cfg', prevRaw);
+      } catch (_) {}
+      if (prevSettings && typeof S().setStoreSettings === 'function') S().setStoreSettings(prevSettings);
+      global.toast('Gagal menyinkronkan konfigurasi PO ke server: ' + ((e && e.message) || e || 'kesalahan jaringan'), 'err');
+    }
   };
 
   global.generateAutoPoFromAnalysis = () => {
@@ -12940,7 +12978,12 @@ S. 2 dd 1 tab p.c
     else if (usersTab === 'jadwal') contentHtml = _renderUsersJadwalSubTab();
     else if (usersTab === 'presensi') contentHtml = _renderUsersPresensiSubTab();
     else if (usersTab === 'shift') contentHtml = _renderUsersShiftSubTab();
-    else if (usersTab === 'log') contentHtml = _renderUsersLogSubTab();
+    else if (usersTab === 'log') {
+      if (!_auditLastLoadedTs && !(settingsCache.audit && settingsCache.audit.length) && !(Array.isArray(st.auditLogs) && st.auditLogs.length)) {
+        global.loadAuditLogsBundle(false);
+      }
+      contentHtml = _renderUsersLogSubTab();
+    }
 
     return `
       <div class="space-y-4 ons-view-enter">
@@ -13623,23 +13666,71 @@ S. 2 dd 1 tab p.c
     return seeded;
   }
 
-  function _savePresensiLogs(logs, skipSync) {
+  function _savePresensiLogs(logs, skipSync, opts) {
     let out = Array.isArray(logs) ? logs : [];
     try {
       const isSup = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+      const curUid = String((S().AppState && S().AppState.user && S().AppState.user.id_user) || '');
+      const todayWita = _localYmdFin();
+      const newLogId = opts && opts.newLogId ? String(opts.newLogId) : '';
+      const isKasirEditableRow = (x) => {
+        if (!x || typeof x !== 'object') return false;
+        if (newLogId && String(x.id_presensi || x.id || '') === newLogId) return true;
+        if (curUid && String(x.id_user || '') !== curUid) return false;
+        const kor = String(x.koreksi_oleh === null || x.koreksi_oleh === undefined ? '' : x.koreksi_oleh).trim();
+        if (kor && kor !== 'null') return false;
+        const outTime = String(x.jam_pulang || x.jam_keluar || '').trim();
+        if (outTime && outTime !== '-') return false;
+        const ymd = _localYmdFin(x.tgl || x.tanggal || '');
+        if (ymd && ymd !== todayWita) return false;
+        return true;
+      };
       let raw = JSON.stringify(out);
-      if (isSup && (raw.length > 36000 || out.some((x, idx) => idx >= 3 && x && x.foto_presensi))) {
-        out = out.map((x, idx) => {
-          if (!x || typeof x !== 'object') return x;
-          if (idx >= 3 && x.foto_presensi) return Object.assign({}, x, { foto_presensi: '' });
-          if (typeof x.foto_presensi === 'string' && x.foto_presensi.length > 3000) return Object.assign({}, x, { foto_presensi: '' });
-          return x;
-        });
-        raw = JSON.stringify(out);
-      }
-      if (raw.length > 38000 && out[0] && out[0].foto_presensi) {
-        out = out.map((x, idx) => (idx === 0 && x && x.foto_presensi ? Object.assign({}, x, { foto_presensi: '' }) : x));
-        raw = JSON.stringify(out);
+      if (isSup) {
+        if (raw.length > 36000 || out.some((x, idx) => idx >= 3 && x && x.foto_presensi)) {
+          out = out.map((x, idx) => {
+            if (!x || typeof x !== 'object') return x;
+            if (idx >= 3 && x.foto_presensi) return Object.assign({}, x, { foto_presensi: '' });
+            if (typeof x.foto_presensi === 'string' && x.foto_presensi.length > 3000) return Object.assign({}, x, { foto_presensi: '', foto_nama: '' });
+            return x;
+          });
+          raw = JSON.stringify(out);
+        }
+        if (raw.length > 38000) {
+          for (let i = out.length - 1; i >= 0 && raw.length > 38000; i--) {
+            if (out[i] && out[i].foto_presensi) {
+              out = out.map((x, idx) => (idx === i ? Object.assign({}, x, { foto_presensi: '', foto_nama: '' }) : x));
+              raw = JSON.stringify(out);
+            }
+          }
+        }
+      } else {
+        const hasOversizedEditable = out.some((x) => isKasirEditableRow(x) && typeof x.foto_presensi === 'string' && x.foto_presensi.length > 3000);
+        const hasMultiRowEditable = out.some((x, idx) => idx >= 3 && isKasirEditableRow(x) && x.foto_presensi);
+        if (hasOversizedEditable || raw.length > 36000 || hasMultiRowEditable) {
+          out = out.map((x, idx) => {
+            if (!isKasirEditableRow(x)) return x;
+            if (typeof x.foto_presensi === 'string' && x.foto_presensi.length > 3000) {
+              return Object.assign({}, x, { foto_presensi: '', foto_nama: '' });
+            }
+            if ((idx >= 3 || raw.length > 36000) && x.foto_presensi) {
+              const isJustAdded = Boolean(newLogId && String(x.id_presensi || x.id || '') === newLogId);
+              if (idx >= 3 || !isJustAdded) {
+                return Object.assign({}, x, { foto_presensi: '' });
+              }
+            }
+            return x;
+          });
+          raw = JSON.stringify(out);
+        }
+        if (raw.length > 38000) {
+          for (let i = out.length - 1; i >= 0 && raw.length > 38000; i--) {
+            if (isKasirEditableRow(out[i]) && out[i].foto_presensi) {
+              out = out.map((x, idx) => (idx === i ? Object.assign({}, x, { foto_presensi: '', foto_nama: '' }) : x));
+              raw = JSON.stringify(out);
+            }
+          }
+        }
       }
       localStorage.setItem(PRESENSI_KEY, raw);
     } catch (_) {}
@@ -14462,7 +14553,7 @@ S. 2 dd 1 tab p.c
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="window.renderActiveView()" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5 shadow-sm" title="Segarkan Log">
+            <button type="button" onclick="window.loadAuditLogsBundle(true)" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5 shadow-sm" title="Segarkan Log">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
               <span>Segarkan Log</span>
             </button>
@@ -14930,12 +15021,33 @@ S. 2 dd 1 tab p.c
 
       const allDir = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
       const di = allDir.findIndex((u) => String(u.id_user) === String(idUser));
-      if (di >= 0) allDir[di].hak_akses = nextPerms;
+      if (di >= 0) {
+        allDir[di].hak_akses = nextPerms.slice();
+        allDir[di].jadwal_delegated = Boolean(allow);
+      }
       if (settingsCache.users) {
         const si = settingsCache.users.findIndex((u) => String(u.id_user) === String(idUser));
-        if (si >= 0) settingsCache.users[si].hak_akses = nextPerms;
+        if (si >= 0) {
+          settingsCache.users[si].hak_akses = nextPerms.slice();
+          settingsCache.users[si].jadwal_delegated = Boolean(allow);
+        }
       }
-      if (res && res.rbac_permissions) S().AppState.rbacPermissions = res.rbac_permissions;
+      if (Array.isArray(S().AppState.pengguna)) {
+        const pi = S().AppState.pengguna.findIndex((u) => String(u.id_user) === String(idUser));
+        if (pi >= 0) {
+          S().AppState.pengguna[pi].hak_akses = nextPerms.slice();
+          S().AppState.pengguna[pi].jadwal_delegated = Boolean(allow);
+        }
+      }
+      target.hak_akses = nextPerms.slice();
+      target.jadwal_delegated = Boolean(allow);
+      if (res && res.rbac_permissions) {
+        S().AppState.rbacPermissions = res.rbac_permissions;
+      } else {
+        if (!S().AppState.rbacPermissions || typeof S().AppState.rbacPermissions !== 'object') S().AppState.rbacPermissions = {};
+        if (target.id_user) S().AppState.rbacPermissions[target.id_user] = nextPerms.slice();
+        if (target.username) S().AppState.rbacPermissions[String(target.username).toLowerCase()] = nextPerms.slice();
+      }
       global.toast(`${target.nama_lengkap} ${allow ? 'kini diizinkan mengisi Jadwal Kerja!' : 'izin ubah jadwal dicabut.'}`, 'ok');
       window.openDelegateJadwalModal();
     } catch (e) {
@@ -15627,15 +15739,24 @@ S. 2 dd 1 tab p.c
     const catatan = document.getElementById('inpPrsCatatan')?.value || '';
 
     let fotoDataUrl = '';
+    let fotoNama = fotoFile ? String(fotoFile.name || 'selfie.jpg') : '';
+    let fotoDroppedOverLimit = false;
     if (fotoFile && typeof S().compressImageFile === 'function') {
       try {
         fotoDataUrl = await S().compressImageFile(fotoFile, 140, 0.55);
         if (typeof fotoDataUrl === 'string' && fotoDataUrl.length > 3000) {
           fotoDataUrl = '';
+          fotoNama = '';
+          fotoDroppedOverLimit = true;
+        } else if (!fotoDataUrl) {
+          fotoNama = '';
         }
       } catch (_) {
         fotoDataUrl = '';
+        fotoNama = '';
       }
+    } else if (fotoFile) {
+      fotoNama = '';
     }
 
     const user = (!isSupPrs && curUidPrs)
@@ -15660,14 +15781,17 @@ S. 2 dd 1 tab p.c
       status: m.status,
       catatan: catatan || 'Presensi tercatat',
       gps_coords: gpsCoords,
-      foto_nama: fotoFile ? String(fotoFile.name || 'selfie.jpg') : '',
+      foto_nama: fotoNama,
       foto_presensi: fotoDataUrl,
       koreksi_oleh: null,
       updated_at: new Date().toISOString()
     };
     logs.unshift(newLog);
-    _savePresensiLogs(logs);
+    _savePresensiLogs(logs, false, { newLogId: newLog.id_presensi });
     S().closeModal();
+    if (fotoDroppedOverLimit) {
+      global.toast('Foto selfie melebihi batas ukuran kompresi (3000 karakter) sehingga lampiran foto dilepas.', 'warn');
+    }
     global.toast(`Presensi ${user.nama_lengkap} berhasil disimpan (${m.durasiStr}).`, 'ok');
     global.renderActiveView();
   };
@@ -16993,12 +17117,17 @@ S. 2 dd 1 tab p.c
               ? existingTarget.hak_akses.slice()
               : _resolveRoleBasePerms(internalRole, matchedCustom))));
 
+      let jadwalDelegatedFlag = false;
       if (!isBuiltInSupervisor) {
+        const roleBasePerms = _resolveRoleBasePerms(internalRole, matchedCustom);
+        const roleHasJadwal = roleBasePerms.includes('users:jadwal') || roleBasePerms.includes('users');
         basePerms = basePerms.filter((p) => !KASIR_LOCKED_PERM_KEYS.has(p));
         if (allowJadwal) {
           if (!basePerms.includes('users:jadwal')) basePerms.push('users:jadwal');
+          jadwalDelegatedFlag = !roleHasJadwal || Boolean(existingTarget && existingTarget.jadwal_delegated === true);
         } else {
           basePerms = basePerms.filter((p) => p !== 'users:jadwal' && p !== 'users');
+          jadwalDelegatedFlag = false;
         }
       }
 
@@ -17042,6 +17171,7 @@ S. 2 dd 1 tab p.c
         no_hp: noHp,
         is_buyer_po: isBuyerPo,
         hak_akses: basePerms,
+        jadwal_delegated: isBuiltInSupervisor ? false : jadwalDelegatedFlag,
         status_aktif: payload.status_aktif
       };
 
@@ -17221,6 +17351,7 @@ S. 2 dd 1 tab p.c
     };
     const isCashierBuiltIn = Boolean(isBuiltIn && ['kasir', 'cashier'].includes(String(normRoleKey || '').trim().toLowerCase()));
     const allowPerUserJadwalPreserve = isCashierBuiltIn || !isBuiltIn;
+    const prevRoleHadJadwal = Boolean(renameOpts && renameOpts.prevRoleHadJadwal);
     const _userHasExplicitJadwal = (uObj, dirM, cacheM) => {
       if (!uObj) return false;
       const rbacMap = S().AppState && S().AppState.rbacPermissions;
@@ -17234,12 +17365,19 @@ S. 2 dd 1 tab p.c
       if (cacheM && Array.isArray(cacheM.hak_akses)) pools.push(cacheM.hak_akses);
       return pools.some((arr) => arr.includes('users:jadwal'));
     };
+    const _isJadwalExplicitPerUser = (uObj, dirM, cacheM) => {
+      if (!allowPerUserJadwalPreserve || checkedPerms.includes('users:jadwal')) return false;
+      if (!_userHasExplicitJadwal(uObj, dirM, cacheM)) return false;
+      const hasExplicitFlag = [uObj, dirM, cacheM].some((x) => x && x.jadwal_delegated === true);
+      if (hasExplicitFlag) return true;
+      return !prevRoleHadJadwal;
+    };
     const prevMap = new Map();
     const userPermsMap = new Map();
     matchedStaff.forEach((u) => {
       const cacheMatch = _findCacheMatch(u);
       const dirMatch = _findDirMatch(u);
-      const hadPerUserJadwal = allowPerUserJadwalPreserve && !checkedPerms.includes('users:jadwal') && _userHasExplicitJadwal(u, dirMatch, cacheMatch);
+      const hadPerUserJadwal = _isJadwalExplicitPerUser(u, dirMatch, cacheMatch);
       const userPerms = hadPerUserJadwal ? checkedPerms.concat(['users:jadwal']) : checkedPerms.slice();
       userPermsMap.set(u, userPerms);
       prevMap.set(u, {
@@ -17284,7 +17422,7 @@ S. 2 dd 1 tab p.c
       ? (!String(curU.custom_role || '').trim() && (normRoleKey.includes('apj') ? ['apj', 'apoteker penanggung jawab'].includes(curRoleLow) : ['kasir', 'cashier'].includes(curRoleLow)))
       : (_userMatchesCustomRole(curU, normRoleKey) || (origCustomNorm && _userMatchesCustomRole(curU, origCustomNorm)))) : false;
     if (curU && curMatch) {
-      const curHadJadwal = allowPerUserJadwalPreserve && !checkedPerms.includes('users:jadwal') && _userHasExplicitJadwal(curU, null, null);
+      const curHadJadwal = _isJadwalExplicitPerUser(curU, _findDirMatch(curU), _findCacheMatch(curU));
       curU.hak_akses = curHadJadwal ? checkedPerms.concat(['users:jadwal']) : checkedPerms.slice();
       if (nextCustomName) {
         curU.custom_role = nextCustomName;
@@ -17434,9 +17572,14 @@ S. 2 dd 1 tab p.c
         if (!dup) allStaffPool.push(cu);
       });
 
+      let prevRoleHadJadwal = false;
       if (isBuiltinKasirEdit) {
         isBuiltIn = true;
         const ovr = Object.assign({}, _getRolePermsOverridesMap());
+        const prevCashierPerms = Array.isArray(ovr.cashier)
+          ? ovr.cashier
+          : ((S().DEFAULT_ROLE_PERMS && Array.isArray(S().DEFAULT_ROLE_PERMS.Kasir)) ? S().DEFAULT_ROLE_PERMS.Kasir : []);
+        prevRoleHadJadwal = prevCashierPerms.includes('users:jadwal') || prevCashierPerms.includes('users');
         ovr.cashier = checkedPerms;
         try { localStorage.setItem('ons_role_perms_overrides', JSON.stringify(ovr)); } catch (_) {}
         patchObj = { role_perms_overrides: ovr };
@@ -17447,6 +17590,9 @@ S. 2 dd 1 tab p.c
           ? customRoles.findIndex((r) => String((r && r.name) || '').trim().toLowerCase() === origNorm || String((r && r.id) || '').trim().toLowerCase() === origNorm)
           : -1;
         const existIdx = customRoles.findIndex((r) => String((r && r.name) || '').trim().toLowerCase() === norm || String((r && r.id) || '').trim().toLowerCase() === norm);
+        const prevCustomRole = origIdx >= 0 ? customRoles[origIdx] : null;
+        const prevCustomPerms = (prevCustomRole && Array.isArray(prevCustomRole.perms)) ? prevCustomRole.perms : [];
+        prevRoleHadJadwal = prevCustomPerms.includes('users:jadwal') || prevCustomPerms.includes('users');
         const roleObj = { id: name, name, status: 'Aktif', perms: checkedPerms };
 
         if (origIdx >= 0) {
@@ -17491,7 +17637,7 @@ S. 2 dd 1 tab p.c
         checkedPerms,
         isBuiltIn,
         norm,
-        !isBuiltIn ? { nextCustomRoleName: name, origCustomNorm: origNorm } : null
+        !isBuiltIn ? { nextCustomRoleName: name, origCustomNorm: origNorm, prevRoleHadJadwal } : { prevRoleHadJadwal }
       );
       S().closeModal();
       if (propRes && propRes.failedUsers && propRes.failedUsers.length) {
@@ -18495,7 +18641,8 @@ S. 2 dd 1 tab p.c
     try {
       localStorage.setItem('ons_payment_channels_v1', JSON.stringify(list));
     } catch (e) {}
-    if (typeof S().syncConfigPatch === 'function') S().syncConfigPatch({ payment_channels: list });
+    if (typeof S().syncConfigPatch === 'function') return Promise.resolve(S().syncConfigPatch({ payment_channels: list }));
+    return Promise.resolve({ ok: true });
   }
 
   global.setPaymentChannelSearch = (q) => {
@@ -18645,6 +18792,9 @@ S. 2 dd 1 tab p.c
   };
 
   global.savePaymentChannelFromModal = async () => {
+    let prevPayRaw = null;
+    let prevPayCaptured = false;
+    let prevPaySettings = null;
     try {
       if (!['Pemilik', 'APJ'].includes(S().getRole())) {
         throw new Error('Akses dibatasi: hanya Pemilik/APJ yang dapat mengubah metode pembayaran.');
@@ -18659,6 +18809,14 @@ S. 2 dd 1 tab p.c
       if (!nama) throw new Error('Nama metode pembayaran wajib diisi.');
       if (!deskripsi) throw new Error('Deskripsi metode pembayaran wajib diisi.');
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan konfigurasi saluran pembayaran "' + nama + '"?'))) return;
+
+      try {
+        if (typeof localStorage !== 'undefined') {
+          prevPayRaw = localStorage.getItem('ons_payment_channels_v1');
+          prevPayCaptured = true;
+        }
+      } catch (_) {}
+      prevPaySettings = (typeof S().getStoreSettings === 'function') ? Object.assign({}, S().getStoreSettings()) : null;
 
       const list = getPaymentChannelsList();
       if (id) {
@@ -18689,12 +18847,21 @@ S. 2 dd 1 tab p.c
           status: 'Aktif'
         });
       }
-      savePaymentChannelsList(list);
+      await savePaymentChannelsList(list);
       S().closeModal();
       ONSStore.toast(`Metode pembayaran "${nama}" berhasil disimpan!`, 'ok');
       global.renderActiveView();
     } catch (e) {
-      ONSStore.toast(e.message, 'err');
+      if (prevPayCaptured && typeof localStorage !== 'undefined') {
+        try {
+          if (prevPayRaw === null) localStorage.removeItem('ons_payment_channels_v1');
+          else localStorage.setItem('ons_payment_channels_v1', prevPayRaw);
+        } catch (_) {}
+      }
+      if (prevPaySettings && typeof S().setStoreSettings === 'function') {
+        S().setStoreSettings(prevPaySettings);
+      }
+      ONSStore.toast((e && e.message) || 'Gagal menyimpan metode pembayaran.', 'err');
     }
   };
 
@@ -18775,10 +18942,32 @@ S. 2 dd 1 tab p.c
       cancelText: 'Batal'
     });
     if (ok) {
+      let prevPayRaw = null;
+      let prevPayCaptured = false;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          prevPayRaw = localStorage.getItem('ons_payment_channels_v1');
+          prevPayCaptured = true;
+        }
+      } catch (_) {}
+      const prevPaySettings = (typeof S().getStoreSettings === 'function') ? Object.assign({}, S().getStoreSettings()) : null;
       const remaining = list.filter((p) => p.id !== targetId);
-      savePaymentChannelsList(remaining);
-      ONSStore.toast(`Saluran pembayaran "${item.nama}" dihapus!`, 'ok');
-      global.renderActiveView();
+      try {
+        await savePaymentChannelsList(remaining);
+        ONSStore.toast(`Saluran pembayaran "${item.nama}" dihapus!`, 'ok');
+        global.renderActiveView();
+      } catch (e) {
+        if (prevPayCaptured && typeof localStorage !== 'undefined') {
+          try {
+            if (prevPayRaw === null) localStorage.removeItem('ons_payment_channels_v1');
+            else localStorage.setItem('ons_payment_channels_v1', prevPayRaw);
+          } catch (_) {}
+        }
+        if (prevPaySettings && typeof S().setStoreSettings === 'function') {
+          S().setStoreSettings(prevPaySettings);
+        }
+        ONSStore.toast('Gagal menyinkronkan penghapusan metode pembayaran ke server: ' + ((e && e.message) || e || 'kesalahan jaringan'), 'err');
+      }
     }
   };
 
@@ -19565,7 +19754,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.153.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.154.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -21048,33 +21237,60 @@ S. 2 dd 1 tab p.c
     }
   };
 
-  global.toggleMultiBranchMode = (enabled) => {
+  global.toggleMultiBranchMode = async (enabled) => {
     if (S().getRole && S().getRole() !== 'Pemilik') {
       return global.toast('Akses dibatasi: hanya Pemilik yang dapat mengubah mode Multi-Cabang.', 'warn');
     }
     if (!S().setMultiBranchMode) return;
+    const st = S().AppState || {};
+    const prevMulti = Boolean(st.multiCabangAktif);
+    const prevBranches = Array.isArray(st.branchesList) ? st.branchesList.slice() : ['ONS-01'];
+    const prevCabangId = st.cabangId || 'ONS-01';
+    let prevSesCabang = null;
+    try {
+      const curSes = (typeof API === 'function' && API() && typeof API().getSession === 'function') ? API().getSession() : null;
+      if (curSes && curSes.cabang_id !== undefined) prevSesCabang = curSes.cabang_id;
+    } catch (_) {}
+    const prevSettings = (typeof S().getStoreSettings === 'function') ? Object.assign({}, S().getStoreSettings()) : null;
+
     const mbRes = S().setMultiBranchMode(!!enabled);
-    let patchResult = null;
-    if (typeof S().syncConfigPatch === 'function') {
-      patchResult = S().syncConfigPatch({ multi_cabang: !!(mbRes && mbRes.multi_cabang), branches_list: (mbRes && mbRes.branches) || ['ONS-01'] });
-    } else if (typeof S().setStoreSettings === 'function') {
-      S().setStoreSettings({ multi_cabang: !!(mbRes && mbRes.multi_cabang), branches_list: (mbRes && mbRes.branches) || ['ONS-01'] });
+    const patchPayload = { multi_cabang: !!(mbRes && mbRes.multi_cabang), branches_list: (mbRes && mbRes.branches) || ['ONS-01'] };
+    try {
+      if (typeof S().syncConfigPatch === 'function') {
+        await S().syncConfigPatch(patchPayload);
+      } else if (typeof S().setStoreSettings === 'function') {
+        S().setStoreSettings(patchPayload);
+      }
+    } catch (err) {
+      if (typeof S().setMultiBranchMode === 'function') {
+        S().setMultiBranchMode(prevMulti, prevBranches);
+      }
+      if (S().AppState) S().AppState.cabangId = prevCabangId;
+      if (prevSesCabang !== null) {
+        try {
+          const ses = (typeof API === 'function' && API() && typeof API().getSession === 'function') ? API().getSession() : null;
+          if (ses && typeof API().setSession === 'function') {
+            ses.cabang_id = prevSesCabang;
+            API().setSession(ses);
+          }
+        } catch (_) {}
+      }
+      if (prevSettings && typeof S().setStoreSettings === 'function') {
+        S().setStoreSettings(prevSettings);
+      }
+      if (typeof global.renderApp === 'function') global.renderApp();
+      global.toast('Gagal menyinkronkan mode Multi-Cabang ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+      return false;
     }
-    let bootPromise = null;
-    if (patchResult && typeof patchResult.then === 'function') {
-      bootPromise = patchResult
-        .catch(() => null)
-        .then(() => (typeof global.bootLoadState === 'function' ? global.bootLoadState(true) : null))
-        .catch(() => {});
-    } else if (typeof global.bootLoadState === 'function') {
-      bootPromise = Promise.resolve(global.bootLoadState(true)).catch(() => {});
+    if (typeof global.bootLoadState === 'function') {
+      try { await global.bootLoadState(true); } catch (_) {}
     }
     if (typeof global.renderApp === 'function') global.renderApp();
     global.toast(enabled ? 'Mode Multi-Cabang diaktifkan (Mutasi & Pembanding Cabang tersedia).' : 'Mode 1 Apotek Tunggal aktif (tampilan cabang disederhanakan).', 'ok');
-    return bootPromise;
+    return true;
   };
 
-  global.saveMultiBranchCodes = () => {
+  global.saveMultiBranchCodes = async () => {
     if (S().getRole && S().getRole() !== 'Pemilik') {
       return global.toast('Akses dibatasi: hanya Pemilik yang dapat memperbarui daftar cabang.', 'warn');
     }
@@ -21082,16 +21298,82 @@ S. 2 dd 1 tab p.c
     const list = Array.from(new Set(['ONS-01'].concat(raw)));
     if (list.length < 2) {
       global.toast('Masukkan minimal 2 kode outlet (mis. ONS-01, ONS-02) atau kembalikan ke Mode 1 Apotek.', 'warn');
-      return;
+      return false;
     }
+    const st = S().AppState || {};
+    const prevMulti = Boolean(st.multiCabangAktif);
+    const prevBranches = Array.isArray(st.branchesList) ? st.branchesList.slice() : ['ONS-01'];
+    const prevCabangId = st.cabangId || 'ONS-01';
+    const prevSettings = (typeof S().getStoreSettings === 'function') ? Object.assign({}, S().getStoreSettings()) : null;
+
     const mbRes = S().setMultiBranchMode(true, list);
-    if (typeof S().syncConfigPatch === 'function') {
-      S().syncConfigPatch({ multi_cabang: true, branches_list: (mbRes && mbRes.branches) || list });
-    } else if (typeof S().setStoreSettings === 'function') {
-      S().setStoreSettings({ multi_cabang: true, branches_list: (mbRes && mbRes.branches) || list });
+    const patchPayload = { multi_cabang: true, branches_list: (mbRes && mbRes.branches) || list };
+    try {
+      if (typeof S().syncConfigPatch === 'function') {
+        await S().syncConfigPatch(patchPayload);
+      } else if (typeof S().setStoreSettings === 'function') {
+        S().setStoreSettings(patchPayload);
+      }
+    } catch (err) {
+      if (typeof S().setMultiBranchMode === 'function') {
+        S().setMultiBranchMode(prevMulti, prevBranches);
+      }
+      if (S().AppState) S().AppState.cabangId = prevCabangId;
+      if (prevSettings && typeof S().setStoreSettings === 'function') {
+        S().setStoreSettings(prevSettings);
+      }
+      if (typeof global.renderApp === 'function') global.renderApp();
+      global.toast('Gagal menyimpan daftar cabang ke server: ' + ((err && err.message) || err || 'kesalahan jaringan'), 'err');
+      return false;
     }
     if (typeof global.renderApp === 'function') global.renderApp();
     global.toast('Daftar outlet cabang diperbarui: ' + list.join(', '), 'ok');
+    return true;
+  };
+
+  let _auditLoading = false;
+  let _auditLoadPromise = null;
+  let _auditLastLoadedTs = 0;
+  global.loadAuditLogsBundle = async (force) => {
+    if (_auditLoading && _auditLoadPromise) {
+      if (!force) return _auditLoadPromise;
+      try { await _auditLoadPromise; } catch (_) {}
+    }
+    if (!force && ((settingsCache.audit && settingsCache.audit.length) || (_auditLastLoadedTs && (Date.now() - _auditLastLoadedTs) < 60000))) {
+      return settingsCache.audit || [];
+    }
+    if (typeof API !== 'function' || !API() || typeof (API().callBatched || API().callApi) !== 'function') {
+      return settingsCache.audit || [];
+    }
+    const ses = (typeof API().getSession === 'function') ? API().getSession() : null;
+    const isDemo = (typeof API().isDemoMode === 'function') ? API().isDemoMode() : false;
+    if (!ses && !isDemo) return settingsCache.audit || [];
+    _auditLoading = true;
+    const call = (API().callBatched || API().callApi).bind(API());
+    _auditLoadPromise = (async () => {
+      try {
+        const aud = await call('audit.list', {}).catch(() => ({ items: [] }));
+        _auditLastLoadedTs = Date.now();
+        const items = (aud && Array.isArray(aud.items)) ? aud.items : [];
+        settingsCache.audit = items;
+        if (S().AppState && (items.length || !Array.isArray(S().AppState.auditLogs) || force)) {
+          S().AppState.auditLogs = items.slice();
+        }
+        const ae = typeof document !== 'undefined' ? document.activeElement : null;
+        const isTypingInForm = ae && ae.closest && ae.closest('#mainViewSlot input, #mainViewSlot textarea, #mainViewSlot select');
+        const av = S().AppState && S().AppState.activeView;
+        if ((av === 'users' || av === 'settings') && !isTypingInForm && typeof global.renderActiveView === 'function') {
+          global.renderActiveView();
+        }
+        return items;
+      } catch (_) {
+        return settingsCache.audit || [];
+      } finally {
+        _auditLoading = false;
+        _auditLoadPromise = null;
+      }
+    })();
+    return _auditLoadPromise;
   };
 
   let _setLoading = false;
@@ -21151,6 +21433,7 @@ S. 2 dd 1 tab p.c
           resetAuditDraftFromStore();
         }
         settingsCache = { secrets: sec.secrets || {}, audit: aud.items || [], users: usr.items || [] };
+        _auditLastLoadedTs = Date.now();
         if (settingsCache.users.length) {
           S().AppState.staffDirectory = settingsCache.users.map((u) => Object.assign({}, u));
         }
@@ -21741,6 +22024,34 @@ S. 2 dd 1 tab p.c
       ].forEach((k) => {
         try { localStorage.removeItem(k); } catch (_) {}
       });
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const teleKeysToDelete = [];
+          if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+            for (let ti = 0; ti < localStorage.length; ti++) {
+              const lk = localStorage.key(ti);
+              if (lk && (lk === 'ons_farma_tele_refill_patients_v2' || lk.indexOf('ons_farma_tele_refill_patients_v2__') === 0)) {
+                teleKeysToDelete.push(lk);
+              }
+            }
+          }
+          try {
+            Object.keys(localStorage).forEach((lk) => {
+              if (lk && (lk === 'ons_farma_tele_refill_patients_v2' || lk.indexOf('ons_farma_tele_refill_patients_v2__') === 0) && teleKeysToDelete.indexOf(lk) === -1) {
+                teleKeysToDelete.push(lk);
+              }
+            });
+          } catch (_) {}
+          const knownBr = Array.isArray(S().AppState && S().AppState.branchesList) ? S().AppState.branchesList : [];
+          ['ONS-01', 'ONS-02', 'ONS-03', 'ONS-04'].concat(knownBr).forEach((brCode) => {
+            if (brCode) {
+              const k = 'ons_farma_tele_refill_patients_v2__' + String(brCode).trim();
+              if (teleKeysToDelete.indexOf(k) === -1) teleKeysToDelete.push(k);
+            }
+          });
+          teleKeysToDelete.forEach((lk) => { try { localStorage.removeItem(lk); } catch (_) {} });
+        }
+      } catch (_) {}
 
       const st = S().AppState;
       st.fakturPbf = [];
@@ -21783,6 +22094,8 @@ S. 2 dd 1 tab p.c
       st.carts = [{ id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }];
       st.activeCartIdx = 0;
       settingsCache = { secrets: settingsCache.secrets || {}, audit: [], users: settingsCache.users || [] };
+      _auditLastLoadedTs = 0;
+      st.auditLogs = [];
       resetAuditDraftFromStore();
 
       S().closeModal();
@@ -22172,7 +22485,7 @@ S. 2 dd 1 tab p.c
     return '';
   }
 
-  global.toggleUserStatus = async (idUser) => {
+  global.toggleUserStatus = (idUser) => withInflightLock('toggleUserStatus:' + idUser, async () => {
     if (S().getRole && S().getRole() !== 'Pemilik') {
       return global.toast && global.toast('Akses dibatasi: hanya Pemilik yang dapat mengubah status aktif pengguna.', 'warn');
     }
@@ -22231,7 +22544,7 @@ S. 2 dd 1 tab p.c
     if (global.toast) global.toast(`Status pengguna ${u.nama_lengkap}: ${nextStatus}`, 'ok');
     global.renderActiveView();
     return true;
-  };
+  });
 
   global.deletePresensiLog = (idPresensi) => {
     if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
@@ -22452,7 +22765,8 @@ S. 2 dd 1 tab p.c
     renderUsersView,
     renderSettingsView,
     _computePresensiMetrics,
-    _computeLapKeuanganData
+    _computeLapKeuanganData,
+    _resolveJurnalAkunId
   };
 
   function _applyDosagePreset(p) {
@@ -23802,6 +24116,7 @@ S. 2 dd 1 tab p.c
     _docLastTs = 0;
     settingsCache = { secrets: {}, audit: [], users: [] };
     _setLastLoadedTs = 0;
+    _auditLastLoadedTs = 0;
     auditDraft = null;
     dbAuditState = { running: false, dryRun: true, result: null, error: '' };
     profileMediaDraft = { foto: null, logo: null };
@@ -23822,6 +24137,7 @@ S. 2 dd 1 tab p.c
     const prevDocTs = _docLastTs;
     const prevSettings = settingsCache;
     const prevSetTs = _setLastLoadedTs;
+    const prevAuditTs = _auditLastLoadedTs;
     const prevAuditDraft = auditDraft;
     const prevDbAudit = dbAuditState;
     const prevMediaDraft = profileMediaDraft;
@@ -23837,6 +24153,7 @@ S. 2 dd 1 tab p.c
       _docLastTs = prevDocTs;
       settingsCache = prevSettings;
       _setLastLoadedTs = prevSetTs;
+      _auditLastLoadedTs = prevAuditTs;
       auditDraft = prevAuditDraft;
       dbAuditState = prevDbAudit;
       profileMediaDraft = prevMediaDraft;

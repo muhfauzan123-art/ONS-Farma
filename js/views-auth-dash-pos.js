@@ -1330,7 +1330,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.153.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.154.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -2909,13 +2909,13 @@
         pillCls: defectaCount ? 'bg-amber-500/15 text-amber-600' : 'bg-slate-500/10 text-slate-500',
         onClick: seeCost && canDefecta ? `navigateView('faktur','defecta')` : (canGudang ? `navigateView('gudang','batch')` : '')
       },
-      {
+      ...(seeCost || canKlinisErx ? [{
         label: 'Antrean Validasi E-Resep APJ',
         count: erxAntre,
         dotCls: 'bg-blue-500',
         pillCls: 'bg-blue-500/15 text-blue-600',
         onClick: canKlinisErx ? `navigateView('klinis','erx')` : ''
-      },
+      }] : []),
       {
         label: 'Pasien Kontrol Refill (&le;5 hari)',
         count: prbUrgentCount,
@@ -3455,7 +3455,7 @@
           </div>
           <div class="space-y-2 text-xs">
             ${priorityItems.map((it) => `
-              <div class="ons-priority-pill" ${it.onClick ? `onclick="${it.onClick}"` : ''}>
+              <div class="ons-priority-pill${it.onClick ? '' : ' is-static'}" ${it.onClick ? `onclick="${it.onClick}"` : ''}>
                 <span class="flex items-center gap-2 min-w-0 font-medium">
                   <span class="w-2 h-2 rounded-full shrink-0 ${it.dotCls}"></span>
                   <span class="truncate">${it.label}</span>
@@ -3657,7 +3657,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.153.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.154.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">

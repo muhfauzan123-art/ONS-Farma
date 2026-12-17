@@ -245,6 +245,24 @@
   const DOKTER_EXTRA_KEY = 'ONS_DOKTER_EXTRA_V1';
   const SUPPLIER_EXTRA_KEY = 'ONS_SUPPLIER_EXTRA_V1';
 
+  function _syncConfigPatchSafe(patchObj, warnLabel) {
+    if (typeof S().syncConfigPatch !== 'function') return;
+    Promise.resolve(S().syncConfigPatch(patchObj)).catch((e) => {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('[syncConfigPatch]', warnLabel, (e && e.message) || e);
+      }
+      if (typeof global.toast === 'function') {
+        global.toast(warnLabel + ' disimpan lokal, gagal sinkron ke server: ' + ((e && e.message) || 'Koneksi terganggu'), 'warn');
+      }
+    });
+  }
+
+  function _resolveSavedEntityId(res, idField, fallbackId) {
+    const obj = (res && (res.item || res.pbf || res.member || res.dokter || res.data)) || res || null;
+    const fromRes = obj && obj[idField] ? String(obj[idField]).trim() : '';
+    return fromRes || String(fallbackId || '').trim();
+  }
+
   function _getSalesStaffList() {
     const arr = _readJsonLs(SALES_STAFF_KEY, []);
     return Array.isArray(arr) ? arr : [];
@@ -252,7 +270,7 @@
   function _saveSalesStaffList(list) {
     const clean = Array.isArray(list) ? list : [];
     _writeJsonLs(SALES_STAFF_KEY, clean);
-    if (typeof S().syncConfigPatch === 'function') S().syncConfigPatch({ sales_staff: clean });
+    _syncConfigPatchSafe({ sales_staff: clean }, 'Daftar sales');
   }
   global.getOnsSalesStaffList = _getSalesStaffList;
 
@@ -1843,9 +1861,7 @@
     _writeLocalList(lsKey, list);
     S().AppState[stateKey] = list;
     const cloudKey = _MASTER_REF_CLOUD_KEYS[lsKey];
-    if (cloudKey && typeof S().syncConfigPatch === 'function') {
-      S().syncConfigPatch({ [cloudKey]: list });
-    }
+    if (cloudKey) _syncConfigPatchSafe({ [cloudKey]: list }, 'Data referensi');
   }
 
   let mdKategoriSearchQ = '';
@@ -3587,13 +3603,11 @@
         no_asuransi: ((document.getElementById('mdPelNoAsuransi') || {}).value || '').trim(),
         catatan: ((document.getElementById('mdPelCatatan') || {}).value || '').trim()
       };
-      _saveExtraRecord(PELANGGAN_EXTRA_KEY, idMember, nama, extraRec);
-
       const curMem = idMember ? (S().AppState.members || []).find((m) => String(m.id_member) === String(idMember)) : null;
       const poinEl = document.getElementById('mdPelPoin');
       const keepPoin = poinEl ? Math.max(0, Number(poinEl.value || 0)) : Math.max(0, Number((curMem && curMem.poin_loyalitas) || 0));
 
-      await API().callApi('member.save', {
+      const res = await API().callApi('member.save', {
         id_member: idMember || '',
         nama_pasien: nama,
         no_hp: ((document.getElementById('mdPelHp') || {}).value || '').trim(),
@@ -3603,6 +3617,8 @@
         penyakit_kronis: ((document.getElementById('mdPelPenyakit') || {}).value || '').trim() || '-',
         poin_loyalitas: keepPoin
       }, { isWrite: true });
+      const canonicalMemberId = _resolveSavedEntityId(res, 'id_member', idMember);
+      _saveExtraRecord(PELANGGAN_EXTRA_KEY, canonicalMemberId, nama, extraRec);
       S().closeModal();
       global.toast('Data pelanggan berhasil disimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -3682,8 +3698,7 @@
       const isEdit = Boolean(idDokter);
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(isEdit ? 'Konfirmasi: Simpan perubahan data dokter "' + nama + '"?' : 'Konfirmasi: Daftarkan dokter baru "' + nama + '"?'))) return;
       const nikSatuSehat = ((document.getElementById('mdDokNik') || {}).value || '').trim();
-      _saveExtraRecord(DOKTER_EXTRA_KEY, idDokter, nama, { nik_satusehat: nikSatuSehat });
-      await API().callApi('dokter.save', {
+      const res = await API().callApi('dokter.save', {
         id_dokter: idDokter || '',
         nama_dokter: nama,
         spesialisasi: ((document.getElementById('mdDokSpec') || {}).value || '').trim() || 'Dokter Umum',
@@ -3696,6 +3711,8 @@
         alamat: ((document.getElementById('mdDokAlamat') || {}).value || '').trim(),
         catatan: ((document.getElementById('mdDokCatatan') || {}).value || '').trim()
       }, { isWrite: true });
+      const canonicalDokterId = _resolveSavedEntityId(res, 'id_dokter', idDokter);
+      _saveExtraRecord(DOKTER_EXTRA_KEY, canonicalDokterId, nama, { nik_satusehat: nikSatuSehat });
       S().closeModal();
       global.toast('Data Dokter Mitra berhasil disimpan!', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -3937,14 +3954,14 @@
         const nama = cols[0];
         if (!nama) continue;
         if (k === 'supplier') {
-          _saveExtraRecord(SUPPLIER_EXTRA_KEY, '', nama, { alamat: cols[3] || '', min_order: Math.max(0, Number(cols[5] || 0)) });
-          await API().callApi('pbf.save', { id_pbf: '', nama_pbf: nama, kontak_wa: cols[1] || '', email_pbf: cols[2] || '', status_pbf: 'AKTIF', lead_time_hari: 2, termin_hari: Math.max(0, Number(cols[4] || 30)), skor_sla: 95 }, { isWrite: true });
+          const res = await API().callApi('pbf.save', { id_pbf: '', nama_pbf: nama, kontak_wa: cols[1] || '', email_pbf: cols[2] || '', status_pbf: 'AKTIF', lead_time_hari: 2, termin_hari: Math.max(0, Number(cols[4] || 30)), skor_sla: 95 }, { isWrite: true });
+          _saveExtraRecord(SUPPLIER_EXTRA_KEY, _resolveSavedEntityId(res, 'id_pbf', ''), nama, { alamat: cols[3] || '', min_order: Math.max(0, Number(cols[5] || 0)) });
         } else if (k === 'dokter') {
-          _saveExtraRecord(DOKTER_EXTRA_KEY, '', nama, { nik_satusehat: cols[3] || '' });
-          await API().callApi('dokter.save', { id_dokter: '', nama_dokter: nama, spesialisasi: cols[1] || 'Dokter Umum', no_sip: cols[2] || '-', faskes_klinik: cols[4] || '-', no_wa: cols[5] || '', status_dokter: 'AKTIF' }, { isWrite: true });
+          const res = await API().callApi('dokter.save', { id_dokter: '', nama_dokter: nama, spesialisasi: cols[1] || 'Dokter Umum', no_sip: cols[2] || '-', faskes_klinik: cols[4] || '-', no_wa: cols[5] || '', status_dokter: 'AKTIF' }, { isWrite: true });
+          _saveExtraRecord(DOKTER_EXTRA_KEY, _resolveSavedEntityId(res, 'id_dokter', ''), nama, { nik_satusehat: cols[3] || '' });
         } else {
-          _saveExtraRecord(PELANGGAN_EXTRA_KEY, '', nama, { alamat: cols[3] || '', no_rm: 'RM-' + String(Date.now() + i).slice(-6), kode_pelanggan: 'PLG-' + String(Date.now() + i).slice(-6) });
-          await API().callApi('member.save', { id_member: '', nama_pasien: nama, no_hp: cols[1] || '', program_prb: cols[2] || 'UMUM', alergi_list: cols[4] || 'Tidak Ada', penyakit_kronis: '-', poin_loyalitas: 0 }, { isWrite: true });
+          const res = await API().callApi('member.save', { id_member: '', nama_pasien: nama, no_hp: cols[1] || '', program_prb: cols[2] || 'UMUM', alergi_list: cols[4] || 'Tidak Ada', penyakit_kronis: '-', poin_loyalitas: 0 }, { isWrite: true });
+          _saveExtraRecord(PELANGGAN_EXTRA_KEY, _resolveSavedEntityId(res, 'id_member', ''), nama, { alamat: cols[3] || '', no_rm: 'RM-' + String(Date.now() + i).slice(-6), kode_pelanggan: 'PLG-' + String(Date.now() + i).slice(-6) });
         }
         okCount += 1;
       }
@@ -5637,18 +5654,28 @@
     const satDasar = S().esc(data.satDasar || 'Unit');
 
     fbBox.className = 'p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2';
+    const baseIconCls = 'font-bold text-[10px] px-1.5 py-0.5 rounded ';
 
     if (newPrice <= activeHpp) {
       fbBox.classList.add('bg-red-50', 'dark:bg-red-950/40', 'text-red-700', 'dark:text-red-300', 'border-red-200', 'dark:border-red-800');
-      if (statusIcon) statusIcon.textContent = 'RUGI';
+      if (statusIcon) {
+        statusIcon.textContent = 'RUGI';
+        statusIcon.className = baseIconCls + 'bg-red-500/15 text-red-700 dark:text-red-300';
+      }
       statusMsg.innerHTML = `<b class="font-bold">Harga jual rugi!</b> HPP modal ${S().rp(activeHpp)} lebih tinggi dari harga jual ${S().rp(newPrice)}. Apotek akan rugi <b class="font-mono-num">${S().rp(Math.abs(marginRp))}</b> per ${satDasar}.`;
     } else if (marginPct < 15) {
       fbBox.classList.add('bg-amber-50', 'dark:bg-amber-950/40', 'text-amber-700', 'dark:text-amber-300', 'border-amber-200', 'dark:border-amber-800');
-      if (statusIcon) statusIcon.textContent = 'TIPIS';
+      if (statusIcon) {
+        statusIcon.textContent = 'TIPIS';
+        statusIcon.className = baseIconCls + 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+      }
       statusMsg.innerHTML = `<b class="font-bold">Margin tipis (${marginPct}%)!</b> Laba: <b class="font-mono-num">${S().rp(marginRp)}</b>/${satDasar}. Di bawah rekomendasi standar apotek (15-30%).`;
     } else {
       fbBox.classList.add('bg-slate-50', 'dark:bg-slate-800/60', 'text-slate-700', 'dark:text-slate-200', 'border-slate-200', 'dark:border-slate-700');
-      if (statusIcon) statusIcon.textContent = 'SEHAT';
+      if (statusIcon) {
+        statusIcon.textContent = 'SEHAT';
+        statusIcon.className = baseIconCls + 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+      }
       statusMsg.innerHTML = `Margin aktif: <b class="font-mono-num font-bold text-emerald-600 dark:text-emerald-400">${marginPct}%</b> &bull; Laba kotor: <b class="font-mono-num text-emerald-600 dark:text-emerald-400">${S().rp(marginRp)}</b>/${satDasar}`;
     }
   };
@@ -12422,10 +12449,10 @@
       if (!namaPbf) throw new Error('Nama supplier PBF wajib diisi!');
       const isEdit = Boolean(idPbf);
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(isEdit ? 'Konfirmasi: Simpan perubahan data supplier PBF "' + namaPbf + '"?' : 'Konfirmasi: Daftarkan supplier PBF baru "' + namaPbf + '"?'))) return;
-      _saveExtraRecord(SUPPLIER_EXTRA_KEY, idPbf, namaPbf, {
+      const pbfExtraRec = {
         min_order: Math.max(0, Number((document.getElementById('pbfMinOrderInp') || {}).value || 0)),
         alamat: ((document.getElementById('pbfAlamatInp') || {}).value || '').trim()
-      });
+      };
       const res = await API().callApi('pbf.save', {
         id_pbf: idPbf || '',
         nama_pbf: namaPbf,
@@ -12438,6 +12465,8 @@
         termin_hari: Number(document.getElementById('pbfTerminInp')?.value || 30),
         skor_sla: Number(document.getElementById('pbfSlaInp')?.value || 95)
       }, { isWrite: true });
+      const canonicalPbfId = _resolveSavedEntityId(res, 'id_pbf', idPbf);
+      _saveExtraRecord(SUPPLIER_EXTRA_KEY, canonicalPbfId, namaPbf, pbfExtraRec);
       if (activeOpts) activeOpts._savedDone = true;
       _supplierModalOpts = null;
       S().closeModal();
@@ -15441,6 +15470,39 @@
     });
     global.renderActiveView();
   };
+  function _resolveGrnOcrUnitFactor(o, detectedUnit) {
+    if (!o || !detectedUnit) return 1;
+    if (global.ONSInvoiceScanner && typeof global.ONSInvoiceScanner.resolveUnitFactor === 'function') {
+      return Math.max(1, Number((global.ONSInvoiceScanner.resolveUnitFactor(o, detectedUnit) || {}).multiplier || 1));
+    }
+    const unitNorm = {
+      tab: 'tablet', tablet: 'tablet', tabs: 'tablet',
+      kap: 'kapsul', kaps: 'kapsul', kapsul: 'kapsul', cap: 'kapsul', caps: 'kapsul', capsule: 'kapsul',
+      kapl: 'kaplet', kaplet: 'kaplet',
+      str: 'strip', strip: 'strip', stp: 'strip', bls: 'blister', blister: 'blister', pack: 'pack',
+      box: 'box', ktk: 'kotak', kotak: 'kotak', dus: 'dus', ktn: 'karton', carton: 'karton', karton: 'karton',
+      btl: 'botol', botol: 'botol', fls: 'fls', tube: 'tube', tub: 'tube', sac: 'sachet', sachet: 'sachet',
+      amp: 'ampul', ampul: 'ampul', vial: 'vial', via: 'vial', pcs: 'pcs', pc: 'pcs'
+    };
+    const normU = (u) => unitNorm[String(u || '').trim().toLowerCase()] || String(u || '').trim().toLowerCase();
+    const detCan = normU(detectedUnit);
+    const baseCan = normU(o.satuan_1 || o.satuan_dasar || 'Tab');
+    const midCan = normU(o.satuan_2 || o.satuan_sedang || '');
+    const bigCan = normU(o.satuan_3 || o.satuan_besar || '');
+    const midR = Number(o.rasio_2 !== undefined && o.rasio_2 !== '' ? o.rasio_2 : (o.rasio_sedang || 1));
+    const bigR = Number(o.rasio_3 !== undefined && o.rasio_3 !== '' ? o.rasio_3 : (o.rasio_besar || 1));
+    const baseMatch = baseCan && detCan === baseCan;
+    const midMatch = midR > 1 && midCan && detCan === midCan;
+    const bigMatch = bigR > 1 && bigCan && detCan === bigCan;
+    if (baseMatch && !midMatch && !bigMatch) return 1;
+    if (midMatch && !bigMatch) return midR;
+    if (bigMatch && !midMatch) return bigR;
+    if (bigMatch && midMatch) return detCan === midCan ? midR : bigR;
+    if (midR > 1 && /^(strip|blister|pack)$/.test(detCan)) return midR;
+    if (bigR > 1 && /^(box|kotak|dus|karton)$/.test(detCan)) return bigR;
+    return 1;
+  }
+
   global.updateGrnItem = (idx, key, val) => {
     if (!grnItems[idx]) return;
     const hadEdMissing = Boolean(grnItems[idx].ed_missing);
@@ -15454,27 +15516,50 @@
       grnItems[idx].hpp_unit = 0;
     }
     if (key === 'id_obat') {
-      const wasUnmatched = Boolean(grnItems[idx].ocr_unmatched);
-      const prevExtractedHpp = Number(grnItems[idx].hpp_unit || 0);
-      Object.keys(grnItems[idx]).forEach((k) => {
-        if (k === 'qty_sp' || k.indexOf('sp_') === 0) delete grnItems[idx][k];
+      const item = grnItems[idx];
+      const ocrRawQty = Number(item.ocr_raw_qty || 0);
+      const ocrDetUnit = String(item.ocr_detected_unit || '').trim();
+      const ocrExtHpp = Number(item.ocr_extracted_hpp || 0);
+      const hasOcrBaseline = ocrRawQty > 0 || ocrExtHpp > 0;
+      const wasUnmatched = Boolean(item.ocr_unmatched);
+      const prevExtractedHpp = Number(item.hpp_unit || 0);
+      Object.keys(item).forEach((k) => {
+        if (k === 'qty_sp' || k.indexOf('sp_') === 0) delete item[k];
       });
       const o = S().AppState.masterObat.find((m) => m.id_obat === val);
       if (o) {
-        grnItems[idx].ocr_unmatched = false;
-        grnItems[idx].nama_dagang = o.nama_dagang || '';
-        grnItems[idx].satuan = o.satuan_1 || o.satuan_dasar || 'Unit';
+        item.ocr_unmatched = !val;
+        item.nama_dagang = o.nama_dagang || '';
+        item.satuan = o.satuan_1 || o.satuan_dasar || 'Unit';
         const nextObHpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
-        if (grnItems[idx].is_bonus === true) {
-          grnItems[idx].prev_hpp = nextObHpp;
-          grnItems[idx].hpp_unit = 0;
+        const factor = hasOcrBaseline ? _resolveGrnOcrUnitFactor(o, ocrDetUnit) : 1;
+        if (ocrRawQty > 0) {
+          item.qty_dasar = Math.max(1, ocrRawQty * factor);
+        }
+        if (item.is_bonus === true) {
+          item.prev_hpp = ocrExtHpp > 0 ? Math.round(ocrExtHpp / factor) : nextObHpp;
+          item.hpp_unit = 0;
+        } else if (ocrExtHpp > 0) {
+          item.hpp_unit = Math.round(ocrExtHpp / factor);
         } else if (!(wasUnmatched && prevExtractedHpp > 0)) {
-          grnItems[idx].hpp_unit = nextObHpp;
+          item.hpp_unit = nextObHpp;
         }
       } else {
-        grnItems[idx].nama_dagang = '';
-        grnItems[idx].satuan = 'Unit';
-        if (!wasUnmatched) grnItems[idx].hpp_unit = 0;
+        item.nama_dagang = '';
+        item.satuan = 'Unit';
+        if (item.ocr_raw_line || hasOcrBaseline) {
+          item.ocr_unmatched = !val || true;
+        }
+        if (ocrRawQty > 0) {
+          item.qty_dasar = ocrRawQty;
+        }
+        if (item.is_bonus === true) {
+          item.hpp_unit = 0;
+        } else if (ocrExtHpp > 0) {
+          item.hpp_unit = ocrExtHpp;
+        } else if (!wasUnmatched) {
+          item.hpp_unit = 0;
+        }
       }
       return global.renderActiveView();
     }
@@ -15742,19 +15827,29 @@
         grnItems.forEach((oldIt) => {
           if (oldIt.id_obat && Number(oldIt.qty_sp || 0) > 0) spQtyMap[oldIt.id_obat] = Number(oldIt.qty_sp);
         });
-        grnItems = parsed.items.map((it) => ({
-          id_obat: it.id_obat || '',
-          nama_dagang: it.nama_dagang || '',
-          satuan: it.satuan || 'Unit',
-          no_batch: it.no_batch || '',
-          tgl_kadaluarsa: it.tgl_kadaluarsa || '',
-          ed_missing: Boolean(it.ed_missing || !it.tgl_kadaluarsa),
-          qty_sp: it.id_obat ? (spQtyMap[it.id_obat] || 0) : 0,
-          qty_dasar: Number(it.qty_dasar || 1),
-          hpp_unit: Number(it.hpp_unit || 0),
-          ocr_unmatched: Boolean(it.unmatched || !it.id_obat),
-          ocr_raw_line: it.raw_line || ''
-        }));
+        grnItems = parsed.items.map((it) => {
+          const rawQty = Number(it.raw_qty || 0);
+          const detUnit = String(it.detected_unit || '').trim();
+          const extHpp = (it.raw_hpp_unit !== undefined)
+            ? Number(it.raw_hpp_unit || 0)
+            : Number(it.hpp_unit || 0);
+          return {
+            id_obat: it.id_obat || '',
+            nama_dagang: it.nama_dagang || '',
+            satuan: it.satuan || 'Unit',
+            no_batch: it.no_batch || '',
+            tgl_kadaluarsa: it.tgl_kadaluarsa || '',
+            ed_missing: Boolean(it.ed_missing || !it.tgl_kadaluarsa),
+            qty_sp: it.id_obat ? (spQtyMap[it.id_obat] || 0) : 0,
+            qty_dasar: Number(it.qty_dasar || 1),
+            hpp_unit: Number(it.hpp_unit || 0),
+            ocr_unmatched: Boolean(it.unmatched || !it.id_obat),
+            ocr_raw_line: it.raw_line || '',
+            ocr_raw_qty: rawQty > 0 ? rawQty : 0,
+            ocr_detected_unit: detUnit,
+            ocr_extracted_hpp: extHpp > 0 ? extHpp : 0
+          };
+        });
       }
 
       if (parsed.header.ppn_masukan > 0) {
@@ -19367,7 +19462,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.153.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.154.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -19515,6 +19610,7 @@ ${el.outerHTML}
     opnameDraftQty = {};
     opnameDraftReason = '';
     defectaOrderQty = {};
+    defectaOrderUnit = {};
     defectaSelectedIds.clear();
     masterSelectedIds.clear();
     returFormState = {
@@ -19542,6 +19638,7 @@ ${el.outerHTML}
       opnameDraftQty: JSON.parse(JSON.stringify(opnameDraftQty || {})),
       opnameDraftReason,
       defectaOrderQty: JSON.parse(JSON.stringify(defectaOrderQty || {})),
+      defectaOrderUnit: JSON.parse(JSON.stringify(defectaOrderUnit || {})),
       defectaSelectedIds: Array.from(defectaSelectedIds || []),
       masterSelectedIds: Array.from(masterSelectedIds || []),
       returFormState: JSON.parse(JSON.stringify(returFormState || {}))
@@ -19555,6 +19652,7 @@ ${el.outerHTML}
       opnameDraftQty = snap.opnameDraftQty;
       opnameDraftReason = snap.opnameDraftReason;
       defectaOrderQty = snap.defectaOrderQty;
+      defectaOrderUnit = snap.defectaOrderUnit || {};
       defectaSelectedIds.clear();
       snap.defectaSelectedIds.forEach((id) => defectaSelectedIds.add(id));
       masterSelectedIds.clear();

@@ -1313,7 +1313,7 @@
             ${latest.id_member ? `<span class="badge-bpom bpom-terbatas">Member ${S().esc(latest.id_member)}</span>` : ''}
           </div>
           <h3 class="text-base font-extrabold mt-1">${S().esc(latest.nama_pasien)}</h3>
-          <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${latest.jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki'}${latest.usia_tahun ? (' · ' + S().esc(latest.usia_tahun) + ' th') : ''} &bull; WA: ${S().esc(latest.no_wa || '-')}</div>
+          <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${_normGenderPem(latest.jenis_kelamin) === 'P' ? 'Perempuan' : 'Laki-laki'}${latest.usia_tahun ? (' · ' + S().esc(latest.usia_tahun) + ' th') : ''} &bull; WA: ${S().esc(latest.no_wa || '-')}</div>
         </div>
         <button onclick="ONSStore.closeDrawer()" class="text-xl px-2">&times;</button>
       </div>
@@ -1395,7 +1395,7 @@
       id_member: val('chkMemberId'),
       nama_pasien: val('chkNamaPasien'),
       no_wa: val('chkNoWa'),
-      jenis_kelamin: val('chkJk') || 'L',
+      jenis_kelamin: _normGenderPem(val('chkJk')) || 'L',
       usia_tahun: numOrBlank('chkUsia'),
       berat_badan: numOrBlank('chkBb'),
       tinggi_badan: numOrBlank('chkTb'),
@@ -1690,7 +1690,7 @@
     setV('chkMemberId', obj.id_member || '');
     setV('chkNamaPasien', obj.nama_pasien || '');
     setV('chkNoWa', obj.no_wa || obj.no_hp || '');
-    setV('chkJk', obj.jenis_kelamin || 'L');
+    setV('chkJk', _normGenderPem(obj.jenis_kelamin) || 'L');
     setV('chkUsia', obj.usia_tahun ? String(obj.usia_tahun) : '');
     setV('chkBb', obj.berat_badan ? String(obj.berat_badan) : '');
     setV('chkTb', obj.tinggi_badan ? String(obj.tinggi_badan) : '');
@@ -1718,7 +1718,7 @@
       id_member: mbr.id_member,
       nama_pasien: mbr.nama_pasien,
       no_hp: mbr.no_hp,
-      jenis_kelamin: mbr.jenis_kelamin || 'L',
+      jenis_kelamin: _normGenderPem(mbr.jenis_kelamin) || 'L',
       usia_tahun: '',
       berat_badan: '',
       tinggi_badan: '',
@@ -1732,9 +1732,10 @@
     }
     const past = getPatientHistory('MBR:' + mbr.id_member)[0];
     if (past) {
-      if (past.jenis_kelamin) {
+      const pastJk = _normGenderPem(past.jenis_kelamin);
+      if (pastJk) {
         const jkEl = document.getElementById('chkJk');
-        if (jkEl) jkEl.value = past.jenis_kelamin;
+        if (jkEl) jkEl.value = pastJk;
       }
       if (past.berat_badan) {
         const bbEl = document.getElementById('chkBb');

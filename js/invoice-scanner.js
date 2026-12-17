@@ -687,6 +687,54 @@
     return bestHits >= 2 ? bestPbf : null;
   }
 
+  // Hitung rasio ke satuan dasar menggunakan sinonim eksak (hindari tabrakan 3-huruf Kaplet vs Kapsul)
+  const UNIT_NORM_MAP = {
+    tab: 'tablet', tablet: 'tablet', tabs: 'tablet',
+    kap: 'kapsul', kaps: 'kapsul', kapsul: 'kapsul', cap: 'kapsul', caps: 'kapsul', capsule: 'kapsul',
+    kapl: 'kaplet', kaplet: 'kaplet',
+    str: 'strip', strip: 'strip', stp: 'strip', bls: 'blister', blister: 'blister', pack: 'pack',
+    box: 'box', ktk: 'kotak', kotak: 'kotak', dus: 'dus', ktn: 'karton', carton: 'karton', karton: 'karton',
+    btl: 'botol', botol: 'botol', fls: 'fls', tube: 'tube', tub: 'tube', sac: 'sachet', sachet: 'sachet',
+    amp: 'ampul', ampul: 'ampul', vial: 'vial', via: 'vial', pcs: 'pcs', pc: 'pcs'
+  };
+
+  function normUnit(u) {
+    const k = String(u || '').trim().toLowerCase();
+    return UNIT_NORM_MAP[k] || k;
+  }
+
+  function resolveUnitFactor(matchedObat, detectedUnit) {
+    const baseUnit = String((matchedObat && (matchedObat.satuan_1 || matchedObat.satuan_dasar)) || 'Tab').trim() || 'Tab';
+    const bigUnit = String((matchedObat && matchedObat.satuan_3 !== undefined && matchedObat.satuan_3 !== '') ? matchedObat.satuan_3 : ((matchedObat && matchedObat.satuan_besar) || '')).toUpperCase();
+    const midUnit = String((matchedObat && matchedObat.satuan_2 !== undefined && matchedObat.satuan_2 !== '') ? matchedObat.satuan_2 : ((matchedObat && matchedObat.satuan_sedang) || '')).toUpperCase();
+    const bigRatio = Number((matchedObat && matchedObat.rasio_3 !== undefined && matchedObat.rasio_3 !== '') ? matchedObat.rasio_3 : ((matchedObat && matchedObat.rasio_besar) || 1));
+    const midRatio = Number((matchedObat && matchedObat.rasio_2 !== undefined && matchedObat.rasio_2 !== '') ? matchedObat.rasio_2 : ((matchedObat && matchedObat.rasio_sedang) || 1));
+    let multiplier = 1;
+    if (detectedUnit && matchedObat) {
+      const detCan = normUnit(detectedUnit);
+      const baseCan = normUnit(baseUnit);
+      const midCan = normUnit(midUnit);
+      const bigCan = normUnit(bigUnit);
+      const baseMatch = baseCan && detCan === baseCan;
+      const midMatch = midRatio > 1 && midCan && detCan === midCan;
+      const bigMatch = bigRatio > 1 && bigCan && detCan === bigCan;
+      if (baseMatch && !midMatch && !bigMatch) {
+        multiplier = 1;
+      } else if (midMatch && !bigMatch) {
+        multiplier = midRatio;
+      } else if (bigMatch && !midMatch) {
+        multiplier = bigRatio;
+      } else if (bigMatch && midMatch) {
+        multiplier = detCan === midCan ? midRatio : bigRatio;
+      } else if (midRatio > 1 && /^(strip|blister|pack)$/.test(detCan)) {
+        multiplier = midRatio;
+      } else if (bigRatio > 1 && /^(box|kotak|dus|karton)$/.test(detCan)) {
+        multiplier = bigRatio;
+      }
+    }
+    return { baseUnit, multiplier: Math.max(1, Number(multiplier || 1)) };
+  }
+
   function extractItemFields(chunkText, matchedObat, headerContext) {
     const cleanChunk = chunkText.replace(new RegExp(headerContext.noFakturEsc || '$^', 'gi'), ' ');
 
@@ -759,54 +807,10 @@
     }
     if (!rawQty || rawQty <= 0) rawQty = 1;
 
-    // Hitung rasio ke satuan dasar jika faktur menyebut Box/Strip menggunakan sinonim eksak (hindari tabrakan 3-huruf Kaplet vs Kapsul)
-    const UNIT_NORM_MAP = {
-      tab: 'tablet', tablet: 'tablet', tabs: 'tablet',
-      kap: 'kapsul', kaps: 'kapsul', kapsul: 'kapsul', cap: 'kapsul', caps: 'kapsul', capsule: 'kapsul',
-      kapl: 'kaplet', kaplet: 'kaplet',
-      str: 'strip', strip: 'strip', stp: 'strip', bls: 'blister', blister: 'blister', pack: 'pack',
-      box: 'box', ktk: 'kotak', kotak: 'kotak', dus: 'dus', ktn: 'karton', carton: 'karton', karton: 'karton',
-      btl: 'botol', botol: 'botol', fls: 'fls', tube: 'tube', tub: 'tube', sac: 'sachet', sachet: 'sachet',
-      amp: 'ampul', ampul: 'ampul', vial: 'vial', via: 'vial', pcs: 'pcs', pc: 'pcs'
-    };
-    const normUnit = (u) => {
-      const k = String(u || '').trim().toLowerCase();
-      return UNIT_NORM_MAP[k] || k;
-    };
-    const baseUnit = String((matchedObat && (matchedObat.satuan_1 || matchedObat.satuan_dasar)) || 'Tab').trim() || 'Tab';
-    let multiplier = 1;
+    const { baseUnit, multiplier } = resolveUnitFactor(matchedObat, detectedUnit);
     let unitNote = qtyConfident ? baseUnit : `${baseUnit} (perlu cek qty)`;
-    const bigUnit = String((matchedObat && matchedObat.satuan_3 !== undefined && matchedObat.satuan_3 !== '') ? matchedObat.satuan_3 : ((matchedObat && matchedObat.satuan_besar) || '')).toUpperCase();
-    const midUnit = String((matchedObat && matchedObat.satuan_2 !== undefined && matchedObat.satuan_2 !== '') ? matchedObat.satuan_2 : ((matchedObat && matchedObat.satuan_sedang) || '')).toUpperCase();
-    const bigRatio = Number((matchedObat && matchedObat.rasio_3 !== undefined && matchedObat.rasio_3 !== '') ? matchedObat.rasio_3 : ((matchedObat && matchedObat.rasio_besar) || 1));
-    const midRatio = Number((matchedObat && matchedObat.rasio_2 !== undefined && matchedObat.rasio_2 !== '') ? matchedObat.rasio_2 : ((matchedObat && matchedObat.rasio_sedang) || 1));
-
-    if (detectedUnit) {
-      const detCan = normUnit(detectedUnit);
-      const baseCan = normUnit(baseUnit);
-      const midCan = normUnit(midUnit);
-      const bigCan = normUnit(bigUnit);
-      const baseMatch = baseCan && detCan === baseCan;
-      const midMatch = midRatio > 1 && midCan && detCan === midCan;
-      const bigMatch = bigRatio > 1 && bigCan && detCan === bigCan;
-      if (baseMatch && !midMatch && !bigMatch) {
-        multiplier = 1;
-      } else if (midMatch && !bigMatch) {
-        multiplier = midRatio;
-        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
-      } else if (bigMatch && !midMatch) {
-        multiplier = bigRatio;
-        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
-      } else if (bigMatch && midMatch) {
-        multiplier = detCan === midCan ? midRatio : bigRatio;
-        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
-      } else if (midRatio > 1 && /^(strip|blister|pack)$/.test(detCan)) {
-        multiplier = midRatio;
-        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
-      } else if (bigRatio > 1 && /^(box|kotak|dus|karton)$/.test(detCan)) {
-        multiplier = bigRatio;
-        unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
-      }
+    if (detectedUnit && multiplier > 1) {
+      unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
     }
     const qtyDasar = Math.max(1, rawQty * multiplier);
 
@@ -839,40 +843,51 @@
     }
 
     let hppUnit = matchedObat ? Number(matchedObat.hpp_terakhir || matchedObat.hpp_avg || 0) : 0;
+    let rawHppUnit = 0;
     if (moneyMatches.length >= 2) {
       // Urutkan: biasanya kolom paling kanan adalah subtotal baris atau pair (harga_satuan, subtotal)
       const explicitTotal = moneyMatches.find((m) => m.isTotalTagged);
       const explicitUnit = moneyMatches.find((m) => m.isUnitTagged);
       if (explicitTotal) {
         hppUnit = Math.max(1, Math.round(explicitTotal.val / qtyDasar));
+        rawHppUnit = Math.max(1, Math.round(explicitTotal.val / rawQty));
       } else if (explicitUnit && !explicitTotal) {
         // Cek apakah ada nilai berikutnya ~ rawQty * explicitUnit
         const pairTot = moneyMatches.find((m) => Math.abs(m.val - explicitUnit.val * rawQty) <= explicitUnit.val * 0.15 * rawQty);
         hppUnit = pairTot
           ? Math.max(1, Math.round(pairTot.val / qtyDasar))
           : Math.max(1, Math.round(explicitUnit.val / multiplier));
+        rawHppUnit = pairTot
+          ? Math.max(1, Math.round(pairTot.val / rawQty))
+          : Math.max(1, Math.round(explicitUnit.val));
       } else {
         const last = moneyMatches[moneyMatches.length - 1];
         const prev = moneyMatches[moneyMatches.length - 2];
         if (Math.abs(last.val - prev.val * rawQty) <= Math.max(500, prev.val * rawQty * 0.15)) {
           hppUnit = Math.max(1, Math.round(last.val / qtyDasar));
+          rawHppUnit = Math.max(1, Math.round(last.val / rawQty));
         } else if (Math.abs(last.val - prev.val * qtyDasar) <= Math.max(500, prev.val * qtyDasar * 0.15)) {
           hppUnit = prev.val;
+          rawHppUnit = Math.max(1, Math.round(last.val / rawQty));
         } else {
           hppUnit = Math.max(1, Math.round(last.val / qtyDasar));
+          rawHppUnit = Math.max(1, Math.round(last.val / rawQty));
         }
       }
     } else if (moneyMatches.length === 1) {
       const one = moneyMatches[0];
       if (one.isUnitTagged) {
         hppUnit = Math.max(1, Math.round(one.val / multiplier));
+        rawHppUnit = Math.max(1, Math.round(one.val));
       } else {
         // Heuristik: jika nominalnya jauh lebih besar dibanding estimasi HPP * 1.6 (atau tagged TOTAL), anggap total baris
         const refHpp = matchedObat ? Number(matchedObat.hpp_terakhir || matchedObat.hpp_avg || 1000) : 1000;
         if (one.isTotalTagged || (qtyDasar > 1 && one.val >= refHpp * Math.max(2, qtyDasar * 0.45))) {
           hppUnit = Math.max(1, Math.round(one.val / qtyDasar));
+          rawHppUnit = Math.max(1, Math.round(one.val / rawQty));
         } else {
           hppUnit = Math.max(1, Math.round(one.val / multiplier));
+          rawHppUnit = Math.max(1, Math.round(one.val));
         }
       }
     }
@@ -883,8 +898,11 @@
       no_batch: noBatch || ('B-' + new Date().getFullYear() + '-SCAN'),
       tgl_kadaluarsa: tglEd || '',
       ed_missing: !tglEd,
+      raw_qty: rawQty,
+      detected_unit: detectedUnit || '',
       qty_dasar: qtyDasar,
       hpp_unit: Math.max(0, Math.round(hppUnit)),
+      raw_hpp_unit: Math.max(0, Math.round(rawHppUnit)),
       unit_note: detectedUnit && multiplier > 1 ? unitNote : ''
     };
   }
@@ -1037,6 +1055,7 @@
 
     chunks.forEach((ch) => {
       const it = extractItemFields(ch.text, ch.obat, { noFakturEsc });
+      it.raw_line = ch.text;
       if (it.unit_note) result.meta.unitConversions.push(`${ch.obat.nama_dagang}: ${it.unit_note}`);
       result.items.push(it);
     });
@@ -1101,6 +1120,7 @@
     parseInvoiceText,
     getSamplePbfInvoiceText,
     normalizeDateStr,
-    parseIdMoney
+    parseIdMoney,
+    resolveUnitFactor
   };
 })(window);

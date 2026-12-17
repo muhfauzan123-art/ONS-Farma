@@ -395,13 +395,13 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.153.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.154.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
 
           if (!json.ok) {
-            if (json.code === 401) {
+            if (json.code === 401 && action !== 'auth.login' && hadTokenAtStart) {
               _handleUnauthorized();
             }
             const apiErr = new Error(json.error || 'Terjadi kesalahan pada server GAS.');
@@ -618,7 +618,7 @@
                 } else {
                   const errCode = Number((r && r.code) || 0);
                   const errMsg = String((r && r.error) || 'Batch call failed');
-                  if (errCode === 401 || /sesi tidak valid|telah berakhir/i.test(errMsg)) {
+                  if (j.action !== 'auth.login' && batchHadToken && (errCode === 401 || /sesi tidak valid|telah berakhir/i.test(errMsg))) {
                     sawUnauthorized = true;
                   }
                   const subErr = new Error(errMsg);

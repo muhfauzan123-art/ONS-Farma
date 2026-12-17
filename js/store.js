@@ -917,6 +917,7 @@
     const hasMod = (m) => perms.includes(m) || perms.some((p) => String(p).startsWith(m + ':'));
     if (viewId === 'billing') return canSeeFinancialCost() && (r === 'Pemilik' || hasMod('billing'));
     if (viewId === 'doc-engine') return canSeeFinancialCost();
+    if (viewId === 'tutup-shift') return canAccessSubTab('pos', 'tutup-shift');
     if (viewId === 'konsinyasi') return hasMod('konsinyasi') || perms.some((p) => String(p).startsWith('faktur:konsinyasi'));
     if (viewId === 'faktur') {
       return perms.includes('faktur') || hasMod('defecta') || perms.some((p) => String(p).startsWith('faktur:') && !String(p).startsWith('faktur:konsinyasi'));
@@ -1954,19 +1955,21 @@
     }
     if (force) _modalLock = false;
     _detachFocusTrap('modal');
+    const closingEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById('onsModalRoot')
+      : null;
+    if (closingEl) {
+      if (typeof closingEl.remove === 'function') closingEl.remove();
+      else if (closingEl.parentNode) closingEl.parentNode.removeChild(closingEl);
+    }
+    const toRestore = _modalPrevFocus;
+    _modalPrevFocus = null;
     const hook = _modalCloseHook;
     _modalCloseHook = null;
     if (typeof hook === 'function') {
       try { hook(); } catch (_) {}
     }
-    const el = document.getElementById('onsModalRoot');
-    if (el) {
-      if (typeof el.remove === 'function') el.remove();
-      else if (el.parentNode) el.parentNode.removeChild(el);
-    }
-    const toRestore = _modalPrevFocus;
-    _modalPrevFocus = null;
-    if (toRestore && typeof toRestore.focus === 'function' && document.body && document.body.contains(toRestore)) {
+    if (!isModalOpen() && toRestore && typeof toRestore.focus === 'function' && document.body && document.body.contains(toRestore)) {
       try { toRestore.focus({ preventScroll: true }); } catch (_) {}
     }
     return true;
@@ -3723,10 +3726,12 @@
             { cabang_id: targetCab, config_json: JSON.stringify(merged) },
             { isWrite: true, cabang_id: targetCab }
           );
-          return Promise.resolve(callPromise).catch(() => merged);
+          return Promise.resolve(callPromise);
         }
       }
-    } catch (_) {}
+    } catch (syncErr) {
+      return Promise.reject(syncErr);
+    }
     return Promise.resolve(merged);
   }
 
@@ -4262,7 +4267,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.153.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.154.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

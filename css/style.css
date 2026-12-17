@@ -2525,6 +2525,15 @@ html.dark .ons-hero-welcome {
   border-color: var(--ons-primary-bright);
   background: var(--ons-primary-tint);
 }
+.ons-priority-pill.is-static {
+  cursor: default;
+  transition: none;
+}
+.ons-priority-pill.is-static:hover {
+  transform: none;
+  border-color: var(--ons-border);
+  background: var(--ons-bg-subtle);
+}
 .ons-dash-chart-grid {
   background-image: linear-gradient(to top, rgba(148, 163, 184, 0.14) 1px, transparent 1px);
   background-size: 100% 25%;
