@@ -715,54 +715,30 @@
         const sa = r.status_asam_urat || ev.status_asam_urat;
         return (sk && sk !== 'NORMAL') || (sa && sa !== 'NORMAL');
       }).length;
-      return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
+      return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3.5">
         <div class="ons-glance-tile">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Pemeriksaan</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-blue-500/10 text-blue-600">Semua Pasien</span>
-          </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-600">${allRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
-          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Hari ini: <b>${todayCount}</b> pasien periksa</div>
+          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Pemeriksaan</span>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${allRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
         </div>
-        <div class="ons-glance-tile cursor-pointer hover:border-red-400" onclick="window.setPemeriksaanFilter('KRISIS')" title="Filter pasien kritis rujukan dokter">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kritis / Rujuk</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 ${krisisCount > 0 ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-emerald-500/10 text-emerald-600'}">Triase Merah</span>
-          </div>
+        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('KRISIS')" title="Filter pasien kritis rujukan dokter">
+          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kritis / Rujuk</span>
           <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${krisisCount > 0 ? 'text-red-600' : 'text-emerald-600'}">${krisisCount} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
-          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">TD &ge;180/120 &bull; Gula &lt;70/&ge;300</div>
         </div>
-        <div class="ons-glance-tile cursor-pointer hover:border-amber-400" onclick="window.setPemeriksaanTab('tensi')" title="Buka sub-tab Cek Tensi Darah">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Tensi Waspada</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-amber-500/10 text-amber-700 dark:text-amber-300">Kardio</span>
-          </div>
+        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanTab('tensi')" title="Buka sub-tab Cek Tensi Darah">
+          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Tensi Waspada</span>
           <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${tensiHigh} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
-          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Pra-HT / HT (&ge;130/80 mmHg)</div>
         </div>
-        <div class="ons-glance-tile cursor-pointer hover:border-cyan-400" onclick="window.setPemeriksaanTab('gula')" title="Buka sub-tab Cek Gula Darah">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Metabolik Pantau</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300">GDS/Lipid</span>
-          </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-cyan-600">${gulaHigh} <span class="text-xs font-normal opacity-75">/ ${lipidAuHigh} AU</span></div>
-          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Gula darah, kolesterol &amp; AU</div>
+        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanTab('gula')" title="Buka sub-tab Cek Gula Darah">
+          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Metabolik Pantau</span>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-slate-900 dark:text-white">${gulaHigh} <span class="text-xs font-normal opacity-75">/ ${lipidAuHigh} AU</span></div>
         </div>
-        <div class="ons-glance-tile cursor-pointer hover:border-sky-400" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter pasien jadwal kontrol dekat">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kontrol &le;7 Hari</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-sky-500/10 text-sky-700 dark:text-sky-300">Follow-Up</span>
-          </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-sky-600">${kontrolDue} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
-          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Jatuh tempo kontrol &le; 7 hari</div>
+        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter pasien jadwal kontrol dekat">
+          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kontrol &le;7 Hari</span>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${kontrolDue} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
         </div>
-        <div class="ons-glance-tile cursor-pointer hover:border-emerald-400" onclick="window.setPemeriksaanFilter('TERKIRIM_WA')" title="Filter pasien yang sudah menerima hasil WA">
-          <div class="flex items-center justify-between gap-1.5">
-            <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Terkirim ke WA</span>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-emerald-500/10 text-emerald-600">KIE Pasien</span>
-          </div>
+        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('TERKIRIM_WA')" title="Filter pasien yang sudah menerima hasil WA">
+          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Terkirim ke WA</span>
           <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${waSentCount} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
-          <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Arsip digital edukasi pasien</div>
         </div>
       </div>`;
     }
@@ -821,54 +797,30 @@
       return d && d.tone === 'good';
     }).length;
 
-    return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3">
+    return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-3.5">
       <div class="ons-glance-tile">
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Cek ${cfg.title}</span>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-blue-500/10 text-blue-600">POCT</span>
-        </div>
-        <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-600">${subRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">rekam</span></div>
-        <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Hari ini: <b>${subRows.filter((r) => _toLocalYmd(r.tanggal) === todayIso).length}</b> pasien</div>
+        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Cek ${cfg.title}</span>
+        <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${subRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">rekam</span></div>
       </div>
       <div class="ons-glance-tile">
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Rata-Rata Terukur</span>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-sky-500/10 text-sky-700 dark:text-sky-300">Rerata</span>
-        </div>
-        <div class="text-xl sm:text-2xl font-black font-mono-num mt-2 tracking-tight text-sky-600">${cfg.avgFn(subRows)}</div>
-        <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Tertinggi: <b class="font-mono-num">${cfg.maxFn(subRows)}</b></div>
+        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Rata-Rata Terukur</span>
+        <div class="text-xl sm:text-2xl font-black font-mono-num mt-2 tracking-tight text-slate-900 dark:text-white">${cfg.avgFn(subRows)}</div>
       </div>
       <div class="ons-glance-tile">
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Target Normal</span>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-emerald-500/10 text-emerald-600">Sesuai Acuan</span>
-        </div>
-        <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${pctNormal}% <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">normal</span></div>
-        <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${normalCnt} dari ${subRows.length} cek normal</div>
+        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Target Normal</span>
+        <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${pctNormal}%</div>
       </div>
-      <div class="ons-glance-tile cursor-pointer hover:border-red-400" onclick="window.setPemeriksaanFilter('WASPADA')" title="Filter data yang perlu pantau atau tinggi">
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Perlu Pantau / Tinggi</span>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-red-500/10 text-red-700 dark:text-red-300">Atensi</span>
-        </div>
+      <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('WASPADA')" title="Filter data yang perlu pantau atau tinggi">
+        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Perlu Pantau / Tinggi</span>
         <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-red-600">${highCnt} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
-        <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Rujuk dokter / edukasi terapi</div>
       </div>
       <div class="ons-glance-tile">
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Membaik vs Cek Lalu</span>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-emerald-500/10 text-emerald-600">Terkontrol</span>
-        </div>
+        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Membaik vs Cek Lalu</span>
         <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${membaikCnt} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
-        <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Pasien ulang hasil membaik</div>
       </div>
-      <div class="ons-glance-tile cursor-pointer hover:border-amber-400" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter jadwal kontrol <= 7 hari">
-        <div class="flex items-center justify-between gap-1.5">
-          <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Jadwal Kontrol &le;7H</span>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap shrink-0 bg-amber-500/10 text-amber-700 dark:text-amber-300">Follow-Up</span>
-        </div>
+      <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter jadwal kontrol <= 7 hari">
+        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Jadwal Kontrol &le;7H</span>
         <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${kontrolDue} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
-        <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Terkirim WA: <b>${waSentCount}</b> pasien</div>
       </div>
     </div>`;
   }
@@ -887,8 +839,8 @@
       return `<div class="ons-card p-4 sm:p-5 text-xs space-y-3 rounded-2xl shadow-sm border" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="font-extrabold text-sm" style="color:var(--ons-text-main)">Acuan Nilai Normal Kesehatan Laboratorium POCT (Laki-laki vs Perempuan)</span>
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">Kemenkes RI P2PTM &bull; PERKI &bull; PERKENI &bull; IRA</span>
+            <span class="font-extrabold text-sm" style="color:var(--ons-text-main)">Ambang Rujukan Laboratorium POCT</span>
+            ${S().infoTooltip('Standar nilai rujukan Kemenkes RI P2PTM, PERKI, PERKENI, & IRA (Laki-laki vs Perempuan).')}
           </div>
           <button type="button" onclick="window.togglePemeriksaanClinicalMatrix()" class="ons-btn ons-btn-ghost text-xs py-1 px-3 rounded-xl border">${showClinicalMatrix ? 'Sembunyikan Tabel Acuan' : 'Tampilkan Tabel Acuan L/P'}</button>
         </div>
@@ -904,20 +856,20 @@
             </thead>
             <tbody>
               ${matrixRows.map((row) => `<tr>
-                <td class="font-bold">${S().esc(row.param)} ${row.diff ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-[9px] font-bold">Beda L/P</span>' : ''}</td>
+                <td class="font-bold">${S().esc(row.param)} ${row.diff ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-xs font-bold">Beda L/P</span>' : ''}</td>
                 <td class="font-mono-num font-bold text-emerald-700 dark:text-emerald-300">${S().esc(row.male)}</td>
                 <td class="font-mono-num font-bold text-emerald-700 dark:text-emerald-300">${S().esc(row.female)}</td>
                 <td style="color:var(--ons-text-soft)">${S().esc(row.warn)}</td>
               </tr>`).join('')}
             </tbody>
           </table>
-        </div>` : `<div class="text-xs" style="color:var(--ons-text-soft)">Ringkasan cepat: Tensi &lt;120/80 &bull; Nadi 60–100 &bull; GDP 70–99 / GDS &amp; 2JPP &lt;140 &bull; Kolesterol &lt;200 (HDL L&ge;40 / P&ge;50) &bull; Asam Urat L 3.4–7.0 / P 2.4–6.0 &bull; IMT 18.5–25.0 (LP L&lt;90 / P&lt;80 cm).</div>`}
+        </div>` : ''}
       </div>`;
     }
 
     const info = {
       tensi: {
-        title: 'Panduan Tekanan Darah & Denyut Nadi (PERKI / INA-SH / Kemenkes & AHA/ESC 2024) — L & P Dewasa Sama',
+        title: 'Ambang Rujukan Tekanan Darah & Nadi (PERKI / AHA)',
         items: [
           { lbl: 'Normal / Optimal (L & P)', rng: '< 120 / < 80 mmHg', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
           { lbl: 'Meningkat (Elevated)', rng: '120–129 / < 80 mmHg', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' },
@@ -928,7 +880,7 @@
         ]
       },
       gula: {
-        title: 'Panduan Gula Darah Kapiler / Vena (PERKENI & Kemenkes RI P2PTM) — Dewasa Non-Hamil L & P Sama',
+        title: 'Ambang Rujukan Gula Darah (PERKENI / Kemenkes)',
         items: [
           { lbl: 'GDP Normal (Puasa ≥8j)', rng: '70 – 99 mg/dL', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
           { lbl: 'GDS & 2 Jam PP Normal', rng: '70 – 139 mg/dL (<140)', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
@@ -938,7 +890,7 @@
         ]
       },
       kolesterol: {
-        title: 'Panduan Kolesterol Total & Profil Lipid (Kemenkes RI / PERKI / NCEP ATP III)',
+        title: 'Ambang Rujukan Kolesterol & Profil Lipid (Kemenkes / PERKI)',
         items: [
           { lbl: 'Normal Dewasa L & P (≥20th)', rng: '< 200 mg/dL', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
           { lbl: 'Optimal Anak/Remaja (<20th)', rng: '< 170 mg/dL', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
@@ -948,7 +900,7 @@
         ]
       },
       asam_urat: {
-        title: 'Panduan Asam Urat Darah (Kemenkes RI & Perhimpunan Reumatologi Indonesia / IRA)',
+        title: 'Ambang Rujukan Asam Urat Darah (Kemenkes / IRA)',
         items: [
           { lbl: 'Normal Laki-laki (L)', rng: '3.4 – 7.0 mg/dL', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
           { lbl: 'Normal Perempuan (P)', rng: '2.4 – 6.0 mg/dL', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },

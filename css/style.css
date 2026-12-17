@@ -10939,11 +10939,7 @@ html.dark .ons-action-guide {
 }
 #mainViewSlot .ons-subhero-banner p,
 #mainViewSlot .ons-subhero-content p {
-  display: block !important;
-  font-size: 13.5px !important;
-  line-height: 1.5 !important;
-  max-width: 70ch;
-  margin-top: 0.28rem;
+  display: none !important;
 }
 #mainViewSlot .ons-form-eyebrow,
 .ons-modal-box .ons-form-eyebrow {
@@ -11203,4 +11199,408 @@ html.dark .ons-kpi-meter {
 @media (min-width: 640px) {
   .sm\:col-span-7 { grid-column: span 7 / span 7; }
   .sm\:grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+}
+
+/* ============================================================================
+ * ENTERPRISE SAAS REDESIGN & MICRO-TEXT CLEANUP OVERRIDES (FINAL CASCADE)
+ * Palette: Soft Canvas #F8FAFC | Clean Card #FFFFFF | Deep Navy #0F172A | Royal Blue #1D4ED8
+ * ============================================================================ */
+:root {
+  --ons-primary: #1D4ED8;
+  --ons-primary-dark: #0F172A;
+  --ons-primary-light: #EFF6FF;
+  --ons-bg-canvas: #F8FAFC;
+  --ons-bg-card: #FFFFFF;
+  --ons-bg-subtle: #F1F5F9;
+  --ons-border: #E2E8F0;
+  --ons-border-strong: #CBD5E1;
+  --ons-text-main: #0F172A;
+  --ons-text-soft: #475569;
+  --ons-text-muted: #64748B;
+}
+
+html.dark {
+  --ons-primary: #3B82F6;
+  --ons-primary-dark: #0B1120;
+  --ons-primary-light: rgba(59, 130, 246, 0.16);
+  --ons-bg-canvas: #0B1120;
+  --ons-bg-card: #111827;
+  --ons-bg-subtle: #1E293B;
+  --ons-border: rgba(51, 65, 85, 0.7);
+  --ons-border-strong: rgba(71, 85, 105, 0.85);
+  --ons-text-main: #F8FAFC;
+  --ons-text-soft: #CBD5E1;
+  --ons-text-muted: #94A3B8;
+}
+
+html:not(.dark) body,
+html:not(.dark) #appRoot,
+html:not(.dark) #mainViewSlot {
+  background-color: #F8FAFC !important;
+  background-image: none !important;
+  color: #0F172A;
+}
+
+html.dark body,
+html.dark #appRoot,
+html.dark #mainViewSlot {
+  background-color: #0B1120 !important;
+  background-image: none !important;
+}
+
+/* Deep Navy Executive Surfaces */
+.ons-dash-hero,
+.ons-identity-hero,
+.ons-pos-total-box {
+  background: linear-gradient(135deg, #0F172A 0%, #1E293B 58%, #1E3A8A 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.35) !important;
+}
+
+.ons-sidebar,
+.ons-drawer-panel {
+  background: #FFFFFF !important;
+  border-right: 1px solid #E2E8F0 !important;
+}
+html.dark .ons-sidebar,
+html.dark .ons-drawer-panel {
+  background: #0F172A !important;
+  border-right: 1px solid rgba(51, 65, 85, 0.7) !important;
+}
+
+.ons-topbar {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+}
+html.dark .ons-topbar {
+  background: rgba(15, 23, 42, 0.94) !important;
+  border-bottom: 1px solid rgba(51, 65, 85, 0.75) !important;
+}
+
+.ons-nav-item.is-active,
+.ons-dash-tab-btn.is-active {
+  background: #0F172A !important;
+  color: #FFFFFF !important;
+  border-color: #0F172A !important;
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.25) !important;
+}
+html.dark .ons-nav-item.is-active,
+html.dark .ons-dash-tab-btn.is-active {
+  background: #1D4ED8 !important;
+  border-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+
+.ons-nav-subitem.is-active {
+  background: #EFF6FF !important;
+  color: #1D4ED8 !important;
+  font-weight: 700 !important;
+}
+html.dark .ons-nav-subitem.is-active {
+  background: rgba(37, 99, 235, 0.2) !important;
+  color: #93C5FD !important;
+}
+
+.ons-btn-primary {
+  background: #0F172A !important;
+  border-color: #0F172A !important;
+  color: #FFFFFF !important;
+}
+.ons-btn-primary:hover:not(:disabled) {
+  background: #1D4ED8 !important;
+  border-color: #1D4ED8 !important;
+}
+html.dark .ons-btn-primary {
+  background: #2563EB !important;
+  border-color: #2563EB !important;
+}
+html.dark .ons-btn-primary:hover:not(:disabled) {
+  background: #1D4ED8 !important;
+  border-color: #1D4ED8 !important;
+}
+
+/* Uniform Card Styling: White Surface, 1px #E2E8F0 Border, Soft Neutral Elevation, Zero Rainbow Borders */
+#mainViewSlot .ons-card,
+#mainViewSlot .ons-kpi-card,
+#mainViewSlot .ons-cockpit-card,
+#mainViewSlot .ons-glance-tile,
+#mainViewSlot .ons-dash-stat-tile,
+#mainViewSlot .ons-dash-status-card,
+#mainViewSlot .ons-subhero-banner,
+#mainViewSlot .ons-md-kpi,
+#mainViewSlot .ons-chart-box,
+#mainViewSlot .ons-pos-card,
+#mainViewSlot .ons-pos-ticket {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  border: 1px solid #E2E8F0 !important;
+  border-top: 1px solid #E2E8F0 !important;
+  border-left: 1px solid #E2E8F0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px -6px rgba(15, 23, 42, 0.06) !important;
+  border-radius: 1rem !important;
+}
+
+html.dark #mainViewSlot .ons-card,
+html.dark #mainViewSlot .ons-kpi-card,
+html.dark #mainViewSlot .ons-cockpit-card,
+html.dark #mainViewSlot .ons-glance-tile,
+html.dark #mainViewSlot .ons-dash-stat-tile,
+html.dark #mainViewSlot .ons-dash-status-card,
+html.dark #mainViewSlot .ons-subhero-banner,
+html.dark #mainViewSlot .ons-md-kpi,
+html.dark #mainViewSlot .ons-chart-box,
+html.dark #mainViewSlot .ons-pos-card,
+html.dark #mainViewSlot .ons-pos-ticket {
+  background: #111827 !important;
+  background-image: none !important;
+  border: 1px solid rgba(51, 65, 85, 0.65) !important;
+  border-top: 1px solid rgba(51, 65, 85, 0.65) !important;
+  border-left: 1px solid rgba(51, 65, 85, 0.65) !important;
+  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Disable all top/left rainbow accent strips */
+#mainViewSlot .ons-kpi-card::before,
+#mainViewSlot .ons-cockpit-card::before,
+#mainViewSlot .ons-subhero-banner::before,
+#mainViewSlot .ons-dash-stat-tile::before,
+#mainViewSlot .ons-glance-tile::before {
+  display: none !important;
+  content: none !important;
+}
+
+#mainViewSlot .ons-kpi-card:hover,
+#mainViewSlot .ons-cockpit-card[onclick]:hover,
+#mainViewSlot .ons-glance-tile[onclick]:hover,
+#mainViewSlot .ons-dash-stat-tile.is-clickable:hover {
+  border-color: #94A3B8 !important;
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.1) !important;
+}
+html.dark #mainViewSlot .ons-kpi-card:hover,
+html.dark #mainViewSlot .ons-cockpit-card[onclick]:hover,
+html.dark #mainViewSlot .ons-glance-tile[onclick]:hover,
+html.dark #mainViewSlot .ons-dash-stat-tile.is-clickable:hover {
+  border-color: #64748B !important;
+}
+
+#mainViewSlot .ons-cockpit-card.is-selected,
+#mainViewSlot .ons-glance-tile.is-selected {
+  border-color: #1D4ED8 !important;
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.16), 0 8px 20px -6px rgba(29, 78, 216, 0.14) !important;
+}
+html.dark #mainViewSlot .ons-cockpit-card.is-selected,
+html.dark #mainViewSlot .ons-glance-tile.is-selected {
+  border-color: #3B82F6 !important;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25), 0 8px 20px -6px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Spacious Card Padding & Grid Breathing Room */
+#mainViewSlot .ons-subhero-banner {
+  padding: 1.35rem 1.65rem !important;
+  margin-bottom: 1.15rem !important;
+  overflow: visible !important;
+}
+#mainViewSlot .ons-kpi-card,
+#mainViewSlot .ons-cockpit-card,
+#mainViewSlot .ons-glance-tile,
+#mainViewSlot .ons-dash-stat-tile {
+  padding: 1.2rem 1.35rem !important;
+}
+#mainViewSlot .ons-cockpit-strip {
+  gap: 1rem !important;
+  margin-bottom: 1.15rem !important;
+}
+@media (min-width: 640px) {
+  #mainViewSlot .ons-card {
+    padding: 1.4rem 1.55rem;
+  }
+}
+@media (max-width: 639.98px) {
+  #mainViewSlot .ons-subhero-banner,
+  #mainViewSlot .ons-card,
+  #mainViewSlot .ons-kpi-card,
+  #mainViewSlot .ons-cockpit-card,
+  #mainViewSlot .ons-glance-tile,
+  #mainViewSlot .ons-dash-stat-tile {
+    padding: 1rem 1.05rem !important;
+  }
+}
+
+/* Hide Residual Guide Banners & KPI Sub-Text Safety Net */
+.ons-action-guide,
+.ons-cockpit-desc,
+.ons-cockpit-sub,
+.ons-glance-tile-hint,
+.ons-subhero-desc {
+  display: none !important;
+}
+
+/* Info Tooltip (i) Button Next to Section & Banner Titles */
+.ons-info-tip {
+  position: relative;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--ons-border-strong);
+  background: var(--ons-bg-subtle);
+  color: var(--ons-text-muted);
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.ons-info-tip svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+.ons-info-tip:hover,
+.ons-info-tip:focus-visible {
+  color: #1D4ED8;
+  border-color: #1D4ED8;
+  background: #EFF6FF;
+  outline: none;
+}
+html.dark .ons-info-tip:hover,
+html.dark .ons-info-tip:focus-visible {
+  color: #93C5FD;
+  border-color: #3B82F6;
+  background: rgba(37, 99, 235, 0.22);
+}
+@media (hover: hover) {
+  .ons-info-tip[data-tip]:hover::after,
+  .ons-info-tip[data-tip]:focus-visible::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: 0;
+    top: calc(100% + 8px);
+    width: max-content;
+    max-width: min(320px, 76vw);
+    padding: 0.55rem 0.78rem;
+    border-radius: 0.65rem;
+    background: #0F172A;
+    color: #F8FAFC;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.45;
+    white-space: normal;
+    text-align: left;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.35);
+    z-index: 9998;
+    pointer-events: none;
+  }
+}
+
+/* Minimum Typography Floor >= 12px-13px Across App UI (Excluding Print Zone) */
+#appRoot [class*="text-[8px]"],
+#appRoot [class*="text-[9px]"],
+#appRoot [class*="text-[9.5px]"],
+#appRoot [class*="text-[10px]"],
+#appRoot [class*="text-[10.5px]"],
+#appRoot [class*="text-[11px]"],
+#appRoot [class*="text-[11.5px]"],
+.ons-modal-box [class*="text-[8px]"],
+.ons-modal-box [class*="text-[9px]"],
+.ons-modal-box [class*="text-[9.5px]"],
+.ons-modal-box [class*="text-[10px]"],
+.ons-modal-box [class*="text-[10.5px]"],
+.ons-modal-box [class*="text-[11px]"],
+.ons-modal-box [class*="text-[11.5px]"] {
+  font-size: 12px !important;
+  line-height: 1.42 !important;
+}
+
+#appRoot .ons-nav-badge,
+#appRoot .ons-cockpit-label,
+#appRoot .ons-glance-tile-label,
+#appRoot .ons-glance-tile-badge,
+#appRoot .ons-table th,
+#appRoot .ons-btn-xs,
+#onsFloatingMenuPortal .ons-float-hdr {
+  font-size: 12px !important;
+  line-height: 1.42 !important;
+}
+
+#appRoot .text-xs,
+.ons-modal-box .text-xs,
+#appRoot .ons-form-sublabel,
+.ons-modal-box .ons-form-sublabel,
+#appRoot .ons-btn {
+  font-size: 13px !important;
+  line-height: 1.48 !important;
+}
+
+#appRoot .ons-btn.ons-btn-xs {
+  font-size: 12px !important;
+  line-height: 1.42 !important;
+}
+
+#mainViewSlot .ons-cockpit-val,
+#mainViewSlot .ons-glance-tile-value {
+  font-size: 1.45rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.02em;
+}
+
+/* Indestructible Floating Dropdown Layout (.ons-float-menu / .ons-float-item) */
+#onsFloatingMenuPortal.ons-float-menu,
+.ons-float-menu {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0.15rem !important;
+  width: max-content !important;
+  min-width: 245px !important;
+  max-width: min(360px, calc(100vw - 20px)) !important;
+  padding: 0.45rem !important;
+}
+#onsFloatingMenuPortal .ons-float-item,
+.ons-float-item {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 0.7rem !important;
+  width: 100% !important;
+  min-height: 40px !important;
+  height: auto !important;
+  padding: 0.55rem 0.85rem !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  text-align: left !important;
+}
+#onsFloatingMenuPortal .ons-float-item > svg:first-child,
+#onsFloatingMenuPortal .ons-float-item > span:first-child:not(:last-child),
+.ons-float-item > svg:first-child,
+.ons-float-item > span:first-child:not(:last-child) {
+  position: static !important;
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  height: 26px !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#onsFloatingMenuPortal .ons-float-item > span:last-child,
+.ons-float-item > span:last-child {
+  position: static !important;
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  display: inline-block !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+#workspaceSubnavBar,
+#workspaceSubnavBar .flex-1,
+#workspaceSubnavBar a,
+#workspaceSubnavBar button,
+#workspaceSubnavBar span {
+  font-size: 12px !important;
 }

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.157.0"/>
+  <meta name="application-version" content="v18.158.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.157.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.158.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.157.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.157.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.158.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.158.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.157.0"></script>
-  <script src="./js/config.js?v=18.157.0"></script>
-  <script src="./js/struk-engine.js?v=18.157.0"></script>
-  <script src="./js/api-turbo.js?v=18.157.0"></script>
-  <script src="./js/store.js?v=18.157.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.157.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.158.0"></script>
+  <script src="./js/config.js?v=18.158.0"></script>
+  <script src="./js/struk-engine.js?v=18.158.0"></script>
+  <script src="./js/api-turbo.js?v=18.158.0"></script>
+  <script src="./js/store.js?v=18.158.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.158.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -360,11 +360,25 @@
         }
       ];
 
+      function _isGlobalLowStockObat(o) {
+        if (!o) return false;
+        const sellStok = typeof ONSStore.getSellableStok === 'function'
+          ? ONSStore.getSellableStok(o.id_obat)
+          : (typeof ONSStore.getTotalStok === 'function' ? ONSStore.getTotalStok(o.id_obat) : 0);
+        if (typeof ONSStore.isCriticalStock === 'function' && ONSStore.isCriticalStock(o, sellStok)) return true;
+        if (sellStok <= 0) return true;
+        const ropRaw = (o.reorder_point !== undefined && o.reorder_point !== null && o.reorder_point !== '')
+          ? Number(o.reorder_point)
+          : ((o.rop !== undefined && o.rop !== null && o.rop !== '') ? Number(o.rop) : NaN);
+        if (Number.isFinite(ropRaw) && ropRaw > 0 && sellStok <= ropRaw) return true;
+        return false;
+      }
+
       function getMenuBadges() {
         const st = ONSStore.AppState;
         const nearEd = (st.stokBatch || []).filter((b) => b.status_batch === 'AKTIF' && b.qty_sisa > 0 && ONSStore.daysUntil(b.tgl_kadaluarsa) <= 90).length;
         const lowStock = ONSStore.canSeeFinancialCost()
-          ? (st.masterObat || []).filter((o) => ONSStore.isCriticalStock ? ONSStore.isCriticalStock(o, ONSStore.getTotalStok(o.id_obat)) : ONSStore.getTotalStok(o.id_obat) <= 0).length
+          ? (st.masterObat || []).filter(_isGlobalLowStockObat).length
           : 0;
         const erxPending = (ONSStore.canSeeFinancialCost() || ONSStore.canAccessView('klinis'))
           ? (st.rekamKlinis || []).filter((r) => r.status_klinis === 'ANTRIAN_VALIDASI_APJ').length
@@ -537,16 +551,8 @@
           ? `<span class="ons-subnav-sect hidden sm:inline-flex items-center">${ONSStore.esc(sect.label)}</span><span class="hidden sm:inline-flex items-center">${chevSvg}</span><button type="button" onclick="navigateView('${ONSStore.escJs(item.viewId)}')" class="font-semibold hover:underline cursor-pointer whitespace-nowrap px-1" style="color:var(--ons-text-main)">${ONSStore.esc(item.label)}</button>${chevSvg}<span class="ons-subnav-active inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span><span>${ONSStore.esc(activeTab.label)}</span></span>`
           : `<span class="ons-subnav-sect hidden sm:inline-flex items-center">${ONSStore.esc(sect.label)}</span><span class="hidden sm:inline-flex items-center">${chevSvg}</span><span class="ons-subnav-active inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span><span>${ONSStore.esc(item.label)}</span></span>`;
 
-        const siblingPill = tabs.length > 1
-          ? `<span class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10.5px] font-semibold" style="border-color:var(--ons-border);background:var(--ons-bg-card);color:var(--ons-text-soft)">${tabs.length} Sub-Menu</span>`
-          : '';
-
         return `<div class="flex items-center justify-between gap-2 min-w-0 text-xs" style="color:var(--ons-text-soft)">
           <div class="flex items-center flex-nowrap overflow-x-auto gap-1 text-[11px] sm:text-xs min-w-0 flex-1" style="scrollbar-width:none;-webkit-overflow-scrolling:touch;">${trail}</div>
-          <div class="hidden sm:flex items-center gap-2 text-[11px] shrink-0">
-            ${siblingPill}
-            <span class="inline-flex items-center gap-1">Pintasan: <kbd class="ons-topbar-kbd px-1.5 py-0.5 rounded font-mono-num text-[10px]">F2</kbd> Kasir &bull; <kbd class="ons-topbar-kbd px-1.5 py-0.5 rounded font-mono-num text-[10px]">Ctrl+K</kbd> Cari Cepat</span>
-          </div>
         </div>`;
       }
 
@@ -1119,7 +1125,6 @@
         if (curBr.toUpperCase() === 'ALL' || curBr !== defBr) return;
         const ids = Array.from(new Set((obatIds || []).map((x) => String(x || '').trim()).filter(Boolean)));
         if (!ids.length) return;
-        const excludedStatuses = new Set(['KARANTINA', 'KARANTINA_ED', 'KARANTINA_RECALL', 'EXPIRED', 'MUSNAH', 'RETUR_PBF', 'RETUR_KONSINYASI', 'DITRANSFER', 'HABIS']);
         const normIsoFn = typeof ONSStore.normalizeDateIso === 'function' ? ONSStore.normalizeDateIso : ((v) => String(v || '').slice(0, 10));
         const todayIso = (function () {
           if (typeof ONSStore.witaYmd === 'function') return ONSStore.witaYmd();
@@ -1127,20 +1132,20 @@
           return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         })();
         ids.forEach((idObat) => {
-          const o = st.masterObat.find((m) => m && String(m.id_obat) === idObat);
+          const o = st.masterObat.find((m) => m && String(m.id_obat).trim() === idObat);
           if (!o) return;
           const active = st.stokBatch.filter((b) => {
-            if (!b || String(b.id_obat) !== idObat) return false;
+            if (!b || String(b.id_obat).trim() !== idObat) return false;
             if (b.cabang_id && String(b.cabang_id).trim() !== defBr) return false;
-            if (Number(b.qty_sisa || 0) <= 0) return false;
-            const bStat = String(b.status_batch || 'AKTIF').toUpperCase();
-            return !excludedStatuses.has(bStat);
+            if (Number(b.qty_sisa || 0) === 0) return false;
+            const bStat = String(b.status_batch || 'AKTIF').trim().toUpperCase();
+            return bStat === 'AKTIF';
           });
           const totalQty = active.reduce((s, b) => s + Number(b.qty_sisa || 0), 0);
           o.stok = totalQty;
           o.stok_akhir = totalQty;
           o.stok_total = totalQty;
-          const sorted = active.slice().sort((a, b) => {
+          const sorted = active.filter((b) => Number(b.qty_sisa || 0) > 0).slice().sort((a, b) => {
             const ea = normIsoFn(a.tgl_kadaluarsa) || '9999-12-31';
             const eb = normIsoFn(b.tgl_kadaluarsa) || '9999-12-31';
             return ea.localeCompare(eb);
@@ -1229,6 +1234,166 @@
         dokter: 'ONS_DOKTER_EXTRA_V1',
         supplier: 'ONS_SUPPLIER_EXTRA_V1'
       };
+      const _EXTRA_MASTER_PENDING_KEY = 'ONS_EXTRA_MASTER_PENDING_V1';
+
+      function _getExtraMasterPendingScopeKey() {
+        const stCur = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : {};
+        const sesCur = (typeof ONSApi !== 'undefined' && typeof ONSApi.getSession === 'function') ? ONSApi.getSession() : null;
+        const uid = String((stCur.user && (stCur.user.id_user || stCur.user.username)) || (sesCur && sesCur.user && (sesCur.user.id_user || sesCur.user.username)) || '').trim() || 'anon';
+        const defBr = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+        const cab = String(stCur.cabangId || (sesCur && sesCur.cabang_id) || defBr).trim() || defBr;
+        return uid + '::' + cab;
+      }
+
+      function _readExtraMasterPendingStore() {
+        try {
+          if (typeof localStorage === 'undefined') return {};
+          const raw = localStorage.getItem(_EXTRA_MASTER_PENDING_KEY);
+          if (!raw) return {};
+          const parsed = JSON.parse(raw);
+          return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+        } catch (_) {
+          return {};
+        }
+      }
+
+      function _writeExtraMasterPendingStore(storeObj) {
+        try {
+          if (typeof localStorage === 'undefined') return;
+          const clean = (storeObj && typeof storeObj === 'object' && !Array.isArray(storeObj)) ? storeObj : {};
+          if (Object.keys(clean).length === 0) localStorage.removeItem(_EXTRA_MASTER_PENDING_KEY);
+          else localStorage.setItem(_EXTRA_MASTER_PENDING_KEY, JSON.stringify(clean));
+        } catch (_) {}
+      }
+
+      function _getExtraMasterPendingForScope(storageKey, scopeOverride) {
+        const all = _readExtraMasterPendingStore();
+        const scope = scopeOverride || _getExtraMasterPendingScopeKey();
+        const scoped = (all[scope] && typeof all[scope] === 'object' && !Array.isArray(all[scope])) ? all[scope] : {};
+        if (!storageKey) return scoped;
+        const bucket = (scoped[storageKey] && typeof scoped[storageKey] === 'object' && !Array.isArray(scoped[storageKey])) ? scoped[storageKey] : {};
+        return Object.assign({}, bucket);
+      }
+
+      window._onsGetPendingExtraMasterMeta = function (storageKey) {
+        return _getExtraMasterPendingForScope(storageKey);
+      };
+
+      window._onsRecordPendingExtraMasterMeta = function (storageKey, entriesMap) {
+        if (!storageKey || !entriesMap || typeof entriesMap !== 'object' || Array.isArray(entriesMap)) return false;
+        const keys = Object.keys(entriesMap);
+        if (!keys.length) return false;
+        const scope = _getExtraMasterPendingScopeKey();
+        const all = _readExtraMasterPendingStore();
+        const scoped = (all[scope] && typeof all[scope] === 'object' && !Array.isArray(all[scope])) ? Object.assign({}, all[scope]) : {};
+        const prevBucket = (scoped[storageKey] && typeof scoped[storageKey] === 'object' && !Array.isArray(scoped[storageKey])) ? Object.assign({}, scoped[storageKey]) : {};
+        keys.forEach((k) => {
+          if (entriesMap[k] !== undefined) prevBucket[k] = entriesMap[k];
+        });
+        scoped[storageKey] = prevBucket;
+        all[scope] = scoped;
+        _writeExtraMasterPendingStore(all);
+        return true;
+      };
+
+      window._onsClearPendingExtraMasterMeta = function (storageKey, matchedEntriesMap) {
+        if (!storageKey) return false;
+        const scope = _getExtraMasterPendingScopeKey();
+        const all = _readExtraMasterPendingStore();
+        const scoped = (all[scope] && typeof all[scope] === 'object' && !Array.isArray(all[scope])) ? Object.assign({}, all[scope]) : null;
+        if (!scoped || !scoped[storageKey] || typeof scoped[storageKey] !== 'object') return false;
+        if (!matchedEntriesMap) {
+          delete scoped[storageKey];
+        } else {
+          const curBucket = Object.assign({}, scoped[storageKey]);
+          Object.keys(matchedEntriesMap).forEach((k) => {
+            if (!Object.prototype.hasOwnProperty.call(curBucket, k)) return;
+            try {
+              if (JSON.stringify(curBucket[k]) === JSON.stringify(matchedEntriesMap[k])) delete curBucket[k];
+            } catch (_) {
+              delete curBucket[k];
+            }
+          });
+          if (Object.keys(curBucket).length === 0) delete scoped[storageKey];
+          else scoped[storageKey] = curBucket;
+        }
+        if (Object.keys(scoped).length === 0) delete all[scope];
+        else all[scope] = scoped;
+        _writeExtraMasterPendingStore(all);
+        return true;
+      };
+
+      let _extraMasterFlushPromise = null;
+      window._onsFlushPendingExtraMasterMeta = async function () {
+        if (_extraMasterFlushPromise) return _extraMasterFlushPromise;
+        const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+        const ses = (typeof ONSApi !== 'undefined' && typeof ONSApi.getSession === 'function') ? ONSApi.getSession() : null;
+        const isDemo = (typeof ONSApi !== 'undefined' && typeof ONSApi.isDemoMode === 'function') ? ONSApi.isDemoMode() : false;
+        if (!isOnline || window._isScreenLocked || !ses || !ses.token || isDemo) {
+          return { ok: true, flushed: 0, skipped: true };
+        }
+        const scope = _getExtraMasterPendingScopeKey();
+        const pendingAll = _getExtraMasterPendingForScope('', scope);
+        const storageKeys = Object.keys(pendingAll).filter((sk) => pendingAll[sk] && typeof pendingAll[sk] === 'object' && Object.keys(pendingAll[sk]).length > 0);
+        if (!storageKeys.length) return { ok: true, flushed: 0 };
+
+        _extraMasterFlushPromise = (async () => {
+          const stCur = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : {};
+          const payloadBuckets = {};
+          const sentSnapshots = {};
+          storageKeys.forEach((sk) => {
+            const pendBucket = Object.assign({}, pendingAll[sk]);
+            sentSnapshots[sk] = JSON.parse(JSON.stringify(pendBucket));
+            let lsObj = {};
+            try {
+              const rawLs = typeof localStorage !== 'undefined' ? localStorage.getItem(sk) : null;
+              const pLs = rawLs ? JSON.parse(rawLs) : {};
+              if (pLs && typeof pLs === 'object' && !Array.isArray(pLs)) lsObj = pLs;
+            } catch (_) {}
+            const cloudObj = (stCur.sharedSync && stCur.sharedSync.extra_master_meta && stCur.sharedSync.extra_master_meta[sk] && typeof stCur.sharedSync.extra_master_meta[sk] === 'object' && !Array.isArray(stCur.sharedSync.extra_master_meta[sk]))
+              ? stCur.sharedSync.extra_master_meta[sk]
+              : {};
+            payloadBuckets[sk] = Object.assign({}, lsObj, cloudObj, pendBucket);
+          });
+          await window.onsSyncSharedList('extra_master_meta', payloadBuckets, 'append', { throwOnError: true });
+          if (stCur) {
+            if (!stCur.sharedSync || typeof stCur.sharedSync !== 'object') stCur.sharedSync = {};
+            if (!stCur.sharedSync.extra_master_meta || typeof stCur.sharedSync.extra_master_meta !== 'object') stCur.sharedSync.extra_master_meta = {};
+            storageKeys.forEach((sk) => {
+              const curShared = (stCur.sharedSync.extra_master_meta[sk] && typeof stCur.sharedSync.extra_master_meta[sk] === 'object') ? stCur.sharedSync.extra_master_meta[sk] : {};
+              const latestPend = _getExtraMasterPendingForScope(sk, scope);
+              const mergedAfter = Object.assign({}, curShared, payloadBuckets[sk], latestPend);
+              stCur.sharedSync.extra_master_meta[sk] = mergedAfter;
+              try {
+                if (typeof localStorage !== 'undefined') localStorage.setItem(sk, JSON.stringify(mergedAfter));
+              } catch (_) {}
+            });
+          }
+          const allAfter = _readExtraMasterPendingStore();
+          const scopedAfter = (allAfter[scope] && typeof allAfter[scope] === 'object') ? Object.assign({}, allAfter[scope]) : {};
+          storageKeys.forEach((sk) => {
+            const curPend = (scopedAfter[sk] && typeof scopedAfter[sk] === 'object') ? Object.assign({}, scopedAfter[sk]) : {};
+            const snap = sentSnapshots[sk] || {};
+            Object.keys(snap).forEach((k) => {
+              if (!Object.prototype.hasOwnProperty.call(curPend, k)) return;
+              try {
+                if (JSON.stringify(curPend[k]) === JSON.stringify(snap[k])) delete curPend[k];
+              } catch (_) {
+                delete curPend[k];
+              }
+            });
+            if (Object.keys(curPend).length === 0) delete scopedAfter[sk];
+            else scopedAfter[sk] = curPend;
+          });
+          if (Object.keys(scopedAfter).length === 0) delete allAfter[scope];
+          else allAfter[scope] = scopedAfter;
+          _writeExtraMasterPendingStore(allAfter);
+          return { ok: true, flushed: storageKeys.length };
+        })().finally(() => {
+          _extraMasterFlushPromise = null;
+        });
+        return _extraMasterFlushPromise;
+      };
 
       function _removeExtraMasterLsMirrors() {
         Object.values(_EXTRA_MASTER_LS_MAP).forEach((k) => {
@@ -1275,9 +1440,9 @@
             if (typeof localStorage !== 'undefined') {
               Object.keys(_EXTRA_MASTER_LS_MAP).forEach((bucket) => {
                 const targetLs = _EXTRA_MASTER_LS_MAP[bucket];
-                const rawBucket = (val[bucket] && typeof val[bucket] === 'object' && !Array.isArray(val[bucket]))
-                  ? val[bucket]
-                  : ((val[bucket] === undefined && val[targetLs] && typeof val[targetLs] === 'object' && !Array.isArray(val[targetLs])) ? val[targetLs] : {});
+                const bObj = (val[bucket] && typeof val[bucket] === 'object' && !Array.isArray(val[bucket])) ? val[bucket] : {};
+                const lsObj = (val[targetLs] && typeof val[targetLs] === 'object' && !Array.isArray(val[targetLs])) ? val[targetLs] : {};
+                const rawBucket = Object.assign({}, bObj, lsObj);
                 localStorage.setItem(targetLs, JSON.stringify(rawBucket));
               });
             }
@@ -1930,6 +2095,36 @@
             if (resData.jurnal_entry) {
               _upsertByKey(st.jurnalKeuangan, 'id_jurnal', resData.jurnal_entry, true);
             }
+            if (Array.isArray(resData.neg_patches) && resData.neg_patches.length) {
+              if (!Array.isArray(st.stokBatch)) st.stokBatch = [];
+              resData.neg_patches.forEach((np) => {
+                if (!np || !np.id_batch) return;
+                const patchId = String(np.id_batch).trim();
+                const idxB = st.stokBatch.findIndex((b) => b && String(b.id_batch || '').trim() === patchId);
+                const nextQty = Number(np.qty_sisa !== undefined ? np.qty_sisa : 0);
+                const nextStat = String(np.status_batch || (nextQty === 0 ? 'HABIS' : 'AKTIF')).trim().toUpperCase();
+                const patchFields = {
+                  id_batch: patchId,
+                  qty_sisa: nextQty,
+                  status_batch: nextStat,
+                  updated_at: np.updated_at || new Date().toISOString()
+                };
+                if (np.catatan !== undefined) patchFields.catatan = String(np.catatan);
+                if (np.id_obat) patchFields.id_obat = String(np.id_obat).trim();
+                if (np.cabang_id) patchFields.cabang_id = String(np.cabang_id).trim();
+                if (idxB >= 0) {
+                  st.stokBatch[idxB] = Object.assign({}, st.stokBatch[idxB], patchFields);
+                } else {
+                  st.stokBatch.push(Object.assign({
+                    cabang_id: d.cabang_id || st.cabangId || 'ONS-01',
+                    no_batch: np.no_batch || 'STOK-MINUS',
+                    tgl_kadaluarsa: np.tgl_kadaluarsa ? (normFn(np.tgl_kadaluarsa) || np.tgl_kadaluarsa) : ''
+                  }, patchFields));
+                }
+                const obId = patchFields.id_obat || (idxB >= 0 && st.stokBatch[idxB] && st.stokBatch[idxB].id_obat) || '';
+                if (obId) affectedObatIds.push(obId);
+              });
+            }
             const noSp = String(d.no_sp || '').trim();
             if ((d.id_sp || (noSp && noSp !== '-')) && Array.isArray(st.suratPesanan)) {
               const nextSpSt = String(d.sp_status || '').toUpperCase() === 'DITERIMA_SEBAGIAN' ? 'DITERIMA_SEBAGIAN' : 'SELESAI_DITERIMA';
@@ -2318,6 +2513,11 @@
           } else if (typeof window.syncNavHighlight === 'function') {
             window.syncNavHighlight(true);
           }
+          if (typeof window._onsFlushPendingExtraMasterMeta === 'function') {
+            window._onsFlushPendingExtraMasterMeta().then((fRes) => {
+              if (fRes && fRes.flushed > 0 && typeof window.renderActiveView === 'function') window.renderActiveView();
+            }).catch(() => {});
+          }
         } catch (err) {
           if (!cached && !st.booted) toast('Gagal memuat state: ' + err.message, 'err');
           if (opts.rethrow) throw err;
@@ -2475,6 +2675,8 @@
         st.staffDirectory = data.staff_directory || [];
         st.vaultLinks = data.vault_links || st.vaultLinks || null;
         st.schemaSync = data.schema_sync || (data.vault_links && data.vault_links.schema_sync) || st.schemaSync || null;
+        const pendingExtraScope = _getExtraMasterPendingForScope();
+        const pendingExtraKeys = Object.keys(pendingExtraScope).filter((sk) => pendingExtraScope[sk] && typeof pendingExtraScope[sk] === 'object' && Object.keys(pendingExtraScope[sk]).length > 0);
         if (data.shared_sync && typeof data.shared_sync === 'object') {
           const prevShared = st.sharedSync && typeof st.sharedSync === 'object' ? st.sharedSync : {};
           const mergedShared = Object.assign({}, data.shared_sync);
@@ -2483,6 +2685,16 @@
               mergedShared[k] = prevShared[k];
             }
           });
+          if (pendingExtraKeys.length) {
+            const baseExtra = (mergedShared.extra_master_meta && typeof mergedShared.extra_master_meta === 'object' && !Array.isArray(mergedShared.extra_master_meta))
+              ? Object.assign({}, mergedShared.extra_master_meta)
+              : {};
+            pendingExtraKeys.forEach((sk) => {
+              const cloudSk = (baseExtra[sk] && typeof baseExtra[sk] === 'object' && !Array.isArray(baseExtra[sk])) ? baseExtra[sk] : {};
+              baseExtra[sk] = Object.assign({}, cloudSk, pendingExtraScope[sk]);
+            });
+            mergedShared.extra_master_meta = baseExtra;
+          }
           st.sharedSync = mergedShared;
           Object.keys(_SHARED_LS_MIRROR).forEach((k) => {
             if (mergedShared[k] && typeof mergedShared[k] === 'object') {
@@ -2502,11 +2714,22 @@
               _applySharedKvToLocal(k, mergedShared[k]);
             }
           });
-          if (!(mergedShared.extra_master_meta && typeof mergedShared.extra_master_meta === 'object' && !Array.isArray(mergedShared.extra_master_meta)) && !_sharedInFlight.extra_master_meta) {
+          if (!(mergedShared.extra_master_meta && typeof mergedShared.extra_master_meta === 'object' && !Array.isArray(mergedShared.extra_master_meta)) && !_sharedInFlight.extra_master_meta && !pendingExtraKeys.length) {
             _removeExtraMasterLsMirrors();
           }
         } else {
           st.sharedSync = st.sharedSync || {};
+          if (pendingExtraKeys.length) {
+            const baseExtra = (st.sharedSync.extra_master_meta && typeof st.sharedSync.extra_master_meta === 'object' && !Array.isArray(st.sharedSync.extra_master_meta))
+              ? Object.assign({}, st.sharedSync.extra_master_meta)
+              : {};
+            pendingExtraKeys.forEach((sk) => {
+              const cloudSk = (baseExtra[sk] && typeof baseExtra[sk] === 'object' && !Array.isArray(baseExtra[sk])) ? baseExtra[sk] : {};
+              baseExtra[sk] = Object.assign({}, cloudSk, pendingExtraScope[sk]);
+            });
+            st.sharedSync.extra_master_meta = baseExtra;
+            _applySharedKvToLocal('extra_master_meta', baseExtra);
+          }
         }
         if (data.erx_signed_token) st.erxSignedToken = data.erx_signed_token;
         if (data.audit_system && ONSStore.setAuditSystem) ONSStore.setAuditSystem(data.audit_system);
@@ -2904,6 +3127,11 @@
           if (navigator.onLine && ONSApi.getOfflineQueue && ONSApi.getOfflineQueue().length && typeof ONSApi.flushOfflineQueue === 'function') {
             ONSApi.flushOfflineQueue().then((res) => _handleAutoFlushResult(res, true)).catch(() => {});
           }
+          if (navigator.onLine && typeof window._onsFlushPendingExtraMasterMeta === 'function') {
+            window._onsFlushPendingExtraMasterMeta().then((fRes) => {
+              if (fRes && fRes.flushed > 0 && typeof window.renderActiveView === 'function') window.renderActiveView();
+            }).catch(() => {});
+          }
           if (typeof toast === 'function') toast('Layar berhasil dibuka kembali.', 'ok');
         } catch (e) {
           if (!window._isScreenLocked || !document.getElementById('onsPinLockOverlay')) return;
@@ -3086,6 +3314,14 @@
         if (typeof ONSApi.getOfflineQueue === 'function' && ONSApi.getOfflineQueue().length && typeof ONSApi.flushOfflineQueue === 'function') {
           ONSApi.flushOfflineQueue().then((res) => _handleAutoFlushResult(res, true)).catch(() => {});
         }
+        if (typeof window._onsFlushPendingExtraMasterMeta === 'function') {
+          window._onsFlushPendingExtraMasterMeta().then((fRes) => {
+            if (fRes && fRes.flushed > 0) {
+              if (typeof toast === 'function') toast('Metadata kontak offline berhasil disinkronkan ke server.', 'ok');
+              if (typeof window.renderActiveView === 'function') window.renderActiveView();
+            }
+          }).catch(() => {});
+        }
       });
       window.addEventListener('offline', window.syncConnStatusPill);
 
@@ -3212,12 +3448,7 @@
           left.appendChild(lbl);
           left.appendChild(sel);
 
-          const meta = document.createElement('span');
-          meta.className = 'ons-subtab-dd-meta';
-          meta.textContent = `${activeIdx + 1}/${btns.length} Sub-Menu`;
-
           ddBar.appendChild(left);
-          ddBar.appendChild(meta);
 
           bar.dataset.onsDdEnhanced = '1';
           bar.style.display = 'none';
@@ -3259,10 +3490,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.157.0):
+       * Lazy Module Loader ERP (v18.158.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.157.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.158.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -3766,7 +3997,7 @@
         const alerts = [];
         const nearEdCount = (st.stokBatch || []).filter((b) => b.status_batch === 'AKTIF' && b.qty_sisa > 0 && ONSStore.daysUntil(b.tgl_kadaluarsa) <= 90).length;
         if (nearEdCount > 0) alerts.push({ view: 'gudang', sub: 'batch', tone: 'text-red-600', title: `${nearEdCount} Batch Kritis Near-ED (<=90 hari)`, desc: 'Prioritaskan FEFO atau Retur BAR-PBF.' });
-        const lowCount = (st.masterObat || []).filter((o) => ONSStore.isCriticalStock ? ONSStore.isCriticalStock(o, ONSStore.getTotalStok(o.id_obat)) : ONSStore.getTotalStok(o.id_obat) <= 0).length;
+        const lowCount = (st.masterObat || []).filter(_isGlobalLowStockObat).length;
         if (lowCount > 0 && ONSStore.canSeeFinancialCost()) alerts.push({ view: 'faktur', sub: 'defecta', tone: 'text-amber-600', title: `${lowCount} Obat di Bawah Stok Minimum`, desc: 'Buat SP BPOM otomatis dari menu Defecta.' });
         const erxPend = (st.rekamKlinis || []).filter((r) => r.status_klinis === 'ANTRIAN_VALIDASI_APJ').length;
         if (erxPend > 0 && (ONSStore.canSeeFinancialCost() || ONSStore.canAccessView('klinis'))) alerts.push({ view: 'klinis', sub: 'erx', tone: 'text-blue-600', title: `${erxPend} E-Resep Menunggu PIN APJ`, desc: 'Periksa interaksi obat & verifikasi SIPA.' });
@@ -4438,7 +4669,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.157.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.158.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

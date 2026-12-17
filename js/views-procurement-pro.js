@@ -757,13 +757,11 @@
 
     const kpiFilterBtn = (val, title, count, sub, cls, badgeText, badgeClass) => {
       const active = priceFilterStatus === val;
-      return `<div onclick="window.setPriceFilterStatus('${val}')" class="ons-glance-tile cursor-pointer transition-all ${active ? 'ring-2 ring-blue-500 shadow-sm' : 'hover:border-blue-400'}">
+      return `<div onclick="window.setPriceFilterStatus('${val}')" class="ons-glance-tile cursor-pointer transition-all ${active ? 'is-selected' : ''}">
         <div class="ons-glance-tile-header">
-          <span class="ons-glance-tile-label ${active ? 'text-blue-600 font-bold' : ''}">${title}</span>
-          <span class="ons-glance-tile-badge ${badgeClass || 'badge-blue'}">${badgeText || 'Filter'}</span>
+          <span class="ons-glance-tile-label ${active ? 'text-blue-700 dark:text-sky-400 font-bold' : ''}">${title}</span>
         </div>
-        <div class="ons-glance-tile-value font-mono-num mt-1 ${cls}">${count} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Produk</span></div>
-        <div class="ons-glance-tile-hint truncate">${sub}</div>
+        <div class="ons-glance-tile-value font-mono-num mt-1.5 ${cls}">${count} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Produk</span></div>
       </div>`;
     };
 
@@ -1267,70 +1265,26 @@
     const uniquePbfCount = Object.keys(pbfMap).length;
 
     return `<div class="space-y-4">
-      <!-- 4 LUXURY KPI STAT CARDS (v18.54.0) -->
+      <!-- 4 ENTERPRISE KPI STAT CARDS -->
       <div class="ons-cockpit-strip mb-4">
-        <!-- Card 1: Total Pesanan -->
-        <div onclick="window.setSpQuickPill('STATUS','SEMUA')" class="ons-cockpit-card is-blue cursor-pointer transition-all hover:scale-[1.01] ${(spFilterStatus === 'SEMUA' && spFilterGol === 'SEMUA') ? 'ring-2 ring-blue-500 shadow-md' : ''}">
-          <div class="flex items-center justify-between mb-2">
-            <span class="font-extrabold text-xs uppercase tracking-wider text-blue-700 dark:text-blue-400">Total Pesanan (SP)</span>
-            <div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg></div>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span class="ons-cockpit-val font-mono-num text-slate-900 dark:text-white">${allSp.length}</span>
-            <span class="text-xs font-bold text-slate-400">Dokumen SP</span>
-          </div>
-          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
-            <span class="text-slate-400">Estimasi Nilai</span>
-            <span class="font-mono-num font-bold text-blue-600 dark:text-blue-400">${S().rp(totalNilaiAllSp)}</span>
-          </div>
+        <div onclick="window.setSpQuickPill('STATUS','SEMUA')" class="ons-cockpit-card cursor-pointer transition-all ${(spFilterStatus === 'SEMUA' && spFilterGol === 'SEMUA') ? 'is-selected' : ''}">
+          <span class="ons-cockpit-label">Total Pesanan (SP)</span>
+          <span class="ons-cockpit-val font-mono-num text-slate-900 dark:text-white">${allSp.length} <span class="text-xs font-normal text-slate-500">SP</span></span>
         </div>
 
-        <!-- Card 2: Menunggu Pengiriman -->
-        <div onclick="window.setSpQuickPill('STATUS','MENUNGGU')" class="ons-cockpit-card is-amber cursor-pointer transition-all hover:scale-[1.01] ${spFilterStatus === 'MENUNGGU' ? 'ring-2 ring-amber-500 shadow-md' : ''}">
-          <div class="flex items-center justify-between mb-2">
-            <span class="font-extrabold text-xs uppercase tracking-wider text-amber-700 dark:text-amber-400">Menunggu Pengiriman</span>
-            <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span class="ons-cockpit-val font-mono-num text-amber-600">${waitingCnt}</span>
-            <span class="text-xs font-bold text-amber-500">SP Terbit</span>
-          </div>
-          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
-            <span class="text-slate-400">Status Proses</span>
-            <span class="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>Siap Kirim PBF</span>
-          </div>
+        <div onclick="window.setSpQuickPill('STATUS','MENUNGGU')" class="ons-cockpit-card cursor-pointer transition-all ${spFilterStatus === 'MENUNGGU' ? 'is-selected' : ''}">
+          <span class="ons-cockpit-label">Menunggu Pengiriman</span>
+          <span class="ons-cockpit-val font-mono-num text-amber-600">${waitingCnt} <span class="text-xs font-normal text-slate-500">SP</span></span>
         </div>
 
-        <!-- Card 3: Diterima Sebagian -->
-        <div onclick="window.setSpQuickPill('STATUS','SEBAGIAN')" class="ons-cockpit-card is-sky cursor-pointer transition-all hover:scale-[1.01] ${spFilterStatus === 'SEBAGIAN' ? 'ring-2 ring-sky-500 shadow-md' : ''}">
-          <div class="flex items-center justify-between mb-2">
-            <span class="font-extrabold text-xs uppercase tracking-wider text-sky-700 dark:text-sky-400">Diterima Sebagian</span>
-            <div class="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg></div>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span class="ons-cockpit-val font-mono-num text-sky-600">${partialCnt}</span>
-            <span class="text-xs font-bold text-sky-500">SP Parsial</span>
-          </div>
-          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
-            <span class="text-slate-400">Barang PBF</span>
-            <span class="font-semibold text-sky-600 dark:text-sky-400">Menunggu Kiriman Sisa</span>
-          </div>
+        <div onclick="window.setSpQuickPill('STATUS','SEBAGIAN')" class="ons-cockpit-card cursor-pointer transition-all ${spFilterStatus === 'SEBAGIAN' ? 'is-selected' : ''}">
+          <span class="ons-cockpit-label">Diterima Sebagian</span>
+          <span class="ons-cockpit-val font-mono-num text-blue-700 dark:text-sky-400">${partialCnt} <span class="text-xs font-normal text-slate-500">SP</span></span>
         </div>
 
-        <!-- Card 4: Selesai Diterima -->
-        <div onclick="window.setSpQuickPill('STATUS','SELESAI')" class="ons-cockpit-card is-emerald cursor-pointer transition-all hover:scale-[1.01] ${spFilterStatus === 'SELESAI' ? 'ring-2 ring-emerald-500 shadow-md' : ''}">
-          <div class="flex items-center justify-between mb-2">
-            <span class="font-extrabold text-xs uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Selesai Diterima</span>
-            <div class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
-          </div>
-          <div class="flex items-baseline gap-2">
-            <span class="ons-cockpit-val font-mono-num text-emerald-600">${doneCnt}</span>
-            <span class="text-xs font-bold text-emerald-500">SP Tuntas</span>
-          </div>
-          <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
-            <span class="text-slate-400">Sinkronisasi</span>
-            <span class="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Faktur &amp; Stok Sinkron</span>
-          </div>
+        <div onclick="window.setSpQuickPill('STATUS','SELESAI')" class="ons-cockpit-card cursor-pointer transition-all ${spFilterStatus === 'SELESAI' ? 'is-selected' : ''}">
+          <span class="ons-cockpit-label">Selesai Diterima</span>
+          <span class="ons-cockpit-val font-mono-num text-emerald-600">${doneCnt} <span class="text-xs font-normal text-slate-500">SP</span></span>
         </div>
       </div>
 

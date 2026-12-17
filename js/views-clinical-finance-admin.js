@@ -2082,14 +2082,14 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       ${klinisTab === 'erx' ? `
         <div class="space-y-4">
           <!-- Mini-Portal Dokter Card -->
-          <div class="ons-card p-4 sm:p-5 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-sm border-l-4 border-l-blue-600">
-            <div class="text-xs space-y-1">
-              <div class="font-extrabold text-sm text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+          <div class="ons-card p-4 sm:p-5 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs space-y-1.5">
+              <div class="font-extrabold text-sm text-blue-700 dark:text-sky-400 flex items-center gap-1.5">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                <span>Tautan Khusus Mini-Portal Dokter Mitra (E-Resep Digital):</span>
+                <span>Tautan Mini-Portal Dokter Mitra (E-Resep Digital)</span>
+                ${S().infoTooltip('Bagikan tautan bertanda tangan kriptografis (HMAC, berlaku 30 hari) ini kepada dokter mitra resmi apotek agar dapat meresepkan obat secara digital.')}
               </div>
-              <div class="text-[11px]" style="color:var(--ons-text-soft)">Bagikan tautan bertanda tangan kriptografis (HMAC, berlaku 30 hari) ini kepada dokter mitra resmi apotek agar dapat meresepkan obat secara digital.</div>
-              <code class="font-mono-num text-xs px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-300 font-bold block max-w-xl break-all mt-1">${S().esc(erxUrl || 'Klik "Buat Tautan Resmi" untuk menerbitkan token E-Resep bertanda tangan.')}</code>
+              <code class="font-mono-num text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold block max-w-xl break-all mt-1">${S().esc(erxUrl || 'Klik "Buat Tautan Resmi" untuk menerbitkan token E-Resep bertanda tangan.')}</code>
             </div>
             <div class="flex flex-wrap gap-2 shrink-0">
               ${erxUrl ? `<button type="button" onclick="window.copyActiveErxUrl()" class="ons-btn ons-btn-primary text-xs px-3.5 py-2 rounded-xl shadow-sm font-bold flex items-center gap-1.5">
@@ -2103,30 +2103,22 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           </div>
 
           <!-- 2 Glance Asset Tiles -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Menunggu Verifikasi APJ</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/10 text-amber-700 dark:text-amber-300">Antrean Masuk</span>
-              </div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Menunggu Verifikasi APJ</span>
               <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${antreCount} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">resep</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Wajib pengesahan PIN APJ sebelum diteruskan ke kasir</div>
             </div>
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total E-Resep Diterima</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-500/10 text-blue-600">Dokter Mitra</span>
-              </div>
-              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-600">${erxAll.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">resep</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Arsip E-Resep digital dokter mitra tersimpan rapi</div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total E-Resep Diterima</span>
+              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${erxAll.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">resep</span></div>
             </div>
           </div>
 
           <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div class="flex items-center gap-1.5">
                 <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Antrean E-Resep Dokter Masuk</h3>
-                <div class="text-xs" style="color:var(--ons-text-soft)">Verifikasi legalitas PIN APJ sebelum dikirim ke Kasir POS</div>
+                ${S().infoTooltip('Verifikasi legalitas PIN APJ sebelum dikirim ke Kasir POS')}
               </div>
               <div class="flex flex-wrap items-center gap-2 min-w-0">
                 <input class="ons-input text-xs w-60 max-w-full rounded-xl" placeholder="Cari dokter, pasien, resep..." value="${S().esc(erxSearchQ)}" oninput="window.setErxSearchQ(this.value)"/>
@@ -2164,30 +2156,22 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         const pioHistory = (st.rekamKlinis || []).filter((k) => String(k.layanan_jenis || '').toUpperCase() === 'PIO');
         return `<div class="space-y-4">
           <!-- 2 Glance Asset Tiles -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Edukasi PIO Tersimpan</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-500/10 text-blue-600">Konseling Pasien</span>
-              </div>
-              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-600">${pioHistory.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">sesi</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Terdokumentasi otomatis ke riwayat pelayanan farmasi</div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Edukasi PIO Tersimpan</span>
+              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${pioHistory.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">sesi</span></div>
             </div>
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Waktu Minum Terjadwal</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-teal-500/10 text-teal-700 dark:text-teal-300">Kepatuhan Terapi</span>
-              </div>
-              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-teal-600">${(pioState.jadwalKeys || []).length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">waktu</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${(pioState.jadwalKeys || []).join(', ') || 'Belum dipilih'}</div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Waktu Minum Terjadwal</span>
+              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${(pioState.jadwalKeys || []).length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">waktu</span></div>
             </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div class="ons-card p-5 lg:col-span-6 space-y-3.5 text-xs rounded-2xl shadow-sm">
-              <div>
+              <div class="flex items-center gap-1.5">
                 <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Builder Kartu PIO &amp; Jadwal Minum Obat Pasien (PMK 73)</h3>
-                <p class="text-[11px]" style="color:var(--ons-text-soft)">Susun pengingat aturan pakai dan edukasi apoteker untuk pasien rawat jalan.</p>
+                ${S().infoTooltip('Susun pengingat aturan pakai dan edukasi apoteker untuk pasien rawat jalan.')}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
@@ -2256,31 +2240,23 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       })() : klinisTab === 'kalkulator' ? renderDosageCalculatorTabHtml(false) : klinisTab === 'racikan' ? `
         <div class="space-y-4">
           <!-- 2 Glance Asset Tiles -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Estimasi Total Resep Racikan</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600">Total Tagihan</span>
-              </div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Estimasi Total Resep Racikan</span>
               <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${S().rp(totalRacikanRp)}</div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Bahan: ${S().rp(totalBahanRp)} + Tuslah/Embalase: ${S().rp(Number(racikanState.jasaRacik || 0) + Number(racikanState.embalase || 0))}</div>
             </div>
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Bahan Obat Aktif</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-500/10 text-sky-700 dark:text-sky-300">Komposisi</span>
-              </div>
-              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-sky-600">${ingRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">formula racikan</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Otomatis konversi miligram ke unit butir tablet/kapsul</div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Bahan Obat Aktif</span>
+              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${ingRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">formula</span></div>
             </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="ons-card p-5 lg:col-span-7 space-y-4 rounded-2xl shadow-sm">
+            <div class="ons-card p-5 lg:col-span-7 space-y-4 rounded-2xl">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div class="flex items-center gap-1.5">
                   <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Kalkulator Racikan / Puyer Multi-Bahan &rarr; POS</h3>
-                  <div class="text-xs" style="color:var(--ons-text-soft)">Kalkulasi otomatis jumlah tablet yang harus digerus</div>
+                  ${S().infoTooltip('Kalkulasi otomatis jumlah tablet yang harus digerus')}
                 </div>
                 <button type="button" onclick="window.addRacikanIngredient()" class="ons-btn ons-btn-ghost text-xs px-3 py-1.5 rounded-xl border font-bold" style="border-color:var(--ons-border-strong)">+ Tambah Bahan Obat</button>
               </div>
@@ -2331,9 +2307,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             </div>
 
             <div class="ons-card p-5 lg:col-span-5 space-y-3.5 rounded-2xl shadow-sm">
-              <div>
+              <div class="flex items-center gap-1.5">
                 <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Pratinjau Langsung Etiket Putih / Biru</h3>
-                <div class="text-xs" style="color:var(--ons-text-soft)">Etiket standar kefarmasian live preview</div>
+                ${S().infoTooltip('Etiket standar kefarmasian live preview')}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 <div>
@@ -2369,31 +2345,23 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       ` : klinisTab === 'meso' ? `
         <div class="space-y-4">
           <!-- 2 Glance Asset Tiles -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Skor Kausalitas Naranjo</span>
-                <span class="badge-bpom ${naranjoScore >= 5 ? 'bpom-keras' : 'bpom-prekursor'} font-mono-num font-bold">Skor ${naranjoScore}</span>
-              </div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Skor Kausalitas Naranjo (${naranjoScore})</span>
               <div class="text-xl font-black mt-2 tracking-tight ${naranjoScore >= 5 ? 'text-red-600' : 'text-amber-600'}">${naranjoCat}</div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Tingkat kepastian hubungan efek samping obat</div>
             </div>
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Laporan MESO Tersimpan</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-teal-500/10 text-teal-700 dark:text-teal-300">Farmakovigilans</span>
-              </div>
-              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-teal-600">${mesoList.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">kasus ROTD</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Kepatuhan farmakovigilans BPOM &amp; SATUSEHAT</div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Laporan MESO Tersimpan</span>
+              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${mesoList.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">kasus ROTD</span></div>
             </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div class="ons-card p-5 lg:col-span-7 space-y-3.5 text-xs rounded-2xl shadow-sm">
               <div class="flex items-center justify-between">
-                <div>
+                <div class="flex items-center gap-1.5">
                   <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Algoritma Evaluasi Kausalitas Naranjo (10 Kriteria BPOM)</h3>
-                  <div class="text-xs" style="color:var(--ons-text-soft)">Penilaian Reaksi Obat yang Tidak Diinginkan (ROTD)</div>
+                  ${S().infoTooltip('Penilaian Reaksi Obat yang Tidak Diinginkan (ROTD)')}
                 </div>
                 <span class="badge-bpom ${naranjoScore >= 5 ? 'bpom-keras' : 'bpom-prekursor'} font-mono-num font-bold px-2.5 py-1">Skor: ${naranjoScore}</span>
               </div>
@@ -2416,9 +2384,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <button type="button" onclick="window.submitNaranjoWorkspace()" class="ons-btn ons-btn-emerald w-full text-xs py-2.5 rounded-xl font-bold shadow-sm">Simpan Penilaian Kausalitas MESO ke Rekam Klinis</button>
             </div>
             <div class="ons-card p-5 lg:col-span-5 space-y-3.5 rounded-2xl shadow-sm">
-              <div>
+              <div class="flex items-center gap-1.5">
                 <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Riwayat Laporan MESO Tersimpan (${mesoList.length})</h3>
-                <div class="text-xs" style="color:var(--ons-text-soft)">Log arsip efek samping obat apotek</div>
+                ${S().infoTooltip('Log arsip efek samping obat apotek')}
               </div>
               <div class="space-y-2.5 max-h-[440px] overflow-y-auto text-xs">
                 ${mesoList.length ? mesoList.map((m) => `<div class="p-3.5 rounded-2xl border space-y-1.5 shadow-sm" style="border-color:var(--ons-border);background:var(--ons-bg-card)">
@@ -2433,38 +2401,22 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       ` : `
         <div class="space-y-4">
           <!-- 4 Glance Asset Tiles -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Pengkajian Resep</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-500/10 text-blue-600">PMK 73</span>
-              </div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Pengkajian Resep</span>
               <div class="text-2xl font-black font-mono-num mt-2 tracking-tight" style="color:var(--ons-text-main)">${(st.rekamKlinis || []).length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">rekam</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Dokumentasi asuhan kefarmasian SOAP terstandar</div>
             </div>
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Validasi PIN APJ</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-500/10 text-emerald-600">Legalitas Resep</span>
-              </div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Validasi PIN APJ</span>
               <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${(st.rekamKlinis || []).filter(k => k.apj_pin_verified_by).length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">tervalidasi</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Diverifikasi resmi oleh Apoteker Penanggung Jawab</div>
             </div>
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Peringatan CDSS</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-500/10 text-amber-700 dark:text-amber-300">Anti-KTD</span>
-              </div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Peringatan CDSS</span>
               <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${(st.rekamKlinis || []).filter(k => k.cdss_warning && k.cdss_warning !== 'Aman').length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">catatan</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Deteksi dini interaksi obat &amp; alergi pasien</div>
             </div>
             <div class="ons-glance-tile">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Hasil Filter Layanan</span>
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-teal-500/10 text-teal-700 dark:text-teal-300">Audit Data</span>
-              </div>
-              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-teal-600">${filteredKlinis.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">rekam</span></div>
-              <div class="text-[11px] mt-2 pt-2 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Sesuai filter jenis layanan &amp; pencarian aktif</div>
+              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Hasil Filter Layanan</span>
+              <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${filteredKlinis.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">rekam</span></div>
             </div>
           </div>
 
@@ -3621,30 +3573,25 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const seeCost = Boolean(S().canSeeFinancialCost && S().canSeeFinancialCost());
 
     const cockpitStrip = `<div class="ons-cockpit-strip">
-      <div class="ons-cockpit-card is-blue">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Omzet Penjualan Bersih</div>
-        <div class="text-lg font-extrabold font-mono-num text-blue-600 dark:text-blue-400 leading-tight mt-0.5">${S().rp(omzetPos)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">${salesValid.length} Nota POS Valid</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Omzet Penjualan Bersih</div>
+        <div class="text-xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 leading-tight mt-1">${S().rp(omzetPos)}</div>
       </div>
-      <div class="ons-cockpit-card ${seeCost ? 'is-sky' : 'is-amber'}">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Beban Pokok (HPP / COGS)</div>
-        <div class="text-lg font-extrabold font-mono-num ${seeCost ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'} leading-tight mt-0.5">${seeCost ? S().rp(totalHppPos) : '*** Terbatas'}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">${seeCost ? 'Biaya modal sediaan terjual' : 'Data HPP dikunci (APJ/Pemilik)'}</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Beban Pokok (HPP / COGS)</div>
+        <div class="text-xl font-extrabold font-mono-num ${seeCost ? 'text-slate-900 dark:text-white' : 'text-amber-600 dark:text-amber-400'} leading-tight mt-1">${seeCost ? S().rp(totalHppPos) : '*** Terbatas'}</div>
       </div>
-      <div class="ons-cockpit-card ${seeCost ? 'is-emerald' : 'is-amber'}">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Laba Kotor (Gross Margin)</div>
-        <div class="text-lg font-extrabold font-mono-num ${seeCost ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'} leading-tight mt-0.5">${seeCost ? S().rp(grossProfit) : '*** Terbatas'}</div>
-        <div class="text-[10px] ${seeCost ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-400'} font-semibold truncate mt-0.5">${seeCost ? `Gross Margin: ${grossMarginPct}%` : 'Gross Margin: Terbatas'}</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Laba Kotor (Gross Margin)</div>
+        <div class="text-xl font-extrabold font-mono-num ${seeCost ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'} leading-tight mt-1">${seeCost ? `${S().rp(grossProfit)}<span class="block text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-1 font-sans">Gross Margin: ${grossMarginPct}%</span>` : '*** Terbatas'}</div>
       </div>
-      <div class="ons-cockpit-card ${seeCost ? (netProfit >= 0 ? 'is-emerald' : 'is-red') : 'is-amber'}">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Est. Laba Bersih Operasional</div>
-        <div class="text-lg font-extrabold font-mono-num ${seeCost ? (netProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400') : 'text-amber-600 dark:text-amber-400'} leading-tight mt-0.5">${seeCost ? S().rp(netProfit) : '*** Terbatas'}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Beban Ops: -${S().rp(bebanOps)}</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Est. Laba Bersih Operasional</div>
+        <div class="text-xl font-extrabold font-mono-num ${seeCost ? (netProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400') : 'text-amber-600 dark:text-amber-400'} leading-tight mt-1">${seeCost ? S().rp(netProfit) : '*** Terbatas'}</div>
       </div>
-      <div class="ons-cockpit-card is-amber">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Valuasi Aset Stok FEFO</div>
-        <div class="text-lg font-extrabold font-mono-num text-amber-600 dark:text-amber-400 leading-tight mt-0.5">${seeCost ? S().rp(valuasiAsetStok) : '*** Terbatas'}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">${seeCost ? (valuasiKonsinyasi > 0 ? `+Konsinyasi: ${S().rp(valuasiKonsinyasi)}` : 'Nilai persediaan obat aktif') : 'Nilai modal persediaan dikunci (APJ/Pemilik)'}</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Valuasi Aset Stok FEFO</div>
+        <div class="text-xl font-extrabold font-mono-num text-amber-600 dark:text-amber-400 leading-tight mt-1">${seeCost ? S().rp(valuasiAsetStok) : '*** Terbatas'}</div>
       </div>
     </div>`;
 
@@ -3733,35 +3680,38 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const kasTunai = akFiltered.filter((a) => _normKasJenisFin(a) === 'cash').reduce((s, a) => s + Number(a.saldo_saat_ini || 0), 0);
     const bankGiro = akFiltered.filter((a) => _normKasJenisFin(a) === 'bank').reduce((s, a) => s + Number(a.saldo_saat_ini || 0), 0);
     const qrisAmt = akFiltered.filter((a) => _normKasJenisFin(a) === 'ewallet').reduce((s, a) => s + Number(a.saldo_saat_ini || 0), 0);
+    const otherAccounts = akFiltered.filter((a) => _normKasJenisFin(a) === 'other');
+    const otherAmt = otherAccounts.reduce((s, a) => s + Number(a.saldo_saat_ini || 0), 0);
+    const showOtherCard = otherAmt !== 0 || otherAccounts.length > 0;
 
     const cockpitStrip = `<div class="ons-cockpit-strip">
-      <div class="ons-cockpit-card is-emerald">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Kas Tunai Kasir</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(kasTunai)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Kas fisik di laci kasir apotek</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Kas Tunai Kasir</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(kasTunai)}</div>
       </div>
-      <div class="ons-cockpit-card is-blue">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Rekening Bank (Giro &amp; Operasional)</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${S().rp(bankGiro)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Penerimaan &amp; pembayaran faktur PBF</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Rekening Bank</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${S().rp(bankGiro)}</div>
       </div>
-      <div class="ons-cockpit-card is-sky">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">E-Wallet &amp; QRIS</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-sky-600 dark:text-sky-400 leading-tight">${S().rp(qrisAmt)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Penerimaan non-tunai kasir POS</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">E-Wallet &amp; QRIS</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-slate-900 dark:text-white leading-tight">${S().rp(qrisAmt)}</div>
       </div>
-      <div class="ons-cockpit-card is-amber">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Likuiditas Kas Lancar</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(totalSaldoKas)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Total modal kerja kas &amp; bank</div>
+      ${showOtherCard ? `<div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Akun Lainnya</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-slate-700 dark:text-slate-200 leading-tight">${S().rp(otherAmt)}</div>
+      </div>` : ''}
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Likuiditas Kas</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(totalSaldoKas)}</div>
       </div>
     </div>`;
 
     const workstationCard = `<div class="ons-card p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div class="flex items-center gap-1.5">
           <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Daftar Akun Kas &amp; Bank</h3>
-          <p class="text-xs text-slate-400">Pencatatan kas fisik laci kasir, rekening giro bank rekanan, dan saldo e-wallet QRIS.</p>
+          ${S().infoTooltip('Pencatatan kas fisik laci kasir, rekening giro bank rekanan, dan saldo e-wallet QRIS.')}
         </div>
       </div>
 
@@ -3837,25 +3787,21 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     } = data;
 
     const cockpitStrip = `<div class="ons-cockpit-strip">
-      <div class="ons-cockpit-card is-emerald">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Kas Masuk</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(scopedMasuk)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Pemasukan penjualan &amp; piutang</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Kas Masuk</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(scopedMasuk)}</div>
       </div>
-      <div class="ons-cockpit-card is-red">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Kas Keluar</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-red-600 dark:text-red-400 leading-tight">${S().rp(scopedKeluar)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Beban operasional &amp; faktur PBF</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Kas Keluar</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-red-600 dark:text-red-400 leading-tight">${S().rp(scopedKeluar)}</div>
       </div>
-      <div class="ons-cockpit-card is-blue">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Arus Kas Bersih (Net Flow)</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 ${(scopedMasuk - scopedKeluar) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'} leading-tight">${S().rp(scopedMasuk - scopedKeluar)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Selisih mutasi masuk vs keluar</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Arus Kas Bersih</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 ${(scopedMasuk - scopedKeluar) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'} leading-tight">${S().rp(scopedMasuk - scopedKeluar)}</div>
       </div>
-      <div class="ons-cockpit-card is-amber">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Saldo Akhir Periode</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(runBal)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Kumulatif saldo kas berjalan</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Saldo Akhir Periode</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(runBal)}</div>
       </div>
     </div>`;
 
@@ -3864,9 +3810,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         <div>
           <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <span class="inline-flex items-center gap-1.5"><svg class="w-4 h-4 text-sky-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Catat Cepat Jurnal Kas</span></span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">Petty Cash &amp; Operasional</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">Petty Cash &amp; Operasional</span>
+            ${S().infoTooltip('Pencatatan langsung pengeluaran biaya apotek atau pemasukan kas non-POS.')}
           </h3>
-          <p class="text-xs text-slate-400">Pencatatan langsung pengeluaran biaya apotek atau pemasukan kas non-POS.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           ${S().getRole() === 'Pemilik' ? `
@@ -4090,33 +4036,29 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
     // Default Main View ('list')
     const cockpitStrip = `<div class="ons-cockpit-strip">
-      <div class="ons-cockpit-card is-amber">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Sisa Piutang Berjalan</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(totalPiutangOpen)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Piutang aktif tempo pelanggan</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Sisa Piutang</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(totalPiutangOpen)}</div>
       </div>
-      <div class="ons-cockpit-card is-blue">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Nota Tempo Aktif</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${openPiutang.length} Nota</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Invoice pelanggan belum lunas</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Nota Tempo Aktif</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${openPiutang.length} Nota</div>
       </div>
-      <div class="ons-cockpit-card is-red">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Kritis / Jatuh Tempo &le; 3 Hari</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-red-600 dark:text-red-400 leading-tight">${openPiutang.filter((pt) => S().daysUntil(pt.tgl_jatuh_tempo) <= 3).length} Tagihan</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Perlu tindak lanjut penagihan</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Jatuh Tempo &le; 3 Hari</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-red-600 dark:text-red-400 leading-tight">${openPiutang.filter((pt) => S().daysUntil(pt.tgl_jatuh_tempo) <= 3).length} Tagihan</div>
       </div>
-      <div class="ons-cockpit-card is-emerald">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Piutang Terfilter</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(totalPiutangFiltered)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Dari ${filteredPiutang.length} transaksi debitur</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Piutang Terfilter</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(totalPiutangFiltered)}</div>
       </div>
     </div>`;
 
     const workstationCard = `<div class="ons-card p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div class="flex items-center gap-1.5">
           <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Buku Piutang Usaha Pelanggan</h3>
-          <p class="text-xs text-slate-400">Pelunasan otomatis mencatat kas masuk (<code>MASUK_PIUTANG</code>) dan melunasi nota POS.</p>
+          ${S().infoTooltip('Pelunasan otomatis mencatat kas masuk (MASUK_PIUTANG) dan melunasi nota POS.')}
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="window.setPiutangSubView('ttf')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg><span>Daftar TTF</span></button>
@@ -4292,25 +4234,21 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const normalCount = combinedOpenUtang.filter((u) => S().daysUntil(u.tgl_jatuh_tempo) > 7).length;
 
     const cockpitStrip = `<div class="ons-cockpit-strip">
-      <div class="ons-cockpit-card is-amber">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Sisa Utang Usaha</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(totalOpenUtang)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Kewajiban berjalan faktur PBF</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Sisa Utang Usaha</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(totalOpenUtang)}</div>
       </div>
-      <div class="ons-cockpit-card is-red">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Lewat Jatuh Tempo (Overdue)</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-red-600 dark:text-red-400 leading-tight">${overdueCount} Faktur</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Segera proses pelunasan ke PBF</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Lewat Jatuh Tempo</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-red-600 dark:text-red-400 leading-tight">${overdueCount} Faktur</div>
       </div>
-      <div class="ons-cockpit-card is-orange">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Jatuh Tempo &le; 7 Hari</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${nearDueCount} Faktur</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Kewajiban tempo minggu ini</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Jatuh Tempo &le; 7 Hari</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${nearDueCount} Faktur</div>
       </div>
-      <div class="ons-cockpit-card is-emerald">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Utang PBF Normal / Lancar</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${normalCount} Faktur</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Termin pembayaran aman (&gt; 7 hari)</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Utang PBF Normal</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${normalCount} Faktur</div>
       </div>
     </div>`;
 
@@ -4485,25 +4423,21 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const { ppnKeluaran, ppnMasukanFaktur, ppnKurangBayar, pphFinal } = data;
 
     const cockpitStrip = `<div class="ons-cockpit-strip">
-      <div class="ons-cockpit-card is-red">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Est. PPN Kurang Bayar</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-red-600 dark:text-red-400 leading-tight">${S().rp(ppnKurangBayar)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">PPN Keluaran - PPN Masukan Faktur</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Est. PPN Kurang Bayar</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-red-600 dark:text-red-400 leading-tight">${S().rp(ppnKurangBayar)}</div>
       </div>
-      <div class="ons-cockpit-card is-amber">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">PPh Final UMKM 0.5%</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(pphFinal)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">PP 55/2022 dari Omzet Bruto</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">PPh Final UMKM 0.5%</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(pphFinal)}</div>
       </div>
-      <div class="ons-cockpit-card is-blue">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">PPN Keluaran (11% Omzet)</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${S().rp(ppnKeluaran)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Pungutan PPN 11% penjualan kasir</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">PPN Keluaran (11%)</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${S().rp(ppnKeluaran)}</div>
       </div>
-      <div class="ons-cockpit-card is-emerald">
-        <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">PPN Masukan Faktur PBF</div>
-        <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(ppnMasukanFaktur)}</div>
-        <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Kredit PPN faktur resmi distributor</div>
+      <div class="ons-cockpit-card">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">PPN Masukan PBF</div>
+        <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(ppnMasukanFaktur)}</div>
       </div>
     </div>`;
 
@@ -4515,9 +4449,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
     const workstationLayout = `<div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
       <div class="ons-card p-5 lg:col-span-5 space-y-4">
-        <div>
+        <div class="flex items-center gap-1.5">
           <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Rekonsiliasi Pajak Apotek</h3>
-          <p class="text-xs text-slate-400">Estimasi beban pajak pertambahan nilai (PPN 11%) dan pajak penghasilan UMKM.</p>
+          ${S().infoTooltip('Estimasi beban pajak pertambahan nilai (PPN 11%) dan pajak penghasilan UMKM.')}
         </div>
         <div class="space-y-2 p-3.5 rounded-xl border bg-slate-50/60 dark:bg-slate-900/40 text-xs" style="border-color:var(--ons-border)">
           <div class="flex justify-between items-center"><span class="text-slate-600 dark:text-slate-300">PPN Keluaran (11% Omzet POS):</span><b class="font-mono-num text-blue-600 dark:text-blue-400">${S().rp(ppnKeluaran)}</b></div>
@@ -4543,9 +4477,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
               <span>Generator Slip Gaji &amp; Payroll Staf</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Presensi Riil</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Presensi Riil</span>
+              ${S().infoTooltip('Kalkulasi take home pay (THP) otomatis berbasis jam kerja riil staf apotek.')}
             </h3>
-            <p class="text-xs text-slate-400">Kalkulasi take home pay (THP) otomatis berbasis jam kerja riil staf apotek.</p>
           </div>
         </div>
 
@@ -4879,8 +4813,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             <div class="w-12 h-12 rounded-2xl bg-emerald-600/10 text-emerald-600 border border-emerald-600/20 flex items-center justify-center shrink-0 shadow-sm">
               ${dynamicIcon}
             </div>
-            <div>
+            <div class="flex items-center gap-2 min-w-0">
               <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">${S().esc(pageTitle)}</h2>
+              ${S().infoTooltip(pageDesc)}
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -7775,8 +7710,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     return `<div class="space-y-4 ons-view-enter">
       ${(opts && opts.subTabHeader) ? opts.subTabHeader : ''}
 
-      <!-- 1. Header Identitas Sesi Kasir & Status Workstation (Apotek Digital Style) -->
-      <div class="ons-subhero-banner is-penjualan ons-card p-4 sm:p-5 border-l-4 ${actShift ? 'border-l-emerald-500' : 'border-l-amber-500'} shadow-sm space-y-3">
+      <!-- 1. Header Identitas Sesi Kasir & Status Workstation -->
+      <div class="ons-subhero-banner is-penjualan ons-card p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-start gap-3.5 min-w-0">
             <div class="w-12 h-12 rounded-2xl ${actShift ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'} flex items-center justify-center shrink-0 shadow-sm">
@@ -7834,106 +7769,69 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>
       </div>
 
-      <!-- 2. Panduan Alur Kerja 3-Langkah Terpandu (Guided Stepper Banner) -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <div class="ons-card p-3.5 border-l-4 border-l-blue-600 flex items-center gap-3 bg-blue-500/5">
-          <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">1</span>
-          <div class="min-w-0">
-            <div class="font-bold text-xs" style="color:var(--ons-text-main)">Hitung Fisik Laci</div>
-            <div class="text-[11px] leading-snug" style="color:var(--ons-text-soft)">Kertas &amp; koin pada kalkulator rupiah</div>
-          </div>
-        </div>
-        <div class="ons-card p-3.5 border-l-4 border-l-emerald-600 flex items-center gap-3 bg-emerald-500/5">
-          <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">2</span>
-          <div class="min-w-0">
-            <div class="font-bold text-xs" style="color:var(--ons-text-main)">Alokasi Modal &amp; Setoran</div>
-            <div class="text-[11px] leading-snug" style="color:var(--ons-text-soft)">Sisihkan modal laci &amp; setoran brankas</div>
-          </div>
-        </div>
-        <div class="ons-card p-3.5 border-l-4 border-l-teal-600 flex items-center gap-3 bg-teal-500/5">
-          <span class="w-8 h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">3</span>
-          <div class="min-w-0">
-            <div class="font-bold text-xs" style="color:var(--ons-text-main)">Otorisasi PIN &amp; Z-Report</div>
-            <div class="text-[11px] leading-snug" style="color:var(--ons-text-soft)">Pengesahan APJ &amp; cetak struk rekap</div>
-          </div>
-        </div>
-      </div>
-
       <!-- 3. Lima Kartu Rekapitulasi Multikanal (Tender KPI Cards) -->
       <!-- Tata letak responsif: 1 kolom (HP) → 2 kolom (tablet) → 3+2 (laptop) → 5 kolom (layar lebar) -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 2xl:grid-cols-5 gap-3 text-xs ons-shift-kpi-grid">
-        <div class="ons-kpi-card is-blue lg:col-span-2 2xl:col-span-1">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 2xl:grid-cols-5 gap-3.5 text-xs ons-shift-kpi-grid">
+        <div class="ons-kpi-card lg:col-span-2 2xl:col-span-1">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Penjualan Tunai (${S().formatEd ? S().formatEd(todayIso) : todayIso})</div>
-              <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-600 truncate">${showShiftTarget ? S().rp(sisTunai) : 'Blind Count'}</div>
+              <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Penjualan Tunai</div>
+              <div class="text-xl font-extrabold font-mono-num mt-1.5 text-blue-700 dark:text-sky-400 truncate">${showShiftTarget ? S().rp(sisTunai) : 'Blind Count'}</div>
+              <div class="text-xs font-semibold font-mono-num mt-1" style="color:var(--ons-text-soft)">Omzet: ${showShiftTarget ? S().rp(totalOmzetShift) : 'Blind Count'}</div>
+              ${sisPiutang > 0 ? `<div class="text-xs font-semibold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400">Piutang Tempo: ${showShiftTarget ? S().rp(sisPiutang) : 'Blind Count'}</div>` : ''}
             </div>
-            <span class="ons-kpi-ico bg-blue-500/10 text-blue-600 font-extrabold text-[15px] tracking-tight" aria-hidden="true">Rp</span>
+            <span class="ons-kpi-ico bg-slate-100 dark:bg-slate-800 text-blue-700 dark:text-sky-400 font-extrabold text-[15px] tracking-tight" aria-hidden="true">Rp</span>
           </div>
-          <div class="mt-2.5 pt-2 border-t text-[11px] flex justify-between" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
-            <span class="font-semibold">${validToday.length} transaksi</span>
-            <span>Omzet: ${showShiftTarget ? S().rp(totalOmzetShift) : 'Blind Count'}</span>
-          </div>
-          ${(sisPiutang > 0 && showShiftTarget) ? `<div class="mt-1 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">Piutang/Tempo Baru (Terpisah dari Omzet Lunas): ${S().rp(sisPiutang)}</div>` : ''}
         </div>
 
-        <div class="ons-kpi-card is-emerald lg:col-span-2 2xl:col-span-1">
+        <div class="ons-kpi-card lg:col-span-2 2xl:col-span-1">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Non-Tunai (QRIS &amp; EDC)</div>
-              <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 truncate">${isKasirBlindLocked ? 'Blind Count' : S().rp(sisQris + sisTransfer)}</div>
+              <div class="text-xl font-extrabold font-mono-num mt-1.5 text-emerald-600 truncate">${isKasirBlindLocked ? 'Blind Count' : S().rp(sisQris + sisTransfer)}</div>
+              <div class="text-xs font-semibold font-mono-num mt-1" style="color:var(--ons-text-soft)">QRIS: ${isKasirBlindLocked ? 'Blind Count' : S().rp(sisQris)} &bull; EDC: ${isKasirBlindLocked ? 'Blind Count' : S().rp(sisTransfer)}</div>
             </div>
-            <span class="ons-kpi-ico bg-emerald-500/10 text-emerald-600"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h7v7h-7z"/></svg></span>
-          </div>
-          <div class="mt-2.5 pt-2 border-t text-[11px] flex justify-between" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
-            <span>QRIS: ${isKasirBlindLocked ? 'Blind Count' : S().rp(sisQris)}</span>
-            <span>EDC: ${isKasirBlindLocked ? 'Blind Count' : S().rp(sisTransfer)}</span>
+            <span class="ons-kpi-ico bg-slate-100 dark:bg-slate-800 text-emerald-600"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h7v7h-7z"/></svg></span>
           </div>
         </div>
 
-        <div class="ons-kpi-card is-amber lg:col-span-2 2xl:col-span-1">
+        <div class="ons-kpi-card lg:col-span-2 2xl:col-span-1">
           <div class="flex items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Mutasi Kas Laci (Petty Cash)</div>
-              <div class="text-xs font-extrabold font-mono-num mt-1 space-y-0.5">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-semibold flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
+                <span>Mutasi Kas Laci <span class="font-normal">(${todayDrawerTx.length} mutasi shift)</span></span>
+                <span class="inline-flex gap-2">
+                  <button type="button" onclick="window.openKasMasukModal()" class="text-xs text-emerald-600 font-bold hover:underline">+ Masuk</button>
+                  <button type="button" onclick="window.openKasKeluarModal()" class="text-xs text-rose-600 font-bold hover:underline">&minus; Keluar</button>
+                </span>
+              </div>
+              <div class="text-xs font-extrabold font-mono-num mt-1.5 space-y-0.5">
                 <div class="text-emerald-600 font-bold">+ Masuk: ${showShiftTarget ? S().rp(totalKasMasuk) : 'Blind Count'}</div>
-                <div class="text-rose-600 font-bold">&minus; Keluar: ${showShiftTarget ? S().rp(totalKasKeluar) : 'Blind Count'}</div>
+                <div class="text-rose-600 font-bold">Keluar: ${showShiftTarget ? S().rp(totalKasKeluar) : 'Blind Count'}</div>
               </div>
             </div>
-            <span class="ons-kpi-ico bg-amber-500/10 text-amber-600 font-extrabold text-[15px] tracking-tight" aria-hidden="true">Rp</span>
-          </div>
-          <div class="mt-2.5 pt-2 border-t text-[11px] flex flex-wrap justify-between items-center gap-x-2 gap-y-1" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
-            <span class="whitespace-nowrap">${todayDrawerTx.length} mutasi shift</span>
-            <div class="flex gap-2 whitespace-nowrap">
-              <button type="button" onclick="window.openKasMasukModal()" class="text-[10.5px] text-emerald-600 font-bold hover:underline">+ Masuk</button>
-              <button type="button" onclick="window.openKasKeluarModal()" class="text-[10.5px] text-rose-600 font-bold hover:underline">&minus; Keluar</button>
-            </div>
           </div>
         </div>
 
-        <div class="ons-kpi-card is-blue lg:col-span-3 2xl:col-span-1">
+        <div class="ons-kpi-card lg:col-span-3 2xl:col-span-1">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Modal Awal Laci</div>
-              <div class="text-xl font-extrabold font-mono-num mt-1 truncate">${showShiftTarget ? S().rp(modalDefault) : 'Blind Count'}</div>
+              <div class="text-xl font-extrabold font-mono-num mt-1.5 truncate">${showShiftTarget ? S().rp(modalDefault) : 'Blind Count'}</div>
             </div>
-            <span class="ons-kpi-ico bg-sky-500/10 text-sky-600"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
+            <span class="ons-kpi-ico bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
           </div>
-          <div class="mt-2.5 pt-2 border-t text-[11px]" style="border-color:var(--ons-border);color:var(--ons-text-soft)">Uang kembalian awal kasir</div>
         </div>
 
-        <div class="ons-kpi-card ${showShiftTarget ? 'is-emerald' : 'is-amber'} sm:col-span-2 lg:col-span-3 2xl:col-span-1">
+        <div class="ons-kpi-card sm:col-span-2 lg:col-span-3 2xl:col-span-1">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Target Kas Tunai Laci</div>
-              <div class="text-lg sm:text-xl font-extrabold font-mono-num mt-1 leading-tight break-words ${showShiftTarget ? 'text-emerald-600' : 'text-amber-600'}">
+              <div class="text-lg sm:text-xl font-extrabold font-mono-num mt-1.5 leading-tight break-words ${showShiftTarget ? 'text-emerald-600' : 'text-amber-600'}">
                 ${showShiftTarget ? S().rp(expectedTunai) : 'Blind Count'}
               </div>
             </div>
-            <span class="ons-kpi-ico ${showShiftTarget ? 'bg-emerald-500/10 text-emerald-600' : 'bg-amber-500/10 text-amber-600'}"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-          </div>
-          <div class="mt-2.5 pt-2 border-t text-[11px]" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
-            ${showShiftTarget ? ('Modal + Tunai + Masuk &minus; Keluar') : 'Hitung fisik uang laci terlebih dahulu'}
+            <span class="ons-kpi-ico bg-slate-100 dark:bg-slate-800 ${showShiftTarget ? 'text-emerald-600' : 'text-amber-600'}"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
           </div>
         </div>
       </div>
@@ -8076,12 +7974,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       <!-- 5. Arsip Riwayat Tutup Shift & Sesi (/sessions Apotek Digital Standard) -->
       <div class="ons-card p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <div>
+          <div class="flex items-center gap-1.5">
             <h3 class="font-bold text-sm flex items-center gap-2" style="color:var(--ons-text-main)">
               <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
               <span>Daftar Riwayat Shift &amp; Sesi Kasir (${shiftHist.length})</span>
             </h3>
-            <p class="text-[11px]" style="color:var(--ons-text-soft)">Arsip data penutupan kasir lengkap dengan evaluasi selisih dan cetak ulang struk thermal.</p>
+            ${S().infoTooltip('Arsip data penutupan kasir lengkap dengan evaluasi selisih dan cetak ulang struk thermal.')}
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${!isKasirBlindLocked ? `<div class="flex items-center gap-1.5 text-xs">
@@ -9192,28 +9090,28 @@ S. 2 dd 1 tab p.c
 
     const kpiStrip = `
       <div class="ons-cockpit-strip">
-        <div class="ons-cockpit-card is-azure">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">${lapJualMode === 'produk' ? 'Omzet Produk (Netto)' : 'Total Tagihan Faktur (+PPN/Biaya)'}</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${S().rp(totalOmzet)}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">${lapJualMode === 'produk'
-            ? (sq ? 'Bersih item terjual (hasil pencarian, non-PPN/biaya)' : `Tagihan Faktur (+PPN/Biaya): ${S().rp(scopedFakturGrandTotal)}`)
-            : `Omzet Produk (Netto): ${S().rp(totalNetProd)}`}</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">${lapJualMode === 'produk' ? 'Omzet Produk (Netto)' : 'Total Tagihan Faktur'}</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${S().rp(totalOmzet)}</div>
+          ${(lapJualMode === 'produk' && !sq && scopedFakturGrandTotal !== totalOmzet)
+            ? `<div class="text-xs font-semibold font-mono-num mt-1" style="color:var(--ons-text-soft)">Tagihan Faktur (+PPN/Biaya): ${S().rp(scopedFakturGrandTotal)}</div>`
+            : (lapJualMode !== 'produk' && !sq && totalNetProd !== totalOmzet
+              ? `<div class="text-xs font-semibold font-mono-num mt-1" style="color:var(--ons-text-soft)">Omzet Produk (Netto): ${S().rp(totalNetProd)}</div>`
+              : '')}
         </div>
         ${seeCostFooter ? `
-        <div class="ons-cockpit-card is-emerald">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Keuntungan Bersih (Gross Profit)</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(totalMargin)}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Omzet dikurangi HPP sediaan</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Keuntungan Bersih</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(totalMargin)}</div>
         </div>
-        <div class="ons-cockpit-card is-amber">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Margin Rata-Rata</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${marginPct}% Margin</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Tingkat profitabilitas apotek</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Margin Rata-Rata</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${marginPct}%</div>
         </div>` : ''}
-        <div class="ons-cockpit-card is-sky">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Frekuensi Transaksi</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-slate-700 dark:text-slate-200 leading-tight">${totalTrx.toLocaleString('id-ID')} Trx</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Rata-rata keranjang: ${S().rp(basketSize)}</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Frekuensi Transaksi</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-slate-900 dark:text-white leading-tight">${totalTrx.toLocaleString('id-ID')} Trx</div>
+          <div class="text-xs font-semibold font-mono-num mt-1" style="color:var(--ons-text-soft)">Rata-rata keranjang: ${S().rp(basketSize)}</div>
         </div>
       </div>
     `;
@@ -9747,25 +9645,21 @@ S. 2 dd 1 tab p.c
 
     const kpiStrip = `
       <div class="ons-cockpit-strip">
-        <div class="ons-cockpit-card is-azure">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Pembelian PBF (Netto)</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${S().rp(totalBeli)}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">${totalReturDisplayed > 0 ? `Bruto: ${S().rp(totalBrutoDisplayed || (totalBeli + totalReturDisplayed))} • Retur: -${S().rp(totalReturDisplayed)}` : `${fakturCount} Faktur diterima`}</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Pembelian PBF (Netto)</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${S().rp(totalBeli)}</div>
         </div>
-        <div class="ons-cockpit-card is-emerald">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Varian Produk Pengadaan</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${varianCount} Produk</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Item sediaan terpasok</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Varian Produk</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${varianCount} Produk</div>
         </div>
-        <div class="ons-cockpit-card is-sky">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Faktur Masuk</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-sky-600 dark:text-sky-400 leading-tight">${fakturCount} Faktur</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Surat penerimaan barang resmi</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Faktur Masuk</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-slate-900 dark:text-white leading-tight">${fakturCount} Faktur</div>
         </div>
-        <div class="ons-cockpit-card is-amber">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Rata Belanja / Faktur</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${fakturCount > 0 ? S().rp(Math.round(totalBeli / fakturCount)) : S().rp(0)}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Rata-rata pengadaan faktur</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Rata Belanja / Faktur</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${fakturCount > 0 ? S().rp(Math.round(totalBeli / fakturCount)) : S().rp(0)}</div>
         </div>
       </div>
     `;
@@ -9823,25 +9717,21 @@ S. 2 dd 1 tab p.c
     const kpiStrip = `
       <div class="ons-cockpit-strip">
         ${seeCostStok ? `
-        <div class="ons-cockpit-card is-blue">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Valuasi Saldo Akhir</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${S().rp(totalSaldoAkhir)}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Nilai aset persediaan sediaan berjalan</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Valuasi Saldo Akhir</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${S().rp(totalSaldoAkhir)}</div>
         </div>` : ''}
-        <div class="ons-cockpit-card is-emerald">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">${showValuasi ? 'Total Valuasi Masuk' : 'Total Stok Masuk'}</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${showValuasi ? '+' + S().rp(totalSaldoMasuk) : '+' + totalStokMasuk.toLocaleString('id-ID')}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">${showValuasi ? `+${totalStokMasuk.toLocaleString('id-ID')} unit (beli, retur jual &amp; opname +)` : 'Beli, retur jual &amp; opname (+)'}</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">${showValuasi ? 'Total Valuasi Masuk' : 'Total Stok Masuk'}</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${showValuasi ? '+' + S().rp(totalSaldoMasuk) : '+' + totalStokMasuk.toLocaleString('id-ID')}</div>
         </div>
-        <div class="ons-cockpit-card is-red">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">${showValuasi ? 'Total Valuasi Keluar' : 'Total Stok Keluar'}</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-red-600 dark:text-red-400 leading-tight">${showValuasi ? '-' + S().rp(totalSaldoKeluar) : '-' + totalStokKeluar.toLocaleString('id-ID')}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">${showValuasi ? `-${totalStokKeluar.toLocaleString('id-ID')} unit (jual, retur PBF &amp; opname -)` : 'Penjualan, retur PBF &amp; opname (-)'}</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">${showValuasi ? 'Total Valuasi Keluar' : 'Total Stok Keluar'}</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-red-600 dark:text-red-400 leading-tight">${showValuasi ? '-' + S().rp(totalSaldoKeluar) : '-' + totalStokKeluar.toLocaleString('id-ID')}</div>
         </div>
-        <div class="ons-cockpit-card is-sky">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Varian Obat Terpantau</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-sky-600 dark:text-sky-400 leading-tight">${rows.length} Produk</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Sediaan aktif di kartu stok</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Varian Obat Terpantau</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-slate-900 dark:text-white leading-tight">${rows.length} Produk</div>
         </div>
       </div>
     `;
@@ -10200,25 +10090,21 @@ S. 2 dd 1 tab p.c
 
     const kpiStrip = `
       <div class="ons-cockpit-strip">
-        <div class="ons-cockpit-card is-azure">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Pendapatan Bersih (Omzet)</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${S().rp(omzet)}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">${validSales.length} Nota kasir valid</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Pendapatan Bersih (Omzet)</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${S().rp(omzet)}</div>
         </div>
-        <div class="ons-cockpit-card is-sky">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Beban Pokok (HPP / COGS)</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-sky-600 dark:text-sky-400 leading-tight">${S().rp(totalHpp)}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Biaya modal sediaan obat</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Beban Pokok (HPP)</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-slate-900 dark:text-white leading-tight">${S().rp(totalHpp)}</div>
         </div>
-        <div class="ons-cockpit-card is-emerald">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Laba Kotor Operasional</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(labaKotor)}</div>
-          <div class="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold truncate mt-0.5">Gross Margin: ${omzet > 0 ? ((labaKotor / omzet) * 100).toFixed(1) : 0}%</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Laba Kotor Operasional</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${S().rp(labaKotor)}</div>
         </div>
-        <div class="ons-cockpit-card ${eat >= 0 ? 'is-emerald' : 'is-red'}">
-          <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Laba Bersih Setelah Pajak (EAT)</div>
-          <div class="text-lg font-extrabold font-mono-num mt-0.5 ${eat >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'} leading-tight">${S().rp(eat)}</div>
-          <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Beban Ops: -${S().rp(bebanOps)}</div>
+        <div class="ons-cockpit-card">
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Laba Bersih (EAT)</div>
+          <div class="text-xl font-extrabold font-mono-num mt-1 ${eat >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'} leading-tight">${S().rp(eat)}</div>
         </div>
       </div>
     `;
@@ -10725,8 +10611,9 @@ S. 2 dd 1 tab p.c
             <div class="w-12 h-12 rounded-2xl bg-sky-600/10 text-sky-600 border border-sky-600/20 flex items-center justify-center shrink-0 shadow-sm">
               ${dynamicIcon}
             </div>
-            <div>
+            <div class="flex items-center gap-2 min-w-0">
               <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">${S().esc(pageTitle)}</h2>
+              ${S().infoTooltip(pageDesc)}
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -10748,25 +10635,21 @@ S. 2 dd 1 tab p.c
     } else if (sipnapTab === 'pareto') {
       const kpiStripPareto = `
         <div class="ons-cockpit-strip">
-          <div class="ons-cockpit-card is-emerald">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Kelas A (Fast Moving 70%)</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${countA} Produk</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Penyumbang 70% omzet apotek</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Kelas A (Fast Moving)</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${countA} Produk</div>
           </div>
-          <div class="ons-cockpit-card is-blue">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Kelas B (Menengah 20%)</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${countB} Produk</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Kontribusi omzet moderat</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Kelas B (Menengah)</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${countB} Produk</div>
           </div>
-          <div class="ons-cockpit-card is-amber">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Kelas C (Slow Moving 10%)</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${countC} Produk</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Stok buffer minimal</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Kelas C (Slow Moving)</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${countC} Produk</div>
           </div>
-          <div class="ons-cockpit-card is-sky">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Indikator WHO Antibiotik</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-sky-600 dark:text-sky-400 leading-tight">${abxPct}% (${abxCount} Sediaan)</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Batas rasional WHO: &lt; 20-30%</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Rasio WHO Antibiotik</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-slate-900 dark:text-white leading-tight">${abxPct}%</div>
           </div>
         </div>
       `;
@@ -10774,18 +10657,6 @@ S. 2 dd 1 tab p.c
       bodyHtml = `
         <div class="space-y-4">
           ${kpiStripPareto}
-          <div class="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl border bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800 text-xs">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-              </div>
-              <div>
-                <b class="text-emerald-900 dark:text-emerald-100">Prinsip Pareto ABC (70-20-10):</b>
-                <span class="text-emerald-800 dark:text-emerald-200 ml-1">Fokuskan pengadaan pada Kelas A (kontributor 70% omzet). Jangan biarkan stok sediaan Kelas A kosong!</span>
-              </div>
-            </div>
-            <button type="button" onclick="window.syncParetoToDefecta()" class="ons-btn ons-btn-emerald text-xs font-bold py-1.5 px-3 inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg><span>Sinkronkan Kelas A ke Rencana Pembelian</span></button>
-          </div>
           ${_renderAnlParetoSubTab(true, true)}
         </div>
       `;
@@ -10799,34 +10670,30 @@ S. 2 dd 1 tab p.c
 
       bodyHtml = `<div class="space-y-4">
         <div class="ons-cockpit-strip">
-          <div class="ons-cockpit-card is-red">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Batch Mengendap (Dead Stock)</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-red-600 dark:text-red-400 leading-tight">${deadBatches.length} Batch</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Tidak ada mutasi keluar &gt; ${deadThresholdDays} hari</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Batch Mengendap</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-red-600 dark:text-red-400 leading-tight">${deadBatches.length} Batch</div>
           </div>
-          ${seeCostDead ? `<div class="ons-cockpit-card is-amber">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Modal Tertahan</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(totalValuasiDead)}</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Modal tertahan pada batch slow-moving</div>
+          ${seeCostDead ? `<div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Modal Tertahan</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${S().rp(totalValuasiDead)}</div>
           </div>` : ''}
-          <div class="ons-cockpit-card is-azure">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Log Permintaan Tertolak</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${lostSales.length} Catatan</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Lost sales pasien saat stok kosong</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Permintaan Tertolak</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${lostSales.length} Catatan</div>
           </div>
-          <div class="ons-cockpit-card is-sky">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Tindakan Defensif Cepat</div>
-            <div class="text-sm font-bold mt-1 text-blue-600 dark:text-blue-400 truncate">Bundling POS &bull; Retur PBF</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Cegah kerugian kadaluarsa (expired)</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Tindakan Mitigasi</div>
+            <div class="text-base font-bold mt-1.5 text-slate-900 dark:text-white truncate">Bundling &bull; Retur PBF</div>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="ons-card p-4 lg:col-span-7 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div class="flex items-center gap-1.5">
                 <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Radar Batch Mengendap (${deadBatches.length} Batch)</h3>
-                <p class="text-xs text-slate-400">Filter rentang hari tanpa transaksi penjualan:</p>
+                ${S().infoTooltip('Filter rentang hari tanpa transaksi penjualan untuk mendeteksi deadstock.')}
               </div>
               <div class="flex flex-wrap items-center gap-1">
                 ${[30, 60, 90, 180].map(d => `<button type="button" onclick="window._deadStockThresholdDays=${d};window.renderActiveView();" class="ons-btn text-[11px] py-1 px-2.5 font-semibold whitespace-nowrap ${deadThresholdDays === d ? 'ons-btn-primary font-bold' : 'ons-btn-ghost'}">${d} Hari</button>`).join('')}
@@ -10874,9 +10741,9 @@ S. 2 dd 1 tab p.c
 
           <div class="ons-card p-4 lg:col-span-5 space-y-3 text-xs">
             <div class="flex justify-between items-start gap-2">
-              <div class="min-w-0">
+              <div class="min-w-0 flex items-center gap-1.5">
                 <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Log Permintaan Tertolak (Lost Sales)</h3>
-                <p class="text-xs text-slate-400">Obat dicari pasien tapi stok kosong &bull; Terhubung ke Defecta</p>
+                ${S().infoTooltip('Obat dicari pasien tapi stok kosong • Terhubung ke Defecta')}
               </div>
               <button type="button" onclick="navigateView('obat')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 font-semibold whitespace-nowrap shrink-0">+ Katalog</button>
             </div>
@@ -10908,25 +10775,21 @@ S. 2 dd 1 tab p.c
 
       const kpiStripNarkotika = `
         <div class="ons-cockpit-strip">
-          <div class="ons-cockpit-card is-blue">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Item SIPNAP Terdaftar</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-blue-600 dark:text-blue-400 leading-tight">${sipnapRows.length} Produk</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Sediaan khusus regulasi Kemenkes</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Total Item SIPNAP</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-blue-700 dark:text-sky-400 leading-tight">${sipnapRows.length} Produk</div>
           </div>
-          <div class="ons-cockpit-card is-red">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Sediaan Narkotika</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-red-600 dark:text-red-400 leading-tight">${narkotikaCount} Item</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Pengawasan ketat Kemenkes</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Sediaan Narkotika</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-red-600 dark:text-red-400 leading-tight">${narkotikaCount} Item</div>
           </div>
-          <div class="ons-cockpit-card is-amber">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Psikotropika &amp; Prekursor</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-amber-600 dark:text-amber-400 leading-tight">${psikoCount} Item</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Sediaan berpotensi ketergantungan</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Psikotropika &amp; Prekursor</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-amber-600 dark:text-amber-400 leading-tight">${psikoCount} Item</div>
           </div>
-          <div class="ons-cockpit-card is-emerald">
-            <div class="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">Obat-Obat Tertentu (OOT)</div>
-            <div class="text-lg font-extrabold font-mono-num mt-0.5 text-emerald-600 dark:text-emerald-400 leading-tight">${ootCount} Item</div>
-            <div class="text-[10px] text-slate-400 dark:text-slate-400 truncate mt-0.5">Regulasi khusus BPOM</div>
+          <div class="ons-cockpit-card">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">Obat-Obat Tertentu</div>
+            <div class="text-xl font-extrabold font-mono-num mt-1 text-emerald-600 dark:text-emerald-400 leading-tight">${ootCount} Item</div>
           </div>
         </div>
       `;
@@ -10938,9 +10801,10 @@ S. 2 dd 1 tab p.c
           ${kpiStripNarkotika}
           <div class="ons-card p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Pelaporan Bulanan SIPNAP Kemenkes (Agregasi Kartu Stok Nyata)</h3>
-                <p class="text-xs text-slate-400">Narkotika &bull; Psikotropika &bull; Prekursor &bull; OOT &bull; Cabang <b class="font-mono-num">${S().esc(activeCabLabel)}</b></p>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100">Pelaporan Bulanan SIPNAP Kemenkes</h3>
+                <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono-num">${S().esc(activeCabLabel)}</span>
+                ${S().infoTooltip('Agregasi kartu stok nyata: Narkotika, Psikotropika, Prekursor, dan OOT.')}
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <input type="month" class="ons-input text-xs w-48 font-mono-num" aria-label="Periode Bulan SIPNAP" value="${S().esc(activeSipnapMonth)}" onchange="window.setSipnapMonth(this.value)"/>
@@ -12544,38 +12408,48 @@ S. 2 dd 1 tab p.c
   global.resetAnlBeliFilter = () => { anlBeliSearchQ = ''; anlBeliStatusFilter = 'SEMUA'; global.renderActiveView(); };
 
   global.openAnlPoConfigModal = () => {
+    const rolePo = S().getRole ? S().getRole() : '';
+    const canEditPoCfg = ['Pemilik', 'APJ'].includes(rolePo) && _isMainBranchOrOwnerForGlobalConfig();
+    const isSecApjPo = rolePo === 'APJ' && !_isMainBranchOrOwnerForGlobalConfig();
+    const defBrPo = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const disAttrPo = canEditPoCfg ? '' : 'disabled';
     S().openModal(`
       <div class="p-5 space-y-4 text-xs">
         <div class="flex items-center justify-between border-b pb-2" style="border-color:var(--ons-border)">
           <h3 class="font-bold text-sm">Konfigurasi Pengadaan &amp; PO Otomatis</h3>
           <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-lg leading-none">&times;</button>
         </div>
+        ${!canEditPoCfg ? `<div class="p-2.5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 font-semibold">${isSecApjPo ? `Mode Baca (Cabang Sekunder): Pengaturan operasional global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama (${S().esc(defBrPo)}).` : 'Mode Baca: Hanya Pemilik atau APJ Cabang Utama yang berwenang mengubah konfigurasi PO global.'}</div>` : ''}
         <div class="space-y-3">
           <div>
             <label class="block font-semibold mb-1" style="color:var(--ons-text-soft)">Lead Time Standar PBF (Hari)</label>
-            <input id="cfgPoLeadTime" type="number" min="1" max="60" class="ons-input font-mono-num w-full text-xs py-1.5" value="${anlPoLeadTime}"/>
+            <input id="cfgPoLeadTime" type="number" min="1" max="60" ${disAttrPo} class="ons-input font-mono-num w-full text-xs py-1.5" value="${anlPoLeadTime}"/>
             <span class="text-[10px]" style="color:var(--ons-text-soft)">Estimasi waktu pengiriman sejak Surat Pesanan dikirim hingga barang tiba di apotek.</span>
           </div>
           <div>
             <label class="block font-semibold mb-1" style="color:var(--ons-text-soft)">Periode Review Pembelian (Hari)</label>
-            <input id="cfgPoReviewPeriod" type="number" min="1" max="90" class="ons-input font-mono-num w-full text-xs py-1.5" value="${anlPoReviewPeriod}"/>
+            <input id="cfgPoReviewPeriod" type="number" min="1" max="90" ${disAttrPo} class="ons-input font-mono-num w-full text-xs py-1.5" value="${anlPoReviewPeriod}"/>
             <span class="text-[10px]" style="color:var(--ons-text-soft)">Siklus rutin apotek membuat Surat Pesanan (misal setiap 14 hari).</span>
           </div>
           <div>
             <label class="block font-semibold mb-1" style="color:var(--ons-text-soft)">Buffer Stock / Safety Stock Tambahan (%)</label>
-            <input id="cfgPoBufferPct" type="number" min="0" max="100" class="ons-input font-mono-num w-full text-xs py-1.5" value="${anlPoBufferPct}"/>
+            <input id="cfgPoBufferPct" type="number" min="0" max="100" ${disAttrPo} class="ons-input font-mono-num w-full text-xs py-1.5" value="${anlPoBufferPct}"/>
             <span class="text-[10px]" style="color:var(--ons-text-soft)">Persentase cadangan stok ekstra untuk mengantisipasi lonjakan permintaan pasien.</span>
           </div>
         </div>
         <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
-          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-          <button type="button" onclick="window.saveAnlPoConfig(document.getElementById('cfgPoLeadTime').value, document.getElementById('cfgPoReviewPeriod').value, document.getElementById('cfgPoBufferPct').value)" class="ons-btn ons-btn-primary text-xs">Simpan Konfigurasi</button>
+          <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">${canEditPoCfg ? 'Batal' : 'Tutup'}</button>
+          ${canEditPoCfg ? `<button type="button" onclick="window.saveAnlPoConfig(document.getElementById('cfgPoLeadTime').value, document.getElementById('cfgPoReviewPeriod').value, document.getElementById('cfgPoBufferPct').value)" class="ons-btn ons-btn-primary text-xs">Simpan Konfigurasi</button>` : ''}
         </div>
       </div>
     `, '480px');
   };
 
   global.saveAnlPoConfig = async (lead, review, buf) => {
+    const rolePo = S().getRole ? S().getRole() : '';
+    if (!['Pemilik', 'APJ'].includes(rolePo) || !_isMainBranchOrOwnerForGlobalConfig()) {
+      return global.toast('Konfigurasi PO global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama.', 'warn');
+    }
     const prevLead = anlPoLeadTime;
     const prevRev = anlPoReviewPeriod;
     const prevBuf = anlPoBufferPct;
@@ -13820,7 +13694,21 @@ S. 2 dd 1 tab p.c
   }
 
   function _presensiTodayWita() {
-    return (typeof S().witaYmd === 'function') ? S().witaYmd(0) : _localYmdFin();
+    return (typeof S().witaYmd === 'function') ? S().witaYmd(0) : _witaIsoNowFin().slice(0, 10);
+  }
+
+  function _presensiRowYmd(logRow) {
+    const raw = String((logRow && (logRow.tgl || logRow.tanggal)) || '').trim();
+    if (!raw || raw === '-') return '';
+    if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+      const dt = new Date(raw);
+      if (!isNaN(dt.getTime())) {
+        if (typeof S().witaIsoNow === 'function') return S().witaIsoNow(dt).slice(0, 10);
+        const w = new Date(dt.getTime() + 8 * 3600000);
+        return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+      }
+    }
+    return _localYmdFin(raw);
   }
 
   function _isKasirOwnOpenTodayPresensi(logRow, curRole, curUid, todayWita) {
@@ -13832,7 +13720,7 @@ S. 2 dd 1 tab p.c
     if (kor && kor !== 'null') return false;
     const outTime = String(logRow.jam_pulang || logRow.jam_keluar || '').trim();
     if (outTime && outTime !== '-') return false;
-    const ymd = _localYmdFin(logRow.tgl || logRow.tanggal || '');
+    const ymd = _presensiRowYmd(logRow);
     if (ymd && todayWita && ymd !== todayWita) return false;
     return true;
   }
@@ -13904,11 +13792,14 @@ S. 2 dd 1 tab p.c
   function _savePresensiLogs(logs, skipSync, opts) {
     let out = Array.isArray(logs) ? logs : [];
     try {
-      const isSup = ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
+      const curRole = S().getRole ? S().getRole() : '';
+      const isPriv = (typeof S().isPemilikOrApj === 'function')
+        ? S().isPemilikOrApj()
+        : ['Pemilik', 'APJ'].includes(curRole);
       const curUid = String((S().AppState && S().AppState.user && S().AppState.user.id_user) || '');
-      const todayWita = _localYmdFin();
-      const newLogId = opts && opts.newLogId ? String(opts.newLogId) : '';
-      const isSameAsNewLog = (x) => Boolean(newLogId && x && String(x.id_presensi || x.id || '') === newLogId);
+      const todayWita = _presensiTodayWita();
+      const activeLogId = opts && (opts.newLogId || opts.activeLogId) ? String(opts.newLogId || opts.activeLogId) : '';
+      const isSameAsNewLog = (x) => Boolean(activeLogId && x && String(x.id_presensi || x.id || '') === activeLogId);
       const isKasirOwnUncorrected = (x) => {
         if (!x || typeof x !== 'object') return false;
         if (curUid && String(x.id_user || '') !== curUid) return false;
@@ -13918,82 +13809,121 @@ S. 2 dd 1 tab p.c
       };
       const isKasirEditableRow = (x) => {
         if (!x || typeof x !== 'object') return false;
-        if (isSameAsNewLog(x)) return true;
         if (!isKasirOwnUncorrected(x)) return false;
+        const ymd = _presensiRowYmd(x);
+        if (ymd && ymd !== todayWita) return false;
+        if (isSameAsNewLog(x)) return true;
         const outTime = String(x.jam_pulang || x.jam_keluar || '').trim();
         if (outTime && outTime !== '-') return false;
-        const ymd = _localYmdFin(x.tgl || x.tanggal || '');
-        if (ymd && ymd !== todayWita) return false;
         return true;
       };
+      const hasRowPhoto = (x) => Boolean(x && (x.foto_presensi || x.foto_url || x.foto_pulang_url));
+      const photoLen = (x) => {
+        if (!x || typeof x !== 'object') return 0;
+        return String(x.foto_presensi || '').length + String(x.foto_url || '').length + String(x.foto_pulang_url || '').length;
+      };
+      const stripRowPhoto = (x) => {
+        if (!x || typeof x !== 'object') return x;
+        const next = Object.assign({}, x);
+        if (Object.prototype.hasOwnProperty.call(next, 'foto_presensi')) next.foto_presensi = '';
+        if (Object.prototype.hasOwnProperty.call(next, 'foto_nama')) next.foto_nama = '';
+        if (Object.prototype.hasOwnProperty.call(next, 'foto_url')) next.foto_url = '';
+        if (Object.prototype.hasOwnProperty.call(next, 'foto_pulang_url')) next.foto_pulang_url = '';
+        return next;
+      };
+      let syncViaAppendKasir = false;
       let raw = JSON.stringify(out);
-      if (isSup) {
-        if (raw.length > 36000 || out.some((x, idx) => idx >= 3 && x && x.foto_presensi)) {
+      if (isPriv) {
+        if (raw.length > 36000 || out.some((x, idx) => idx >= 3 && hasRowPhoto(x)) || out.some((x) => photoLen(x) > 3000)) {
           out = out.map((x, idx) => {
             if (!x || typeof x !== 'object') return x;
-            if (idx >= 3 && x.foto_presensi) return Object.assign({}, x, { foto_presensi: '', foto_nama: '' });
-            if (typeof x.foto_presensi === 'string' && x.foto_presensi.length > 3000) return Object.assign({}, x, { foto_presensi: '', foto_nama: '' });
+            if (idx >= 3 && hasRowPhoto(x)) return stripRowPhoto(x);
+            if (photoLen(x) > 3000) return stripRowPhoto(x);
             return x;
           });
           raw = JSON.stringify(out);
         }
         if (raw.length > 38000) {
           for (let i = out.length - 1; i >= 0 && raw.length > 38000; i--) {
-            if (out[i] && out[i].foto_presensi) {
-              out = out.map((x, idx) => (idx === i ? Object.assign({}, x, { foto_presensi: '', foto_nama: '' }) : x));
+            if (hasRowPhoto(out[i])) {
+              out = out.map((x, idx) => (idx === i ? stripRowPhoto(x) : x));
               raw = JSON.stringify(out);
             }
           }
         }
       } else {
-        const hasOversizedEditable = out.some((x) => isKasirEditableRow(x) && typeof x.foto_presensi === 'string' && x.foto_presensi.length > 3000);
-        const hasMultiRowEditable = out.some((x, idx) => idx >= 3 && isKasirEditableRow(x) && x.foto_presensi);
+        const hasOversizedEditable = out.some((x) => isKasirEditableRow(x) && photoLen(x) > 3000);
+        const hasMultiRowEditable = out.some((x, idx) => idx >= 3 && isKasirEditableRow(x) && hasRowPhoto(x));
         if (hasOversizedEditable || raw.length > 36000 || hasMultiRowEditable) {
           out = out.map((x, idx) => {
             if (!isKasirEditableRow(x)) return x;
-            if (typeof x.foto_presensi === 'string' && x.foto_presensi.length > 3000) {
-              return Object.assign({}, x, { foto_presensi: '', foto_nama: '' });
-            }
-            if ((idx >= 3 || raw.length > 36000) && x.foto_presensi) {
+            if (photoLen(x) > 3000) return stripRowPhoto(x);
+            if ((idx >= 3 || raw.length > 36000) && hasRowPhoto(x)) {
               const isJustAdded = isSameAsNewLog(x);
-              if (idx >= 3 || !isJustAdded) {
-                return Object.assign({}, x, { foto_presensi: '', foto_nama: '' });
-              }
+              if (idx >= 3 || !isJustAdded) return stripRowPhoto(x);
             }
             return x;
           });
           raw = JSON.stringify(out);
         }
         if (raw.length > 38000) {
-          // 1) Utamakan memangkas lampiran foto pada baris aktif milik sendiri (di luar log baru)
-          for (let i = out.length - 1; i >= 0 && raw.length > 38000; i--) {
-            if (!isSameAsNewLog(out[i]) && isKasirEditableRow(out[i]) && out[i].foto_presensi) {
-              out = out.map((x, idx) => (idx === i ? Object.assign({}, x, { foto_presensi: '', foto_nama: '' }) : x));
+          // 1) Jika masih >38KB setelah memangkas baris aktif selain log baru, gunakan mode append untuk log aktif
+          // agar baris lama/selesai/terkoreksi tidak diubah dan selfie tetap aman (bebas 403 _validateKasirPresensiWrite_).
+          if (!skipSync && typeof global.onsSyncSharedList === 'function' && activeLogId && out.some((x) => isSameAsNewLog(x))) {
+            syncViaAppendKasir = true;
+            const singleRow = out.find((x) => isSameAsNewLog(x));
+            if (singleRow && JSON.stringify(singleRow).length > 38000 && hasRowPhoto(singleRow)) {
+              out = out.map((x) => (isSameAsNewLog(x) ? stripRowPhoto(x) : x));
               raw = JSON.stringify(out);
             }
-          }
-          // 2) Jika masih >38KB (mis. baris lama punya jam_pulang bawaan 15:00/22:00), pangkas foto dari baris lama milik sendiri yang belum dikoreksi supervisor (tetap jaga baris staf lain & koreksi supervisor)
-          for (let i = out.length - 1; i >= 0 && raw.length > 38000; i--) {
-            if (!isSameAsNewLog(out[i]) && isKasirOwnUncorrected(out[i]) && out[i].foto_presensi) {
-              out = out.map((x, idx) => (idx === i ? Object.assign({}, x, { foto_presensi: '', foto_nama: '' }) : x));
-              raw = JSON.stringify(out);
+          } else {
+            for (let i = out.length - 1; i >= 0 && raw.length > 38000; i--) {
+              if (!isSameAsNewLog(out[i]) && isKasirEditableRow(out[i]) && hasRowPhoto(out[i])) {
+                out = out.map((x, idx) => (idx === i ? stripRowPhoto(x) : x));
+                raw = JSON.stringify(out);
+              }
             }
-          }
-          // 3) Upaya terakhir: pangkas lampiran foto dari log baru agar tidak melewati batas 45KB GAS
-          for (let i = out.length - 1; i >= 0 && raw.length > 38000; i--) {
-            if (isKasirEditableRow(out[i]) && out[i].foto_presensi) {
-              out = out.map((x, idx) => (idx === i ? Object.assign({}, x, { foto_presensi: '', foto_nama: '' }) : x));
-              raw = JSON.stringify(out);
+            for (let i = out.length - 1; i >= 0 && raw.length > 38000; i--) {
+              if (isKasirEditableRow(out[i]) && hasRowPhoto(out[i])) {
+                out = out.map((x, idx) => (idx === i ? stripRowPhoto(x) : x));
+                raw = JSON.stringify(out);
+              }
             }
           }
         }
       }
       localStorage.setItem(PRESENSI_KEY, raw);
+      if (!skipSync && typeof global.onsSyncSharedList === 'function') {
+        const targetAppendRow = (syncViaAppendKasir && activeLogId)
+          ? (out.find((x) => x && String(x.id_presensi || x.id || '') === activeLogId) || null)
+          : null;
+        const syncMode = targetAppendRow ? 'append' : 'replace';
+        const syncPayload = targetAppendRow || out;
+        return Promise.resolve(global.onsSyncSharedList('presensi_logs', syncPayload, syncMode, {
+          throwOnError: Boolean(opts && opts.throwOnError)
+        })).then((res) => {
+          if (res && res.ok !== false && Array.isArray(res.items) && res.items.length > 0) {
+            try { localStorage.setItem(PRESENSI_KEY, JSON.stringify(res.items)); } catch (_) {}
+            if (S().AppState && S().AppState.sharedSync) {
+              S().AppState.sharedSync.presensi_logs = res.items.slice();
+            }
+          }
+          return res;
+        });
+      }
     } catch (_) {}
     if (!skipSync && typeof global.onsSyncSharedList === 'function') {
       return Promise.resolve(global.onsSyncSharedList('presensi_logs', out, 'replace', {
         throwOnError: Boolean(opts && opts.throwOnError)
-      }));
+      })).then((res) => {
+        if (res && res.ok !== false && Array.isArray(res.items) && res.items.length > 0) {
+          try { localStorage.setItem(PRESENSI_KEY, JSON.stringify(res.items)); } catch (_) {}
+          if (S().AppState && S().AppState.sharedSync) {
+            S().AppState.sharedSync.presensi_logs = res.items.slice();
+          }
+        }
+        return res;
+      });
     }
     return Promise.resolve();
   }
@@ -14211,9 +14141,9 @@ S. 2 dd 1 tab p.c
             <div class="w-12 h-12 rounded-2xl bg-blue-600/10 text-blue-600 dark:text-sky-400 border border-blue-600/20 flex items-center justify-center shrink-0 shadow-sm">
               <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             </div>
-            <div>
+            <div class="flex items-center gap-2 min-w-0">
               <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">Penjadwalan Otomatis &amp; Libur Shift Apotek</h2>
-              <p class="text-xs" style="color:var(--ons-text-soft)">Periode Aktif: <b>${S().esc(curPeriode)}</b> &bull; Libur otomatis Senin&ndash;Sabtu per minggu; Minggu &amp; jam kosong diisi Pemilik/APJ.</p>
+              ${S().infoTooltip(`Periode Aktif: ${curPeriode} • Libur otomatis Senin–Sabtu per minggu; Minggu & jam kosong diisi Pemilik/APJ.`)}
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -14242,10 +14172,10 @@ S. 2 dd 1 tab p.c
       </div>
 
       ${(canEditJadwal && kasirTtkRosterCount < 2) ? `
-        <div class="ons-card p-3.5 border-l-4 border-l-blue-600 bg-blue-50/70 dark:bg-blue-950/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div class="min-w-0">
-            <div class="font-bold text-slate-900 dark:text-slate-100">Butuh Petugas Kasir / TTK ke-2 pada Jadwal?</div>
-            <div class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Saat ini baru ada <b>${kasirTtkRosterCount}</b> petugas Kasir/TTK di jadwal aktif. Tambahkan petugas #2 (akun login baru atau nama non-login untuk roster shift).</div>
+        <div class="ons-card p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-bold text-slate-900 dark:text-slate-100">Tambahkan Petugas Kasir / TTK #2 pada Jadwal</span>
+            ${S().infoTooltip(`Saat ini baru ada ${kasirTtkRosterCount} petugas Kasir/TTK di jadwal aktif.`)}
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="window.openAddRosterMemberModal()" class="ons-btn ons-btn-ghost text-xs font-semibold">+ Tambah TTK di Jadwal (Non-Login)</button>
@@ -16152,7 +16082,7 @@ S. 2 dd 1 tab p.c
       if (!isSup) return global.toast('Akses ditolak: hanya Pemilik atau APJ yang berwenang mengoreksi log presensi.', 'warn');
       return global.toast('Log presensi tidak ditemukan.', 'err');
     }
-    const isKasirClockOut = !isSup && (_isKasirOwnOpenTodayPresensi(l, curRole, curUid, todayWita) || _isKasirOwnOpenTodayPresensi(l, curRole, curUid, _localYmdFin()));
+    const isKasirClockOut = !isSup && _isKasirOwnOpenTodayPresensi(l, curRole, curUid, todayWita);
     if (!isSup && !isKasirClockOut) {
       return global.toast('Akses ditolak: Kasir hanya dapat mencatat jam pulang pada log shift terbuka hari ini miliknya sendiri.', 'warn');
     }
@@ -16244,7 +16174,7 @@ S. 2 dd 1 tab p.c
       if (!isSup) return global.toast('Akses ditolak: hanya Pemilik atau APJ yang berwenang mengoreksi log presensi.', 'warn');
       return;
     }
-    const isKasirClockOut = !isSup && (_isKasirOwnOpenTodayPresensi(l, curRole, curUid, todayWita) || _isKasirOwnOpenTodayPresensi(l, curRole, curUid, _localYmdFin()));
+    const isKasirClockOut = !isSup && _isKasirOwnOpenTodayPresensi(l, curRole, curUid, todayWita);
     if (!isSup && !isKasirClockOut) {
       return global.toast('Akses ditolak: hanya Pemilik atau APJ yang berwenang mengoreksi log presensi.', 'warn');
     }
@@ -16298,7 +16228,8 @@ S. 2 dd 1 tab p.c
     l.updated_at = new Date().toISOString();
 
     try {
-      const syncRes = await _savePresensiLogs(logs, false, { throwOnError: true });
+      const activeId = String(l.id_presensi || l.id || targetKey || '');
+      const syncRes = await _savePresensiLogs(logs, false, isKasirClockOut && activeId ? { activeLogId: activeId, throwOnError: true } : { throwOnError: true });
       if (syncRes && syncRes.ok === false && syncRes.error) {
         throw new Error(syncRes.error);
       }
@@ -18559,9 +18490,10 @@ S. 2 dd 1 tab p.c
               <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/></svg></span>
                 <div>
-                  <div class="ons-form-eyebrow text-blue-600 dark:text-sky-400">SEKSI 01 • PROFIL FASILITAS</div>
-                  <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">Identitas Sarana &amp; Lokasi Fisik Apotek</h3>
-                  <p class="text-[11px]" style="color:var(--ons-text-soft)">Informasi gerai apotek resmi, domisili wilayah administratif, dan titik koordinat GPS.</p>
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">Identitas Sarana &amp; Lokasi Fisik Apotek</h3>
+                    ${S().infoTooltip('Informasi gerai apotek resmi, domisili wilayah administratif, dan titik koordinat GPS.')}
+                  </div>
                 </div>
               </div>
               <span class="badge-bpom bpom-bebas">Aktif</span>
@@ -18681,9 +18613,10 @@ S. 2 dd 1 tab p.c
               <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg></span>
                 <div>
-                  <div class="ons-form-eyebrow text-amber-600 dark:text-amber-400">SEKSI 02 • PERIZINAN &amp; PERPAJAKAN</div>
-                  <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">Perizinan DPMPTSP, NIB OSS &amp; Perpajakan</h3>
-                  <p class="text-[11px]" style="color:var(--ons-text-soft)">Kepatuhan izin edar farmasi, nomor induk berusaha OSS, dan integrasi nomor faktur pajak Ditjen Pajak.</p>
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">Perizinan DPMPTSP, NIB OSS &amp; Perpajakan</h3>
+                    ${S().infoTooltip('Kepatuhan izin edar farmasi, nomor induk berusaha OSS, dan integrasi nomor faktur pajak Ditjen Pajak.')}
+                  </div>
                 </div>
               </div>
               <span class="badge-bpom bpom-keras">Legalitas DPMPTSP</span>
@@ -18758,9 +18691,10 @@ S. 2 dd 1 tab p.c
               <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg></span>
                 <div>
-                  <div class="ons-form-eyebrow text-blue-600 dark:text-sky-400">SEKSI 03 • SUMBER DAYA FARMASI</div>
-                  <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">Apoteker Penanggung Jawab &amp; Tenaga Teknis Farmasi</h3>
-                  <p class="text-[11px]" style="color:var(--ons-text-soft)">Legalitas tenaga kefarmasian berizin resmi IAI &amp; Dinas Kesehatan untuk penerbitan SP dan penyerahan resep dokter.</p>
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">Apoteker Penanggung Jawab &amp; Tenaga Teknis Farmasi</h3>
+                    ${S().infoTooltip('Legalitas tenaga kefarmasian berizin resmi IAI & Dinas Kesehatan untuk penerbitan SP dan penyerahan resep dokter.')}
+                  </div>
                 </div>
               </div>
               <span class="badge-bpom bpom-terbatas">IAI &amp; Kemenkes</span>
@@ -18880,9 +18814,10 @@ S. 2 dd 1 tab p.c
               <div class="flex items-center gap-2.5">
                 <span class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span>
                 <div>
-                  <div class="ons-form-eyebrow text-blue-600 dark:text-sky-400">SEKSI 04 • KEUANGAN &amp; PEMBAYARAN</div>
-                  <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">Rekening Bank Resmi Operasional Apotek</h3>
-                  <p class="text-[11px]" style="color:var(--ons-text-soft)">Rekening resmi apotek untuk pelunasan faktur PBF, QRIS, &amp; transfer pelanggan.</p>
+                  <div class="flex items-center gap-1.5">
+                    <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">Rekening Bank Resmi Operasional Apotek</h3>
+                    ${S().infoTooltip('Rekening resmi apotek untuk pelunasan faktur PBF, QRIS, & transfer pelanggan.')}
+                  </div>
                 </div>
               </div>
               <span class="badge-bpom bpom-bebas">Valid</span>
@@ -19635,12 +19570,13 @@ S. 2 dd 1 tab p.c
   function _isMainBranchOrOwnerForGlobalConfig() {
     const role = S().getRole ? S().getRole() : '';
     if (role === 'Pemilik') return true;
+    if (role !== 'APJ') return false;
     const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
     const defUpper = defBr.toUpperCase();
     const ses = (typeof API === 'function' && API() && typeof API().getSession === 'function') ? API().getSession() : null;
-    const sesBr = String((ses && (ses.cabang_id || (ses.user && ses.user.cabang_id))) || '').trim();
+    const sesBr = String((ses && (ses.cabang_id || ses.branch || (ses.user && (ses.user.cabang_id || ses.user.branch)))) || '').trim();
     const stBr = String((S().AppState && S().AppState.cabangId) || '').trim();
-    const usrBr = String((S().AppState && S().AppState.user && S().AppState.user.cabang_id) || '').trim();
+    const usrBr = String((S().AppState && S().AppState.user && (S().AppState.user.cabang_id || S().AppState.user.branch)) || '').trim();
     if (sesBr && sesBr.toUpperCase() !== defUpper) return false;
     if (stBr && stBr.toUpperCase() !== defUpper) return false;
     if (usrBr && usrBr.toUpperCase() !== defUpper) return false;
@@ -19666,7 +19602,7 @@ S. 2 dd 1 tab p.c
     const isOwner = role === 'Pemilik';
     const canEditProfile = role === 'Pemilik' || role === 'APJ';
     const canEditGlobalConfig = canEditProfile && _isMainBranchOrOwnerForGlobalConfig();
-    const canSaveStruk = canEditProfile || canSub('struk');
+    const canSaveStruk = canEditProfile && _isMainBranchOrOwnerForGlobalConfig();
     const canSaveAudit = canEditProfile || canSub('audit');
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const channelsList = typeof getPaymentChannelsList === 'function' ? getPaymentChannelsList() : [];
@@ -19713,7 +19649,7 @@ S. 2 dd 1 tab p.c
     else if (settingsTab === 'konfigurasi' && canSub('konfigurasi')) contentHtml = renderConfigurationTabHtml(canEditGlobalConfig);
     else if (settingsTab === 'metode-bayar' && canSub('metode-bayar')) contentHtml = renderPaymentMethodsTabHtml(canEditGlobalConfig);
     else if (settingsTab === 'akun' && canSub('akun')) contentHtml = _renderSettingsAkunSubTab(isOwner, users, prof, staffList, apjAcc, kasirAcc);
-    else if (settingsTab === 'struk' && canSub('struk')) contentHtml = _renderSettingsStrukSubTab(prof, tpls, safeIdx, curTpl, widthNum);
+    else if (settingsTab === 'struk' && canSub('struk')) contentHtml = _renderSettingsStrukSubTab(prof, tpls, safeIdx, curTpl, widthNum, canSaveStruk);
     else if (settingsTab === 'vault' && canSub('vault')) contentHtml = _renderSettingsVaultSubTab(isOwner, secrets, bk, isDemo);
     else if (settingsTab === 'audit' && canSub('audit')) contentHtml = _renderSettingsAuditSubTab(isOwner, role, audit, prof, auditDraft, auditItems, filteredAuditLogs);
 
@@ -20011,11 +19947,11 @@ S. 2 dd 1 tab p.c
     return `<div class="space-y-4 text-xs">
       <!-- Panel Edit Cepat Identitas APJ & Kasir Aktif -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="ons-card p-5 space-y-3 border-l-4" style="border-left-color:#0284C7">
+        <div class="ons-card p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <div>
+            <div class="flex items-center gap-1.5">
               <h3 class="font-bold text-sm">Edit Cepat Identitas APJ Penanggung Jawab</h3>
-              <p class="text-[11px]" style="color:var(--ons-text-soft)">Otomatis memperbarui akun APJ, penanda tangan Surat Pesanan / E-Resep &amp; Audit BPOM.</p>
+              ${S().infoTooltip('Otomatis memperbarui akun APJ, penanda tangan Surat Pesanan / E-Resep & Audit BPOM.')}
             </div>
             <span class="badge-bpom bpom-terbatas">APJ</span>
           </div>
@@ -20033,11 +19969,11 @@ S. 2 dd 1 tab p.c
           </div>
         </div>
 
-        <div class="ons-card p-5 space-y-3 border-l-4" style="border-left-color:#10B981">
+        <div class="ons-card p-5 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <div>
+            <div class="flex items-center gap-1.5">
               <h3 class="font-bold text-sm">Edit Cepat Identitas Kasir Aktif</h3>
-              <p class="text-[11px]" style="color:var(--ons-text-soft)">Otomatis memperbarui akun Kasir pada struk POS, Tutup Shift, Pemeriksaan &amp; Audit Harian.</p>
+              ${S().infoTooltip('Otomatis memperbarui akun Kasir pada struk POS, Tutup Shift, Pemeriksaan & Audit Harian.')}
             </div>
             <span class="badge-bpom bpom-bebas">KASIR</span>
           </div>
@@ -20064,9 +20000,9 @@ S. 2 dd 1 tab p.c
       <!-- Tabel Penuh Akun & Hak Akses RBAC -->
       <div class="ons-card p-5 space-y-4">
         <div class="flex flex-wrap justify-between items-center gap-2">
-          <div>
+          <div class="flex items-center gap-1.5">
             <h3 class="font-bold text-sm">Manajemen Akun Pengguna, Matriks Hak Akses &amp; Otorisasi PIN (PENGGUNA_CABANG)</h3>
-            <p style="color:var(--ons-text-soft)">Edit nama Pemilik / APJ / Kasir, atur modul yang boleh diakses per pengguna, atau reset kata sandi &amp; PIN otorisasi.</p>
+            ${S().infoTooltip('Edit nama Pemilik / APJ / Kasir, atur modul yang boleh diakses per pengguna, atau reset kata sandi & PIN otorisasi.')}
           </div>
           ${S().getRole() === 'Pemilik'
             ? '<button onclick="window.openAddUserModal()" class="ons-btn ons-btn-primary text-xs font-bold">+ Tambah Akun Staf Baru</button>'
@@ -20119,15 +20055,15 @@ S. 2 dd 1 tab p.c
       </div>
 
       <!-- Panel Audit Keamanan, Enkripsi & Cabut Sesi Aktif -->
-      <div class="ons-card p-5 space-y-3 border-l-4" style="border-left-color:#10B981">
+      <div class="ons-card p-5 space-y-3">
         ${S().AppState.needsPasswordUpgrade && !API().isDemoMode() ? `<div class="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 flex flex-wrap items-center justify-between gap-2 text-amber-800 dark:text-amber-200">
           <div class="flex items-start gap-2"><svg class="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg><div><b>Peringatan Keamanan:</b> Akun Anda masih menggunakan kata sandi / PIN bawaan atau lemah. Segera ganti sekarang demi mencegah akses ilegal!</div></div>
           <button type="button" onclick="window.openChangeCredModal()" class="ons-btn ons-btn-primary text-xs">Ganti Sandi &amp; PIN Sekarang</button>
         </div>` : ''}
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <div class="flex items-center gap-1.5">
             <h3 class="font-bold text-sm flex items-center gap-2"><svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg><span>Perisai Keamanan &amp; Kontrol Sesi Perangkat</span></h3>
-            <p class="text-[11px]" style="color:var(--ons-text-soft)">Enkripsi 250x SHA-256 + Salt + Pepper, Token HMAC-SHA256, Proteksi Lockout 5x/15m, &amp; Pembersihan Cache Otomatis.</p>
+            ${S().infoTooltip('Enkripsi 250x SHA-256 + Salt + Pepper, Token HMAC-SHA256, Proteksi Lockout 5x/15m, & Pembersihan Cache Otomatis.')}
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="window.runSecurityHealthCheck()" class="ons-btn ons-btn-primary text-xs font-semibold">Audit Kesehatan Keamanan</button>
@@ -20139,19 +20075,26 @@ S. 2 dd 1 tab p.c
     </div>`;
   }
 
-  function _renderSettingsStrukSubTab(prof, tpls, safeIdx, curTpl, widthNum) {
+  function _renderSettingsStrukSubTab(prof, tpls, safeIdx, curTpl, widthNum, canSaveStrukArg) {
     const cfg = S().getStoreSettings ? S().getStoreSettings() : {};
     const sampleData = typeof buildStrukEditorSampleData === 'function' ? buildStrukEditorSampleData(prof) : {};
     const previewHtml = typeof renderStrukPreviewContent === 'function' ? renderStrukPreviewContent(curTpl.template_teks, sampleData, widthNum) : '';
     const presets = (global.StrukEngine && global.StrukEngine.TEMPLATE_PRESETS) || [];
+    const curRoleStrukTpl = S().getRole ? S().getRole() : 'Kasir';
+    const isMainForGlobalStruk = _isMainBranchOrOwnerForGlobalConfig();
+    const canEditStruk = (canSaveStrukArg !== undefined ? Boolean(canSaveStrukArg) : (curRoleStrukTpl === 'Pemilik' || curRoleStrukTpl === 'APJ')) && isMainForGlobalStruk;
+    const isSecApjStruk = curRoleStrukTpl === 'APJ' && !isMainForGlobalStruk;
+    const defBrStruk = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const strukRoAttr = canEditStruk ? '' : 'readonly';
+    const strukRoCls = canEditStruk ? '' : ' opacity-80 cursor-not-allowed';
 
     return `<div class="space-y-5 text-xs">
       <!-- Card 1: Desain & Pratinjau Struk Thermal 58mm / 80mm -->
       <div class="ons-card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b" style="border-color:var(--ons-border)">
-          <div>
+          <div class="flex items-center gap-1.5">
             <h3 class="font-bold text-sm">Desain &amp; Pratinjau Struk Thermal 58mm / 80mm</h3>
-            <p style="color:var(--ons-text-soft)">Atur tata letak struk kasir dengan direktif <code>[C]</code>, <code>[B]</code>, <code>[LR]Kiri||Kanan</code>, blok item <code>{{#ITEM}}...{{/ITEM}}</code>, dan <code>[QR]</code>.</p>
+            ${S().infoTooltip('Atur tata letak struk kasir dengan direktif [C], [B], [LR]Kiri||Kanan, blok item {{#ITEM}}...{{/ITEM}}, dan [QR].')}
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="strukTplWidth" onchange="window.previewEditedStruk()" class="ons-select w-36 text-xs font-semibold">
@@ -20161,11 +20104,12 @@ S. 2 dd 1 tab p.c
             <button type="button" onclick="window.downloadEditedStrukPng()" class="ons-btn ons-btn-ghost text-xs">Unduh PNG</button>
           </div>
         </div>
+        ${!canEditStruk ? `<div class="p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 font-semibold">${isSecApjStruk ? `Mode Baca (Cabang Sekunder): Template struk thermal global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama (${S().esc(defBrStruk)}). Anda tetap dapat menghubungkan printer Bluetooth dan melakukan uji cetak.` : 'Mode Baca: Template struk thermal global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama. Anda tetap dapat menghubungkan printer Bluetooth dan melakukan uji cetak.'}</div>` : ''}
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-semibold mr-1" style="color:var(--ons-text-soft)">Preset Cepat:</span>
-            ${presets.map((pr) => `<button type="button" onclick="window.applyStrukPreset('${S().escJs(pr.id)}')" class="ons-struk-preset-btn ${curTpl.kode === pr.kode ? 'active' : ''}">${S().esc(pr.label)}</button>`).join('')}
+            ${presets.map((pr) => `<button type="button" ${canEditStruk ? '' : 'disabled'} onclick="window.applyStrukPreset('${S().escJs(pr.id)}')" class="ons-struk-preset-btn ${curTpl.kode === pr.kode ? 'active' : ''}${canEditStruk ? '' : ' opacity-50 cursor-not-allowed'}">${S().esc(pr.label)}</button>`).join('')}
           </div>
           ${tpls.length > 1 ? `<div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
             <span class="text-[11px] font-semibold shrink-0" style="color:var(--ons-text-soft)">Template Tersimpan:</span>
@@ -20180,21 +20124,21 @@ S. 2 dd 1 tab p.c
             <input id="strukTplKode" type="hidden" value="${S().esc(curTpl.kode || 'STRUK_POS_58MM')}"/>
             <div>
               <label class="font-semibold text-[11px] block mb-1" style="color:var(--ons-text-soft)">Nama Template Struk</label>
-              <textarea id="strukTplNama" rows="2" class="ons-textarea text-[11px] sm:text-xs font-medium leading-snug min-h-[44px] py-1.5 w-full">${S().esc(curTpl.nama || 'Struk Kasir Standar 58mm')}</textarea>
+              <textarea id="strukTplNama" rows="2" ${strukRoAttr} class="ons-textarea text-[11px] sm:text-xs font-medium leading-snug min-h-[44px] py-1.5 w-full${strukRoCls}">${S().esc(curTpl.nama || 'Struk Kasir Standar 58mm')}</textarea>
             </div>
             <div>
               <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <label class="font-semibold text-[11px]" style="color:var(--ons-text-soft)">Kode Tata Letak Struk</label>
-                <button type="button" onclick="window.resetEditedStrukPreset()" class="text-[11px] font-semibold text-blue-600 hover:underline">Pulihkan Template Bawaan</button>
+                ${canEditStruk ? `<button type="button" onclick="window.resetEditedStrukPreset()" class="text-[11px] font-semibold text-blue-600 hover:underline">Pulihkan Template Bawaan</button>` : ''}
               </div>
-              <textarea id="strukTplText" rows="16" oninput="window.previewEditedStruk()" class="ons-textarea font-mono-num text-[11.5px] leading-relaxed">${S().esc(curTpl.template_teks || '')}</textarea>
+              <textarea id="strukTplText" rows="16" ${strukRoAttr} oninput="window.previewEditedStruk()" class="ons-textarea font-mono-num text-[11.5px] leading-relaxed${strukRoCls}">${S().esc(curTpl.template_teks || '')}</textarea>
             </div>
-            <div class="p-2.5 rounded-xl border space-y-1.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+            ${canEditStruk ? `<div class="p-2.5 rounded-xl border space-y-1.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
               <div class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Sisipkan Variabel / Direktif Cepat (klik untuk menambah ke editor):</div>
               <div class="flex flex-wrap gap-1.5">
                 ${STRUK_TOKEN_SNIPPETS.map((c, idx) => `<button type="button" onclick="window.insertStrukToken(${idx})" class="ons-struk-chip">${S().esc(c.label)}</button>`).join('')}
               </div>
-            </div>
+            </div>` : ''}
           </div>
 
           <div class="lg:col-span-5 space-y-3">
@@ -20221,7 +20165,7 @@ S. 2 dd 1 tab p.c
                 : ((rawDir === 'down' || rawDir === 'bawah' || rawDir === 'kebawah') ? 'kebawah' : 'terdekat');
               const sampleBase = 12340;
               const sampleDiff = S().calculateRounding ? S().calculateRounding(sampleBase, { nominal: rNom, arah: rArah }) : 0;
-              return `<div class="ons-card p-4 space-y-3 text-xs border-l-4 ${canEditRounding ? '' : 'opacity-80'}" style="border-left-color:#3B82F6">
+              return `<div class="ons-card p-4 space-y-3 text-xs ${canEditRounding ? '' : 'opacity-80'}">
               <div class="flex flex-wrap items-center justify-between gap-1.5">
                 <div class="font-bold text-sm">Pembulatan Otomatis Kasir POS:</div>
                 ${canEditRounding ? '' : `<span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-semibold">${isSecApjRounding ? `Mode Baca (${S().esc(defBrRounding)} / Pemilik)` : 'Khusus Pemilik / APJ'}</span>`}
@@ -20276,15 +20220,13 @@ S. 2 dd 1 tab p.c
     const secretKeys = Object.keys(secrets || {});
     return `<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
       <!-- 1-Click Backup & Restore -->
-      <div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-blue-400/70" style="background:linear-gradient(135deg,rgba(0,102,254,0.06),transparent)">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="max-w-3xl space-y-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="font-extrabold text-sm inline-flex items-center gap-1.5"><svg class="w-4 h-4 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Pengamanan Data: Backup &amp; Restore Penuh 1-Klik (.JSON)</span></h3>
-              <span class="badge-bpom ${bk.isOverdue ? 'bpom-prekursor' : 'bpom-bebas'} text-[10px]">Backup Terakhir: ${S().esc(bk.label)}</span>
-              <span class="badge-bpom ${isDemo ? 'bpom-terbatas' : 'bpom-bebas'} text-[10px]">${isDemo ? 'Mode Penyimpanan Lokal Browser' : 'Tersambung Cloud Database'}</span>
-            </div>
-            <p style="color:var(--ons-text-soft)">Unduh 1 file cadangan lengkap berisi seluruh <b>Master Obat, Stok Batch/ED, Riwayat Penjualan, Faktur PBF, Supplier, Member, &amp; Pengaturan Toko</b>. Jika pindah perangkat atau browser dibersihkan, tinggal klik <b>Pulihkan dari File Backup</b>.</p>
+      <div class="ons-card p-5 lg:col-span-12 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-extrabold text-sm inline-flex items-center gap-1.5"><svg class="w-4 h-4 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Backup &amp; Restore Penuh 1-Klik (.JSON)</span></h3>
+            <span class="badge-bpom ${bk.isOverdue ? 'bpom-prekursor' : 'bpom-bebas'} text-xs">Backup: ${S().esc(bk.label)}</span>
+            <span class="badge-bpom ${isDemo ? 'bpom-terbatas' : 'bpom-bebas'} text-xs">${isDemo ? 'Penyimpanan Lokal' : 'Cloud Database'}</span>
+            ${S().infoTooltip('Unduh 1 file cadangan lengkap berisi Master Obat, Stok Batch/ED, Riwayat Penjualan, Faktur PBF, Supplier, Member, & Pengaturan Toko untuk pemulihan penuh.')}
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <button type="button" onclick="window.runQuickBackupNow()" class="ons-btn ons-btn-primary text-xs font-bold inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Unduh Backup Penuh (.JSON)</span></button>
@@ -20301,16 +20243,14 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.157.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.158.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
-        return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div class="max-w-3xl">
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Audit, Pembersihan &amp; Sinkronisasi Database Sheets</h3>
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 whitespace-nowrap">${schInSync ? `Auto-Sync Aktif &bull; v${S().esc(schVer)} (${S().esc(schColsTxt)})` : 'Siap Sinkron Skema Terbaru'}</span>
-            </div>
-            <p class="mt-1" style="color:var(--ons-text-soft)">Berjalan otomatis saat pembaruan versi maupun manual langsung ke Google Sheets database utama. Menambahkan tabel/kolom skema baru tanpa menimpa data, menghapus tab/baris kosong, menormalisasi sisa label lama, &amp; menyinkronkan ulang Piutang, Hutang PBF, Batch Stok, SP, Tagihan, dan Jurnal Keuangan.${(schSync && schSync.synced_at) ? ` <span class="font-mono-num text-[11px]">(Terakhir sinkron skema: ${S().esc(S().formatTgl ? S().formatTgl(schSync.synced_at, true) : String(schSync.synced_at).slice(0, 16))})</span>` : ''}</p>
+        return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-extrabold text-sm" style="color:var(--ons-text-main)">Audit, Pembersihan &amp; Sinkronisasi Database Sheets</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 whitespace-nowrap">${schInSync ? `Auto-Sync Aktif &bull; v${S().esc(schVer)} (${S().esc(schColsTxt)})` : 'Siap Sinkron Skema Terbaru'}</span>
+            ${S().infoTooltip('Berjalan otomatis saat pembaruan versi maupun manual ke Google Sheets database utama: menormalkan skema, menghapus baris kosong, & menyinkronkan ulang stok/keuangan.')}
           </div>
           <div class="flex flex-wrap gap-2">
             ${(isOwner && dbId && !isDemo) ? `<a href="https://docs.google.com/spreadsheets/d/${S().esc(dbId)}/edit" target="_blank" rel="noopener" class="ons-btn ons-btn-primary text-xs font-bold">Buka Google Sheets DB</a>` : ''}
@@ -22703,21 +22643,27 @@ S. 2 dd 1 tab p.c
         st.members = [];
         st.masterDokter = [];
       }
+      if (typeof API === 'function' && API() && typeof API().clearCachedRead === 'function') {
+        try { API().clearCachedRead(); } catch (_) {}
+      }
+      if (typeof S === 'function' && S() && typeof S().invalidateStockIndex === 'function') {
+        try { S().invalidateStockIndex(); } catch (_) {}
+      }
+      _resetCfaModuleCaches();
+      if (typeof global.onsResetViewDrafts === 'function') {
+        try { global.onsResetViewDrafts(); } catch (_) {}
+      }
       if (typeof global.bootLoadState === 'function') {
         try { await global.bootLoadState(true); } catch (_) {}
       }
       st.carts = [{ id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }];
       st.activeCartIdx = 0;
-      settingsCache = { secrets: settingsCache.secrets || {}, audit: [], users: settingsCache.users || [] };
-      _auditLastLoadedTs = 0;
-      _setAuditLoadedOk = false;
-      _setLoadedOnce = false;
       st.auditLogs = [];
       resetAuditDraftFromStore();
 
       S().closeModal();
       global.toast((res && res.pesan) || 'Reset Data Pabrik selesai! Sistem bersih siap produksi.', 'ok');
-      await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      await (global.syncAfterWrite ? global.syncAfterWrite() : (typeof global.bootLoadState === 'function' ? global.bootLoadState(true) : Promise.resolve()));
       if (typeof global.loadSettingsBundle === 'function') await global.loadSettingsBundle(true);
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
       if (typeof window.renderApp === 'function') window.renderApp();
@@ -22729,10 +22675,31 @@ S. 2 dd 1 tab p.c
   global.restoreDemoSampleData = async () => {
     try {
       const res = await API().callApi('system.factoryReset', { demo_mode: 'restore_demo' }, { isWrite: true });
+      if (typeof API === 'function' && API() && typeof API().clearCachedRead === 'function') {
+        try { API().clearCachedRead(); } catch (_) {}
+      }
+      if (typeof S === 'function' && S() && typeof S().invalidateStockIndex === 'function') {
+        try { S().invalidateStockIndex(); } catch (_) {}
+      }
+      const st = S().AppState;
+      if (st) {
+        st.activeShift = null;
+        st.auditLogs = [];
+        st.konsinyasiSummary = null;
+        st.carts = [{ id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }];
+        st.activeCartIdx = 0;
+      }
+      _resetCfaModuleCaches();
+      if (typeof global.onsResetViewDrafts === 'function') {
+        try { global.onsResetViewDrafts(); } catch (_) {}
+      }
+      resetAuditDraftFromStore();
       S().closeModal();
       global.toast((res && res.pesan) || 'Data contoh Demo berhasil dipulihkan!', 'ok');
-      await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      await (global.syncAfterWrite ? global.syncAfterWrite() : (typeof global.bootLoadState === 'function' ? global.bootLoadState(true) : Promise.resolve()));
       if (typeof global.loadSettingsBundle === 'function') await global.loadSettingsBundle(true);
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      if (typeof global.renderApp === 'function') global.renderApp();
     } catch (e) {
       global.toast(e.message || 'Gagal memulihkan data contoh Demo.', 'err');
     }
@@ -23364,8 +23331,11 @@ S. 2 dd 1 tab p.c
 
   global.saveStrukTemplateServer = () => withInflightLock('saveStrukTemplateServer', async () => {
     const curRoleStrukSave = S().getRole ? S().getRole() : 'Kasir';
-    if (curRoleStrukSave !== 'Pemilik' && curRoleStrukSave !== 'APJ' && !(S().canAccessSubTab && S().canAccessSubTab('settings', 'struk'))) {
-      return global.toast('Akses dibatasi: Anda tidak memiliki izin menyimpan template struk.', 'warn');
+    if (curRoleStrukSave !== 'Pemilik' && curRoleStrukSave !== 'APJ') {
+      return global.toast('Akses dibatasi: hanya Pemilik atau APJ Cabang Utama yang dapat menyimpan template struk.', 'warn');
+    }
+    if (!_isMainBranchOrOwnerForGlobalConfig()) {
+      return global.toast('Template struk thermal global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama.', 'warn');
     }
     try {
       const payload = {
@@ -24472,7 +24442,7 @@ S. 2 dd 1 tab p.c
 
     return `<div class="space-y-4 ons-view-enter text-xs">
       ${!effectiveCanEdit ? `<div class="p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 font-semibold">${isSecondaryApj ? `Mode Baca (Cabang Sekunder): Pengaturan operasional global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama (${S().esc(defBrCfg)}).` : 'Mode Baca: Hanya Pemilik atau APJ yang berwenang mengubah konfigurasi operasional apotek.'}</div>` : ''}
-      <fieldset ${disAttr} style="border:0;padding:0;margin:0;min-width:0">
+      <fieldset ${disAttr} style="border:0;padding:0;margin:0;min-width:0"${effectiveCanEdit ? '' : ' class="opacity-80"'}>
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <!-- 1. Kebijakan Stok & Anti-Rugi -->
         <div class="ons-card p-4 space-y-3">
@@ -24685,11 +24655,15 @@ S. 2 dd 1 tab p.c
             </label>
             <div>
               <label class="font-semibold block mb-1">Zona Waktu Operasional</label>
-              <select id="cfg_zona_waktu" class="ons-select w-full text-xs">
-                <option value="WITA" ${cfg.zona_waktu === 'WITA' ? 'selected' : ''}>WITA (Makassar / GMT+8)</option>
-                <option value="WIB" ${cfg.zona_waktu === 'WIB' ? 'selected' : ''}>WIB (Jakarta / GMT+7)</option>
-                <option value="WIT" ${cfg.zona_waktu === 'WIT' ? 'selected' : ''}>WIT (Jayapura / GMT+9)</option>
-              </select>
+              ${(() => {
+                const normTzCfg = String(cfg.zona_waktu || 'WITA').toUpperCase();
+                const selTzCfg = normTzCfg.includes('WIB') ? 'WIB' : ((normTzCfg.includes('WIT') && !normTzCfg.includes('WITA')) ? 'WIT' : 'WITA');
+                return `<select id="cfg_zona_waktu" class="ons-select w-full text-xs">
+                <option value="WITA" ${selTzCfg === 'WITA' ? 'selected' : ''}>WITA (Makassar / GMT+8)</option>
+                <option value="WIB" ${selTzCfg === 'WIB' ? 'selected' : ''}>WIB (Jakarta / GMT+7)</option>
+                <option value="WIT" ${selTzCfg === 'WIT' ? 'selected' : ''}>WIT (Jayapura / GMT+9)</option>
+              </select>`;
+              })()}
             </div>
           </div>
         </div>
@@ -24793,7 +24767,9 @@ S. 2 dd 1 tab p.c
       const merged = rCfg;
       const defBrSave = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
       try {
-        await API().callApi('profil.save', { cabang_id: defBrSave, config_json: JSON.stringify(merged) }, { isWrite: true });
+        await API().callApi('profil.save', { cabang_id: defBrSave, config_json: JSON.stringify(merged) }, { isWrite: true, cabang_id: defBrSave });
+        window._profLastSaveTs = Date.now();
+        _setLastLoadedTs = Date.now();
       } catch (apiErr) {
         if (S().AppState) S().AppState.storeSettings = prevStoreSettings;
         if (capturedLs && typeof localStorage !== 'undefined') {
@@ -24818,6 +24794,13 @@ S. 2 dd 1 tab p.c
     _billingLastTs = 0;
     docCache = { templates: [], docs: [], pejabat: [] };
     _docLastTs = 0;
+    lastClosedZReport = null;
+    sipnapServer = { key: '', rows: null, loading: false, pendingKey: '', error: '' };
+    fullMutasiCache = { cabangId: '', attemptedKey: '', rows: null, loading: false, pendingKey: '', error: '' };
+    shiftMetaCtx = { expectedBase: 0, sisTunai: 0, sisQris: 0, sisTransfer: 0, totalKasMasuk: 0, totalKasKeluar: 0, canReveal: false, showTarget: false };
+    _payHutangMultiTargets = null;
+    anlHargaSelected = new Set();
+    customRolesList = null;
     settingsCache = { secrets: {}, audit: [], users: [] };
     _setLastLoadedTs = 0;
     _setLoadedOnce = false;
@@ -24833,6 +24816,7 @@ S. 2 dd 1 tab p.c
     shiftAktualCustom = null;
     shiftFloatNext = null;
     shiftVarianceReason = '';
+    global._profLastSaveTs = 0;
     global._lastScannedDocTags = null;
     global._lastScannedDocBlocks = null;
     global._lastScannedDocMeta = null;
@@ -24843,6 +24827,13 @@ S. 2 dd 1 tab p.c
     const prevBillingTs = _billingLastTs;
     const prevDoc = docCache;
     const prevDocTs = _docLastTs;
+    const prevLastClosedZ = lastClosedZReport;
+    const prevSipnap = sipnapServer;
+    const prevFullMutasi = fullMutasiCache;
+    const prevShiftMeta = shiftMetaCtx;
+    const prevPayHutangTargets = _payHutangMultiTargets;
+    const prevAnlSelected = anlHargaSelected;
+    const prevCustomRoles = customRolesList;
     const prevSettings = settingsCache;
     const prevSetTs = _setLastLoadedTs;
     const prevSetOnce = _setLoadedOnce;
@@ -24858,11 +24849,19 @@ S. 2 dd 1 tab p.c
     const prevShiftAkt = shiftAktualCustom;
     const prevShiftFloat = shiftFloatNext;
     const prevShiftReason = shiftVarianceReason;
+    const prevProfSaveTs = global._profLastSaveTs;
     return () => {
       billingCache = prevBilling;
       _billingLastTs = prevBillingTs;
       docCache = prevDoc;
       _docLastTs = prevDocTs;
+      lastClosedZReport = prevLastClosedZ;
+      sipnapServer = prevSipnap;
+      fullMutasiCache = prevFullMutasi;
+      shiftMetaCtx = prevShiftMeta;
+      _payHutangMultiTargets = prevPayHutangTargets;
+      anlHargaSelected = prevAnlSelected;
+      customRolesList = prevCustomRoles;
       settingsCache = prevSettings;
       _setLastLoadedTs = prevSetTs;
       _setLoadedOnce = prevSetOnce;
@@ -24878,6 +24877,7 @@ S. 2 dd 1 tab p.c
       shiftAktualCustom = prevShiftAkt;
       shiftFloatNext = prevShiftFloat;
       shiftVarianceReason = prevShiftReason;
+      global._profLastSaveTs = prevProfSaveTs;
     };
   }
 

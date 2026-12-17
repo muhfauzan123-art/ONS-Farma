@@ -1083,6 +1083,13 @@
     return r === 'Pemilik' || r === 'APJ';
   }
 
+  function canOverridePosPrice() {
+    const r = getRole();
+    if (r === 'Pemilik' || r === 'APJ') return true;
+    const cfg = getStoreSettings();
+    return Boolean(cfg && cfg.cegah_ubah_harga_non_admin === false);
+  }
+
   function isMultiBranchEnabled() {
     if (AppState.multiCabangAktif) return true;
     const cmp = AppState.branchStockCompare;
@@ -1183,9 +1190,9 @@
     for (let i = 0; i < arr.length; i++) {
       const b = arr[i];
       if (!b || b.id_obat == null) continue;
-      if (!isAllBranch && b.cabang_id && String(b.cabang_id) !== String(br)) continue;
+      if (!isAllBranch && b.cabang_id && String(b.cabang_id).trim() !== String(br).trim()) continue;
       anyBatchRowIds.add(String(b.id_obat).trim());
-      if (String(b.status_batch || 'AKTIF') !== 'AKTIF') continue;
+      if (String(b.status_batch || 'AKTIF').trim().toUpperCase() !== 'AKTIF') continue;
       const bId = String(b.id_obat).trim();
       b.id_obat = bId;
       let ent = map.get(bId);
@@ -2486,6 +2493,13 @@
     return inner;
   }
   global.renderEmptyState = renderEmptyState;
+
+  function infoTooltip(text, label) {
+    const clean = String(text || '').trim();
+    if (!clean) return '';
+    const aria = label ? String(label).trim() : clean;
+    return `<button type="button" class="ons-info-tip" title="${esc(clean)}" aria-label="${esc(aria)}" data-tip="${esc(clean)}" onclick="event.stopPropagation();if(window.ONSStore&&window.ONSStore.toast)window.ONSStore.toast('${escJs(clean)}','info')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>`;
+  }
 
 
   /**
@@ -4443,7 +4457,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.157.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.158.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4733,6 +4747,7 @@
     statusBadge: renderStatusBadge,
     renderSkeleton,
     renderEmptyState,
+    infoTooltip,
     showShortcutCheatSheet,
     renderShortcutItems,
     renderSparklineSvg,
@@ -4761,6 +4776,7 @@
     getAuditSystem,
     setAuditSystem,
     canSeeFinancialCost,
+    canOverridePosPrice,
     isSpWaitingStatus,
     isMultiBranchEnabled,
     getActiveBranches,
