@@ -19,6 +19,16 @@
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
   const _proInflightLocks = Object.create(null);
+  function _canSeeCostPro() {
+    return Boolean(S() && typeof S().canSeeFinancialCost === 'function' && S().canSeeFinancialCost());
+  }
+  function _canUpdatePricePro() {
+    if (!S()) return false;
+    const role = typeof S().getRole === 'function'
+      ? S().getRole()
+      : ((S().AppState && S().AppState.user && S().AppState.user.role) || '');
+    return role === 'Pemilik' || role === 'APJ';
+  }
   function withProLock(key, fn) {
     const k = String(key || 'pro');
     if (_proInflightLocks[k]) return Promise.resolve();
@@ -716,6 +726,8 @@
 
   function renderAnalisaHargaTab() {
     const st = S().AppState;
+    const seeCost = _canSeeCostPro();
+    const canEditPrices = _canUpdatePricePro();
     const alerts = Array.isArray(st._lastHppAlerts) ? st._lastHppAlerts : [];
     const alertMap = {};
     alerts.forEach((a) => { if (a && a.id_obat) alertMap[a.id_obat] = a; });
@@ -777,7 +789,7 @@
         <div class="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs" style="background:rgba(245,158,11,.10);border-color:rgba(245,158,11,.45)">
           <div>
             <b class="text-amber-700">&#9888; Kenaikan HPP Faktur Terbaru Terdeteksi (${alerts.length} Produk):</b>
-            <span class="ml-1">${alerts.map((a) => `${S().esc(a.nama_dagang)} (${S().rp(a.old_hpp)} &rarr; ${S().rp(a.new_hpp)})`).join(', ')}</span>
+            <span class="ml-1">${alerts.map((a) => `${S().esc(a.nama_dagang)} (${seeCost ? `${S().rp(a.old_hpp)} &rarr; ${S().rp(a.new_hpp)}` : '*** Terbatas'})`).join(', ')}</span>
           </div>
           <button type="button" onclick="window.setPriceFilterStatus('BARU_NAIK')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Fokus HPP Naik</button>
         </div>
@@ -821,7 +833,7 @@
               <option value="SEMUA" ${priceFilterStatus === 'SEMUA' ? 'selected' : ''}>Semua Produk Katalog</option>
             </select>
           </div>
-          ${needAdjustItems.length ? `<button type="button" onclick="window.applyBulkPriceAnalysis()" class="ons-btn ons-btn-emerald text-xs">Terapkan Saran Harga (${needAdjustItems.length} Produk Perlu Naik)</button>` : ''}
+          ${seeCost && canEditPrices && needAdjustItems.length ? `<button type="button" onclick="window.applyBulkPriceAnalysis()" class="ons-btn ons-btn-emerald text-xs">Terapkan Saran Harga (${needAdjustItems.length} Produk Perlu Naik)</button>` : ''}
         </div>
 
         <div class="ons-table-wrap">
@@ -851,49 +863,65 @@
                     <div class="text-[11px]" style="color:var(--ons-text-soft)">${S().esc(window.formatKonversiRasio ? window.formatKonversiRasio(calc.sat1, calc.sat2, calc.ras2, calc.sat3, calc.ras3) : calc.sat1)} &bull; ${S().esc(o.pbf_utama || '-')}</div>
                   </td>
                   <td class="font-mono-num text-xs">
-                    <div class="font-bold">${S().rp(calc.hppRef)}</div>
-                    <div class="text-[10px]" style="color:var(--ons-text-soft)">Avg: ${S().rp(calc.hppAvg)} ${calc.hppDiffPct > 0 ? `<span class="text-red-600 font-bold">(+${calc.hppDiffPct}%)</span>` : ''}</div>
+                    ${seeCost ? `
+                      <div class="font-bold">${S().rp(calc.hppRef)}</div>
+                      <div class="text-[10px]" style="color:var(--ons-text-soft)">Avg: ${S().rp(calc.hppAvg)} ${calc.hppDiffPct > 0 ? `<span class="text-red-600 font-bold">(+${calc.hppDiffPct}%)</span>` : ''}</div>
+                    ` : `
+                      <div class="font-bold text-slate-400">*** Terbatas</div>
+                      <div class="text-[10px]" style="color:var(--ons-text-soft)">Avg: *** Terbatas</div>
+                    `}
                   </td>
                   <td class="font-mono-num text-xs">
                     <div><b>${S().rp(calc.hargaJual1)}</b> <span class="text-[10px] text-slate-500">/${S().esc(calc.sat1)}</span></div>
                     ${calc.valid2 ? `<div class="text-[10.5px] text-emerald-600">${S().rp(calc.hargaJual2)} <span class="text-[9.5px]">/${S().esc(calc.sat2)}</span></div>` : ''}
                     ${calc.valid3 ? `<div class="text-[10.5px] text-indigo-600 dark:text-indigo-400">${S().rp(calc.hargaJual3)} <span class="text-[9.5px]">/${S().esc(calc.sat3)}</span></div>` : ''}
-                    <div class="text-[10px] ${calc.marginPct < priceTargetMargin ? 'text-red-600 font-bold' : 'text-emerald-600'}">Margin 1: ${calc.marginPct}%</div>
+                    ${seeCost
+                      ? `<div class="text-[10px] ${calc.marginPct < priceTargetMargin ? 'text-red-600 font-bold' : 'text-emerald-600'}">Margin 1: ${calc.marginPct}%</div>`
+                      : `<div class="text-[10px] text-slate-400">Margin 1: *** Terbatas</div>`}
                   </td>
                   <td>
-                    <span class="badge-bpom ${calc.tone}">${calc.label}</span>
-                    <div class="text-[11px] font-mono-num mt-1" style="color:var(--ons-text-soft)">Saran 1: <b class="text-blue-600">${S().rp(calc.saranHarga1)}</b> / ${S().esc(calc.sat1)} ${calc.deltaNaikRp > 0 ? `(+${S().rp(calc.deltaNaikRp)} / +${calc.deltaNaikPct}%)` : ''}</div>
-                    ${calc.valid2 ? `<div class="text-[10px] font-mono-num text-emerald-600">Saran 2: ${S().rp(calc.saranHarga2)} / ${S().esc(calc.sat2)}</div>` : ''}
-                    ${calc.valid3 ? `<div class="text-[10px] font-mono-num text-indigo-600 dark:text-indigo-400">Saran 3: ${S().rp(calc.saranHarga3)} / ${S().esc(calc.sat3)}</div>` : ''}
+                    ${seeCost ? `
+                      <span class="badge-bpom ${calc.tone}">${calc.label}</span>
+                      <div class="text-[11px] font-mono-num mt-1" style="color:var(--ons-text-soft)">Saran 1: <b class="text-blue-600">${S().rp(calc.saranHarga1)}</b> / ${S().esc(calc.sat1)} ${calc.deltaNaikRp > 0 ? `(+${S().rp(calc.deltaNaikRp)} / +${calc.deltaNaikPct}%)` : ''}</div>
+                      ${calc.valid2 ? `<div class="text-[10px] font-mono-num text-emerald-600">Saran 2: ${S().rp(calc.saranHarga2)} / ${S().esc(calc.sat2)}</div>` : ''}
+                      ${calc.valid3 ? `<div class="text-[10px] font-mono-num text-indigo-600 dark:text-indigo-400">Saran 3: ${S().rp(calc.saranHarga3)} / ${S().esc(calc.sat3)}</div>` : ''}
+                    ` : `<span class="badge-bpom bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">*** Terbatas</span>`}
                   </td>
                   <td>
                     <div class="flex flex-col gap-1 min-w-[210px]">
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
                         <span class="font-bold text-blue-600">Harga 1 (${S().esc(calc.sat1)}):</span>
-                        <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num font-bold py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH1)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_1',this.value)"/>
+                        <input type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num font-bold py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH1)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_1',this.value)"/>
                       </label>
                       ${calc.valid2 ? `
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
                         <span class="font-bold text-emerald-600">Harga 2 (${S().esc(calc.sat2)}):</span>
-                        <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH2)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_2',this.value)"/>
+                        <input type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH2)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_2',this.value)"/>
                       </label>` : ''}
                       ${calc.valid3 ? `
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
                         <span class="font-bold text-indigo-600 dark:text-indigo-400">Harga 3 (${S().esc(calc.sat3)}):</span>
-                        <input type="text" inputmode="numeric" class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_3',this.value)"/>
+                        <input type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_3',this.value)"/>
                       </label>` : ''}
                       ${!calc.valid2 && !calc.valid3 ? `<div class="text-[9.5px] text-slate-400 italic">Satuan 1 Tunggal (${S().esc(calc.sat1)})</div>` : ''}
                     </div>
                   </td>
                     <td id="paMarginCell_${S().esc(o.id_obat)}" class="font-mono-num text-xs">
-                      <div class="font-extrabold ${newMarginPct >= priceTargetMargin ? 'text-emerald-600' : (newMarginPct > 0 ? 'text-amber-600' : 'text-red-600')}">${newMarginPct}%</div>
-                      <div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(curH1 - calc.hppRef)}</div>
+                      ${seeCost ? `
+                        <div class="font-extrabold ${newMarginPct >= priceTargetMargin ? 'text-emerald-600' : (newMarginPct > 0 ? 'text-amber-600' : 'text-red-600')}">${newMarginPct}%</div>
+                        <div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(curH1 - calc.hppRef)}</div>
+                      ` : `
+                        <div class="font-bold text-slate-400">*** Terbatas</div>
+                        <div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: *** Terbatas</div>
+                      `}
                     </td>
                   <td>
-                    <div class="flex flex-col gap-1">
-                      <button type="button" onclick="window.fillSuggestedPriceRow('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pakai Saran</button>
-                      <button type="button" onclick="window.applySinglePriceAnalysis('${S().escJs(o.id_obat)}')" class="ons-btn ${isDirty || calc.needsAction ? 'ons-btn-primary' : 'ons-btn-emerald'} text-[11px] py-1 px-2">Simpan Harga</button>
-                    </div>
+                    ${canEditPrices ? `
+                      <div class="flex flex-col gap-1">
+                        <button type="button" onclick="window.fillSuggestedPriceRow('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pakai Saran</button>
+                        <button type="button" onclick="window.applySinglePriceAnalysis('${S().escJs(o.id_obat)}')" class="ons-btn ${isDirty || calc.needsAction ? 'ons-btn-primary' : 'ons-btn-emerald'} text-[11px] py-1 px-2">Simpan Harga</button>
+                      </div>
+                    ` : `<span class="text-xs font-semibold text-slate-400">*** Terbatas</span>`}
                   </td>
                 </tr>`;
               }).join('') : `<tr><td colspan="7" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Semua produk pada filter ini sudah memiliki margin jual yang sehat (&ge; ${priceTargetMargin}%).</td></tr>`}
@@ -928,7 +956,8 @@
     }
     const rIdxResolved = (rangkapIdx !== undefined && rangkapIdx !== null) ? Number(rangkapIdx) : Number(cfg.rangkap || 0);
 
-    const includePrice = Boolean(cfg.show_price);
+    const seeCostSpA4 = _canSeeCostPro();
+    const includePrice = seeCostSpA4 && Boolean(cfg.show_price);
     const effectiveHideKop = Boolean(cfg.hide_kop);
     const isA5 = cfg.paper_size === 'A5';
     const showZat = cfg.show_zat_aktif !== false;
@@ -1200,6 +1229,7 @@
 
   function renderSuratPesananTab() {
     const st = S().AppState;
+    const seeCost = _canSeeCostPro();
     const prof = (S().getStoreProfile && S().getStoreProfile()) || {};
     const allSp = st.suratPesanan || [];
     const q = spSearchQ.trim().toLowerCase();
@@ -1317,7 +1347,7 @@
               <b class="font-mono-num text-slate-800 dark:text-slate-200">${spSelectedIds.size} SP</b>
               <span class="text-slate-300 dark:text-slate-600">•</span>
               <span class="text-slate-400">Total Nilai:</span>
-              <b class="font-mono-num text-blue-600 dark:text-blue-400 font-extrabold">${S().rp(totalNilaiPesanan)}</b>
+              <b class="font-mono-num text-blue-600 dark:text-blue-400 font-extrabold">${seeCost ? S().rp(totalNilaiPesanan) : '*** Terbatas'}</b>
             </div>
           </div>
         </div>
@@ -1483,8 +1513,8 @@
                       <td class="text-xs font-medium text-slate-700 dark:text-slate-300">${S().esc(sp.nama_pbf || '-')}</td>
                       <td class="font-mono-num text-xs font-extrabold text-right text-slate-900 dark:text-white"><div>${qty}</div>${faktor > 1 && baseSat ? `<div class="text-[10px] font-normal text-slate-400">(${qty * faktor} ${S().esc(baseSat)})</div>` : ''}</td>
                       <td class="text-xs text-slate-500"><div>${S().esc(satDisp)}</div>${faktor > 1 && baseSat ? `<div class="text-[10px] text-slate-400">×${faktor} ${S().esc(baseSat)}</div>` : ''}</td>
-                      <td class="font-mono-num text-xs text-right text-slate-600 dark:text-slate-400">${S().rp(hpp)}</td>
-                      <td class="font-mono-num text-xs font-extrabold text-right text-blue-600 dark:text-blue-400">${S().rp(qty * hpp)}</td>
+                      <td class="font-mono-num text-xs text-right text-slate-600 dark:text-slate-400">${seeCost ? S().rp(hpp) : '*** Terbatas'}</td>
+                      <td class="font-mono-num text-xs font-extrabold text-right text-blue-600 dark:text-blue-400">${seeCost ? S().rp(qty * hpp) : '*** Terbatas'}</td>
                       <td>${spStatusBadge(sp.status_sp)}</td>
                       <td onclick="event.stopPropagation()" class="text-right">
                         <button type="button" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 rounded-lg font-semibold">Detail SP</button>
@@ -1542,7 +1572,7 @@
                       </td>
                       <td class="font-mono-num text-xs font-bold text-right">${p.spList.length} SP</td>
                       <td class="font-mono-num text-xs text-right text-slate-700 dark:text-slate-300">${p.totalItem} Produk</td>
-                      <td class="font-mono-num text-xs font-extrabold text-right text-emerald-600 dark:text-emerald-400">${S().rp(p.totalRp)}</td>
+                      <td class="font-mono-num text-xs font-extrabold text-right text-emerald-600 dark:text-emerald-400">${seeCost ? S().rp(p.totalRp) : '*** Terbatas'}</td>
                       <td class="text-xs">
                         ${waDigits ? `
                           <a href="${S().esc(waUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
@@ -1596,7 +1626,8 @@
                   const pbfWaDigits = typeof S().normalizeWa62 === 'function'
                     ? S().normalizeWa62(pbfWa)
                     : String(pbfWa).replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628');
-                  const waMsg = `Halo ${sp.nama_pbf || 'PBF'}, kami dari ${prof.nama_usaha || 'Apotek ONS Farma'} ingin konfirmasi Surat Pesanan ${sp.no_sp} (${items.length} item, total ${S().rp(sp.estimasi_total || 0)}). Mohon info ketersediaan stok & perkiraan pengiriman. Terima kasih.`;
+                  const waTotalTxt = seeCost ? (', total ' + S().rp(sp.estimasi_total || 0)) : '';
+                  const waMsg = `Halo ${sp.nama_pbf || 'PBF'}, kami dari ${prof.nama_usaha || 'Apotek ONS Farma'} ingin konfirmasi Surat Pesanan ${sp.no_sp} (${items.length} item${waTotalTxt}). Mohon info ketersediaan stok & perkiraan pengiriman. Terima kasih.`;
                   const pbfWaHref = typeof S().buildWaUrl === 'function'
                     ? S().buildWaUrl(pbfWa, waMsg)
                     : (pbfWaDigits ? `https://wa.me/${pbfWaDigits}?text=${encodeURIComponent(waMsg)}` : '');
@@ -1639,7 +1670,7 @@
                         <span class="text-[10px] font-mono-num font-semibold text-slate-400">${S().esc(sp.metode_pembayaran || 'KREDIT')}</span>
                       </div>
                     </td>
-                    <td class="text-right font-mono-num text-xs font-extrabold text-blue-600 dark:text-blue-400 whitespace-nowrap">${S().rp(sp.estimasi_total || 0)}</td>
+                    <td class="text-right font-mono-num text-xs font-extrabold text-blue-600 dark:text-blue-400 whitespace-nowrap">${seeCost ? S().rp(sp.estimasi_total || 0) : '*** Terbatas'}</td>
                     <td onclick="event.stopPropagation()" class="text-right">
                       <div class="flex flex-wrap items-center justify-end gap-1.5">
                         <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 rounded-lg shadow-sm font-bold inline-flex items-center gap-1" title="Cetak / Pratinjau Dokumen Format A4 Resmi BPOM">
@@ -1686,7 +1717,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div class="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40">
             <span class="text-slate-400 block text-[11px]">Total Nilai Pesanan</span>
-            <b class="font-mono-num text-sm text-blue-600 dark:text-blue-400 mt-0.5 block">${S().rp(totalNilaiPesanan)}</b>
+            <b class="font-mono-num text-sm text-blue-600 dark:text-blue-400 mt-0.5 block">${seeCost ? S().rp(totalNilaiPesanan) : '*** Terbatas'}</b>
           </div>
           <div class="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40">
             <span class="text-slate-400 block text-[11px]">Jumlah Dokumen SP</span>
@@ -1717,6 +1748,7 @@
       const bMatch = resolver && resolver(b) === spDraftGol ? 0 : 1;
       return aMatch - bMatch;
     }).slice(0, 16);
+    const seeCostCand = _canSeeCostPro();
     const pendingMap = buildPendingSpQtyMap(st);
     return candidates.length ? candidates.map((o) => {
       const stok = S().getSellableStok(o.id_obat);
@@ -1729,7 +1761,7 @@
             <span class="truncate">${S().esc(o.nama_dagang)}</span>
             <span class="badge-bpom ${isMatch ? (oGol === 'REGULER' ? 'bpom-bebas' : 'bpom-keras') : 'bpom-terbatas'} text-[9px] shrink-0">${oGol}</span>
           </div>
-          <div class="text-[10px]" style="color:var(--ons-text-soft)">Stok: <b>${stok}</b> &bull; Dipesan: <b>${sedang}</b> &bull; HPP: ${S().rp(o.hpp_terakhir || o.hpp_avg || 0)}</div>
+          <div class="text-[10px]" style="color:var(--ons-text-soft)">Stok: <b>${stok}</b> &bull; Dipesan: <b>${sedang}</b> &bull; HPP: ${seeCostCand ? S().rp(o.hpp_terakhir || o.hpp_avg || 0) : '*** Terbatas'}</div>
         </div>
         ${isMatch ? `
           <button type="button" onclick="window.addSpDraftItem('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 shrink-0">+ Tambah</button>
@@ -1777,6 +1809,7 @@
     if (!spDraftDueDate && spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
     if (!spDraftPemesan) spDraftPemesan = prof.nama_pemilik || prof.nama_apj || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
     const isEdit = Boolean(spEditingId);
+    const seeCostSpModal = _canSeeCostPro();
     const pendingMap = buildPendingSpQtyMap(st);
     const estTotal = spDraftItems.reduce((s, x) => s + (Number(x.qty || 0) * Number(x.hpp_terakhir || x.hpp_unit || 0)), 0);
 
@@ -1871,7 +1904,7 @@
                 <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Daftar Item Pesanan (${spDraftItems.length} Produk)</div>
                 <div class="text-[11px]" style="color:var(--ons-text-soft)">Pilih satuan beli (Tablet/Strip/Box) sesuai konversi Master Obat, lalu sesuaikan kuantitas &amp; harga beli satuan sebelum simpan/cetak A4.</div>
               </div>
-              <span id="spDraftEstTotalBadge" class="font-mono-num text-sm font-extrabold text-blue-600">TOTAL ${S().rp(estTotal)}</span>
+              <span id="spDraftEstTotalBadge" class="font-mono-num text-sm font-extrabold text-blue-600">TOTAL ${seeCostSpModal ? S().rp(estTotal) : '*** Terbatas'}</span>
             </div>
             <div class="ons-table-wrap flex-1">
               <table class="ons-table">
@@ -1900,7 +1933,7 @@
                       <td class="font-mono-num text-xs">${idx + 1}.</td>
                       <td>
                         <input data-sp-row="${idx}" data-sp-field="nama_dagang" class="ons-input text-xs font-bold py-1 min-h-0 min-w-[150px]" value="${S().esc(it.nama_dagang)}" onchange="window.updateSpDraftField(${idx}, 'nama_dagang', this.value)"/>
-                        ${cheap ? `<div class="text-[10px] font-mono-num mt-0.5 ${isOverCheap ? 'text-amber-600 font-bold' : ''}" style="${isOverCheap ? '' : 'color:var(--ons-text-soft)'}">PBF Termurah: <b>${S().esc(cheap.pbf)}</b> @ ${S().rp(cheap.hpp)}/${S().esc(baseSat)}${showConv ? ` (saat ini ${S().rp(hppPerBase)}/${S().esc(baseSat)})` : ''}${isOverCheap ? ` (+${overPct}% lebih mahal)` : ''}</div>` : ''}
+                        ${seeCostSpModal && cheap ? `<div class="text-[10px] font-mono-num mt-0.5 ${isOverCheap ? 'text-amber-600 font-bold' : ''}" style="${isOverCheap ? '' : 'color:var(--ons-text-soft)'}">PBF Termurah: <b>${S().esc(cheap.pbf)}</b> @ ${S().rp(cheap.hpp)}/${S().esc(baseSat)}${showConv ? ` (saat ini ${S().rp(hppPerBase)}/${S().esc(baseSat)})` : ''}${isOverCheap ? ` (+${overPct}% lebih mahal)` : ''}</div>` : ''}
                       </td>
                       <td class="text-right font-mono-num text-xs font-semibold">${stokSys}${obRef && baseSat ? ` <span class="text-[10px] font-normal" style="color:var(--ons-text-soft)">${S().esc(baseSat)}</span>` : ''}</td>
                       <td class="text-right font-mono-num text-xs">${sedangSys > 0 ? `<span class="badge-bpom bpom-terbatas">${sedangSys}${baseSat ? ` ${S().esc(baseSat)}` : ''}</span>` : '0'}</td>
@@ -1918,10 +1951,12 @@
                           : (obRef && uOpts.length === 1 ? `<div class="text-[9.5px] mt-0.5 whitespace-nowrap" style="color:var(--ons-text-soft)">Satuan dasar obat</div>` : '')}
                       </td>
                       <td>
-                        <input type="number" min="0" data-sp-row="${idx}" data-sp-field="hpp_terakhir" class="ons-input w-24 text-xs font-mono-num py-1 min-h-0 text-right" value="${hppVal}" onchange="window.updateSpDraftField(${idx}, 'hpp_terakhir', this.value)"/>
-                        <div id="spDraftBaseHpp_${idx}" class="text-[9.5px] font-mono-num mt-0.5 text-right whitespace-nowrap ${showConv ? '' : 'hidden'}" style="color:var(--ons-text-soft)">${S().rp(hppPerBase)}/${S().esc(baseSat)}</div>
+                        ${seeCostSpModal ? `
+                          <input type="number" min="0" data-sp-row="${idx}" data-sp-field="hpp_terakhir" class="ons-input w-24 text-xs font-mono-num py-1 min-h-0 text-right" value="${hppVal}" onchange="window.updateSpDraftField(${idx}, 'hpp_terakhir', this.value)"/>
+                          <div id="spDraftBaseHpp_${idx}" class="text-[9.5px] font-mono-num mt-0.5 text-right whitespace-nowrap ${showConv ? '' : 'hidden'}" style="color:var(--ons-text-soft)">${S().rp(hppPerBase)}/${S().esc(baseSat)}</div>
+                        ` : `<span class="font-mono-num text-xs text-slate-400">*** Terbatas</span>`}
                       </td>
-                      <td id="spDraftSubCell_${idx}" class="font-mono-num text-xs font-bold text-right whitespace-nowrap">${S().rp(qtyOrder * hppVal)}</td>
+                      <td id="spDraftSubCell_${idx}" class="font-mono-num text-xs font-bold text-right whitespace-nowrap">${seeCostSpModal ? S().rp(qtyOrder * hppVal) : '*** Terbatas'}</td>
                       <td><input data-sp-row="${idx}" data-sp-field="keterangan" class="ons-input text-xs w-28 py-1 min-h-0" value="${S().esc(it.keterangan || '')}" placeholder="Catatan item..." onchange="window.updateSpDraftField(${idx}, 'keterangan', this.value)"/></td>
                       <td><button type="button" onclick="window.removeSpDraftItem(${idx})" class="text-xs text-red-600 font-bold px-1.5 py-1">Hapus</button></td>
                     </tr>`;
@@ -1944,7 +1979,7 @@
         </div>
       </div>
       <div class="ons-ws-footer flex flex-wrap items-center justify-between gap-2">
-        <div id="spDraftFooterTotal" class="text-xs font-extrabold text-blue-600 font-mono-num">TOTAL PESANAN: ${S().rp(estTotal)}</div>
+        <div id="spDraftFooterTotal" class="text-xs font-extrabold text-blue-600 font-mono-num">TOTAL PESANAN: ${seeCostSpModal ? S().rp(estTotal) : '*** Terbatas'}</div>
         <div class="flex flex-wrap gap-2">
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
           <button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
@@ -2040,32 +2075,36 @@
     global.renderActiveView();
   };
   global.exportSpList = (fmt) => {
+    const seeCostExp = _canSeeCostPro();
     const baseList = _getFilteredSuratPesanan ? _getFilteredSuratPesanan() : (S().AppState.suratPesanan || []);
     _pruneSpSelectedIds(baseList);
     const selectedVisible = baseList.filter((sp) => spSelectedIds.has(sp.id_sp));
     const allSp = selectedVisible.length ? selectedVisible : baseList;
-    const rows = allSp.map((sp, i) => ({
-      no: i + 1,
-      tanggal: (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || String(sp.tanggal || sp.tgl_sp || '').slice(0, 10),
-      no_sp: sp.no_sp || '',
-      golongan: sp.golongan_sp || 'REGULER',
-      supplier: sp.nama_pbf || '',
-      metode: sp.metode_pembayaran || 'KREDIT',
-      jml_item: parseSpItems(sp).length,
-      daftar_obat: parseSpItems(sp).map((x) => {
-        const q = Number(x.qty || x.qty_pesan || 0);
-        const sLbl = x.satuan_pesan || x.satuan_dasar || x.satuan || '';
-        const f = _resolveSpItemFaktor(x);
-        const bSat = x.satuan_dasar_obat || '';
-        return `${x.nama_dagang || x.id_obat} (${q} ${sLbl}${f > 1 && bSat ? ` = ${q * f} ${bSat}` : ''})`;
-      }).join('; '),
-      status_terima: sp.status_sp || 'MENUNGGU_BARANG',
-      no_faktur: sp.no_faktur_pbf || '',
-      dibuat_oleh: sp.dibuat_oleh || '',
-      catatan: sp.catatan || '',
-      total: Number(sp.estimasi_total || 0)
-    }));
-    S().exportDataset(fmt || 'xlsx', 'Daftar Pesanan Pembelian (SP)', `pesanan-pembelian-${S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)}`, [
+    const rows = allSp.map((sp, i) => {
+      const rowObj = {
+        no: i + 1,
+        tanggal: (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || String(sp.tanggal || sp.tgl_sp || '').slice(0, 10),
+        no_sp: sp.no_sp || '',
+        golongan: sp.golongan_sp || 'REGULER',
+        supplier: sp.nama_pbf || '',
+        metode: sp.metode_pembayaran || 'KREDIT',
+        jml_item: parseSpItems(sp).length,
+        daftar_obat: parseSpItems(sp).map((x) => {
+          const q = Number(x.qty || x.qty_pesan || 0);
+          const sLbl = x.satuan_pesan || x.satuan_dasar || x.satuan || '';
+          const f = _resolveSpItemFaktor(x);
+          const bSat = x.satuan_dasar_obat || '';
+          return `${x.nama_dagang || x.id_obat} (${q} ${sLbl}${f > 1 && bSat ? ` = ${q * f} ${bSat}` : ''})`;
+        }).join('; '),
+        status_terima: sp.status_sp || 'MENUNGGU_BARANG',
+        no_faktur: sp.no_faktur_pbf || '',
+        dibuat_oleh: sp.dibuat_oleh || '',
+        catatan: sp.catatan || ''
+      };
+      if (seeCostExp) rowObj.total = Number(sp.estimasi_total || 0);
+      return rowObj;
+    });
+    const cols = [
       { key: 'no', label: 'No', type: 'int', width: 6 },
       { key: 'tanggal', label: 'Tanggal', type: 'str', width: 13 },
       { key: 'no_sp', label: 'No. SP', type: 'str', width: 22 },
@@ -2077,12 +2116,14 @@
       { key: 'status_terima', label: 'Status Penerimaan', type: 'str', width: 18 },
       { key: 'no_faktur', label: 'No. Faktur PBF', type: 'str', width: 18 },
       { key: 'dibuat_oleh', label: 'Pemesan / APJ', type: 'str', width: 18 },
-      { key: 'catatan', label: 'Catatan', type: 'wrap', width: 24 },
-      { key: 'total', label: 'Total', type: 'currency', sum: true, width: 18 }
-    ], rows, { sheetName: 'PesananPembelian' });
+      { key: 'catatan', label: 'Catatan', type: 'wrap', width: 24 }
+    ];
+    if (seeCostExp) cols.push({ key: 'total', label: 'Total', type: 'currency', sum: true, width: 18 });
+    S().exportDataset(fmt || 'xlsx', 'Daftar Pesanan Pembelian (SP)', `pesanan-pembelian-${S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)}`, cols, rows, { sheetName: 'PesananPembelian' });
   };
 
   global.openSpDraftModal = () => {
+    const seeCostDraft = _canSeeCostPro();
     const drafts = loadSpLocalDrafts();
     S().openModal(`<div class="p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between gap-2 bg-blue-600 text-white -m-5 sm:-m-6 mb-4 px-5 py-3.5 rounded-t-2xl">
@@ -2101,7 +2142,7 @@
                 <td class="text-xs font-bold">${S().esc(d.nama_pbf || d.id_pbf || '-')}</td>
                 <td class="font-mono-num text-xs">${S().esc(d.no_sp || '(Otomatis)')}</td>
                 <td class="text-xs">${(d.items || []).length} item</td>
-                <td class="text-right font-mono-num text-xs font-bold">${S().rp(total)}</td>
+                <td class="text-right font-mono-num text-xs font-bold">${seeCostDraft ? S().rp(total) : '*** Terbatas'}</td>
                 <td>
                   <div class="flex gap-1.5">
                     <button type="button" onclick="window.loadSpDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Lanjutkan</button>
@@ -2532,9 +2573,12 @@
     }
     const grand = spDraftItems.reduce((s, r) => s + (Math.max(1, Number(r.qty || 1)) * Math.max(0, Number(r.hpp_terakhir !== undefined ? r.hpp_terakhir : (r.hpp_unit || 0)))), 0);
     const hdrBadge = document.getElementById('spDraftEstTotalBadge');
-    if (hdrBadge) hdrBadge.textContent = 'TOTAL ' + S().rp(grand);
+    const seeCostDom = _canSeeCostPro();
+    if (subEl && it && !seeCostDom) subEl.textContent = '*** Terbatas';
+    if (baseHppEl && f > 1 && !seeCostDom) baseHppEl.textContent = '*** Terbatas';
+    if (hdrBadge) hdrBadge.textContent = 'TOTAL ' + (seeCostDom ? S().rp(grand) : '*** Terbatas');
     const ftrTotal = document.getElementById('spDraftFooterTotal');
-    if (ftrTotal) ftrTotal.textContent = 'TOTAL PESANAN: ' + S().rp(grand);
+    if (ftrTotal) ftrTotal.textContent = 'TOTAL PESANAN: ' + (seeCostDom ? S().rp(grand) : '*** Terbatas');
   }
 
   global.updateSpDraftField = (idx, field, val) => {
@@ -3138,6 +3182,7 @@
     const sttUp = String(sp.status_sp || '').toUpperCase();
     const isDeleteLocked = sttUp === 'SELESAI_DITERIMA' || sttUp === 'DITERIMA_SEBAGIAN';
     const isEditLocked = _isSpEditLocked(sp);
+    const seeCostDet = _canSeeCostPro();
     const items = parseSpItems(sp);
     const pbf = (st.supplierPbf || []).find((p) => p.id_pbf === sp.id_pbf || p.nama_pbf === sp.nama_pbf) || {};
 
@@ -3164,7 +3209,7 @@
           <div><span class="text-slate-500 block text-[10.5px]">Metode Bayar</span><b>${S().esc(sp.metode_pembayaran || 'KREDIT')}</b></div>
           <div><span class="text-slate-500 block text-[10.5px]">Jatuh Tempo</span><b class="font-mono-num">${S().esc(sp.tgl_jatuh_tempo || '-')}</b></div>
           <div><span class="text-slate-500 block text-[10.5px]">Status Dokumen</span>${spStatusBadge(sp.status_sp)}${parseSpPreviewOverride(sp) ? ' <span class="badge-bpom bpom-terbatas">Preview Kustom</span>' : ''}</div>
-          <div><span class="text-slate-500 block text-[10.5px]">Total Estimasi Nilai</span><b class="font-mono-num text-sm text-emerald-600">${S().rp(sp.estimasi_total || 0)}</b></div>
+          <div><span class="text-slate-500 block text-[10.5px]">Total Estimasi Nilai</span><b class="font-mono-num text-sm text-emerald-600">${seeCostDet ? S().rp(sp.estimasi_total || 0) : '*** Terbatas'}</b></div>
           <div><span class="text-slate-500 block text-[10.5px]">No. Faktur / Tgl Terima</span><b class="font-mono-num">${S().esc(sp.no_faktur_pbf || '-')}</b>${sp.tgl_diterima ? ` <span class="text-slate-400">(${S().formatTgl(sp.tgl_diterima)})</span>` : ''}</div>
           <div><span class="text-slate-500 block text-[10.5px]">Dibuat / Pemesan</span><b>${S().esc(sp.dibuat_oleh || '-')}</b></div>
           <div class="col-span-2"><span class="text-slate-500 block text-[10.5px]">Catatan Arsip SP</span><span>${S().esc(sp.catatan || '-')}</span></div>
@@ -3188,8 +3233,8 @@
                     <td class="text-xs text-slate-500">${S().esc(it.zat_aktif || '-')}</td>
                     <td class="font-mono-num text-xs font-bold text-right"><div>${qty}</div>${f > 1 && bSat ? `<div class="text-[10px] font-normal text-slate-400">= ${qty * f} ${S().esc(bSat)}</div>` : ''}</td>
                     <td class="text-xs"><div>${S().esc(satDisp)}</div>${f > 1 && bSat ? `<div class="text-[10px] text-slate-400">Isi ${f} ${S().esc(bSat)}</div>` : ''}</td>
-                    <td class="font-mono-num text-xs text-right">${S().rp(hpp)}</td>
-                    <td class="font-mono-num text-xs font-bold text-right">${S().rp(qty * hpp)}</td>
+                    <td class="font-mono-num text-xs text-right">${seeCostDet ? S().rp(hpp) : '*** Terbatas'}</td>
+                    <td class="font-mono-num text-xs font-bold text-right">${seeCostDet ? S().rp(qty * hpp) : '*** Terbatas'}</td>
                     <td class="text-xs text-slate-500">${S().esc(it.keterangan || '-')}</td>
                   </tr>`;
                 }).join('')}
@@ -3411,6 +3456,7 @@
     const isDeleteLocked = done || sttUp === 'DITERIMA_SEBAGIAN';
     const isBatal = sttUp === 'DIBATALKAN';
     const isEditLocked = _isSpEditLocked(sp);
+    const seeCostPrev = _canSeeCostPro();
     const isNarc = String(sp.golongan_sp || '').toUpperCase() === 'NARKOTIKA';
 
     const modalWasMissing = !document.getElementById('spPreviewModalRoot');
@@ -3448,10 +3494,10 @@
           <p class="text-[11px]" style="color:var(--ons-text-soft)">Pratinjau proporsi kertas ${S().esc(cfg.paper_size)} Portrait standar BPOM. Klik <b>Edit Preview</b> untuk mengubah tampilan &amp; menjadikannya preview terbaru.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
+          ${seeCostPrev ? `<label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
             <input type="checkbox" ${cfg.show_price ? 'checked' : ''} onchange="window.toggleSpA4PricePreview('${safeIdJs}', this.checked)"/>
             <span>Tampilkan Estimasi Harga</span>
-          </label>
+          </label>` : ''}
           <label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
             <input type="checkbox" ${cfg.hide_kop ? 'checked' : ''} onchange="window.toggleSpHideKopPreview('${safeIdJs}', this.checked)"/>
             <span>Sembunyikan Kop Surat (Pre-Printed)</span>
@@ -3670,10 +3716,18 @@
   global.setPriceSearchQ = (v) => { priceSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
 
   global.setPriceDraftField = (idObat, field, val) => {
+    if (!_canUpdatePricePro()) {
+      if (typeof global.toast === 'function') global.toast('Akses ditolak: Hanya Pemilik atau APJ yang berhak mengubah harga jual.', 'warn');
+      return;
+    }
     if (!priceDraftEdits[idObat]) priceDraftEdits[idObat] = {};
     priceDraftEdits[idObat][field] = Math.max(0, window.parseNumber ? window.parseNumber(val || 0) : Number(val || 0));
     const marginCell = document.getElementById('paMarginCell_' + idObat);
     if (marginCell) {
+      if (!_canSeeCostPro()) {
+        marginCell.innerHTML = `<div class="font-bold text-slate-400">*** Terbatas</div><div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: *** Terbatas</div>`;
+        return;
+      }
       const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
       if (o) {
         const h1 = priceDraftEdits[idObat].harga_jual_1 !== undefined ? Number(priceDraftEdits[idObat].harga_jual_1) : Number(o.harga_jual_1 || o.harga_umum || 0);
@@ -3690,6 +3744,10 @@
   };
 
   global.fillSuggestedPriceRow = (idObat) => {
+    if (!_canUpdatePricePro()) {
+      if (typeof global.toast === 'function') global.toast('Akses ditolak: Hanya Pemilik atau APJ yang berhak mengubah harga jual.', 'warn');
+      return;
+    }
     const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
     if (!o) return;
     const calc = computePriceDecision(o);
@@ -3706,6 +3764,10 @@
   };
 
   global.applySinglePriceAnalysis = (idObat) => withProLock('applySinglePriceAnalysis_' + idObat, async () => {
+    if (!_canUpdatePricePro()) {
+      if (typeof global.toast === 'function') global.toast('Akses ditolak: Hanya Pemilik atau APJ yang berhak menyimpan perubahan harga jual.', 'warn');
+      return;
+    }
     const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
     if (!o) return;
     const calc = computePriceDecision(o);
@@ -3734,6 +3796,10 @@
   });
 
   global.applyBulkPriceAnalysis = () => withProLock('applyBulkPriceAnalysis', async () => {
+    if (!_canUpdatePricePro()) {
+      if (typeof global.toast === 'function') global.toast('Akses ditolak: Hanya Pemilik atau APJ yang berhak memperbarui harga jual secara massal.', 'warn');
+      return;
+    }
     const st = S().AppState;
     const items = (st.masterObat || []).map((o) => {
       const calc = computePriceDecision(o);

@@ -416,15 +416,22 @@
     });
 
     return `<div class="space-y-5 ons-view-enter">
-      <div class="ons-page-header">
-        <div>
-          <h1 class="text-xl font-extrabold">Pesanan Masuk Online &amp; WhatsApp (Ambil di Apotek)</h1>
-          
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <a href="./index.html?katalog=1" target="_blank" class="ons-btn ons-btn-ghost text-xs">&#128722; Etalase Publik (?katalog=1)</a>
-          <button onclick="ONSViewsOmniCrm.copyKatalogLink()" class="ons-btn ons-btn-ghost text-xs">Salin Link Order</button>
-          <button onclick="ONSViewsOmniCrm.openNewOmniOrderModal()" class="ons-btn ons-btn-primary text-xs">+ Catat Pesanan Masuk</button>
+      <!-- SUBHERO BANNER: OMNICHANNEL / ORDER ONLINE -->
+      <div class="ons-subhero-banner is-crm mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-600/10 text-emerald-600 border border-emerald-600/20 flex items-center justify-center shrink-0 shadow-sm">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">Pesanan Masuk Online &amp; WhatsApp (Ambil di Apotek)</h1>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href="./index.html?katalog=1" target="_blank" class="ons-btn ons-btn-ghost text-xs">&#128722; Etalase Publik (?katalog=1)</a>
+            <button onclick="ONSViewsOmniCrm.copyKatalogLink()" class="ons-btn ons-btn-ghost text-xs">Salin Link Order</button>
+            <button onclick="ONSViewsOmniCrm.openNewOmniOrderModal()" class="ons-btn ons-btn-primary text-xs">+ Catat Pesanan Masuk</button>
+          </div>
         </div>
       </div>
 
@@ -466,8 +473,8 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-mono-num font-extrabold text-xs">${S().esc(o.no_order)}</span>
                   <span class="badge-bpom ${flow.badge}">${S().esc((flow.label || o.status_order || '').replace(/_/g, ' '))}</span>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-500/10">${S().esc(o.channel || 'WhatsApp')}</span>
-                  <span class="text-[11px]" style="color:var(--ons-text-soft)">${S().formatTgl(o.tanggal, true)}</span>
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-500/10">${S().esc(o.channel || 'WhatsApp')}</span>
+                  <span class="text-xs" style="color:var(--ons-text-soft)">${S().formatTgl(o.tanggal, true)}</span>
                 </div>
                 <div class="text-sm font-bold">${S().esc(o.nama_pelanggan)} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">&bull; ${S().esc(o.no_wa)}</span></div>
                 <div class="text-xs" style="color:var(--ons-text-soft)">Metode: ${metodeHtml}</div>
@@ -478,7 +485,7 @@
               </div>
               <div class="flex flex-wrap lg:flex-col items-end justify-between gap-2 shrink-0">
                 <div class="text-right">
-                  <div class="text-[11px]" style="color:var(--ons-text-soft)">Total Tagihan</div>
+                  <div class="text-xs" style="color:var(--ons-text-soft)">Total Tagihan</div>
                   <div class="text-base font-extrabold text-emerald-600">${S().rp(grandEst)}</div>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
@@ -649,7 +656,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">Database CRM Tersinkronisasi</span>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">Database CRM Tersinkronisasi</span>
             <button type="button" onclick="ONSViewsOmniCrm.syncCrmNow()" class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5" title="Tarik member &amp; pembeli online">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
               <span>Sinkronkan Member &amp; Online</span>
@@ -715,7 +722,7 @@
             ].map((sg) => `
               <button type="button" onclick="ONSViewsOmniCrm.setCrmSeg('${sg.id}')" class="ons-btn ${crmFilterSeg === sg.id ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-1.5 px-3 flex items-center gap-1.5">
                 ${sg.label}
-                <span class="px-1.5 py-0.2 rounded-full text-[10px] ${crmFilterSeg === sg.id ? 'bg-white/20' : 'bg-slate-500/10'} font-mono-num">${sg.count}</span>
+                <span class="px-1.5 py-0.5 rounded-full text-xs ${crmFilterSeg === sg.id ? 'bg-white/20' : 'bg-slate-500/10'} font-mono-num">${sg.count}</span>
               </button>
             `).join('')}
           </div>
@@ -761,14 +768,14 @@
                   <tr>
                     <td>
                       <div class="font-bold text-xs text-slate-900 dark:text-slate-100">${S().esc(c.nama)}</div>
-                      <div class="text-[10px] text-slate-400 font-mono-num">ID: ${S().esc(c.id_kontak || '-')}</div>
+                      <div class="text-xs text-slate-400 font-mono-num">ID: ${S().esc(c.id_kontak || '-')}</div>
                     </td>
                     <td>
                       <div class="font-mono-num text-xs font-semibold text-slate-800 dark:text-slate-200">${S().esc(c.no_wa_08)}</div>
-                      <div class="text-[10px] font-mono-num text-slate-400">Format Intl: ${S().esc(c.no_wa_62 || '-')}</div>
+                      <div class="text-xs font-mono-num text-slate-400">Format Intl: ${S().esc(c.no_wa_62 || '-')}</div>
                     </td>
                     <td>
-                      <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
+                      <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 ${
                         normSeg(c.segmen) === 'TERAPI_RUTIN' ? 'bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20' :
                         normSeg(c.segmen) === 'ONLINE' ? 'bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20' :
                         'bg-slate-500/10 text-slate-600 dark:text-slate-400'
@@ -790,7 +797,7 @@
                     </td>
                     <td class="text-right">
                       <div class="flex items-center justify-end gap-1.5">
-                        <a href="${S().esc(directWaLink)}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 flex items-center gap-1 shadow-sm" title="Buka WhatsApp Langsung">
+                        <a href="${S().esc(directWaLink)}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 flex items-center gap-1 shadow-sm" title="Buka WhatsApp Langsung">
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                           <span>Chat WA</span>
                         </a>
@@ -914,13 +921,13 @@
             <div>
               <label class="text-xs font-bold block mb-1.5" style="color:var(--ons-text-soft)">Template Cepat Siaran (1-Klik Isi):</label>
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, salam sehat dari ${namaUsahaAttr}! Apotek mengingatkan jadwal kontrol dan tebus ulang obat rutin Anda agar kondisi kesehatan tetap terjaga. Silakan balas pesan ini atau kunjungi apotek kami ya!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
+                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, salam sehat dari ${namaUsahaAttr}! Apotek mengingatkan jadwal kontrol dan tebus ulang obat rutin Anda agar kondisi kesehatan tetap terjaga. Silakan balas pesan ini atau kunjungi apotek kami ya!')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1.5">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Reminder Kontrol Rutin</span>
                 </button>
-                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Salam sehat Kak {nama}! Apoteker ${namaUsahaAttr} siap melayani konsultasi penggunaan obat dan penyiapan resep dokter Anda secara langsung maupun via WhatsApp. Jangan ragu hubungi kami jika ada pertanyaan seputar obat.')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
+                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Salam sehat Kak {nama}! Apoteker ${namaUsahaAttr} siap melayani konsultasi penggunaan obat dan penyiapan resep dokter Anda secara langsung maupun via WhatsApp. Jangan ragu hubungi kami jika ada pertanyaan seputar obat.')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1.5">
                   <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span><span>Info Konsultasi Apoteker</span>
                 </button>
-                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, tips sehat hari ini dari ${namaUsahaAttr}: Pastikan meminum obat hipertensi &amp; gula darah secara teratur di jam yang sama setiap hari untuk hasil terapi optimal. Salam sehat selalu!')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1.5">
+                <button type="button" onclick="ONSViewsOmniCrm.fillBlastTpl('Halo Kak {nama}, tips sehat hari ini dari ${namaUsahaAttr}: Pastikan meminum obat hipertensi &amp; gula darah secara teratur di jam yang sama setiap hari untuk hasil terapi optimal. Salam sehat selalu!')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1.5">
                   <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span><span>Edukasi Kepatuhan Obat</span>
                 </button>
               </div>
@@ -929,7 +936,7 @@
             <div>
               <div class="flex items-center justify-between mb-1">
                 <label class="text-xs font-bold">Isi Pesan WhatsApp *</label>
-                <span class="text-[11px] text-slate-400">Gunakan tag <code>{nama}</code> untuk nama pasien</span>
+                <span class="text-xs text-slate-400">Gunakan tag <code>{nama}</code> untuk nama pasien</span>
               </div>
               <textarea id="blastPesanTxt" oninput="ONSViewsOmniCrm.refreshBlastManualList()" class="ons-textarea text-xs leading-relaxed" rows="6" placeholder="Tulis pesan edukasi kesehatan, pengingat minum obat, atau informasi apotek di sini..."></textarea>
             </div>
@@ -939,7 +946,7 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                 <span>Arsitektur Antrean Non-Blocking (/gas-notifikasi-wa-crm)</span>
               </div>
-              <div class="text-[11px] text-blue-600 dark:text-blue-300">
+              <div class="text-xs text-blue-600 dark:text-blue-300">
                 Pesan akan dimasukkan ke tabel <code>ANTRIAN_NOTIF</code> di server dan dikirimkan oleh background job dengan jeda aman per pesan agar terhindar dari pemblokiran WhatsApp. Pasien yang telah Opt-Out otomatis dikecualikan.
               </div>
             </div>
@@ -964,7 +971,7 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 <span>Pratinjau Penerima &amp; Kirim Manual</span>
               </h3>
-              <span class="text-xs font-mono-num font-bold text-emerald-600">${filteredTargets.length}${filteredTargets.length > 40 ? ' <span class="text-[10px] font-normal text-slate-400">(menampilkan 40 teratas)</span>' : ''}</span>
+              <span class="text-xs font-mono-num font-bold text-emerald-600">${filteredTargets.length}${filteredTargets.length > 40 ? ' <span class="text-xs font-normal text-slate-400">(menampilkan 40 teratas)</span>' : ''}</span>
             </div>
             <div class="text-xs text-slate-500">
               Anda juga dapat mengirimkan pesan langsung ke pasien satu per satu melalui tombol WhatsApp di bawah:
@@ -979,16 +986,16 @@
                   <div class="flex items-center justify-between p-2.5 rounded-lg border text-xs bg-slate-500/5 hover:bg-slate-500/10 transition-colors" style="border-color:var(--ons-border)">
                     <div class="min-w-0 pr-2">
                       <div class="font-bold truncate text-slate-800 dark:text-slate-200">${S().esc(c.nama)}</div>
-                      <div class="text-[10px] font-mono-num text-slate-400">${S().esc(c.no_wa_08)} &bull; <span class="text-teal-600">${S().esc(normSeg(c.segmen))}</span></div>
+                      <div class="text-xs font-mono-num text-slate-400">${S().esc(c.no_wa_08)} &bull; <span class="text-teal-600">${S().esc(normSeg(c.segmen))}</span></div>
                     </div>
-                    <a data-wa-phone="${S().esc(c.no_wa_62 || c.no_wa_08)}" data-wa-name="${S().esc(c.nama)}" href="${S().esc(waHref(c.no_wa_62 || c.no_wa_08, defaultMsg))}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 shrink-0 flex items-center gap-1 shadow-sm">
+                    <a data-wa-phone="${S().esc(c.no_wa_62 || c.no_wa_08)}" data-wa-name="${S().esc(c.nama)}" href="${S().esc(waHref(c.no_wa_62 || c.no_wa_08, defaultMsg))}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 shrink-0 flex items-center gap-1 shadow-sm">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                       <span>Kirim WA</span>
                     </a>
                   </div>
                 `;
               }).join('')}
-              ${filteredTargets.length > 40 ? `<div class="text-center text-[11px] py-2 text-slate-400">... dan ${filteredTargets.length - 40} kontak lainnya dalam antrean siaran massal.</div>` : ''}
+              ${filteredTargets.length > 40 ? `<div class="text-center text-xs py-2 text-slate-400">... dan ${filteredTargets.length - 40} kontak lainnya dalam antrean siaran massal.</div>` : ''}
             </div>
           </div>
         </div>
@@ -1121,7 +1128,7 @@
                       ${S().esc(q.nama_penerima || '-')}
                     </td>
                     <td>
-                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-500/10 text-slate-700 dark:text-slate-300 font-mono">
+                      <span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-500/10 text-slate-700 dark:text-slate-300 font-mono">
                         ${S().esc(q.jenis_event || 'NOTIF')}
                       </span>
                     </td>
@@ -1132,7 +1139,7 @@
                       ${S().esc((q.pesan || q.catatan_error || '-').slice(0, 65))}
                     </td>
                     <td class="text-right">
-                      <a href="${waHref(q.tujuan, q.pesan)}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 inline-flex items-center gap-1" title="Buka WhatsApp jika pengiriman otomatis terkendala">
+                      <a href="${waHref(q.tujuan, q.pesan)}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1" title="Buka WhatsApp jika pengiriman otomatis terkendala">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                         <span>Buka WA</span>
                       </a>
@@ -1402,7 +1409,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">Tele-Refill Guardian Aktif</span>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">Tele-Refill Guardian Aktif</span>
             <button type="button" onclick="ONSViewsOmniCrm.openAddTeleRefillModal()" ${isAllBranchMode ? 'disabled' : ''} class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="${isAllBranchMode ? 'Pilih cabang spesifik terlebih dahulu' : 'Daftarkan Pasien Terapi Rutin'}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <span>Pasien Terapi Rutin</span>
@@ -1431,7 +1438,7 @@
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
             <span>Prioritas Refill (H-3 s.d H-0)</span>
-            <span class="ons-cockpit-badge ${urgentCount > 0 ? 'bg-amber-500/10 text-amber-600 font-bold animate-pulse' : ''} font-mono-num">${urgentCount}</span>
+            <span class="ons-cockpit-badge ${urgentCount > 0 ? 'bg-amber-500/10 text-amber-600 font-bold' : ''} font-mono-num">${urgentCount}</span>
           </div>
           <div class="ons-cockpit-val ${urgentCount > 0 ? 'text-amber-600' : ''}">${urgentCount} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Pasien</span></div>
           
@@ -1514,7 +1521,7 @@
                   dotCls = 'bg-slate-400';
                   badgeText = 'Jadwal Invalid';
                 } else if (p.statusGroup === 'H3') {
-                  badgeCls = 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700/50 animate-pulse font-bold';
+                  badgeCls = 'bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700/50 font-bold';
                   dotCls = 'bg-amber-500';
                   badgeText = 'Sisa ' + p.sisaHari + ' hari (Segera Habis)';
                 } else if (p.statusGroup === 'H0') {
@@ -1537,25 +1544,25 @@
                   <tr>
                     <td>
                       <div class="font-bold text-xs text-slate-900 dark:text-slate-100">${S().esc(p.nama_pasien)}</div>
-                      <div class="text-[11px] font-mono-num text-slate-500">${S().esc(p.no_wa)} &bull; <span class="text-teal-700 dark:text-teal-300 font-semibold">${S().esc(p.status_prb || 'Rutin')}</span></div>
+                      <div class="text-xs font-mono-num text-slate-500">${S().esc(p.no_wa)} &bull; <span class="text-teal-700 dark:text-teal-300 font-semibold">${S().esc(p.status_prb || 'Rutin')}</span></div>
                     </td>
                     <td>
                       <div class="font-semibold text-xs text-slate-800 dark:text-slate-200">${S().esc(p.nama_obat)}</div>
-                      <div class="text-[11px] text-slate-500">Signa: ${S().esc(p.aturan_pakai || 'Sesuai Anjuran')}</div>
+                      <div class="text-xs text-slate-500">Signa: ${S().esc(p.aturan_pakai || 'Sesuai Anjuran')}</div>
                     </td>
                     <td class="font-mono-num text-xs whitespace-nowrap text-slate-600 dark:text-slate-400">${S().esc(p.tgl_tebus)}</td>
                     <td class="font-mono-num text-xs font-bold whitespace-nowrap text-blue-700 dark:text-blue-300">${S().esc(p.tgl_habis)}</td>
                     <td>
-                      <span class="px-2.5 py-1 rounded-full text-[11px] border inline-flex items-center gap-1.5 ${badgeCls}"><span class="w-1.5 h-1.5 rounded-full ${dotCls} shrink-0"></span>${badgeText}</span>
+                      <span class="px-2.5 py-1 rounded-full text-xs border inline-flex items-center gap-1.5 ${badgeCls}"><span class="w-1.5 h-1.5 rounded-full ${dotCls} shrink-0"></span>${badgeText}</span>
                     </td>
                     <td class="text-right">
                       <div class="flex items-center justify-end gap-1.5">
-                        <a href="${S().esc(waUrl)}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 shadow-sm inline-flex items-center gap-1" title="Kirim Pesan WhatsApp Personal">
+                        <a href="${S().esc(waUrl)}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 shadow-sm inline-flex items-center gap-1" title="Kirim Pesan WhatsApp Personal">
                           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                           <span>Kirim WA H-3</span>
                         </a>
-                        <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().escJs(p.id)}')" ${isAllBranchMode ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="Catat Penebusan Baru (+30 Hari)">+30 Hari</button>
-                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" ${isAllBranchMode ? 'disabled' : ''} aria-label="Hapus Pasien Terapi Rutin" class="ons-btn ons-btn-danger text-[11px] py-1 px-2 ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="Hapus">&times;</button>
+                        <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().escJs(p.id)}')" ${isAllBranchMode ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="Catat Penebusan Baru (+30 Hari)">+30 Hari</button>
+                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" ${isAllBranchMode ? 'disabled' : ''} aria-label="Hapus Pasien Terapi Rutin" class="ons-btn ons-btn-danger text-xs py-1 px-2 ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="Hapus">&times;</button>
                       </div>
                     </td>
                   </tr>
@@ -1668,7 +1675,7 @@
           <button type="button" onclick="ONSViewsOmniCrm.setCrmTab('tele-refill')" class="ons-dash-tab-btn ${crmTab === 'tele-refill' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
             <span>Pantauan Obat Rutin (Tele-Refill H-3)</span>
-            <span class="ons-dash-tab-badge font-mono-num ${teleUrgent > 0 ? 'bg-rose-500 text-white font-bold animate-pulse' : ''}">${teleUrgent || teleList.length}</span>
+            <span class="ons-dash-tab-badge font-mono-num ${teleUrgent > 0 ? 'bg-rose-500 text-white font-bold' : ''}">${teleUrgent || teleList.length}</span>
           </button>
           </div>
         </div>

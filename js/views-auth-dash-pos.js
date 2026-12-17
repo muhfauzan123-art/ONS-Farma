@@ -1330,7 +1330,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.158.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.159.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3616,7 +3616,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.158.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.159.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -6229,6 +6229,11 @@
     const cdss = S().checkCartCdss(cart);
     const fGol = st.posFilterGol || '';
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
+    const cfg = S().getStoreSettings ? S().getStoreSettings() : {};
+    const pkpRawPos = String(prof.status_pkp || '').trim().toUpperCase();
+    const isPkpPos = pkpRawPos.indexOf('PKP') === 0 && pkpRawPos.indexOf('NON') !== 0
+      ? true
+      : (!pkpRawPos && Boolean(cfg && cfg.pembukuan_pkp));
     const branchLabel = (S().getBranchLabel && S().getBranchLabel(st.cabangId || 'ONS-01')) || (st.cabangId || 'Gudang Utama');
     const todayYmd = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
 
@@ -6484,7 +6489,7 @@
                       <td class="text-right font-mono-num align-top space-y-1 whitespace-nowrap">
                         <div class="text-sm font-semibold flex items-center justify-end gap-1" style="color:var(--ons-text-main)">
                           ${canOverridePrice
-                            ? `<button type="button" onclick="window.openPosEditItemModal(${idx})" class="hover:text-blue-600 underline decoration-dotted underline-offset-2 font-mono-num font-bold" title="Ubah harga jual, satuan, atau diskon item">${S().rp(it.harga_jual)}</button>`
+                            ? `<button type="button" onclick="window.openPosEditItemModal(${idx})" class="hover:text-blue-600 underline font-mono-num font-bold" style="text-decoration-style:dotted;text-underline-offset:2px" title="Ubah harga jual, satuan, atau diskon item">${S().rp(it.harga_jual)}</button>`
                             : `<span title="Ubah harga jual dikunci untuk non-admin">${S().rp(it.harga_jual)}</span>`}
                         </div>
                         ${it.harga_manual ? `<div class="text-[10px] font-bold text-amber-600 dark:text-amber-400">Harga Kustom</div>` : ''}
@@ -6545,7 +6550,7 @@
             <span>Tgl. Transaksi:</span>
             <input type="date" value="${S().esc(cart.tgl_transaksi || todayYmd)}" onchange="window.onPosCartMetaChange('tgl_transaksi', this.value)" class="ons-input text-xs font-mono-num py-1 px-2.5 h-8 w-36 rounded-xl"/>
           </label>` : ''}
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold select-none" style="background:transparent;border:1px dashed var(--ons-border-strong);color:var(--ons-text-soft)" title="Status Pajak Apotek"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>${S().esc(prof.status_pajak || 'Non-PKP')}</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold select-none" style="background:transparent;border:1px dashed var(--ons-border-strong);color:var(--ons-text-soft)" title="Status Pajak Apotek"><span class="w-1.5 h-1.5 rounded-full ${isPkpPos ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${isPkpPos ? 'PKP' : 'Non-PKP'}</span>
           <span class="px-3 py-1 rounded-xl font-bold text-xs border select-none" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-main)">${S().esc(branchLabel)}</span>
         </div>
       </div>
@@ -7035,10 +7040,12 @@
         cart.no_wa = wa;
         if (newId && typeof global.onPosMemberChange === 'function') {
           global.onPosMemberChange(newId);
+          _savePosCartsSafe();
           global.toast('Pelanggan baru ditambahkan & aktif di kasir!', 'ok');
           return;
         }
         if (newId) cart.id_member = newId;
+        _savePosCartsSafe();
       }
       global.toast('Pelanggan baru ditambahkan & aktif di kasir!', 'ok');
       global.renderActiveView();
@@ -7086,7 +7093,10 @@
         st.masterDokter.push(savedDoc);
       }
       const cart = getPosActiveCart();
-      if (cart) cart.dokter_nama = savedDoc.nama_dokter || nama;
+      if (cart) {
+        cart.dokter_nama = savedDoc.nama_dokter || nama;
+        _savePosCartsSafe();
+      }
       S().closeModal();
       global.toast('Dokter diterapkan pada transaksi kasir.', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : Promise.resolve(global.renderActiveView()));
@@ -7196,9 +7206,11 @@
   global.toggleCartDiscMode = () => {
     const cart = S().AppState.carts[S().AppState.activeCartIdx];
     if (!cart) return;
+    _markPosCartMutated(cart);
     cart.diskon_mode = cart.diskon_mode === 'PCT' ? 'RP' : 'PCT';
     cart.diskon_input = 0;
     cart.diskon_global = 0;
+    _savePosCartsSafe();
     global.renderActiveView();
   };
 
@@ -7258,7 +7270,7 @@
           </div>
           <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button>
         </div>
-        ${ret.hasReturHistory ? `<div class="p-3.5 rounded-xl border ${ret.isFullRetur ? 'border-red-500/40 bg-red-500/10' : 'border-amber-500/40 bg-amber-500/10'} border-l-4 space-y-1" style="border-left-color:${ret.isFullRetur ? '#DC2626' : '#D97706'}">
+        ${ret.hasReturHistory ? `<div class="p-3.5 rounded-xl border ${ret.isFullRetur ? 'border-red-500/40 bg-red-500/10' : 'border-amber-500/40 bg-amber-500/10'} space-y-1">
           <div class="font-extrabold ${ret.isFullRetur ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300'}">&#8617; PENANDA KHUSUS: ${ret.isFullRetur ? 'TRANSAKSI INI TELAH DIRETUR / VOID PENUH' : 'TRANSAKSI INI MEMILIKI RIWAYAT RETUR SEBAGIAN'}</div>
           <div><b>Diotorisasi Oleh (PIN APJ/Pemilik):</b> ${S().esc(ret.authorizer)}${ret.tglRetur ? ` &bull; <span class="font-mono-num">${S().formatTgl(ret.tglRetur, true)}</span>` : ''}</div>
           <div><b>Alasan Retur:</b> ${S().esc(ret.alasan)}</div>
@@ -7529,6 +7541,7 @@
       && !c.held_at
       && !c.held_note
       && (!c.id_member || c.id_member === 'UMUM')
+      && (!c.diskon_mode || c.diskon_mode === 'RP')
       && !Number(c.diskon_global || 0)
       && !Number(c.diskon_input || 0)
       && !Number(c.biaya_servis || 0)

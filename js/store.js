@@ -2501,6 +2501,70 @@
     return `<button type="button" class="ons-info-tip" title="${esc(clean)}" aria-label="${esc(aria)}" data-tip="${esc(clean)}" onclick="event.stopPropagation();if(window.ONSStore&&window.ONSStore.toast)window.ONSStore.toast('${escJs(clean)}','info')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></button>`;
   }
 
+  function _closeInfoTipPortal() {
+    if (typeof document === 'undefined') return;
+    const old = document.getElementById('onsInfoTipPortal');
+    if (old) {
+      if (typeof old.remove === 'function') old.remove();
+      else if (old.parentNode) old.parentNode.removeChild(old);
+    }
+    if (typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll('.ons-info-tip[data-tip-portal="1"]').forEach((el) => {
+        el.removeAttribute('data-tip-portal');
+      });
+    }
+  }
+  function _showInfoTipPortal(btn) {
+    if (typeof document === 'undefined' || !btn || typeof btn.getAttribute !== 'function') return;
+    const tip = String(btn.getAttribute('data-tip') || '').trim();
+    if (!tip) return;
+    _closeInfoTipPortal();
+    const portal = document.createElement('div');
+    portal.id = 'onsInfoTipPortal';
+    portal.className = 'ons-info-tip-portal';
+    portal.setAttribute('role', 'tooltip');
+    portal.textContent = tip;
+    document.body.appendChild(portal);
+    btn.setAttribute('data-tip-portal', '1');
+    const r = btn.getBoundingClientRect();
+    const vw = (typeof window !== 'undefined' && window.innerWidth) || (document.documentElement && document.documentElement.clientWidth) || 390;
+    const vh = (typeof window !== 'undefined' && window.innerHeight) || (document.documentElement && document.documentElement.clientHeight) || 844;
+    const pw = portal.offsetWidth || Math.min(320, Math.max(180, vw - 16));
+    const ph = portal.offsetHeight || 56;
+    let left = Math.round(r.left + (r.width / 2) - (pw / 2));
+    left = Math.max(8, Math.min(left, vw - pw - 8));
+    let top = Math.round(r.bottom + 8);
+    if (top + ph > vh - 8 && (r.top - 8 - ph) >= 8) {
+      top = Math.round(r.top - 8 - ph);
+    }
+    portal.style.left = left + 'px';
+    portal.style.top = top + 'px';
+  }
+  global._closeInfoTipPortal = _closeInfoTipPortal;
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !global._onsInfoTipPortalBound) {
+    global._onsInfoTipPortalBound = true;
+    document.addEventListener('pointerenter', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('.ons-info-tip[data-tip]') : null;
+      if (btn) _showInfoTipPortal(btn);
+    }, true);
+    document.addEventListener('focusin', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('.ons-info-tip[data-tip]') : null;
+      if (btn) _showInfoTipPortal(btn);
+    }, true);
+    document.addEventListener('pointerleave', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('.ons-info-tip[data-tip]') : null;
+      if (btn) _closeInfoTipPortal();
+    }, true);
+    document.addEventListener('focusout', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('.ons-info-tip[data-tip]') : null;
+      if (btn) _closeInfoTipPortal();
+    }, true);
+    document.addEventListener('scroll', _closeInfoTipPortal, true);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', _closeInfoTipPortal);
+    }
+  }
+
 
   /**
    * Harga Jual Satuan Dasar & Konversi Kemasan (Umum / Bebas Tiering Pelanggan)
@@ -4457,7 +4521,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.158.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.159.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5229,6 +5293,7 @@ window.onsAnimateTab = function(containerEl) {
     };
     // Escape tetap diizinkan menutup dialog/modal teratas walau fokus di dalam input (mis. halaman login/portal)
     if (key === 'Escape') {
+      if (typeof _closeInfoTipPortal === 'function') _closeInfoTipPortal();
       var modal = document.querySelector('.ons-confirm-overlay:not([data-closing="1"])');
       if (modal) {
         consumeEvt();

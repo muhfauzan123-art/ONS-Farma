@@ -364,8 +364,14 @@
   function _getPendingExtraScopeKeyInv() {
     const st = S() && S().AppState;
     const ses = API() && typeof API().getSession === 'function' ? API().getSession() : null;
-    const uid = String((ses && (ses.id_user || ses.username)) || (st && st.user && (st.user.id_user || st.user.username)) || 'ANON').trim() || 'ANON';
-    const br = String((st && st.cabangId) || (ses && ses.cabang_id) || 'ONS-01').trim() || 'ONS-01';
+    const uid = String(
+      (st && st.user && (st.user.id_user || st.user.username))
+      || (ses && ses.user && (ses.user.id_user || ses.user.username))
+      || (ses && (ses.uid || ses.id_user || ses.username))
+      || ''
+    ).trim() || 'anon';
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const br = String((st && st.cabangId) || (ses && ses.cabang_id) || defBr).trim() || defBr;
     return `${uid}::${br}`;
   }
   function _getPendingExtraRootInv() {
@@ -393,10 +399,10 @@
     safeStore[scope] = bucket;
     _writeJsonLs(EXTRA_META_PENDING_LS_KEY, safeStore);
   }
-  function _clearPendingExtraInv(storageKey, keys) {
+  function _clearPendingExtraInv(storageKey, keysOrMap) {
     if (!storageKey) return;
     if (typeof global._onsClearPendingExtraMasterMeta === 'function') {
-      global._onsClearPendingExtraMasterMeta(storageKey, keys);
+      global._onsClearPendingExtraMasterMeta(storageKey, keysOrMap);
       return;
     }
     const store = _readJsonLs(EXTRA_META_PENDING_LS_KEY, {});
@@ -404,14 +410,41 @@
     const scope = _getPendingExtraScopeKeyInv();
     const bucket = store[scope];
     if (!bucket || typeof bucket !== 'object' || !bucket[storageKey]) return;
-    if (Array.isArray(keys) && keys.length) {
-      keys.forEach((k) => { delete bucket[storageKey][k]; });
-      if (!Object.keys(bucket[storageKey]).length) delete bucket[storageKey];
-    } else {
+    if (!keysOrMap) {
       delete bucket[storageKey];
+    } else if (Array.isArray(keysOrMap)) {
+      if (!keysOrMap.length) return;
+      keysOrMap.forEach((k) => { delete bucket[storageKey][k]; });
+      if (!Object.keys(bucket[storageKey]).length) delete bucket[storageKey];
+    } else if (typeof keysOrMap === 'object') {
+      const curBucket = bucket[storageKey];
+      Object.keys(keysOrMap).forEach((k) => {
+        if (!Object.prototype.hasOwnProperty.call(curBucket, k)) return;
+        try {
+          if (keysOrMap[k] === undefined || JSON.stringify(curBucket[k]) === JSON.stringify(keysOrMap[k])) {
+            delete curBucket[k];
+          }
+        } catch (_) {
+          delete curBucket[k];
+        }
+      });
+      if (!Object.keys(curBucket).length) delete bucket[storageKey];
+    } else {
+      return;
     }
     if (!Object.keys(bucket).length) delete store[scope];
     _writeJsonLs(EXTRA_META_PENDING_LS_KEY, store);
+  }
+  function _pruneDeletedExtraMapInv(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+    let pruned = false;
+    Object.keys(obj).forEach((k) => {
+      if (obj[k] && typeof obj[k] === 'object' && obj[k].__deleted === true) {
+        delete obj[k];
+        pruned = true;
+      }
+    });
+    return pruned;
   }
 
   function _getExtraMapMerged(storageKey) {
@@ -424,10 +457,16 @@
     const hasCloudRoot = Boolean(st && st.sharedSync && st.sharedSync.extra_master_meta && typeof st.sharedSync.extra_master_meta === 'object');
     const cloudRaw = hasCloudRoot ? st.sharedSync.extra_master_meta[storageKey] : null;
     const cloudObj = (cloudRaw && typeof cloudRaw === 'object' && !Array.isArray(cloudRaw)) ? cloudRaw : null;
-    if (!cloudObj && !Object.keys(pendingObj).length) return lsObj;
+    if (!cloudObj && !Object.keys(pendingObj).length) {
+      if (_pruneDeletedExtraMapInv(lsObj) && typeof localStorage !== 'undefined') {
+        _writeJsonLs(storageKey, lsObj);
+      }
+      return lsObj;
+    }
     const merged = Object.assign({}, lsObj, cloudObj || {}, pendingObj);
+    const pruned = _pruneDeletedExtraMapInv(merged);
     try {
-      if ((cloudObj && Object.keys(cloudObj).length > 0 || Object.keys(pendingObj).length > 0) && typeof localStorage !== 'undefined') {
+      if ((pruned || (cloudObj && Object.keys(cloudObj).length > 0) || Object.keys(pendingObj).length > 0) && typeof localStorage !== 'undefined') {
         const serialized = JSON.stringify(merged);
         if (localStorage.getItem(storageKey) !== serialized) {
           _writeJsonLs(storageKey, merged);
@@ -461,14 +500,32 @@
         prevSharedSnap = st.sharedSync.extra_master_meta[storageKey];
       }
     }
-    const prevSnap = (map && typeof map === 'object') ? Object.assign({}, map) : {};
-    const safeMap = (map && typeof map === 'object') ? Object.assign({}, map) : {};
+    let prevSnap;
+    try {
+      prevSnap = JSON.parse(JSON.stringify(map || {}));
+    } catch (_) {
+      prevSnap = (map && typeof map === 'object') ? Object.assign({}, map) : {};
+    }
+    let safeMap;
+    try {
+      safeMap = JSON.parse(JSON.stringify(map || {}));
+    } catch (_) {
+      safeMap = (map && typeof map === 'object') ? Object.assign({}, map) : {};
+    }
     applyFn(safeMap);
 
     const changedDelta = {};
     Object.keys(safeMap).forEach((k) => {
-      if (!Object.prototype.hasOwnProperty.call(prevSnap, k) || JSON.stringify(prevSnap[k]) !== JSON.stringify(safeMap[k])) {
+      if (safeMap[k] && typeof safeMap[k] === 'object' && safeMap[k].__deleted === true) {
+        changedDelta[k] = { __deleted: true };
+        delete safeMap[k];
+      } else if (!Object.prototype.hasOwnProperty.call(prevSnap, k) || JSON.stringify(prevSnap[k]) !== JSON.stringify(safeMap[k])) {
         changedDelta[k] = safeMap[k];
+      }
+    });
+    Object.keys(prevSnap).forEach((k) => {
+      if (!Object.prototype.hasOwnProperty.call(safeMap, k)) {
+        changedDelta[k] = { __deleted: true };
       }
     });
 
@@ -504,18 +561,19 @@
       }
       return { ok: true, offline: true };
     }
+    const syncBucket = Object.keys(changedDelta).length ? Object.assign({}, safeMap, changedDelta) : safeMap;
     try {
       if (typeof global.onsSyncSharedList === 'function') {
-        await global.onsSyncSharedList('extra_master_meta', { [storageKey]: safeMap }, 'append', { throwOnError: true });
+        await global.onsSyncSharedList('extra_master_meta', { [storageKey]: syncBucket }, 'append', { throwOnError: true });
       } else {
         await API().callApi('sync.saveSharedState', {
           kv_key: 'extra_master_meta',
           mode: 'append',
-          item: { [storageKey]: safeMap },
+          item: { [storageKey]: syncBucket },
           cabang_id: (st && st.cabangId) || 'ONS-01'
         }, { isWrite: true });
       }
-      _clearPendingExtraInv(storageKey, Object.keys(safeMap));
+      _clearPendingExtraInv(storageKey, syncBucket);
       return { ok: true };
     } catch (e) {
       rollbackExtra();
@@ -719,7 +777,13 @@
     let rawBatches = indexedBatches;
     if (!rawBatches) {
       const idStr = String(o.id_obat || '').trim();
-      rawBatches = (S().AppState.stokBatch || []).filter((b) => b && String(b.id_obat || '').trim() === idStr);
+      const curBr = String((S().AppState && S().AppState.cabangId) || '').trim();
+      const isAllBr = !curBr || curBr.toUpperCase() === 'ALL';
+      rawBatches = (S().AppState.stokBatch || []).filter((b) => {
+        if (!b || String(b.id_obat || '').trim() !== idStr) return false;
+        if (!isAllBr && b.cabang_id && String(b.cabang_id).trim() !== curBr) return false;
+        return true;
+      });
     }
     const activeBatches = rawBatches
       .filter((b) => String(b.status_batch || 'AKTIF').toUpperCase() === 'AKTIF' && Number(b.qty_sisa || 0) > 0)
@@ -762,6 +826,7 @@
     masterLen: -1,
     batchLen: -1,
     stockVer: -1,
+    cabangId: '',
     data: []
   };
 
@@ -769,12 +834,15 @@
     const mList = st.masterObat || [];
     const bList = st.stokBatch || [];
     const sVer = Number(st._stockVersion || 0);
+    const curBr = String(st.cabangId || '').trim();
+    const isAllBr = !curBr || curBr.toUpperCase() === 'ALL';
     if (
       _cachedMasterMeta.masterRef === mList &&
       _cachedMasterMeta.stokBatchRef === bList &&
       _cachedMasterMeta.masterLen === mList.length &&
       _cachedMasterMeta.batchLen === bList.length &&
       _cachedMasterMeta.stockVer === sVer &&
+      _cachedMasterMeta.cabangId === curBr &&
       _cachedMasterMeta.data.length === mList.length
     ) {
       return _cachedMasterMeta.data;
@@ -782,7 +850,9 @@
     const batchesByObat = Object.create(null);
     for (let i = 0; i < bList.length; i++) {
       const b = bList[i];
-      const bid = b && b.id_obat ? String(b.id_obat).trim() : '';
+      if (!b) continue;
+      if (!isAllBr && b.cabang_id && String(b.cabang_id).trim() !== curBr) continue;
+      const bid = b.id_obat ? String(b.id_obat).trim() : '';
       if (!bid) continue;
       if (!batchesByObat[bid]) batchesByObat[bid] = [];
       batchesByObat[bid].push(b);
@@ -794,6 +864,7 @@
       masterLen: mList.length,
       batchLen: bList.length,
       stockVer: sVer,
+      cabangId: curBr,
       data
     };
     return data;
@@ -7231,7 +7302,10 @@
                 <div class="ons-obat-live-banner">
                   <div>
                     <div class="text-[10px] font-bold uppercase tracking-wider opacity-85">Pratinjau Katalog &amp; Kasir (Live)</div>
-                    <div class="text-sm font-extrabold">Tampilan Kartu Obat</div>
+                    <div class="text-sm font-extrabold flex items-center gap-1.5">
+                      <span>Tampilan Kartu Obat</span>
+                      ${S().infoTooltip(seeCostWiz ? 'Gunakan tombol Markup +25% / +35% untuk hitung harga eceran & kemasan bertingkat otomatis. Centang Blok 3 (Batch & PBF) jika stok fisik sudah ada di rak agar otomatis masuk kartu stok FEFO.' : 'Lengkapi identitas produk, rak penyimpanan, satuan dasar, dan harga jual eceran/kemasan bertingkat.')}
+                    </div>
                   </div>
                   <span id="wPrevGolPill" class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold bg-white/20 text-white border border-white/30">${S().esc(curNormGol)}</span>
                 </div>
@@ -7277,15 +7351,6 @@
                     <div id="wPrevChecklist" class="space-y-1 text-[11px]"></div>
                   </div>
                 </div>
-              </div>
-
-              <div class="ons-obat-tips-card space-y-1.5 text-[11px]">
-                <div class="font-extrabold text-blue-700 dark:text-blue-300 flex items-center gap-1.5">
-                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-                  <span>Tips Cepat Input Gudang</span>
-                </div>
-                ${seeCostWiz ? `<p style="color:var(--ons-text-soft)">1. Gunakan tombol <b>Markup +25% / +35%</b> untuk hitung harga eceran &amp; kemasan bertingkat otomatis.</p>
-                <p style="color:var(--ons-text-soft)">2. Jika produk langsung ada stok fisik di rak, centang <b>Blok 3 (Batch &amp; PBF)</b> agar otomatis masuk kartu stok FEFO.</p>` : `<p style="color:var(--ons-text-soft)">Lengkapi identitas produk, rak penyimpanan, satuan dasar, dan harga jual eceran/kemasan bertingkat.</p>`}
               </div>
             </div>
           </div>
@@ -9862,7 +9927,6 @@
                 `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>`))))}
             </div>
             <div>
-              <div class="flex items-center gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">${
                   gudangTab === 'batch' ? 'Stok Kadaluarsa &amp; FEFO Guardian' :
@@ -16595,7 +16659,15 @@
       const stUser = (S().AppState && S().AppState.user && S().AppState.user.nama_lengkap) || (S().AppState && S().AppState.user && S().AppState.user.nama) || 'APJ / Pemilik';
       const edWarnTxt = shortEdBatches.length ? (`\n\nPERINGATAN BATAS ED (< ${minEdBulan} bulan): ` + shortEdBatches.join(', ') + '. Lanjutkan terima?') : '';
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item, Total ' + S().rp(netto) + ') dan masukkan ke stok FEFO?' + edWarnTxt))) return false;
+      const stGrnCur = S().AppState || {};
+      const defBrGrn = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+      const sesGrnCab = (API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().cabang_id) || '';
+      const rawGrnCab = (stGrnCur.cabangId && String(stGrnCur.cabangId).trim().toUpperCase() !== 'ALL')
+        ? String(stGrnCur.cabangId).trim()
+        : ((S().getBranchId && S().getBranchId()) || sesGrnCab || defBrGrn);
+      const grnCabangId = (rawGrnCab && String(rawGrnCab).trim().toUpperCase() !== 'ALL') ? String(rawGrnCab).trim() : defBrGrn;
       const res = await API().callApi('pengadaan.fakturSave', {
+        cabang_id: grnCabangId,
         id_sp: grnHeader.id_sp || '',
         sp_status: grnHeader.id_sp ? (grnHeader.sp_status || 'SELESAI_DITERIMA') : '',
         no_faktur_pbf: grnHeader.no_faktur_pbf.trim(),
@@ -19793,7 +19865,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.158.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.159.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

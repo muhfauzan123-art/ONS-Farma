@@ -5402,10 +5402,10 @@ html.dark .ons-alert-warning {
     padding: 0.3rem 0.6rem !important;
   }
 
-  /* Heading lebih kecil */
-  h1, .text-2xl { font-size: 1.25rem !important; }
-  h2, .text-xl  { font-size: 1.1rem  !important; }
-  h3, .text-lg  { font-size: 1rem    !important; }
+  /* Heading lebih kecil (terisolasi di #appRoot agar cetak struk #onsPrintZone tetap utuh) */
+  #appRoot h1, #appRoot .text-2xl { font-size: 1.25rem !important; }
+  #appRoot h2, #appRoot .text-xl  { font-size: 1.1rem  !important; }
+  #appRoot h3, #appRoot .text-lg  { font-size: 1rem    !important; }
 
   /* Tombol di row form jadi column */
   .ons-form-actions,
@@ -6679,11 +6679,6 @@ html.dark .ons-select {
   color: #B45309 !important;
   border-color: #FDE68A !important;
 }
-.bpom-oot {
-  background: #F5F3FF !important;
-  color: #6D28D9 !important;
-  border-color: #DDD6FE !important;
-}
 
 html.dark .bpom-bebas {
   background: rgba(16, 185, 129, 0.15) !important;
@@ -6704,11 +6699,6 @@ html.dark .bpom-prekursor {
   background: rgba(245, 158, 11, 0.15) !important;
   color: #FCD34D !important;
   border-color: rgba(252, 211, 77, 0.3) !important;
-}
-html.dark .bpom-oot {
-  background: rgba(139, 92, 246, 0.15) !important;
-  color: #C4B5FD !important;
-  border-color: rgba(196, 181, 253, 0.3) !important;
 }
 
 /* 9. Elite Modal Presentation & Backdrop */
@@ -8303,17 +8293,6 @@ html.dark .ons-subhero-banner .w-12.h-12.rounded-2xl {
   box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.35) !important;
 }
 
-/* Tampilkan deskripsi singkat Sub-Hero (.ons-subhero-banner p) di desktop agar ruang seimbang */
-@media (min-width: 768px) {
-  .ons-subhero-banner p {
-    display: block !important;
-    font-size: 0.76rem;
-    line-height: 1.4;
-    color: var(--ons-text-soft, #64748B);
-    margin: 0.18rem 0 0 0;
-  }
-}
-
 /* Kepadatan tabel operasional optimal di layar laptop (<= 1440px) */
 @media (min-width: 768px) and (max-width: 1440px) {
   .ons-table th {
@@ -9222,6 +9201,9 @@ html, body {
 .ons-topbar,
 .ons-card {
   overflow-x: clip;
+}
+.ons-card:has(.ons-info-tip) {
+  overflow: visible;
 }
 @media (max-width: 1023.98px) {
   html, body, #appRoot,
@@ -11471,14 +11453,14 @@ html.dark .ons-info-tip:focus-visible {
   background: rgba(37, 99, 235, 0.22);
 }
 @media (hover: hover) {
-  .ons-info-tip[data-tip]:hover::after,
-  .ons-info-tip[data-tip]:focus-visible::after {
+  .ons-info-tip[data-tip]:not([data-tip-portal="1"]):hover::after,
+  .ons-info-tip[data-tip]:not([data-tip-portal="1"]):focus-visible::after {
     content: attr(data-tip);
     position: absolute;
     left: 0;
     top: calc(100% + 8px);
     width: max-content;
-    max-width: min(320px, 76vw);
+    max-width: min(320px, calc(100vw - 24px));
     padding: 0.55rem 0.78rem;
     border-radius: 0.65rem;
     background: #0F172A;
@@ -11492,6 +11474,26 @@ html.dark .ons-info-tip:focus-visible {
     z-index: 9998;
     pointer-events: none;
   }
+}
+.ons-info-tip[data-tip-portal="1"]::after {
+  display: none !important;
+}
+.ons-info-tip-portal {
+  position: fixed;
+  z-index: 10060;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: 0.55rem 0.78rem;
+  border-radius: 0.65rem;
+  background: #0F172A;
+  color: #F8FAFC;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: normal;
+  text-align: left;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.35);
+  pointer-events: none;
 }
 
 /* Minimum Typography Floor >= 12px-13px Across App UI (Excluding Print Zone) */
@@ -11508,7 +11510,14 @@ html.dark .ons-info-tip:focus-visible {
 .ons-modal-box [class*="text-[10px]"],
 .ons-modal-box [class*="text-[10.5px]"],
 .ons-modal-box [class*="text-[11px]"],
-.ons-modal-box [class*="text-[11.5px]"] {
+.ons-modal-box [class*="text-[11.5px]"],
+#onsDrawerRoot [class*="text-[8px]"],
+#onsDrawerRoot [class*="text-[9px]"],
+#onsDrawerRoot [class*="text-[9.5px]"],
+#onsDrawerRoot [class*="text-[10px]"],
+#onsDrawerRoot [class*="text-[10.5px]"],
+#onsDrawerRoot [class*="text-[11px]"],
+#onsDrawerRoot [class*="text-[11.5px]"] {
   font-size: 12px !important;
   line-height: 1.42 !important;
 }
@@ -11519,6 +11528,13 @@ html.dark .ons-info-tip:focus-visible {
 #appRoot .ons-glance-tile-badge,
 #appRoot .ons-table th,
 #appRoot .ons-btn-xs,
+#onsDrawerRoot .ons-nav-badge,
+#onsDrawerRoot .ons-cockpit-label,
+#onsDrawerRoot .ons-glance-tile-label,
+#onsDrawerRoot .ons-glance-tile-badge,
+#onsDrawerRoot .ons-table th,
+#onsDrawerRoot .ons-btn-xs,
+#onsDrawerRoot .ons-form-eyebrow,
 #onsFloatingMenuPortal .ons-float-hdr {
   font-size: 12px !important;
   line-height: 1.42 !important;
@@ -11526,14 +11542,18 @@ html.dark .ons-info-tip:focus-visible {
 
 #appRoot .text-xs,
 .ons-modal-box .text-xs,
+#onsDrawerRoot .text-xs,
 #appRoot .ons-form-sublabel,
 .ons-modal-box .ons-form-sublabel,
-#appRoot .ons-btn {
+#onsDrawerRoot .ons-form-sublabel,
+#appRoot .ons-btn,
+#onsDrawerRoot .ons-btn {
   font-size: 13px !important;
   line-height: 1.48 !important;
 }
 
-#appRoot .ons-btn.ons-btn-xs {
+#appRoot .ons-btn.ons-btn-xs,
+#onsDrawerRoot .ons-btn.ons-btn-xs {
   font-size: 12px !important;
   line-height: 1.42 !important;
 }

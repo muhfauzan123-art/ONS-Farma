@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.158.0"/>
+  <meta name="application-version" content="v18.159.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.158.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.159.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.158.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.158.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.159.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.159.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.158.0"></script>
-  <script src="./js/config.js?v=18.158.0"></script>
-  <script src="./js/struk-engine.js?v=18.158.0"></script>
-  <script src="./js/api-turbo.js?v=18.158.0"></script>
-  <script src="./js/store.js?v=18.158.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.158.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.159.0"></script>
+  <script src="./js/config.js?v=18.159.0"></script>
+  <script src="./js/struk-engine.js?v=18.159.0"></script>
+  <script src="./js/api-turbo.js?v=18.159.0"></script>
+  <script src="./js/store.js?v=18.159.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.159.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -85,7 +85,7 @@
         });
       }
 
-      // Set Ikon SVG Terpadu (Lucide-style 2px stroke â€” UI/UX Pro Max)
+      // Set Ikon SVG Terpadu (Lucide-style 2px stroke — UI/UX Pro Max)
       const SVG_ICONS = {
         home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>',
         cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
@@ -362,9 +362,19 @@
 
       function _isGlobalLowStockObat(o) {
         if (!o) return false;
-        const sellStok = typeof ONSStore.getSellableStok === 'function'
+        const st = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : {};
+        const cabId = String(st.cabangId || '').trim().toUpperCase();
+        let sellStok = typeof ONSStore.getSellableStok === 'function'
           ? ONSStore.getSellableStok(o.id_obat)
           : (typeof ONSStore.getTotalStok === 'function' ? ONSStore.getTotalStok(o.id_obat) : 0);
+        if (cabId === 'ALL' && sellStok <= 0) {
+          const idStr = String(o.id_obat || '').trim();
+          const hasAnyBatch = (st.stokBatch || []).some((b) => b && String(b.id_obat || '').trim() === idStr);
+          if (!hasAnyBatch) {
+            const mStok = Number(o.stok !== undefined ? o.stok : (o.stok_akhir !== undefined ? o.stok_akhir : (o.stok_total || 0)));
+            if (mStok > 0) sellStok = mStok;
+          }
+        }
         if (typeof ONSStore.isCriticalStock === 'function' && ONSStore.isCriticalStock(o, sellStok)) return true;
         if (sellStok <= 0) return true;
         const ropRaw = (o.reorder_point !== undefined && o.reorder_point !== null && o.reorder_point !== '')
@@ -1120,9 +1130,13 @@
       function _syncUiMasterObatFromBatches(obatIds) {
         const st = ONSStore.AppState;
         if (!st || !Array.isArray(st.masterObat) || !Array.isArray(st.stokBatch)) return;
-        const defBr = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim();
+        const defBr = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
         const curBr = String(st.cabangId || defBr).trim();
-        if (curBr.toUpperCase() === 'ALL' || curBr !== defBr) return;
+        const isAllView = curBr.toUpperCase() === 'ALL';
+        if (!isAllView && curBr !== defBr) {
+          if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
+          return;
+        }
         const ids = Array.from(new Set((obatIds || []).map((x) => String(x || '').trim()).filter(Boolean)));
         if (!ids.length) return;
         const normIsoFn = typeof ONSStore.normalizeDateIso === 'function' ? ONSStore.normalizeDateIso : ((v) => String(v || '').slice(0, 10));
@@ -1141,7 +1155,7 @@
             const bStat = String(b.status_batch || 'AKTIF').trim().toUpperCase();
             return bStat === 'AKTIF';
           });
-          const totalQty = active.reduce((s, b) => s + Number(b.qty_sisa || 0), 0);
+          const totalQty = Math.round(active.reduce((s, b) => s + Number(b.qty_sisa || 0), 0) * 100) / 100;
           o.stok = totalQty;
           o.stok_akhir = totalQty;
           o.stok_total = totalQty;
@@ -1163,6 +1177,7 @@
           }
           _indexObatItem(o);
         });
+        if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
       }
 
       function _buildLiveBootSnapshot() {
@@ -1239,10 +1254,25 @@
       function _getExtraMasterPendingScopeKey() {
         const stCur = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : {};
         const sesCur = (typeof ONSApi !== 'undefined' && typeof ONSApi.getSession === 'function') ? ONSApi.getSession() : null;
-        const uid = String((stCur.user && (stCur.user.id_user || stCur.user.username)) || (sesCur && sesCur.user && (sesCur.user.id_user || sesCur.user.username)) || '').trim() || 'anon';
+        const uid = String(
+          (stCur.user && (stCur.user.id_user || stCur.user.username))
+          || (sesCur && sesCur.user && (sesCur.user.id_user || sesCur.user.username))
+          || (sesCur && (sesCur.uid || sesCur.id_user || sesCur.username))
+          || ''
+        ).trim() || 'anon';
         const defBr = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
         const cab = String(stCur.cabangId || (sesCur && sesCur.cabang_id) || defBr).trim() || defBr;
         return uid + '::' + cab;
+      }
+
+      function _pruneDeletedExtraMetaMap(obj) {
+        const out = (obj && typeof obj === 'object' && !Array.isArray(obj)) ? Object.assign({}, obj) : {};
+        Object.keys(out).forEach((k) => {
+          if (out[k] && typeof out[k] === 'object' && out[k].__deleted === true) {
+            delete out[k];
+          }
+        });
+        return out;
       }
 
       function _readExtraMasterPendingStore() {
@@ -1296,26 +1326,38 @@
         return true;
       };
 
-      window._onsClearPendingExtraMasterMeta = function (storageKey, matchedEntriesMap) {
+      window._onsClearPendingExtraMasterMeta = function (storageKey, keysOrMap) {
         if (!storageKey) return false;
         const scope = _getExtraMasterPendingScopeKey();
         const all = _readExtraMasterPendingStore();
         const scoped = (all[scope] && typeof all[scope] === 'object' && !Array.isArray(all[scope])) ? Object.assign({}, all[scope]) : null;
         if (!scoped || !scoped[storageKey] || typeof scoped[storageKey] !== 'object') return false;
-        if (!matchedEntriesMap) {
+        if (!keysOrMap) {
           delete scoped[storageKey];
-        } else {
+        } else if (Array.isArray(keysOrMap)) {
+          if (!keysOrMap.length) return false;
           const curBucket = Object.assign({}, scoped[storageKey]);
-          Object.keys(matchedEntriesMap).forEach((k) => {
+          keysOrMap.forEach((k) => {
+            delete curBucket[k];
+          });
+          if (Object.keys(curBucket).length === 0) delete scoped[storageKey];
+          else scoped[storageKey] = curBucket;
+        } else if (typeof keysOrMap === 'object') {
+          const curBucket = Object.assign({}, scoped[storageKey]);
+          Object.keys(keysOrMap).forEach((k) => {
             if (!Object.prototype.hasOwnProperty.call(curBucket, k)) return;
             try {
-              if (JSON.stringify(curBucket[k]) === JSON.stringify(matchedEntriesMap[k])) delete curBucket[k];
+              if (keysOrMap[k] === undefined || JSON.stringify(curBucket[k]) === JSON.stringify(keysOrMap[k])) {
+                delete curBucket[k];
+              }
             } catch (_) {
               delete curBucket[k];
             }
           });
           if (Object.keys(curBucket).length === 0) delete scoped[storageKey];
           else scoped[storageKey] = curBucket;
+        } else {
+          return false;
         }
         if (Object.keys(scoped).length === 0) delete all[scope];
         else all[scope] = scoped;
@@ -1332,6 +1374,7 @@
         if (!isOnline || window._isScreenLocked || !ses || !ses.token || isDemo) {
           return { ok: true, flushed: 0, skipped: true };
         }
+        const startToken = String(ses.token || '');
         const scope = _getExtraMasterPendingScopeKey();
         const pendingAll = _getExtraMasterPendingForScope('', scope);
         const storageKeys = Object.keys(pendingAll).filter((sk) => pendingAll[sk] && typeof pendingAll[sk] === 'object' && Object.keys(pendingAll[sk]).length > 0);
@@ -1356,19 +1399,7 @@
             payloadBuckets[sk] = Object.assign({}, lsObj, cloudObj, pendBucket);
           });
           await window.onsSyncSharedList('extra_master_meta', payloadBuckets, 'append', { throwOnError: true });
-          if (stCur) {
-            if (!stCur.sharedSync || typeof stCur.sharedSync !== 'object') stCur.sharedSync = {};
-            if (!stCur.sharedSync.extra_master_meta || typeof stCur.sharedSync.extra_master_meta !== 'object') stCur.sharedSync.extra_master_meta = {};
-            storageKeys.forEach((sk) => {
-              const curShared = (stCur.sharedSync.extra_master_meta[sk] && typeof stCur.sharedSync.extra_master_meta[sk] === 'object') ? stCur.sharedSync.extra_master_meta[sk] : {};
-              const latestPend = _getExtraMasterPendingForScope(sk, scope);
-              const mergedAfter = Object.assign({}, curShared, payloadBuckets[sk], latestPend);
-              stCur.sharedSync.extra_master_meta[sk] = mergedAfter;
-              try {
-                if (typeof localStorage !== 'undefined') localStorage.setItem(sk, JSON.stringify(mergedAfter));
-              } catch (_) {}
-            });
-          }
+
           const allAfter = _readExtraMasterPendingStore();
           const scopedAfter = (allAfter[scope] && typeof allAfter[scope] === 'object') ? Object.assign({}, allAfter[scope]) : {};
           storageKeys.forEach((sk) => {
@@ -1388,6 +1419,29 @@
           if (Object.keys(scopedAfter).length === 0) delete allAfter[scope];
           else allAfter[scope] = scopedAfter;
           _writeExtraMasterPendingStore(allAfter);
+
+          const sesAfter = (typeof ONSApi !== 'undefined' && typeof ONSApi.getSession === 'function') ? ONSApi.getSession() : null;
+          const tokenAfter = String((sesAfter && sesAfter.token) || '');
+          const scopeAfter = _getExtraMasterPendingScopeKey();
+          const stNow = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : null;
+          if (!sesAfter || !tokenAfter || tokenAfter !== startToken || scopeAfter !== scope || window._isScreenLocked || !stNow) {
+            return { ok: true, flushed: 0, aborted: true };
+          }
+
+          if (!stNow.sharedSync || typeof stNow.sharedSync !== 'object') stNow.sharedSync = {};
+          if (!stNow.sharedSync.extra_master_meta || typeof stNow.sharedSync.extra_master_meta !== 'object') stNow.sharedSync.extra_master_meta = {};
+          const curBrNow = String(stNow.cabangId || '').trim().toUpperCase();
+          storageKeys.forEach((sk) => {
+            const curShared = (stNow.sharedSync.extra_master_meta[sk] && typeof stNow.sharedSync.extra_master_meta[sk] === 'object') ? stNow.sharedSync.extra_master_meta[sk] : {};
+            const latestPend = _getExtraMasterPendingForScope(sk, scope);
+            const mergedAfter = _pruneDeletedExtraMetaMap(Object.assign({}, curShared, payloadBuckets[sk], latestPend));
+            stNow.sharedSync.extra_master_meta[sk] = mergedAfter;
+            try {
+              if (curBrNow !== 'ALL' && typeof localStorage !== 'undefined') {
+                localStorage.setItem(sk, JSON.stringify(mergedAfter));
+              }
+            } catch (_) {}
+          });
           return { ok: true, flushed: storageKeys.length };
         })().finally(() => {
           _extraMasterFlushPromise = null;
@@ -1442,7 +1496,7 @@
                 const targetLs = _EXTRA_MASTER_LS_MAP[bucket];
                 const bObj = (val[bucket] && typeof val[bucket] === 'object' && !Array.isArray(val[bucket])) ? val[bucket] : {};
                 const lsObj = (val[targetLs] && typeof val[targetLs] === 'object' && !Array.isArray(val[targetLs])) ? val[targetLs] : {};
-                const rawBucket = Object.assign({}, bObj, lsObj);
+                const rawBucket = _pruneDeletedExtraMetaMap(Object.assign({}, bObj, lsObj));
                 localStorage.setItem(targetLs, JSON.stringify(rawBucket));
               });
             }
@@ -2050,6 +2104,10 @@
             break;
           case 'pengadaan.fakturSave': {
             const normFn = typeof ONSStore.normalizeDateIso === 'function' ? ONSStore.normalizeDateIso : ((v) => String(v || '').slice(0, 10));
+            const defBrFak = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+            const safeFakCab = [d.cabang_id, resData.item && resData.item.cabang_id, st.cabangId]
+              .map((v) => String(v || '').trim())
+              .find((v) => v && v.toUpperCase() !== 'ALL') || defBrFak;
             const affectedObatIds = [];
             if (resData.item) _upsertByKey(st.fakturPbf, 'id_beli', resData.item, true);
             if (Array.isArray(resData.new_batches) && resData.new_batches.length) {
@@ -2057,6 +2115,7 @@
                 if (!nb) return;
                 const copyNb = Object.assign({}, nb);
                 if (copyNb.tgl_kadaluarsa) copyNb.tgl_kadaluarsa = normFn(copyNb.tgl_kadaluarsa) || copyNb.tgl_kadaluarsa;
+                if (!copyNb.cabang_id || String(copyNb.cabang_id).trim().toUpperCase() === 'ALL') copyNb.cabang_id = safeFakCab;
                 _upsertByKey(st.stokBatch, 'id_batch', copyNb, true);
                 if (copyNb.id_obat) affectedObatIds.push(copyNb.id_obat);
               });
@@ -2077,7 +2136,7 @@
               if (!(Array.isArray(resData.new_batches) && resData.new_batches.length)) {
                 _upsertByKey(st.stokBatch, 'id_batch', {
                   id_batch: it.id_batch || ('BTH-TMP-' + Date.now() + '-' + idx),
-                  cabang_id: d.cabang_id || st.cabangId || 'ONS-01',
+                  cabang_id: safeFakCab,
                   id_obat: String(it.id_obat),
                   no_batch: it.no_batch || ('GRN-' + idx),
                   tgl_kadaluarsa: normFn(it.tgl_kadaluarsa) || '2028-12-31',
@@ -2111,14 +2170,16 @@
                 };
                 if (np.catatan !== undefined) patchFields.catatan = String(np.catatan);
                 if (np.id_obat) patchFields.id_obat = String(np.id_obat).trim();
-                if (np.cabang_id) patchFields.cabang_id = String(np.cabang_id).trim();
+                if (np.cabang_id && String(np.cabang_id).trim().toUpperCase() !== 'ALL') patchFields.cabang_id = String(np.cabang_id).trim();
+                if (np.no_batch) patchFields.no_batch = String(np.no_batch).trim();
+                if (np.tgl_kadaluarsa) patchFields.tgl_kadaluarsa = normFn(np.tgl_kadaluarsa) || String(np.tgl_kadaluarsa);
                 if (idxB >= 0) {
                   st.stokBatch[idxB] = Object.assign({}, st.stokBatch[idxB], patchFields);
                 } else {
                   st.stokBatch.push(Object.assign({
-                    cabang_id: d.cabang_id || st.cabangId || 'ONS-01',
-                    no_batch: np.no_batch || 'STOK-MINUS',
-                    tgl_kadaluarsa: np.tgl_kadaluarsa ? (normFn(np.tgl_kadaluarsa) || np.tgl_kadaluarsa) : ''
+                    cabang_id: patchFields.cabang_id || safeFakCab,
+                    no_batch: patchFields.no_batch || 'STOK-MINUS',
+                    tgl_kadaluarsa: patchFields.tgl_kadaluarsa || ''
                   }, patchFields));
                 }
                 const obId = patchFields.id_obat || (idxB >= 0 && st.stokBatch[idxB] && st.stokBatch[idxB].id_obat) || '';
@@ -2143,7 +2204,12 @@
             break;
           }
           case 'pengadaan.returBar': {
+            const normFnRet = typeof ONSStore.normalizeDateIso === 'function' ? ONSStore.normalizeDateIso : ((v) => String(v || '').slice(0, 10));
+            const defBrRet = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
             const bt = (st.stokBatch || []).find((b) => String(b.id_batch) === String(d.id_batch));
+            const safeRetCab = [bt && bt.cabang_id, d.cabang_id, resData.replacement_batch && resData.replacement_batch.cabang_id, st.cabangId]
+              .map((v) => String(v || '').trim())
+              .find((v) => v && v.toUpperCase() !== 'ALL') || defBrRet;
             const cutQty = Number(resData.qty_retur || d.qty_retur || 0);
             const affectedRetIds = bt && bt.id_obat ? [bt.id_obat] : [];
             if (bt && cutQty > 0) {
@@ -2160,7 +2226,7 @@
                 st.mutasiStok.unshift({
                   id_mutasi: 'BAR-' + Date.now(),
                   timestamp: new Date().toISOString(),
-                  cabang_id: bt.cabang_id || st.cabangId,
+                  cabang_id: safeRetCab,
                   id_obat: bt.id_obat,
                   id_batch: bt.id_batch,
                   jenis_mutasi: 'RETUR_PBF',
@@ -2172,8 +2238,11 @@
               }
             }
             if (resData.replacement_batch) {
-              _upsertByKey(st.stokBatch, 'id_batch', resData.replacement_batch, false);
-              if (resData.replacement_batch.id_obat) affectedRetIds.push(resData.replacement_batch.id_obat);
+              const repCopy = Object.assign({}, resData.replacement_batch);
+              if (repCopy.tgl_kadaluarsa) repCopy.tgl_kadaluarsa = normFnRet(repCopy.tgl_kadaluarsa) || repCopy.tgl_kadaluarsa;
+              if (!repCopy.cabang_id || String(repCopy.cabang_id).trim().toUpperCase() === 'ALL') repCopy.cabang_id = safeRetCab;
+              _upsertByKey(st.stokBatch, 'id_batch', repCopy, false);
+              if (repCopy.id_obat) affectedRetIds.push(repCopy.id_obat);
             }
             if (resData.jurnal_entry) _upsertByKey(st.jurnalKeuangan, 'id_jurnal', resData.jurnal_entry, true);
             const valCut = Number(resData.nilai_potong_hutang || 0);
@@ -2691,9 +2760,17 @@
               : {};
             pendingExtraKeys.forEach((sk) => {
               const cloudSk = (baseExtra[sk] && typeof baseExtra[sk] === 'object' && !Array.isArray(baseExtra[sk])) ? baseExtra[sk] : {};
-              baseExtra[sk] = Object.assign({}, cloudSk, pendingExtraScope[sk]);
+              baseExtra[sk] = _pruneDeletedExtraMetaMap(Object.assign({}, cloudSk, pendingExtraScope[sk]));
             });
             mergedShared.extra_master_meta = baseExtra;
+          } else if (mergedShared.extra_master_meta && typeof mergedShared.extra_master_meta === 'object' && !Array.isArray(mergedShared.extra_master_meta)) {
+            const cleanedExtra = Object.assign({}, mergedShared.extra_master_meta);
+            Object.keys(cleanedExtra).forEach((sk) => {
+              if (cleanedExtra[sk] && typeof cleanedExtra[sk] === 'object' && !Array.isArray(cleanedExtra[sk])) {
+                cleanedExtra[sk] = _pruneDeletedExtraMetaMap(cleanedExtra[sk]);
+              }
+            });
+            mergedShared.extra_master_meta = cleanedExtra;
           }
           st.sharedSync = mergedShared;
           Object.keys(_SHARED_LS_MIRROR).forEach((k) => {
@@ -2725,7 +2802,7 @@
               : {};
             pendingExtraKeys.forEach((sk) => {
               const cloudSk = (baseExtra[sk] && typeof baseExtra[sk] === 'object' && !Array.isArray(baseExtra[sk])) ? baseExtra[sk] : {};
-              baseExtra[sk] = Object.assign({}, cloudSk, pendingExtraScope[sk]);
+              baseExtra[sk] = _pruneDeletedExtraMetaMap(Object.assign({}, cloudSk, pendingExtraScope[sk]));
             });
             st.sharedSync.extra_master_meta = baseExtra;
             _applySharedKvToLocal('extra_master_meta', baseExtra);
@@ -2968,6 +3045,7 @@
         if (rootEl) rootEl.style.visibility = 'hidden';
         try { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); } catch (_) {}
         if (typeof window.closeOnsFloatMenu === 'function') window.closeOnsFloatMenu();
+        if (typeof window._closeInfoTipPortal === 'function') window._closeInfoTipPortal();
         const floatPortal = document.getElementById('onsFloatingMenuPortal');
         if (floatPortal) {
           if (typeof floatPortal.remove === 'function') floatPortal.remove();
@@ -3403,6 +3481,7 @@
       }
       window.addEventListener('resize', () => {
         if (typeof window.closeOnsFloatMenu === 'function') window.closeOnsFloatMenu();
+        if (typeof window._closeInfoTipPortal === 'function') window._closeInfoTipPortal();
         if (window.innerWidth >= 1024 && typeof window.closeMobileDrawer === 'function') window.closeMobileDrawer();
       });
 
@@ -3490,10 +3569,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.158.0):
+       * Lazy Module Loader ERP (v18.159.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.158.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.159.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4004,7 +4083,7 @@
         const coldLogs = (st.coldChain || []).slice().sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')));
         const latestCold = coldLogs.length ? coldLogs[coldLogs.length - 1] : null;
         if (latestCold && String(latestCold.status_alarm || 'NORMAL') !== 'NORMAL') {
-          alerts.push({ view: 'gudang', sub: 'coldchain', tone: 'text-red-600', title: `Alarm Suhu Kulkas ${Number(latestCold.suhu_celcius || 0).toFixed(1)}°C`, desc: 'Suhu di luar rentang CDOB 2â€“8°C. Segera periksa & catat ulang.' });
+          alerts.push({ view: 'gudang', sub: 'coldchain', tone: 'text-red-600', title: `Alarm Suhu Kulkas ${Number(latestCold.suhu_celcius || 0).toFixed(1)}°C`, desc: 'Suhu di luar rentang CDOB 2–8°C. Segera periksa & catat ulang.' });
         }
         return alerts;
       }
@@ -4291,14 +4370,14 @@
           const canPos = ONSStore.canAccessView('pos');
           const txPool = [];
           if (canPos) {
-            (st.penjualan || []).forEach((p) => txPool.push({ kind: 'NOTA POS', id: p.no_invoice, title: p.no_invoice, sub: `${p.channel || 'Toko'} â€¢ ${p.metode_bayar || 'TUNAI'}`, nominal: p.grand_total, tone: 'bpom-bebas', viewId: 'pos', subTab: 'riwayat' }));
+            (st.penjualan || []).forEach((p) => txPool.push({ kind: 'NOTA POS', id: p.no_invoice, title: p.no_invoice, sub: `${p.channel || 'Toko'} • ${p.metode_bayar || 'TUNAI'}`, nominal: p.grand_total, tone: 'bpom-bebas', viewId: 'pos', subTab: 'riwayat' }));
           }
           if (seeCost && ONSStore.canAccessView('faktur')) {
             (st.suratPesanan || []).forEach((sp) => txPool.push({ kind: 'SURAT PESANAN', id: sp.no_sp, title: sp.no_sp, sub: `${sp.nama_pbf} (${sp.golongan_sp || 'REGULER'})`, nominal: sp.estimasi_total, tone: 'bpom-terbatas', viewId: 'faktur', subTab: 'sp' }));
-            (st.fakturPbf || []).forEach((fk) => txPool.push({ kind: 'FAKTUR PBF', id: fk.no_faktur_pbf, title: fk.no_faktur_pbf, sub: `${fk.id_pbf} â€¢ ${fk.status_bayar || ''}`, nominal: fk.netto_hutang, tone: 'bpom-prekursor', viewId: 'faktur', subTab: 'faktur' }));
+            (st.fakturPbf || []).forEach((fk) => txPool.push({ kind: 'FAKTUR PBF', id: fk.no_faktur_pbf, title: fk.no_faktur_pbf, sub: `${fk.id_pbf} • ${fk.status_bayar || ''}`, nominal: fk.netto_hutang, tone: 'bpom-prekursor', viewId: 'faktur', subTab: 'faktur' }));
           }
           if (ONSStore.canAccessView('omnichannel')) {
-            (st.omnichannelOrders || []).forEach((o) => txPool.push({ kind: 'ORDER ONLINE', id: o.no_order, title: `${o.no_order} â€” ${o.nama_pelanggan}`, sub: `${o.channel} â€¢ ${o.status_order}`, nominal: o.total_estimasi, tone: 'bpom-terbatas', viewId: 'omnichannel', subTab: '' }));
+            (st.omnichannelOrders || []).forEach((o) => txPool.push({ kind: 'ORDER ONLINE', id: o.no_order, title: `${o.no_order} — ${o.nama_pelanggan}`, sub: `${o.channel} • ${o.status_order}`, nominal: o.total_estimasi, tone: 'bpom-terbatas', viewId: 'omnichannel', subTab: '' }));
           }
           const txMatches = q ? txPool.filter((t) => `${t.kind} ${t.title} ${t.sub}`.toLowerCase().includes(q)).slice(0, 6) : [];
 
@@ -4360,7 +4439,7 @@
                 kindLabel: canPos ? 'Produk Obat -> Tambah ke Kasir' : 'Produk Master Obat',
                 title: o.nama_dagang,
                 sub: `${o.zat_aktif || '-'} (${o.rak_lokasi || 'RAK'})`,
-                desc: `Kode KFA ${o.kode_kfa || o.id_obat} â€¢ NIE ${o.nie_bpom || '-'}. ${canPos ? 'Klik untuk langsung memasukkan item ke keranjang Kasir POS.' : 'Klik untuk membuka Master Data Obat.'}`,
+                desc: `Kode KFA ${o.kode_kfa || o.id_obat} • NIE ${o.nie_bpom || '-'}. ${canPos ? 'Klik untuk langsung memasukkan item ke keranjang Kasir POS.' : 'Klik untuk membuka Master Data Obat.'}`,
                 badgeHtml: ONSStore.bpomBadge(o.golongan_bpom),
                 metaHtml: `<div class="flex justify-between"><span>Stok Layak Jual</span><b class="font-mono-num">${stok} ${ONSStore.esc(o.satuan_dasar)}</b></div>
                   <div class="flex justify-between"><span>Harga Umum</span><b class="font-mono-num text-blue-600">${ONSStore.rp(o.harga_umum)}</b></div>
@@ -4399,8 +4478,8 @@
               const idx = addEntry({
                 kindLabel: 'Pasien & Member Apotek',
                 title: m.nama_pasien,
-                sub: `${progLbl} â€¢ ${m.penyakit_kronis || '-'}`,
-                desc: `Alergi tercatat: ${m.alergi_list || 'Tidak ada'} â€¢ Poin loyalitas: ${Number(m.poin_loyalitas || 0)}.`,
+                sub: `${progLbl} • ${m.penyakit_kronis || '-'}`,
+                desc: `Alergi tercatat: ${m.alergi_list || 'Tidak ada'} • Poin loyalitas: ${Number(m.poin_loyalitas || 0)}.`,
                 badgeHtml: `<span class="badge-bpom bpom-bebas">${ONSStore.esc(progLbl)}</span>`,
                 metaHtml: `<div><b>No. WA:</b> <span class="font-mono-num">${ONSStore.esc(m.no_hp || '-')}</span></div>`,
                 run: () => { ONSStore.closeModal(); navigateView(targetView, targetSub); }
@@ -4421,8 +4500,8 @@
                 const idx = addEntry({
                   kindLabel: 'Master Supplier PBF',
                   title: p.nama_pbf,
-                  sub: `${p.kode_cdob || '-'} â€¢ TOP ${p.termin_hari}h`,
-                  desc: `Lead time ${p.lead_time_hari} hari â€¢ SLA ${p.skor_sla}% â€¢ WA ${p.kontak_wa || '-'}`,
+                  sub: `${p.kode_cdob || '-'} • TOP ${p.termin_hari}h`,
+                  desc: `Lead time ${p.lead_time_hari} hari • SLA ${p.skor_sla}% • WA ${p.kontak_wa || '-'}`,
                   badgeHtml: `<span class="badge-bpom bpom-terbatas">SUPPLIER</span>`,
                   run: () => { ONSStore.closeModal(); navigateView('kontak', 'supplier'); }
                 });
@@ -4438,8 +4517,8 @@
                 const idx = addEntry({
                   kindLabel: 'Master Dokter Mitra',
                   title: dk.nama_dokter,
-                  sub: `${dk.spesialisasi || 'Dokter'} â€¢ ${dk.faskes_klinik || '-'}`,
-                  desc: `No. SIP: ${dk.no_sip || '-'} â€¢ WA ${dk.no_wa || '-'}`,
+                  sub: `${dk.spesialisasi || 'Dokter'} • ${dk.faskes_klinik || '-'}`,
+                  desc: `No. SIP: ${dk.no_sip || '-'} • WA ${dk.no_wa || '-'}`,
                   badgeHtml: `<span class="badge-bpom bpom-bebas">DOKTER</span>`,
                   run: () => { ONSStore.closeModal(); navigateView('kontak', 'dokter'); }
                 });
@@ -4669,7 +4748,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.158.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.159.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
