@@ -12930,6 +12930,7 @@ S. 2 dd 1 tab p.c
 
   global.setUsersTab = (t) => {
     usersTab = t || 'daftar';
+    if (usersTab === 'log') _auditLoadError = '';
     if (S().AppState.subTabs) S().AppState.subTabs.users = usersTab;
     global.renderActiveView();
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
@@ -12979,7 +12980,7 @@ S. 2 dd 1 tab p.c
     else if (usersTab === 'presensi') contentHtml = _renderUsersPresensiSubTab();
     else if (usersTab === 'shift') contentHtml = _renderUsersShiftSubTab();
     else if (usersTab === 'log') {
-      if (!_auditLastLoadedTs && !(settingsCache.audit && settingsCache.audit.length) && !(Array.isArray(st.auditLogs) && st.auditLogs.length)) {
+      if (!_auditLastLoadedTs && !_auditLoading && !_auditLoadError && !(settingsCache.audit && settingsCache.audit.length) && !(Array.isArray(st.auditLogs) && st.auditLogs.length)) {
         global.loadAuditLogsBundle(false);
       }
       contentHtml = _renderUsersLogSubTab();
@@ -14566,9 +14567,9 @@ S. 2 dd 1 tab p.c
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
             <span>Total Log Audit</span>
-            <span class="ons-cockpit-badge font-mono-num">${auditLogs.length}</span>
+            <span class="ons-cockpit-badge font-mono-num">${_auditLoading && !auditLogs.length ? 'Memuat...' : (_auditLoadError && !auditLogs.length ? 'Gagal' : auditLogs.length)}</span>
           </div>
-          <div class="ons-cockpit-val">${auditLogs.length} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Catatan</span></div>
+          <div class="ons-cockpit-val">${_auditLoading && !auditLogs.length ? 'Memuat... <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Catatan</span>' : (_auditLoadError && !auditLogs.length ? 'Gagal Muat <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Coba Lagi</span>' : `${auditLogs.length} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Catatan</span>`)}</div>
           
         </div>
         <div class="ons-cockpit-card">
@@ -14629,7 +14630,7 @@ S. 2 dd 1 tab p.c
                   <td><span class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-500/10 text-slate-700 dark:text-slate-300">${S().esc(l.entitas || '-')}</span></td>
                   <td><span class="badge-bpom bpom-bebas whitespace-nowrap">Berhasil</span></td>
                 </tr>
-              `).join('') : '<tr><td colspan="7" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Belum ada log aktivitas operasional tercatat.</td></tr>'}
+              `).join('') : (_auditLoading ? '<tr><td colspan="7" class="text-center py-8 text-xs font-medium text-blue-600 dark:text-blue-400">Memuat log aktivitas operasional dari server...</td></tr>' : (_auditLoadError ? `<tr><td colspan="7" class="text-center py-8 text-xs text-red-600 dark:text-red-400">Gagal memuat log aktivitas (${S().esc(_auditLoadError)}). Klik "Segarkan Log" untuk mencoba lagi.</td></tr>` : '<tr><td colspan="7" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Belum ada log aktivitas operasional tercatat.</td></tr>'))}
             </tbody>
           </table>
         </div>
@@ -19754,7 +19755,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.154.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.155.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3 border-2 border-emerald-400/70 dark:border-emerald-600/50" style="background:linear-gradient(135deg,rgba(16,185,129,0.06),transparent)">
         <div class="flex flex-wrap items-start justify-between gap-3">
@@ -21334,6 +21335,7 @@ S. 2 dd 1 tab p.c
   let _auditLoading = false;
   let _auditLoadPromise = null;
   let _auditLastLoadedTs = 0;
+  let _auditLoadError = '';
   global.loadAuditLogsBundle = async (force) => {
     if (_auditLoading && _auditLoadPromise) {
       if (!force) return _auditLoadPromise;
@@ -21349,28 +21351,33 @@ S. 2 dd 1 tab p.c
     const isDemo = (typeof API().isDemoMode === 'function') ? API().isDemoMode() : false;
     if (!ses && !isDemo) return settingsCache.audit || [];
     _auditLoading = true;
+    _auditLoadError = '';
     const call = (API().callBatched || API().callApi).bind(API());
     _auditLoadPromise = (async () => {
       try {
-        const aud = await call('audit.list', {}).catch(() => ({ items: [] }));
+        const aud = await call('audit.list', {});
+        if (!aud || !Array.isArray(aud.items)) {
+          throw new Error('Respons log audit tidak valid.');
+        }
         _auditLastLoadedTs = Date.now();
-        const items = (aud && Array.isArray(aud.items)) ? aud.items : [];
+        const items = aud.items;
         settingsCache.audit = items;
         if (S().AppState && (items.length || !Array.isArray(S().AppState.auditLogs) || force)) {
           S().AppState.auditLogs = items.slice();
         }
+        return items;
+      } catch (err) {
+        _auditLoadError = (err && err.message) || 'Koneksi ke server gagal.';
+        return settingsCache.audit || [];
+      } finally {
+        _auditLoading = false;
+        _auditLoadPromise = null;
         const ae = typeof document !== 'undefined' ? document.activeElement : null;
         const isTypingInForm = ae && ae.closest && ae.closest('#mainViewSlot input, #mainViewSlot textarea, #mainViewSlot select');
         const av = S().AppState && S().AppState.activeView;
         if ((av === 'users' || av === 'settings') && !isTypingInForm && typeof global.renderActiveView === 'function') {
           global.renderActiveView();
         }
-        return items;
-      } catch (_) {
-        return settingsCache.audit || [];
-      } finally {
-        _auditLoading = false;
-        _auditLoadPromise = null;
       }
     })();
     return _auditLoadPromise;
@@ -21391,9 +21398,10 @@ S. 2 dd 1 tab p.c
     _setLoadPromise = (async () => {
       try {
         const isOwnerSec = S().getRole() === 'Pemilik';
+        let auditFetchOk = false;
         const [sec, aud, usr, profRes, chkRes] = await Promise.all([
           isOwnerSec ? call('settings.getSecretsMasked', {}).catch(() => ({ secrets: {} })) : Promise.resolve({ secrets: {} }),
-          call('audit.list', {}).catch(() => ({ items: [] })),
+          call('audit.list', {}).then((res) => { if (res && Array.isArray(res.items)) auditFetchOk = true; return res; }).catch(() => ({ items: [] })),
           isOwnerSec ? call('users.list', {}).catch(() => ({ items: [] })) : Promise.resolve({ items: [] }),
           (API() && typeof API().callApi === 'function' ? API().callApi('profil.get', {}, { _fresh: true }) : call('profil.get', {})).catch(() => null),
           call('audit.getChecklist', {}).catch(() => null)
@@ -21432,8 +21440,16 @@ S. 2 dd 1 tab p.c
           S().setAuditSystem(usr.audit_system);
           resetAuditDraftFromStore();
         }
-        settingsCache = { secrets: sec.secrets || {}, audit: aud.items || [], users: usr.items || [] };
-        _auditLastLoadedTs = Date.now();
+        settingsCache = {
+          secrets: sec.secrets || {},
+          audit: auditFetchOk ? (aud.items || []) : (Array.isArray(settingsCache.audit) ? settingsCache.audit : []),
+          users: usr.items || []
+        };
+        if (auditFetchOk) {
+          _auditLastLoadedTs = Date.now();
+          _auditLoadError = '';
+          if (S().AppState) S().AppState.auditLogs = settingsCache.audit.slice();
+        }
         if (settingsCache.users.length) {
           S().AppState.staffDirectory = settingsCache.users.map((u) => Object.assign({}, u));
         }
@@ -24117,6 +24133,7 @@ S. 2 dd 1 tab p.c
     settingsCache = { secrets: {}, audit: [], users: [] };
     _setLastLoadedTs = 0;
     _auditLastLoadedTs = 0;
+    _auditLoadError = '';
     auditDraft = null;
     dbAuditState = { running: false, dryRun: true, result: null, error: '' };
     profileMediaDraft = { foto: null, logo: null };
@@ -24138,6 +24155,7 @@ S. 2 dd 1 tab p.c
     const prevSettings = settingsCache;
     const prevSetTs = _setLastLoadedTs;
     const prevAuditTs = _auditLastLoadedTs;
+    const prevAuditErr = _auditLoadError;
     const prevAuditDraft = auditDraft;
     const prevDbAudit = dbAuditState;
     const prevMediaDraft = profileMediaDraft;
@@ -24154,6 +24172,7 @@ S. 2 dd 1 tab p.c
       settingsCache = prevSettings;
       _setLastLoadedTs = prevSetTs;
       _auditLastLoadedTs = prevAuditTs;
+      _auditLoadError = prevAuditErr;
       auditDraft = prevAuditDraft;
       dbAuditState = prevDbAudit;
       profileMediaDraft = prevMediaDraft;
