@@ -522,11 +522,21 @@
   let _daysUntilNowTs = -1;
   const _DAYS_UNTIL_CACHE = new Map();
 
+  function _witaYmdFromDate(dt) {
+    if (!(dt instanceof Date) || isNaN(dt.getTime())) return '';
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(dt).forEach((p) => { parts[p.type] = p.value; });
+      if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
+    } catch (_) {}
+    const w = new Date(dt.getTime() + (8 * 3600000));
+    return `${w.getUTCFullYear()}-${_pad2Date(w.getUTCMonth() + 1)}-${_pad2Date(w.getUTCDate())}`;
+  }
+
   function localYmd(dtOrOffsetDays) {
     if (typeof dtOrOffsetDays === 'number' && isFinite(dtOrOffsetDays)) {
-      const now = new Date();
-      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + Math.trunc(dtOrOffsetDays));
-      return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())}`;
+      return witaYmd(Math.trunc(dtOrOffsetDays));
     }
     if (dtOrOffsetDays instanceof Date) {
       if (isNaN(dtOrOffsetDays.getTime())) return '';
@@ -534,18 +544,15 @@
     }
     if (typeof dtOrOffsetDays === 'string') {
       const trimmed = dtOrOffsetDays.trim();
-      if (!trimmed) {
-        const d = new Date();
-        return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())}`;
-      }
+      if (!trimmed) return witaYmd(0);
       return normalizeDateIso(trimmed) || '';
     }
-    const d = new Date();
-    return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())}`;
+    return witaYmd(0);
   }
 
   function localYm(dt) {
-    return (dt instanceof Date && !isNaN(dt.getTime()) ? localYmd(dt) : localYmd()).slice(0, 7);
+    if (dt instanceof Date && !isNaN(dt.getTime())) return localYmd(dt).slice(0, 7);
+    return witaYmd(0).slice(0, 7);
   }
 
   function localDateTime(dt) {
@@ -581,15 +588,31 @@
    */
   function witaYmd(offsetDays) {
     const off = Number(offsetDays) || 0;
-    const d = new Date(Date.now() + off * 86400000);
-    try {
-      const parts = {};
-      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' })
-        .formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
-      if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
-    } catch (_) {}
-    const w = new Date(d.getTime() + (8 * 3600000));
-    return `${w.getUTCFullYear()}-${_pad2Date(w.getUTCMonth() + 1)}-${_pad2Date(w.getUTCDate())}`;
+    return _witaYmdFromDate(new Date(Date.now() + off * 86400000));
+  }
+
+  /**
+   * Bulan kalender WITA (YYYY-MM).
+   */
+  function witaYm(dt) {
+    if (dt instanceof Date) {
+      return isNaN(dt.getTime()) ? '' : _witaYmdFromDate(dt).slice(0, 7);
+    }
+    if (typeof dt === 'string' && dt.trim()) {
+      return witaYmdFromIso(dt).slice(0, 7);
+    }
+    return witaYmd(0).slice(0, 7);
+  }
+
+  /**
+   * Konversi Date atau ISO/string tanggal menjadi YYYY-MM-DD dalam zona WITA (Asia/Makassar).
+   */
+  function witaYmdFromIso(val) {
+    if (val === null || val === undefined || val === '') return '';
+    if (val instanceof Date) return _witaYmdFromDate(val);
+    const s = String(val).trim();
+    if (!s) return '';
+    return normalizeDateIso(s) || '';
   }
 
   function _normalizeDateIsoUncached(val) {
@@ -611,11 +634,11 @@
         if (!isNaN(dt.getTime())) return `${dt.getUTCFullYear()}-${_pad2Date(dt.getUTCMonth() + 1)}-${_pad2Date(dt.getUTCDate())}`;
       }
     }
-    // ISO timestamp dengan Z atau offset zona waktu (konversi ke tanggal lokal apotek)
-    if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+    // ISO timestamp dengan Z atau offset zona waktu (konversi ke tanggal WITA Asia/Makassar GMT+8)
+    if (/^\d{4}-\d{2}-\d{2}[T ].*(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
       const dtIso = new Date(raw);
       if (!isNaN(dtIso.getTime())) {
-        return `${dtIso.getFullYear()}-${_pad2Date(dtIso.getMonth() + 1)}-${_pad2Date(dtIso.getDate())}`;
+        return _witaYmdFromDate(dtIso);
       }
     }
     const isCalYmd = (yr, mo, dy) => {
@@ -3994,8 +4017,18 @@
     return 'NON_PKP';
   }
 
+  function _hasExplicitPembukuanPkpFlag(cfg) {
+    if (!cfg || typeof cfg !== 'object' || typeof cfg.pembukuan_pkp !== 'boolean') return false;
+    if (cfg.pembukuan_pkp === true) return true;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage.getItem(SETTINGS_CACHE_KEY) !== null) return true;
+    } catch (_) {}
+    if (!Object.prototype.hasOwnProperty.call(cfg, 'pembulatan_kasir')) return true;
+    return false;
+  }
+
   /**
-   * Resolves effective PKP status ('PKP' | 'NON_PKP') consistently across POS, GRN, Finance, and Settings.
+   * Resolves effective PKP status ('PKP' | 'NON_PKP') consistently across POS, GRN, Finance, Dashboard, and Settings.
    */
   function resolveEffectiveStatusPkp(prof, cfg, canEditGlobal) {
     const p = prof || getStoreProfile();
@@ -4006,7 +4039,7 @@
         ? (typeof p.config_json === 'string' ? JSON.parse(p.config_json) : p.config_json)
         : null;
     } catch (_) {}
-    const hasProfCfgPkp = Boolean(profCfg && typeof profCfg === 'object' && Object.prototype.hasOwnProperty.call(profCfg, 'pembukuan_pkp'));
+    const hasProfCfgPkp = Boolean(profCfg && typeof profCfg === 'object' && typeof profCfg.pembukuan_pkp === 'boolean');
     let allowGlobal = canEditGlobal;
     if (allowGlobal === undefined) {
       const role = getRole();
@@ -4014,20 +4047,50 @@
       const activeCab = String((AppState && AppState.cabangId) || defBr).trim().toUpperCase() || defBr;
       allowGlobal = role === 'Pemilik' || (role === 'APJ' && activeCab === defBr);
     }
+    const hasExplicitCfgPkp = _hasExplicitPembukuanPkpFlag(c);
     if (!allowGlobal && hasProfCfgPkp) {
       return profCfg.pembukuan_pkp ? 'PKP' : 'NON_PKP';
     }
-    const rawStatus = String(p.status_pkp || '').trim();
-    if (rawStatus) {
-      return normalizeStatusPkp(rawStatus);
+    if (hasExplicitCfgPkp) {
+      return c.pembukuan_pkp ? 'PKP' : 'NON_PKP';
     }
     if (hasProfCfgPkp) {
       return profCfg.pembukuan_pkp ? 'PKP' : 'NON_PKP';
     }
-    if (typeof c.pembukuan_pkp === 'boolean') {
-      return c.pembukuan_pkp ? 'PKP' : 'NON_PKP';
+    return normalizeStatusPkp(p.status_pkp || 'NON_PKP');
+  }
+
+  function _resolveIsPkpFlag(isPkpOrProf, cfg) {
+    if (typeof isPkpOrProf === 'boolean') return isPkpOrProf;
+    if (typeof isPkpOrProf === 'string') return normalizeStatusPkp(isPkpOrProf) === 'PKP';
+    if (isPkpOrProf && typeof isPkpOrProf === 'object') {
+      return resolveEffectiveStatusPkp(isPkpOrProf, cfg) === 'PKP';
     }
-    return 'NON_PKP';
+    return resolveEffectiveStatusPkp(undefined, cfg) === 'PKP';
+  }
+
+  /**
+   * Hitung PPN Keluaran per nota: pakai pajak_ppn bila tercatat (> 0),
+   * jika 0 pada mode PKP ekstrak PPN inklusif 11/111.
+   */
+  function calcSalePpn(sale, isPkpOrProf, cfg) {
+    if (!sale) return 0;
+    const recorded = Number(sale.pajak_ppn || 0);
+    if (Number.isFinite(recorded) && recorded > 0) return Math.round(recorded);
+    if (!_resolveIsPkpFlag(isPkpOrProf, cfg)) return 0;
+    const gt = Number(sale.grand_total || 0);
+    if (!Number.isFinite(gt) || gt <= 0) return 0;
+    return Math.round((gt * 11) / 111);
+  }
+
+  /**
+   * Hitung omzet netto bebas PPN per nota secara konsisten untuk Dashboard & Keuangan.
+   */
+  function calcSaleNetOmzet(sale, isPkpOrProf, cfg) {
+    if (!sale) return 0;
+    const gt = Number(sale.grand_total || 0);
+    const safeGt = Number.isFinite(gt) ? gt : 0;
+    return Math.max(0, safeGt - calcSalePpn(sale, isPkpOrProf, cfg));
   }
 
   function getStoreProfile() {
@@ -4562,7 +4625,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.160.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.161.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4831,6 +4894,8 @@
     setStoreProfile,
     normalizeStatusPkp,
     resolveEffectiveStatusPkp,
+    calcSalePpn,
+    calcSaleNetOmzet,
     defaultStoreSettings,
     getStoreSettings,
     getStoreConfig: getStoreSettings,
@@ -4896,6 +4961,8 @@
     localDateTime,
     witaIsoNow,
     witaYmd,
+    witaYm,
+    witaYmdFromIso,
     formatEd,
     invalidateStockIndex,
     getMasterObatMap,

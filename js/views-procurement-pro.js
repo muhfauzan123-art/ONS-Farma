@@ -727,6 +727,16 @@
   function renderAnalisaHargaTab() {
     const st = S().AppState;
     const seeCost = _canSeeCostPro();
+    if (!seeCost) {
+      return `<div class="ons-card p-6 text-center space-y-2.5 text-xs">
+        <div class="flex items-center justify-center gap-2">
+          <span class="badge-bpom bg-slate-100 text-slate-600 border border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 font-bold">*** Terbatas</span>
+        </div>
+        <div class="font-bold text-sm text-amber-700 dark:text-amber-300">Akses Analisa Margin &amp; HPP Terbatas</div>
+        <p style="color:var(--ons-text-soft)">Akses Analisa Margin &amp; HPP dibatasi untuk Pemilik/APJ.</p>
+        <button type="button" onclick="window.setFakturPilihanData ? window.setFakturPilihanData('FAKTUR') : (window.setFakturTab && window.setFakturTab('faktur'))" class="ons-btn ons-btn-primary text-xs">&larr; Kembali ke Daftar Faktur</button>
+      </div>`;
+    }
     const canEditPrices = _canUpdatePricePro();
     const alerts = Array.isArray(st._lastHppAlerts) ? st._lastHppAlerts : [];
     const alertMap = {};

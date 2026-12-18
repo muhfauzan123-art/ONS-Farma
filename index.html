@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.160.0"/>
+  <meta name="application-version" content="v18.161.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.160.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.161.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.160.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.160.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.161.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.161.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.160.0"></script>
-  <script src="./js/config.js?v=18.160.0"></script>
-  <script src="./js/struk-engine.js?v=18.160.0"></script>
-  <script src="./js/api-turbo.js?v=18.160.0"></script>
-  <script src="./js/store.js?v=18.160.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.160.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.161.0"></script>
+  <script src="./js/config.js?v=18.161.0"></script>
+  <script src="./js/struk-engine.js?v=18.161.0"></script>
+  <script src="./js/api-turbo.js?v=18.161.0"></script>
+  <script src="./js/store.js?v=18.161.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.161.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -911,6 +911,19 @@
         const prof = ONSStore.getStoreProfile ? ONSStore.getStoreProfile() : {};
         const logoSrc = prof.logo_usaha_url || './icons/ons-farma-app-icon.png';
         const usahaNama = (prof && prof.nama_usaha) || 'Apotek ONS Farma';
+        const roleNow = ONSStore.getRole ? ONSStore.getRole() : '';
+        const multiOn = ONSStore.isMultiBranchEnabled ? ONSStore.isMultiBranchEnabled() : false;
+        const mobileBranchHtml = (roleNow === 'Pemilik' && multiOn) ? (() => {
+          const list = (ONSStore.getActiveBranches && ONSStore.getActiveBranches()) || ['ONS-01'];
+          const curBr = st.cabangId || 'ONS-01';
+          return `<div class="px-1 py-1.5 mb-1.5">
+            <label for="mobileBranchSelect" class="block text-[10.5px] font-bold uppercase tracking-wider mb-1 px-1" style="color:var(--ons-text-soft)">Cabang Aktif</label>
+            <select id="mobileBranchSelect" aria-label="Pilih Cabang Aktif Mobile" onchange="window.closeMobileDrawer && window.closeMobileDrawer();window.switchActiveBranch && window.switchActiveBranch(this.value);" class="ons-select text-xs font-bold w-full py-1.5 min-h-[38px]">
+              ${list.map((b) => `<option value="${ONSStore.esc(b)}" ${curBr === b ? 'selected' : ''}>${ONSStore.esc(ONSStore.getBranchLabel ? ONSStore.getBranchLabel(b) : b)}</option>`).join('')}
+              <option value="ALL" ${curBr === 'ALL' ? 'selected' : ''}>Semua Cabang (ALL)</option>
+            </select>
+          </div>`;
+        })() : '';
         const dr = document.createElement('div');
         dr.id = 'mobileNavDrawer';
         dr.className = 'ons-drawer-backdrop lg:hidden';
@@ -925,6 +938,7 @@
             </div>
             <button onclick="window.closeMobileDrawer()" aria-label="Tutup Menu" class="p-2 rounded-lg ons-nav-icon-btn min-w-[44px] min-h-[44px] flex items-center justify-center">${svgIcon('close')}</button>
           </div>
+          ${mobileBranchHtml}
           <div class="px-1 py-1.5 mb-2">
             <div class="relative">
               <input type="text" id="drawerSearchInp" oninput="window.filterSidebarMenu(this.value, 'drawerMenuMount')" onkeydown="window.handleSidebarSearchKey(event, this.value, 'drawerMenuMount')" placeholder="Cari fitur disini" autocomplete="off" aria-label="Cari fitur" class="ons-sb-search-pill ons-input text-xs pl-9 pr-7 py-2 rounded-full w-full focus:outline-none"/>
@@ -1058,6 +1072,7 @@
           : 0;
         return [
           data.epoch || '',
+          data.factory_reset_clean ? 1 : 0,
           (data.master_obat || []).length,
           (data.stok_batch || []).length,
           totalStokSum,
@@ -1184,6 +1199,7 @@
         const st = ONSStore.AppState;
         return {
           epoch: st.epoch || 0,
+          factory_reset_clean: Boolean(st._factoryResetClean),
           user: st.user,
           cabang_id: st.cabangId,
           store_profile: ONSStore.getStoreProfile ? ONSStore.getStoreProfile() : undefined,
@@ -2413,15 +2429,50 @@
             break;
           case 'profil.save':
             if (resData.profile && ONSStore.setStoreProfile) {
-              ONSStore.setStoreProfile(resData.profile);
-              if (resData.profile.config_json && ONSStore.setStoreSettings) {
-                try {
-                  const cfg = typeof resData.profile.config_json === 'string' ? JSON.parse(resData.profile.config_json) : resData.profile.config_json;
-                  if (cfg && typeof cfg === 'object') {
-                    ONSStore.setStoreSettings(cfg);
-                    if (typeof ONSStore.applySyncedConfigExtras === 'function') ONSStore.applySyncedConfigExtras(cfg);
+              const defBrProf = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim().toUpperCase() || 'ONS-01';
+              const savedBr = String(resData.profile.cabang_id || (d && d.cabang_id) || '').trim().toUpperCase();
+              const activeBr = String(st.cabangId || defBrProf).trim().toUpperCase() || defBrProf;
+              const isActiveBranchMatch = activeBr === 'ALL' || !savedBr || savedBr === activeBr;
+              if (isActiveBranchMatch) {
+                ONSStore.setStoreProfile(resData.profile);
+                if (resData.profile.config_json && ONSStore.setStoreSettings) {
+                  try {
+                    const cfg = typeof resData.profile.config_json === 'string' ? JSON.parse(resData.profile.config_json) : resData.profile.config_json;
+                    if (cfg && typeof cfg === 'object') {
+                      ONSStore.setStoreSettings(cfg);
+                      if (typeof ONSStore.applySyncedConfigExtras === 'function') ONSStore.applySyncedConfigExtras(cfg);
+                    }
+                  } catch (_) {}
+                }
+              } else if (savedBr === defBrProf) {
+                // Saving central global settings (ONS-01) while viewing secondary branch (e.g. ONS-02):
+                // merge ONLY global config_json / status_pkp onto active branch profile without replacing branch identity.
+                const curProf = ONSStore.getStoreProfile ? ONSStore.getStoreProfile() : {};
+                const globalPatch = {};
+                if (resData.profile.status_pkp !== undefined && resData.profile.status_pkp !== '') {
+                  globalPatch.status_pkp = resData.profile.status_pkp;
+                }
+                if (resData.profile.multi_cabang_aktif !== undefined) {
+                  globalPatch.multi_cabang_aktif = resData.profile.multi_cabang_aktif;
+                }
+                if (resData.profile.config_json) {
+                  globalPatch.config_json = resData.profile.config_json;
+                  if (ONSStore.setStoreSettings) {
+                    try {
+                      const cfg = typeof resData.profile.config_json === 'string' ? JSON.parse(resData.profile.config_json) : resData.profile.config_json;
+                      if (cfg && typeof cfg === 'object') {
+                        ONSStore.setStoreSettings(cfg);
+                        if (typeof ONSStore.applySyncedConfigExtras === 'function') ONSStore.applySyncedConfigExtras(cfg);
+                        if (typeof cfg.pembukuan_pkp === 'boolean') {
+                          globalPatch.status_pkp = cfg.pembukuan_pkp ? 'PKP' : 'NON_PKP';
+                        }
+                      }
+                    } catch (_) {}
                   }
-                } catch (_) {}
+                }
+                if (Object.keys(globalPatch).length > 0) {
+                  ONSStore.setStoreProfile(Object.assign({}, curProf, globalPatch));
+                }
               }
             }
             break;
@@ -2626,6 +2677,7 @@
       window.applyBootPayload = function (data) {
         const st = ONSStore.AppState;
         if (data && data.epoch !== undefined) st.epoch = data.epoch;
+        if (data && data.factory_reset_clean !== undefined) st._factoryResetClean = Boolean(data.factory_reset_clean);
         const sesNow = (ONSApi && typeof ONSApi.getSession === 'function') ? ONSApi.getSession() : null;
         if (sesNow && sesNow.user && data && data.user) {
           const sameUid = !sesNow.user.id_user || !data.user.id_user || String(sesNow.user.id_user) === String(data.user.id_user);
@@ -2643,15 +2695,31 @@
         if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
         let _syncedCfgFromBoot = null;
         if (data.store_profile && ONSStore.setStoreProfile) {
-          ONSStore.setStoreProfile(data.store_profile);
-          if (data.store_profile.config_json) {
+          const nextProfBoot = Object.assign({}, data.store_profile);
+          let parsedCfgBoot = null;
+          if (nextProfBoot.config_json) {
             try {
-              const cfg = typeof data.store_profile.config_json === 'string' ? JSON.parse(data.store_profile.config_json) : data.store_profile.config_json;
-              if (cfg && typeof cfg === 'object' && ONSStore.setStoreSettings) {
-                _syncedCfgFromBoot = ONSStore.setStoreSettings(cfg);
+              parsedCfgBoot = typeof nextProfBoot.config_json === 'string' ? JSON.parse(nextProfBoot.config_json) : nextProfBoot.config_json;
+              if (parsedCfgBoot && typeof parsedCfgBoot === 'object' && ONSStore.setStoreSettings) {
+                _syncedCfgFromBoot = ONSStore.setStoreSettings(parsedCfgBoot);
               }
             } catch (e) {}
           }
+          if (parsedCfgBoot && typeof parsedCfgBoot === 'object' && typeof parsedCfgBoot.pembukuan_pkp === 'boolean') {
+            nextProfBoot.status_pkp = parsedCfgBoot.pembukuan_pkp ? 'PKP' : 'NON_PKP';
+          } else if (nextProfBoot.status_pkp && ONSStore.setStoreSettings) {
+            const bootIsPkp = (ONSStore.normalizeStatusPkp ? ONSStore.normalizeStatusPkp(nextProfBoot.status_pkp) : String(nextProfBoot.status_pkp).trim().toUpperCase()) === 'PKP';
+            _syncedCfgFromBoot = ONSStore.setStoreSettings({ pembukuan_pkp: bootIsPkp });
+            nextProfBoot.status_pkp = bootIsPkp ? 'PKP' : 'NON_PKP';
+            const mergedBootCfg = Object.assign(
+              {},
+              parsedCfgBoot && typeof parsedCfgBoot === 'object' ? parsedCfgBoot : {},
+              { pembukuan_pkp: bootIsPkp }
+            );
+            nextProfBoot.config_json = JSON.stringify(mergedBootCfg);
+          }
+          const _syncedProfBoot = ONSStore.setStoreProfile(nextProfBoot);
+          data.store_profile = _syncedProfBoot;
         }
         syncOwnerIdentityFromProfile(data.store_profile);
         const _suspectPriceIds = [];
@@ -3344,6 +3412,8 @@
                 } catch (_) {}
                 const sel = typeof document !== 'undefined' ? document.getElementById('topbarBranchSelect') : null;
                 if (sel) sel.value = prevBr;
+                const msel = typeof document !== 'undefined' ? document.getElementById('mobileBranchSelect') : null;
+                if (msel) msel.value = prevBr;
                 if (typeof ONSStore.saveState === 'function') ONSStore.saveState();
                 if (typeof window.renderApp === 'function') window.renderApp();
               }
@@ -3368,6 +3438,8 @@
             } else {
               const sel = document.getElementById('topbarBranchSelect');
               if (sel) sel.value = prevBr;
+              const msel = document.getElementById('mobileBranchSelect');
+              if (msel) msel.value = prevBr;
             }
           });
           return;
@@ -3574,10 +3646,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.160.0):
+       * Lazy Module Loader ERP (v18.161.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.160.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.161.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4751,7 +4823,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.160.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.161.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

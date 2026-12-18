@@ -217,30 +217,30 @@
               : 'LUNAS'));
         const isPartialReturTrx = rawStatusTrx === 'RETUR_SEBAGIAN';
         const notaBadgeTone = isCancelledTrx
-          ? { wrap: 'border-red-500/40 bg-red-500/10', txt: 'text-red-300', dot: 'bg-red-400', label: 'Nota Dibatalkan / Retur', pill: 'bg-red-500/15 text-red-300 border-red-500/40' }
+          ? { wrap: 'ons-pub-tone-red border-red-200 dark:border-red-500/40 bg-red-50 dark:bg-red-500/10', txt: 'ons-pub-red text-red-800 dark:text-red-300', dot: 'bg-red-600 dark:bg-red-400', label: 'Nota Dibatalkan / Retur', pill: 'ons-pub-pill bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-300 border-red-300 dark:border-red-500/40' }
           : (isPartialReturTrx
-            ? { wrap: 'border-amber-500/40 bg-amber-500/10', txt: 'text-amber-300', dot: 'bg-amber-400', label: 'Nota Retur Sebagian', pill: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
+            ? { wrap: 'ons-pub-tone-amber border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10', txt: 'ons-pub-amber text-amber-800 dark:text-amber-300', dot: 'bg-amber-600 dark:bg-amber-400', label: 'Nota Retur Sebagian', pill: 'ons-pub-pill bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40' }
             : (isUnpaidPiutang
-              ? { wrap: 'border-amber-500/40 bg-amber-500/10', txt: 'text-amber-300', dot: 'bg-amber-400', label: `Nota Piutang / ${statusNotaLabel}`, pill: 'bg-amber-500/20 text-amber-300 border-amber-500/40' }
-              : { wrap: 'border-emerald-500/40 bg-emerald-950/40', txt: 'text-emerald-300', dot: 'bg-emerald-400 animate-pulse', label: 'Bukti Pembelian Sah &amp; Resmi', pill: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' }));
+              ? { wrap: 'ons-pub-tone-amber border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10', txt: 'ons-pub-amber text-amber-800 dark:text-amber-300', dot: 'bg-amber-600 dark:bg-amber-400', label: `Nota Piutang / ${statusNotaLabel}`, pill: 'ons-pub-pill bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40' }
+              : { wrap: 'ons-pub-tone-emerald border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40', txt: 'ons-pub-emerald text-emerald-800 dark:text-emerald-300', dot: 'bg-emerald-600 dark:bg-emerald-400 animate-pulse', label: 'Bukti Pembelian Sah &amp; Resmi', pill: 'ons-pub-pill bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40' }));
         const statusNotaCls = isCancelledTrx
-          ? 'text-red-400'
-          : (statusNotaLabel !== 'LUNAS' ? 'text-amber-300' : 'text-emerald-300');
+          ? 'ons-pub-red text-red-800 dark:text-red-400'
+          : (statusNotaLabel !== 'LUNAS' ? 'ons-pub-amber text-amber-800 dark:text-amber-300' : 'ons-pub-emerald text-emerald-800 dark:text-emerald-300');
 
-        return `<div class="ons-public-receipt-wrap min-h-screen py-6 px-3 sm:px-6 flex items-center justify-center" style="background: radial-gradient(circle at 50% 10%, #0d2331 0%, #061117 100%);">
-          <div class="ons-card ons-public-receipt-card max-w-xl w-full p-5 sm:p-7 space-y-5 shadow-2xl rounded-2xl border border-emerald-500/30 bg-slate-900/95 text-slate-100">
+        return `<div class="ons-public-receipt-wrap min-h-screen py-6 px-3 sm:px-6 flex items-center justify-center">
+          <div class="ons-card ons-public-receipt-card max-w-xl w-full p-5 sm:p-7 space-y-5 shadow-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
             <!-- Header Apotek -->
-            <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-700">
+            <div class="ons-pub-divider flex items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-700">
               <div class="flex items-center gap-3">
                 <img src="${S().esc(logoUrl)}" alt="${S().esc(namaApotek)}" class="w-14 h-14 rounded-2xl border border-emerald-500/40 object-cover bg-white p-0.5 shadow-md"/>
                 <div>
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <h1 class="text-base sm:text-lg font-black tracking-wide text-emerald-400">${S().esc(namaApotek)}</h1>
+                    <h1 class="ons-pub-emerald text-base sm:text-lg font-black tracking-wide text-emerald-800 dark:text-emerald-400">${S().esc(namaApotek)}</h1>
                     <span class="badge-bpom bpom-bebas text-[10px] py-0.5 px-2 font-bold">RESMI BPOM</span>
                   </div>
-                  <p class="text-xs text-slate-300 mt-0.5">${S().esc(almtApotek)}</p>
-                  <p class="text-[11px] text-slate-400 font-mono-num mt-0.5">SIA: <b>${S().esc(apjSia)}</b> &bull; SIPA: <b>${S().esc(apjSipa)}</b></p>
-                  <p class="text-[11px] text-emerald-300 font-medium">APJ: ${S().esc(apjNama)}</p>
+                  <p class="ons-pub-muted text-xs text-slate-700 dark:text-slate-300 mt-0.5">${S().esc(almtApotek)}</p>
+                  <p class="ons-pub-muted text-[11px] text-slate-600 dark:text-slate-400 font-mono-num mt-0.5">SIA: <b class="ons-pub-ink text-slate-900 dark:text-slate-200">${S().esc(apjSia)}</b> &bull; SIPA: <b class="ons-pub-ink text-slate-900 dark:text-slate-200">${S().esc(apjSipa)}</b></p>
+                  <p class="ons-pub-emerald text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">APJ: ${S().esc(apjNama)}</p>
                 </div>
               </div>
             </div>
@@ -254,25 +254,25 @@
                 </span>
                 <span class="px-2.5 py-0.5 rounded-md font-mono-num font-extrabold text-xs border ${notaBadgeTone.pill}">${S().esc(notaNo)}</span>
               </div>
-              <div class="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-emerald-500/20 font-mono-num">
-                <div><span class="text-slate-400">Waktu:</span> <span class="text-slate-200">${S().esc(tglStr)}</span></div>
-                <div><span class="text-slate-400">Kasir:</span> <span class="text-slate-200">${S().esc(kasirNama)}</span></div>
-                <div><span class="text-slate-400">Pasien:</span> <span class="font-bold text-slate-100">${S().esc(pelangganNama)}</span></div>
-                <div><span class="text-slate-400">Bayar:</span> <span class="font-bold ${statusNotaCls}">${S().esc(metodeBayar)} (${S().esc(statusNotaLabel)})</span></div>
+              <div class="ons-pub-divider grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-200 dark:border-slate-700 font-mono-num">
+                <div><span class="ons-pub-muted text-slate-700 dark:text-slate-400">Waktu:</span> <span class="ons-pub-ink text-slate-900 dark:text-slate-200">${S().esc(tglStr)}</span></div>
+                <div><span class="ons-pub-muted text-slate-700 dark:text-slate-400">Kasir:</span> <span class="ons-pub-ink text-slate-900 dark:text-slate-200">${S().esc(kasirNama)}</span></div>
+                <div><span class="ons-pub-muted text-slate-700 dark:text-slate-400">Pasien:</span> <span class="ons-pub-ink font-bold text-slate-900 dark:text-slate-100">${S().esc(pelangganNama)}</span></div>
+                <div><span class="ons-pub-muted text-slate-700 dark:text-slate-400">Bayar:</span> <span class="font-bold ${statusNotaCls}">${S().esc(metodeBayar)} (${S().esc(statusNotaLabel)})</span></div>
               </div>
             </div>
 
             <!-- Rincian Item Belanja -->
             <div>
               <div class="flex items-center justify-between mb-2">
-                <div class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                  <svg class="w-4 h-4 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+                <div class="ons-pub-ink text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-300 flex items-center gap-1.5">
+                  <svg class="ons-pub-blue w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
                   <span>Rincian Item Obat &amp; Produk (${items.length} item)</span>
                 </div>
-                <span class="text-[11px] text-emerald-400 font-semibold">Harga Resmi Toko</span>
+                <span class="ons-pub-emerald text-[11px] text-emerald-800 dark:text-emerald-400 font-semibold">Harga Resmi Toko</span>
               </div>
               ${items.length ? `
-              <div class="divide-y divide-slate-800 border-y border-slate-800 font-mono-num text-xs">
+              <div class="ons-pub-items divide-y divide-slate-800 border-y border-slate-200 dark:border-slate-800 font-mono-num text-xs">
                 ${items.map((it, idx) => {
                   const qty = Number(it.QTY != null ? it.QTY : (it.qty || 1));
                   const sat = it.SATUAN || it.satuan || 'Unit';
@@ -281,69 +281,69 @@
                   const aturan = String(it.ATURAN_PAKAI || it.aturan_pakai || '').trim();
                   return `<div class="py-2.5 flex items-start justify-between gap-2">
                     <div class="min-w-0 flex-1">
-                      <div class="font-bold text-slate-100 text-xs sm:text-sm leading-snug">${idx + 1}. ${S().esc(it.NAMA || it.nama_dagang || it.nama || 'Item')}</div>
-                      <div class="text-[11px] text-slate-400 mt-0.5">${qty} ${S().esc(sat)} &times; ${S().rp(hrg)}</div>
-                      ${aturan ? `<div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-950 text-blue-300 border border-blue-800">
+                      <div class="ons-pub-ink font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm leading-snug">${idx + 1}. ${S().esc(it.NAMA || it.nama_dagang || it.nama || 'Item')}</div>
+                      <div class="ons-pub-muted text-[11px] text-slate-700 dark:text-slate-400 mt-0.5">${qty} ${S().esc(sat)} &times; ${S().rp(hrg)}</div>
+                      ${aturan ? `<div class="ons-pub-aturan mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                         <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
                         <span>Aturan Pakai: ${S().esc(aturan)}</span>
                       </div>` : ''}
                     </div>
-                    <div class="font-bold text-slate-100 text-right whitespace-nowrap pt-0.5">${S().rp(sub)}</div>
+                    <div class="ons-pub-ink font-bold text-slate-900 dark:text-slate-100 text-right whitespace-nowrap pt-0.5">${S().rp(sub)}</div>
                   </div>`;
                 }).join('')}
               </div>` : `
-              <div class="p-3 rounded-lg border border-slate-800 text-center text-xs text-slate-400 font-mono-num">
-                Total Transaksi: <b>${S().rp(grandTot)}</b>
+              <div class="ons-pub-subbox p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-700 dark:text-slate-400 font-mono-num">
+                Total Transaksi: <b class="ons-pub-ink text-slate-900 dark:text-slate-100">${S().rp(grandTot)}</b>
               </div>`}
             </div>
 
             <!-- Rekap Finansial -->
-            <div class="p-3.5 rounded-xl border border-slate-800 bg-slate-950/60 space-y-1.5 font-mono-num text-xs">
-              <div class="flex justify-between text-slate-400"><span>Subtotal:</span> <span>${S().rp(subTot)}</span></div>
-              ${diskonRp > 0 ? `<div class="flex justify-between text-emerald-400"><span>Diskon:</span> <span>-${S().rp(diskonRp)}</span></div>` : ''}
-              ${tuslahRp > 0 ? `<div class="flex justify-between text-slate-400"><span>Tuslah / Jasa Racik:</span> <span>${S().rp(tuslahRp)}</span></div>` : ''}
-              ${embalaseRp > 0 ? `<div class="flex justify-between text-slate-400"><span>Embalase:</span> <span>${S().rp(embalaseRp)}</span></div>` : ''}
-              ${ongkirRp > 0 ? `<div class="flex justify-between text-slate-400"><span>Ongkos Kirim:</span> <span>${S().rp(ongkirRp)}</span></div>` : ''}
-              ${biayaLainRp > 0 ? `<div class="flex justify-between text-slate-400"><span>Biaya Lainnya:</span> <span>${S().rp(biayaLainRp)}</span></div>` : ''}
-              ${pembulatanRp !== 0 ? `<div class="flex justify-between text-slate-400"><span>Pembulatan:</span> <span>${pembulatanRp > 0 ? '+' : ''}${S().rp(pembulatanRp)}</span></div>` : ''}
-              ${ppnRp > 0 ? `<div class="flex justify-between text-slate-400"><span>PPN:</span> <span>${S().rp(ppnRp)}</span></div>` : ''}
-              <div class="flex justify-between items-center text-sm sm:text-base font-extrabold text-white pt-2 border-t border-slate-800">
-                <span class="text-emerald-400">TOTAL BAYAR:</span>
-                <span class="text-emerald-400 text-lg">${S().rp(grandTot)}</span>
+            <div class="ons-pub-subbox p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 space-y-1.5 font-mono-num text-xs">
+              <div class="ons-pub-muted flex justify-between text-slate-700 dark:text-slate-400"><span>Subtotal:</span> <span class="ons-pub-ink font-semibold text-slate-900 dark:text-slate-200">${S().rp(subTot)}</span></div>
+              ${diskonRp > 0 ? `<div class="ons-pub-emerald flex justify-between text-emerald-800 dark:text-emerald-400"><span>Diskon:</span> <span>-${S().rp(diskonRp)}</span></div>` : ''}
+              ${tuslahRp > 0 ? `<div class="ons-pub-muted flex justify-between text-slate-700 dark:text-slate-400"><span>Tuslah / Jasa Racik:</span> <span class="ons-pub-ink font-semibold text-slate-900 dark:text-slate-200">${S().rp(tuslahRp)}</span></div>` : ''}
+              ${embalaseRp > 0 ? `<div class="ons-pub-muted flex justify-between text-slate-700 dark:text-slate-400"><span>Embalase:</span> <span class="ons-pub-ink font-semibold text-slate-900 dark:text-slate-200">${S().rp(embalaseRp)}</span></div>` : ''}
+              ${ongkirRp > 0 ? `<div class="ons-pub-muted flex justify-between text-slate-700 dark:text-slate-400"><span>Ongkos Kirim:</span> <span class="ons-pub-ink font-semibold text-slate-900 dark:text-slate-200">${S().rp(ongkirRp)}</span></div>` : ''}
+              ${biayaLainRp > 0 ? `<div class="ons-pub-muted flex justify-between text-slate-700 dark:text-slate-400"><span>Biaya Lainnya:</span> <span class="ons-pub-ink font-semibold text-slate-900 dark:text-slate-200">${S().rp(biayaLainRp)}</span></div>` : ''}
+              ${pembulatanRp !== 0 ? `<div class="ons-pub-muted flex justify-between text-slate-700 dark:text-slate-400"><span>Pembulatan:</span> <span class="ons-pub-ink font-semibold text-slate-900 dark:text-slate-200">${pembulatanRp > 0 ? '+' : ''}${S().rp(pembulatanRp)}</span></div>` : ''}
+              ${ppnRp > 0 ? `<div class="ons-pub-muted flex justify-between text-slate-700 dark:text-slate-400"><span>PPN:</span> <span class="ons-pub-ink font-semibold text-slate-900 dark:text-slate-200">${S().rp(ppnRp)}</span></div>` : ''}
+              <div class="ons-pub-divider flex justify-between items-center text-sm sm:text-base font-extrabold text-slate-900 dark:text-white pt-2 border-t border-slate-200 dark:border-slate-800">
+                <span class="ons-pub-emerald text-emerald-800 dark:text-emerald-400">TOTAL BAYAR:</span>
+                <span class="ons-pub-emerald text-emerald-800 dark:text-emerald-400 text-lg">${S().rp(grandTot)}</span>
               </div>
-              <div class="flex justify-between text-[11px] text-slate-400 pt-1">
+              <div class="ons-pub-muted flex justify-between text-[11px] text-slate-700 dark:text-slate-400 pt-1">
                 <span>Diterima (${S().esc(metodeBayar)}): ${S().rp(dibayarRp)}</span>
-                ${kembaliRp > 0 ? `<span class="text-emerald-300 font-bold">Kembalian: ${S().rp(kembaliRp)}</span>` : `<span class="${statusNotaCls} font-bold">${statusNotaLabel === 'LUNAS' ? '&#10003; Lunas' : S().esc(statusNotaLabel)}</span>`}
+                ${kembaliRp > 0 ? `<span class="ons-pub-emerald text-emerald-800 dark:text-emerald-300 font-bold">Kembalian: ${S().rp(kembaliRp)}</span>` : `<span class="${statusNotaCls} font-bold">${statusNotaLabel === 'LUNAS' ? '&#10003; Lunas' : S().esc(statusNotaLabel)}</span>`}
               </div>
             </div>
 
             <!-- Catatan Edukasi Obat -->
-            <div class="p-3 rounded-xl border border-slate-800 bg-slate-950/40 text-[11px] text-slate-400 space-y-1">
-              <div class="font-bold text-slate-300 flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            <div class="ons-pub-subbox p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-[11px] text-slate-700 dark:text-slate-400 space-y-1">
+              <div class="ons-pub-ink font-bold text-slate-900 dark:text-slate-300 flex items-center gap-1.5">
+                <svg class="ons-pub-emerald w-4 h-4 text-emerald-800 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                 <span>Informasi Keamanan &amp; Penyimpanan Obat</span>
               </div>
-              <p>Simpan obat pada tempat sejuk &amp; kering (&lt;25&deg;C), terhindar dari paparan sinar matahari langsung, dan jauhkan dari jangkauan anak-anak. Jangan hentikan konsumsi antibiotik sebelum habis tanpa izin dokter/apoteker.</p>
+              <p class="ons-pub-muted text-slate-700 dark:text-slate-400">Simpan obat pada tempat sejuk &amp; kering (&lt;25&deg;C), terhindar dari paparan sinar matahari langsung, dan jauhkan dari jangkauan anak-anak. Jangan hentikan konsumsi antibiotik sebelum habis tanpa izin dokter/apoteker.</p>
             </div>
 
             <!-- Tombol Aksi Pasien -->
             <div class="no-print grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <a href="${S().esc(waKonsul)}" target="_blank" rel="noopener" class="ons-btn text-white text-xs font-bold py-2.5 px-3 rounded-xl text-center shadow flex items-center justify-center gap-1.5" style="background:linear-gradient(135deg, #25D366 0%, #128C7E 100%);">
+              <a href="${S().esc(waKonsul)}" target="_blank" rel="noopener" class="ons-btn ons-pub-wa-btn text-white text-xs font-bold py-2.5 px-3 rounded-xl text-center shadow flex items-center justify-center gap-1.5" style="background:linear-gradient(135deg, #047857 0%, #065F46 100%);">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                 <span>Konsultasi Apoteker (WA)</span>
               </a>
-              <button type="button" onclick="window.print()" class="ons-btn ons-btn-ghost text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 border border-slate-700 hover:border-slate-500">
+              <button type="button" onclick="window.print()" class="ons-btn ons-btn-ghost ons-pub-print-btn text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 <span>Cetak / Simpan PDF</span>
               </button>
             </div>
 
-            <div class="no-print flex items-center justify-between text-xs pt-2 border-t border-slate-800 text-slate-400">
-              <a href="./index.html?katalog=1" class="text-emerald-400 hover:underline font-semibold inline-flex items-center gap-1.5">
+            <div class="no-print flex items-center justify-between text-xs pt-2 border-t border-slate-200 dark:border-slate-800 ons-pub-divider text-slate-700 dark:text-slate-400">
+              <a href="./index.html?katalog=1" class="ons-pub-emerald text-emerald-800 dark:text-emerald-400 hover:underline font-semibold inline-flex items-center gap-1.5">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                 <span>Pesan Obat Lagi Online</span>
               </a>
-              <a href="./index.html" class="hover:underline text-slate-400">Portal Staf Apotek &rarr;</a>
+              <a href="./index.html" class="ons-pub-muted hover:underline text-slate-700 dark:text-slate-400">Portal Staf Apotek &rarr;</a>
             </div>
           </div>
         </div>`;
@@ -1330,7 +1330,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.160.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.161.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1837,21 +1837,43 @@
     global.toast('Tautan Etalase E-Apotek Publik disalin: ' + url, 'ok');
   };
 
+  function _witaYmdFromDateLocal_(dt) {
+    if (!(dt instanceof Date) || isNaN(dt.getTime())) return '';
+    if (S() && typeof S().witaYmdFromIso === 'function') return S().witaYmdFromIso(dt);
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(dt).forEach((p) => { parts[p.type] = p.value; });
+      if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
+    } catch (_) {}
+    const w = new Date(dt.getTime() + 8 * 3600000);
+    return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+  }
+
   function toLocalYmd_(val) {
-    const s = String(val || '').trim();
-    if (s) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-      if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s) && !s.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(s)) {
-        return s.slice(0, 10);
-      }
-      const dt = new Date(s);
-      if (!isNaN(dt.getTime())) {
-        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-      }
+    if (val === null || val === undefined || val === '') {
+      return (S() && typeof S().witaYmd === 'function') ? S().witaYmd(0) : _witaYmdFromDateLocal_(new Date());
+    }
+    if (val instanceof Date) {
+      return _witaYmdFromDateLocal_(val);
+    }
+    const s = String(val).trim();
+    if (!s) {
+      return (S() && typeof S().witaYmd === 'function') ? S().witaYmd(0) : _witaYmdFromDateLocal_(new Date());
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s) && !s.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(s)) {
       return s.slice(0, 10);
     }
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (S() && typeof S().witaYmdFromIso === 'function') {
+      const w = S().witaYmdFromIso(s);
+      if (w) return w;
+    }
+    const dt = new Date(s);
+    if (!isNaN(dt.getTime())) {
+      return _witaYmdFromDateLocal_(dt);
+    }
+    return s.slice(0, 10);
   }
 
   function sameCabang_(row, cabId) {
@@ -1878,7 +1900,7 @@
   let dashPurchaseGranularity = 'harian';
   let dashInvJenis = 'SEMUA';
   let dashInvSupplier = 'SEMUA';
-  let dashKpiYear = String(new Date().getFullYear());
+  let dashKpiYear = ((S() && S().witaYmd ? S().witaYmd(0) : '').slice(0, 4)) || String(new Date().getFullYear());
 
   const DASH_LOST_SALES_KEY = 'ons_lost_sales_v10';
   function _saveDashLostSales(arr, limit) {
@@ -1890,13 +1912,20 @@
     } catch (e) {}
   }
 
-  function _shiftLocalYmd(baseDt, offsetDays) {
-    const dt = new Date(baseDt.getFullYear(), baseDt.getMonth(), baseDt.getDate() + offsetDays);
-    return toLocalYmd_(dt);
+  function _shiftLocalYmd(baseDtOrYmd, offsetDays) {
+    const baseYmd = (typeof baseDtOrYmd === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(baseDtOrYmd))
+      ? baseDtOrYmd
+      : toLocalYmd_(baseDtOrYmd);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(baseYmd || ''));
+    if (!m) return toLocalYmd_(baseDtOrYmd);
+    const dtUtc = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + Math.trunc(Number(offsetDays || 0))));
+    return `${dtUtc.getUTCFullYear()}-${String(dtUtc.getUTCMonth() + 1).padStart(2, '0')}-${String(dtUtc.getUTCDate()).padStart(2, '0')}`;
   }
 
   function _getDashDateRange(nowDt) {
-    const todayIso = toLocalYmd_(nowDt);
+    const todayIso = (S() && typeof S().witaYmd === 'function' && (!nowDt || nowDt instanceof Date))
+      ? (nowDt ? toLocalYmd_(nowDt) : S().witaYmd(0))
+      : toLocalYmd_(nowDt);
     let startYmd = todayIso;
     let endYmd = todayIso;
     let label = 'Hari Ini';
@@ -1905,19 +1934,19 @@
       endYmd = todayIso;
       label = 'Hari Ini';
     } else if (dashPeriodPreset === '7d') {
-      startYmd = _shiftLocalYmd(nowDt, -6);
+      startYmd = _shiftLocalYmd(todayIso, -6);
       endYmd = todayIso;
       label = '7 Hari Terakhir';
     } else if (dashPeriodPreset === '30d') {
-      startYmd = _shiftLocalYmd(nowDt, -29);
+      startYmd = _shiftLocalYmd(todayIso, -29);
       endYmd = todayIso;
       label = '30 Hari Terakhir';
     } else if (dashPeriodPreset === 'month') {
-      startYmd = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}-01`;
+      startYmd = `${todayIso.slice(0, 7)}-01`;
       endYmd = todayIso;
       label = 'Bulan Ini';
     } else if (dashPeriodPreset === 'year') {
-      startYmd = `${nowDt.getFullYear()}-01-01`;
+      startYmd = `${todayIso.slice(0, 4)}-01-01`;
       endYmd = todayIso;
       label = 'Tahun Ini';
     } else if (dashPeriodPreset === 'all') {
@@ -1925,7 +1954,7 @@
       endYmd = '2099-12-31';
       label = 'Semua Waktu';
     } else if (dashPeriodPreset === 'custom') {
-      startYmd = dashCustomStart || _shiftLocalYmd(nowDt, -6);
+      startYmd = dashCustomStart || _shiftLocalYmd(todayIso, -6);
       endYmd = dashCustomEnd || todayIso;
       if (startYmd > endYmd) {
         const tmp = startYmd;
@@ -2132,15 +2161,20 @@
   }
 
   /**
-   * Hitung laba kotor per transaksi secara konsisten (Grand Total dikurangi Modal HPP aktual).
+   * Hitung laba kotor per transaksi secara konsisten (Omzet netto bebas PPN dikurangi Modal HPP aktual).
    */
-  function _calcPosTrxLaba(st, p) {
+  function _calcPosTrxLaba(st, p, isPkpOpt) {
     if (!p) return 0;
     const stUp = String(p.status_trx || '').toUpperCase();
     if (stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR') return 0;
     const grand = Number(p.grand_total || 0);
     const ppn = Math.max(0, Number(p.pajak_ppn || 0));
-    const netRev = Math.max(0, grand - ppn);
+    const isPkp = typeof isPkpOpt === 'boolean'
+      ? isPkpOpt
+      : (typeof S().resolveEffectiveStatusPkp === 'function' ? S().resolveEffectiveStatusPkp() === 'PKP' : false);
+    const netRev = typeof S().calcSaleNetOmzet === 'function'
+      ? S().calcSaleNetOmzet(p, isPkp)
+      : Math.max(0, grand - (ppn > 0 ? ppn : (isPkp && grand > 0 ? Math.round((grand * 11) / 111) : 0)));
     const hpp = _calcPosTrxHpp(st, p);
     if (hpp > 0) return netRev - hpp;
     if (p.estimasi_margin !== undefined && p.estimasi_margin !== null && p.estimasi_margin !== '') {
@@ -2365,22 +2399,24 @@
   }
 
   function _getBucketKeys(range, granularity) {
-    const startDt = new Date(range.startYmd + 'T00:00:00');
-    const endDt = new Date(range.endYmd + 'T00:00:00');
-    const diffDays = Math.max(0, Math.min(90, Math.round((endDt.getTime() - startDt.getTime()) / 86400000)));
+    const tStart = Date.parse(range.startYmd + 'T00:00:00Z');
+    const tEnd = Date.parse(range.endYmd + 'T00:00:00Z');
+    const diffDays = (Number.isFinite(tStart) && Number.isFinite(tEnd))
+      ? Math.max(0, Math.min(90, Math.round((tEnd - tStart) / 86400000)))
+      : 0;
     const list = [];
     if (granularity === 'mingguan' || diffDays > 21) {
       const weeks = Math.max(1, Math.min(12, Math.ceil((diffDays + 1) / 7)));
       for (let i = 0; i < weeks; i++) {
-        const wStart = _shiftLocalYmd(endDt, -(weeks - 1 - i) * 7 - 6);
-        const wEnd = _shiftLocalYmd(endDt, -(weeks - 1 - i) * 7);
+        const wStart = _shiftLocalYmd(range.endYmd, -(weeks - 1 - i) * 7 - 6);
+        const wEnd = _shiftLocalYmd(range.endYmd, -(weeks - 1 - i) * 7);
         list.push({ startYmd: wStart, endYmd: wEnd, label: wStart.slice(5) + '..' + wEnd.slice(5), shortLabel: wEnd.slice(8) + '/' + wEnd.slice(5, 7) });
       }
       return list;
     }
     const totalDays = Math.max(1, Math.min(14, diffDays + 1));
     for (let i = totalDays - 1; i >= 0; i--) {
-      const ymd = _shiftLocalYmd(endDt, -i);
+      const ymd = _shiftLocalYmd(range.endYmd, -i);
       list.push({ startYmd: ymd, endYmd: ymd, label: ymd, shortLabel: ymd.slice(8) + '/' + ymd.slice(5, 7) });
     }
     return list;
@@ -2547,10 +2583,21 @@
     const fotoPem = prof.foto_pemilik_url || '';
 
     const nowDt = new Date();
-    const hourNow = nowDt.getHours();
+    let hourNow = nowDt.getHours();
+    try {
+      const hrStr = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Makassar' }).format(nowDt);
+      const hrParsed = Number(hrStr);
+      if (isFinite(hrParsed)) hourNow = hrParsed % 24;
+    } catch (_) {}
     const greetText = hourNow < 11 ? 'Selamat Pagi' : (hourNow < 15 ? 'Selamat Siang' : (hourNow < 19 ? 'Selamat Sore' : 'Selamat Malam'));
-    const fullDateLabel = nowDt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    const todayIso = toLocalYmd_(nowDt);
+    let fullDateLabel = '';
+    try {
+      fullDateLabel = nowDt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
+    } catch (_) {
+      fullDateLabel = nowDt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    const todayIso = (S().witaYmd ? S().witaYmd(0) : toLocalYmd_(nowDt));
+    const curWitaYr = Number(todayIso.slice(0, 4)) || nowDt.getFullYear();
     const range = _getDashDateRange(nowDt);
 
     const allBranchSales = (st.penjualan || []).filter((p) => sameCabang_(p, cabId));
@@ -2632,10 +2679,12 @@
     }
 
     // === DASHBOARD UMUM (Integrasi Kokpit Eksekutif + Analisis Toko Apotek Digital) ===
-    const omzetHariIni = todaySales.reduce((s, p) => s + Number(p.grand_total || 0), 0);
-    const omzetTotal = validSales.reduce((s, p) => s + Number(p.grand_total || 0), 0);
-    const marginHariIni = seeCost ? todaySales.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : null;
-    const marginTotal = seeCost ? validSales.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : null;
+    const isPkpDash = typeof S().resolveEffectiveStatusPkp === 'function' ? (S().resolveEffectiveStatusPkp() === 'PKP') : false;
+    const _saleNetOmz = (p) => (typeof S().calcSaleNetOmzet === 'function' ? S().calcSaleNetOmzet(p, isPkpDash) : Number((p && p.grand_total) || 0));
+    const omzetHariIni = todaySales.reduce((s, p) => s + _saleNetOmz(p), 0);
+    const omzetTotal = validSales.reduce((s, p) => s + _saleNetOmz(p), 0);
+    const marginHariIni = seeCost ? todaySales.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpDash), 0) : null;
+    const marginTotal = seeCost ? validSales.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpDash), 0) : null;
     const marginDenom = omzetTotal > 0 ? omzetTotal : omzetHariIni;
     const marginNum = omzetTotal > 0 ? (marginTotal || 0) : (marginHariIni || 0);
     const marginPct = seeCost && marginDenom > 0 ? Math.round((marginNum / marginDenom) * 100) : 0;
@@ -2699,15 +2748,15 @@
     const trxSeries = [];
     const apSeries = [];
     for (let offset = 6; offset >= 0; offset--) {
-      const dt = new Date(nowDt.getFullYear(), nowDt.getMonth(), nowDt.getDate() - offset);
-      const iso = toLocalYmd_(dt);
-      days.push(offset === 0 ? 'Hari Ini' : dayNames[dt.getDay()]);
+      const iso = _shiftLocalYmd(todayIso, -offset);
+      const wd = new Date(iso + 'T12:00:00Z').getUTCDay();
+      days.push(offset === 0 ? 'Hari Ini' : dayNames[wd]);
       const daySales = salesByDay.get(iso) || [];
       let dayOmz = 0;
       let dayLaba = 0;
       for (let j = 0; j < daySales.length; j++) {
-        dayOmz += Number(daySales[j].grand_total || 0);
-        if (seeCost) dayLaba += _calcPosTrxLaba(st, daySales[j]);
+        dayOmz += _saleNetOmz(daySales[j]);
+        if (seeCost) dayLaba += _calcPosTrxLaba(st, daySales[j], isPkpDash);
       }
       omzSeries.push(dayOmz);
       labaSeries.push(dayLaba);
@@ -2731,7 +2780,7 @@
     const payTotals = {};
     validSales.forEach((p) => {
       const mt = String(p.metode_bayar || 'TUNAI').toUpperCase();
-      payTotals[mt] = (payTotals[mt] || 0) + Number(p.grand_total || 0);
+      payTotals[mt] = (payTotals[mt] || 0) + _saleNetOmz(p);
     });
     const payRows = Object.keys(payTotals).map((k) => ({ name: k, total: payTotals[k] })).sort((a, b) => b.total - a.total);
     const payDenom = payRows.reduce((s, r) => s + r.total, 0) || 1;
@@ -2763,15 +2812,15 @@
     // Ringkasan Penjualan Berbasis Rentang Waktu (Apotek Digital)
     const rangeValidSales = validSales.filter((p) => _inDashRange(p.tanggal, range));
     const rangeReturSales = returSales.filter((p) => _inDashRange(p.tgl_retur || p.tanggal, range));
-    const rangeSalesSum = rangeValidSales.reduce((s, p) => s + Number(p.grand_total || 0), 0);
-    const rangeProfitSum = seeCost ? rangeValidSales.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : 0;
+    const rangeSalesSum = rangeValidSales.reduce((s, p) => s + _saleNetOmz(p), 0);
+    const rangeProfitSum = seeCost ? rangeValidSales.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpDash), 0) : 0;
     const rangeProfitPct = (seeCost && rangeSalesSum > 0) ? Math.round((rangeProfitSum / rangeSalesSum) * 1000) / 10 : 0;
     const rangeReturSum = rangeReturSales.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
     const rangeLostSales = _getDashLostSales(range);
     const rangeLostQty = rangeLostSales.reduce((s, l) => s + Number(l.qty || 1), 0);
 
     // Analisis Toko: Freq Jam (7 hari terakhir) & Freq Hari (4 pekan terakhir)
-    const sevenDaysRange = { startYmd: _shiftLocalYmd(nowDt, -6), endYmd: todayIso };
+    const sevenDaysRange = { startYmd: _shiftLocalYmd(todayIso, -6), endYmd: todayIso };
     const sales7d = validSales.filter((p) => _inDashRange(p.tanggal, sevenDaysRange));
     const hourBuckets = [
       { label: '07-09', shortLabel: '07-09', cnt: 0, hFrom: 0, hTo: 9 },
@@ -2806,14 +2855,14 @@
       if (bk) bk.cnt += 1;
     });
 
-    const fourWeeksRange = { startYmd: _shiftLocalYmd(nowDt, -27), endYmd: todayIso };
+    const fourWeeksRange = { startYmd: _shiftLocalYmd(todayIso, -27), endYmd: todayIso };
     const sales4w = validSales.filter((p) => _inDashRange(p.tanggal, fourWeeksRange));
     const weekdayOrder = [1, 2, 3, 4, 5, 6, 0];
     const weekdayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
     const weekdayBuckets = weekdayOrder.map((wd) => ({ wd, label: weekdayNames[wd], shortLabel: weekdayNames[wd], cnt: 0 }));
     sales4w.forEach((p) => {
-      const dt = new Date(toLocalYmd_(p.tanggal) + 'T12:00:00');
-      const bk = weekdayBuckets.find((b) => b.wd === dt.getDay());
+      const dt = new Date(toLocalYmd_(p.tanggal) + 'T12:00:00Z');
+      const bk = weekdayBuckets.find((b) => b.wd === dt.getUTCDay());
       if (bk) bk.cnt += 1;
     });
 
@@ -2830,7 +2879,7 @@
         staffMap[key] = { label: key, shortLabel: key.split(' ')[0].slice(0, 10), trx: 0, omz: 0 };
       }
       staffMap[key].trx += 1;
-      staffMap[key].omz += Number(p.grand_total || 0);
+      staffMap[key].omz += _saleNetOmz(p);
     });
     const kpiStaffRows = Object.values(staffMap).sort((a, b) => b.trx - a.trx || b.omz - a.omz);
 
@@ -3476,7 +3525,7 @@
           </span>
           <div class="flex items-center gap-2">
             <select aria-label="Pilih Tahun KPI Karyawan" onchange="window.setDashKpiYear(this.value)" class="ons-input text-xs py-1 px-2.5 w-auto font-mono-num font-bold">
-              ${[nowDt.getFullYear(), nowDt.getFullYear() - 1].map((yr) => `<option value="${yr}" ${String(dashKpiYear) === String(yr) ? 'selected' : ''}>${yr}</option>`).join('')}
+              ${[curWitaYr, curWitaYr - 1].map((yr) => `<option value="${yr}" ${String(dashKpiYear) === String(yr) ? 'selected' : ''}>${yr}</option>`).join('')}
             </select>
             <button type="button" onclick="window.openDashUserSalesModal()" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Rincian Per User &rsaquo;</button>
           </div>
@@ -3615,7 +3664,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.160.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.161.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -3663,18 +3712,23 @@
   }
 
   function renderDashboardPenjualanTab(st, cabId, seeCost, nowDt, range, validSales, returSales, canPos, canObat) {
-    const curMonthPrefix = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}`;
-    const prevMonthDt = new Date(nowDt.getFullYear(), nowDt.getMonth() - 1, 1);
-    const prevMonthPrefix = `${prevMonthDt.getFullYear()}-${String(prevMonthDt.getMonth() + 1).padStart(2, '0')}`;
-    const curYearPrefix = `${nowDt.getFullYear()}-`;
-    const prevYearPrefix = `${nowDt.getFullYear() - 1}-`;
+    const isPkpDash = typeof S().resolveEffectiveStatusPkp === 'function' ? (S().resolveEffectiveStatusPkp() === 'PKP') : false;
+    const _saleNetOmz = (p) => (typeof S().calcSaleNetOmzet === 'function' ? S().calcSaleNetOmzet(p, isPkpDash) : Number((p && p.grand_total) || 0));
+    const todayWitaYmd = toLocalYmd_(nowDt);
+    const curWitaYr = Number(todayWitaYmd.slice(0, 4)) || nowDt.getFullYear();
+    const curWitaMo = Number(todayWitaYmd.slice(5, 7)) || (nowDt.getMonth() + 1);
+    const curMonthPrefix = todayWitaYmd.slice(0, 7);
+    const prevMonthDt = new Date(Date.UTC(curWitaYr, curWitaMo - 2, 1));
+    const prevMonthPrefix = `${prevMonthDt.getUTCFullYear()}-${String(prevMonthDt.getUTCMonth() + 1).padStart(2, '0')}`;
+    const curYearPrefix = `${curWitaYr}-`;
+    const prevYearPrefix = `${curWitaYr - 1}-`;
 
     const calcNetMetrics = (prefix) => {
       const vList = validSales.filter((p) => toLocalYmd_(p.tanggal).startsWith(prefix));
       const allRList = returSales.filter((p) => toLocalYmd_(p.tgl_retur || p.tanggal).startsWith(prefix));
-      const netSales = vList.reduce((s, p) => s + Number(p.grand_total || 0), 0);
+      const netSales = vList.reduce((s, p) => s + _saleNetOmz(p), 0);
       const retNominal = allRList.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
-      const netProfit = vList.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0);
+      const netProfit = vList.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpDash), 0);
       return {
         sales: dashSalesNetRetur ? netSales : (netSales + retNominal),
         profit: netProfit,
@@ -3694,11 +3748,11 @@
 
     const rValid = validSales.filter((p) => _inDashRange(p.tanggal, range));
     const rRetur = returSales.filter((p) => _inDashRange(p.tgl_retur || p.tanggal, range));
-    const rNetSales = rValid.reduce((s, p) => s + Number(p.grand_total || 0), 0);
+    const rNetSales = rValid.reduce((s, p) => s + _saleNetOmz(p), 0);
     const rTotalRetur = rRetur.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
     const rGrossSales = rNetSales + rTotalRetur;
     const rTotalSales = dashSalesNetRetur ? rNetSales : rGrossSales;
-    const rTotalProfit = seeCost ? rValid.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : 0;
+    const rTotalProfit = seeCost ? rValid.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpDash), 0) : 0;
     const rLost = _getDashLostSales(range);
     const rLostQty = rLost.reduce((s, l) => s + Number(l.qty || 1), 0);
     const rTrxCount = rValid.length;
@@ -3718,8 +3772,8 @@
       return {
         label: bk.label,
         shortLabel: bk.shortLabel,
-        nilai: bSales.reduce((s, p) => s + Number(p.grand_total || 0), 0) + bReturNominal,
-        laba: seeCost ? bSales.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : 0,
+        nilai: bSales.reduce((s, p) => s + _saleNetOmz(p), 0) + bReturNominal,
+        laba: seeCost ? bSales.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpDash), 0) : 0,
         frek: bSales.length
       };
     });
@@ -3751,7 +3805,7 @@
       const key = mid || 'UMUM';
       if (!custMap[key]) custMap[key] = { nama, nota: 0, total: 0, isMember: !!mid };
       custMap[key].nota += 1;
-      custMap[key].total += Number(p.grand_total || 0);
+      custMap[key].total += _saleNetOmz(p);
     });
     const top10Cust = Object.values(custMap).sort((a, b) => b.total - a.total).slice(0, 10);
 
@@ -3781,7 +3835,7 @@
       }
       if (h !== null && h >= 8 && h <= 22) {
         hourlyCounts[h] = (hourlyCounts[h] || 0) + 1;
-        hourlyOmzets[h] = (hourlyOmzets[h] || 0) + Number(p.grand_total || 0);
+        hourlyOmzets[h] = (hourlyOmzets[h] || 0) + _saleNetOmz(p);
       }
     });
 
@@ -3892,7 +3946,7 @@
               </div>
               <div class="p-4 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Tahun Ini (${nowDt.getFullYear()})</span>
+                  <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Tahun Ini (${curWitaYr})</span>
                   <span class="px-2 py-0.5 rounded-full text-xs font-bold font-mono-num ${yoySalesPct >= 0 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-600'}">${yoySalesPct >= 0 ? '+' : ''}${yoySalesPct}% YoY</span>
                 </div>
                 <div class="text-xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1.5">${S().rp(yNow.sales)}</div>
@@ -3917,7 +3971,7 @@
               </div>
               <div class="p-4 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Tahun Ini (${nowDt.getFullYear()})</span>
+                  <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Tahun Ini (${curWitaYr})</span>
                   <span class="px-2 py-0.5 rounded-full text-xs font-bold font-mono-num ${yoyProfitPct >= 0 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-600'}">${yoyProfitPct >= 0 ? '+' : ''}${yoyProfitPct}% YoY</span>
                 </div>
                 <div class="text-xl font-extrabold font-mono-num text-emerald-600 mt-1.5">${S().rp(yNow.profit)}</div>
@@ -4733,12 +4787,13 @@
   global.toggleDashNetRetur = (chk) => { dashSalesNetRetur = !!chk; global.renderActiveView(); };
   global.setDashPurchaseGranularity = (g) => { dashPurchaseGranularity = g || 'harian'; global.renderActiveView(); };
   global.setDashInvFilter = (jenis, sup) => { dashInvJenis = jenis || 'SEMUA'; dashInvSupplier = sup || 'SEMUA'; global.renderActiveView(); };
-  global.setDashKpiYear = (yr) => { dashKpiYear = String(yr || new Date().getFullYear()); global.renderActiveView(); };
+  global.setDashKpiYear = (yr) => { dashKpiYear = String(yr || (S() && S().witaYmd ? S().witaYmd(0).slice(0, 4) : new Date().getFullYear())); global.renderActiveView(); };
 
   global.openDashUserSalesModal = () => {
     const st = S().AppState;
     const cabId = st.cabangId || 'ONS-01';
     const seeCost = S().canSeeFinancialCost();
+    const isPkpDash = typeof S().resolveEffectiveStatusPkp === 'function' ? (S().resolveEffectiveStatusPkp() === 'PKP') : false;
     const range = _getDashDateRange(new Date());
     const rValid = (st.penjualan || []).filter((p) => sameCabang_(p, cabId) && !['RETUR', 'VOID', 'BATAL_RETUR'].includes(String(p.status_trx || '').toUpperCase()) && _inDashRange(p.tanggal, range));
     const userMap = {};
@@ -4747,8 +4802,8 @@
       const uObj = (st.staffDirectory || []).find((u) => u.id_user === id || u.username === id);
       if (!userMap[id]) userMap[id] = { nama: (uObj && uObj.nama_lengkap) || id, role: (uObj && uObj.role) || 'Kasir', nota: 0, omz: 0, laba: 0 };
       userMap[id].nota += 1;
-      userMap[id].omz += Number(p.grand_total || 0);
-      userMap[id].laba += _calcPosTrxLaba(st, p);
+      userMap[id].omz += typeof S().calcSaleNetOmzet === 'function' ? S().calcSaleNetOmzet(p, isPkpDash) : Number(p.grand_total || 0);
+      userMap[id].laba += _calcPosTrxLaba(st, p, isPkpDash);
     });
     const rows = Object.values(userMap).sort((a, b) => b.omz - a.omz);
     S().openModal(`<div class="p-6 space-y-3 text-xs">
@@ -5453,9 +5508,9 @@
   function _formatIndoRangeCaption(rows, customStart, customEnd, periodCode) {
     const fmt = (ymd) => {
       if (!ymd) return '';
-      const dt = new Date(ymd + 'T00:00:00');
+      const dt = new Date(ymd + 'T12:00:00Z');
       if (isNaN(dt.getTime())) return ymd;
-      return dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+      return dt.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
     };
     const todayYmd = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
     if (customStart && customEnd) return `${fmt(customStart)} s.d. ${fmt(customEnd)}`;

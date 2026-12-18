@@ -13336,6 +13336,7 @@
 
 
   function _renderPembayaranUtangTab(st) {
+    const seeCostUtang = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const allFaktur = st.fakturPbf || [];
     const openFakturPbf = allFaktur.filter((f) => Number(f.sisa_hutang || 0) > 0 && String(f.status_bayar || '').toUpperCase() !== 'KONSINYASI' && String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI');
     let manualUtang = [];
@@ -13401,7 +13402,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div class="ons-card p-4">
           <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Total Sisa Hutang Usaha</span>
-          <div class="text-2xl font-black font-mono-num mt-1.5 ${totalOpenDebt > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}">${S().rp(totalOpenDebt)}</div>
+          <div class="text-2xl font-black font-mono-num mt-1.5 ${seeCostUtang && totalOpenDebt > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}">${seeCostUtang ? S().rp(totalOpenDebt) : '*** Terbatas'}</div>
         </div>
 
         <div class="ons-card p-4">
@@ -13423,8 +13424,8 @@
             <button type="button" onclick="window.setHutangProcView('RIWAYAT')" class="ons-btn text-xs py-1 px-3 ${hutangProcView === 'RIWAYAT' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Riwayat Pembayaran</button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="window._callClinicalAction('exportUtangUsahaExcel',['list'])" class="ons-btn ons-btn-ghost text-xs">Excel</button>
-            <button type="button" onclick="window._callClinicalAction('openCatatUtangModal',[])" class="ons-btn ons-btn-emerald text-xs font-bold shadow-sm">+ Catat Utang Manual</button>
+            ${seeCostUtang ? `<button type="button" onclick="window._callClinicalAction('exportUtangUsahaExcel',['list'])" class="ons-btn ons-btn-ghost text-xs">Excel</button>
+            <button type="button" onclick="window._callClinicalAction('openCatatUtangModal',[])" class="ons-btn ons-btn-emerald text-xs font-bold shadow-sm">+ Catat Utang Manual</button>` : ''}
           </div>
         </div>
 
@@ -13477,8 +13478,8 @@
                       <div>${S().esc(u.tgl_jatuh_tempo || '-')}</div>
                       <div>${tempoBadge}</div>
                     </td>
-                    <td class="text-right font-mono-num text-xs">${S().rp(u.nominal_awal)}</td>
-                    <td class="text-right font-mono-num text-xs font-black text-red-600 dark:text-red-400">${S().rp(u.nominal_sisa)}</td>
+                    <td class="text-right font-mono-num text-xs">${seeCostUtang ? S().rp(u.nominal_awal) : '*** Terbatas'}</td>
+                    <td class="text-right font-mono-num text-xs font-black ${seeCostUtang ? 'text-red-600 dark:text-red-400' : ''}">${seeCostUtang ? S().rp(u.nominal_sisa) : '*** Terbatas'}</td>
                     <td>
                       <div class="flex flex-wrap gap-1.5">
                         ${S().getRole() !== 'Pemilik' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>` : (u.is_manual ? `
@@ -13498,7 +13499,7 @@
           <div class="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-4 text-xs" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div class="font-bold text-blue-600">Rekap Data Utang Usaha</div>
             <div class="flex flex-wrap gap-6">
-              <div>Total Utang Usaha: <b class="font-mono-num text-sm text-red-600">${S().rp(totalFiltered)}</b></div>
+              <div>Total Utang Usaha: <b class="font-mono-num text-sm ${seeCostUtang ? 'text-red-600' : ''}">${seeCostUtang ? S().rp(totalFiltered) : '*** Terbatas'}</b></div>
               <div>Jumlah Transaksi: <b class="font-mono-num text-sm">${filteredUtang.length} kali</b></div>
             </div>
           </div>
@@ -13531,7 +13532,7 @@
                     ${refClean ? `<div class="text-[10px] font-mono-num text-slate-400">Ref: ${S().esc(refClean)}</div>` : ''}
                   </td>
                   <td class="text-xs font-medium">${S().esc(akunLabel)}</td>
-                  <td class="text-right font-mono-num text-xs font-bold text-emerald-600">${S().rp(p.nominal || p.kredit || p.debet || 0)}</td>
+                  <td class="text-right font-mono-num text-xs font-bold ${seeCostUtang ? 'text-emerald-600' : ''}">${seeCostUtang ? S().rp(p.nominal || p.kredit || p.debet || 0) : '*** Terbatas'}</td>
                   <td><span class="badge-bpom bpom-bebas">TERBAYAR</span></td>
                 </tr>`;
                 }).join('') : '<tr><td colspan="7" class="text-center py-8 text-xs">Belum ada riwayat pembayaran hutang tercatat.</td></tr>'}
@@ -13642,7 +13643,10 @@
     if (fakturTab === 'daftar') fakturTab = 'faktur';
     if (fakturTab === 'harga') {
       fakturTab = 'faktur';
-      fakturPilihanData = 'MARGIN';
+      fakturPilihanData = seeCostReturTab ? 'MARGIN' : 'FAKTUR';
+    }
+    if (fakturPilihanData === 'MARGIN' && !seeCostReturTab) {
+      fakturPilihanData = 'FAKTUR';
     }
     ensureGrnInitialized();
 
@@ -14186,7 +14190,7 @@
                   <option value="KONSINYASI" ${grnHeader.jenis_penerimaan === 'KONSINYASI' ? 'selected' : ''}>KONSINYASI (Titip Jual Distributor)</option>
                 </select>
               </div>
-              <div>
+              ${seeCostReturTab ? `<div>
                 <div class="flex items-center justify-between mb-1">
                   <label class="font-semibold">Diskon Faktur PBF (${grnHeader.diskon_mode === 'PCT' ? '%' : 'Rp'})</label>
                   <button type="button" onclick="window.toggleGrnDiskonMode()" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-600">${grnHeader.diskon_mode === 'PCT' ? 'Ubah ke Rp' : 'Ubah ke %'}</button>
@@ -14206,7 +14210,11 @@
                 <input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.ppn_masukan)}" oninput="window.maskNumberInput(this); window.setGrnField('ppn_masukan', window.parseNumber(this.value), false)" onchange="window.setGrnField('ppn_masukan', window.parseNumber(this.value), true)"/>
               </div>
               <div><label class="font-semibold block mb-1">Cashback / Potongan (Rp)</label><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.cashback)}" oninput="window.maskNumberInput(this); window.setGrnField('cashback', window.parseNumber(this.value), false)" onchange="window.setGrnField('cashback', window.parseNumber(this.value), true)"/></div>
-              <div><label class="font-semibold block mb-1">Biaya Lainnya / Ongkir (Rp)</label><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.biaya_lainnya)}" oninput="window.maskNumberInput(this); window.setGrnField('biaya_lainnya', window.parseNumber(this.value), false)" onchange="window.setGrnField('biaya_lainnya', window.parseNumber(this.value), true)"/></div>
+              <div><label class="font-semibold block mb-1">Biaya Lainnya / Ongkir (Rp)</label><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.biaya_lainnya)}" oninput="window.maskNumberInput(this); window.setGrnField('biaya_lainnya', window.parseNumber(this.value), false)" onchange="window.setGrnField('biaya_lainnya', window.parseNumber(this.value), true)"/></div>` : `
+              <div><label class="font-semibold block mb-1">Diskon Faktur PBF</label><div class="ons-input text-xs font-mono-num flex items-center opacity-75" style="color:var(--ons-text-soft)">*** Terbatas</div></div>
+              <div><label class="font-semibold block mb-1">PPN Masukan (Rp)</label><div class="ons-input text-xs font-mono-num flex items-center opacity-75" style="color:var(--ons-text-soft)">*** Terbatas</div></div>
+              <div><label class="font-semibold block mb-1">Cashback / Potongan (Rp)</label><div class="ons-input text-xs font-mono-num flex items-center opacity-75" style="color:var(--ons-text-soft)">*** Terbatas</div></div>
+              <div><label class="font-semibold block mb-1">Biaya Lainnya / Ongkir (Rp)</label><div class="ons-input text-xs font-mono-num flex items-center opacity-75" style="color:var(--ons-text-soft)">*** Terbatas</div></div>`}
               ${grnHeader.jenis_penerimaan === 'KONSINYASI' ? `
               <div class="sm:col-span-2"><label class="font-semibold block mb-1">Status Hutang Konsinyasi</label>
                 <div class="ons-input text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-500/10 border-blue-500/30">Rp 0 Hutang Awal (Settlement saat Laku)</div>
@@ -14445,7 +14453,7 @@
                 <button type="button" onclick="window.setFakturPilihanData('PRODUK')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'PRODUK' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Produk</button>
                 <button type="button" onclick="window.setFakturPilihanData('PENERIMA')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'PENERIMA' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Penerima</button>
                 <button type="button" onclick="window.setFakturPilihanData('SUPPLIER')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'SUPPLIER' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Supplier</button>
-                <button type="button" onclick="window.setFakturPilihanData('MARGIN')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'MARGIN' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Analisa Margin</button>
+                ${seeCostReturTab ? `<button type="button" onclick="window.setFakturPilihanData('MARGIN')" class="ons-btn text-xs py-1 px-2.5 ${fakturPilihanData === 'MARGIN' ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">Analisa Margin</button>` : ''}
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="window.openFakturDraftModal()" class="ons-btn ons-btn-emerald text-xs font-bold">Draft (${fakturDrafts.length})</button>
@@ -14477,7 +14485,7 @@
                 </div>
               </div>
             </div>` : ''}
-            ${fakturPilihanData === 'MARGIN' ? (global.ONSProcurementPro ? global.ONSProcurementPro.renderAnalisaHargaTab() : '') : fakturPilihanData === 'PRODUK' ? `
+            ${fakturPilihanData === 'MARGIN' ? (!seeCostReturTab ? `<div class="p-6 text-center space-y-2 text-xs"><div class="font-bold text-sm text-amber-700 dark:text-amber-300">Akses Terbatas &mdash; Analisa Margin &amp; HPP</div><p style="color:var(--ons-text-soft)">Akses Analisa Margin &amp; HPP dibatasi untuk Pemilik/APJ.</p></div>` : (global.ONSProcurementPro ? global.ONSProcurementPro.renderAnalisaHargaTab() : '')) : fakturPilihanData === 'PRODUK' ? `
               <div class="ons-table-wrap">
                 <table class="ons-table">
                   <thead><tr><th>No.</th><th>Nama Obat / Produk</th><th>Supplier PBF</th><th>No. Faktur</th><th>No. Batch &amp; ED</th><th class="text-right">Qty Masuk</th><th class="text-right">HPP Beli</th><th class="text-right">Subtotal</th></tr></thead>
@@ -14784,8 +14792,12 @@
       if (fakturPilihanData === 'MARGIN') fakturPilihanData = 'FAKTUR';
     }
     if (t === 'harga') {
+      const canSeeCostNav = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
       t = 'faktur';
-      fakturPilihanData = 'MARGIN';
+      fakturPilihanData = canSeeCostNav ? 'MARGIN' : 'FAKTUR';
+      if (!canSeeCostNav && typeof global.toast === 'function') {
+        global.toast('Akses Analisa Margin & HPP dibatasi untuk Pemilik/APJ.', 'warn');
+      }
     }
     fakturTab = t || 'rencana';
     const st = S().AppState;
@@ -14822,6 +14834,13 @@
     global.renderActiveView();
   };
   global.setFakturPilihanData = (mode) => {
+    const canSeeCostMode = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    if (mode === 'MARGIN' && !canSeeCostMode) {
+      fakturPilihanData = 'FAKTUR';
+      global.toast('Akses Analisa Margin & HPP dibatasi untuk Pemilik/APJ.', 'warn');
+      global.renderActiveView();
+      return;
+    }
     fakturPilihanData = mode || 'FAKTUR';
     global.renderActiveView();
   };
@@ -15072,6 +15091,7 @@
 
   global.openPenawaranSalesModal = () => {
     const st = S().AppState;
+    const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const pbfs = st.supplierPbf || [];
     const obats = st.masterObat || [];
     S().openModal(`<div class="p-5 sm:p-6 space-y-3.5 text-xs">
@@ -15081,9 +15101,9 @@
       </div>
       <div>
         <label class="font-semibold block mb-1">Pilih Produk Katalog (atau kosongkan untuk input bebas)</label>
-        <select id="psObatSel" class="ons-select w-full text-xs" onchange="const opt=this.options[this.selectedIndex];if(opt&&opt.dataset.nama){document.getElementById('psNamaInp').value=opt.dataset.nama;document.getElementById('psHargaInp').value=opt.dataset.hpp||'0';document.getElementById('psSatuanInp').value=opt.dataset.satuan||'Unit';if(opt.dataset.pbf)document.getElementById('psPbfSel').value=opt.dataset.pbf;}">
+        <select id="psObatSel" class="ons-select w-full text-xs" onchange="const opt=this.options[this.selectedIndex];if(opt&&opt.dataset.nama){document.getElementById('psNamaInp').value=opt.dataset.nama;const hEl=document.getElementById('psHargaInp');if(hEl)hEl.value=opt.dataset.hpp||'0';document.getElementById('psSatuanInp').value=opt.dataset.satuan||'Unit';if(opt.dataset.pbf)document.getElementById('psPbfSel').value=opt.dataset.pbf;}">
           <option value="">-- Pilih Obat Katalog --</option>
-          ${obats.map((o) => `<option value="${S().esc(o.id_obat)}" data-nama="${S().esc(o.nama_dagang)}" data-hpp="${Number(o.hpp_terakhir || o.hpp_avg || 0)}" data-satuan="${S().esc(o.satuan_dasar || 'Unit')}" data-pbf="${S().esc(o.pbf_utama || '')}">${S().esc(o.nama_dagang)} (Stok ${S().getSellableStok(o.id_obat)})</option>`).join('')}
+          ${obats.map((o) => `<option value="${S().esc(o.id_obat)}" data-nama="${S().esc(o.nama_dagang)}" ${seeCost ? `data-hpp="${Number(o.hpp_terakhir || o.hpp_avg || 0)}"` : ''} data-satuan="${S().esc(o.satuan_dasar || 'Unit')}" data-pbf="${S().esc(o.pbf_utama || '')}">${S().esc(o.nama_dagang)} (Stok ${S().getSellableStok(o.id_obat)})</option>`).join('')}
         </select>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -15100,7 +15120,7 @@
         </div>
         <div><label class="font-semibold block mb-1">Satuan</label><input id="psSatuanInp" class="ons-input text-xs" value="Box"/></div>
         <div><label class="font-semibold block mb-1">Kuantitas *</label><input id="psQtyInp" type="number" min="1" class="ons-input font-mono-num text-xs" value="20"/></div>
-        <div><label class="font-semibold block mb-1">Harga Beli Satuan (Rp)</label><input id="psHargaInp" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xs" value="0" oninput="window.maskNumberInput(this)"/></div>
+        ${seeCost ? `<div><label class="font-semibold block mb-1">Harga Beli Satuan (Rp)</label><input id="psHargaInp" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xs" value="0" oninput="window.maskNumberInput(this)"/></div>` : `<div><label class="font-semibold block mb-1">Harga Beli Satuan (Rp)</label><div class="ons-input text-xs font-mono-num flex items-center opacity-75" style="color:var(--ons-text-soft)">*** Terbatas</div></div>`}
       </div>
       <div><label class="font-semibold block mb-1">Keterangan Penawaran Sales</label><input id="psKetInp" class="ons-input text-xs" value="Penawaran Sales PBF (Harga Promo)"/></div>
       <div class="flex justify-end gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
@@ -15255,6 +15275,7 @@
 
   global.openRopCalculatorModal = (targetDaysParam, bufferDaysParam) => {
     const st = S().AppState;
+    const seeCostRop = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const targetDays = Number(targetDaysParam || 14);
     const bufferDays = Number(bufferDaysParam || 5);
     const pbfLeadMap = {};
@@ -15353,7 +15374,7 @@
           </div>
           <div class="text-right">
             <div class="text-[10px] font-semibold" style="color:var(--ons-text-soft)">Estimasi Nilai Pengadaan</div>
-            <div id="ropHeaderEstTotal" class="text-lg font-black font-mono-num text-emerald-600">${S().rp(totalEstRp)}</div>
+            <div id="ropHeaderEstTotal" class="text-lg font-black font-mono-num text-emerald-600">${seeCostRop ? S().rp(totalEstRp) : '*** Terbatas'}</div>
           </div>
         </div>
       </div>
@@ -15383,9 +15404,9 @@
                 <td class="text-right font-mono-num font-bold ${s.stok <= 0 ? 'text-red-600' : 'text-amber-600'}">${s.stok}</td>
                 <td class="text-right font-mono-num font-semibold">${s.rop}</td>
                 <td class="text-right">
-                  <input type="number" min="1" value="${s.usulanQty}" data-hpp="${s.hpp}" class="rop-qty-inp ons-input text-xs font-mono-num text-right w-20 py-1 min-h-0" oninput="window.recalcRopModalTotals()"/>
+                  <input type="number" min="1" value="${s.usulanQty}" ${seeCostRop ? `data-hpp="${s.hpp}"` : ''} class="rop-qty-inp ons-input text-xs font-mono-num text-right w-20 py-1 min-h-0" oninput="window.recalcRopModalTotals()"/>
                 </td>
-                <td class="text-right font-mono-num font-bold rop-subtotal-cell text-emerald-600">${S().rp(s.subtotal)}</td>
+                <td class="text-right font-mono-num font-bold rop-subtotal-cell text-emerald-600">${seeCostRop ? S().rp(s.subtotal) : '*** Terbatas'}</td>
               </tr>
             `).join('') : `
               <tr><td colspan="7" class="text-center py-6 text-slate-500">Tidak ada produk yang berada di bawah ambang batas ROP saat ini. Semua stok apotek dalam kondisi aman.</td></tr>
@@ -15412,6 +15433,7 @@
   };
 
   global.recalcRopModalTotals = () => {
+    const seeCostRop = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     let tot = 0;
     let count = 0;
     const checks = document.querySelectorAll('.rop-row-check');
@@ -15423,16 +15445,16 @@
       if (chk.checked && inp) {
         count++;
         const qty = Math.max(1, Number(inp.value || 1));
-        const hpp = Number(inp.dataset.hpp || 0);
+        const hpp = seeCostRop ? Number(inp.dataset.hpp || 0) : 0;
         const sub = qty * hpp;
         tot += sub;
-        if (subCell) subCell.textContent = S().rp(sub);
+        if (subCell) subCell.textContent = seeCostRop ? S().rp(sub) : '*** Terbatas';
       }
     });
     const cntSpan = document.getElementById('ropCheckedCountSpan');
     if (cntSpan) cntSpan.textContent = String(count);
     const estEl = document.getElementById('ropHeaderEstTotal');
-    if (estEl) estEl.textContent = S().rp(tot);
+    if (estEl) estEl.textContent = seeCostRop ? S().rp(tot) : '*** Terbatas';
     const applyBtn = document.getElementById('ropApplyBtn');
     if (applyBtn) {
       applyBtn.disabled = count <= 0;
@@ -15605,6 +15627,7 @@
   };
 
   global.openFakturDraftModal = () => {
+    const seeCostDraft = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const drafts = _readLocalList(FAKTUR_DRAFTS_KEY);
     S().openModal(`<div class="p-5 sm:p-6 space-y-4">
       <div class="flex items-center justify-between gap-2 bg-blue-600 text-white -m-5 sm:-m-6 mb-4 px-5 py-3.5 rounded-t-2xl">
@@ -15623,7 +15646,7 @@
                 <td class="text-xs font-bold">${S().esc((d.header && d.header.id_pbf) || '-')}</td>
                 <td class="font-mono-num text-xs">${S().esc((d.header && d.header.no_faktur_pbf) || '-')}</td>
                 <td class="text-xs">${(d.items || []).length} baris</td>
-                <td class="text-right font-mono-num text-xs font-bold">${S().rp(tot)}</td>
+                <td class="text-right font-mono-num text-xs font-bold">${seeCostDraft ? S().rp(tot) : '*** Terbatas'}</td>
                 <td>
                   <div class="flex gap-1.5">
                     <button type="button" onclick="window.loadGrnDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Lanjutkan</button>
@@ -16698,10 +16721,12 @@
         0,
         totalBruto - diskonTotal + (isInclTaxSubmit ? 0 : Number(grnHeader.ppn_masukan || 0)) - Number(grnHeader.cashback || 0) + Number(grnHeader.biaya_lainnya || 0)
       );
+      const seeCostGrnSubmit = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
       const jenisPenerimaan = grnHeader.jenis_penerimaan || 'BELI_PUTUS';
       const stUser = (S().AppState && S().AppState.user && S().AppState.user.nama_lengkap) || (S().AppState && S().AppState.user && S().AppState.user.nama) || 'APJ / Pemilik';
       const edWarnTxt = shortEdBatches.length ? (`\n\nPERINGATAN BATAS ED (< ${minEdBulan} bulan): ` + shortEdBatches.join(', ') + '. Lanjutkan terima?') : '';
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item, Total ' + S().rp(netto) + ') dan masukkan ke stok FEFO?' + edWarnTxt))) return false;
+      const totalPromptTxt = seeCostGrnSubmit ? (', Total ' + S().rp(netto)) : '';
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item' + totalPromptTxt + ') dan masukkan ke stok FEFO?' + edWarnTxt))) return false;
       const stGrnCur = S().AppState || {};
       const defBrGrn = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
       const sesGrnCab = (API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().cabang_id) || '';
@@ -16798,9 +16823,14 @@
       grnScanState.statusText = '';
       if (res && Array.isArray(res.hpp_alerts) && res.hpp_alerts.length) {
         S().AppState._lastHppAlerts = res.hpp_alerts;
-        const listTxt = res.hpp_alerts.map((a) => `${a.nama_dagang} (HPP naik +${a.pct_naik !== undefined ? a.pct_naik : a.pct_up}% -> ${S().rp(a.new_hpp)})`).join(', ');
-        global.toast('Faktur masuk gudang! HPP NAIK TERDETEKSI: ' + listTxt + ' — Mengalihkan ke Analisa Harga & Margin.', 'warn');
-        window.setFakturTab('harga');
+        if (seeCostGrnSubmit) {
+          const listTxt = res.hpp_alerts.map((a) => `${a.nama_dagang} (HPP naik +${a.pct_naik !== undefined ? a.pct_naik : a.pct_up}% -> ${S().rp(a.new_hpp)})`).join(', ');
+          global.toast('Faktur masuk gudang! HPP NAIK TERDETEKSI: ' + listTxt + ' — Mengalihkan ke Analisa Harga & Margin.', 'warn');
+          window.setFakturTab('harga');
+        } else {
+          global.toast('Faktur Multi-Item & semua batch FEFO berhasil masuk ke gudang!', 'ok');
+          window.setFakturTab('daftar');
+        }
       } else if (jenisPenerimaan === 'KONSINYASI') {
         S().AppState._lastHppAlerts = [];
         global.toast('Stok konsinyasi masuk ke gudang FEFO (Rp 0 hutang AP awal)!', 'ok');
@@ -17868,6 +17898,7 @@
     global.renderActiveView();
   };
   global.openKonsinyasiDraftModal = () => {
+    const seeCostDraft = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const drafts = _readLocalList(KONSINYASI_DRAFTS_KEY);
     S().openModal(`<div class="p-6 space-y-4">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
@@ -17889,7 +17920,7 @@
                 <td class="font-mono-num text-xs">${S().esc(h.no_faktur_pbf || '-')}</td>
                 <td class="font-mono-num text-xs">${S().esc(String(d.saved_at || '').slice(0, 16).replace('T', ' '))}</td>
                 <td class="text-xs">${S().esc(prodTxt || (items.length + ' item'))}</td>
-                <td class="text-right font-mono-num text-xs font-bold">${S().rp(tot)}</td>
+                <td class="text-right font-mono-num text-xs font-bold">${seeCostDraft ? S().rp(tot) : '*** Terbatas'}</td>
                 <td>
                   <div class="flex gap-1.5">
                     <button type="button" onclick="window.loadKonsinyasiDraftFromLocal('${S().escJs(d.id_draft)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2">Lanjutkan</button>
@@ -19923,7 +19954,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.160.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.161.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

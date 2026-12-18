@@ -1235,9 +1235,13 @@
   function _isDemoCleanResetActiveCrm_(st) {
     if (st && st._factoryResetClean === true) return true;
     try {
-      if (global.ONS_DEMO_ENGINE && typeof global.ONS_DEMO_ENGINE._getRawDb === 'function') {
-        const db = global.ONS_DEMO_ENGINE._getRawDb();
+      if (global.ONSDemoEngine && typeof global.ONSDemoEngine.getDb === 'function') {
+        const db = global.ONSDemoEngine.getDb();
         if (db && db._factory_reset_clean === true) return true;
+      }
+      if (global.ONS_DEMO_ENGINE && typeof global.ONS_DEMO_ENGINE._getRawDb === 'function') {
+        const dbLegacy = global.ONS_DEMO_ENGINE._getRawDb();
+        if (dbLegacy && dbLegacy._factory_reset_clean === true) return true;
       }
     } catch (_) {}
     return false;
@@ -1780,8 +1784,8 @@
         const nextList = prevList.map((x) => Object.assign({}, x));
         const item = nextList.find((x) => x.id === id);
         if (!item) return;
-        const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
-        const nextHabis = S().localYmd ? S().localYmd(30) : toLocalYmdCrm_(30);
+        const today = toLocalYmdCrm_(0);
+        const nextHabis = toLocalYmdCrm_(30);
         item.tgl_tebus = today;
         item.tgl_habis = nextHabis;
         const btnKey = "renewTeleRefill('" + S().escJs(id) + "'";
@@ -1832,8 +1836,8 @@
         global.toast('Mode Semua Cabang (ALL) bersifat baca-saja untuk Tele-Refill. Pilih cabang spesifik terlebih dahulu.', 'warning');
         return;
       }
-      const today = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
-      const nextHabis = S().localYmd ? S().localYmd(30) : toLocalYmdCrm_(30);
+      const today = toLocalYmdCrm_(0);
+      const nextHabis = toLocalYmdCrm_(30);
       const members = S().AppState.members || [];
       const drugs = S().AppState.masterObat || [];
 
@@ -1955,7 +1959,7 @@
     },
     printTeleRefillReportA4: () => {
       const list = _getTeleRefillList();
-      const dateTag = S().localYmd ? S().localYmd(0) : toLocalYmdCrm_(0);
+      const dateTag = toLocalYmdCrm_(0);
       const headers = [
         { key: 'no', label: 'No.', type: 'int', width: 6 },
         { key: 'nama_pasien', label: 'Nama Pasien', width: 24 },

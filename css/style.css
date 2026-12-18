@@ -1243,37 +1243,55 @@ html.dark .ons-wiz-chip:hover {
     max-width: 100% !important;
     width: 100% !important;
     background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
     color: #0F172A !important;
     border: 1px solid #CBD5E1 !important;
     box-shadow: none !important;
     border-radius: 8px !important;
     padding: 18px !important;
   }
+  .ons-public-receipt-card .text-slate-900,
+  .ons-public-receipt-card .text-slate-800,
   .ons-public-receipt-card .text-slate-100,
   .ons-public-receipt-card .text-slate-200,
   .ons-public-receipt-card .text-white {
     color: #0F172A !important;
   }
+  .ons-public-receipt-card .text-slate-700,
+  .ons-public-receipt-card .text-slate-600,
   .ons-public-receipt-card .text-slate-300,
   .ons-public-receipt-card .text-slate-400 {
-    color: #475569 !important;
+    color: #334155 !important;
   }
+  .ons-public-receipt-card .text-emerald-800,
+  .ons-public-receipt-card .text-emerald-700,
   .ons-public-receipt-card .text-emerald-300,
   .ons-public-receipt-card .text-emerald-400 {
-    color: #047857 !important;
+    color: #065F46 !important;
   }
+  .ons-public-receipt-card .text-amber-800,
+  .ons-public-receipt-card .text-amber-700,
   .ons-public-receipt-card .text-amber-300,
   .ons-public-receipt-card .text-amber-400 {
-    color: #B45309 !important;
+    color: #78350F !important;
   }
+  .ons-public-receipt-card .text-red-800,
+  .ons-public-receipt-card .text-red-700,
   .ons-public-receipt-card .text-red-300,
   .ons-public-receipt-card .text-red-400 {
-    color: #B91C1C !important;
+    color: #991B1B !important;
   }
+  .ons-public-receipt-card .text-blue-800,
+  .ons-public-receipt-card .text-blue-700,
   .ons-public-receipt-card .text-blue-300,
   .ons-public-receipt-card .text-blue-400 {
-    color: #1D4ED8 !important;
+    color: #1E40AF !important;
   }
+  .ons-public-receipt-card .ons-pub-subbox,
+  .ons-public-receipt-card .ons-pub-tone-emerald,
+  .ons-public-receipt-card .ons-pub-tone-amber,
+  .ons-public-receipt-card .ons-pub-tone-red,
+  .ons-public-receipt-card .ons-pub-aturan,
   .ons-public-receipt-card [class*="bg-slate-9"],
   .ons-public-receipt-card [class*="bg-emerald-9"],
   .ons-public-receipt-card [class*="bg-blue-9"],
@@ -1284,6 +1302,9 @@ html.dark .ons-wiz-chip:hover {
   .ons-public-receipt-card [class*="bg-red-500"] {
     background-color: #F8FAFC !important;
   }
+  .ons-public-receipt-card .ons-pub-items,
+  .ons-public-receipt-card .ons-pub-items > *,
+  .ons-public-receipt-card .ons-pub-divider,
   .ons-public-receipt-card [class*="border-slate-"],
   .ons-public-receipt-card [class*="divide-slate-"] > * {
     border-color: #E2E8F0 !important;
@@ -11697,4 +11718,175 @@ html.dark .ons-info-tip:focus-visible {
 #workspaceSubnavBar button,
 #workspaceSubnavBar span {
   font-size: 12px !important;
+}
+
+/* Public Digital Receipt Screen Contrast (Light Enterprise SaaS + Dark Mode) */
+@media screen {
+  html:not(.dark) .ons-public-receipt-wrap {
+    background: linear-gradient(180deg, #F1F5F9 0%, #E2E8F0 100%) !important;
+    color: #0F172A !important;
+  }
+  html:not(.dark) .ons-public-receipt-card {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #E2E8F0 !important;
+    box-shadow: 0 20px 45px -15px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.05) !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-ink {
+    color: #0F172A !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-muted {
+    color: #334155 !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-emerald {
+    color: #065F46 !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-amber {
+    color: #78350F !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-red {
+    color: #991B1B !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-blue {
+    color: #1E40AF !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-subbox {
+    background-color: #F8FAFC !important;
+    border-color: #E2E8F0 !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-items {
+    border-color: #E2E8F0 !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-items > * + * {
+    border-top: 1px solid #E2E8F0 !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-divider {
+    border-color: #E2E8F0 !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-aturan {
+    background-color: #EFF6FF !important;
+    border-color: #BFDBFE !important;
+    color: #1E40AF !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-tone-emerald {
+    background-color: #ECFDF5 !important;
+    border-color: #A7F3D0 !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-tone-emerald .ons-pub-pill {
+    background-color: #D1FAE5 !important;
+    border-color: #6EE7B7 !important;
+    color: #065F46 !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-tone-amber {
+    background-color: #FFFBEB !important;
+    border-color: #FDE68A !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-tone-amber .ons-pub-pill {
+    background-color: #FEF3C7 !important;
+    border-color: #FCD34D !important;
+    color: #78350F !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-tone-red {
+    background-color: #FEF2F2 !important;
+    border-color: #FECACA !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-tone-red .ons-pub-pill {
+    background-color: #FEE2E2 !important;
+    border-color: #FCA5A5 !important;
+    color: #991B1B !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-print-btn {
+    background-color: #FFFFFF !important;
+    border-color: #CBD5E1 !important;
+    color: #0F172A !important;
+  }
+  html:not(.dark) .ons-public-receipt-card .ons-pub-print-btn:hover {
+    background-color: #F8FAFC !important;
+    border-color: #94A3B8 !important;
+  }
+
+  html.dark .ons-public-receipt-wrap {
+    background: radial-gradient(circle at 50% 10%, #0d2331 0%, #061117 100%) !important;
+    color: #F1F5F9 !important;
+  }
+  html.dark .ons-public-receipt-card {
+    background: rgba(15, 23, 42, 0.96) !important;
+    background-color: #0F172A !important;
+    color: #F1F5F9 !important;
+    border: 1px solid rgba(16, 185, 129, 0.32) !important;
+    box-shadow: 0 24px 55px -15px rgba(0, 0, 0, 0.65) !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-ink {
+    color: #F1F5F9 !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-muted {
+    color: #CBD5E1 !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-emerald {
+    color: #6EE7B7 !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-amber {
+    color: #FCD34D !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-red {
+    color: #FCA5A5 !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-blue {
+    color: #93C5FD !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-subbox {
+    background-color: rgba(2, 6, 23, 0.6) !important;
+    border-color: #1E293B !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-items {
+    border-color: #1E293B !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-items > * + * {
+    border-top: 1px solid #1E293B !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-divider {
+    border-color: #1E293B !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-aturan {
+    background-color: #172554 !important;
+    border-color: #1E40AF !important;
+    color: #93C5FD !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-tone-emerald {
+    background-color: rgba(6, 78, 59, 0.38) !important;
+    border-color: rgba(16, 185, 129, 0.4) !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-tone-emerald .ons-pub-pill {
+    background-color: rgba(16, 185, 129, 0.22) !important;
+    border-color: rgba(16, 185, 129, 0.42) !important;
+    color: #6EE7B7 !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-tone-amber {
+    background-color: rgba(245, 158, 11, 0.14) !important;
+    border-color: rgba(245, 158, 11, 0.4) !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-tone-amber .ons-pub-pill {
+    background-color: rgba(245, 158, 11, 0.22) !important;
+    border-color: rgba(245, 158, 11, 0.42) !important;
+    color: #FCD34D !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-tone-red {
+    background-color: rgba(239, 68, 68, 0.14) !important;
+    border-color: rgba(239, 68, 68, 0.4) !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-tone-red .ons-pub-pill {
+    background-color: rgba(239, 68, 68, 0.22) !important;
+    border-color: rgba(239, 68, 68, 0.42) !important;
+    color: #FCA5A5 !important;
+  }
+  html.dark .ons-public-receipt-card .ons-pub-print-btn {
+    background-color: rgba(30, 41, 59, 0.65) !important;
+    border-color: #334155 !important;
+    color: #F1F5F9 !important;
+  }
+  .ons-public-receipt-card .ons-pub-wa-btn {
+    background: linear-gradient(135deg, #047857 0%, #065F46 100%) !important;
+    color: #FFFFFF !important;
+  }
 }
