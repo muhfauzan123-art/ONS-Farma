@@ -7,6 +7,15 @@
   'use strict';
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
+  const _PREVIEW_READONLY_MSG_FIN = 'Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.';
+  function _isPreviewReadOnlyFin(toastOnBlock) {
+    const st = S() && S().AppState;
+    if (!st || !st._isLocalBackupPreview) return false;
+    if (toastOnBlock !== false && typeof global.toast === 'function') {
+      global.toast(_PREVIEW_READONLY_MSG_FIN, 'warn');
+    }
+    return true;
+  }
 
   const _inflightLocks = Object.create(null);
   function withInflightLock(key, fn) {
@@ -9790,47 +9799,270 @@ S. 2 dd 1 tab p.c
     }
   };
 
-  function _buildLapBeliProductList(st, inRangeFn, searchQ) {
-    const defCabBeli = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
-    const cabOfBeliRec = (r) => String((r && r.cabang_id) || defCabBeli).trim() || defCabBeli;
-    const konsinyasiFakturRefSet = new Set();
+  function _isCancelledFakturBeli(f) {
+    if (!f) return true;
+    const sb = String(f.status_bayar || '').trim().toUpperCase();
+    const stBar = String(f.status_bar || '').trim().toUpperCase();
+    return sb === 'DIBATALKAN' || sb === 'BATAL' || stBar === 'DIBATALKAN' || stBar === 'BATAL';
+  }
+
+  function _isRegularActiveFakturBeli(f) {
+    if (!f || _isCancelledFakturBeli(f)) return false;
+    const sb = String(f.status_bayar || '').trim().toUpperCase();
+    const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
+    return sb !== 'KONSINYASI' && jp !== 'KONSINYASI';
+  }
+
+  function _lapBeliDefCab() {
+    return String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+  }
+
+  function _lapBeliCabOf(r, defCab) {
+    const d = defCab || _lapBeliDefCab();
+    return String((r && r.cabang_id) || d).trim() || d;
+  }
+
+  function _lapBeliFakCompKey(f, defCab) {
+    const c = _lapBeliCabOf(f, defCab);
+    const id = String((f && (f.id_beli || f.no_faktur_pbf || f.id_faktur)) || '').trim().toUpperCase();
+    return c + '|' + id;
+  }
+
+  function _buildLapBeliMeta(st, activeFakturs) {
+    const defCab = _lapBeliDefCab();
+    const cabOf = (r) => _lapBeliCabOf(r, defCab);
+    const mergedMuts = _getMergedMutasiList(st);
+    const konsFakRefs = new Set();
+    const allFakLookup = new Map();
+    const activeFakLookup = new Map();
+
     (st.fakturPbf || []).forEach((f) => {
-      if (!f || !_inFinBranchRec(f, st)) return;
+      if (!f || !_inFinBranchRec(f, st) || _isCancelledFakturBeli(f)) return;
+      const fCab = cabOf(f);
       const sb = String(f.status_bayar || '').trim().toUpperCase();
       const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
+      const keys = [f.id_beli, f.no_faktur_pbf, f.id_faktur].filter(Boolean);
       if (sb === 'KONSINYASI' || jp === 'KONSINYASI') {
-        const fCab = cabOfBeliRec(f);
-        [f.no_faktur_pbf, f.id_beli, f.id_faktur].filter(Boolean).forEach((k) => {
-          konsinyasiFakturRefSet.add(fCab + '|' + String(k).trim());
-        });
+        keys.forEach((k) => konsFakRefs.add(fCab + '|' + String(k).trim().toUpperCase()));
+      } else {
+        keys.forEach((k) => allFakLookup.set(fCab + '|' + String(k).trim().toUpperCase(), f));
       }
     });
-    const batchByIdMap = Object.create(null);
-    const konsinyasiBatchIdSet = new Set();
+
+    (Array.isArray(activeFakturs) ? activeFakturs : []).forEach((f) => {
+      if (!f || !_inFinBranchRec(f, st) || !_isRegularActiveFakturBeli(f)) return;
+      const fCab = cabOf(f);
+      const fKey = _lapBeliFakCompKey(f, defCab);
+      [f.id_beli, f.no_faktur_pbf, f.id_faktur].filter(Boolean).forEach((k) => {
+        activeFakLookup.set(fCab + '|' + String(k).trim().toUpperCase(), { fKey, faktur: f });
+      });
+    });
+
+    const batchByCompId = new Map();
+    const konsBatchCompIds = new Set();
+    const tukarNoBarSet = new Set();
+
     (st.stokBatch || []).forEach((b) => {
-      if (!b || !b.id_batch || !_inFinBranchRec(b, st)) return;
-      const bid = String(b.id_batch).trim();
-      batchByIdMap[bid] = b;
-      const bCab = cabOfBeliRec(b);
-      const isKonsFlag = String(b.is_konsinyasi !== undefined && b.is_konsinyasi !== null ? b.is_konsinyasi : '').trim().toUpperCase();
-      const fakNo = b.no_faktur_pbf ? String(b.no_faktur_pbf).trim() : '';
-      if (isKonsFlag === 'YA' || isKonsFlag === 'TRUE' || isKonsFlag === '1' || (fakNo && konsinyasiFakturRefSet.has(bCab + '|' + fakNo))) {
-        konsinyasiBatchIdSet.add(bid);
+      if (!b || !_inFinBranchRec(b, st)) return;
+      const bCab = cabOf(b);
+      if (b.id_batch) {
+        const bid = String(b.id_batch).trim();
+        const bKey = bCab + '|' + bid;
+        batchByCompId.set(bKey, b);
+        const isK = String(b.is_konsinyasi !== undefined && b.is_konsinyasi !== null ? b.is_konsinyasi : '').trim().toUpperCase();
+        const fakNo = b.no_faktur_pbf ? String(b.no_faktur_pbf).trim().toUpperCase() : '';
+        if (b.is_konsinyasi === true || isK === 'YA' || isK === 'TRUE' || isK === '1' || (fakNo && konsFakRefs.has(bCab + '|' + fakNo))) {
+          konsBatchCompIds.add(bKey);
+        }
+      }
+      const fakRaw = b.no_faktur_pbf ? String(b.no_faktur_pbf).trim().toUpperCase() : '';
+      if (fakRaw.endsWith('-PENGGANTI')) {
+        const barHead = fakRaw.slice(0, -'-PENGGANTI'.length).trim();
+        if (barHead) tukarNoBarSet.add(bCab + '|' + barHead);
       }
     });
-    const mutasiBeli = _getMergedMutasiList(st).filter((m) => {
+
+    const kasRefundNoBarSet = new Set();
+    (st.jurnalKeuangan || []).forEach((j) => {
+      if (!j || !_inFinBranchRec(j, st)) return;
+      if (String(j.jenis_trx || '').trim().toUpperCase() !== 'MASUK_RETUR_PBF' || !j.referensi_id) return;
+      const jHead = String(j.referensi_id).trim().split(/\s+/)[0].toUpperCase();
+      if (jHead) kasRefundNoBarSet.add(cabOf(j) + '|' + jHead);
+    });
+
+    const barAuditByBatch = new Map();
+    const rawAuditLogs = (Array.isArray(st.auditLogs) && st.auditLogs.length)
+      ? st.auditLogs
+      : ((typeof settingsCache === 'object' && settingsCache && Array.isArray(settingsCache.audit)) ? settingsCache.audit : []);
+    rawAuditLogs.forEach((a) => {
+      if (!a || !_inFinBranchRec(a, st)) return;
+      if (String(a.aksi || '').trim().toUpperCase() !== 'BAR_PBF_RETUR') return;
+      const aBatchId = String(a.entitas_id || '').trim();
+      if (!aBatchId) return;
+      let diff = a.diff_sesudah;
+      if (!diff && a.diff_sesudah_json) {
+        try { diff = JSON.parse(String(a.diff_sesudah_json)); } catch (_) { diff = null; }
+      }
+      if (!diff || typeof diff !== 'object') return;
+      const met = String(diff.metode || diff.metode_penyelesaian || '').trim().toUpperCase();
+      if (!met) return;
+      const aKey = cabOf(a) + '|' + aBatchId;
+      if (!barAuditByBatch.has(aKey)) barAuditByBatch.set(aKey, []);
+      barAuditByBatch.get(aKey).push({
+        metode: met,
+        qty: Math.abs(Number(diff.qty_retur || 0)),
+        tsMs: _parseWitaDateMsFin(a.timestamp || a.created_at || '')
+      });
+    });
+
+    const konsBarRefSet = new Set();
+    mergedMuts.forEach((m) => {
+      if (!m || !_inFinBranchRec(m, st)) return;
+      const mCab = cabOf(m);
+      const jm = String(m.jenis_mutasi || '').toUpperCase();
+      const refRaw = m.referensi_id ? String(m.referensi_id).trim().toUpperCase() : '';
+      const refHead = refRaw ? refRaw.split(/\s+/)[0] : '';
+      if (jm.includes('TUKAR_MASUK') && refHead) {
+        tukarNoBarSet.add(mCab + '|' + refHead);
+      }
+      if (jm.includes('RETUR_PBF') && refHead) {
+        const mBid = m.id_batch ? String(m.id_batch).trim() : '';
+        const isKonsMut = jm.includes('KONSINYASI')
+          || String(m.jenis_penerimaan || '').trim().toUpperCase() === 'KONSINYASI'
+          || (mBid && konsBatchCompIds.has(mCab + '|' + mBid))
+          || (m.no_faktur_pbf && konsFakRefs.has(mCab + '|' + String(m.no_faktur_pbf).trim().toUpperCase()))
+          || konsFakRefs.has(mCab + '|' + refRaw)
+          || konsFakRefs.has(mCab + '|' + refHead);
+        if (isKonsMut) konsBarRefSet.add(mCab + '|' + refHead);
+      }
+    });
+
+    const resolveBtMatch = (m, allowUnkeyedObatFallback) => {
+      const mCab = cabOf(m);
+      const mBid = m && m.id_batch ? String(m.id_batch).trim() : '';
+      if (mBid) {
+        const direct = batchByCompId.get(mCab + '|' + mBid);
+        if (direct) return direct;
+      }
+      if (!allowUnkeyedObatFallback && (!m || !m.no_batch)) return null;
+      return (st.stokBatch || []).find((b) => {
+        if (!b || !_inFinBranchRec(b, st)) return false;
+        if (cabOf(b) !== mCab) return false;
+        if (mBid && b.id_batch && String(b.id_batch).trim() !== mBid) return false;
+        return String(b.id_obat) === String(m.id_obat) && (!m.no_batch || String(b.no_batch) === String(m.no_batch));
+      }) || null;
+    };
+
+    const isKonsinyasiMut = (m, btMatch) => {
+      if (!m) return false;
+      const jm = String(m.jenis_mutasi || '').toUpperCase();
+      if (jm.includes('KONSINYASI') || String(m.jenis_penerimaan || '').trim().toUpperCase() === 'KONSINYASI') return true;
+      const mCab = cabOf(m);
+      const mBid = m.id_batch ? String(m.id_batch).trim() : '';
+      if (mBid && konsBatchCompIds.has(mCab + '|' + mBid)) return true;
+      if (btMatch) {
+        const bK = String(btMatch.is_konsinyasi !== undefined && btMatch.is_konsinyasi !== null ? btMatch.is_konsinyasi : '').trim().toUpperCase();
+        if (btMatch.is_konsinyasi === true || bK === 'YA' || bK === 'TRUE' || bK === '1') return true;
+        if (btMatch.id_batch && konsBatchCompIds.has(mCab + '|' + String(btMatch.id_batch).trim())) return true;
+      }
+      const refRaw = m.referensi_id ? String(m.referensi_id).trim().toUpperCase() : '';
+      const refHead = refRaw ? refRaw.split(/\s+/)[0] : '';
+      if (refRaw && (konsFakRefs.has(mCab + '|' + refRaw) || (refHead && konsFakRefs.has(mCab + '|' + refHead)))) return true;
+      if (jm.includes('TUKAR_MASUK') && refHead && konsBarRefSet.has(mCab + '|' + refHead)) return true;
+      if (m.no_faktur_pbf && konsFakRefs.has(mCab + '|' + String(m.no_faktur_pbf).trim().toUpperCase())) return true;
+      if (btMatch && btMatch.no_faktur_pbf && konsFakRefs.has(mCab + '|' + String(btMatch.no_faktur_pbf).trim().toUpperCase())) return true;
+      return false;
+    };
+
+    const resolveMatchedFaktur = (m, btMatch) => {
+      const mCab = cabOf(m);
+      const refHead = m && m.referensi_id ? String(m.referensi_id).trim().split(/\s+/)[0] : '';
+      const candRefs = [
+        m && m.no_faktur_pbf, m && m.id_beli, m && m.id_faktur,
+        btMatch && btMatch.no_faktur_pbf, btMatch && btMatch.id_beli, btMatch && btMatch.id_faktur,
+        refHead
+      ].filter(Boolean).map((x) => mCab + '|' + String(x).trim().toUpperCase());
+      for (const c of candRefs) {
+        if (activeFakLookup.has(c)) {
+          const hit = activeFakLookup.get(c);
+          return { activeMatch: hit, anyFaktur: hit.faktur };
+        }
+      }
+      for (const c of candRefs) {
+        if (allFakLookup.has(c)) return { activeMatch: null, anyFaktur: allFakLookup.get(c) };
+      }
+      return { activeMatch: null, anyFaktur: null };
+    };
+
+    const isTukarBarangReturMut = (m, matchedFaktur) => {
+      if (!m) return false;
+      const jm = String(m.jenis_mutasi || '').toUpperCase();
+      if (jm.includes('TUKAR')) return true;
+      const explicitMet = String(m.metode_penyelesaian || m.metode || '').trim().toUpperCase();
+      if (explicitMet === 'TUKAR_BARANG') return true;
+      if (explicitMet === 'POTONG_HUTANG' || explicitMet === 'AKUN_KAS') return false;
+      const cat = String(m.catatan || '');
+      if (/\[TUKAR_BARANG\]/i.test(cat)) return true;
+      if (/\[(POTONG_HUTANG|AKUN_KAS)\]/i.test(cat)) return false;
+      const mCab = cabOf(m);
+      const refHead = m.referensi_id ? String(m.referensi_id).trim().split(/\s+/)[0].toUpperCase() : '';
+      if (refHead && tukarNoBarSet.has(mCab + '|' + refHead)) return true;
+      if (refHead && kasRefundNoBarSet.has(mCab + '|' + refHead)) return false;
+      const mBid = m.id_batch ? String(m.id_batch).trim() : '';
+      if (mBid) {
+        const audList = barAuditByBatch.get(mCab + '|' + mBid);
+        if (audList && audList.length) {
+          const qtyAbs = Math.abs(Number(m.qty_ubah || 0));
+          const mTs = _parseWitaDateMsFin(m.timestamp || m.tanggal || m.created_at || '');
+          const exactQty = audList.filter((a) => qtyAbs > 0 && a.qty === qtyAbs);
+          const pool = exactQty.length ? exactQty : audList;
+          let best = null;
+          let bestScore = Infinity;
+          pool.forEach((a) => {
+            const diffMs = (Number.isFinite(mTs) && Number.isFinite(a.tsMs)) ? Math.abs(mTs - a.tsMs) : 0;
+            if (diffMs < bestScore) { bestScore = diffMs; best = a; }
+          });
+          if (best) {
+            if (best.metode === 'TUKAR_BARANG') return true;
+            if (best.metode === 'POTONG_HUTANG' || best.metode === 'AKUN_KAS') return false;
+          }
+        }
+      }
+      if (matchedFaktur) {
+        const stBarF = String(matchedFaktur.status_bar || '').trim().toUpperCase();
+        if (stBarF === 'TUKAR_SELESAI' || stBarF === 'MENUNGGU_PENGGANTI') return true;
+      }
+      return false;
+    };
+
+    return {
+      defCab,
+      cabOf,
+      mergedMuts,
+      batchByCompId,
+      resolveBtMatch,
+      isKonsinyasiMut,
+      resolveMatchedFaktur,
+      isTukarBarangReturMut
+    };
+  }
+
+  function _buildLapBeliProductList(st, inRangeFn, searchQ) {
+    const meta = _buildLapBeliMeta(st);
+    const { cabOf, mergedMuts, resolveBtMatch, isKonsinyasiMut, resolveMatchedFaktur, isTukarBarangReturMut } = meta;
+    const mutasiBeli = mergedMuts.filter((m) => {
       if (!m || !_inFinBranchRec(m, st)) return false;
       const jm = String(m.jenis_mutasi || '').toUpperCase();
-      if (jm.includes('KONSINYASI') || String(m.jenis_penerimaan || '').trim().toUpperCase() === 'KONSINYASI') return false;
-      if (m.id_batch && konsinyasiBatchIdSet.has(String(m.id_batch).trim())) return false;
-      const mCab = cabOfBeliRec(m);
-      if (m.referensi_id) {
-        const refRaw = String(m.referensi_id).trim();
-        const refHead = refRaw.split(/\s+/)[0];
-        if (konsinyasiFakturRefSet.has(mCab + '|' + refRaw) || (refHead && konsinyasiFakturRefSet.has(mCab + '|' + refHead))) return false;
+      if (!(jm.includes('PEMBELIAN') || jm === 'BATAL_FAKTUR_PBF' || jm.includes('RETUR_PBF') || jm.includes('TUKAR_MASUK'))) return false;
+      if (inRangeFn && !inRangeFn(m.timestamp || m.tanggal || m.created_at)) return false;
+      const btMatch = resolveBtMatch(m, true);
+      if (isKonsinyasiMut(m, btMatch)) return false;
+      if (jm.includes('TUKAR_MASUK')) return false;
+      if (jm.includes('RETUR_PBF')) {
+        const { anyFaktur } = resolveMatchedFaktur(m, btMatch);
+        if (isTukarBarangReturMut(m, anyFaktur)) return false;
       }
-      if (m.no_faktur_pbf && konsinyasiFakturRefSet.has(mCab + '|' + String(m.no_faktur_pbf).trim())) return false;
-      return (jm.includes('PEMBELIAN') || jm === 'BATAL_FAKTUR_PBF' || jm.includes('RETUR_PBF')) && inRangeFn(m.timestamp || m.tanggal || m.created_at);
+      return true;
     });
     const prodMap = {};
     mutasiBeli.forEach((m) => {
@@ -9846,7 +10078,8 @@ S. 2 dd 1 tab p.c
           satuan: ob.satuan_dasar || 'Unit',
           qty: 0,
           nilai: 0,
-          fakturRefs: new Set()
+          fakturRefs: new Set(),
+          fakturCompRefs: new Set()
         };
       }
       const jm = String(m.jenis_mutasi || '').toUpperCase();
@@ -9856,27 +10089,23 @@ S. 2 dd 1 tab p.c
         const hm = String(m.catatan).match(/\[H_RETUR:\s*([\d.]+)\s*\]/i);
         if (hm && Number(hm[1]) > 0) unitCost = Number(hm[1]);
       }
-      const mIdBatch = m.id_batch ? String(m.id_batch).trim() : '';
-      const mCabRow = cabOfBeliRec(m);
-      const btDirect = mIdBatch ? batchByIdMap[mIdBatch] : null;
-      const btMatch = (btDirect && cabOfBeliRec(btDirect) === mCabRow)
-        ? btDirect
-        : ((st.stokBatch || []).find((b) => {
-          if (!b || !_inFinBranchRec(b, st)) return false;
-          if (cabOfBeliRec(b) !== mCabRow) return false;
-          if (mIdBatch && b.id_batch && String(b.id_batch).trim() !== mIdBatch) return false;
-          return String(b.id_obat) === String(id) && (!m.no_batch || String(b.no_batch) === String(m.no_batch));
-        }) || null);
+      const mCabRow = cabOf(m);
+      const btMatch = resolveBtMatch(m, true);
       if (unitCost <= 0 && btMatch) unitCost = Number(btMatch.hpp_beli || 0);
       if (unitCost <= 0) unitCost = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
       if (jm.includes('PEMBELIAN')) {
+        const addFakRef = (rawRef) => {
+          const clean = String(rawRef || '').trim();
+          if (!clean) return;
+          prodMap[id].fakturRefs.add(clean);
+          prodMap[id].fakturCompRefs.add(mCabRow + '|' + clean.toUpperCase());
+        };
         if (m.referensi_id) {
-          const refHead = String(m.referensi_id).trim().split(/\s+/)[0];
-          if (refHead) prodMap[id].fakturRefs.add(refHead);
+          addFakRef(String(m.referensi_id).trim().split(/\s+/)[0]);
         }
-        if (btMatch && btMatch.no_faktur_pbf) prodMap[id].fakturRefs.add(String(btMatch.no_faktur_pbf).trim());
-        if (btMatch && btMatch.id_beli) prodMap[id].fakturRefs.add(String(btMatch.id_beli).trim());
-        if (btMatch && btMatch.id_faktur) prodMap[id].fakturRefs.add(String(btMatch.id_faktur).trim());
+        if (btMatch && btMatch.no_faktur_pbf) addFakRef(btMatch.no_faktur_pbf);
+        if (btMatch && btMatch.id_beli) addFakRef(btMatch.id_beli);
+        if (btMatch && btMatch.id_faktur) addFakRef(btMatch.id_faktur);
       }
       prodMap[id].qty += deltaQ;
       prodMap[id].nilai += (deltaQ * unitCost);
@@ -9910,46 +10139,22 @@ S. 2 dd 1 tab p.c
 
   function _buildLapBeliReturSummary(st, inRangeFn, activeFakturs) {
     const fakturs = Array.isArray(activeFakturs) ? activeFakturs : [];
-    const fakLookup = new Map();
-    const allFakSupLookup = new Map();
-    const konsFakRefs = new Set();
-    (st.fakturPbf || []).forEach((f) => {
-      if (!f || !_inFinBranchRec(f, st)) return;
-      const sb = String(f.status_bayar || '').trim().toUpperCase();
-      const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
-      if (sb === 'KONSINYASI' || jp === 'KONSINYASI') {
-        [f.no_faktur_pbf, f.id_beli, f.id_faktur].filter(Boolean).forEach((k) => konsFakRefs.add(String(k).trim().toUpperCase()));
-      } else if (sb !== 'DIBATALKAN') {
-        [f.id_beli, f.no_faktur_pbf, f.id_faktur].filter(Boolean).forEach((k) => allFakSupLookup.set(String(k).trim().toUpperCase(), f));
-      }
-    });
-    fakturs.forEach((f) => {
-      const fKey = String(f.id_beli || f.no_faktur_pbf || f.id_faktur || '').trim();
-      [f.id_beli, f.no_faktur_pbf, f.id_faktur].filter(Boolean).forEach((k) => fakLookup.set(String(k).trim().toUpperCase(), { fKey, faktur: f }));
-    });
-    const batchById = new Map();
-    const konsBatchIds = new Set();
-    (st.stokBatch || []).forEach((b) => {
-      if (!b || !b.id_batch || !_inFinBranchRec(b, st)) return;
-      const bid = String(b.id_batch).trim();
-      batchById.set(bid, b);
-      const isK = String(b.is_konsinyasi || '').trim().toUpperCase();
-      if (b.is_konsinyasi === true || isK === 'YA' || isK === 'TRUE' || (b.no_faktur_pbf && konsFakRefs.has(String(b.no_faktur_pbf).trim().toUpperCase()))) {
-        konsBatchIds.add(bid);
-      }
-    });
+    const meta = _buildLapBeliMeta(st, fakturs);
+    const { defCab, mergedMuts, resolveBtMatch, isKonsinyasiMut, resolveMatchedFaktur, isTukarBarangReturMut } = meta;
     const mutReturByFakKey = Object.create(null);
     const unlinkedReturBySup = Object.create(null);
     const unlinkedSupMeta = Object.create(null);
     let totalMutRetur = 0;
-    _getMergedMutasiList(st).forEach((m) => {
+    mergedMuts.forEach((m) => {
       if (!m || !_inFinBranchRec(m, st)) return;
       const jm = String(m.jenis_mutasi || '').toUpperCase();
       if (!jm.includes('RETUR_PBF') || jm.includes('TUKAR') || jm === 'BATAL_FAKTUR_PBF') return;
-      if (jm.includes('KONSINYASI') || String(m.jenis_penerimaan || '').trim().toUpperCase() === 'KONSINYASI') return;
       if (inRangeFn && !inRangeFn(m.timestamp || m.tanggal || m.created_at)) return;
-      if (m.id_batch && konsBatchIds.has(String(m.id_batch).trim())) return;
-      const btMatch = m.id_batch ? batchById.get(String(m.id_batch).trim()) : null;
+      const btMatch = resolveBtMatch(m, false);
+      if (isKonsinyasiMut(m, btMatch)) return;
+      const { activeMatch: matched, anyFaktur: histFak } = resolveMatchedFaktur(m, btMatch);
+      const targetFak = (matched && matched.faktur) || histFak || null;
+      if (isTukarBarangReturMut(m, targetFak)) return;
       const ob = (st.masterObat || []).find((o) => String(o.id_obat) === String(m.id_obat)) || {};
       const qtyAbs = Math.abs(Number(m.qty_ubah || 0));
       if (qtyAbs <= 0) return;
@@ -9963,22 +10168,9 @@ S. 2 dd 1 tab p.c
       const val = Math.round(qtyAbs * unitCost);
       if (val <= 0) return;
       totalMutRetur += val;
-      const candRefs = [
-        m.no_faktur_pbf, m.id_beli, m.id_faktur,
-        btMatch && btMatch.no_faktur_pbf, btMatch && btMatch.id_beli,
-        m.referensi_id && String(m.referensi_id).trim().split(/\s+/)[0]
-      ].filter(Boolean).map((x) => String(x).trim().toUpperCase());
-      let matched = null;
-      for (const c of candRefs) {
-        if (fakLookup.has(c)) { matched = fakLookup.get(c); break; }
-      }
       if (matched) {
         mutReturByFakKey[matched.fKey] = (mutReturByFakKey[matched.fKey] || 0) + val;
       } else {
-        let histFak = null;
-        for (const c of candRefs) {
-          if (allFakSupLookup.has(c)) { histFak = allFakSupLookup.get(c); break; }
-        }
         const rawSupId = String(m.id_pbf || (btMatch && btMatch.id_pbf) || (histFak && histFak.id_pbf) || m.nama_pbf || (btMatch && btMatch.nama_pbf) || (histFak && histFak.nama_pbf) || '').trim();
         const rawSupNm = String(m.nama_pbf || (btMatch && btMatch.nama_pbf) || (histFak && histFak.nama_pbf) || '').trim();
         const supMeta = _resolveSupGroupMeta(st, rawSupId, rawSupNm);
@@ -9990,7 +10182,7 @@ S. 2 dd 1 tab p.c
     const linkedReturBySup = Object.create(null);
     const returBySup = Object.create(null);
     fakturs.forEach((f) => {
-      const fKey = String(f.id_beli || f.no_faktur_pbf || f.id_faktur || '').trim();
+      const fKey = _lapBeliFakCompKey(f, defCab);
       const bruto = Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0);
       const fieldRet = Math.max(0, Number(f.total_retur || f.retur_pembelian || f.nilai_retur || 0));
       const combinedRet = Math.min(bruto, Math.max(fieldRet, mutReturByFakKey[fKey] || 0));
@@ -10060,13 +10252,7 @@ S. 2 dd 1 tab p.c
       return true;
     };
 
-    const isRegularFaktur = (f) => {
-      if (!f) return false;
-      const sb = String(f.status_bayar || '').trim().toUpperCase();
-      const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
-      return sb !== 'DIBATALKAN' && sb !== 'KONSINYASI' && jp !== 'KONSINYASI';
-    };
-    const allFaktur = (st.fakturPbf || []).filter((f) => _inFinBranchRec(f, st) && isRegularFaktur(f) && inRange(_resolveFakturDateYmdFin(f)));
+    const allFaktur = (st.fakturPbf || []).filter((f) => _inFinBranchRec(f, st) && _isRegularActiveFakturBeli(f) && inRange(_resolveFakturDateYmdFin(f)));
     const sq = lapBeliSearchQ.trim().toLowerCase();
     const returSummary = _buildLapBeliReturSummary(st, inRange, allFaktur);
 
@@ -10084,10 +10270,23 @@ S. 2 dd 1 tab p.c
       prodList.forEach((p) => { totalBeli += p.nilai; });
       totalReturDisplayed = sq ? 0 : returSummary.totalMutRetur;
       if (sq) {
-        const matchedRefs = new Set();
-        prodList.forEach((p) => { if (p.fakturRefs) p.fakturRefs.forEach((r) => matchedRefs.add(String(r).trim().toUpperCase())); });
-        fakturCount = matchedRefs.size > 0
-          ? allFaktur.filter((f) => [f.no_faktur_pbf, f.id_beli, f.id_faktur].filter(Boolean).some((k) => matchedRefs.has(String(k).trim().toUpperCase()))).length
+        const defCabSub = _lapBeliDefCab();
+        const matchedCompRefs = new Set();
+        prodList.forEach((p) => {
+          if (p.fakturCompRefs) {
+            p.fakturCompRefs.forEach((r) => matchedCompRefs.add(String(r).trim().toUpperCase()));
+          } else if (p.fakturRefs) {
+            p.fakturRefs.forEach((r) => matchedCompRefs.add(String(r).trim().toUpperCase()));
+          }
+        });
+        fakturCount = matchedCompRefs.size > 0
+          ? allFaktur.filter((f) => {
+            const fCab = _lapBeliCabOf(f, defCabSub);
+            return [f.no_faktur_pbf, f.id_beli, f.id_faktur].filter(Boolean).some((k) => {
+              const up = String(k).trim().toUpperCase();
+              return matchedCompRefs.has(fCab + '|' + up) || matchedCompRefs.has(up);
+            });
+          }).length
           : 0;
       }
 
@@ -10169,8 +10368,9 @@ S. 2 dd 1 tab p.c
         return String(b.tgl_terima || b.tgl_faktur || b.created_at || '').localeCompare(String(a.tgl_terima || a.tgl_faktur || a.created_at || ''));
       });
 
+      const defCabLapBeli = _lapBeliDefCab();
       filteredFaktur.forEach((f) => {
-        const fKey = String(f.id_beli || f.no_faktur_pbf || f.id_faktur || '').trim();
+        const fKey = _lapBeliFakCompKey(f, defCabLapBeli);
         const bruto = Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0);
         const retVal = Math.min(bruto, Number(returSummary.returByFakKey[fKey] || 0));
         const netto = Math.max(0, bruto - retVal);
@@ -11100,7 +11300,7 @@ S. 2 dd 1 tab p.c
       .filter((o) => _isSipnapItemGol(o.golongan_bpom, golReq))
       .map((o) => {
         const sNow = useBatchSum
-          ? allBatches.filter((b) => String(b.id_obat) === String(o.id_obat) && _inFinBranchRec(b, sipBranchSt) && String(b.status_batch || 'AKTIF').toUpperCase() !== 'KARANTINA_ED').reduce((s, b) => s + Number(b.qty_sisa || 0), 0)
+          ? allBatches.filter((b) => String(b.id_obat) === String(o.id_obat) && _inFinBranchRec(b, sipBranchSt) && String(b.status_batch || 'AKTIF').trim().toUpperCase() === 'AKTIF' && !_isExcludedFinBatchStatus(b)).reduce((s, b) => s + Number(b.qty_sisa || 0), 0)
           : S().getTotalStok(o.id_obat);
         const itemMuts = muts.filter((m) => String(m.id_obat) === String(o.id_obat) && _inFinBranchRec(m, sipBranchSt));
         let deltaAfter = 0;
@@ -11901,12 +12101,7 @@ S. 2 dd 1 tab p.c
         { key: 'nilai', label: 'Nilai Pembelian (Rp)', type: 'currency', sum: true, width: 20 }
       ], rows, { sheetName: 'BeliPerProduk', subtitle: `${periodNote} | ${rows.length} produk` });
     }
-    const allAktifFak = (st.fakturPbf || []).filter((f) => {
-      if (!_inFinBranchRec(f, st)) return false;
-      const sb = String(f.status_bayar || '').trim().toUpperCase();
-      const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
-      return sb !== 'DIBATALKAN' && sb !== 'KONSINYASI' && jp !== 'KONSINYASI' && inRange(_resolveFakturDateYmdFin(f));
-    });
+    const allAktifFak = (st.fakturPbf || []).filter((f) => _inFinBranchRec(f, st) && _isRegularActiveFakturBeli(f) && inRange(_resolveFakturDateYmdFin(f)));
     const expReturSummary = _buildLapBeliReturSummary(st, inRange, allAktifFak);
     if (activeMode === 'supplier') {
       const rows = _buildLapBeliSupplierRows(st, allAktifFak, expReturSummary, sq)
@@ -11934,9 +12129,10 @@ S. 2 dd 1 tab p.c
       if (db !== da) return db.localeCompare(da);
       return String(b.tgl_terima || b.tgl_faktur || b.created_at || '').localeCompare(String(a.tgl_terima || a.tgl_faktur || a.created_at || ''));
     });
+    const defCabExpBeli = _lapBeliDefCab();
     const rows = filteredFaktur.map((f, idx) => {
       const sisa = Number(f.sisa_hutang || 0);
-      const fKey = String(f.id_beli || f.no_faktur_pbf || f.id_faktur || '').trim();
+      const fKey = _lapBeliFakCompKey(f, defCabExpBeli);
       const bruto = Number(f.total_bruto || f.netto_hutang || f.sisa_hutang || 0);
       const retur = Math.min(bruto, Number(expReturSummary.returByFakKey[fKey] || 0));
       const total = Math.max(0, bruto - retur);
@@ -12185,6 +12381,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.savePosRoundingSettings = async () => {
+    if (_isPreviewReadOnlyFin()) return false;
     if (S().getRole && !['Pemilik', 'APJ'].includes(S().getRole())) {
       return global.toast('Akses dibatasi: hanya Pemilik atau APJ yang dapat mengubah pembulatan kasir POS.', 'warn');
     }
@@ -12672,6 +12869,8 @@ S. 2 dd 1 tab p.c
         .filter(Boolean));
       if (!pKeys.size) return;
       (st.detailPenjualan || []).filter((d) => d && [d.id_penjualan, d.id_transaksi, d.kode_penjualan, d.id_trx, d.no_invoice, d.no_nota, d.kode_trx].some((k) => k && pKeys.has(String(k).trim()))).forEach((d) => {
+        const netQ = Math.max(0, Number(d.qty || 0) - Number(d.qty_retur || 0));
+        if (netQ <= 0) return;
         if (d.id_obat && dStr && (!lastSoldMap[d.id_obat] || dStr > lastSoldMap[d.id_obat])) {
           lastSoldMap[d.id_obat] = dStr;
         }
@@ -21677,7 +21876,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.167.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.168.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -25432,6 +25631,7 @@ S. 2 dd 1 tab p.c
     _parseWitaDateMsFin,
     _buildLapPersediaanData,
     _buildLapBeliProductList,
+    _buildLapBeliReturSummary,
     _computeAnlBeliDataset,
     _isExcludedFinBatchStatus,
     _buildFakturKonsinyasiMapFin,

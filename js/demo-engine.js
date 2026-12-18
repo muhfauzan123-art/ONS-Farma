@@ -45,6 +45,72 @@
   };
   const _todayWitaDemo = () => _witaYmdDemo(new Date());
   const _addDaysWitaDemo = (n, baseMs) => _witaYmdDemo(new Date((Number.isFinite(baseMs) ? baseMs : Date.now()) + Number(n || 0) * 86400000));
+  function _toWitaIsoWithCurrentTimeDemo(ymdOrTs, nowDt) {
+    const refDt = (nowDt instanceof Date && !isNaN(nowDt.getTime())) ? nowDt : new Date();
+    const witaRef = new Date(refDt.getTime() + WITA_OFFSET_MS);
+    const curWitaTime = `${String(witaRef.getUTCHours()).padStart(2, '0')}:${String(witaRef.getUTCMinutes()).padStart(2, '0')}:${String(witaRef.getUTCSeconds()).padStart(2, '0')}`;
+    const fmtWitaIsoFromMs = (ms) => {
+      const w = new Date(ms + WITA_OFFSET_MS);
+      return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}T${String(w.getUTCHours()).padStart(2, '0')}:${String(w.getUTCMinutes()).padStart(2, '0')}:${String(w.getUTCSeconds()).padStart(2, '0')}+08:00`;
+    };
+    if (ymdOrTs instanceof Date && !isNaN(ymdOrTs.getTime())) {
+      return fmtWitaIsoFromMs(ymdOrTs.getTime());
+    }
+    const raw = String(ymdOrTs == null ? '' : ymdOrTs).trim();
+    if (!raw) return fmtWitaIsoFromMs(refDt.getTime());
+    const mTzIso = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})$/i);
+    if (mTzIso) {
+      const offNorm = mTzIso[7].toUpperCase() === 'Z'
+        ? 'Z'
+        : (mTzIso[7].includes(':') ? mTzIso[7] : (mTzIso[7].slice(0, 3) + ':' + mTzIso[7].slice(3)));
+      const canon = `${mTzIso[1]}-${mTzIso[2]}-${mTzIso[3]}T${mTzIso[4]}:${mTzIso[5]}:${mTzIso[6] || '00'}${offNorm}`;
+      const ms = Date.parse(canon);
+      if (Number.isFinite(ms)) return fmtWitaIsoFromMs(ms);
+    }
+    const mNaiveIso = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/);
+    if (mNaiveIso) {
+      return `${mNaiveIso[1]}-${mNaiveIso[2]}-${mNaiveIso[3]}T${mNaiveIso[4]}:${mNaiveIso[5]}:${mNaiveIso[6] || '00'}+08:00`;
+    }
+    const normYmd = _normalizeDateIsoDemo(raw);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(normYmd)) {
+      return `${normYmd}T${curWitaTime}+08:00`;
+    }
+    return fmtWitaIsoFromMs(refDt.getTime());
+  }
+  function _parseStrictDemoCalendarYmd(val, fieldLabel) {
+    const lbl = fieldLabel || 'tanggal';
+    const throwBad = (msg) => {
+      const err = new Error(msg);
+      err.statusCode = 400;
+      throw err;
+    };
+    if (val instanceof Date) {
+      if (isNaN(val.getTime())) throwBad('Format ' + lbl + ' tidak valid (gunakan YYYY-MM-DD).');
+      return _witaYmdDemo(val);
+    }
+    const s = String(val === undefined || val === null ? '' : val).trim();
+    if (!s) throwBad('Format ' + lbl + ' tidak valid (gunakan YYYY-MM-DD).');
+    const mPlain = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (mPlain) {
+      const yr = Number(mPlain[1]), mo = Number(mPlain[2]), dy = Number(mPlain[3]);
+      const chk = new Date(Date.UTC(yr, mo - 1, dy));
+      if (chk.getUTCFullYear() !== yr || chk.getUTCMonth() !== mo - 1 || chk.getUTCDate() !== dy) {
+        throwBad('Tanggal ' + lbl + ' tidak valid: ' + s);
+      }
+      return s;
+    }
+    const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})T.*(?:Z|[+-]\d{2}:?\d{2})$/i);
+    if (mIso) {
+      const yr = Number(mIso[1]), mo = Number(mIso[2]), dy = Number(mIso[3]);
+      const chk = new Date(Date.UTC(yr, mo - 1, dy));
+      const parsedMs = Date.parse(s);
+      if (chk.getUTCFullYear() !== yr || chk.getUTCMonth() !== mo - 1 || chk.getUTCDate() !== dy || !Number.isFinite(parsedMs)) {
+        throwBad('Tanggal ' + lbl + ' tidak valid: ' + s);
+      }
+      return _witaYmdDemo(new Date(parsedMs));
+    }
+    throwBad('Format ' + lbl + ' tidak valid (gunakan YYYY-MM-DD): ' + s);
+  }
 
   function defaultProfilUsaha() {
     const seedWitaToday = _todayWitaDemo();
@@ -490,8 +556,15 @@
       return global.ONSStore.normalizeDateIso(val);
     }
     if (val === null || val === undefined) return '';
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      return _witaYmdDemo(val);
+    }
     const raw = String(val).trim();
     if (!raw || raw === '-') return '';
+    if (/^\d{4}-\d{2}-\d{2}[T ].*(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) {
+      const dtIso = new Date(raw);
+      if (!isNaN(dtIso.getTime())) return _witaYmdDemo(dtIso);
+    }
     let m = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
     if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
     m = raw.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:\s.*)?$/);
@@ -499,6 +572,14 @@
       let dy = Number(m[1]), mo = Number(m[2]), yr = Number(m[3]);
       if (mo > 12 && dy <= 12) { const tmp = dy; dy = mo; mo = tmp; }
       return `${yr}-${String(mo).padStart(2, '0')}-${String(dy).padStart(2, '0')}`;
+    }
+    m = raw.match(/^(\d{4})[-/.](\d{1,2})$/);
+    if (m) {
+      const yr = Number(m[1]), mo = Number(m[2]);
+      if (mo >= 1 && mo <= 12) {
+        const lastDay = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+        return `${yr}-${String(mo).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+      }
     }
     m = raw.match(/^(\d{1,2})[-/.](\d{4})$/);
     if (m) {
@@ -1682,6 +1763,12 @@
       });
     }
     if (kvKey === 'jadwal_kerja') return hasAny(['users:jadwal', 'users']);
+    if (kvKey === 'tele_refill') {
+      return uPerms.some((p) => {
+        const s = String(p || '');
+        return s === 'crm-wa' || s.indexOf('crm-wa:') === 0;
+      });
+    }
     return false;
   }
 
@@ -2193,7 +2280,7 @@
   function _extractDemoPeriodeFromTanggal(rawTgl) {
     const tgl = String(rawTgl == null ? '' : rawTgl).trim();
     if (!tgl) return '';
-    if (/^\d{4}-\d{2}-\d{2}T/.test(tgl)) {
+    if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(tgl)) {
       const wm = _witaMonthDemo(tgl);
       if (wm) return wm;
     }
@@ -2218,7 +2305,7 @@
     }
     const s = String(rawVal || '').trim();
     if (!s || s === '-') return '';
-    if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    if (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
       const wy = _witaYmdDemo(s);
       if (wy) return wy;
     }
@@ -2262,7 +2349,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.167.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.168.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2940,7 +3027,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.167.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.168.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -3614,7 +3701,20 @@
         errFmtDt.statusCode = 400;
         throw errFmtDt;
       }
-      const txIsoYmd = txDateRaw ? txDateRaw.slice(0, 10) : witaToday;
+      if (txDateRaw) {
+        const rawTxYmd = txDateRaw.slice(0, 10);
+        const rawParts = rawTxYmd.split('-').map(Number);
+        const rawUtc = Date.UTC(rawParts[0], rawParts[1] - 1, rawParts[2]);
+        const rawChk = new Date(rawUtc);
+        if (!Number.isFinite(rawUtc) || rawChk.getUTCFullYear() !== rawParts[0] || rawChk.getUTCMonth() !== rawParts[1] - 1 || rawChk.getUTCDate() !== rawParts[2]) {
+          const errCalDt = new Error('Tanggal transaksi tidak valid: ' + rawTxYmd);
+          errCalDt.statusCode = 400;
+          throw errCalDt;
+        }
+      }
+      const txIsoYmd = txDateRaw
+        ? (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(txDateRaw) ? (_witaYmdDemo(txDateRaw) || txDateRaw.slice(0, 10)) : txDateRaw.slice(0, 10))
+        : witaToday;
       if (txIsoYmd !== witaToday) {
         const tgParts = txIsoYmd.split('-').map(Number);
         const tgUtc = Date.UTC(tgParts[0], tgParts[1] - 1, tgParts[2]);
@@ -3644,8 +3744,8 @@
           }
         }
       }
-      const txNowIso = (txIsoYmd !== witaToday)
-        ? (/T\d{2}:\d{2}/.test(txDateRaw) ? txDateRaw : (txIsoYmd + 'T' + nowIso.slice(11)))
+      const txNowIso = (txIsoYmd !== witaToday || (txDateRaw && /T\d{2}:\d{2}/.test(txDateRaw)))
+        ? _toWitaIsoWithCurrentTimeDemo(txDateRaw || txIsoYmd, nowDt)
         : nowIso;
       const txPerDemo = (txIsoYmd !== witaToday) ? txIsoYmd.slice(0, 7) : witaMonthNow;
       _assertDemoPeriodNotLocked(db, txPerDemo, cabang);
@@ -4780,14 +4880,16 @@
       }
       const jenisPenerimaan = String(d.jenis_penerimaan || 'BELI_PUTUS').toUpperCase() === 'KONSINYASI' ? 'KONSINYASI' : 'BELI_PUTUS';
       const isKonsinyasi = jenisPenerimaan === 'KONSINYASI';
-      const reqStatus = String(d.status_bayar || 'BELUM_LUNAS').trim().toUpperCase();
+      const reqStatus = (d.status_bayar !== undefined && d.status_bayar !== null) ? String(d.status_bayar).trim().toUpperCase() : '';
       if (reqStatus === 'DIBATALKAN' || reqStatus === 'BATAL') {
         const errCancFak = new Error('Status bayar "' + reqStatus + '" tidak dapat digunakan saat input faktur PBF baru.');
         errCancFak.statusCode = 400;
         throw errCancFak;
       }
-      const rawBayarAwal = (d.bayar_awal !== undefined && d.bayar_awal !== '') ? d.bayar_awal : ((d.dp_bayar !== undefined && d.dp_bayar !== '') ? d.dp_bayar : undefined);
-      const bayarAwal = isKonsinyasi ? 0 : Math.min(netto, Math.max(0, Number(rawBayarAwal !== undefined ? rawBayarAwal : (reqStatus === 'LUNAS' ? netto : (d.sisa_hutang !== undefined ? Math.max(0, netto - Number(d.sisa_hutang || 0)) : 0)))));
+      const rawBayarAwal = (d.bayar_awal !== undefined && d.bayar_awal !== '') ? d.bayar_awal : ((d.dp_bayar !== undefined && d.dp_bayar !== '') ? d.dp_bayar : 0);
+      const bayarAwal = (!isKonsinyasi && reqStatus === 'LUNAS')
+        ? netto
+        : (!isKonsinyasi ? Math.min(netto, Math.max(0, Number(rawBayarAwal || 0))) : 0);
       const metBeliPre = d.metode_bayar || 'TRANSFER_BANK';
       const akTagPre = String(d.id_akun || '').trim() || _resolveDemoCashAccountTag(metBeliPre);
       if (role !== 'Pemilik' && role !== 'APJ' && !isKonsinyasi && (bayarAwal > 0 || reqStatus === 'LUNAS')) {
@@ -4801,10 +4903,11 @@
         const spvFak = _verifyDemoSupPin(db, pinFakReq, d.supervisor_username || d.username, userId, cabang);
         if (!spvFak) throw new Error('PIN Otorisasi APJ/Pemilik salah (Demo PIN: 123456).');
       }
-      const sisaHutang = isKonsinyasi ? 0 : (d.sisa_hutang !== undefined ? Math.max(0, Number(d.sisa_hutang)) : Math.max(0, netto - bayarAwal));
-      const statusBayar = isKonsinyasi ? 'KONSINYASI' : (sisaHutang === 0 ? 'LUNAS' : (bayarAwal > 0 ? 'SEBAGIAN' : (d.status_bayar || 'BELUM_LUNAS')));
+      const sisaHutang = isKonsinyasi ? 0 : Math.max(0, netto - bayarAwal);
+      const statusBayar = isKonsinyasi ? 'KONSINYASI' : ((netto - bayarAwal) <= 0 ? 'LUNAS' : (bayarAwal > 0 ? 'SEBAGIAN' : (reqStatus || 'BELUM_LUNAS')));
       const fakPeriode = _extractDemoPeriodeFromTanggal(d.tgl_faktur) || witaMonthNow;
-      const fakPayPeriode = _extractDemoPeriodeFromTanggal(d.tgl_bayar) || witaMonthNow;
+      const tglBayarIn = (d.tgl_bayar !== undefined && d.tgl_bayar !== null && String(d.tgl_bayar).trim() !== '') ? _parseStrictDemoCalendarYmd(d.tgl_bayar, 'tgl_bayar') : '';
+      const fakPayPeriode = tglBayarIn ? (_extractDemoPeriodeFromTanggal(tglBayarIn) || witaMonthNow) : witaMonthNow;
       const fakLockCab = (role === 'Pemilik' && d.cabang_id) ? String(d.cabang_id).trim() : cabang;
       _assertDemoPeriodNotLocked(db, fakPeriode, fakLockCab);
       if (!isKonsinyasi && (bayarAwal > 0 || reqStatus === 'LUNAS' || Number(d.bayar_awal || d.dp_bayar || 0) > 0)) {
@@ -5002,11 +5105,13 @@
       if (!isKonsinyasi && bayarAwal > 0) {
         const metBeli = d.metode_bayar || 'TRANSFER_BANK';
         const akTag = String(d.id_akun || '').trim() || _resolveDemoCashAccountTag(metBeli);
+        const rawPayDateSrc = (d.tgl_bayar !== undefined && d.tgl_bayar !== null && String(d.tgl_bayar).trim() !== '') ? d.tgl_bayar : witaToday;
+        const tglBayarNorm = _normDemoDatePreview(rawPayDateSrc) || witaToday;
         jrnFak = {
-          id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: f.cabang_id || cabFak,
+          id_jurnal: 'JRN-' + Date.now(), tanggal: _toWitaIsoWithCurrentTimeDemo(tglBayarNorm, nowDt), cabang_id: f.cabang_id || cabFak,
           jenis_trx: 'KELUAR_PEMBELIAN_PBF', kategori: f.status_bayar === 'LUNAS' ? 'Pembayaran Faktur PBF Tunai/Lunas' : ('Uang Muka Faktur PBF (' + noFakIn + ')'),
           nominal: bayarAwal, metode: metBeli, referensi_id: noFakIn + ' [AKUN:' + akTag + ']',
-          periode_bulan: _extractDemoPeriodeFromTanggal(d.tgl_bayar || f.tgl_faktur || witaToday) || witaMonthNow, status_lock: 'TERBUKA', user_id: userId
+          periode_bulan: tglBayarNorm.slice(0, 7) || _extractDemoPeriodeFromTanggal(rawPayDateSrc) || witaMonthNow, status_lock: 'TERBUKA', user_id: userId
         };
         db.jurnal_keuangan.push(jrnFak);
       }
@@ -5279,7 +5384,9 @@
         eOver.statusCode = 400;
         throw eOver;
       }
-      const perRetBar = String(d.tanggal || '').trim() ? (_extractDemoPeriodeFromTanggal(d.tanggal) || String(d.tanggal).trim().slice(0, 7)) : witaMonthNow;
+      const hasRetDate = d.tanggal !== undefined && d.tanggal !== null && String(d.tanggal).trim() !== '';
+      const tglRetur = hasRetDate ? _parseStrictDemoCalendarYmd(d.tanggal, 'tanggal retur BAR-PBF') : witaToday;
+      const perRetBar = tglRetur.slice(0, 7);
       _assertDemoPeriodNotLocked(db, perRetBar, b.cabang_id || cabang);
       const cut = Math.min(availPool, reqQty);
       if (useKar) {
@@ -5311,6 +5418,7 @@
       });
       let replacementBatch = null;
       if (metode === 'TUKAR_BARANG' && d.no_batch_pengganti && d.ed_pengganti) {
+        const repEdNorm = _normalizeDateIsoDemo(d.ed_pengganti) || String(d.ed_pengganti).slice(0, 10);
         let repIsKons = String(b.is_konsinyasi || '').toUpperCase() === 'YA' || String(b.is_konsinyasi || '') === 'true';
         if (!repIsKons && b.no_faktur_pbf && Array.isArray(db.faktur_pbf)) {
           repIsKons = db.faktur_pbf.some((f) => f && String(f.no_faktur_pbf || '') === String(b.no_faktur_pbf) && (String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(f.status_bayar || '').toUpperCase() === 'KONSINYASI'));
@@ -5320,12 +5428,14 @@
           cabang_id: brRet,
           id_obat: b.id_obat,
           no_batch: String(d.no_batch_pengganti).trim().toUpperCase(),
-          tgl_kadaluarsa: String(d.ed_pengganti),
+          tgl_kadaluarsa: repEdNorm,
           qty_sisa: cut,
+          qty_awal: cut,
           qty_karantina: 0,
           hpp_beli: unitReturPrice || Number(b.hpp_beli || 0),
           no_faktur_pbf: noBar + '-PENGGANTI',
           status_batch: 'AKTIF',
+          no_sp: b.no_sp || '-',
           is_konsinyasi: repIsKons ? 'YA' : 'TIDAK',
           id_pbf: d.supplier || b.id_pbf || '',
           updated_at: nowIso
@@ -5346,16 +5456,19 @@
         const metRetDemo = akRetDemoUp === 'KAS-01' ? 'TUNAI'
           : (akRetDemoUp === 'WALLET-01' ? 'QRIS'
             : (akRetDemoUp === 'KAS-02' ? 'BRANKAS' : 'TRANSFER'));
+        const retJrnSrc = (hasRetDate && !(d.tanggal instanceof Date) && /T\d{2}:\d{2}/.test(String(d.tanggal).trim()))
+          ? String(d.tanggal).trim()
+          : tglRetur;
         jurnalRefund = {
           id_jurnal: 'JRN-RET-' + Date.now(),
-          tanggal: (d.tanggal || isoToday) + 'T' + nowIso.slice(11),
+          tanggal: _toWitaIsoWithCurrentTimeDemo(retJrnSrc, nowDt),
           cabang_id: brRet,
           jenis_trx: 'MASUK_RETUR_PBF',
           kategori: 'Refund Retur PBF ' + noBar + (d.supplier ? (' (' + d.supplier + ')') : ''),
           nominal: val,
           metode: metRetDemo,
           referensi_id: noBar + ' [AKUN:' + akunKas + ']',
-          periode_bulan: _extractDemoPeriodeFromTanggal(d.tanggal || witaToday) || witaMonthNow,
+          periode_bulan: perRetBar,
           status_lock: 'TERBUKA',
           user_id: userId
         };
@@ -5818,7 +5931,7 @@
         } else {
           if (t.shift_id && closedIdsDemo.has(String(t.shift_id))) return;
           const tRaw = String(t.tanggal || '').trim();
-          const tWitaYmd = /^\d{4}-\d{2}-\d{2}T/.test(tRaw) ? _witaYmdDemo(tRaw) : '';
+          const tWitaYmd = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(tRaw) ? _witaYmdDemo(tRaw) : (/^\d{4}-\d{2}-\d{2}T/.test(tRaw) ? tRaw.slice(0, 10) : '');
           const startDateOnly = startTs.slice(0, 10);
           if (latestClosedMsToday > 0) {
             const tMsWin = _parseShiftTsMs(tRaw);
@@ -7591,7 +7704,7 @@
       const sentToday = {};
       db.reminder_log.forEach((r) => {
         const tStr = String(r.TglKirim || '');
-        const rWita = tStr.length >= 10 ? (/^\d{4}-\d{2}-\d{2}T/.test(tStr) ? _witaYmdDemo(tStr) : tStr.slice(0, 10)) : '';
+        const rWita = tStr.length >= 10 ? (/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(tStr) ? _witaYmdDemo(tStr) : tStr.slice(0, 10)) : '';
         if (rWita === witaToday && r.ID_Tagihan) {
           sentToday[String(r.ID_Tagihan) + '|' + String(r.Jenis || '')] = true;
         }
@@ -8246,7 +8359,7 @@
           mutatedVoidStock.push(mutVoidRow);
         } else if (isExpiredBatch || isQuarantineBatch) {
           b.qty_karantina = Number(b.qty_karantina || 0) + addR;
-          if (isExpiredBatch) b.status_batch = 'KARANTINA_ED';
+          if (isExpiredBatch && !isQuarantineBatch && Number(b.qty_sisa || 0) <= 0) b.status_batch = 'KARANTINA_ED';
           b.updated_at = nowIso;
           const mutVoidRow = {
             id_mutasi: 'MUT-' + Date.now() + Math.random().toString(36).slice(2, 4),
@@ -8897,12 +9010,21 @@
       };
       const byWa = db.crm_kontak.find((x) => _normWa62Crm(x.no_wa_62 || x.no_wa || x.no_wa_08 || '') === p62 && (String(x.cabang_id || 'ONS-01').trim() || 'ONS-01') === targetCabCrm);
       const existingRow = byId || byWa || null;
-      const existingIsOptOut = Boolean(existingRow && (String(existingRow.status_aktif || '') === 'OPT_OUT' || String(existingRow.opt_out || '').toUpperCase() === 'YA'));
-      const nextStatusAktif = (!byId && existingIsOptOut)
-        ? 'OPT_OUT'
-        : ((existingIsOptOut && d.status_aktif === undefined && d.opt_out === undefined)
-          ? 'OPT_OUT'
-          : (d.status_aktif || (String(d.opt_out || '').toUpperCase() === 'YA' ? 'OPT_OUT' : (existingRow ? (existingRow.status_aktif || 'OPT_IN') : 'OPT_IN'))));
+      const existingIsOptOut = Boolean(existingRow && (String(existingRow.opt_out || '').trim().toUpperCase() === 'YA' || String(existingRow.status_aktif || '').trim().toUpperCase() === 'OPT_OUT'));
+      const reqOptOutUp = (d.opt_out !== undefined && d.opt_out !== null && String(d.opt_out).trim() !== '') ? String(d.opt_out).trim().toUpperCase() : '';
+      const reqStatusAktifUp = (d.status_aktif !== undefined && d.status_aktif !== null && String(d.status_aktif).trim() !== '') ? String(d.status_aktif).trim().toUpperCase() : '';
+      const nextOptOut = (!byId && existingIsOptOut)
+        ? 'YA'
+        : (reqOptOutUp === 'YA'
+          ? 'YA'
+          : (reqOptOutUp === 'TIDAK'
+            ? 'TIDAK'
+            : (reqStatusAktifUp === 'OPT_OUT'
+              ? 'YA'
+              : (reqStatusAktifUp === 'OPT_IN'
+                ? 'TIDAK'
+                : (existingIsOptOut ? 'YA' : 'TIDAK')))));
+      const nextStatusAktif = nextOptOut === 'YA' ? 'OPT_OUT' : 'OPT_IN';
       const crmCatVal = d.catatan_medis !== undefined ? d.catatan_medis : (d.catatan !== undefined ? d.catatan : ((existingRow && (existingRow.catatan_medis || existingRow.catatan)) || ''));
       const item = Object.assign({}, existingRow || {}, {
         id_kontak: existingRow ? existingRow.id_kontak : (reqId || ('CRM-' + Date.now().toString().slice(-5))),
@@ -8915,7 +9037,7 @@
         catatan: crmCatVal,
         catatan_medis: crmCatVal,
         status_aktif: nextStatusAktif,
-        opt_out: nextStatusAktif === 'OPT_OUT' ? 'YA' : 'TIDAK',
+        opt_out: nextOptOut,
         tgl_gabung: (existingRow && existingRow.tgl_gabung) || isoToday,
         terakhir_dikirim: (existingRow && existingRow.terakhir_dikirim) || ''
       });
@@ -9799,7 +9921,7 @@
             if (d.tanggal) {
               const isDateOnlyReqDemo = /^\d{4}-\d{2}-\d{2}$/.test(String(d.tanggal).trim());
               const oldJrnDemoStr = String(matchedPoctJrn.tanggal || '').trim();
-              const oldJrnDemoYmd = /^\d{4}-\d{2}-\d{2}T/.test(oldJrnDemoStr) ? (_witaYmdDemo(oldJrnDemoStr) || oldJrnDemoStr.slice(0, 10)) : oldJrnDemoStr.slice(0, 10);
+              const oldJrnDemoYmd = /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(oldJrnDemoStr) ? (_witaYmdDemo(oldJrnDemoStr) || oldJrnDemoStr.slice(0, 10)) : oldJrnDemoStr.slice(0, 10);
               if (!isDateOnlyReqDemo || /^\d{4}-\d{2}-\d{2}$/.test(oldJrnDemoStr) || oldJrnDemoYmd !== targetTanggalPoctStr) {
                 matchedPoctJrn.tanggal = poctJrnTanggalDemo;
               }
@@ -10041,21 +10163,59 @@
         const baseRef = String(j.referensi_id || '').replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
         if (baseRef) jSet.add(String(j.jenis_trx || '').toUpperCase() + '|' + baseRef);
       });
-      (db.penjualan || []).forEach((t) => {
+      (db.penjualan || []).forEach((t, tIdx) => {
         const tMetUp = String(t.metode_bayar || '').toUpperCase();
-        if (t.status_trx !== 'RETUR' && tMetUp !== 'PIUTANG' && tMetUp !== 'TEMPO' && Number(t.grand_total || 0) > 0 && t.no_invoice) {
+        const grand = Number(t.grand_total || 0);
+        if (t.status_trx !== 'RETUR' && tMetUp !== 'PIUTANG' && tMetUp !== 'TEMPO' && grand > 0 && t.no_invoice) {
           if (!jSet.has('MASUK_PENJUALAN|' + t.no_invoice) && !jSet.has('PENJUALAN_POS|' + t.no_invoice)) {
             issues.push('Nota POS ' + t.no_invoice + ' belum memiliki jurnal MASUK_PENJUALAN');
             if (!dryRun) {
-              const m = String(t.metode_bayar || 'TUNAI').toUpperCase();
-              const tag = _resolveDemoCashAccountTag(m);
-              db.jurnal_keuangan.push({
-                id_jurnal: 'JRN-FIX-' + Date.now(), tanggal: t.tanggal || nowIso, cabang_id: t.cabang_id || 'ONS-01',
-                jenis_trx: 'MASUK_PENJUALAN', kategori: t.channel || 'POS Kasir', nominal: Number(t.grand_total || 0),
-                metode: t.metode_bayar || 'TUNAI', referensi_id: t.no_invoice + ' [AKUN:' + tag + ']', periode_bulan: _extractDemoPeriodeFromTanggal(t.tanggal || witaToday) || witaMonthNow,
-                status_lock: 'TERBUKA', user_id: t.kasir_id || 'SYSTEM_SYNC'
-              });
-              jurnalBackfilled++;
+              const jBaseTs = Date.now() + '-' + tIdx;
+              const jCab = t.cabang_id || 'ONS-01';
+              const jTgl = t.tanggal || nowIso;
+              const jKat = t.channel || 'POS Kasir';
+              const jPer = _extractDemoPeriodeFromTanggal(t.tanggal || witaToday) || witaMonthNow;
+              const jUid = t.kasir_id || 'SYSTEM_SYNC';
+              if (tMetUp === 'SPLIT') {
+                const sp = _parseDemoSplitParts(t.detail_split, grand);
+                if (sp.cashPart > 0) {
+                  db.jurnal_keuangan.push({
+                    id_jurnal: 'JRN-FIX-' + jBaseTs + '-C', tanggal: jTgl, cabang_id: jCab,
+                    jenis_trx: 'MASUK_PENJUALAN', kategori: jKat, nominal: sp.cashPart,
+                    metode: 'TUNAI', referensi_id: t.no_invoice + ' [AKUN:KAS-01]', periode_bulan: jPer,
+                    status_lock: 'TERBUKA', user_id: jUid
+                  });
+                  jurnalBackfilled++;
+                }
+                if (sp.qrisPart > 0) {
+                  db.jurnal_keuangan.push({
+                    id_jurnal: 'JRN-FIX-' + jBaseTs + '-QR', tanggal: jTgl, cabang_id: jCab,
+                    jenis_trx: 'MASUK_PENJUALAN', kategori: jKat, nominal: sp.qrisPart,
+                    metode: 'QRIS', referensi_id: t.no_invoice + ' [AKUN:WALLET-01]', periode_bulan: jPer,
+                    status_lock: 'TERBUKA', user_id: jUid
+                  });
+                  jurnalBackfilled++;
+                }
+                if (sp.transferPart > 0) {
+                  db.jurnal_keuangan.push({
+                    id_jurnal: 'JRN-FIX-' + jBaseTs + '-TR', tanggal: jTgl, cabang_id: jCab,
+                    jenis_trx: 'MASUK_PENJUALAN', kategori: jKat, nominal: sp.transferPart,
+                    metode: 'TRANSFER', referensi_id: t.no_invoice + ' [AKUN:BANK-01]', periode_bulan: jPer,
+                    status_lock: 'TERBUKA', user_id: jUid
+                  });
+                  jurnalBackfilled++;
+                }
+              } else {
+                const m = tMetUp || 'TUNAI';
+                const tag = _resolveDemoCashAccountTag(m);
+                db.jurnal_keuangan.push({
+                  id_jurnal: 'JRN-FIX-' + jBaseTs, tanggal: jTgl, cabang_id: jCab,
+                  jenis_trx: 'MASUK_PENJUALAN', kategori: jKat, nominal: grand,
+                  metode: t.metode_bayar || 'TUNAI', referensi_id: t.no_invoice + ' [AKUN:' + tag + ']', periode_bulan: jPer,
+                  status_lock: 'TERBUKA', user_id: jUid
+                });
+                jurnalBackfilled++;
+              }
             }
           }
         }

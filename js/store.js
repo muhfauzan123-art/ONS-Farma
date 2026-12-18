@@ -1219,6 +1219,9 @@
   }
 
   function setMultiBranchMode(enabled, branchCodes) {
+    if (AppState && AppState._isLocalBackupPreview) {
+      return { multi_cabang: Boolean(AppState.multiCabangAktif), branches: getActiveBranches(), blockedPreview: true };
+    }
     const on = !!enabled;
     AppState.multiCabangAktif = on;
     try { localStorage.setItem(MULTI_BRANCH_KEY, on ? '1' : '0'); } catch (e) {}
@@ -4622,11 +4625,14 @@
   }
 
   function savePosRoundingConfig(cfg) {
+    if (AppState && AppState._isLocalBackupPreview) return false;
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(POS_ROUNDING_KEY, JSON.stringify(cfg || { nominal: 100, arah: 'terdekat' }));
+        return true;
       }
     } catch (e) {}
+    return false;
   }
 
   function calculateRounding(amount, cfg) {
@@ -5004,7 +5010,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.167.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.168.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5458,7 +5464,8 @@
   }
 
   function markObatPriceChanged(idObat, oldPrice, newPrice) {
-    if (!idObat) return;
+    if (!idObat) return false;
+    if (AppState && AppState._isLocalBackupPreview) return false;
     const todayIso = witaYmd(0);
     const log = getPriceChangedLog();
     log[idObat] = {

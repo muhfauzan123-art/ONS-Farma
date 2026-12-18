@@ -115,19 +115,51 @@
       return true;
     });
   };
+  function _inInvBranchRec(rec, st) {
+    if (!rec || typeof rec !== 'object') return false;
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCab = String((st && st.cabangId) || '').trim();
+    if (!curCab || curCab.toUpperCase() === 'ALL') return true;
+    const recCab = String(rec.cabang_id || defBr).trim() || defBr;
+    return recCab === curCab;
+  }
+  const _isCanceledBatchInv = (b) => ['DIBATALKAN', 'BATAL'].includes(String((b && b.status_batch) || '').trim().toUpperCase());
+  const _isKonsinyasiFlagInv = (rec) => {
+    if (!rec || typeof rec !== 'object') return false;
+    const fk = String(rec.is_konsinyasi || '').trim().toUpperCase();
+    const jp = String(rec.jenis_penerimaan || '').trim().toUpperCase();
+    const sb = String(rec.status_bayar || '').trim().toUpperCase();
+    return fk === 'YA' || fk === 'TRUE' || fk === '1' || rec.is_konsinyasi === true || jp === 'KONSINYASI' || sb === 'KONSINYASI';
+  };
   const _getCanceledFakturNosInv = (st) => new Set(
     (Array.isArray(st && st.fakturPbf) ? st.fakturPbf : [])
-      .filter(_isCanceledFakturInv)
+      .filter((f) => _inInvBranchRec(f, st) && _isCanceledFakturInv(f))
       .map((f) => String(f.no_faktur_pbf || f.id_beli || f.id_faktur || '').trim())
       .filter(Boolean)
   );
+  const _getCanceledFakturBranchKeysInv = (st) => {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const out = new Set();
+    (Array.isArray(st && st.fakturPbf) ? st.fakturPbf : []).forEach((f) => {
+      if (!f || !_inInvBranchRec(f, st) || !_isCanceledFakturInv(f)) return;
+      const fCab = String(f.cabang_id || defBr).trim() || defBr;
+      [f.no_faktur_pbf, f.id_beli, f.id_faktur].forEach((k) => {
+        const ks = String(k || '').trim();
+        if (ks) out.add(fCab + '|' + ks);
+      });
+    });
+    return out;
+  };
   const _filterActiveKonsItemsInv = (st, items, pbfFilter, qLower) => {
-    const canceledNos = _getCanceledFakturNosInv(st);
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const canceledKeys = _getCanceledFakturBranchKeysInv(st);
     return (Array.isArray(items) ? items : []).filter((it) => {
-      if (['DIBATALKAN', 'BATAL'].includes(String((it && it.status_batch) || '').trim().toUpperCase())) return false;
-      const noF = String((it && it.no_faktur_pbf) || '').trim();
-      if (noF && canceledNos.has(noF)) return false;
-      if (pbfFilter && String((it && it.id_pbf) || '') !== pbfFilter) return false;
+      if (!it || !_inInvBranchRec(it, st)) return false;
+      if (_isCanceledBatchInv(it)) return false;
+      const itCab = String(it.cabang_id || defBr).trim() || defBr;
+      const noF = String(it.no_faktur_pbf || '').trim();
+      if (noF && canceledKeys.has(itCab + '|' + noF)) return false;
+      if (pbfFilter && String(it.id_pbf || '') !== pbfFilter) return false;
       if (qLower) {
         const hay = `${it.nama_dagang || ''} ${it.no_batch || ''} ${it.id_pbf || ''} ${it.no_faktur_pbf || ''}`.toLowerCase();
         if (!hay.includes(qLower)) return false;
@@ -135,6 +167,303 @@
       return true;
     });
   };
+  const KONSINYASI_INV_COOLDOWN_MS = 15000;
+  let _invKonsinyasiRefreshState = {
+    inflight: null,
+    inflightCab: '',
+    reqGen: 0,
+    lastAttemptTs: 0,
+    lastAttemptCab: '',
+    lastAttemptWasStale: false,
+    lastAttemptApiEpoch: '',
+    lastCab: '',
+    lastSummaryRef: null,
+    hadCache: false,
+    hadCacheCab: ''
+  };
+  function _isKonsinyasiSummaryStaleOrWrongBranch(st) {
+    if (!st) return true;
+    const sum = st.konsinyasiSummary;
+    if (!sum || typeof sum !== 'object' || !Array.isArray(sum.items)) return true;
+    if (st._konsinyasiSummaryStale || sum._stale) return true;
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCab = String(st.cabangId || defBr).trim() || defBr;
+    const sumCab = sum._cabang_id ? String(sum._cabang_id).trim() : '';
+    if (sumCab && sumCab !== curCab) return true;
+    if (_invKonsinyasiRefreshState.lastSummaryRef === sum && _invKonsinyasiRefreshState.lastCab && _invKonsinyasiRefreshState.lastCab !== curCab) return true;
+    if (curCab.toUpperCase() !== 'ALL' && sum.items.length > 0 && sum.items.every((it) => it && !_inInvBranchRec(it, st))) {
+      return true;
+    }
+    return false;
+  }
+  function _buildKonsinyasiItemFromBatchInv(b, opts) {
+    const o = opts || {};
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const ob = o.ob || {};
+    const fRef = o.fRef || {};
+    const ki = o.existingKi || null;
+    const canSeeCost = o.canSeeCost !== undefined ? Boolean(o.canSeeCost) : Boolean(S().canSeeFinancialCost && S().canSeeFinancialCost());
+    const qtySisa = Math.max(0, Number((b && b.qty_sisa) || 0));
+    const qtyReturSup = Math.max(Number(o.returSup || 0), Number((ki && ki.qty_retur_supplier) || 0));
+    const soldFromDet = Math.max(0, Number(o.soldFromDet || 0));
+    const qtyTerjual = ki ? Math.max(0, Number(ki.qty_terjual !== undefined ? ki.qty_terjual : soldFromDet)) : soldFromDet;
+    const settledFromList = Math.max(0, Number(o.settledFromList || 0));
+    const qtyDisettle = Math.min(qtyTerjual, ki ? Math.max(settledFromList, Number(ki.qty_disettle || 0)) : settledFromList);
+    const qtyBelumBayar = Math.max(0, qtyTerjual - qtyDisettle);
+    const hpp = Math.max(0, Number((b && b.hpp_beli) || (ki && ki.hpp_beli) || (canSeeCost ? (ob.hpp_avg || ob.hpp_terakhir) : 0) || 0));
+    const tagihanBelumBayar = (ki && ki.qty_belum_bayar === qtyBelumBayar && ki.tagihan_belum_bayar !== undefined)
+      ? Math.max(0, Number(ki.tagihan_belum_bayar || 0))
+      : (qtyBelumBayar * hpp);
+    const nilaiSudahDibayar = (ki && ki.qty_disettle === qtyDisettle && ki.nilai_sudah_dibayar !== undefined)
+      ? Math.max(0, Number(ki.nilai_sudah_dibayar || 0))
+      : (qtyDisettle * hpp);
+    const qtyAwal = Math.max(
+      qtySisa + qtyTerjual + qtyReturSup,
+      Number((b && b.qty_awal) || 0),
+      Number(o.masukQty || 0),
+      Number((ki && ki.qty_awal) || 0)
+    );
+    const tglTerima = (b && b.tgl_terima) || (fRef && (fRef.tgl_terima || fRef.tgl_faktur)) || (ki && ki.tgl_terima) || '';
+    return {
+      id_batch: b.id_batch,
+      cabang_id: b.cabang_id || fRef.cabang_id || defBr,
+      id_obat: b.id_obat,
+      nama_dagang: ob.nama_dagang || (ki && ki.nama_dagang) || b.id_obat,
+      satuan_dasar: ob.satuan_dasar || ob.satuan_1 || (ki && ki.satuan_dasar) || 'Unit',
+      no_batch: b.no_batch || '',
+      tgl_kadaluarsa: b.tgl_kadaluarsa || '',
+      tgl_terima: tglTerima,
+      no_faktur_pbf: b.no_faktur_pbf || fRef.no_faktur_pbf || '',
+      id_pbf: b.id_pbf || fRef.id_pbf || (ki && ki.id_pbf) || 'Supplier Konsinyasi',
+      qty_awal: qtyAwal,
+      qty_terjual: qtyTerjual,
+      qty_retur_supplier: qtyReturSup,
+      qty_sisa: qtySisa,
+      qty_disettle: qtyDisettle,
+      qty_belum_bayar: qtyBelumBayar,
+      hpp_beli: hpp,
+      tagihan_belum_bayar: tagihanBelumBayar,
+      nilai_sudah_dibayar: nilaiSudahDibayar,
+      status_batch: b.status_batch || 'AKTIF'
+    };
+  }
+  function _buildLocalKonsinyasiFallbackItems(st) {
+    if (!st) return [];
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCab = String(st.cabangId || defBr).trim() || defBr;
+    const isAllCab = curCab.toUpperCase() === 'ALL';
+    const canSeeCost = Boolean(S().canSeeFinancialCost && S().canSeeFinancialCost());
+    const fakturKonsMap = Object.create(null);
+    const cancelledFakSet = new Set();
+    (Array.isArray(st.fakturPbf) ? st.fakturPbf : []).forEach((f) => {
+      if (!f || !_inInvBranchRec(f, st)) return;
+      const fCab = String(f.cabang_id || defBr).trim() || defBr;
+      const noF = String(f.no_faktur_pbf || '').trim();
+      if (!noF) return;
+      const compKey = fCab + '|' + noF;
+      if (_isCanceledFakturInv(f)) {
+        cancelledFakSet.add(compKey);
+        return;
+      }
+      if (_isKonsFakturInv(f)) fakturKonsMap[compKey] = f;
+    });
+    const obMap = new Map();
+    (Array.isArray(st.masterObat) ? st.masterObat : []).forEach((o) => {
+      if (o && o.id_obat) obMap.set(String(o.id_obat).trim(), o);
+    });
+    const validSaleKeys = new Set();
+    (Array.isArray(st.penjualan) ? st.penjualan : []).forEach((p) => {
+      if (!p || !_inInvBranchRec(p, st) || _isCancelledSaleStatusInv(p.status_trx)) return;
+      [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.id_trx, p.no_invoice].forEach((k) => {
+        if (k) validSaleKeys.add(String(k));
+      });
+    });
+    const soldByBatch = Object.create(null);
+    (Array.isArray(st.detailPenjualan) ? st.detailPenjualan : []).forEach((dt) => {
+      if (!dt || !dt.id_batch) return;
+      const dKeys = [dt.id_transaksi, dt.id_penjualan, dt.kode_penjualan, dt.id_trx, dt.no_invoice].filter(Boolean);
+      if (!dKeys.some((k) => validSaleKeys.has(String(k)))) return;
+      const nq = Math.max(0, Number(dt.qty || 0) - Number(dt.qty_retur || 0));
+      if (nq > 0) soldByBatch[String(dt.id_batch)] = (soldByBatch[String(dt.id_batch)] || 0) + nq;
+    });
+    const masukByBatch = Object.create(null);
+    const returSupByBatch = Object.create(null);
+    (Array.isArray(st.mutasiStok) ? st.mutasiStok : []).forEach((m) => {
+      if (!m || !m.id_batch || !_inInvBranchRec(m, st)) return;
+      const jt = String(m.jenis_mutasi || '').toUpperCase();
+      const bid = String(m.id_batch);
+      if (jt === 'KONSINYASI_MASUK' || jt === 'PEMBELIAN_PBF') {
+        masukByBatch[bid] = (masukByBatch[bid] || 0) + Math.max(0, Number(m.qty_ubah || 0));
+      } else if (jt === 'KONSINYASI_RETUR' || jt === 'RETUR_PBF') {
+        returSupByBatch[bid] = (returSupByBatch[bid] || 0) + Math.abs(Number(m.qty_ubah || 0));
+      }
+    });
+    const sum = st.konsinyasiSummary && typeof st.konsinyasiSummary === 'object' ? st.konsinyasiSummary : null;
+    const sumCab = sum && sum._cabang_id ? String(sum._cabang_id).trim() : '';
+    const sumMatchesCurCab = Boolean(sum && (!sumCab || isAllCab || sumCab === curCab));
+    const settledByBatch = Object.create(null);
+    if (sumMatchesCurCab && Array.isArray(sum.settlements)) {
+      sum.settlements.forEach((s) => {
+        if (!s || !_inInvBranchRec(s, st) || String(s.status_settlement || '').toUpperCase() === 'BATAL') return;
+        try {
+          const arr = typeof s.detail_json === 'string' ? JSON.parse(s.detail_json || '[]') : s.detail_json;
+          if (Array.isArray(arr)) {
+            arr.forEach((ln) => {
+              if (ln && ln.id_batch) {
+                settledByBatch[String(ln.id_batch)] = (settledByBatch[String(ln.id_batch)] || 0) + Math.max(0, Number(ln.qty || 0));
+              }
+            });
+          }
+        } catch (_) {}
+      });
+    }
+    const existingKiByBatch = Object.create(null);
+    if (sumMatchesCurCab && Array.isArray(sum.items)) {
+      sum.items.forEach((ki) => {
+        if (!ki || !ki.id_batch || !_inInvBranchRec(ki, st) || _isCanceledBatchInv(ki)) return;
+        existingKiByBatch[String(ki.id_batch)] = ki;
+      });
+    }
+    const canceledStokBatchIds = new Set();
+    const out = [];
+    const seenBatchIds = new Set();
+    (Array.isArray(st.stokBatch) ? st.stokBatch : []).forEach((b) => {
+      if (!b || !_inInvBranchRec(b, st)) return;
+      const bid = String(b.id_batch || '').trim();
+      if (_isCanceledBatchInv(b)) {
+        if (bid) canceledStokBatchIds.add(bid);
+        return;
+      }
+      const bCab = String(b.cabang_id || defBr).trim() || defBr;
+      const noF = String(b.no_faktur_pbf || '').trim();
+      if (noF && cancelledFakSet.has(bCab + '|' + noF)) return;
+      const fRef = (noF && fakturKonsMap[bCab + '|' + noF]) || null;
+      if (!_isKonsinyasiFlagInv(b) && !fRef) return;
+      if (bid) seenBatchIds.add(bid);
+      out.push(_buildKonsinyasiItemFromBatchInv(b, {
+        ob: obMap.get(String(b.id_obat || '').trim()),
+        fRef,
+        existingKi: bid ? existingKiByBatch[bid] : null,
+        soldFromDet: bid ? soldByBatch[bid] : 0,
+        masukQty: bid ? masukByBatch[bid] : 0,
+        returSup: bid ? returSupByBatch[bid] : 0,
+        settledFromList: bid ? settledByBatch[bid] : 0,
+        canSeeCost
+      }));
+    });
+    Object.keys(existingKiByBatch).forEach((bid) => {
+      if (seenBatchIds.has(bid) || canceledStokBatchIds.has(bid)) return;
+      const ki = existingKiByBatch[bid];
+      const kiCab = String(ki.cabang_id || defBr).trim() || defBr;
+      const noF = String(ki.no_faktur_pbf || '').trim();
+      if (noF && cancelledFakSet.has(kiCab + '|' + noF)) return;
+      out.push(ki);
+    });
+    return out;
+  }
+  function _resolveKonsinyasiItemsInv(st) {
+    if (!st) return [];
+    if (_isKonsinyasiSummaryStaleOrWrongBranch(st)) {
+      return _buildLocalKonsinyasiFallbackItems(st);
+    }
+    const sumItems = (st.konsinyasiSummary && Array.isArray(st.konsinyasiSummary.items)) ? st.konsinyasiSummary.items : [];
+    return sumItems.filter((it) => it && _inInvBranchRec(it, st));
+  }
+  async function _ensureFreshKonsinyasiForInv(force, opts) {
+    const st = S() && S().AppState;
+    if (!st || st._isLocalBackupPreview) return null;
+    const apiInst = typeof API === 'function' ? API() : null;
+    if (!apiInst || typeof apiInst.callApi !== 'function') return null;
+    if (typeof apiInst.isDemoMode === 'function' && apiInst.isDemoMode()) return null;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
+
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCab = String(st.cabangId || defBr).trim() || defBr;
+    if (_invKonsinyasiRefreshState.inflight && _invKonsinyasiRefreshState.inflightCab === curCab) {
+      return _invKonsinyasiRefreshState.inflight;
+    }
+
+    const reqParams = curCab ? { cabang_id: curCab } : {};
+    const sum = st.konsinyasiSummary && typeof st.konsinyasiSummary === 'object' ? st.konsinyasiSummary : null;
+    const sumCab = sum && sum._cabang_id ? String(sum._cabang_id).trim() : '';
+    const summaryFromOtherCab = Boolean(
+      (sumCab && sumCab !== curCab)
+      || (sum && _invKonsinyasiRefreshState.lastSummaryRef === sum && _invKonsinyasiRefreshState.lastCab && _invKonsinyasiRefreshState.lastCab !== curCab)
+      || (curCab.toUpperCase() !== 'ALL' && sum && Array.isArray(sum.items) && sum.items.length > 0 && sum.items.every((it) => it && !_inInvBranchRec(it, st)))
+    );
+    const isStale = Boolean(st._konsinyasiSummaryStale || (sum && sum._stale) || summaryFromOtherCab);
+    const missingSummary = !sum || !Array.isArray(sum.items);
+    const hasCachedReadApi = typeof apiInst.getCachedRead === 'function';
+    const cachedSummary = hasCachedReadApi ? apiInst.getCachedRead('konsinyasi.summary', reqParams) : undefined;
+    if (cachedSummary) {
+      _invKonsinyasiRefreshState.hadCache = true;
+      _invKonsinyasiRefreshState.hadCacheCab = curCab;
+    }
+    const cacheCleared = Boolean(_invKonsinyasiRefreshState.hadCache && _invKonsinyasiRefreshState.hadCacheCab === curCab && hasCachedReadApi && !cachedSummary);
+    const branchChanged = Boolean(_invKonsinyasiRefreshState.lastCab && _invKonsinyasiRefreshState.lastCab !== curCab);
+    const shouldFetch = Boolean(force || isStale || missingSummary || cacheCleared || branchChanged);
+    if (!shouldFetch) return null;
+
+    const now = Date.now();
+    const apiEpoch = typeof apiInst.getClientEpoch === 'function' ? String(apiInst.getClientEpoch()) : String(st.epoch || '');
+    if (!force && !cacheCleared && _invKonsinyasiRefreshState.lastAttemptTs && (now - _invKonsinyasiRefreshState.lastAttemptTs) < KONSINYASI_INV_COOLDOWN_MS && _invKonsinyasiRefreshState.lastAttemptCab === curCab) {
+      const epochChanged = apiEpoch !== '' && apiEpoch !== _invKonsinyasiRefreshState.lastAttemptApiEpoch;
+      const newlyBecameStale = isStale && !_invKonsinyasiRefreshState.lastAttemptWasStale;
+      if (!epochChanged && !newlyBecameStale) return null;
+    }
+
+    if (cacheCleared) {
+      _invKonsinyasiRefreshState.hadCache = false;
+      _invKonsinyasiRefreshState.hadCacheCab = '';
+    }
+    _invKonsinyasiRefreshState.lastAttemptTs = now;
+    _invKonsinyasiRefreshState.lastAttemptCab = curCab;
+    _invKonsinyasiRefreshState.lastAttemptWasStale = isStale;
+    _invKonsinyasiRefreshState.lastAttemptApiEpoch = apiEpoch;
+    const myReqGen = Number(_invKonsinyasiRefreshState.reqGen || 0);
+
+    const p = (async () => {
+      try {
+        const res = await apiInst.callApi('konsinyasi.summary', reqParams, (force || isStale) ? { _fresh: true } : undefined);
+        const curSt = S() && S().AppState;
+        if (!curSt || curSt._isLocalBackupPreview) return null;
+        if (String(curSt.cabangId || defBr).trim() !== curCab) return null;
+        if (Number(_invKonsinyasiRefreshState.reqGen || 0) !== myReqGen) return null;
+        if (res && typeof res === 'object' && Array.isArray(res.items)) {
+          const cleanSum = Object.assign({}, res);
+          delete cleanSum._stale;
+          cleanSum._cabang_id = String(res._cabang_id || curCab).trim() || curCab;
+          curSt.konsinyasiSummary = cleanSum;
+          curSt._konsinyasiSummaryStale = false;
+          _invKonsinyasiRefreshState.lastCab = curCab;
+          _invKonsinyasiRefreshState.lastSummaryRef = cleanSum;
+          _invKonsinyasiRefreshState.hadCache = true;
+          _invKonsinyasiRefreshState.hadCacheCab = curCab;
+          if (typeof apiInst.setCachedRead === 'function') {
+            try { apiInst.setCachedRead('konsinyasi.summary', reqParams, cleanSum); } catch (_) {}
+          }
+          const curSub = (curSt.subTabs && curSt.subTabs.konsinyasi) || curSt.activeSubTab || konsSubTab || '';
+          const onKonsView = (curSt.activeView === 'konsinyasi' && curSub !== 'input')
+            || (curSt.activeView === 'faktur' && fakturTab === 'konsinyasi');
+          if ((!opts || opts.reRender !== false) && onKonsView && typeof global.renderActiveView === 'function') {
+            global.renderActiveView();
+          }
+        }
+        return res;
+      } catch (_e) {
+        return null;
+      } finally {
+        if (_invKonsinyasiRefreshState.inflight === p) {
+          _invKonsinyasiRefreshState.inflight = null;
+          _invKonsinyasiRefreshState.inflightCab = '';
+        }
+      }
+    })();
+    _invKonsinyasiRefreshState.inflight = p;
+    _invKonsinyasiRefreshState.inflightCab = curCab;
+    return p;
+  }
+  global._ensureFreshKonsinyasiForInv = _ensureFreshKonsinyasiForInv;
   function _getReturBatchQtyInfo(b) {
     const stUp = String((b && b.status_batch) || 'AKTIF').trim().toUpperCase();
     const qtyKar = Number((b && b.qty_karantina) || 0);
@@ -2278,11 +2607,35 @@
   let mdKatPelangganSearchQ = '';
   let mdPajakSearchQ = '';
 
+  const _MASTER_REF_STATE_KEYS = {
+    [MASTER_KATEGORI_KEY]: 'masterKategori',
+    [MASTER_SATUAN_KEY]: 'masterSatuan',
+    [MASTER_RAK_KEY]: 'masterRak',
+    [MASTER_GUDANG_KEY]: 'masterGudang',
+    [MASTER_KAT_PELANGGAN_KEY]: 'masterKategoriPelanggan',
+    [MASTER_PAJAK_KEY]: 'masterPajak'
+  };
+
   function _getMasterRefOrDefault(lsKey, fallbackList) {
-    const list = _readLocalList(lsKey);
-    if (list && list.length) return list;
-    const def = Array.isArray(fallbackList) ? fallbackList.slice() : [];
     const st = S() && S().AppState;
+    try {
+      const storage = typeof localStorage !== 'undefined' ? localStorage : (global && global.localStorage);
+      const rawLs = storage && typeof storage.getItem === 'function' ? storage.getItem(lsKey) : null;
+      if (rawLs !== null && rawLs !== undefined && rawLs !== '') {
+        const parsed = JSON.parse(rawLs);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+    const cloudKey = _MASTER_REF_CLOUD_KEYS[lsKey];
+    const cfg = (S() && typeof S().getStoreSettings === 'function') ? S().getStoreSettings() : (st && st.storeSettings);
+    if (cfg && cloudKey && Array.isArray(cfg[cloudKey])) {
+      return cfg[cloudKey].slice();
+    }
+    const stateKey = _MASTER_REF_STATE_KEYS[lsKey];
+    if (st && stateKey && Array.isArray(st[stateKey]) && st[stateKey].length > 0) {
+      return st[stateKey].slice();
+    }
+    const def = Array.isArray(fallbackList) ? fallbackList.slice() : [];
     if (!(st && st._isLocalBackupPreview)) {
       _writeLocalList(lsKey, def);
     }
@@ -6247,8 +6600,13 @@
   };
 
   global.applyNewObatPrice = async (idObat) => {
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_canWriteObatInv()) {
+      if (global.toast) global.toast('Anda tidak memiliki izin mengubah harga jual Master Obat.', 'warn');
+      return false;
+    }
     const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
-    if (!o) return;
+    if (!o) return false;
     const inpPrice = _getSimEl('simPriceInp_', idObat);
     const newPrice = Number(inpPrice ? inpPrice.value : 0);
 
@@ -16436,13 +16794,26 @@
   }
 
   function _getKonsinyasiMasukRows(st, allItems) {
-    const fakList = Array.isArray(st.fakturPbf) ? st.fakturPbf : [];
-    const knsFakturs = fakList.filter(_isKonsFakturInv);
-    const seenNos = new Set(knsFakturs.map((f) => String(f.no_faktur_pbf || f.id_beli || f.id_faktur || '').trim()).filter(Boolean));
-    const canceledNos = _getCanceledFakturNosInv(st);
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const fakList = Array.isArray(st && st.fakturPbf) ? st.fakturPbf : [];
+    const knsFakturs = fakList.filter((f) => _inInvBranchRec(f, st) && _isKonsFakturInv(f));
+    const branchItems = (Array.isArray(allItems) ? allItems : []).filter((it) => _inInvBranchRec(it, st) && !_isCanceledBatchInv(it));
+    const seenKeys = new Set();
+    knsFakturs.forEach((f) => {
+      const fCab = String(f.cabang_id || defBr).trim() || defBr;
+      [f.no_faktur_pbf, f.id_beli, f.id_faktur].forEach((k) => {
+        const ks = String(k || '').trim();
+        if (ks) seenKeys.add(fCab + '|' + ks);
+      });
+    });
+    const canceledKeys = _getCanceledFakturBranchKeysInv(st);
     const rows = knsFakturs.map((f) => {
+      const fCab = String(f.cabang_id || defBr).trim() || defBr;
       const noFak = f.no_faktur_pbf || f.id_beli || f.id_faktur || '-';
-      const matchBatches = allItems.filter((it) => String(it.no_faktur_pbf || '') === String(noFak));
+      const matchBatches = branchItems.filter((it) => {
+        const itCab = String(it.cabang_id || defBr).trim() || defBr;
+        return itCab === fCab && String(it.no_faktur_pbf || '') === String(noFak);
+      });
       const prodNames = matchBatches.map((it) => it.nama_dagang).filter(Boolean);
       const totalVal = Number(f.total_bruto || f.netto_hutang || 0) || matchBatches.reduce((s, it) => s + (Number(it.qty_awal || it.qty_sisa || 0) * Number(it.hpp_beli || 0)), 0);
       const rawTglF = f.tgl_terima || f.tgl_faktur || '';
@@ -16462,12 +16833,13 @@
     });
     // Fallback grouping for seeded consignment batches not tied to fakturPbf row
     const orphanMap = new Map();
-    allItems.forEach((it) => {
-      if (['DIBATALKAN', 'BATAL'].includes(String(it.status_batch || '').trim().toUpperCase())) return;
+    branchItems.forEach((it) => {
+      const itCab = String(it.cabang_id || defBr).trim() || defBr;
       const noF = String(it.no_faktur_pbf || it.id_batch || '-').trim();
-      if (seenNos.has(noF) || canceledNos.has(noF)) return;
-      if (!orphanMap.has(noF)) {
-        orphanMap.set(noF, {
+      const compK = itCab + '|' + noF;
+      if (seenKeys.has(compK) || canceledKeys.has(compK)) return;
+      if (!orphanMap.has(compK)) {
+        orphanMap.set(compK, {
           key: 'BATCH:' + noF,
           id_faktur: '',
           tanggal: String(it.tgl_terima || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))).slice(0, 10),
@@ -16479,10 +16851,10 @@
           tagihan_belum_bayar: 0
         });
       }
-      const g = orphanMap.get(noF);
+      const g = orphanMap.get(compK);
       g.items.push(it);
-      g.total_masuk += Number(it.qty_awal || 0) * Number(it.hpp_beli || 0);
-      g.qty_total += Number(it.qty_awal || 0);
+      g.total_masuk += Number(it.qty_awal || it.qty_sisa || 0) * Number(it.hpp_beli || 0);
+      g.qty_total += Number(it.qty_awal || it.qty_sisa || 0);
       g.tagihan_belum_bayar += Number(it.tagihan_belum_bayar || 0);
     });
     orphanMap.forEach((g) => {
@@ -16504,10 +16876,10 @@
   }
 
   function _getKonsinyasiReturRows(st, allItems) {
-    const muts = Array.isArray(st.mutasiStok) ? st.mutasiStok : [];
+    const muts = (Array.isArray(st && st.mutasiStok) ? st.mutasiStok : []).filter((m) => _inInvBranchRec(m, st));
     const batchMap = new Map();
-    allItems.forEach((it) => batchMap.set(String(it.id_batch || ''), it));
-    (st.stokBatch || []).forEach((b) => {
+    (Array.isArray(allItems) ? allItems : []).filter((it) => _inInvBranchRec(it, st)).forEach((it) => batchMap.set(String(it.id_batch || ''), it));
+    (Array.isArray(st && st.stokBatch) ? st.stokBatch : []).filter((b) => _inInvBranchRec(b, st)).forEach((b) => {
       if (!batchMap.has(String(b.id_batch || ''))) batchMap.set(String(b.id_batch || ''), b);
     });
     const rows = muts
@@ -16536,11 +16908,19 @@
   }
 
   function renderKonsinyasiTabHtml(st, isStandalone) {
+    if (!isStandalone && _isKonsinyasiSummaryStaleOrWrongBranch(st)) {
+      _ensureFreshKonsinyasiForInv(false).catch(() => {});
+    }
     const seeCostKons = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const defBrTab = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCabTab = String((st && st.cabangId) || defBrTab).trim() || defBrTab;
     const sum = st.konsinyasiSummary || { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 } };
-    const allItems = Array.isArray(sum.items) ? sum.items : [];
-    const suppliers = Array.from(new Set(allItems.map((it) => it.id_pbf).filter(Boolean)));
-    const settlements = Array.isArray(sum.settlements) ? sum.settlements : [];
+    const sumCabTab = (sum && sum._cabang_id) ? String(sum._cabang_id).trim() : '';
+    const settlementsMatchBr = !sumCabTab || curCabTab.toUpperCase() === 'ALL' || sumCabTab === curCabTab;
+    const allItems = _resolveKonsinyasiItemsInv(st);
+    const activeBranchItems = _filterActiveKonsItemsInv(st, allItems, '', '');
+    const suppliers = Array.from(new Set(activeBranchItems.map((it) => it.id_pbf).filter(Boolean)));
+    const settlements = (settlementsMatchBr && Array.isArray(sum.settlements)) ? sum.settlements.filter((sr) => _inInvBranchRec(sr, st)) : [];
     const knsDrafts = _readLocalList(KONSINYASI_DRAFTS_KEY);
     const qLower = String(konsSearchQ || '').trim().toLowerCase();
 
@@ -16559,7 +16939,7 @@
     let bodyHtml = '';
 
     if (konsSubTab === 'masuk') {
-      const rawMasuk = _getKonsinyasiMasukRows(st, allItems);
+      const rawMasuk = _getKonsinyasiMasukRows(st, activeBranchItems);
       const masukRows = rawMasuk.filter((r) => {
         if (!_konsMatchDate(r.tanggal)) return false;
         if (fakturKonsinyasiPbfFilter && r.id_pbf !== fakturKonsinyasiPbfFilter) return false;
@@ -16634,7 +17014,7 @@
         </div>
       </div>`;
     } else if (konsSubTab === 'retur') {
-      const rawReturs = _getKonsinyasiReturRows(st, allItems);
+      const rawReturs = _getKonsinyasiReturRows(st, activeBranchItems);
       const returRows = rawReturs.filter((r) => {
         if (!_konsMatchDate(r.tanggal)) return false;
         if (qLower) {
@@ -17819,7 +18199,7 @@
       return false;
     }
     const st = S().AppState;
-    const sum = (st.konsinyasiSummary || {}).items || [];
+    const sum = _resolveKonsinyasiItemsInv(st);
     const optObj = (opts && typeof opts === 'object') ? opts : {};
     const qLower = optObj.ignoreSearch ? '' : String(konsSearchQ || '').trim().toLowerCase();
     const exPbfs = optObj.excludePbfs instanceof Set ? optObj.excludePbfs : null;
@@ -17875,7 +18255,7 @@
       const catatanStr = (document.getElementById('knsCatatanInp') || {}).value || '';
       if (!idPbf) {
         const st = S().AppState;
-        const sumItems = (st.konsinyasiSummary || {}).items || [];
+        const sumItems = _resolveKonsinyasiItemsInv(st);
         const activeItems = _filterActiveKonsItemsInv(st, sumItems, '', '');
         const batchSet = new Set(batchIds);
         const byPbf = new Map();
@@ -17963,9 +18343,9 @@
       const alasan = (document.getElementById('knsReturAlasan') || {}).value || '';
       if (!qtyRet || qtyRet <= 0) return global.toast('Kuantitas penarikan harus lebih dari 0!', 'warn');
       const st = S().AppState || {};
-      const knsList = (st.konsinyasiSummary && Array.isArray(st.konsinyasiSummary.items)) ? st.konsinyasiSummary.items : [];
+      const knsList = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '');
       const knsItem = knsList.find((x) => String(x.id_batch) === String(idBatch));
-      const batchRow = (st.stokBatch || []).find((x) => String(x.id_batch) === String(idBatch));
+      const batchRow = (st.stokBatch || []).find((x) => _inInvBranchRec(x, st) && String(x.id_batch) === String(idBatch));
       const refObj = knsItem || batchRow;
       if (refObj && refObj.qty_sisa !== undefined && refObj.qty_sisa !== null) {
         const availSisa = Math.max(0, Number(refObj.qty_sisa || 0));
@@ -18118,7 +18498,7 @@
   global.openKonsinyasiMasukDetail = (key) => {
     const st = S().AppState;
     const seeCostDet = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    const allItems = ((st.konsinyasiSummary || {}).items || []);
+    const allItems = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '');
     const row = _getKonsinyasiMasukRows(st, allItems).find((r) => String(r.key) === String(key));
     if (!row) return global.toast('Detail konsinyasi tidak ditemukan.', 'warn');
     if (row.id_faktur && typeof global.openFakturDetailModal === 'function') {
@@ -18155,7 +18535,7 @@
   global.printKonsinyasiReturBukti = (idMutasi) => {
     const st = S().AppState;
     const seeCostRet = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    const allItems = ((st.konsinyasiSummary || {}).items || []);
+    const allItems = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '');
     const row = _getKonsinyasiReturRows(st, allItems).find((r) => String(r.id_mutasi) === String(idMutasi));
     if (!row) return global.toast('Bukti retur konsinyasi tidak ditemukan.', 'warn');
     const html = `<div style="font-family:Arial,sans-serif;max-width:680px;margin:0 auto;padding:24px;border:1px solid #cbd5e1;border-radius:10px">
@@ -18186,10 +18566,11 @@
   global.exportKonsinyasiData = (mode) => {
     const st = S().AppState;
     const seeCostExp = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    const allItems = ((st.konsinyasiSummary || {}).items || []);
+    const allItems = _resolveKonsinyasiItemsInv(st);
     const dt = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     const qLower = String(konsSearchQ || '').trim().toLowerCase();
     const filteredItems = _filterActiveKonsItemsInv(st, allItems, fakturKonsinyasiPbfFilter, qLower);
+    const activeBranchItemsExp = _filterActiveKonsItemsInv(st, allItems, '', '');
     if (mode === 'masuk') {
       if (konsEntryMode === 'produk') {
         const prodRows = filteredItems.filter((it) => _konsMatchDate(it.tgl_terima || it.tgl_faktur || dt)).map((it, i) => ({
@@ -18212,7 +18593,7 @@
           ...(seeCostExp ? [{ key: 'total', label: 'Total Konsinyasi Masuk', type: 'currency', sum: true, width: 20 }] : [])
         ], prodRows, { sheetName: 'KonsinyasiMasuk' });
       }
-      const rows = _getKonsinyasiMasukRows(st, allItems).filter((r) => {
+      const rows = _getKonsinyasiMasukRows(st, activeBranchItemsExp).filter((r) => {
         if (!_konsMatchDate(r.tanggal)) return false;
         if (fakturKonsinyasiPbfFilter && r.id_pbf !== fakturKonsinyasiPbfFilter) return false;
         if (qLower) {
@@ -18233,7 +18614,7 @@
       ], rows, { sheetName: 'KonsinyasiMasuk' });
     }
     if (mode === 'retur') {
-      const rows = _getKonsinyasiReturRows(st, allItems).filter((r) => {
+      const rows = _getKonsinyasiReturRows(st, activeBranchItemsExp).filter((r) => {
         if (!_konsMatchDate(r.tanggal)) return false;
         if (fakturKonsinyasiPbfFilter && r.id_pbf !== fakturKonsinyasiPbfFilter) return false;
         if (qLower) {
@@ -19060,13 +19441,17 @@
       if (konsSubTab === 'konsinyasi') konsSubTab = 'masuk';
     }
 
-    const sum = st.konsinyasiSummary || { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 } };
-    const allItems = Array.isArray(sum.items) ? sum.items : [];
+    if (konsSubTab !== 'input' && _isKonsinyasiSummaryStaleOrWrongBranch(st)) {
+      _ensureFreshKonsinyasiForInv(false).catch(() => {});
+    }
+
+    const allItems = _resolveKonsinyasiItemsInv(st);
+    const activeItems = _filterActiveKonsItemsInv(st, allItems, '', '');
     const knsDrafts = _readLocalList(KONSINYASI_DRAFTS_KEY);
-    const masukRows = _getKonsinyasiMasukRows(st, allItems);
-    const returRows = _getKonsinyasiReturRows(st, allItems);
-    const stokRows = allItems.filter((it) => Number(it.qty_sisa || 0) > 0);
-    const pendingTagihan = Number((sum.totals && sum.totals.tagihan_belum_bayar) || 0);
+    const masukRows = _getKonsinyasiMasukRows(st, activeItems);
+    const returRows = _getKonsinyasiReturRows(st, activeItems);
+    const stokRows = activeItems.filter((it) => Number(it.qty_sisa || 0) > 0);
+    const pendingTagihan = activeItems.reduce((s, it) => s + Number(it.tagihan_belum_bayar || 0), 0);
 
     const qLower = String(konsSearchQ || '').trim().toLowerCase();
     const filteredItems = _filterActiveKonsItemsInv(st, allItems, fakturKonsinyasiPbfFilter, qLower);
@@ -19075,7 +19460,7 @@
     const filteredSisa = filteredItems.reduce((s, it) => s + Number(it.qty_sisa || 0), 0);
     const filteredDibayar = filteredItems.reduce((s, it) => s + Number(it.nilai_sudah_dibayar || 0), 0);
 
-    const rawMasuk = _getKonsinyasiMasukRows(st, allItems);
+    const rawMasuk = masukRows;
     const filteredMasukRows = rawMasuk.filter((r) => {
       if (!_konsMatchDate(r.tanggal)) return false;
       if (fakturKonsinyasiPbfFilter && r.id_pbf !== fakturKonsinyasiPbfFilter) return false;
@@ -19090,7 +19475,7 @@
       ? masukProdRows.reduce((s, it) => s + (Number(it.qty_awal || 0) * Number(it.hpp_beli || 0)), 0)
       : filteredMasukRows.reduce((s, r) => s + Number(r.total_masuk || 0), 0);
 
-    const rawReturs = _getKonsinyasiReturRows(st, allItems);
+    const rawReturs = returRows;
     const filteredReturs = rawReturs.filter((r) => {
       if (!_konsMatchDate(r.tanggal)) return false;
       if (qLower) {
@@ -19535,6 +19920,9 @@
       }
 
       const st = S().AppState;
+      if (st && _isKonsinyasiSummaryStaleOrWrongBranch(st)) {
+        await _ensureFreshKonsinyasiForInv(true, { reRender: false });
+      }
       const redirectedToHarga = Boolean(st && Array.isArray(st._lastHppAlerts) && st._lastHppAlerts.length);
       if (!redirectedToHarga) {
         konsSubTab = 'masuk';
@@ -19552,8 +19940,10 @@
       setTimeout(() => {
         global.printKonsinyasiMasukBukti(noFaktur);
       }, 500);
+      return true;
     } catch (e) {
       global.toast(e.message, 'err');
+      return false;
     }
   };
 
@@ -19564,8 +19954,31 @@
   global.printKonsinyasiMasukBukti = (noFaktur) => {
     const st = S().AppState;
     const seeCostPrint = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    const allItems = ((st.konsinyasiSummary || {}).items || []);
-    const matchingBatches = allItems.filter((it) => it.no_faktur_pbf === noFaktur || String(it.no_faktur_pbf).toLowerCase() === String(noFaktur).toLowerCase());
+    const allItems = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '');
+    const noFakLow = String(noFaktur || '').trim().toLowerCase();
+    const matchingBatches = allItems.filter((it) => String(it.no_faktur_pbf || '').trim().toLowerCase() === noFakLow);
+    const seenBatchIds = new Set(matchingBatches.map((it) => String(it.id_batch || '').trim()).filter(Boolean));
+    const obByIdPrint = new Map();
+    (Array.isArray(st.masterObat) ? st.masterObat : []).forEach((o) => {
+      if (o && o.id_obat) obByIdPrint.set(String(o.id_obat).trim(), o);
+    });
+    const matchedFakPrint = (Array.isArray(st.fakturPbf) ? st.fakturPbf : []).find((f) =>
+      f && _inInvBranchRec(f, st) && !_isCanceledFakturInv(f) && String(f.no_faktur_pbf || '').trim().toLowerCase() === noFakLow
+    ) || null;
+    (Array.isArray(st.stokBatch) ? st.stokBatch : []).forEach((b) => {
+      if (!b || !_inInvBranchRec(b, st) || _isCanceledBatchInv(b)) return;
+      const bFakLow = String(b.no_faktur_pbf || '').trim().toLowerCase();
+      if (!noFakLow || bFakLow !== noFakLow) return;
+      const bid = String(b.id_batch || '').trim();
+      if (bid && seenBatchIds.has(bid)) return;
+      if (!_isKonsinyasiFlagInv(b) && !(matchedFakPrint && _isKonsFakturInv(matchedFakPrint))) return;
+      if (bid) seenBatchIds.add(bid);
+      matchingBatches.push(_buildKonsinyasiItemFromBatchInv(b, {
+        ob: obByIdPrint.get(String(b.id_obat || '').trim()),
+        fRef: matchedFakPrint,
+        canSeeCost: seeCostPrint
+      }));
+    });
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'APOTEK ONS FARMA';
     const apotekAlamat = [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ') || 'Jl. Perintis Kemerdekaan No. 10';
@@ -19573,8 +19986,12 @@
     const sipaPemilik = prof.sipa_pemilik || '-';
     const apjNama = prof.nama_pemilik || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
 
-    const supName = matchingBatches.length ? matchingBatches[0].id_pbf : 'Supplier Konsinyasi';
-    const tglMasuk = matchingBatches.length ? (matchingBatches[0].tgl_terima || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))) : (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    const supName = (matchingBatches.length && matchingBatches[0].id_pbf)
+      || (matchedFakPrint && matchedFakPrint.id_pbf)
+      || 'Supplier Konsinyasi';
+    const tglMasuk = (matchingBatches.length && (matchingBatches[0].tgl_terima || matchingBatches[0].tgl_faktur))
+      || (matchedFakPrint && (matchedFakPrint.tgl_terima || matchedFakPrint.tgl_faktur))
+      || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     const totalNilai = matchingBatches.reduce((s, it) => s + (Number(it.qty_awal || it.qty_sisa || 0) * Number(it.hpp_beli || 0)), 0);
 
     const rowsHtml = matchingBatches.length ? matchingBatches.map((it, idx) => `
@@ -19674,7 +20091,7 @@
   global.printKonsinyasiSettlementBukti = (noSettlement) => {
     const st = S().AppState;
     const seeCostPrint = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    const settlements = ((st.konsinyasiSummary || {}).settlements || []);
+    const settlements = ((st.konsinyasiSummary || {}).settlements || []).filter((s) => _inInvBranchRec(s, st));
     const sr = settlements.find((s) => s.no_settlement === noSettlement) || settlements[0];
     if (!sr) return global.toast('Data bukti settlement konsinyasi tidak ditemukan.', 'warn');
 
@@ -19736,7 +20153,7 @@
   global.printKonsinyasiStokA4 = () => {
     const st = S().AppState;
     const seeCostPrint = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    const allItems = ((st.konsinyasiSummary || {}).items || []).filter((it) => Number(it.qty_sisa || 0) > 0);
+    const allItems = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '').filter((it) => Number(it.qty_sisa || 0) > 0);
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'APOTEK ONS FARMA';
     const apotekAlamat = [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ') || 'Jl. Perintis Kemerdekaan No. 10';
@@ -19840,8 +20257,7 @@
 
   global.openCreateReturKonsinyasiModal = () => {
     const st = S().AppState;
-    const sum = st.konsinyasiSummary || { items: [] };
-    const allItems = (sum.items || []).filter((it) => Number(it.qty_sisa || 0) > 0);
+    const allItems = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '').filter((it) => Number(it.qty_sisa || 0) > 0);
     if (!allItems.length) {
       return global.toast('Tidak ada stok barang konsinyasi aktif yang dapat diretur.', 'info');
     }
@@ -19860,8 +20276,8 @@
 
   global._onPickReturKonsinyasiChange = (idBatch) => {
     const st = S().AppState;
-    const sum = st.konsinyasiSummary || { items: [] };
-    const item = (sum.items || []).find(it => (it.id_batch || it.id_konsinyasi) === idBatch);
+    const allItems = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '');
+    const item = allItems.find(it => (it.id_batch || it.id_konsinyasi) === idBatch);
     if (item) {
       const qInp = document.getElementById('knsReturQty');
       if (qInp) {
@@ -20121,7 +20537,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.167.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.168.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -20234,6 +20650,7 @@ ${el.outerHTML}
     submitObatBatchEditModal: () => 'submitObatBatchEditModal',
     bulkToggleSelectedObatStatus: () => 'bulkToggleSelectedObatStatus',
     toggleObatStatusJual: (idObat) => 'toggleObatStatusJual:' + (idObat || ''),
+    applyNewObatPrice: (idObat) => 'applyNewObatPrice:' + (idObat || ''),
     deleteMasterObat: (idObat) => 'deleteMasterObat:' + (idObat || ''),
     submitSupplierPbf: (idPbf) => 'submitSupplierPbf:' + (idPbf || '')
   };
@@ -20250,6 +20667,24 @@ ${el.outerHTML}
   });
 
   function _resetInvModuleDrafts() {
+    const prevKonsReqGen = (_invKonsinyasiRefreshState && Number(_invKonsinyasiRefreshState.reqGen)) || 0;
+    _invKonsinyasiRefreshState = {
+      inflight: null,
+      inflightCab: '',
+      reqGen: prevKonsReqGen + 1,
+      lastAttemptTs: 0,
+      lastAttemptCab: '',
+      lastAttemptWasStale: false,
+      lastAttemptApiEpoch: '',
+      lastCab: '',
+      lastSummaryRef: null,
+      hadCache: false,
+      hadCacheCab: ''
+    };
+    const stResetKonsInv = S() && S().AppState;
+    if (stResetKonsInv && stResetKonsInv.konsinyasiSummary && typeof stResetKonsInv.konsinyasiSummary === 'object') {
+      stResetKonsInv._konsinyasiSummaryStale = true;
+    }
     grnActiveDraftId = '';
     _resetGrnHeader();
     grnItems = [];
@@ -20295,6 +20730,10 @@ ${el.outerHTML}
     };
   }
   function _snapshotInvModuleDrafts() {
+    const prevInvKonsRefresh = _invKonsinyasiRefreshState;
+    const stSnapKonsInv = S() && S().AppState;
+    const prevInvKonsRef = stSnapKonsInv ? stSnapKonsInv.konsinyasiSummary : undefined;
+    const prevInvKonsStale = stSnapKonsInv ? stSnapKonsInv._konsinyasiSummaryStale : undefined;
     const snap = {
       grnActiveDraftId,
       grnHeader: JSON.parse(JSON.stringify(grnHeader || {})),
@@ -20310,6 +20749,11 @@ ${el.outerHTML}
       returFormState: JSON.parse(JSON.stringify(returFormState || {}))
     };
     return () => {
+      _invKonsinyasiRefreshState = prevInvKonsRefresh;
+      const stRestoreKonsInv = S() && S().AppState;
+      if (stRestoreKonsInv && prevInvKonsStale !== undefined && stRestoreKonsInv.konsinyasiSummary === prevInvKonsRef) {
+        stRestoreKonsInv._konsinyasiSummaryStale = prevInvKonsStale;
+      }
       grnActiveDraftId = snap.grnActiveDraftId;
       grnHeader = snap.grnHeader;
       grnItems = snap.grnItems;

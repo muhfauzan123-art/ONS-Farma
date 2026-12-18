@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.167.0"/>
+  <meta name="application-version" content="v18.168.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.167.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.168.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.167.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.167.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.168.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.168.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.167.0"></script>
-  <script src="./js/config.js?v=18.167.0"></script>
-  <script src="./js/struk-engine.js?v=18.167.0"></script>
-  <script src="./js/api-turbo.js?v=18.167.0"></script>
-  <script src="./js/store.js?v=18.167.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.167.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.168.0"></script>
+  <script src="./js/config.js?v=18.168.0"></script>
+  <script src="./js/struk-engine.js?v=18.168.0"></script>
+  <script src="./js/api-turbo.js?v=18.168.0"></script>
+  <script src="./js/store.js?v=18.168.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.168.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -393,9 +393,13 @@
         const erxPending = (ONSStore.canSeeFinancialCost() || ONSStore.canAccessView('klinis'))
           ? (st.rekamKlinis || []).filter((r) => r.status_klinis === 'ANTRIAN_VALIDASI_APJ').length
           : 0;
-        const konsinyasiUnsettled = ONSStore.canSeeFinancialCost()
+        const defBrBadge = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+        const curCabBadge = String(st.cabangId || defBrBadge).trim() || defBrBadge;
+        const sumCabBadge = (st.konsinyasiSummary && st.konsinyasiSummary._cabang_id) ? String(st.konsinyasiSummary._cabang_id).trim() : '';
+        const sumMatchesBranch = !sumCabBadge || curCabBadge.toUpperCase() === 'ALL' || sumCabBadge === curCabBadge;
+        const konsinyasiUnsettled = (ONSStore.canSeeFinancialCost() && sumMatchesBranch)
           ? ((st.konsinyasiSummary && Array.isArray(st.konsinyasiSummary.items))
-            ? st.konsinyasiSummary.items.filter((k) => Number(k.qty_belum_bayar || 0) > 0).length
+            ? st.konsinyasiSummary.items.filter((k) => k && Number(k.qty_belum_bayar || 0) > 0 && (curCabBadge.toUpperCase() === 'ALL' || String(k.cabang_id || defBrBadge).trim() === curCabBadge)).length
             : 0)
           : 0;
         return { nearEd, lowStock, invAlerts: nearEd + lowStock, erxPending, konsinyasiUnsettled };
@@ -1225,7 +1229,9 @@
           omnichannel_orders: st.omnichannelOrders,
           struk_templates: st.strukTemplates,
           faktur_pbf: st.fakturPbf,
-          konsinyasi_summary: st.konsinyasiSummary,
+          konsinyasi_summary: (st.konsinyasiSummary && typeof st.konsinyasiSummary === 'object')
+            ? (st._konsinyasiSummaryStale ? Object.assign({}, st.konsinyasiSummary, { _stale: true }) : st.konsinyasiSummary)
+            : (st._konsinyasiSummaryStale ? { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 }, _stale: true } : st.konsinyasiSummary),
           jurnal_keuangan: st.jurnalKeuangan,
           surat_pesanan: st.suratPesanan,
           de_dokumen: st.deDokumen,
@@ -2315,6 +2321,8 @@
                   id_obat: String(it.id_obat),
                   no_batch: it.no_batch || ('GRN-' + idx),
                   tgl_kadaluarsa: normFn(it.tgl_kadaluarsa) || '2028-12-31',
+                  tgl_terima: normFn(d.tgl_terima || d.tgl_faktur) || (ONSStore.localYmd ? ONSStore.localYmd(0) : new Date().toISOString().slice(0, 10)),
+                  qty_awal: qtyBase,
                   qty_sisa: qtyBase,
                   qty_karantina: 0,
                   hpp_beli: hppUnit,
@@ -2438,7 +2446,9 @@
             break;
           }
           case 'konsinyasi.returnUnsold': {
+            const defBrK = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
             const bt = (st.stokBatch || []).find((b) => String(b.id_batch) === String(d.id_batch));
+            const brSumK = String(d.cabang_id || (bt && bt.cabang_id) || st.cabangId || defBrK).trim() || defBrK;
             const cutQty = Number(resData.qty_retur || d.qty_retur || 0);
             if (bt && cutQty > 0) {
               bt.qty_sisa = Math.max(0, Number(bt.qty_sisa || 0) - cutQty);
@@ -2458,28 +2468,42 @@
                 });
               }
             }
-            if (st.konsinyasiSummary && Array.isArray(st.konsinyasiSummary.items) && cutQty > 0) {
-              const ki = st.konsinyasiSummary.items.find((x) => String(x.id_batch) === String(d.id_batch));
-              if (ki) {
-                ki.qty_sisa = Math.max(0, Number(ki.qty_sisa || 0) - cutQty);
-                ki.qty_retur_supplier = Number(ki.qty_retur_supplier || 0) + cutQty;
-                if (ki.qty_sisa === 0) ki.status_batch = 'HABIS';
-                if (st.konsinyasiSummary.totals) {
-                  st.konsinyasiSummary.totals.qty_sisa = st.konsinyasiSummary.items.reduce((s, x) => s + Number(x.qty_sisa || 0), 0);
+            let matchedRetKi = false;
+            if (st.konsinyasiSummary && typeof st.konsinyasiSummary === 'object') {
+              if (!st.konsinyasiSummary._cabang_id) st.konsinyasiSummary._cabang_id = brSumK;
+              if (Array.isArray(st.konsinyasiSummary.items) && cutQty > 0) {
+                const ki = st.konsinyasiSummary.items.find((x) => String(x.id_batch) === String(d.id_batch));
+                if (ki) {
+                  matchedRetKi = true;
+                  ki.qty_sisa = Math.max(0, Number(ki.qty_sisa || 0) - cutQty);
+                  ki.qty_retur_supplier = Number(ki.qty_retur_supplier || 0) + cutQty;
+                  if (ki.qty_sisa === 0) ki.status_batch = 'HABIS';
+                  if (st.konsinyasiSummary.totals) {
+                    st.konsinyasiSummary.totals.qty_sisa = st.konsinyasiSummary.items.reduce((s, x) => s + Number(x.qty_sisa || 0), 0);
+                  }
                 }
               }
+            }
+            if (!matchedRetKi && cutQty > 0) {
+              _markKonsinyasiSummaryStale();
+            } else if (ONSApi && typeof ONSApi.clearCachedReads === 'function') {
+              try { ONSApi.clearCachedReads('konsinyasi.summary'); } catch (_) {}
             }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
             _syncUiMasterObatFromBatches(bt && bt.id_obat ? [bt.id_obat] : []);
             break;
           }
           case 'konsinyasi.settle': {
+            const defBrS = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+            const brSumS = String(d.cabang_id || st.cabangId || defBrS).trim() || defBrS;
             const settleIds = Array.isArray(d.batch_ids) ? d.batch_ids.map(String) : [];
             settleIds.forEach((bid) => {
               const bt = (st.stokBatch || []).find((b) => String(b.id_batch) === bid);
               if (bt) bt.konsinyasi_settled = 'YA';
             });
-            if (st.konsinyasiSummary) {
+            let matchedSettleKi = false;
+            if (st.konsinyasiSummary && typeof st.konsinyasiSummary === 'object') {
+              if (!st.konsinyasiSummary._cabang_id) st.konsinyasiSummary._cabang_id = brSumS;
               const settleRows = (Array.isArray(resData.settlements) && resData.settlements.length)
                 ? resData.settlements
                 : (resData.settlement ? [resData.settlement] : []);
@@ -2493,6 +2517,7 @@
                 st.konsinyasiSummary.items.forEach((ki) => {
                   const matchId = settleIds.length ? settleIds.includes(String(ki.id_batch)) : (!d.id_pbf || String(ki.id_pbf) === String(d.id_pbf));
                   if (matchId && Number(ki.qty_belum_bayar || 0) > 0) {
+                    matchedSettleKi = true;
                     ki.qty_disettle = Number(ki.qty_disettle || 0) + Number(ki.qty_belum_bayar || 0);
                     ki.nilai_sudah_dibayar = Number(ki.nilai_sudah_dibayar || 0) + Number(ki.tagihan_belum_bayar || 0);
                     ki.qty_belum_bayar = 0;
@@ -2506,6 +2531,11 @@
                   sudah_dibayar: st.konsinyasiSummary.items.reduce((s, x) => s + Number(x.nilai_sudah_dibayar || 0), 0)
                 };
               }
+            }
+            if (!matchedSettleKi) {
+              _markKonsinyasiSummaryStale();
+            } else if (ONSApi && typeof ONSApi.clearCachedReads === 'function') {
+              try { ONSApi.clearCachedReads('konsinyasi.summary'); } catch (_) {}
             }
             if (Array.isArray(resData.jurnal_entries) && resData.jurnal_entries.length) {
               resData.jurnal_entries.forEach((je) => {
@@ -2826,6 +2856,7 @@
           if (_bootIsStale()) return;
           const liveDigest = _computeBootDigest(live);
           const unchanged = st.booted && renderedDigest && liveDigest === renderedDigest;
+          const _wasKonsStaleBeforeBoot = Boolean(st && st._konsinyasiSummaryStale);
           const okLive = applyBootPayload(live);
           if (okLive === false) {
             if (typeof window.logoutUser === 'function') {
@@ -2835,7 +2866,7 @@
           }
           _appliedLiveInBoot = true;
           st.booted = true;
-          if (!unchanged || _wasLocalBackupPreview) {
+          if (!unchanged || _wasLocalBackupPreview || (_wasKonsStaleBeforeBoot && !st._konsinyasiSummaryStale)) {
             const winY = typeof window.scrollY === 'number' ? window.scrollY : 0;
             const prevSlot = document.getElementById('mainViewSlot');
             const slotScroll = prevSlot ? prevSlot.scrollTop : 0;
@@ -3024,8 +3055,25 @@
         st.omnichannelOrders = data.omnichannel_orders || [];
         st.strukTemplates = data.struk_templates || [];
         st.fakturPbf = data.faktur_pbf || [];
-        st.konsinyasiSummary = data.konsinyasi_summary || { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 } };
-        st._konsinyasiSummaryStale = false;
+        const defBrSum = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+        const brSum = String((data && data.cabang_id) || st.cabangId || defBrSum).trim() || defBrSum;
+        if (data && data.konsinyasi_summary && typeof data.konsinyasi_summary === 'object' && !Array.isArray(data.konsinyasi_summary)) {
+          const nextKonsSum = Object.assign({}, data.konsinyasi_summary);
+          if (nextKonsSum._stale) {
+            nextKonsSum._stale = true;
+            if (!nextKonsSum._cabang_id) nextKonsSum._cabang_id = brSum;
+            st.konsinyasiSummary = nextKonsSum;
+            st._konsinyasiSummaryStale = true;
+          } else {
+            delete nextKonsSum._stale;
+            nextKonsSum._cabang_id = String(data.cabang_id || nextKonsSum._cabang_id || brSum).trim() || brSum;
+            st.konsinyasiSummary = nextKonsSum;
+            st._konsinyasiSummaryStale = false;
+          }
+        } else {
+          st.konsinyasiSummary = { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 }, _cabang_id: brSum };
+          st._konsinyasiSummaryStale = false;
+        }
         st.jurnalKeuangan = data.jurnal_keuangan || [];
         st.suratPesanan = data.surat_pesanan || [];
         st.deDokumen = data.de_dokumen || [];
@@ -3231,6 +3279,7 @@
         st.detailPenjualan = [];
         st.fakturPbf = [];
         st.konsinyasiSummary = { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 } };
+        st._konsinyasiSummaryStale = false;
         st.jurnalKeuangan = [];
         st.rekamKlinis = [];
         st.pemeriksaanPasien = [];
@@ -3912,10 +3961,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.167.0):
+       * Lazy Module Loader ERP (v18.168.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.167.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.168.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -5097,7 +5146,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.167.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.168.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
