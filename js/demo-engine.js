@@ -8,19 +8,46 @@
   'use strict';
 
   const STORAGE_KEY = 'ons_farma_v10_demo_db';
-  const toLocalYmd = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-  const _localYmdDemo = (val) => {
+  const WITA_OFFSET_MS = 8 * 3600000;
+  function _witaYmdDemo(dtInput) {
+    const dt = dtInput instanceof Date ? dtInput : new Date(dtInput);
+    if (isNaN(dt.getTime())) return '';
+    const wita = new Date(dt.getTime() + WITA_OFFSET_MS);
+    return `${wita.getUTCFullYear()}-${String(wita.getUTCMonth() + 1).padStart(2, '0')}-${String(wita.getUTCDate()).padStart(2, '0')}`;
+  }
+  function _witaMonthDemo(dtInput) {
+    const ymd = _witaYmdDemo(dtInput);
+    return ymd ? ymd.slice(0, 7) : '';
+  }
+  function _witaHourDemo(dtInput) {
+    const dt = dtInput instanceof Date ? dtInput : new Date(dtInput);
+    const wita = new Date((isNaN(dt.getTime()) ? Date.now() : dt.getTime()) + WITA_OFFSET_MS);
+    return wita.getUTCHours();
+  }
+  function _witaStampDemo(dtInput) {
+    const dt = dtInput instanceof Date ? dtInput : new Date(dtInput);
+    const wita = new Date((isNaN(dt.getTime()) ? Date.now() : dt.getTime()) + WITA_OFFSET_MS);
+    return `${wita.getUTCFullYear()}-${String(wita.getUTCMonth() + 1).padStart(2, '0')}-${String(wita.getUTCDate()).padStart(2, '0')} ${String(wita.getUTCHours()).padStart(2, '0')}:${String(wita.getUTCMinutes()).padStart(2, '0')}`;
+  }
+  const _witaYmdFromValDemo = (val) => {
     if (!val) return '';
+    if (val instanceof Date) return _witaYmdDemo(val);
     const s = String(val).trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    if (/^\d{4}-\d{2}-\d{2}[T\s].*(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+      const y = _witaYmdDemo(s);
+      if (y) return y;
+    }
+    const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (m) return m[1];
     const d = new Date(val);
-    return !isNaN(d.getTime()) ? toLocalYmd(d) : s.slice(0, 10);
+    return !isNaN(d.getTime()) ? _witaYmdDemo(d) : s.slice(0, 10);
   };
-  const today = new Date();
-  const isoToday = toLocalYmd(today);
-  const addDays = (n) => toLocalYmd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + Number(n || 0)));
+  const _todayWitaDemo = () => _witaYmdDemo(new Date());
+  const _addDaysWitaDemo = (n, baseMs) => _witaYmdDemo(new Date((Number.isFinite(baseMs) ? baseMs : Date.now()) + Number(n || 0) * 86400000));
 
   function defaultProfilUsaha() {
+    const seedWitaToday = _todayWitaDemo();
     return {
       cabang_id: 'ONS-01',
       nama_pemilik: 'Apoteker Penanggung Jawab',
@@ -47,12 +74,13 @@
       logo_usaha_url: './icons/ons-farma-app-icon.png',
       terkonfirmasi: 'YA',
       dikonfirmasi_oleh: 'Apoteker Penanggung Jawab',
-      dikonfirmasi_pada: isoToday,
-      updated_at: isoToday + 'T08:00:00Z'
+      dikonfirmasi_pada: seedWitaToday,
+      updated_at: seedWitaToday + 'T08:00:00Z'
     };
   }
 
   function buildSeedDb() {
+    const seedWitaToday = _todayWitaDemo();
     return {
       epoch: 2,
       _sanitized_clean_slate_v2: true,
@@ -89,8 +117,8 @@
       crm_kontak: [],
       antrian_notif: [],
       st_template: [
-        { id_tpl: 'TPL-58', kode: 'STRUK_POS_58MM', nama: 'Struk Kasir Standar 58mm (Apotek ONS Farma)', lebar_mm: 58, template_teks: (global.StrukEngine && global.StrukEngine.DEFAULT_STRUK_TEMPLATE) || '[C][B]{{NAMA_TOKO}}[/B]\n[LR]No||{{NOTA}}\n[LR]Total||{{TOTAL|rp}}', aktif: 'YA', updated_at: isoToday },
-        { id_tpl: 'TPL-80', kode: 'STRUK_80_RESEP', nama: 'Struk Apotek Thermal 80mm (Detail Klinik & Barcode)', lebar_mm: 80, template_teks: (global.StrukEngine && (global.StrukEngine.PRESET_TEMPLATE_80MM || global.StrukEngine.DEFAULT_STRUK_TEMPLATE)) || '[C][B]{{NAMA_TOKO}}[/B]\n[LR]No||{{NOTA}}\n[LR]Total||{{TOTAL|rp}}', aktif: 'YA', updated_at: isoToday }
+        { id_tpl: 'TPL-58', kode: 'STRUK_POS_58MM', nama: 'Struk Kasir Standar 58mm (Apotek ONS Farma)', lebar_mm: 58, template_teks: (global.StrukEngine && global.StrukEngine.DEFAULT_STRUK_TEMPLATE) || '[C][B]{{NAMA_TOKO}}[/B]\n[LR]No||{{NOTA}}\n[LR]Total||{{TOTAL|rp}}', aktif: 'YA', updated_at: seedWitaToday },
+        { id_tpl: 'TPL-80', kode: 'STRUK_80_RESEP', nama: 'Struk Apotek Thermal 80mm (Detail Klinik & Barcode)', lebar_mm: 80, template_teks: (global.StrukEngine && (global.StrukEngine.PRESET_TEMPLATE_80MM || global.StrukEngine.DEFAULT_STRUK_TEMPLATE)) || '[C][B]{{NAMA_TOKO}}[/B]\n[LR]No||{{NOTA}}\n[LR]Total||{{TOTAL|rp}}', aktif: 'YA', updated_at: seedWitaToday }
       ],
       jurnal_keuangan: [],
       tagihan: [],
@@ -110,7 +138,7 @@
         { ID: 'PEJ-02', UserId: 'USR-001', Nama: 'Pemilik Sarana Apotek', Jabatan: 'Pemilik Sarana Apotek', NoSIPA: '-', Email: 'admin@onsfarma.id', Aktif: 'YA' }
       ],
       audit_log: [
-        { id_audit: 'AUD-INIT-001', timestamp: isoToday + 'T08:00:00Z', user_id: 'USR-001', role: 'Pemilik', cabang_id: 'ONS-01', aksi: 'SYSTEM_INIT', entitas: 'SYSTEM', entitas_id: 'v18.0', diff_sebelum_json: '{}', diff_sesudah_json: JSON.stringify({ status: 'Apotek ONS Farma siap operasional bersih' }) }
+        { id_audit: 'AUD-INIT-001', timestamp: seedWitaToday + 'T08:00:00Z', user_id: 'USR-001', role: 'Pemilik', cabang_id: 'ONS-01', aksi: 'SYSTEM_INIT', entitas: 'SYSTEM', entitas_id: 'v18.0', diff_sebelum_json: '{}', diff_sesudah_json: JSON.stringify({ status: 'Apotek ONS Farma siap operasional bersih' }) }
       ],
       piutang_pelanggan: [],
       copy_resep: [],
@@ -127,7 +155,8 @@
 
   function _getStarterCatalogPayload(nowIsoStr) {
     const now = nowIsoStr || new Date().toISOString();
-    const addDays = (d) => toLocalYmd(new Date(Date.now() + Number(d || 0) * 86400000));
+    const baseMs = nowIsoStr ? Date.parse(nowIsoStr) : Date.now();
+    const addDays = (d) => _addDaysWitaDemo(d, Number.isFinite(baseMs) ? baseMs : Date.now());
     return {
       master_obat: [
         { id_obat: 'OBT-001', kode_kfa: '93001024', nama_dagang: 'Amoxicillin Trihydrate 500mg', zat_aktif: 'Amoxicillin', kekuatan: '500 mg', golongan_bpom: 'KERAS', bentuk_sediaan: 'Kaplet', nie_bpom: 'GKL9805024104A1', suhu_simpan: 'Suhu Ruang (15-25°C)', rak_lokasi: 'RAK-K1', satuan_1: 'Kaplet', satuan_dasar: 'Kaplet', satuan_2: 'Strip', satuan_sedang: 'Strip', rasio_2: 10, rasio_sedang: 10, satuan_3: 'Box', satuan_besar: 'Box', rasio_3: 100, rasio_besar: 100, stok_min: 50, stok_max: 500, hpp_avg: 480, hpp_terakhir: 500, harga_jual_1: 900, harga_umum: 900, harga_jual_2: 9000, harga_jual_3: 85000, harga_member: 800, harga_grosir: 700, min_qty_grosir: 20, harga_faskes: 650, pbf_utama: 'PT Bina San Prima', status_aktif: 'AKTIF', substitusi_ids: 'OBT-005', updated_at: now },
@@ -151,7 +180,7 @@
         { id_pbf: 'PBF-03', nama_pbf: 'PT Kimia Farma Trading & Dist', kode_cdob: 'CDOB-0001-KFTD', npwp_pbf: '01.001.662.1-093.000', kontak_wa: '628113400333', email_pbf: 'order@kftd.co.id', lead_time_hari: 2, termin_hari: 30, skor_sla: 98, status_pbf: 'AKTIF' }
       ],
       members: [
-        { id_member: 'MBR-001', nama_pasien: 'Tn. Bambang Suryono', no_hp: '6281234567801', tgl_lahir: '1965-04-19', alergi_list: 'Penisilin', penyakit_kronis: 'Hipertensi + Jantung', program_prb: 'MEMBER_RUTIN', obat_rutin_ids: 'OBT-005', tgl_habis_obat: addDays(3), tgl_reminder_berikut: now.slice(0, 10), poin_loyalitas: 245, riwayat_skrining_json: '[]' },
+        { id_member: 'MBR-001', nama_pasien: 'Tn. Bambang Suryono', no_hp: '6281234567801', tgl_lahir: '1965-04-19', alergi_list: 'Penisilin', penyakit_kronis: 'Hipertensi + Jantung', program_prb: 'MEMBER_RUTIN', obat_rutin_ids: 'OBT-005', tgl_habis_obat: addDays(3), tgl_reminder_berikut: addDays(0), poin_loyalitas: 245, riwayat_skrining_json: '[]' },
         { id_member: 'MBR-002', nama_pasien: 'Ny. Hj. Aminah Kusuma', no_hp: '6281234567802', tgl_lahir: '1969-11-02', alergi_list: 'Sulfa', penyakit_kronis: 'Diabetes Melitus Tipe 2', program_prb: 'MEMBER_RUTIN', obat_rutin_ids: 'OBT-003', tgl_habis_obat: addDays(5), tgl_reminder_berikut: addDays(2), poin_loyalitas: 410, riwayat_skrining_json: '[]' }
       ],
       master_dokter: [
@@ -167,10 +196,11 @@
 
   function buildDemoSampleData() {
     const db = buildSeedDb();
-    const now = new Date().toISOString();
-    const todayStr = toLocalYmd(new Date());
-    const yesterdayStr = toLocalYmd(new Date(Date.now() - 86400000));
-    const dueStr = toLocalYmd(new Date(Date.now() + 25 * 86400000));
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    const todayStr = _witaYmdDemo(new Date(nowMs));
+    const yesterdayStr = _addDaysWitaDemo(-1, nowMs);
+    const dueStr = _addDaysWitaDemo(25, nowMs);
     const starter = _getStarterCatalogPayload(now);
     db._sanitized_clean_slate_v2 = true;
     db._factory_reset_clean = false;
@@ -307,7 +337,7 @@
         kasir_user_id: uKas.id_user,
         kasir_nama: uKas.nama_lengkap,
         catatan_audit: 'Pemeriksaan rutin CDOB & kesiapan stok harian.',
-        updated_at: isoToday + 'T07:55:00Z',
+        updated_at: _todayWitaDemo() + 'T07:55:00Z',
         updated_by: uApj.nama_lengkap,
         items: [
           { id: 'AUDC-1', label: 'Verifikasi Laci Narkotika', checked: true, pj_role: 'APJ', pj_nama: uApj.nama_lengkap, keterangan: 'Terkunci ganda & kartu stok sesuai' },
@@ -673,7 +703,7 @@
       kasir_user_id: uKas.id_user,
       kasir_nama: uKas.nama_lengkap,
       catatan_audit: 'Pemeriksaan rutin CDOB & kesiapan stok harian.',
-      updated_at: isoToday + 'T07:55:00Z',
+      updated_at: _todayWitaDemo() + 'T07:55:00Z',
       updated_by: uApj.nama_lengkap,
       items: [
         { id: 'AUDC-1', label: 'Verifikasi Laci Narkotika', checked: true, pj_role: 'APJ', pj_nama: uApj.nama_lengkap, keterangan: 'Terkunci ganda & kartu stok sesuai' },
@@ -1377,6 +1407,7 @@
   }
 
   function _computeBranchCompareDemo(db, idObat) {
+    const todayWitaCmp = _todayWitaDemo();
     const brSet = new Set(['ONS-01']);
     (db.mutasi_cabang || []).forEach((t) => {
       if (t.cabang_asal) brSet.add(t.cabang_asal);
@@ -1385,7 +1416,7 @@
     const mapByObat = {};
     (db.stok_batch || []).forEach((b) => {
       if (String(b.status_batch || 'AKTIF') !== 'AKTIF' || Number(b.qty_sisa || 0) <= 0) return;
-      if (String(b.tgl_kadaluarsa || '9999-12-31').slice(0, 10) < isoToday) return;
+      if (String(b.tgl_kadaluarsa || '9999-12-31').slice(0, 10) < todayWitaCmp) return;
       const br = b.cabang_id || 'ONS-01';
       brSet.add(br);
       if (idObat && b.id_obat !== idObat) return;
@@ -1479,12 +1510,13 @@
       const faktor = priced.faktor;
       let rem = Number(it.qty || 1) * faktor;
       let hasAnyBatchHere = false;
+      const todayWitaEst = _todayWitaDemo();
       const avail = (db.stok_batch || [])
         .filter((b) => {
           const bCab = String((b && b.cabang_id) || defBrEst).trim() || defBrEst;
           if (bCab !== targetBrEst || b.id_obat !== it.id_obat) return false;
           hasAnyBatchHere = true;
-          return String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && (_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31') >= isoToday;
+          return String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && (_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31') >= todayWitaEst;
         })
         .sort((a, b) => (_normalizeDateIsoDemo(a.tgl_kadaluarsa) || '9999-12-31').localeCompare(_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31'));
       const unitSell = priced.unitSell;
@@ -1518,16 +1550,17 @@
   }
 
   function _computeSmartDefectaDemo(db, branchId, role) {
-    const cut30 = addDays(-30);
+    const todayWitaDef = _todayWitaDemo();
+    const cut30 = _addDaysWitaDemo(-30);
     const stokMap = {};
     (db.stok_batch || []).forEach((b) => {
-      if ((!b.cabang_id || b.cabang_id === branchId) && String(b.status_batch || 'AKTIF') === 'AKTIF' && String(b.tgl_kadaluarsa || '9999-12-31').slice(0, 10) >= isoToday) {
+      if ((!b.cabang_id || b.cabang_id === branchId) && String(b.status_batch || 'AKTIF') === 'AKTIF' && String(b.tgl_kadaluarsa || '9999-12-31').slice(0, 10) >= todayWitaDef) {
         stokMap[b.id_obat] = (stokMap[b.id_obat] || 0) + Number(b.qty_sisa || 0);
       }
     });
     const trx30 = {};
     (db.penjualan || []).forEach((p) => {
-      if ((!p.cabang_id || p.cabang_id === branchId) && !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || '').toUpperCase()) && _localYmdDemo(p.tanggal) >= cut30) {
+      if ((!p.cabang_id || p.cabang_id === branchId) && !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || '').toUpperCase()) && _witaYmdFromValDemo(p.tanggal) >= cut30) {
         if (p.id_transaksi) trx30[p.id_transaksi] = true;
         if (p.no_invoice) trx30[p.no_invoice] = true;
       }
@@ -1545,16 +1578,23 @@
     (db.master_obat || []).forEach((o) => {
       if (String(o.status_aktif || 'AKTIF') !== 'AKTIF') return;
       const s = stokMap[o.id_obat] || 0;
-      const hasMin = o.stok_min !== undefined && o.stok_min !== null && o.stok_min !== '' && Number(o.stok_min) > 0;
-      const hasMax = o.stok_max !== undefined && o.stok_max !== null && o.stok_max !== '' && Number(o.stok_max) > 0;
-      const min = hasMin ? Number(o.stok_min) : 0;
-      const max = hasMax ? Number(o.stok_max) : 0;
+      const rawMin = (o.stok_min !== undefined && o.stok_min !== null && o.stok_min !== '')
+        ? o.stok_min
+        : ((o.stok_minimum !== undefined && o.stok_minimum !== null && o.stok_minimum !== '') ? o.stok_minimum : null);
+      const minNum = rawMin !== null ? Number(rawMin) : NaN;
+      const hasMin = Number.isFinite(minNum) && minNum > 0;
+      const min = hasMin ? minNum : 0;
+      const rawMax = (o.stok_max !== undefined && o.stok_max !== null && o.stok_max !== '') ? o.stok_max : null;
+      const maxNum = rawMax !== null ? Number(rawMax) : NaN;
+      const hasMax = Number.isFinite(maxNum) && maxNum > 0;
+      const max = hasMax ? maxNum : 0;
       const qty30 = sold30[o.id_obat] || 0;
       const avgHarian = Math.round((qty30 > 0 ? qty30 / 30 : (hasMin ? Math.max(0.2, min / 14) : 0)) * 100) / 100;
       const leadTime = pbfLead[String(o.pbf_utama || '').toLowerCase()] || 2;
       const rop = avgHarian > 0 ? Math.ceil(avgHarian * (leadTime + 3)) : 0;
       const dos = avgHarian > 0 ? Math.round(s / avgHarian) : 999;
-      const smartQty = hasMax ? Math.max(1, max - s) : (hasMin ? Math.max(1, min - s) : Math.max(1, Math.ceil(avgHarian * (30 + leadTime)) - s));
+      const target30d = avgHarian > 0 ? Math.ceil(avgHarian * (30 + leadTime)) : 0;
+      const smartQty = Math.max(1, Math.max(max, target30d) - s);
       if (s <= 0 || (hasMin && s <= min) || (rop > 0 && s <= rop)) {
         items.push({
           id_obat: o.id_obat, nama_dagang: o.nama_dagang, zat_aktif: o.zat_aktif, golongan_bpom: o.golongan_bpom || 'BEBAS',
@@ -1792,13 +1832,19 @@
               qrisPart = cleanQ;
               transferPart = cleanTr;
               nonCashLabel = cleanTr >= cleanQ ? 'TRANSFER' : 'QRIS';
-            } else if (cleanTr > 0 || /TRANSFER|EDC|BANK/i.test(String(p.metode_non_tunai || ''))) {
-              nonCashLabel = 'TRANSFER';
-              transferPart = pnt;
-              qrisPart = 0;
             } else {
-              qrisPart = pnt;
-              transferPart = 0;
+              const metNonStr = String(p.metode_non_tunai || '');
+              const isExplicitQris = /QRIS|E-?WALLET|GOPAY|OVO|DANA|SHOPEE/i.test(metNonStr);
+              const isExplicitTrf = /TRANSFER|EDC|BANK|DEBIT|KREDIT|NON[-\s_]*TUNAI/i.test(metNonStr);
+              const cleanNt = (Number.isFinite(ntVal) && ntVal > 0) ? ntVal : 0;
+              if (cleanTr > 0 || isExplicitTrf || (cleanQ === 0 && !isExplicitQris && (cleanNt > 0 || Number.isFinite(ntVal)))) {
+                nonCashLabel = 'TRANSFER';
+                transferPart = pnt;
+                qrisPart = 0;
+              } else {
+                qrisPart = pnt;
+                transferPart = 0;
+              }
             }
           }
         }
@@ -1861,11 +1907,11 @@
         const totNonSeg = sumQrisSeg + sumTrfSeg + sumNonAliasSeg;
         nonCashPart = totNonSeg;
         rawNonCashPart = totNonSeg;
-        if (sumQrisSeg > 0 && sumTrfSeg > 0) {
+        if (sumQrisSeg > 0 && (sumTrfSeg > 0 || sumNonAliasSeg > 0)) {
           qrisPart = sumQrisSeg;
           transferPart = sumTrfSeg + sumNonAliasSeg;
           nonCashLabel = transferPart >= qrisPart ? 'TRANSFER' : 'QRIS';
-        } else if (sumTrfSeg > 0) {
+        } else if (sumTrfSeg > 0 || sumNonAliasSeg > 0) {
           qrisPart = 0;
           transferPart = totNonSeg;
           nonCashLabel = 'TRANSFER';
@@ -1876,7 +1922,7 @@
         }
       }
     }
-    if (/EDC|TRANSFER|BANK/i.test(raw) && !/QRIS/i.test(raw) && !(qrisPart > 0 && transferPart > 0)) nonCashLabel = 'TRANSFER';
+    if (/EDC|TRANSFER|BANK|NON[-\s_]*TUNAI/i.test(raw) && !/QRIS|E-?WALLET|GOPAY|OVO|DANA|SHOPEE/i.test(raw) && !(qrisPart > 0 && transferPart > 0)) nonCashLabel = 'TRANSFER';
     let usedFallback = false;
     if (cashPart < 0 && nonCashPart < 0) {
       usedFallback = true;
@@ -1911,6 +1957,7 @@
     const defSyncBranch = (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) ? String(global.ONS_CONFIG.DEFAULT_BRANCH) : 'ONS-01';
     if (branchId && String(branchId) !== 'ALL' && String(branchId) !== defSyncBranch) return;
     const nowStr = new Date().toISOString();
+    const todayWitaSync = _todayWitaDemo();
     idSet.forEach((id) => {
       const ob = (db.master_obat || []).find((o) => String(o.id_obat || '').trim() === id);
       if (!ob) return;
@@ -1924,7 +1971,7 @@
       const totQty = list.reduce((s, b) => s + Number(b.qty_sisa || 0), 0);
       const sellable = posList.filter((b) => {
         const ed = _normalizeDateIsoDemo(b.tgl_kadaluarsa);
-        return !ed || ed >= isoToday;
+        return !ed || ed >= todayWitaSync;
       });
       const near = sellable[0] || posList[0] || null;
       ob.stok = totQty;
@@ -2124,18 +2171,6 @@
     }
   }
 
-  function _witaYmdDemo(dtInput) {
-    const dt = dtInput instanceof Date ? dtInput : new Date(dtInput);
-    if (isNaN(dt.getTime())) return '';
-    const wita = new Date(dt.getTime() + 8 * 3600000);
-    return `${wita.getUTCFullYear()}-${String(wita.getUTCMonth() + 1).padStart(2, '0')}-${String(wita.getUTCDate()).padStart(2, '0')}`;
-  }
-
-  function _witaMonthDemo(dtInput) {
-    const ymd = _witaYmdDemo(dtInput);
-    return ymd ? ymd.slice(0, 7) : '';
-  }
-
   function _normDemoPeriodeYm(rawP) {
     const s = String(rawP == null ? '' : rawP).trim();
     if (!s) return '';
@@ -2214,12 +2249,12 @@
     const cabId = (role !== 'Pemilik') ? cabang : (ownerReqCabDemo.toUpperCase() === 'ALL' ? '' : ownerReqCabDemo);
     const matchListBranch = (rec) => !cabId || cabId === 'ALL' || (String((rec && rec.cabang_id) || 'ONS-01').trim() || 'ONS-01') === cabId;
     const nowDt = new Date();
-    const witaToday = _witaYmdDemo(nowDt) || toLocalYmd(nowDt);
-    const isoToday = toLocalYmd(nowDt);
+    const witaToday = _witaYmdDemo(nowDt);
+    const isoToday = witaToday;
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.163.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2367,7 +2402,10 @@
             id_obat: o.id_obat, nama_dagang: o.nama_dagang, zat_aktif: o.zat_aktif, kekuatan: o.kekuatan,
             golongan_bpom: gol, kategori: classifyKat(o),
             indikasi_singkat: String(o.indikasi || o.catatan_klinis || o.zat_aktif || '').trim(),
-            bentuk_sediaan: o.bentuk_sediaan, satuan_dasar: o.satuan_1 || o.satuan_dasar,
+            bentuk_sediaan: o.bentuk_sediaan || 'Unit',
+            satuan_dasar: o.satuan_dasar || o.satuan_1 || '',
+            satuan_sedang: o.satuan_2 || o.satuan_sedang || '',
+            rasio_sedang: Number(o.rasio_2 || o.rasio_sedang || o.isi_per_strip || 0),
             harga_umum: Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0)),
             isi_per_strip: Number(o.rasio_2 || o.rasio_sedang || o.isi_per_strip || 0),
             harga_strip: Number(o.harga_jual_2 || o.harga_sedang || o.harga_strip || 0),
@@ -2468,25 +2506,31 @@
       });
       const ongkir = 0;
       const itemSum = cleanItems.reduce((s, it) => s + Number(it.harga || 0) * Number(it.qty || 1), 0);
-      const totalEst = itemSum > 0 ? itemSum : Math.max(0, Number(d.total_estimasi || 0));
+      const totalEst = itemSum + ongkir;
       const noOrder = 'WEB-' + witaToday.replace(/-/g, '') + '-' + String((db.omnichannel_orders || []).length + 1).padStart(2, '0');
+      const catPubOrd = String(d.catatan_resep || d.catatan || '').trim().slice(0, 500);
       const ord = {
         id_order: 'ORD-' + Date.now().toString().slice(-5),
         no_order: noOrder,
         tanggal: nowIso,
         updated_at: nowIso,
         cabang_id: ordBranch,
+        sumber: 'E-Apotek Web',
         channel: 'E-Apotek Web',
         nama_pelanggan: namaCleanOrd,
         no_wa: waNormOrd,
-        alamat: 'Ambil Langsung di Apotek',
+        alamat_kirim: 'Ambil di Apotek',
+        alamat: 'Ambil di Apotek',
         kurir: 'Ambil di Apotek',
-        items_json: JSON.stringify(cleanItems),
-        catatan: String(d.catatan_resep || d.catatan || '').trim().slice(0, 500),
-        total_estimasi: totalEst,
+        biaya_kirim: 0,
         ongkir: 0,
+        items_json: JSON.stringify(cleanItems),
+        catatan_resep: catPubOrd,
+        catatan: catPubOrd,
+        total_estimasi: totalEst,
         status_order: 'BARU',
         no_invoice_pos: '',
+        handled_by: '',
         petugas_id: 'Public Storefront'
       };
       db.omnichannel_orders.unshift(ord);
@@ -2798,8 +2842,17 @@
         }
         const ovr = cfgBoot.role_perms_overrides;
         if (ovr && typeof ovr === 'object') {
-          const rKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : (String(role || '').toLowerCase() === 'apj' ? 'apoteker penanggung jawab' : 'cashier');
-          if (Array.isArray(ovr[rKey])) return _parseDemoPermList(ovr[rKey]);
+          const rLowB = String(role || '').toLowerCase().trim();
+          const rKey = (rLowB === 'pemilik' || rLowB === 'admin')
+            ? 'admin'
+            : ((rLowB === 'apj' || rLowB.indexOf('apoteker') !== -1) ? 'apoteker penanggung jawab' : 'cashier');
+          const candKeysB = (rKey === 'cashier')
+            ? ['cashier', 'kasir', rLowB]
+            : ((rKey === 'admin') ? ['admin', 'pemilik', rLowB] : ['apoteker penanggung jawab', 'apj', rLowB]);
+          for (let ci = 0; ci < candKeysB.length; ci++) {
+            const ck = candKeysB[ci];
+            if (ck && Array.isArray(ovr[ck])) return _parseDemoPermList(ovr[ck]);
+          }
         }
         return [];
       };
@@ -2902,7 +2955,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.163.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -3653,7 +3706,7 @@
             id_obat: obat.id_obat || oid,
             cabang_id: cabang,
             no_batch: obat.no_batch || 'BATCH-AWAL',
-            tgl_kadaluarsa: (normOEd && normOEd >= isoToday) ? normOEd : toLocalYmd(new Date(Date.now() + 730 * 86400000)),
+            tgl_kadaluarsa: (normOEd && normOEd >= isoToday) ? normOEd : _addDaysWitaDemo(730, nowDt.getTime()),
             qty_sisa: mStok,
             qty_karantina: 0,
             status_batch: 'AKTIF',
@@ -3764,7 +3817,7 @@
               cabang_id: cabang,
               id_obat: it.id_obat,
               no_batch: 'STOK-MINUS',
-              tgl_kadaluarsa: toLocalYmd(new Date(Date.now() + 730 * 86400000)),
+              tgl_kadaluarsa: _addDaysWitaDemo(730, nowDt.getTime()),
               qty_awal: 0,
               qty_sisa: 0,
               qty_karantina: 0,
@@ -3888,7 +3941,7 @@
         if (!Array.isArray(db.piutang_pelanggan)) db.piutang_pelanggan = [];
         const dp = Math.min(grandTotal, Math.max(0, Number(d.dp_bayar || 0)));
         const sisa = Math.max(0, grandTotal - dp);
-        const jtDefault = toLocalYmd(new Date(Date.now() + (Number(d.tempo_hari || 14) * 86400000)));
+        const jtDefault = _addDaysWitaDemo(Number(d.tempo_hari || 14), nowDt.getTime());
         createdPiutang = {
           id_piutang: 'PTG-' + Date.now().toString().slice(-6),
           no_invoice: noInv,
@@ -4095,16 +4148,53 @@
         });
       }
       _syncDemoMasterStockAndEd(db, [b.id_obat], recallBr);
-      const salesIds = new Set(db.detail_penjualan.filter((dt) => dt.id_batch === b.id_batch).map((dt) => dt.id_transaksi));
+      const trxQtyRecall = {};
+      (db.detail_penjualan || []).filter((dt) => dt.id_batch === b.id_batch).forEach((dt) => {
+        trxQtyRecall[dt.id_transaksi] = (trxQtyRecall[dt.id_transaksi] || 0) + Number(dt.qty || 0);
+      });
       const isKasirRecallD = role === 'Kasir';
-      const affected = db.penjualan.filter((p) => salesIds.has(p.id_transaksi)).map((p) => {
+      const alasanRecall = d.alasan || 'Recall Darurat & Karantina BPOM';
+      const affected = (db.penjualan || []).filter((p) => Boolean(trxQtyRecall[p.id_transaksi])).map((p) => {
         const mem = db.members.find((m) => m.id_member === p.id_member);
         return {
           no_invoice: p.no_invoice,
           tanggal: p.tanggal,
-          nama_pasien: isKasirRecallD ? ('Pasien (' + p.no_invoice + ')') : (mem ? mem.nama_pasien : 'Pasien Umum'),
+          qty_dibeli: trxQtyRecall[p.id_transaksi],
+          id_member: p.id_member,
+          nama_pasien: isKasirRecallD ? ('Pasien (' + p.no_invoice + ')') : (mem ? mem.nama_pasien : ('Pasien Umum (' + p.no_invoice + ')')),
           no_hp: isKasirRecallD ? '' : (mem ? mem.no_hp : '')
         };
+      });
+      if (!Array.isArray(db.antrian_notif)) db.antrian_notif = [];
+      affected.forEach((p, pIdx) => {
+        if (p.no_hp) {
+          const antIdRcl = 'NTF-RCL-' + Date.now().toString().slice(-4) + '-' + pIdx;
+          const waTargetRcl = _demoHp62(p.no_hp) || String(p.no_hp || '').trim();
+          db.antrian_notif.unshift({
+            id_antrian: antIdRcl,
+            id_notif: antIdRcl,
+            cabang_id: recallBr,
+            dibuat_pada: nowIso,
+            created_at: nowIso,
+            kanal: 'WA',
+            channel: 'WA',
+            tujuan: waTargetRcl,
+            no_hp: waTargetRcl,
+            nama_penerima: p.nama_pasien || 'Pelanggan',
+            subjek: 'Notifikasi ONS Farma',
+            event: 'NOTIF_SYSTEM',
+            jenis_event: 'NOTIF_SYSTEM',
+            ref_id: b.id_batch,
+            referensi_id: b.id_batch,
+            pesan: 'PEMBERITAHUAN PENTING APOTEK ONS FARMA: Berdasarkan arahan keamanan obat (' + alasanRecall + '), obat dengan No. Batch ' + b.no_batch + ' pada struk ' + p.no_invoice + ' sedang ditarik. Mohon hentikan pemakaian dan bawa kembali ke Apotek untuk penggantian aman gratis.',
+            status: 'ANTRI',
+            percobaan: 0,
+            respon: '',
+            catatan_error: '',
+            dikirim_pada: '',
+            sent_at: ''
+          });
+        }
       });
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: recallBr, aksi: 'EMERGENCY_RECALL_BATCH', entitas: 'STOK_BATCH', entitas_id: b.id_batch, diff_sebelum_json: '{}', diff_sesudah_json: JSON.stringify({ batch: b.no_batch, karantina: qtyQ }) });
       db.epoch++;
@@ -4117,7 +4207,8 @@
       const hum = Number(d.kelembapan || 55);
       const rawKat = (d.kategori || '').toUpperCase();
       const kategori = rawKat || (String(d.id_kulkas || '').toUpperCase().includes('RUANG') || String(d.id_kulkas || '').toUpperCase().includes('GUDANG') ? 'RUANGAN' : 'KULKAS');
-      const shift = (d.waktu_shift || '').toUpperCase() || (new Date().getHours() < 12 ? 'PAGI' : (new Date().getHours() < 16 ? 'SIANG' : 'SORE'));
+      const witaHrCc = _witaHourDemo(nowDt);
+      const shift = (d.waktu_shift || '').toUpperCase() || (witaHrCc < 12 ? 'PAGI' : (witaHrCc < 16 ? 'SIANG' : 'SORE'));
 
       let statusAlarm = 'NORMAL';
       if (kategori === 'KULKAS') {
@@ -4446,7 +4537,7 @@
       const pbf = db.supplier_pbf.find((p) => (reqPbfId && p.id_pbf === reqPbfId) || (reqPbfName && String(p.nama_pbf || '').toLowerCase() === String(reqPbfName).toLowerCase()));
       const idSp = isUpdate ? existing.id_sp : (d.id_sp || ('SP-' + Date.now().toString().slice(-6)));
       if (!isUpdate) db.doc_counter = (db.doc_counter || 13) + 1;
-      const noSp = String(d.no_sp || (existing && existing.no_sp) || ('SP/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + String(today.getMonth() + 1).padStart(2, '0') + '/' + today.getFullYear())).trim();
+      const noSp = String(d.no_sp || (existing && existing.no_sp) || ('SP/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + witaToday.slice(5, 7) + '/' + witaToday.slice(0, 4))).trim();
       const namaPbf = (pbf && pbf.nama_pbf) || reqPbfName || reqPbfId;
       const golSp = String(d.golongan_sp || (existing && existing.golongan_sp) || 'REGULER').toUpperCase();
       _assertDemoSpSupvForRegulated(golSp);
@@ -6718,7 +6809,7 @@
           stokAwalSkippedExisting++;
         } else if (canCreateInitialBatch && createStok && stokAwal > 0) {
           const stokAwalInt = Math.round(stokAwal);
-          const defaultEd = toLocalYmd(new Date(Date.now() + 730 * 86400000));
+          const defaultEd = _addDaysWitaDemo(730, nowDt.getTime());
           const expDate = _normalizeDateIsoDemo(raw.tgl_kadaluarsa || raw.kadaluarsa) || defaultEd;
           const batchNo = String(raw.no_batch || ('BATCH-' + isoToday.slice(2).replace(/-/g, ''))).trim();
           db.stok_batch = db.stok_batch || [];
@@ -7139,6 +7230,12 @@
     }
     if (action === 'billing.cancel') {
       const cancelId = String((d && (d.id || d.ID)) || '').trim();
+      const targetCanBill = (db.tagihan || []).find((t) => String(t.ID || '') === cancelId) || null;
+      if (targetCanBill && role !== 'Pemilik' && !_matchBillBrDemo(targetCanBill, cabang)) {
+        const eBrCan = new Error('AKSES DITOLAK: Tagihan milik cabang lain.');
+        eBrCan.statusCode = 403;
+        throw eBrCan;
+      }
       const hasPendPay = (db.pembayaran || []).some((p) => String(p.ID_Tagihan) === cancelId && String(p.Status) === 'MENUNGGU_VERIFIKASI');
       if (hasPendPay) {
         const ePend = new Error('Tagihan memiliki bukti pembayaran MENUNGGU_VERIFIKASI. Tolak bukti pembayaran terlebih dahulu sebelum membatalkan tagihan.');
@@ -7185,6 +7282,17 @@
         const eNom = new Error('Nominal tidak valid.');
         eNom.statusCode = 400;
         throw eNom;
+      }
+      const targetNomRow = (db.tagihan || []).find((t) => String(t.ID || '') === cleanId) || null;
+      if (!targetNomRow) {
+        const eNF = new Error('Tagihan tidak ditemukan atau tidak dapat diubah.');
+        eNF.statusCode = 404;
+        throw eNF;
+      }
+      if (role !== 'Pemilik' && !_matchBillBrDemo(targetNomRow, cabang)) {
+        const eBrNom = new Error('AKSES DITOLAK: Tagihan milik cabang lain.');
+        eBrNom.statusCode = 403;
+        throw eBrNom;
       }
       const tRow = (db.tagihan || []).find((t) => String(t.ID) === cleanId && t.Status !== 'BATAL' && t.Status !== 'MENUNGGU_VERIFIKASI');
       if (!tRow) {
@@ -7391,9 +7499,9 @@
         : String((d && d.cabang_id) || (tokenPayload && tokenPayload.branch) || '').trim();
       const scope = String(d.scope || 'ALL').toUpperCase();
       const hMinus = Math.max(0, Number(d.h_minus !== undefined ? d.h_minus : 3));
-      const todayMs = Date.now();
-      const targetDue = toLocalYmd(new Date(todayMs + hMinus * 86400000));
-      const prbDue = toLocalYmd(new Date(todayMs + 86400000));
+      const todayMs = nowDt.getTime();
+      const targetDue = _addDaysWitaDemo(hMinus, todayMs);
+      const prbDue = _addDaysWitaDemo(1, todayMs);
       const cands = [];
       if (scope === 'ALL' || scope === 'TAGIHAN') {
         (db.tagihan || []).filter((t) => (t.Status === 'BELUM_BAYAR' || t.Status === 'SEBAGIAN') && _matchBillBrDemo(t, reqRemCab)).forEach((t) => {
@@ -7551,7 +7659,7 @@
         throw eTplOff;
       }
       db.doc_counter++;
-      const no = kodeTemplat.slice(0, 3) + '/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + String(today.getMonth() + 1).padStart(2, '0') + '/' + today.getFullYear();
+      const no = kodeTemplat.slice(0, 3) + '/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + witaToday.slice(5, 7) + '/' + witaToday.slice(0, 4);
       const needsSignDoc = String(tplDoc.ButuhTtdPejabat || 'YA').toUpperCase() === 'YA';
       const autoVerifCode = needsSignDoc ? '' : ('ONS' + Math.random().toString(36).slice(2) + 'AUTO').slice(0, 20).toUpperCase();
       const docObj = {
@@ -8237,7 +8345,10 @@
       }
       if (isFull && trx.no_invoice && Array.isArray(db.omnichannel_orders)) {
         db.omnichannel_orders.forEach((o) => {
-          if (String(o.no_invoice_pos || '') === String(trx.no_invoice) && (String(o.cabang_id || 'ONS-01').trim() || 'ONS-01') === trxCabVoid) o.status_order = 'DIBATALKAN';
+          if (String(o.no_invoice_pos || '') === String(trx.no_invoice) && (String(o.cabang_id || 'ONS-01').trim() || 'ONS-01') === trxCabVoid) {
+            o.status_order = 'BATAL';
+            o.updated_at = nowIso;
+          }
         });
       }
       const retJournals = [];
@@ -8511,9 +8622,53 @@
       const ongkir = hasOngkirIn
         ? Number(d.biaya_kirim !== undefined ? d.biaya_kirim : d.ongkir)
         : Number(existingOmni ? (existingOmni.biaya_kirim !== undefined && existingOmni.biaya_kirim !== '' ? existingOmni.biaya_kirim : (existingOmni.ongkir || 0)) : 0);
+      const hasItemsIn = d.items_json !== undefined || Array.isArray(d.items);
+      const itemsJsonVal = typeof d.items_json === 'string'
+        ? d.items_json
+        : (Array.isArray(d.items_json)
+          ? JSON.stringify(d.items_json)
+          : (Array.isArray(d.items)
+            ? JSON.stringify(d.items)
+            : ((existingOmni && existingOmni.items_json) || '[]')));
+      let parsedItemsArr = [];
+      try {
+        if (Array.isArray(d.items_json)) parsedItemsArr = d.items_json;
+        else if (Array.isArray(d.items)) parsedItemsArr = d.items;
+        else {
+          const p = JSON.parse(itemsJsonVal || '[]');
+          if (Array.isArray(p)) parsedItemsArr = p;
+        }
+      } catch (_) { parsedItemsArr = []; }
+      const itemsHavePrice = parsedItemsArr.some((it) => it && typeof it === 'object' && (it.subtotal !== undefined || it.harga !== undefined || it.harga_jual !== undefined || it.price !== undefined));
+      const itemsSubtotal = parsedItemsArr.reduce((s, it) => {
+        if (!it || typeof it !== 'object') return s;
+        if (it.subtotal !== undefined && it.subtotal !== '') return s + Math.max(0, Number(it.subtotal || 0));
+        const unitP = Number(it.harga !== undefined ? it.harga : (it.harga_jual !== undefined ? it.harga_jual : (it.price || 0)));
+        const q = Number(it.qty !== undefined ? it.qty : 1);
+        return s + (Number.isFinite(unitP) && Number.isFinite(q) ? Math.max(0, unitP * q) : 0);
+      }, 0);
+      let subValD;
+      if (d.subtotal !== undefined) {
+        subValD = Number(d.subtotal);
+        if (!Number.isFinite(subValD) || subValD < 0) {
+          const eSub = new Error('Subtotal omnichannel wajib angka >= 0.');
+          eSub.statusCode = 400;
+          throw eSub;
+        }
+      } else if (hasItemsIn && (itemsHavePrice || !existingOmni || parsedItemsArr.length === 0)) {
+        subValD = itemsSubtotal;
+      } else if (existingOmni && existingOmni.subtotal !== undefined && existingOmni.subtotal !== '') {
+        subValD = Number(existingOmni.subtotal);
+      } else if (existingOmni) {
+        const oldOngkirD = Number(existingOmni.biaya_kirim !== undefined && existingOmni.biaya_kirim !== '' ? existingOmni.biaya_kirim : (existingOmni.ongkir || 0));
+        subValD = itemsHavePrice ? itemsSubtotal : Math.max(0, Number(existingOmni.total_estimasi || 0) - oldOngkirD);
+      } else {
+        subValD = itemsSubtotal;
+      }
+      const pricingChangedD = d.subtotal !== undefined || hasOngkirIn || hasItemsIn || !existingOmni;
       const totalEst = d.total_estimasi !== undefined
         ? Number(d.total_estimasi)
-        : Number(existingOmni ? (existingOmni.total_estimasi || 0) : 0);
+        : (pricingChangedD ? (subValD + ongkir) : Number(existingOmni ? (existingOmni.total_estimasi || 0) : 0));
       if (!Number.isFinite(ongkir) || ongkir < 0 || !Number.isFinite(totalEst) || totalEst < 0) {
         const eOmniNum = new Error('Biaya kirim dan total estimasi omnichannel wajib angka >= 0.');
         eOmniNum.statusCode = 400;
@@ -8525,9 +8680,6 @@
       const alamatVal = String(d.alamat_kirim !== undefined ? d.alamat_kirim : (d.alamat !== undefined ? d.alamat : ((existingOmni && (existingOmni.alamat_kirim !== undefined && existingOmni.alamat_kirim !== '' ? existingOmni.alamat_kirim : existingOmni.alamat)) || 'Ambil di Apotek')));
       const kurirVal = String(d.kurir !== undefined ? d.kurir : ((existingOmni && existingOmni.kurir) || 'Ambil di Apotek'));
       const catVal = d.catatan_resep !== undefined ? d.catatan_resep : (d.catatan !== undefined ? d.catatan : ((existingOmni && (existingOmni.catatan_resep !== undefined ? existingOmni.catatan_resep : existingOmni.catatan)) || ''));
-      const itemsJsonVal = typeof d.items_json === 'string'
-        ? d.items_json
-        : (Array.isArray(d.items) ? JSON.stringify(d.items) : ((existingOmni && existingOmni.items_json) || '[]'));
       const rawWaIn = d.no_wa !== undefined ? d.no_wa : ((existingOmni && existingOmni.no_wa) || '');
       const ord = {
         id_order: idOrder,
@@ -8553,13 +8705,7 @@
         handled_by: userNama,
         updated_at: nowIso
       };
-      if (d.subtotal !== undefined) {
-        const subValD = Number(d.subtotal);
-        if (!Number.isFinite(subValD) || subValD < 0) {
-          const eSub = new Error('Subtotal omnichannel wajib angka >= 0.');
-          eSub.statusCode = 400;
-          throw eSub;
-        }
+      if (d.subtotal !== undefined || hasItemsIn || !existingOmni) {
         ord.subtotal = subValD;
       } else if (existingOmni && existingOmni.subtotal !== undefined) {
         ord.subtotal = existingOmni.subtotal;
@@ -8579,23 +8725,53 @@
       return { item: Object.assign({}, existingOmni || ord) };
     }
     if (action === 'omni.updateStatus') {
-      const ord = (db.omnichannel_orders || []).find((x) => x.id_order === d.id_order);
-      if (!ord) throw new Error('Order omnichannel tidak ditemukan.');
-      if (role !== 'Pemilik' && ord.cabang_id && String(ord.cabang_id) !== cabang) {
-        throw new Error('AKSES DITOLAK: Order omnichannel milik cabang lain.');
+      const idOrderUp = String((d && d.id_order) || '');
+      const nextStatusUp = String((d && d.status_order) || '');
+      if (!idOrderUp || !nextStatusUp) {
+        const eMissUp = new Error('ID Order dan status baru wajib diisi.');
+        eMissUp.statusCode = 400;
+        throw eMissUp;
       }
-      ord.status_order = d.status_order || ord.status_order;
+      const ord = (db.omnichannel_orders || []).find((x) => x.id_order === idOrderUp);
+      if (!ord) {
+        const eNfOrd = new Error('Pesanan tidak ditemukan: ' + idOrderUp);
+        eNfOrd.statusCode = 404;
+        throw eNfOrd;
+      }
+      if (role !== 'Pemilik' && ord.cabang_id && String(ord.cabang_id) !== cabang) {
+        const eCrossOrd = new Error('AKSES DITOLAK: Order omnichannel milik cabang lain.');
+        eCrossOrd.statusCode = 403;
+        throw eCrossOrd;
+      }
+      ord.status_order = nextStatusUp;
       if (d.kurir !== undefined) ord.kurir = d.kurir;
       if (d.no_invoice_pos) ord.no_invoice_pos = d.no_invoice_pos;
-      if (d.kirim_wa) {
+      ord.handled_by = userNama;
+      ord.updated_at = nowIso;
+      if (d.kirim_wa && _demoHpValid(ord.no_wa)) {
+        const labelMap = {
+          DIRACIK_APJ: 'sedang disiapkan & diperiksa oleh Apoteker',
+          SIAP_DIAMBIL: 'sudah siap diambil di kasir Apotek ONS Farma',
+          SIAP_KIRIM: 'pesanan sedang dikemas dan siap dikirim kurir',
+          DIKIRIM_KURIR: 'sedang dalam pengiriman oleh kurir',
+          SELESAI: 'telah selesai diterima di kasir apotek. Semoga lekas sembuh!',
+          BATAL: 'dibatalkan oleh Apotek ONS Farma'
+        };
+        const nextStatusKey = String(nextStatusUp || '').trim().toUpperCase();
+        const statusText = labelMap[nextStatusKey] || nextStatusUp;
+        const msgWa = nextStatusKey === 'SIAP_KIRIM'
+          ? ('Update Pesanan *' + ord.no_order + '* Apotek ONS Farma: ' + statusText + '.')
+          : ('Update Pesanan *' + ord.no_order + '* Apotek ONS Farma: Pesanan Anda ' + statusText + '.');
         const antIdOm = 'NTF-' + Date.now().toString().slice(-5);
         const ordCab = String(ord.cabang_id || cabang || 'ONS-01').trim() || 'ONS-01';
+        const waDest = _demoHp62(ord.no_wa);
+        if (!Array.isArray(db.antrian_notif)) db.antrian_notif = [];
         db.antrian_notif.unshift({
           id_antrian: antIdOm, id_notif: antIdOm, cabang_id: ordCab, dibuat_pada: nowIso, created_at: nowIso,
-          kanal: 'WA', channel: 'WA', tujuan: ord.no_wa, nama_penerima: ord.nama_pelanggan,
+          kanal: 'WA', channel: 'WA', tujuan: waDest, no_hp: waDest, nama_penerima: ord.nama_pelanggan,
           subjek: 'Update Order ' + ord.no_order, event: 'OMNI_STATUS', jenis_event: 'OMNI_STATUS',
-          ref_id: ord.no_order, referensi_id: ord.no_order,
-          pesan: 'Update Order ' + ord.no_order + ': ' + ord.status_order,
+          ref_id: idOrderUp, referensi_id: idOrderUp,
+          pesan: msgWa,
           status: 'ANTRI', percobaan: 0, respon: '', catatan_error: '', dikirim_pada: '', sent_at: ''
         });
       }
@@ -9523,7 +9699,7 @@
         tgl_kontrol: String(d.tgl_kontrol !== undefined ? d.tgl_kontrol : ((existing && existing.tgl_kontrol) || '')).trim().slice(0, 10),
         biaya_cek: biaya,
         petugas: d.petugas || userNama,
-        wa_terkirim: d.queue_wa && waNorm ? ('ANTRIAN_FONNTE (' + nowIso.slice(0, 16).replace('T', ' ') + ')') : ((existing && existing.wa_terkirim) || 'BELUM'),
+        wa_terkirim: d.queue_wa && waNorm ? ('ANTRIAN_FONNTE (' + _witaStampDemo(nowDt) + ')') : ((existing && existing.wa_terkirim) || 'BELUM'),
         updated_at: nowIso
       };
 
@@ -9579,7 +9755,7 @@
           try { arr = JSON.parse(mbr.riwayat_skrining_json || '[]'); } catch (e) { arr = []; }
           if (!Array.isArray(arr)) arr = [];
           const snap = {
-            tgl: String(row.tanggal).slice(0, 10),
+            tgl: _witaYmdFromValDemo(row.tanggal),
             td: row.tensi_sistol ? (row.tensi_sistol + '/' + row.tensi_diastol) : '',
             gds: row.gula_darah || '',
             kolesterol: row.kolesterol_total || '',
@@ -9626,7 +9802,7 @@
       if (role !== 'Pemilik' && rec.cabang_id && String(rec.cabang_id) !== cabang) {
         throw new Error('AKSES DITOLAK: Data pemeriksaan milik cabang lain.');
       }
-      const stamp = (d && d.via === 'FONNTE' ? 'TERKIRIM_FONNTE (' : 'TERKIRIM_WA (') + nowIso.slice(0, 16).replace('T', ' ') + ')';
+      const stamp = (d && d.via === 'FONNTE' ? 'TERKIRIM_FONNTE (' : 'TERKIRIM_WA (') + _witaStampDemo(nowDt) + ')';
       rec.wa_terkirim = stamp;
       rec.updated_at = nowIso;
       if (d && d.via === 'FONNTE' && d.no_wa && d.wa_pesan) {
@@ -9919,7 +10095,11 @@
         if (db.rbac_permissions && typeof db.rbac_permissions === 'object') fresh.rbac_permissions = db.rbac_permissions;
         if (db.shared_sync && typeof db.shared_sync === 'object') {
           const cleanSharedSync = Object.assign({}, db.shared_sync);
+          const keepJadwalRest = (!clearJadwalReset && cleanSharedSync.extra_master_meta && typeof cleanSharedSync.extra_master_meta === 'object' && Object.prototype.hasOwnProperty.call(cleanSharedSync.extra_master_meta, 'ONS_JADWAL_META_V1'))
+            ? cleanSharedSync.extra_master_meta.ONS_JADWAL_META_V1
+            : undefined;
           _restoreSharedOpKeys.forEach((kvKey) => { delete cleanSharedSync[kvKey]; });
+          if (keepJadwalRest !== undefined) cleanSharedSync.extra_master_meta = { ONS_JADWAL_META_V1: keepJadwalRest };
           fresh.shared_sync = cleanSharedSync;
         }
         if (db.shared_sync_branches && typeof db.shared_sync_branches === 'object') {
@@ -9928,7 +10108,11 @@
             const bMap = db.shared_sync_branches[bKey];
             if (bMap && typeof bMap === 'object') {
               const copyB = Object.assign({}, bMap);
+              const keepBrJadwalRest = (!clearJadwalReset && copyB.extra_master_meta && typeof copyB.extra_master_meta === 'object' && Object.prototype.hasOwnProperty.call(copyB.extra_master_meta, 'ONS_JADWAL_META_V1'))
+                ? copyB.extra_master_meta.ONS_JADWAL_META_V1
+                : undefined;
               _restoreSharedOpKeys.forEach((kvKey) => { delete copyB[kvKey]; });
+              if (keepBrJadwalRest !== undefined) copyB.extra_master_meta = { ONS_JADWAL_META_V1: keepBrJadwalRest };
               cleanBrSync[bKey] = copyB;
             }
           });
@@ -10013,45 +10197,31 @@
         'manual_utang', 'manual_piutang', 'ttf_piutang',
         'opname_hist', 'internal_transfers'
       ];
-      _resetSharedOpKeys.forEach((kvKey) => {
-        delete db.shared_sync[kvKey];
-      });
-      db.shared_sync.presensi_logs = [];
-      db.shared_sync.tele_refill = [];
-      if (Object.prototype.hasOwnProperty.call(db.shared_sync, 'adj_meta')) {
-        db.shared_sync.adj_meta = {};
-      }
-      if (clearJadwalReset) {
-        db.shared_sync.jadwal_kerja = [];
-        if (db.shared_sync.extra_master_meta && typeof db.shared_sync.extra_master_meta === 'object') {
-          delete db.shared_sync.extra_master_meta.ONS_JADWAL_META_V1;
+      const _resetDemoSharedBucket = (targetMap) => {
+        if (!targetMap || typeof targetMap !== 'object') return;
+        _resetSharedOpKeys.forEach((kvKey) => { delete targetMap[kvKey]; });
+        targetMap.presensi_logs = [];
+        targetMap.tele_refill = [];
+        if (Object.prototype.hasOwnProperty.call(targetMap, 'adj_meta')) {
+          targetMap.adj_meta = {};
         }
-      }
-      if (hapusMaster) {
-        if (Object.prototype.hasOwnProperty.call(db.shared_sync, 'extra_master_meta')) {
-          db.shared_sync.extra_master_meta = {};
+        if (clearJadwalReset) {
+          targetMap.jadwal_kerja = [];
+          if (targetMap.extra_master_meta && typeof targetMap.extra_master_meta === 'object') {
+            delete targetMap.extra_master_meta.ONS_JADWAL_META_V1;
+          }
         }
-      }
+        if (hapusMaster && Object.prototype.hasOwnProperty.call(targetMap, 'extra_master_meta')) {
+          const prevJadwalMeta = (!clearJadwalReset && targetMap.extra_master_meta && typeof targetMap.extra_master_meta === 'object' && Object.prototype.hasOwnProperty.call(targetMap.extra_master_meta, 'ONS_JADWAL_META_V1'))
+            ? targetMap.extra_master_meta.ONS_JADWAL_META_V1
+            : undefined;
+          targetMap.extra_master_meta = prevJadwalMeta !== undefined ? { ONS_JADWAL_META_V1: prevJadwalMeta } : {};
+        }
+      };
+      _resetDemoSharedBucket(db.shared_sync);
       if (db.shared_sync_branches && typeof db.shared_sync_branches === 'object') {
         Object.keys(db.shared_sync_branches).forEach((bKey) => {
-          const bMap = db.shared_sync_branches[bKey];
-          if (bMap && typeof bMap === 'object') {
-            _resetSharedOpKeys.forEach((kvKey) => { delete bMap[kvKey]; });
-            bMap.presensi_logs = [];
-            bMap.tele_refill = [];
-            if (Object.prototype.hasOwnProperty.call(bMap, 'adj_meta')) {
-              bMap.adj_meta = {};
-            }
-            if (clearJadwalReset) {
-              bMap.jadwal_kerja = [];
-              if (bMap.extra_master_meta && typeof bMap.extra_master_meta === 'object') {
-                delete bMap.extra_master_meta.ONS_JADWAL_META_V1;
-              }
-            }
-            if (hapusMaster && Object.prototype.hasOwnProperty.call(bMap, 'extra_master_meta')) {
-              bMap.extra_master_meta = {};
-            }
-          }
+          _resetDemoSharedBucket(db.shared_sync_branches[bKey]);
         });
       }
       db.epoch = Number(db.epoch || 1) + 1;

@@ -5812,31 +5812,31 @@
             <div class="text-[10px] uppercase font-bold tracking-wider" style="color:var(--ons-text-soft)">Beli Terakhir</div>
             <div class="text-base font-extrabold font-mono-num text-blue-700 dark:text-blue-400 mt-0.5">
               ${last ? S().rp(last.hpp_unit) : S().rp(activeHpp)}
-              <span class="text-[10px] font-normal text-slate-500">/${satDasar}</span>
+              <span class="text-[10px] font-normal text-slate-500">/${S().esc(satDasar)}</span>
             </div>
             <div class="text-[10px] font-medium text-slate-500 mt-1 truncate" title="${last ? S().esc(last.pbf) : '-'}">
-              ${last ? `${S().esc(last.pbf)} &bull; ${last.tanggal}` : 'Belum ada faktur'}
+              ${last ? `${S().esc(last.pbf)} &bull; ${S().esc(last.tanggal)}` : 'Belum ada faktur'}
             </div>
-            ${last && rasioBesar > 1 ? `<div class="text-[9.5px] font-mono-num text-slate-400 mt-0.5">${S().rp(last.hpp_box)} / ${satBesar}</div>` : ''}
+            ${last && rasioBesar > 1 ? `<div class="text-[9.5px] font-mono-num text-slate-400 mt-0.5">${S().rp(last.hpp_box)} / ${S().esc(satBesar)}</div>` : ''}
           </div>
 
           <div class="p-3 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div class="text-[10px] uppercase font-bold tracking-wider" style="color:var(--ons-text-soft)">Beli Sebelumnya</div>
             <div class="text-base font-extrabold font-mono-num text-slate-700 dark:text-slate-200 mt-0.5">
               ${prev ? S().rp(prev.hpp_unit) : '-'}
-              ${prev ? `<span class="text-[10px] font-normal text-slate-500">/${satDasar}</span>` : ''}
+              ${prev ? `<span class="text-[10px] font-normal text-slate-500">/${S().esc(satDasar)}</span>` : ''}
             </div>
             <div class="text-[10px] font-medium text-slate-500 mt-1 truncate" title="${prev ? S().esc(prev.pbf) : '-'}">
-              ${prev ? `${S().esc(prev.pbf)} &bull; ${prev.tanggal}` : 'Pembelian Perdana'}
+              ${prev ? `${S().esc(prev.pbf)} &bull; ${S().esc(prev.tanggal)}` : 'Pembelian Perdana'}
             </div>
-            ${prev && rasioBesar > 1 ? `<div class="text-[9.5px] font-mono-num text-slate-400 mt-0.5">${S().rp(prev.hpp_box)} / ${satBesar}</div>` : ''}
+            ${prev && rasioBesar > 1 ? `<div class="text-[9.5px] font-mono-num text-slate-400 mt-0.5">${S().rp(prev.hpp_box)} / ${S().esc(satBesar)}</div>` : ''}
           </div>
 
           <div class="p-3 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div class="text-[10px] uppercase font-bold tracking-wider" style="color:var(--ons-text-soft)">Tren Harga PBF</div>
             <div class="mt-1">${trendBadgeHtml}</div>
             <div class="text-[10px] text-slate-500 mt-1.5">
-              ${last && prev ? `Selisih: <b class="font-mono-num">${S().rp(Math.abs(last.diff_rp))}</b>/${satDasar}` : 'Data acuan perdana'}
+              ${last && prev ? `Selisih: <b class="font-mono-num">${S().rp(Math.abs(last.diff_rp))}</b>/${S().esc(satDasar)}` : 'Data acuan perdana'}
             </div>
           </div>
 
@@ -5861,7 +5861,7 @@
               </div>
             </div>
             <div class="text-[11px] font-mono-num px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200 font-bold border border-blue-200 dark:border-blue-800">
-              HPP Acuan: ${S().rp(activeHpp)} / ${satDasar}
+              HPP Acuan: ${S().rp(activeHpp)} / ${S().esc(satDasar)}
             </div>
           </div>
 
@@ -5874,7 +5874,7 @@
                   <span class="text-[10px] text-slate-400 group-hover:text-blue-600 font-bold">Pilih &rarr;</span>
                 </div>
                 <div class="text-xs font-mono-num font-extrabold text-blue-600 mt-1">${S().rp(recPrice20)}</div>
-                <div class="text-[9.5px] text-slate-400 mt-0.5">Laba: ${S().rp(recPrice20 - activeHpp)}/${satDasar}</div>
+                <div class="text-[9.5px] text-slate-400 mt-0.5">Laba: ${S().rp(recPrice20 - activeHpp)}/${S().esc(satDasar)}</div>
               </button>
 
               <button type="button" onclick="window.calcObatPricingSim('${S().escJs(o.id_obat)}', 25, 100)" class="p-2.5 rounded-xl border-2 border-emerald-500 text-left bg-emerald-50/50 dark:bg-emerald-950/30 hover:border-emerald-600 hover:shadow-sm transition-all text-xs group relative">
@@ -5884,7 +5884,7 @@
                   <span class="text-[10px] text-emerald-600 font-bold">Pilih &rarr;</span>
                 </div>
                 <div class="text-xs font-mono-num font-extrabold text-emerald-600 mt-1">${S().rp(recPrice25)}</div>
-                <div class="text-[9.5px] text-emerald-700 dark:text-emerald-300 mt-0.5">Laba: ${S().rp(recPrice25 - activeHpp)}/${satDasar}</div>
+                <div class="text-[9.5px] text-emerald-700 dark:text-emerald-300 mt-0.5">Laba: ${S().rp(recPrice25 - activeHpp)}/${S().esc(satDasar)}</div>
               </button>
 
               <button type="button" onclick="window.calcObatPricingSim('${S().escJs(o.id_obat)}', 30, 100)" class="p-2.5 rounded-xl border text-left bg-white dark:bg-slate-800 hover:border-blue-500 hover:shadow-sm transition-all text-xs group">
@@ -5893,7 +5893,7 @@
                   <span class="text-[10px] text-slate-400 group-hover:text-blue-600 font-bold">Pilih &rarr;</span>
                 </div>
                 <div class="text-xs font-mono-num font-extrabold text-blue-600 mt-1">${S().rp(recPrice30)}</div>
-                <div class="text-[9.5px] text-slate-400 mt-0.5">Laba: ${S().rp(recPrice30 - activeHpp)}/${satDasar}</div>
+                <div class="text-[9.5px] text-slate-400 mt-0.5">Laba: ${S().rp(recPrice30 - activeHpp)}/${S().esc(satDasar)}</div>
               </button>
 
               <button type="button" onclick="window.calcObatPricingSim('${S().escJs(o.id_obat)}', 35, 100)" class="p-2.5 rounded-xl border text-left bg-white dark:bg-slate-800 hover:border-blue-500 hover:shadow-sm transition-all text-xs group">
@@ -5902,7 +5902,7 @@
                   <span class="text-[10px] text-slate-400 group-hover:text-blue-600 font-bold">Pilih &rarr;</span>
                 </div>
                 <div class="text-xs font-mono-num font-extrabold text-blue-600 mt-1">${S().rp(recPrice35)}</div>
-                <div class="text-[9.5px] text-slate-400 mt-0.5">Laba: ${S().rp(recPrice35 - activeHpp)}/${satDasar}</div>
+                <div class="text-[9.5px] text-slate-400 mt-0.5">Laba: ${S().rp(recPrice35 - activeHpp)}/${S().esc(satDasar)}</div>
               </button>
             </div>
           </div>
@@ -5911,11 +5911,11 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
               <div>
                 <label class="font-bold text-[11px] block mb-1 text-slate-700 dark:text-slate-300">
-                  Harga Jual 1 Baru (Rp / ${satDasar}):
+                  Harga Jual 1 Baru (Rp / ${S().esc(satDasar)}):
                 </label>
                 <div class="relative">
                   <span class="absolute left-3 top-2.5 font-bold text-slate-400 text-xs">Rp</span>
-                  <input id="simPriceInp_${o.id_obat}" type="number" min="0" step="50"
+                  <input id="simPriceInp_${S().esc(o.id_obat)}" type="number" min="0" step="50"
                     class="ons-input pl-9 font-mono-num font-extrabold text-sm text-blue-700 dark:text-blue-400"
                     value="${currentHargaUmum}"
                     oninput="window.onCustomPriceInpChange('${S().escJs(o.id_obat)}', this.value)"/>
@@ -5927,14 +5927,14 @@
                   Proyeksi Harga Satuan Konversi:
                 </label>
                 <div class="p-2 rounded-lg border bg-slate-50 dark:bg-slate-800 text-[11px] font-mono-num text-slate-700 dark:text-slate-300 leading-tight">
-                  ${rasioBesar > 1 ? `<div>${satBesar}: <b id="simProjSat3_${S().esc(o.id_obat)}" class="text-indigo-600 dark:text-indigo-400">${S().rp(currentHargaUmum * rasioBesar)}</b></div>` : ''}
-                  ${rasioSedang > 1 ? `<div>${satSedang}: <b id="simProjSat2_${S().esc(o.id_obat)}" class="text-emerald-600 dark:text-emerald-400">${S().rp(currentHargaUmum * rasioSedang)}</b></div>` : ''}
-                  ${rasioBesar <= 1 && rasioSedang <= 1 ? `<div class="italic text-slate-400">Kemasan Tunggal (${satDasar})</div>` : ''}
+                  ${rasioBesar > 1 ? `<div>${S().esc(satBesar)}: <b id="simProjSat3_${S().esc(o.id_obat)}" class="text-indigo-600 dark:text-indigo-400">${S().rp(currentHargaUmum * rasioBesar)}</b></div>` : ''}
+                  ${rasioSedang > 1 ? `<div>${S().esc(satSedang)}: <b id="simProjSat2_${S().esc(o.id_obat)}" class="text-emerald-600 dark:text-emerald-400">${S().rp(currentHargaUmum * rasioSedang)}</b></div>` : ''}
+                  ${rasioBesar <= 1 && rasioSedang <= 1 ? `<div class="italic text-slate-400">Kemasan Tunggal (${S().esc(satDasar)})</div>` : ''}
                 </div>
               </div>
 
               <div class="flex items-center">
-                <button type="button" id="btnApplyPriceSim_${o.id_obat}"
+                <button type="button" id="btnApplyPriceSim_${S().esc(o.id_obat)}"
                   onclick="window.applyNewObatPrice('${S().escJs(o.id_obat)}')"
                   class="ons-btn ons-btn-emerald w-full py-2.5 text-xs font-bold shadow-sm">
                   ✓ Terapkan Harga Jual Baru
@@ -5942,15 +5942,15 @@
               </div>
             </div>
 
-            <div id="simFeedbackBox_${o.id_obat}" class="p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 ${isLoss ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800' : (isThin ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700')}">
+            <div id="simFeedbackBox_${S().esc(o.id_obat)}" class="p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 ${isLoss ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800' : (isThin ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700')}">
               <div class="flex items-center gap-2">
-                <span id="simStatusIcon_${o.id_obat}" class="font-bold text-[10px] px-1.5 py-0.5 rounded ${isLoss ? 'bg-red-500/15 text-red-700 dark:text-red-300' : (isThin ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300')}">${isLoss ? 'RUGI' : (isThin ? 'TIPIS' : 'SEHAT')}</span>
-                <span id="simStatusMsg_${o.id_obat}" class="font-medium">
-                  ${isLoss ? `Harga jual rugi! HPP modal ${S().rp(activeHpp)} lebih tinggi dari harga jual saat ini ${S().rp(currentHargaUmum)}.` : `Margin aktif: <b class="font-mono-num">${marginPct}%</b> &bull; Laba kotor: <b class="font-mono-num">${S().rp(marginRp)}</b>/${satDasar}`}
+                <span id="simStatusIcon_${S().esc(o.id_obat)}" class="font-bold text-[10px] px-1.5 py-0.5 rounded ${isLoss ? 'bg-red-500/15 text-red-700 dark:text-red-300' : (isThin ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300')}">${isLoss ? 'RUGI' : (isThin ? 'TIPIS' : 'SEHAT')}</span>
+                <span id="simStatusMsg_${S().esc(o.id_obat)}" class="font-medium">
+                  ${isLoss ? `Harga jual rugi! HPP modal ${S().rp(activeHpp)} lebih tinggi dari harga jual saat ini ${S().rp(currentHargaUmum)}.` : `Margin aktif: <b class="font-mono-num">${marginPct}%</b> &bull; Laba kotor: <b class="font-mono-num">${S().rp(marginRp)}</b>/${S().esc(satDasar)}`}
                 </span>
               </div>
               <div class="flex items-center gap-2 font-mono-num text-[11px]">
-                ${rasioBesar > 1 ? `<span>Proyeksi Laba per ${satBesar}: <b id="simProjLabaSat3_${S().esc(o.id_obat)}" class="font-bold ${marginRp <= 0 ? 'text-red-600' : 'text-emerald-600'}">${S().rp(marginRp * rasioBesar)}</b></span>` : ''}
+                ${rasioBesar > 1 ? `<span>Proyeksi Laba per ${S().esc(satBesar)}: <b id="simProjLabaSat3_${S().esc(o.id_obat)}" class="font-bold ${marginRp <= 0 ? 'text-red-600' : 'text-emerald-600'}">${S().rp(marginRp * rasioBesar)}</b></span>` : ''}
               </div>
             </div>
           </div>
@@ -5975,12 +5975,12 @@
               <div>
                 <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-emerald-600 bg-emerald-50 dark:bg-emerald-950 px-1.5 py-0.2 rounded">PBF Termurah</span>
                 <div class="font-bold text-slate-900 dark:text-white mt-1">${S().esc(minHppItem.pbf)}</div>
-                <div class="text-[10px] text-slate-400">Tgl: ${minHppItem.tanggal} &bull; Faktur: ${S().esc(minHppItem.no_faktur)}</div>
+                <div class="text-[10px] text-slate-400">Tgl: ${S().esc(minHppItem.tanggal)} &bull; Faktur: ${S().esc(minHppItem.no_faktur)}</div>
               </div>
               <div class="text-right">
                 <div class="text-sm font-extrabold font-mono-num text-emerald-600">${S().rp(minHppItem.hpp_unit)}</div>
-                <div class="text-[10px] text-slate-400">/${satDasar}</div>
-                ${rasioBesar > 1 ? `<div class="text-[9.5px] font-mono-num text-emerald-700 dark:text-emerald-400 font-bold">${S().rp(minHppItem.hpp_box)}/${satBesar}</div>` : ''}
+                <div class="text-[10px] text-slate-400">/${S().esc(satDasar)}</div>
+                ${rasioBesar > 1 ? `<div class="text-[9.5px] font-mono-num text-emerald-700 dark:text-emerald-400 font-bold">${S().rp(minHppItem.hpp_box)}/${S().esc(satBesar)}</div>` : ''}
               </div>
             </div>
 
@@ -5988,12 +5988,12 @@
               <div>
                 <span class="text-[9.5px] font-extrabold uppercase tracking-wider text-red-600 bg-red-50 dark:bg-red-950 px-1.5 py-0.2 rounded">PBF Termahal</span>
                 <div class="font-bold text-slate-900 dark:text-white mt-1">${S().esc(maxHppItem.pbf)}</div>
-                <div class="text-[10px] text-slate-400">Tgl: ${maxHppItem.tanggal} &bull; Faktur: ${S().esc(maxHppItem.no_faktur)}</div>
+                <div class="text-[10px] text-slate-400">Tgl: ${S().esc(maxHppItem.tanggal)} &bull; Faktur: ${S().esc(maxHppItem.no_faktur)}</div>
               </div>
               <div class="text-right">
                 <div class="text-sm font-extrabold font-mono-num text-red-600">${S().rp(maxHppItem.hpp_unit)}</div>
-                <div class="text-[10px] text-slate-400">/${satDasar}</div>
-                ${rasioBesar > 1 ? `<div class="text-[9.5px] font-mono-num text-red-700 dark:text-red-400 font-bold">${S().rp(maxHppItem.hpp_box)}/${satBesar}</div>` : ''}
+                <div class="text-[10px] text-slate-400">/${S().esc(satDasar)}</div>
+                ${rasioBesar > 1 ? `<div class="text-[9.5px] font-mono-num text-red-700 dark:text-red-400 font-bold">${S().rp(maxHppItem.hpp_box)}/${S().esc(satBesar)}</div>` : ''}
               </div>
             </div>
           </div>
@@ -6001,7 +6001,7 @@
           ${priceSpreadRp > 0 && rasioBesar > 1 ? `
           <div class="text-[11px] p-2 rounded-lg bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1.5">
             <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
-            <span>Potensi hemat hingga <b class="font-mono-num font-bold">${S().rp(priceSpreadRp * rasioBesar)}</b> per ${satBesar} jika memesan ke <b>${S().esc(minHppItem.pbf)}</b>.</span>
+            <span>Potensi hemat hingga <b class="font-mono-num font-bold">${S().rp(priceSpreadRp * rasioBesar)}</b> per ${S().esc(satBesar)} jika memesan ke <b>${S().esc(minHppItem.pbf)}</b>.</span>
           </div>` : ''}
         </div>` : ''}
 
@@ -6023,8 +6023,8 @@
                   <th>Distributor PBF</th>
                   <th>No. Faktur &amp; Batch</th>
                   <th class="text-right">Qty Beli</th>
-                  <th class="text-right">HPP / ${satDasar}</th>
-                  <th class="text-right">HPP / ${satBesar}</th>
+                  <th class="text-right">HPP / ${S().esc(satDasar)}</th>
+                  <th class="text-right">HPP / ${S().esc(satBesar)}</th>
                   <th class="text-center">Perubahan HPP</th>
                   <th>Status</th>
                 </tr>
@@ -6057,7 +6057,7 @@
                         <div class="text-[10px] text-slate-400">Batch: ${S().esc(p.no_batch)}</div>
                       </td>
                       <td class="font-mono-num text-xs text-right font-bold">
-                        ${p.qty} ${satDasar}
+                        ${p.qty} ${S().esc(satDasar)}
                       </td>
                       <td class="font-mono-num text-xs text-right font-extrabold ${isLatest ? 'text-blue-700 dark:text-blue-400' : ''}">
                         ${S().rp(p.hpp_unit)}
@@ -6109,7 +6109,7 @@
           </div>
           <div>
             <div class="font-bold text-slate-800 dark:text-slate-100">
-              Faktur Terakhir: ${S().esc(last.pbf)} &bull; ${last.tanggal} @ <span class="font-mono-num text-blue-700 dark:text-blue-300 font-extrabold">${S().rp(last.hpp_unit)}</span> / ${S().esc(data.satDasar)}
+              Faktur Terakhir: ${S().esc(last.pbf)} &bull; ${S().esc(last.tanggal)} @ <span class="font-mono-num text-blue-700 dark:text-blue-300 font-extrabold">${S().rp(last.hpp_unit)}</span> / ${S().esc(data.satDasar)}
             </div>
             <div class="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
               ${trendText} ${prev ? `(Sebelumnya: ${S().esc(prev.pbf)} @ ${S().rp(prev.hpp_unit)})` : ''}
@@ -12138,14 +12138,28 @@
       : (st.masterObat || []);
     targetList.forEach((o) => {
       const s = S().getSellableStok(o.id_obat);
+      const sMin = S().getStokMin
+        ? S().getStokMin(o)
+        : (() => {
+            const rawMin = (o.stok_min !== undefined && o.stok_min !== null && o.stok_min !== '')
+              ? o.stok_min
+              : ((o.stok_minimum !== undefined && o.stok_minimum !== null && o.stok_minimum !== '') ? o.stok_minimum : null);
+            if (rawMin === null) return null;
+            const n = Number(rawMin);
+            return (isFinite(n) && n > 0) ? n : null;
+          })();
       const qty30 = Number(sold30Map[o.id_obat] || 0);
-      const avgHarian = Math.max(0.2, Math.round((qty30 > 0 ? qty30 / 30 : Number(o.stok_min || 10) / 14) * 10) / 10);
+      const avgHarian = qty30 > 0
+        ? Math.max(0.2, Math.round((qty30 / 30) * 10) / 10)
+        : (sMin !== null ? Math.max(0.2, Math.round((sMin / 14) * 10) / 10) : 0);
       const leadHari = pbfLeadMap[String(o.pbf_utama || '').trim().toUpperCase()] || 3;
-      const safetyStock = Math.max(Number(o.stok_min || 10), Math.ceil(avgHarian * 5));
-      const rop = Math.ceil(avgHarian * leadHari) + safetyStock;
-      const target14d = Math.ceil(avgHarian * (14 + leadHari)) + safetyStock;
+      const safetyStock = avgHarian > 0 ? Math.max(sMin || 0, Math.ceil(avgHarian * 5)) : 0;
+      const rop = avgHarian > 0 ? (Math.ceil(avgHarian * leadHari) + safetyStock) : (sMin || 0);
+      const target14d = avgHarian > 0
+        ? (Math.ceil(avgHarian * (14 + leadHari)) + safetyStock)
+        : (S().getStokMax && S().getStokMax(o) ? S().getStokMax(o) : (sMin || 0));
       const rekOrder = Math.max(0, target14d - s);
-      const dos = Math.max(0, Math.round(s / Math.max(0.2, avgHarian)));
+      const dos = avgHarian > 0 ? Math.max(0, Math.round(s / Math.max(0.2, avgHarian))) : 0;
       forecastMap[o.id_obat] = {
         avg_harian: avgHarian,
         lead_time_hari: leadHari,
@@ -19997,7 +20011,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.163.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.164.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

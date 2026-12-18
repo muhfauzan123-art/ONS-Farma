@@ -3999,7 +3999,7 @@
     return merged;
   }
 
-  function applySyncedConfigExtras(cfg) {
+  function applySyncedConfigExtras(cfg, opts) {
     if (!cfg || typeof cfg !== 'object') return;
     const syncLsList = (lsKey, stateKey, arr) => {
       if (!Array.isArray(arr)) return;
@@ -4023,7 +4023,8 @@
     if (cfg.anl_po_cfg && typeof cfg.anl_po_cfg === 'object') {
       try { localStorage.setItem('ons_anl_po_cfg', JSON.stringify(cfg.anl_po_cfg)); } catch (_) {}
     }
-    if (cfg.pembulatan_kasir !== undefined || cfg.arah_pembulatan !== undefined || (cfg.pos_rounding && typeof cfg.pos_rounding === 'object')) {
+    const skipPosRounding = Boolean(opts && opts.preservePosRounding);
+    if (!skipPosRounding && (cfg.pembulatan_kasir !== undefined || cfg.arah_pembulatan !== undefined || (cfg.pos_rounding && typeof cfg.pos_rounding === 'object'))) {
       const prevR = getPosRoundingConfig ? getPosRoundingConfig() : { nominal: 100, arah: 'terdekat' };
       const rObj = (cfg.pos_rounding && typeof cfg.pos_rounding === 'object') ? cfg.pos_rounding : {};
       const nom = cfg.pembulatan_kasir !== undefined ? Number(cfg.pembulatan_kasir || 0) : (rObj.nominal !== undefined ? Number(rObj.nominal || 0) : prevR.nominal);
@@ -4738,6 +4739,128 @@
     'mutasiCabang', 'strukTemplates'
   ];
 
+  const _SHARED_LS_MIRROR = {
+    cash_drawer_tx: 'ons_cash_drawer_tx_v1',
+    kas_accounts: 'ONS_KAS_ACCOUNTS_V1',
+    manual_utang: 'ONS_MANUAL_UTANG_V1',
+    manual_piutang: 'ONS_MANUAL_PIUTANG_V1',
+    ttf_piutang: 'ONS_TTF_PIUTANG_V1',
+    purchase_plans: 'ONS_PURCHASE_PLANS_V1',
+    lost_sales: 'ons_lost_sales_v10',
+    jadwal_kerja: 'ONS_JADWAL_KERJA_V1',
+    presensi_logs: 'ONS_PRESENSI_LOGS_V1',
+    payroll_config: 'ONS_PAYROLL_CONFIG_V1',
+    tele_refill: 'ons_farma_tele_refill_patients_v2',
+    internal_transfers: 'ONS_INTERNAL_TRANSFERS_V1',
+    opname_hist: 'ONS_OPNAME_HIST_V1',
+    sp_preview_config: 'ONS_SP_PREVIEW_CONFIG_V1',
+    adj_meta: 'ONS_ADJ_META_V1'
+  };
+
+  const _EXTRA_MASTER_LS_MAP = {
+    pelanggan: 'ONS_PELANGGAN_EXTRA_V1',
+    dokter: 'ONS_DOKTER_EXTRA_V1',
+    supplier: 'ONS_SUPPLIER_EXTRA_V1'
+  };
+
+  function _pruneDeletedBackupMetaMap(obj) {
+    const out = (obj && typeof obj === 'object' && !Array.isArray(obj)) ? Object.assign({}, obj) : {};
+    Object.keys(out).forEach((k) => {
+      if (out[k] && typeof out[k] === 'object' && out[k].__deleted === true) delete out[k];
+    });
+    return out;
+  }
+
+  function _hydrateBackupSharedSyncAndMirrors(curCab) {
+    if (!AppState.sharedSync || typeof AppState.sharedSync !== 'object' || Array.isArray(AppState.sharedSync)) {
+      AppState.sharedSync = {};
+    }
+    if (typeof localStorage === 'undefined') return;
+    const cabStr = String(curCab || '').trim() || 'ONS-01';
+    const isAllBr = cabStr.toUpperCase() === 'ALL';
+
+    // 1. Hydrate missing localStorage mirror keys from AppState.sharedSync
+    Object.keys(AppState.sharedSync).forEach((kvKey) => {
+      const val = AppState.sharedSync[kvKey];
+      if (!val || typeof val !== 'object') return;
+      if (kvKey === 'extra_master_meta') {
+        if (Array.isArray(val) || isAllBr) return;
+        try {
+          Object.keys(_EXTRA_MASTER_LS_MAP).forEach((bucket) => {
+            const targetLs = _EXTRA_MASTER_LS_MAP[bucket];
+            if (localStorage.getItem(targetLs) !== null) return;
+            const bObj = (val[bucket] && typeof val[bucket] === 'object' && !Array.isArray(val[bucket])) ? val[bucket] : {};
+            const lsObj = (val[targetLs] && typeof val[targetLs] === 'object' && !Array.isArray(val[targetLs])) ? val[targetLs] : {};
+            if (Object.keys(bObj).length || Object.keys(lsObj).length) {
+              localStorage.setItem(targetLs, JSON.stringify(_pruneDeletedBackupMetaMap(Object.assign({}, bObj, lsObj))));
+            }
+          });
+          if (val.ONS_JADWAL_META_V1 && typeof val.ONS_JADWAL_META_V1 === 'object' && !Array.isArray(val.ONS_JADWAL_META_V1) && localStorage.getItem('ONS_JADWAL_META_V1') === null) {
+            localStorage.setItem('ONS_JADWAL_META_V1', JSON.stringify(_pruneDeletedBackupMetaMap(val.ONS_JADWAL_META_V1)));
+          }
+        } catch (_) {}
+        return;
+      }
+      const lsKey = _SHARED_LS_MIRROR[kvKey];
+      if (!lsKey) return;
+      if (kvKey === 'kas_accounts' && Array.isArray(val) && val.length === 0) return;
+      if ((kvKey === 'payroll_config' || kvKey === 'sp_preview_config') && !Array.isArray(val) && Object.keys(val).length === 0) return;
+      try {
+        if (kvKey === 'tele_refill') {
+          if (isAllBr) return;
+          const brKey = lsKey + '__' + cabStr;
+          if (localStorage.getItem(brKey) === null && localStorage.getItem(lsKey) === null) {
+            localStorage.setItem(brKey, JSON.stringify(val));
+          }
+        } else {
+          if (localStorage.getItem(lsKey) === null) {
+            localStorage.setItem(lsKey, JSON.stringify(val));
+          }
+          if (kvKey === 'lost_sales' && Array.isArray(val) && localStorage.getItem('ons_dash_lost_sales_v1') === null) {
+            localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(val));
+          }
+        }
+      } catch (_) {}
+    });
+
+    // 2. Hydrate missing AppState.sharedSync keys from restored localStorage mirrors
+    Object.keys(_SHARED_LS_MIRROR).forEach((kvKey) => {
+      if (Object.prototype.hasOwnProperty.call(AppState.sharedSync, kvKey)) return;
+      const lsKey = _SHARED_LS_MIRROR[kvKey];
+      try {
+        let raw = null;
+        if (kvKey === 'tele_refill') {
+          raw = (!isAllBr ? localStorage.getItem(lsKey + '__' + cabStr) : null) || localStorage.getItem(lsKey);
+        } else if (kvKey === 'lost_sales') {
+          raw = localStorage.getItem(lsKey) || localStorage.getItem('ons_dash_lost_sales_v1');
+        } else {
+          raw = localStorage.getItem(lsKey);
+        }
+        if (!raw) return;
+        const parsedVal = JSON.parse(raw);
+        if (parsedVal && typeof parsedVal === 'object') {
+          AppState.sharedSync[kvKey] = parsedVal;
+        }
+      } catch (_) {}
+    });
+    if (!Object.prototype.hasOwnProperty.call(AppState.sharedSync, 'extra_master_meta') && !isAllBr) {
+      try {
+        const extraMap = {};
+        let hasExtra = false;
+        Object.values(_EXTRA_MASTER_LS_MAP).concat(['ONS_JADWAL_META_V1']).forEach((lsKey) => {
+          const rawEx = localStorage.getItem(lsKey);
+          if (!rawEx) return;
+          const pEx = JSON.parse(rawEx);
+          if (pEx && typeof pEx === 'object' && !Array.isArray(pEx)) {
+            extraMap[lsKey] = _pruneDeletedBackupMetaMap(pEx);
+            hasExtra = true;
+          }
+        });
+        if (hasExtra) AppState.sharedSync.extra_master_meta = extraMap;
+      } catch (_) {}
+    }
+  }
+
   function _defaultKonsinyasiSummary() {
     return { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 } };
   }
@@ -4763,7 +4886,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.163.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4849,6 +4972,11 @@
     }
     let keysRestored = 0;
     const snap = (parsed.snapshot && typeof parsed.snapshot === 'object') ? parsed.snapshot : null;
+    const hasExplicitStoredRounding = Boolean(
+      Object.prototype.hasOwnProperty.call(parsed.storage, POS_ROUNDING_KEY) &&
+      parsed.storage[POS_ROUNDING_KEY] !== null &&
+      parsed.storage[POS_ROUNDING_KEY] !== undefined
+    );
     if (typeof localStorage !== 'undefined') {
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -4896,12 +5024,42 @@
       AppState.storeProfile = loadCachedProfile();
     }
 
+    // Reset optional master arrays cleanly from restored storage (prevent old session leakage) before applySyncedConfigExtras
+    const _optionalMasterArrPairs = [
+      ['masterKategori', 'ons_master_kategori_v1'],
+      ['masterSatuan', 'ons_master_satuan_v1'],
+      ['masterRak', 'ons_master_rak_v1'],
+      ['masterGudang', 'ons_master_gudang_v1'],
+      ['masterKategoriPelanggan', 'ons_master_kat_pelanggan_v1'],
+      ['masterPajak', 'ons_master_pajak_v1']
+    ];
+    _optionalMasterArrPairs.forEach(([stateKey, lsKey]) => {
+      AppState[stateKey] = [];
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const rawList = localStorage.getItem(lsKey);
+          if (rawList) {
+            const parsedList = JSON.parse(rawList);
+            if (Array.isArray(parsedList)) AppState[stateKey] = parsedList;
+          }
+        }
+      } catch (_) {}
+    });
+
     // Rehydrate storeSettings without leaking stale keys from memory, then apply extras
     AppState.storeSettings = null;
+    let rawCfgHasExplicitRounding = false;
     const hasStoredCfg = typeof localStorage !== 'undefined' && localStorage.getItem(SETTINGS_CACHE_KEY) !== null;
     if (hasStoredCfg) {
+      try {
+        const rawCfgParsed = JSON.parse(localStorage.getItem(SETTINGS_CACHE_KEY) || '{}');
+        if (rawCfgParsed && typeof rawCfgParsed === 'object') {
+          rawCfgHasExplicitRounding = rawCfgParsed.pembulatan_kasir !== undefined || rawCfgParsed.arah_pembulatan !== undefined || (rawCfgParsed.pos_rounding && typeof rawCfgParsed.pos_rounding === 'object');
+        }
+      } catch (_) {}
       AppState.storeSettings = loadCachedSettings();
     } else if (snap && snap.storeSettings && typeof snap.storeSettings === 'object') {
+      rawCfgHasExplicitRounding = snap.storeSettings.pembulatan_kasir !== undefined || snap.storeSettings.arah_pembulatan !== undefined || (snap.storeSettings.pos_rounding && typeof snap.storeSettings.pos_rounding === 'object');
       AppState.storeSettings = Object.assign({}, defaultStoreSettings(), snap.storeSettings);
       try {
         if (typeof localStorage !== 'undefined') localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(AppState.storeSettings));
@@ -4909,7 +5067,17 @@
     } else {
       AppState.storeSettings = defaultStoreSettings();
     }
-    applySyncedConfigExtras(AppState.storeSettings);
+    applySyncedConfigExtras(AppState.storeSettings, { preservePosRounding: hasExplicitStoredRounding });
+    if (hasExplicitStoredRounding && !rawCfgHasExplicitRounding) {
+      const restoredRound = getPosRoundingConfig();
+      if (restoredRound && typeof restoredRound === 'object') {
+        AppState.storeSettings.pembulatan_kasir = Number(restoredRound.nominal !== undefined ? restoredRound.nominal : 100);
+        const rArah = String(restoredRound.arah || 'terdekat').toLowerCase();
+        AppState.storeSettings.arah_pembulatan = (rArah === 'keatas' || rArah === 'up' || rArah === 'atas')
+          ? 'KEATAS'
+          : ((rArah === 'kebawah' || rArah === 'down' || rArah === 'bawah') ? 'KEBAWAH' : 'TERDEKAT');
+      }
+    }
 
     // Rehydrate auditSystem for active cabangId
     const curCab = AppState.cabangId || 'ONS-01';
@@ -4931,14 +5099,14 @@
       _BACKUP_SNAPSHOT_ARRAY_KEYS.forEach((k) => {
         AppState[k] = Array.isArray(snap[k]) ? snap[k] : [];
       });
-      ['masterKategori', 'masterSatuan', 'masterRak', 'masterGudang', 'masterKategoriPelanggan', 'masterPajak'].forEach((k) => {
+      _optionalMasterArrPairs.forEach(([k]) => {
         if (Array.isArray(snap[k])) AppState[k] = snap[k];
       });
-      AppState.konsinyasiSummary = (snap.konsinyasiSummary && typeof snap.konsinyasiSummary === 'object')
+      AppState.konsinyasiSummary = (snap.konsinyasiSummary && typeof snap.konsinyasiSummary === 'object' && !Array.isArray(snap.konsinyasiSummary))
         ? snap.konsinyasiSummary
         : _defaultKonsinyasiSummary();
       AppState.sharedSync = (snap.sharedSync && typeof snap.sharedSync === 'object' && !Array.isArray(snap.sharedSync))
-        ? snap.sharedSync
+        ? Object.assign({}, snap.sharedSync)
         : {};
       AppState.storeBranches = Array.isArray(snap.storeBranches) ? snap.storeBranches : [];
       if (Array.isArray(snap.branchesList)) {
@@ -4954,7 +5122,33 @@
       AppState.activeShift = (snap.activeShift && typeof snap.activeShift === 'object')
         ? snap.activeShift
         : ((AppState.shiftHistory || []).find((s) => s && String(s.status_shift || '').toUpperCase() === 'TERBUKA' && (!curCab || curCab.toUpperCase() === 'ALL' || !s.cabang_id || String(s.cabang_id) === curCab)) || null);
+      AppState.branchStockCompare = snap.branchStockCompare !== undefined ? snap.branchStockCompare : null;
+    } else {
+      _BACKUP_SNAPSHOT_ARRAY_KEYS.forEach((k) => {
+        AppState[k] = [];
+      });
+      AppState.konsinyasiSummary = _defaultKonsinyasiSummary();
+      AppState.sharedSync = {};
+      AppState.storeBranches = [];
+      AppState.branchesList = loadBranchesList();
+      AppState.rbacPermissions = {};
+      AppState.activeShift = null;
+      AppState.branchStockCompare = null;
     }
+    _hydrateBackupSharedSyncAndMirrors(curCab);
+
+    // Reset POS carts cleanly and force reload from restored ONS_POS_CARTS_V1*
+    AppState.carts = [
+      { id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }
+    ];
+    AppState.activeCartIdx = 0;
+    AppState.posSearchQ = '';
+    AppState.posFilterGol = '';
+    AppState._forcePosCartRestore = true;
+    if (typeof global.posRestoreCarts === 'function') {
+      try { global.posRestoreCarts({ force: true }); } catch (_) {}
+    }
+
     invalidateStockIndex();
     try {
       if (global.ONSApi && typeof global.ONSApi.clearCachedReads === 'function') {
@@ -5140,6 +5334,8 @@
   }
 
   global.ONSStore = {
+    _SHARED_LS_MIRROR,
+    _EXTRA_MASTER_LS_MAP,
     getLastBackupInfo,
     buildFullBackupPayload,
     downloadFullBackupJson,

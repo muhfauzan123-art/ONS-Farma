@@ -72,6 +72,12 @@
   }
 
   async function refreshOmniOrders(silentOnErr) {
+    if (S().AppState && S().AppState._isLocalBackupPreview) {
+      if (!silentOnErr && global.toast) {
+        global.toast('Mode pratinjau backup lokal aktif. Keluar dari pratinjau untuk menyegarkan order live.', 'info');
+      }
+      return;
+    }
     try {
       const res = await API().callApi('omni.list', {});
       S().AppState.omnichannelOrders = res.items || [];
@@ -397,7 +403,7 @@
 
   function renderOmnichannelView() {
     const st = S().AppState;
-    if (!(st.omnichannelOrders || []).length && !renderOmnichannelView._autoFetched) {
+    if (!(st.omnichannelOrders || []).length && !renderOmnichannelView._autoFetched && !st._isLocalBackupPreview) {
       renderOmnichannelView._autoFetched = true;
       setTimeout(() => refreshOmniOrders(true), 20);
     }
@@ -510,6 +516,12 @@
     renderOmnichannelView._autoFetched = false;
   };
   async function loadCrmAndQueue(force) {
+    if (S().AppState && S().AppState._isLocalBackupPreview) {
+      if (force && global.toast) {
+        global.toast('Mode pratinjau backup lokal aktif. Keluar dari pratinjau untuk menyegarkan data CRM live.', 'info');
+      }
+      return;
+    }
     if (!force && _crmLastLoadedTs && (Date.now() - _crmLastLoadedTs) < 45000) return;
     const call = (API() && (API().callBatched || API().callApi)).bind(API());
     try {
@@ -1670,7 +1682,7 @@
       if (st.subTabs) st.subTabs['crm-wa'] = crmTab;
     }
 
-    if (!(st.crmKontak || []).length && !renderCrmWaView._autoFetched) {
+    if (!(st.crmKontak || []).length && !renderCrmWaView._autoFetched && !st._isLocalBackupPreview) {
       renderCrmWaView._autoFetched = true;
       setTimeout(() => loadCrmAndQueue(), 20);
     }

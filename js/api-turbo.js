@@ -395,7 +395,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.163.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.164.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -435,9 +435,11 @@
           }
 
           if (json.sesudah && typeof json.sesudah === 'object' && sameAuthScope && !global._isScreenLocked) {
+            const isBackupPreview = Boolean(global.ONSStore && global.ONSStore.AppState && global.ONSStore.AppState._isLocalBackupPreview);
             Object.keys(json.sesudah).forEach((sAct) => {
               const sVal = json.sesudah[sAct];
               if (sVal === null || sVal === undefined) return;
+              if (sAct === 'boot.getState' && isBackupPreview) return;
               try {
                 const sParam = sAct === 'boot.getState' ? { cabang_id: cabang } : {};
                 setCachedRead(sAct, sParam, sVal, postScopeTag);

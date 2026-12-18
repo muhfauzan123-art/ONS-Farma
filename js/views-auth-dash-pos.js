@@ -1377,7 +1377,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.163.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1792,6 +1792,7 @@
       API().setSession({ token: res.token, user: res.user, cabang_id: branch, shift });
       // v18.139: reset state keranjang & shift sebelum menerapkan pengguna baru agar sesi kasir lama tidak terbawa.
       const _stLogin = S().AppState;
+      _stLogin._isLocalBackupPreview = false;
       _stLogin.carts = [
         { id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }
       ];
@@ -1818,7 +1819,7 @@
 
         // Silent SWR background refresh: fetches live delta without blocking UI
         if (typeof global.bootLoadState === 'function') {
-          global.bootLoadState({ force: false, background: true }).catch(() => {});
+          global.bootLoadState({ force: false, background: true, exitBackupPreview: true }).catch(() => {});
         }
       } else if (res.boot && typeof global.applyBootPayload === 'function') {
         // Cold Login 1-Roundtrip Hit: payload boot sudah menempel dari auth.login!
@@ -1836,7 +1837,7 @@
           global.showViewSkeleton('dashboard');
         }
         const connectToast = !API().isDemoMode() ? global.toast('Menyambungkan katalog apotek...', 'info') : null;
-        await global.bootLoadState(true);
+        await global.bootLoadState({ force: true, exitBackupPreview: true });
         if (connectToast && connectToast.parentNode) connectToast.remove();
         global.toast('Selamat datang, ' + res.user.nama_lengkap, 'ok');
       }
@@ -2850,7 +2851,7 @@
     });
     const payRows = Object.keys(payTotals).map((k) => ({ name: k, total: payTotals[k] })).sort((a, b) => b.total - a.total);
     const payDenom = payRows.reduce((s, r) => s + r.total, 0) || 1;
-    const payColors = { TUNAI: '#10B981', QRIS: '#0066FE', TRANSFER: '#0284C7', SPLIT: '#F59E0B', TEMPO: '#D97706' };
+    const payColors = { TUNAI: '#10B981', QRIS: '#0066FE', TRANSFER: '#0284C7', SPLIT: '#F59E0B', TEMPO: '#D97706', PIUTANG: '#D97706' };
 
     const dashObatMap = S().getMasterObatMap ? S().getMasterObatMap() : null;
     const soldMap = {};
@@ -3731,7 +3732,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.163.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -6356,7 +6357,7 @@
       posSubTab = allowedPosTabs[0];
     }
     if (st.subTabs) st.subTabs.pos = posSubTab;
-    if (typeof global.posRestoreCarts === 'function') global.posRestoreCarts();
+    if (typeof global.posRestoreCarts === 'function') global.posRestoreCarts(st._forcePosCartRestore ? { force: true } : undefined);
     const cart = getPosActiveCart();
     if (!cart.diskon_mode) cart.diskon_mode = 'RP';
     if (cart.diskon_input === undefined) cart.diskon_input = Number(cart.diskon_global || 0);
@@ -6452,7 +6453,8 @@
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const canOverridePrice = _canOverridePosPricePos();
     const estHppCart = _estimateCartFefoHpp(cart);
-    const isBelowHppCart = estHppCart > 0 && grandTotal < estHppCart;
+    const netRevCart = Math.max(0, grandTotal - Number(cart.pajak_ppn || 0));
+    const isBelowHppCart = estHppCart > 0 && netRevCart < estHppCart;
     const offQueue = API().getOfflineQueue();
     const dailyStats = buildPosDailySummaryStats(st.penjualan, seeCost);
     const crossSell = pickSmartCrossSellCandidate(cart, st.masterObat);
@@ -6559,7 +6561,7 @@
           </div>` : ''}
 
           ${isBelowHppCart ? `<div class="p-3.5 rounded-2xl text-xs font-bold border bg-red-500/15 border-red-500 text-red-700 dark:text-red-300 shadow-sm">
-            &#9888;&#65039; PERINGATAN ANTI-RUGI: Total jual (${S().rp(grandTotal)})${seeCost ? ` di bawah modal HPP (${S().rp(estHppCart)})` : ' di bawah batas modal minimum'}. Checkout mewajibkan PIN APJ.
+            &#9888;&#65039; PERINGATAN ANTI-RUGI: Total jual bersih (${S().rp(netRevCart)})${seeCost ? ` di bawah modal HPP (${S().rp(estHppCart)})` : ' di bawah batas modal minimum'}. Checkout mewajibkan PIN APJ.
           </div>` : ''}
 
           <!-- Tabel Daftar Keranjang Modern & Rapi -->
@@ -7733,7 +7735,8 @@
     const key = _getPosCartScopeKey();
     const st = S() && S().AppState;
     if (!key || !st || typeof localStorage === 'undefined') return false;
-    const force = Boolean(opts && opts.force);
+    const force = Boolean((opts && opts.force) || st._forcePosCartRestore);
+    if (st._forcePosCartRestore) st._forcePosCartRestore = false;
     if (!force && !_isDefaultEmptyPosCartList(st.carts)) {
       _posCartActiveScope = key;
       return false;
@@ -7741,12 +7744,28 @@
     try {
       const raw = localStorage.getItem(key);
       _posCartActiveScope = key;
-      if (!raw) return false;
+      if (!raw) {
+        if (force) {
+          st.carts = [_createDefaultPosCart(1)];
+          st.activeCartIdx = 0;
+        }
+        return false;
+      }
       const parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.carts) || !parsed.carts.length) return false;
+      if (!parsed || !Array.isArray(parsed.carts) || !parsed.carts.length) {
+        if (force) {
+          st.carts = [_createDefaultPosCart(1)];
+          st.activeCartIdx = 0;
+        }
+        return false;
+      }
       const expectedUid = String((st.user && (st.user.id_user || st.user.username)) || '').trim();
       const expectedCab = String(st.cabangId || 'ONS-01').trim() || 'ONS-01';
       if (String(parsed.user_id || '').trim() !== expectedUid || String(parsed.cabang_id || 'ONS-01').trim() !== expectedCab) {
+        if (force) {
+          st.carts = [_createDefaultPosCart(1)];
+          st.activeCartIdx = 0;
+        }
         return false;
       }
       const cleanCarts = parsed.carts.map((c, idx) => Object.assign(_createDefaultPosCart(idx + 1), c || {}, {
@@ -7756,6 +7775,10 @@
       st.activeCartIdx = Math.max(0, Math.min(Number(parsed.activeCartIdx || 0), cleanCarts.length - 1));
       return true;
     } catch (_) {
+      if (force) {
+        st.carts = [_createDefaultPosCart(1)];
+        st.activeCartIdx = 0;
+      }
       return false;
     }
   };
@@ -10088,10 +10111,21 @@
         </div>
       </div>` : ''}
 
-      <div id="posApjAuthSection" data-base-req="${Boolean(cdss.needsApjPin || isOverKasirDisc || hasOverdueDebt || forceSupervisorPin) ? '1' : '0'}" data-base-reason="${S().esc(hasOverdueDebt ? 'Piutang Jatuh Tempo Belum Lunas' : (isOverKasirDisc ? `Diskon ${discPctCart}% > Batas Kasir ${maxKasirDiscPct}%` : 'Obat Keras / Narkotika / Peringatan CDSS'))}" class="p-3 rounded-xl border border-red-500/40 bg-red-500/10 space-y-2 ${requiresApjAuth ? '' : 'hidden'}">
-        <div class="text-xs font-bold text-red-600">&#128274; OTORISASI PIN PEMILIK / APJ DIPERLUKAN (<span id="posApjAuthReason">${hasOverdueDebt ? 'Piutang Jatuh Tempo Belum Lunas' : (isBelowHpp ? 'Guard Anti-Rugi Jual < HPP' : (isOverKasirDisc ? `Diskon ${discPctCart}% > Batas Kasir ${maxKasirDiscPct}%` : 'Obat Keras / Narkotika / Peringatan CDSS'))}</span>)</div>
-        <input id="posApjPinInput" type="password" maxlength="6" autocomplete="off" class="ons-input font-mono-num" placeholder="Masukkan 6 Digit PIN Pemilik / APJ${API().isDemoMode() ? ' (Demo: 123456)' : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();var _cb=document.getElementById('posModalConfirmBtn');if(_cb&&!_cb.disabled)_cb.click();}"/>
-      </div>
+      ${(() => {
+        const baseApjReq = Boolean(cdss.needsApjPin || isOverKasirDisc || hasLowerCustomPrice || hasOverdueDebt || forceSupervisorPin);
+        const baseApjReason = hasOverdueDebt
+          ? 'Piutang Jatuh Tempo Belum Lunas'
+          : (isOverKasirDisc
+              ? `Diskon ${discPctCart}% > Batas Kasir ${maxKasirDiscPct}%`
+              : (hasLowerCustomPrice ? 'Harga Jual Diturunkan di Bawah Harga Katalog' : 'Obat Keras / Narkotika / Peringatan CDSS'));
+        const initApjReason = hasOverdueDebt
+          ? 'Piutang Jatuh Tempo Belum Lunas'
+          : (isBelowHpp ? 'Guard Anti-Rugi Jual < HPP' : baseApjReason);
+        return `<div id="posApjAuthSection" data-base-req="${baseApjReq ? '1' : '0'}" data-base-reason="${S().esc(baseApjReason)}" class="p-3 rounded-xl border border-red-500/40 bg-red-500/10 space-y-2 ${requiresApjAuth ? '' : 'hidden'}">
+          <div class="text-xs font-bold text-red-600">&#128274; OTORISASI PIN PEMILIK / APJ DIPERLUKAN (<span id="posApjAuthReason">${S().esc(initApjReason)}</span>)</div>
+          <input id="posApjPinInput" type="password" maxlength="6" autocomplete="off" class="ons-input font-mono-num" placeholder="Masukkan 6 Digit PIN Pemilik / APJ${API().isDemoMode() ? ' (Demo: 123456)' : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();var _cb=document.getElementById('posModalConfirmBtn');if(_cb&&!_cb.disabled)_cb.click();}"/>
+        </div>`;
+      })()}
 
       <div>
         <label class="text-xs font-semibold block mb-1">Nomor WA Pembeli (Opsional — untuk Kirim Struk Gratis)</label>
