@@ -327,7 +327,16 @@
         catatan: document.getElementById('omCatatan')?.value || '',
         items_json: JSON.stringify(itemArr)
       }, { isWrite: true });
-      if (res && res.item) S().AppState.omnichannelOrders.unshift(res.item);
+      if (res && res.item) {
+        if (!Array.isArray(S().AppState.omnichannelOrders)) S().AppState.omnichannelOrders = [];
+        const ordersArr = S().AppState.omnichannelOrders;
+        const ordId = String(res.item.id_order || '').trim();
+        const existingIdx = ordId
+          ? ordersArr.findIndex((x) => x && String(x.id_order || '').trim() === ordId)
+          : ordersArr.indexOf(res.item);
+        if (existingIdx >= 0) ordersArr[existingIdx] = Object.assign({}, ordersArr[existingIdx], res.item);
+        else ordersArr.unshift(res.item);
+      }
       S().closeModal();
       global.toast('Order Omnichannel ' + ((res.item && res.item.no_order) || '') + ' dicatat!', 'ok');
       if (typeof global.syncAfterWrite === 'function') {

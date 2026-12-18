@@ -4213,15 +4213,125 @@
     return out;
   }
 
+  const MAX_LOCAL_PDF_DATAURL_CHARS = 1200000;
+  const PROFILE_DOC_URL_META_MAP = {
+    foto_outlet: { urlKey: 'foto_outlet_url', nameKey: 'file_foto_outlet_name' },
+    npwp_usaha: { urlKey: 'file_npwp_usaha_url', nameKey: 'file_npwp_usaha_name' },
+    nib: { urlKey: 'file_nib_url', nameKey: 'file_nib_name' },
+    sia: { urlKey: 'file_sia_url', nameKey: 'file_sia_name' },
+    ktp_pemilik: { urlKey: 'file_ktp_url', nameKey: 'file_ktp_name' },
+    npwp_pemilik: { urlKey: 'file_npwp_pemilik_url', nameKey: 'file_npwp_pemilik_name' },
+    sipa_pemilik: { urlKey: 'file_sipa_url', nameKey: 'file_sipa_name' },
+    sipa_pendamping_1: { urlKey: 'file_sipa_pendamping_1_url', nameKey: 'file_sipa_pendamping_1_name', apIdx: 0 },
+    sipa_pendamping_2: { urlKey: 'file_sipa_pendamping_2_url', nameKey: 'file_sipa_pendamping_2_name', apIdx: 1 },
+    buku_rekening: { urlKey: 'file_buku_rekening_url', nameKey: 'file_buku_rekening_name' }
+  };
+
+  function buildLightweightProfileForLocal(obj, forceStripAllPdf) {
+    const clone = Object.assign({}, obj || {});
+    const meta = Object.assign({}, (clone.file_docs_meta && typeof clone.file_docs_meta === 'object') ? clone.file_docs_meta : {});
+    let omitted = false;
+    const omittedDocs = Object.create(null);
+    Object.keys(PROFILE_DOC_URL_META_MAP).forEach((dk) => {
+      const spec = PROFILE_DOC_URL_META_MAP[dk];
+      const val = clone[spec.urlKey];
+      const isPdfData = typeof val === 'string' && /^data:application\/pdf/i.test(val);
+      if (isPdfData && (forceStripAllPdf || val.length > MAX_LOCAL_PDF_DATAURL_CHARS)) {
+        const prevMeta = (meta[dk] && typeof meta[dk] === 'object') ? meta[dk] : null;
+        meta[dk] = {
+          name: String(clone[spec.nameKey] || (prevMeta && prevMeta.name) || `${dk}.pdf`),
+          size: Number((prevMeta && prevMeta.size) || val.length),
+          type: (prevMeta && prevMeta.type) || 'application/pdf',
+          omitted_local: true
+        };
+        clone[spec.urlKey] = '';
+        omitted = true;
+        omittedDocs[dk] = true;
+      } else if ((val && (!isPdfData || (!forceStripAllPdf && val.length <= MAX_LOCAL_PDF_DATAURL_CHARS))) || (!val && !clone[spec.nameKey])) {
+        delete meta[dk];
+      }
+    });
+    if (Array.isArray(clone.apoteker_pendamping)) {
+      clone.apoteker_pendamping = clone.apoteker_pendamping.map((ap, idx) => {
+        if (!ap || typeof ap !== 'object') return ap;
+        const val = ap.file_sipa;
+        const isPdfData = typeof val === 'string' && /^data:application\/pdf/i.test(val);
+        if ((idx === 0 || idx === 1) && isPdfData && (forceStripAllPdf || val.length > MAX_LOCAL_PDF_DATAURL_CHARS)) {
+          const dk = idx === 0 ? 'sipa_pendamping_1' : 'sipa_pendamping_2';
+          const spec = PROFILE_DOC_URL_META_MAP[dk];
+          const prevMeta = (meta[dk] && typeof meta[dk] === 'object') ? meta[dk] : null;
+          if (!prevMeta || !prevMeta.omitted_local) {
+            meta[dk] = {
+              name: String((spec && clone[spec.nameKey]) || (prevMeta && prevMeta.name) || `${dk}.pdf`),
+              size: Number((prevMeta && prevMeta.size) || val.length),
+              type: (prevMeta && prevMeta.type) || 'application/pdf',
+              omitted_local: true
+            };
+          }
+          omitted = true;
+          omittedDocs[dk] = true;
+          return Object.assign({}, ap, { file_sipa: '' });
+        }
+        if ((idx === 0 || idx === 1) && val && (!isPdfData || (!forceStripAllPdf && val.length <= MAX_LOCAL_PDF_DATAURL_CHARS))) {
+          const dk = idx === 0 ? 'sipa_pendamping_1' : 'sipa_pendamping_2';
+          if (!omittedDocs[dk]) delete meta[dk];
+        }
+        return Object.assign({}, ap);
+      });
+    }
+    if (omitted || Object.keys(meta).length || (clone.file_docs_meta && typeof clone.file_docs_meta === 'object')) {
+      clone.file_docs_meta = meta;
+    }
+    return { clone, omitted };
+  }
+
   function setStoreProfile(prof) {
     const cur = (AppState.storeProfile && typeof AppState.storeProfile === 'object') ? AppState.storeProfile : loadCachedProfile();
     const merged = _normalizeProfileObject(Object.assign({}, cur, prof || {}));
     if (merged.foto_pemilik_url) merged.foto_pemilik_url = normalizeMediaUrl(merged.foto_pemilik_url);
     if (merged.logo_usaha_url) merged.logo_usaha_url = normalizeMediaUrl(merged.logo_usaha_url);
     if (merged.foto_outlet_url) merged.foto_outlet_url = normalizeMediaUrl(merged.foto_outlet_url);
-    AppState.storeProfile = merged;
-    try { localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(merged)); } catch (e) {}
-    return merged;
+    const lite = buildLightweightProfileForLocal(merged, false);
+    let persisted = lite.clone;
+    const storageMeta = {
+      omitted: Boolean(lite.omitted),
+      quotaExceeded: false,
+      localCacheSaved: true
+    };
+    AppState.storeProfile = persisted;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(persisted));
+      }
+    } catch (e) {
+      const isQuotaErr = Boolean(e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message || ''))));
+      storageMeta.quotaExceeded = isQuotaErr;
+      if (isQuotaErr) {
+        const liteForced = buildLightweightProfileForLocal(persisted, true);
+        if (liteForced.omitted) {
+          persisted = liteForced.clone;
+          AppState.storeProfile = persisted;
+          storageMeta.omitted = true;
+          try {
+            if (typeof localStorage !== 'undefined') {
+              localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(persisted));
+            }
+          } catch (_) {
+            storageMeta.localCacheSaved = false;
+          }
+        } else {
+          storageMeta.localCacheSaved = false;
+        }
+      } else {
+        storageMeta.localCacheSaved = false;
+      }
+    }
+    AppState._lastProfileStorageMeta = storageMeta;
+    return persisted;
+  }
+
+  function getLastProfileStorageMeta() {
+    return AppState._lastProfileStorageMeta || null;
   }
 
   function getProfileCompleteness(prof) {
@@ -4894,7 +5004,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.166.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5056,10 +5166,8 @@
     if (typeof localStorage !== 'undefined' && localStorage.getItem(PROFILE_CACHE_KEY)) {
       AppState.storeProfile = loadCachedProfile();
     } else if (snap && snap.storeProfile && typeof snap.storeProfile === 'object') {
-      AppState.storeProfile = _normalizeProfileObject(snap.storeProfile);
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(AppState.storeProfile));
-      } catch (_) {}
+      AppState.storeProfile = null;
+      setStoreProfile(snap.storeProfile);
     } else {
       AppState.storeProfile = loadCachedProfile();
     }
@@ -5399,6 +5507,8 @@
     sanitizeLegacyOwnerName,
     getStoreProfile,
     setStoreProfile,
+    getLastProfileStorageMeta,
+    buildLightweightProfileForLocal,
     normalizeStatusPkp,
     resolveEffectiveStatusPkp,
     calcSalePpn,

@@ -6,6 +6,15 @@
   'use strict';
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
+  const _PREVIEW_READONLY_MSG_INV = 'Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.';
+  function _isPreviewReadOnlyInv(toastOnBlock) {
+    const st = S() && S().AppState;
+    if (!st || !st._isLocalBackupPreview) return false;
+    if (toastOnBlock !== false && typeof global.toast === 'function') {
+      global.toast(_PREVIEW_READONLY_MSG_INV, 'warn');
+    }
+    return true;
+  }
   const _invInflightLocks = Object.create(null);
   function withInvLock(key, fn) {
     const k = String(key || 'inv');
@@ -531,6 +540,13 @@
   }
   async function _persistExtraMapWithSync(storageKey, applyFn) {
     const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) {
+      const previewErr = new Error(_PREVIEW_READONLY_MSG_INV);
+      previewErr.statusCode = 403;
+      previewErr.code = 403;
+      previewErr.isPreviewBlocked = true;
+      throw previewErr;
+    }
     const isAllBr = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
     const hasLs = !isAllBr && typeof localStorage !== 'undefined';
     const map = _getExtraMapMerged(storageKey);
@@ -612,7 +628,16 @@
     const syncBucket = Object.keys(changedDelta).length ? Object.assign({}, safeMap, changedDelta) : safeMap;
     try {
       if (typeof global.onsSyncSharedList === 'function') {
-        await global.onsSyncSharedList('extra_master_meta', { [storageKey]: syncBucket }, 'append', { throwOnError: true });
+        const syncRes = await global.onsSyncSharedList('extra_master_meta', { [storageKey]: syncBucket }, 'append', { throwOnError: true });
+        if (syncRes && syncRes.ok === false) {
+          const syncErr = new Error(syncRes.error || 'Sinkronisasi metadata tambahan ditolak.');
+          if (syncRes.blockedPreview) {
+            syncErr.statusCode = 403;
+            syncErr.code = 403;
+            syncErr.isPreviewBlocked = true;
+          }
+          throw syncErr;
+        }
       } else {
         await API().callApi('sync.saveSharedState', {
           kv_key: 'extra_master_meta',
@@ -660,6 +685,7 @@
     );
   }
   function _saveAdjMetaMap(metaMap) {
+    if (_isPreviewReadOnlyInv(false)) return false;
     const safeMap = (metaMap && typeof metaMap === 'object' && !Array.isArray(metaMap)) ? Object.assign({}, metaMap) : {};
     _writeJsonLs('ONS_ADJ_META_V1', safeMap);
     const st = S() && S().AppState;
@@ -4607,6 +4633,7 @@
     }
   };
   global.addSelectedObatToDefecta = () => {
+    if (_isPreviewReadOnlyInv()) return;
     if (!masterSelectedIds.size) return global.toast('Pilih minimal 1 produk terlebih dahulu.', 'warn');
     const st = S().AppState;
     const obts = (st.masterObat || []).filter((o) => masterSelectedIds.has(String(o.id_obat || '').trim()));
@@ -11633,6 +11660,7 @@
         return;
       }
 
+      if (_isPreviewReadOnlyInv()) return;
       const avStok = S().getSellableStok(idObat);
       if (avStok < qty) throw new Error(`Stok tersedia hanya ${avStok} ${ob.satuan_dasar || 'unit'}.`);
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perpindahan Stok:\nPindahkan ' + qty + ' ' + (ob.satuan_1 || ob.satuan_dasar || 'unit') + ' "' + (ob.nama_dagang || idObat) + '" dari ' + asal + ' ke ' + tujuan + '?'))) return;
@@ -11705,6 +11733,7 @@
     </div>`, '520px');
   };
   global.submitImportTransferCsv = () => {
+    if (_isPreviewReadOnlyInv()) return;
     const txt = ((document.getElementById('impTrfCsv') || {}).value || '').trim();
     if (!txt) return global.toast('Isi minimal 1 baris CSV.', 'warn');
     const st = S().AppState;
@@ -13213,9 +13242,12 @@
   }
 
   function _writeLocalList(key, arr) {
+    if (key === PLANS_KEY && _isPreviewReadOnlyInv()) {
+      return false;
+    }
     if (_SCOPED_PROC_DRAFT_KEYS.has(key)) {
       _writeScopedDraftList(key, arr);
-      return;
+      return true;
     }
     try {
       const cleanArr = Array.isArray(arr) ? arr : [];
@@ -13223,7 +13255,10 @@
       if (key === PLANS_KEY && typeof global.onsSyncSharedList === 'function') {
         global.onsSyncSharedList('purchase_plans', cleanArr, 'replace');
       }
-    } catch (e) {}
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   // Pembersihan otomatis data dummy bawaan contoh lama (PLN-01, PLN-02, PLN-03) agar apotek bersih
@@ -14925,6 +14960,7 @@
   };
 
   global.addObatToPurchasePlan = (idObat, qtyCustom, keterangan, goToPlan) => {
+    if (_isPreviewReadOnlyInv()) return;
     const st = S().AppState;
     const sId = String(idObat != null ? idObat : '').trim();
     const o = (st.masterObat || []).find((m) => String(m.id_obat).trim() === sId);
@@ -14972,6 +15008,7 @@
   };
 
   global.pullLowStockToPlans = () => {
+    if (_isPreviewReadOnlyInv()) return;
     const st = S().AppState;
     const plans = _readLocalList(PLANS_KEY);
     const { forecastMap } = _computeDefectaForecastMeta(st);
@@ -15013,6 +15050,7 @@
   };
 
   global.addLostSaleToPurchasePlan = (namaObat, qty) => {
+    if (_isPreviewReadOnlyInv()) return;
     const st = S().AppState;
     const plans = _readLocalList(PLANS_KEY);
     const cleanName = String(namaObat || '').trim();
@@ -15050,6 +15088,7 @@
   };
 
   global.togglePlanSelected = (idPlan, checked) => {
+    if (_isPreviewReadOnlyInv()) return;
     const plans = _readLocalList(PLANS_KEY);
     const target = plans.find((p) => p.id_plan === idPlan);
     if (target) target.selected = Boolean(checked);
@@ -15071,6 +15110,7 @@
   }
 
   global.toggleAllPlansSelected = (checked) => {
+    if (_isPreviewReadOnlyInv()) return;
     const plans = _readLocalList(PLANS_KEY);
     const visibleIds = new Set(_filterPurchasePlansList(plans).map((p) => p.id_plan));
     plans.forEach((p) => {
@@ -15081,6 +15121,7 @@
   };
 
   global.updatePurchasePlanField = (idPlan, field, val) => {
+    if (_isPreviewReadOnlyInv()) return;
     const plans = _readLocalList(PLANS_KEY);
     const target = plans.find((p) => p.id_plan === idPlan);
     if (!target) return;
@@ -15094,6 +15135,7 @@
   };
 
   global.changePurchasePlanUnit = (idPlan, satVal) => {
+    if (_isPreviewReadOnlyInv()) return;
     const st = S().AppState;
     const plans = _readLocalList(PLANS_KEY);
     const target = plans.find((p) => p.id_plan === idPlan);
@@ -15122,6 +15164,7 @@
   };
 
   global.removePurchasePlan = (idPlan) => {
+    if (_isPreviewReadOnlyInv()) return;
     const list = _readLocalList(PLANS_KEY);
     const target = list.find((p) => p.id_plan === idPlan);
     _writeLocalList(PLANS_KEY, list.filter((p) => p.id_plan !== idPlan));
@@ -15130,6 +15173,7 @@
       global.toast('"' + (target.nama_produk || target.nama_dagang || 'Obat') + '" dihapus dari rencana', 'info', 5000, {
         undoLabel: 'Urungkan',
         onUndo: () => {
+          if (_isPreviewReadOnlyInv()) return;
           const cur = _readLocalList(PLANS_KEY);
           cur.push(target);
           _writeLocalList(PLANS_KEY, cur);
@@ -15140,6 +15184,7 @@
   };
 
   global.clearAllPurchasePlans = () => {
+    if (_isPreviewReadOnlyInv()) return;
     const list = _readLocalList(PLANS_KEY);
     if (!list.length) {
       if (typeof global.toast === 'function') global.toast('Daftar Rencana Pembelian sudah kosong.', 'info');
@@ -15200,6 +15245,7 @@
   };
 
   global.submitPenawaranSales = () => {
+    if (_isPreviewReadOnlyInv()) return;
     const idObat = (document.getElementById('psObatSel') || {}).value || '';
     const nama = String((document.getElementById('psNamaInp') || {}).value || '').trim();
     const pbf = (document.getElementById('psPbfSel') || {}).value || 'PBF Reguler';
@@ -15532,6 +15578,7 @@
   };
 
   global.applyRopSuggestionsToPlans = (sugList) => {
+    if (_isPreviewReadOnlyInv()) return;
     if (!Array.isArray(sugList) || !sugList.length) return;
     const st = S().AppState;
     const masterList = Array.isArray(st.masterObat) ? st.masterObat : [];
@@ -20040,7 +20087,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.165.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.166.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

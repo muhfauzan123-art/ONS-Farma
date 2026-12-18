@@ -2209,6 +2209,27 @@
     }
   });
 
+  function _upsertPemArrByIds(arr, item, keys, prepend) {
+    if (!Array.isArray(arr) || !item) return;
+    const keyList = Array.isArray(keys) ? keys : [keys];
+    const idx = arr.findIndex((x) => {
+      if (!x) return false;
+      if (x === item) return true;
+      return keyList.some((k) => {
+        const iv = item[k] != null ? String(item[k]).trim() : '';
+        const xv = x[k] != null ? String(x[k]).trim() : '';
+        return Boolean(iv && xv && xv === iv);
+      });
+    });
+    if (idx >= 0) {
+      arr[idx] = Object.assign({}, arr[idx], item);
+    } else if (prepend) {
+      arr.unshift(item);
+    } else {
+      arr.push(item);
+    }
+  }
+
   global.catatSoapDariPemeriksaan = async (idPeriksa, silentMode) => {
     const canSoap = S().canAccessView ? S().canAccessView('klinis') : ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
     if (!canSoap) {
@@ -2237,7 +2258,7 @@
         soap_notes: 'S: ' + (rec.keluhan_catatan || 'Cek kesehatan rutin') + ' | O: ' + objMetrics + (rec.riwayat_terapi ? (' (Terapi: ' + rec.riwayat_terapi + ')') : '') + ' | A: ' + metaRiskBadge(ev.tingkat_risiko).label + ' | P: ' + (rec.saran_apoteker || '-') + (rec.tgl_kontrol ? (' | Kontrol: ' + rec.tgl_kontrol) : '')
       }, { isWrite: true });
       if (res && res.item && Array.isArray(S().AppState.rekamKlinis)) {
-        S().AppState.rekamKlinis.unshift(res.item);
+        _upsertPemArrByIds(S().AppState.rekamKlinis, res.item, ['id_klinis', 'id_rekam'], true);
       }
       if (!silentMode) {
         global.toast('Catatan SOAP konseling dari POCT ' + rec.nama_pasien + ' tersimpan di Pelayanan Klinis!', 'ok');
@@ -2277,9 +2298,11 @@
         tgl_reminder_berikut: rec.tgl_kontrol || '',
         poin_loyalitas: 0
       }, { isWrite: true });
-      const mbr = mRes && mRes.item;
+      const mbr = mRes && (mRes.item || mRes.member);
       if (mbr && mbr.id_member) {
-        if (Array.isArray(S().AppState.members)) S().AppState.members.unshift(mbr);
+        if (Array.isArray(S().AppState.members)) {
+          _upsertPemArrByIds(S().AppState.members, mbr, ['id_member'], true);
+        }
         const updRes = await API().callApi('pemeriksaan.save', Object.assign({}, rec, { id_member: mbr.id_member, skip_jurnal: true }), { isWrite: true });
         if (updRes && updRes.item) Object.assign(rec, updRes.item);
         global.toast(rec.nama_pasien + ' didaftarkan sebagai Member (' + mbr.id_member + ') & ditautkan!', 'ok');

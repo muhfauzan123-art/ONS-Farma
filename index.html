@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.165.0"/>
+  <meta name="application-version" content="v18.166.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.165.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.166.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.165.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.165.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.166.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.166.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.165.0"></script>
-  <script src="./js/config.js?v=18.165.0"></script>
-  <script src="./js/struk-engine.js?v=18.165.0"></script>
-  <script src="./js/api-turbo.js?v=18.165.0"></script>
-  <script src="./js/store.js?v=18.165.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.165.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.166.0"></script>
+  <script src="./js/config.js?v=18.166.0"></script>
+  <script src="./js/struk-engine.js?v=18.166.0"></script>
+  <script src="./js/api-turbo.js?v=18.166.0"></script>
+  <script src="./js/store.js?v=18.166.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.166.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1559,6 +1559,19 @@
           ? (modeOrOpts.mode || 'replace')
           : modeOrOpts;
         const st = ONSStore.AppState;
+        if (st && st._isLocalBackupPreview) {
+          const previewErr = new Error('Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.');
+          previewErr.statusCode = 403;
+          previewErr.code = 403;
+          previewErr.isPreviewBlocked = true;
+          if (opts.throwOnError) {
+            return Promise.reject(previewErr);
+          }
+          if (!opts.silent && typeof window.toast === 'function') {
+            window.toast(previewErr.message, 'warn');
+          }
+          return Promise.resolve({ ok: false, blockedPreview: true, error: previewErr.message });
+        }
         const isPlainObj = payloadOrItems && typeof payloadOrItems === 'object' && !Array.isArray(payloadOrItems);
         const hadPrevShared = Boolean(st && st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, kvKey));
         const prevSharedVal = hadPrevShared
@@ -1584,20 +1597,6 @@
         }
         try {
           const hasSession = ONSApi && typeof ONSApi.getSession === 'function' && ONSApi.getSession() && ONSApi.getSession().token;
-          if (st && st._isLocalBackupPreview && hasSession) {
-            const previewErr = new Error('Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.');
-            previewErr.statusCode = 403;
-            previewErr.code = 403;
-            previewErr.isPreviewBlocked = true;
-            if (opts.throwOnError) {
-              restoreSharedOnReject();
-              return Promise.reject(previewErr);
-            }
-            if (!opts.silent && typeof window.toast === 'function') {
-              window.toast(previewErr.message, 'warn');
-            }
-            return Promise.resolve({ ok: false, blockedPreview: true, error: previewErr.message });
-          }
           if (hasSession && ONSApi && typeof ONSApi.callApi === 'function') {
             const req = mode === 'append'
               ? { kv_key: kvKey, mode: 'append', item: payloadOrItems, cabang_id: (st && st.cabangId) || 'ONS-01' }
@@ -2032,8 +2031,12 @@
             const normFn = typeof ONSStore.normalizeDateIso === 'function' ? ONSStore.normalizeDateIso : ((v) => String(v || '').slice(0, 10));
             const protectedOpnameSt = new Set(['KARANTINA', 'KARANTINA_ED', 'KARANTINA_RECALL', 'DIBATALKAN', 'RETUR_PBF', 'RETUR_KONSINYASI']);
             const affectedObatIds = [];
+            const konsSummaryItems = (st.konsinyasiSummary && Array.isArray(st.konsinyasiSummary.items)) ? st.konsinyasiSummary.items : [];
+            let touchedKonsinyasiOp = false;
             (d.entries || []).forEach((ent) => {
+              if (!ent) return;
               const bt = (st.stokBatch || []).find((b) => String(b.id_batch) === String(ent.id_batch));
+              const ki = ent.id_batch ? konsSummaryItems.find((x) => x && String(x.id_batch) === String(ent.id_batch)) : null;
               if (bt) {
                 const curStatUp = String(bt.status_batch || 'AKTIF').toUpperCase();
                 if (protectedOpnameSt.has(curStatUp)) return;
@@ -2047,7 +2050,28 @@
                 }
                 if (bt.id_obat) affectedObatIds.push(bt.id_obat);
               }
+              if (_isBatchOrFakturKons(bt, (ent && ent.no_faktur_pbf) || '') || ki) {
+                const kiStatUp = String((ki && ki.status_batch) || 'AKTIF').toUpperCase();
+                if (!bt && protectedOpnameSt.has(kiStatUp)) return;
+                touchedKonsinyasiOp = true;
+                if (ki) {
+                  const nextQty = bt ? Number(bt.qty_sisa || 0) : Math.max(0, Number(ent.qty_fisik || 0));
+                  ki.qty_sisa = nextQty;
+                  if (bt && bt.status_batch) {
+                    ki.status_batch = bt.status_batch;
+                  } else if (nextQty === 0 && kiStatUp === 'AKTIF') {
+                    ki.status_batch = 'HABIS';
+                  } else if (nextQty > 0 && kiStatUp === 'HABIS') {
+                    ki.status_batch = 'AKTIF';
+                  }
+                  if (bt && bt.tgl_kadaluarsa) ki.tgl_kadaluarsa = bt.tgl_kadaluarsa;
+                }
+              }
             });
+            if (touchedKonsinyasiOp) {
+              _recalcKonsinyasiTotals();
+              _markKonsinyasiSummaryStale();
+            }
             if (Array.isArray(resData.mutasi)) {
               resData.mutasi.forEach((m) => _upsertByKey(st.mutasiStok, 'id_mutasi', m, true));
             }
@@ -2185,11 +2209,12 @@
             break;
           }
           case 'stok.recallBatch': {
-            const targetStat = (resData.quarantined_batch && resData.quarantined_batch.status_batch) || String(d.status_target || 'KARANTINA_RECALL').toUpperCase();
+            const targetStat = (resData.quarantined_batch && resData.quarantined_batch.status_batch) || String(d.status_target || (d.is_expired ? 'KARANTINA_ED' : 'KARANTINA_RECALL')).toUpperCase();
             if (resData.quarantined_batch) {
               _upsertByKey(st.stokBatch, 'id_batch', resData.quarantined_batch, false);
             }
-            const bt = (st.stokBatch || []).find((b) => String(b.id_batch) === String(d.id_batch));
+            const recallBatchId = String((resData.quarantined_batch && resData.quarantined_batch.id_batch) || d.id_batch || '').trim();
+            const bt = recallBatchId ? (st.stokBatch || []).find((b) => String(b.id_batch) === recallBatchId) : null;
             if (bt) {
               bt.status_batch = targetStat;
               if (!resData.quarantined_batch) {
@@ -2197,8 +2222,22 @@
                 bt.qty_sisa = 0;
               }
             }
+            const konsSummaryItems = (st.konsinyasiSummary && Array.isArray(st.konsinyasiSummary.items)) ? st.konsinyasiSummary.items : [];
+            const ki = recallBatchId ? konsSummaryItems.find((x) => x && String(x.id_batch) === recallBatchId) : null;
+            const refBatch = bt || resData.quarantined_batch || null;
+            if (_isBatchOrFakturKons(refBatch, (refBatch && refBatch.no_faktur_pbf) || '') || ki) {
+              if (ki) {
+                ki.qty_karantina = (resData.quarantined_batch && resData.quarantined_batch.qty_karantina !== undefined)
+                  ? Number(resData.quarantined_batch.qty_karantina || 0)
+                  : (Number(ki.qty_karantina || 0) + Number(ki.qty_sisa || 0));
+                ki.qty_sisa = 0;
+                ki.status_batch = targetStat;
+              }
+              _recalcKonsinyasiTotals();
+              _markKonsinyasiSummaryStale();
+            }
             if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
-            _syncUiMasterObatFromBatches(bt && bt.id_obat ? [bt.id_obat] : []);
+            _syncUiMasterObatFromBatches(refBatch && refBatch.id_obat ? [refBatch.id_obat] : []);
             break;
           }
           case 'pbf.save':
@@ -3862,10 +3901,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.165.0):
+       * Lazy Module Loader ERP (v18.166.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.165.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.166.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -5047,7 +5086,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.165.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.166.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

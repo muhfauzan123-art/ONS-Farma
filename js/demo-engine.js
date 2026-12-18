@@ -1552,16 +1552,21 @@
   function _computeSmartDefectaDemo(db, branchId, role) {
     const todayWitaDef = _todayWitaDemo();
     const cut30 = _addDaysWitaDemo(-30);
-    const isAllBr = !branchId || String(branchId).toUpperCase() === 'ALL';
+    const defBrDef = _demoDefBranch();
+    const targetBrDef = String(branchId || '').trim();
+    const isAllBr = !targetBrDef || targetBrDef.toUpperCase() === 'ALL';
     const stokMap = {};
     (db.stok_batch || []).forEach((b) => {
-      if ((isAllBr || !b.cabang_id || b.cabang_id === branchId) && String(b.status_batch || 'AKTIF') === 'AKTIF' && String(b.tgl_kadaluarsa || '9999-12-31').slice(0, 10) >= todayWitaDef) {
+      const bCab = String((b && b.cabang_id) || defBrDef).trim() || defBrDef;
+      const bEd = _normalizeDateIsoDemo(b && b.tgl_kadaluarsa) || '9999-12-31';
+      if ((isAllBr || bCab === targetBrDef) && String((b && b.status_batch) || 'AKTIF') === 'AKTIF' && bEd >= todayWitaDef) {
         stokMap[b.id_obat] = (stokMap[b.id_obat] || 0) + Number(b.qty_sisa || 0);
       }
     });
     const trx30 = {};
     (db.penjualan || []).forEach((p) => {
-      if ((isAllBr || !p.cabang_id || p.cabang_id === branchId) && !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || '').toUpperCase()) && _witaYmdFromValDemo(p.tanggal) >= cut30) {
+      const pCab = String((p && p.cabang_id) || defBrDef).trim() || defBrDef;
+      if ((isAllBr || pCab === targetBrDef) && !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String((p && p.status_trx) || '').toUpperCase()) && _witaYmdFromValDemo(p.tanggal) >= cut30) {
         if (p.id_transaksi) trx30[p.id_transaksi] = true;
         if (p.no_invoice) trx30[p.no_invoice] = true;
       }
@@ -2257,7 +2262,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.166.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2530,6 +2535,7 @@
         items_json: JSON.stringify(cleanItems),
         catatan_resep: catPubOrd,
         catatan: catPubOrd,
+        subtotal: itemSum,
         total_estimasi: totalEst,
         status_order: 'BARU',
         no_invoice_pos: '',
@@ -2934,7 +2940,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.166.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -5255,11 +5261,24 @@
       const sisa = Math.max(0, Number(b.qty_sisa || 0));
       const kar = Math.max(0, Number(b.qty_karantina || 0));
       const curSt = String(b.status_batch || 'AKTIF').toUpperCase();
-      const wantKar = Boolean(d.dari_karantina) || curSt.indexOf('KARANTINA') === 0;
-      const useKar = wantKar && kar > 0;
+      const explicitKar = Boolean(d && (d.dari_karantina === true || d.dari_karantina === 'true' || d.dari_karantina === 1));
+      const useKar = explicitKar || (curSt.indexOf('KARANTINA') === 0 && kar > 0);
       const availPool = useKar ? kar : sisa;
-      if (availPool <= 0) throw new Error('Stok batch sudah kosong (0) sehingga tidak dapat diretur lagi.');
-      if (reqQty > availPool) throw new Error('Qty retur (' + reqQty + ') melebihi sisa stok tersedia (' + availPool + ').');
+      if (explicitKar && kar <= 0) {
+        const eKar0 = new Error('Stok karantina batch ini kosong (0) sehingga tidak dapat diretur dari karantina.');
+        eKar0.statusCode = 409;
+        throw eKar0;
+      }
+      if (availPool <= 0) {
+        const ePool0 = new Error('Stok batch sudah kosong (0) sehingga tidak dapat diretur lagi.');
+        ePool0.statusCode = 409;
+        throw ePool0;
+      }
+      if (reqQty > availPool) {
+        const eOver = new Error('Qty retur (' + reqQty + ') melebihi sisa stok' + (useKar ? ' karantina' : '') + ' tersedia (' + availPool + ').');
+        eOver.statusCode = 400;
+        throw eOver;
+      }
       const perRetBar = String(d.tanggal || '').trim() ? (_extractDemoPeriodeFromTanggal(d.tanggal) || String(d.tanggal).trim().slice(0, 7)) : witaMonthNow;
       _assertDemoPeriodNotLocked(db, perRetBar, b.cabang_id || cabang);
       const cut = Math.min(availPool, reqQty);
@@ -5626,8 +5645,17 @@
     }
 
     if (action === 'finance.lockPeriod') {
-      if (!d || !d.periode) throw new Error('Periode YYYY-MM wajib ditentukan.');
-      const pClean = String(d.periode).trim();
+      if (!d || !d.periode) {
+        const eMissPer = new Error('Periode YYYY-MM wajib ditentukan.');
+        eMissPer.statusCode = 400;
+        throw eMissPer;
+      }
+      const pClean = _normDemoPeriodeYm(d.periode);
+      if (!pClean) {
+        const eBadPer = new Error('Format periode wajib YYYY-MM yang valid (contoh: 2026-12).');
+        eBadPer.statusCode = 400;
+        throw eBadPer;
+      }
       const rawLockCab = (d.cabang_id !== undefined && d.cabang_id !== null && String(d.cabang_id).trim() !== '')
         ? String(d.cabang_id).trim()
         : String(sessBranchRaw || cabang || 'ONS-01').trim();
@@ -7215,6 +7243,11 @@
         eBrCan.statusCode = 403;
         throw eBrCan;
       }
+      if (targetCanBill && String(targetCanBill.Status || '').toUpperCase() === 'BATAL') {
+        const eAlreadyBat = new Error('Tagihan sudah berstatus BATAL dan tidak dapat dibatalkan ulang.');
+        eAlreadyBat.statusCode = 409;
+        throw eAlreadyBat;
+      }
       const hasPendPay = (db.pembayaran || []).some((p) => String(p.ID_Tagihan) === cancelId && String(p.Status) === 'MENUNGGU_VERIFIKASI');
       if (hasPendPay) {
         const ePend = new Error('Tagihan memiliki bukti pembayaran MENUNGGU_VERIFIKASI. Tolak bukti pembayaran terlebih dahulu sebelum membatalkan tagihan.');
@@ -7225,7 +7258,7 @@
       let beforeCanBill = null;
       let afterCanBill = null;
       (db.tagihan || []).forEach((t) => {
-        if (String(t.ID) === cancelId && Number(t.Terbayar || 0) === 0) {
+        if (String(t.ID) === cancelId && String(t.Status || '').toUpperCase() !== 'BATAL' && Number(t.Terbayar || 0) === 0) {
           beforeCanBill = Object.assign({}, t);
           t.Status = 'BATAL';
           t.Catatan = (t.Catatan ? t.Catatan + ' | ' : '') + 'Dibatalkan oleh ' + userNama + ': ' + ((d && d.alasan) || '-');
@@ -8164,10 +8197,12 @@
         const stBatchUp = b ? String(b.status_batch || '').toUpperCase() : '';
         const edNormVoid = b ? _normalizeDateIsoDemo(b.tgl_kadaluarsa) : '';
         const isExpiredBatch = Boolean(edNormVoid && edNormVoid < isoToday);
-        const isQuarantineBatch = stBatchUp === 'KARANTINA' || stBatchUp === 'KARANTINA_ED';
+        const isQuarantineBatch = stBatchUp.indexOf('KARANTINA') === 0;
         const isNegDebtOrigin = Boolean(b && (String(b.id_batch || '').indexOf('BT-NEG-') === 0 || String(b.no_batch || '').toUpperCase() === 'STOK-MINUS'));
-        const isInvalidOrigin = !b || isNegDebtOrigin || stBatchUp === 'DIBATALKAN' || stBatchUp === 'RETUR_PBF' || stBatchUp === 'RETUR_KONSINYASI';
+        const hasNegQtyOnQuarOrEd = Boolean(b && (isExpiredBatch || isQuarantineBatch) && Number(b.qty_sisa || 0) < 0);
+        const isInvalidOrigin = !b || isNegDebtOrigin || hasNegQtyOnQuarOrEd || stBatchUp === 'DIBATALKAN' || stBatchUp === 'RETUR_PBF' || stBatchUp === 'RETUR_KONSINYASI';
         if (isInvalidOrigin) {
+          const shouldQuarantineNew = isExpiredBatch || isQuarantineBatch;
           const safeRetNoBatch = (b && b.no_batch && String(b.no_batch).toUpperCase() !== 'STOK-MINUS')
             ? b.no_batch
             : ('RET-' + String(trx.no_invoice || '').slice(-4));
@@ -8177,11 +8212,11 @@
             id_obat: dt.id_obat,
             no_batch: safeRetNoBatch,
             tgl_kadaluarsa: edNormVoid || '',
-            qty_sisa: isExpiredBatch ? 0 : addR,
-            qty_karantina: isExpiredBatch ? addR : 0,
+            qty_sisa: shouldQuarantineNew ? 0 : addR,
+            qty_karantina: shouldQuarantineNew ? addR : 0,
             hpp_beli: Number(dt.hpp_unit || dt.hpp_per_unit || (b && b.hpp_beli) || o.hpp_avg || o.hpp_terakhir || 0),
             no_faktur_pbf: 'RETUR-' + (trx.no_invoice || trx.id_transaksi || ''),
-            status_batch: isExpiredBatch ? 'KARANTINA_ED' : 'AKTIF',
+            status_batch: shouldQuarantineNew ? 'KARANTINA_ED' : 'AKTIF',
             updated_at: nowIso
           };
           db.stok_batch.push(fbBatch);
@@ -8189,10 +8224,10 @@
             id_mutasi: 'MUT-' + Date.now() + Math.random().toString(36).slice(2, 4),
             timestamp: nowIso, cabang_id: fbBatch.cabang_id, id_obat: dt.id_obat, nama_dagang: o.nama_dagang || dt.id_obat,
             id_batch: fbBatch.id_batch, no_batch: fbBatch.no_batch,
-            jenis_mutasi: isExpiredBatch ? 'RETUR_KARANTINA' : 'RETUR_PENJUALAN',
+            jenis_mutasi: shouldQuarantineNew ? 'RETUR_KARANTINA' : 'RETUR_PENJUALAN',
             qty_ubah: addR,
             stok_akhir: fbBatch.qty_sisa, referensi_id: trx.no_invoice, user_id: userId,
-            catatan: (isFull ? 'Retur/Void PIN' : 'Retur Sebagian PIN') + (isExpiredBatch ? ' (Batch Fallback Karantina ED): ' : ' (Batch Fallback Aktif): ') + (d.alasan || '-')
+            catatan: (isFull ? 'Retur/Void PIN' : 'Retur Sebagian PIN') + (shouldQuarantineNew ? ' (Batch Fallback Karantina ED): ' : ' (Batch Fallback Aktif): ') + (d.alasan || '-')
           };
           db.mutasi_stok.unshift(mutVoidRow);
           mutatedVoidStock.push(mutVoidRow);
@@ -8212,6 +8247,7 @@
         } else {
           b.qty_sisa = Number(b.qty_sisa || 0) + addR;
           if (stBatchUp === 'HABIS' && b.qty_sisa > 0) b.status_batch = 'AKTIF';
+          else if (b.qty_sisa === 0 && stBatchUp !== 'HABIS') b.status_batch = 'HABIS';
           b.updated_at = nowIso;
           const mutVoidRow = {
             id_mutasi: 'MUT-' + Date.now() + Math.random().toString(36).slice(2, 4),
@@ -8515,9 +8551,24 @@
       }
       const availSisa = Math.max(0, Number(b.qty_sisa || 0));
       const availKar = Math.max(0, Number(b.qty_karantina || 0));
-      const useKar = Boolean((d && d.dari_karantina) || (availSisa === 0 && availKar > 0)) && availKar > 0;
+      const explicitKar = Boolean(d && (d.dari_karantina === true || d.dari_karantina === 'true' || d.dari_karantina === 1));
+      const useKar = explicitKar || (availSisa === 0 && availKar > 0);
       const availK = useKar ? availKar : availSisa;
-      if (qtyReq > availK) throw new Error('Qty retur melebihi sisa stok konsinyasi.');
+      if (explicitKar && availKar <= 0) {
+        const eKar0 = new Error('Stok karantina batch konsinyasi ini kosong (0) sehingga tidak dapat diretur dari karantina.');
+        eKar0.statusCode = 409;
+        throw eKar0;
+      }
+      if (availK <= 0) {
+        const eK0 = new Error('Stok konsinyasi batch ini sudah kosong (0) sehingga tidak dapat diretur lagi.');
+        eK0.statusCode = 409;
+        throw eK0;
+      }
+      if (qtyReq > availK) {
+        const eKOver = new Error('Qty retur (' + qtyReq + ') melebihi sisa stok konsinyasi' + (useKar ? ' karantina' : '') + ' (' + availK + ').');
+        eKOver.statusCode = 400;
+        throw eKOver;
+      }
       if (useKar) {
         b.qty_karantina = availKar - qtyReq;
       } else {
@@ -8686,10 +8737,10 @@
         handled_by: userNama,
         updated_at: nowIso
       };
-      if (d.subtotal !== undefined || hasItemsIn || !existingOmni) {
+      if (pricingChangedD || !existingOmni || !existingOmni.subtotal) {
         ord.subtotal = subValD;
-      } else if (existingOmni && existingOmni.subtotal !== undefined) {
-        ord.subtotal = existingOmni.subtotal;
+      } else {
+        ord.subtotal = Number(existingOmni.subtotal);
       }
       if (d.metode_kirim !== undefined) {
         ord.metode_kirim = String(d.metode_kirim);
@@ -9066,6 +9117,45 @@
       Object.keys(d || {}).forEach((k) => {
         if (d[k] !== undefined) safePayload[k] = d[k];
       });
+      // Merge per-item apoteker_pendamping dengan existingProf agar field file_sipa yang omitted_local tidak terhapus
+      (function () {
+        const existingApList = Array.isArray(existingProf.apoteker_pendamping)
+          ? existingProf.apoteker_pendamping
+          : (() => { try { const p = JSON.parse(String(existingProf.apoteker_pendamping_json || '[]')); return Array.isArray(p) ? p : []; } catch (_) { return []; } })();
+        let rawListInput = null;
+        if (d && Array.isArray(d.apoteker_pendamping)) {
+          rawListInput = d.apoteker_pendamping;
+        } else if (d && d.apoteker_pendamping_json !== undefined) {
+          const sAp = String(d.apoteker_pendamping_json || '[]').trim();
+          try {
+            const parsedAp = JSON.parse(sAp || '[]');
+            rawListInput = Array.isArray(parsedAp) ? parsedAp : [];
+          } catch (_) {
+            const eApFmt = new Error('Format JSON Apoteker Pendamping tidak valid.');
+            eApFmt.statusCode = 400;
+            throw eApFmt;
+          }
+        }
+        if (rawListInput !== null) {
+          const mergedAp = rawListInput.slice(0, 4).map((it, idx) => {
+            const o = it && typeof it === 'object' ? it : {};
+            const ex = existingApList[idx] && typeof existingApList[idx] === 'object' ? existingApList[idx] : {};
+            const mergedFileSipa = o.file_sipa !== undefined
+              ? String(o.file_sipa === null ? '' : o.file_sipa).trim()
+              : String(ex.file_sipa || '').trim();
+            return Object.assign({}, ex, {
+              nama: String(o.nama !== undefined ? o.nama : (ex.nama || '')).trim(),
+              telp: String(o.telp !== undefined ? o.telp : (ex.telp || '')).trim(),
+              email: String(o.email !== undefined ? o.email : (ex.email || '')).trim(),
+              no_stra: String(o.no_stra !== undefined ? o.no_stra : (ex.no_stra || '')).trim(),
+              no_sipa: String(o.no_sipa !== undefined ? o.no_sipa : (ex.no_sipa || '')).trim(),
+              file_sipa: mergedFileSipa
+            });
+          });
+          safePayload.apoteker_pendamping = mergedAp;
+          safePayload.apoteker_pendamping_json = JSON.stringify(mergedAp);
+        }
+      })();
       if (!isPartialCfgOnly) {
         safePayload.nama_pemilik = resolvedOwnerName;
         safePayload.nama_usaha = resolvedStoreName;

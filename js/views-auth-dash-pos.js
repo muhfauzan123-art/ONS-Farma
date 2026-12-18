@@ -5,6 +5,15 @@
   'use strict';
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
+  const _PREVIEW_READONLY_MSG_POS = 'Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.';
+  function _isPreviewReadOnlyPos(toastOnBlock) {
+    const st = S() && S().AppState;
+    if (!st || !st._isLocalBackupPreview) return false;
+    if (toastOnBlock !== false && typeof global.toast === 'function') {
+      global.toast(_PREVIEW_READONLY_MSG_POS, 'warn');
+    }
+    return true;
+  }
 
   const _OMNI_TRACK_META = {
     BARU: { label: 'Diterima', badge: 'bpom-terbatas' },
@@ -1377,7 +1386,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.166.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1974,12 +1983,16 @@
 
   const DASH_LOST_SALES_KEY = 'ons_lost_sales_v10';
   function _saveDashLostSales(arr, limit) {
+    if (S() && S().AppState && S().AppState._isLocalBackupPreview) return false;
     const next = (limit && limit > 0) ? (arr || []).slice(-limit) : (arr || []);
     try {
       const jsonStr = JSON.stringify(next);
       localStorage.setItem(DASH_LOST_SALES_KEY, jsonStr);
       localStorage.setItem('ons_dash_lost_sales_v1', jsonStr);
-    } catch (e) {}
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   function _shiftLocalYmd(baseDtOrYmd, offsetDays) {
@@ -3732,7 +3745,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.166.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -4947,6 +4960,7 @@
   };
 
   global.submitDashLostSale = () => {
+    if (_isPreviewReadOnlyPos()) return;
     const nama = ((document.getElementById('dashLsNama') || {}).value || '').trim();
     const qty = Math.max(1, Number((document.getElementById('dashLsQty') || {}).value || 1));
     if (!nama) return global.toast('Tulis nama obat yang dicari pasien.', 'warn');
@@ -6839,6 +6853,7 @@
   global.setPosTertolakQ = (v) => { posTertolakQ = v || ''; global.renderActiveView(); };
 
   global.submitPosLostSaleInline = () => {
+    if (_isPreviewReadOnlyPos()) return;
     const nama = ((document.getElementById('posTertolakNama') || {}).value || '').trim();
     const qty = Math.max(1, Number((document.getElementById('posTertolakQty') || {}).value || 1));
     const estHarga = Math.max(0, Number((document.getElementById('posTertolakHarga') || {}).value || 0));
@@ -6854,6 +6869,7 @@
   };
 
   global.deletePosLostSale = (idx) => {
+    if (_isPreviewReadOnlyPos()) return;
     const arr = _getDashLostSales();
     if (idx < 0 || idx >= arr.length) return;
     arr.splice(idx, 1);
@@ -6864,6 +6880,7 @@
   };
 
   global.quickRecordLostSale = (drugName) => {
+    if (_isPreviewReadOnlyPos()) return;
     const clean = String(drugName || '').trim();
     if (!clean) return;
     const arr = _getDashLostSales();
@@ -6889,9 +6906,13 @@
     } catch (e) { return []; }
   }
   function _saveCashDrawerTx(list) {
+    if (S() && S().AppState && S().AppState._isLocalBackupPreview) return false;
     try {
       localStorage.setItem(CASH_DRAWER_TX_KEY, JSON.stringify((list || []).slice(-200)));
-    } catch (e) {}
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
   global._getCashDrawerTx = _getCashDrawerTx;
 
@@ -6990,6 +7011,7 @@
   };
 
   global.submitKasDrawerTx = (tipe) => {
+    if (_isPreviewReadOnlyPos()) return;
     const isOut = tipe === 'OUT';
     const nomEl = document.getElementById(isOut ? 'kasKeluarNominal' : 'kasMasukNominal');
     const ketEl = document.getElementById(isOut ? 'kasKeluarKet' : 'kasMasukKet');
@@ -8840,6 +8862,7 @@
   };
 
   global.recordLostSaleQuick = (namaObat, idObat, estHarga) => {
+    if (_isPreviewReadOnlyPos()) return;
     const arr = _getDashLostSales();
     const clean = String(namaObat || 'Obat').trim();
     const lsItem = {
