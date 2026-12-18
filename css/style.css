@@ -1320,7 +1320,10 @@ html.dark .ons-wiz-chip:hover {
   html.dark .ons-public-receipt-card .bpom-bebas,
   html.dark .ons-public-receipt-card .badge-bpom.bpom-bebas,
   html.dark #onsPrintZone .bpom-bebas,
-  html.dark #onsPrintZone .badge-bpom.bpom-bebas {
+  html.dark #onsPrintZone .badge-bpom.bpom-bebas,
+  html.dark #onsPrintZone .ons-status-success,
+  html.dark #onsPrintZone .ons-badge-success,
+  html.dark #onsPrintZone .ons-badge-emerald {
     background: #ECFDF5 !important;
     background-color: #ECFDF5 !important;
     color: #047857 !important;
@@ -1328,8 +1331,119 @@ html.dark .ons-wiz-chip:hover {
   }
   .ons-public-receipt-card .bpom-bebas::before,
   html.dark .ons-public-receipt-card .bpom-bebas::before,
-  html.dark #onsPrintZone .bpom-bebas::before {
+  html.dark #onsPrintZone .bpom-bebas::before,
+  html.dark #onsPrintZone .ons-status-success::before,
+  html.dark #onsPrintZone .ons-badge-success::before,
+  html.dark #onsPrintZone .ons-badge-emerald::before {
     background: #10B981 !important;
+    box-shadow: none !important;
+  }
+  .ons-public-receipt-wrap .bpom-prekursor,
+  .ons-public-receipt-wrap .bpom-oot,
+  .ons-public-receipt-card .bpom-prekursor,
+  .ons-public-receipt-card .bpom-oot,
+  html.dark .ons-public-receipt-wrap .bpom-prekursor,
+  html.dark .ons-public-receipt-wrap .bpom-oot,
+  html.dark .ons-public-receipt-card .bpom-prekursor,
+  html.dark .ons-public-receipt-card .bpom-oot,
+  html.dark #onsPrintZone .bpom-prekursor,
+  html.dark #onsPrintZone .bpom-oot,
+  html.dark #onsPrintZone .ons-status-warning,
+  html.dark #onsPrintZone .ons-badge-amber {
+    background: #FFFBEB !important;
+    background-color: #FFFBEB !important;
+    color: #92400E !important;
+    border-color: #FCD34D !important;
+  }
+  .ons-public-receipt-card .bpom-prekursor::before,
+  .ons-public-receipt-card .bpom-oot::before,
+  html.dark .ons-public-receipt-card .bpom-prekursor::before,
+  html.dark .ons-public-receipt-card .bpom-oot::before,
+  html.dark #onsPrintZone .bpom-prekursor::before,
+  html.dark #onsPrintZone .bpom-oot::before,
+  html.dark #onsPrintZone .ons-status-warning::before,
+  html.dark #onsPrintZone .ons-badge-amber::before {
+    background: #F59E0B !important;
+    box-shadow: none !important;
+  }
+  .ons-public-receipt-wrap .bpom-keras,
+  .ons-public-receipt-card .bpom-keras,
+  html.dark .ons-public-receipt-wrap .bpom-keras,
+  html.dark .ons-public-receipt-card .bpom-keras,
+  html.dark #onsPrintZone .bpom-keras,
+  html.dark #onsPrintZone .ons-status-danger,
+  html.dark #onsPrintZone .ons-badge-rose,
+  html.dark #onsPrintZone .ons-badge-red {
+    background: #FEF2F2 !important;
+    background-color: #FEF2F2 !important;
+    color: #991B1B !important;
+    border-color: #FCA5A5 !important;
+  }
+  .ons-public-receipt-card .bpom-keras::before,
+  html.dark .ons-public-receipt-card .bpom-keras::before,
+  html.dark #onsPrintZone .bpom-keras::before,
+  html.dark #onsPrintZone .ons-status-danger::before,
+  html.dark #onsPrintZone .ons-badge-rose::before,
+  html.dark #onsPrintZone .ons-badge-red::before {
+    background: #EF4444 !important;
+    box-shadow: none !important;
+  }
+  .ons-public-receipt-wrap .bpom-terbatas,
+  .ons-public-receipt-card .bpom-terbatas,
+  html.dark .ons-public-receipt-wrap .bpom-terbatas,
+  html.dark .ons-public-receipt-card .bpom-terbatas,
+  html.dark #onsPrintZone .bpom-terbatas,
+  html.dark #onsPrintZone .ons-status-info,
+  html.dark #onsPrintZone .ons-badge-blue {
+    background: #EFF6FF !important;
+    background-color: #EFF6FF !important;
+    color: #1E40AF !important;
+    border-color: #93C5FD !important;
+  }
+  .ons-public-receipt-card .bpom-terbatas::before,
+  html.dark .ons-public-receipt-card .bpom-terbatas::before,
+  html.dark #onsPrintZone .bpom-terbatas::before,
+  html.dark #onsPrintZone .ons-status-info::before,
+  html.dark #onsPrintZone .ons-badge-blue::before {
+    background: #3B82F6 !important;
+    box-shadow: none !important;
+  }
+  html.dark #onsPrintZone .ons-badge-indigo {
+    background: #EEF2FF !important;
+    background-color: #EEF2FF !important;
+    color: #3730A3 !important;
+    border-color: #A5B4FC !important;
+  }
+  html.dark #onsPrintZone .ons-badge-indigo::before {
+    background: #6366F1 !important;
+    box-shadow: none !important;
+  }
+  .ons-public-receipt-wrap .bpom-narkotika,
+  .ons-public-receipt-wrap .bpom-psikotropika,
+  .ons-public-receipt-card .bpom-narkotika,
+  .ons-public-receipt-card .bpom-psikotropika,
+  html.dark .ons-public-receipt-wrap .bpom-narkotika,
+  html.dark .ons-public-receipt-wrap .bpom-psikotropika,
+  html.dark .ons-public-receipt-card .bpom-narkotika,
+  html.dark .ons-public-receipt-card .bpom-psikotropika,
+  html.dark #onsPrintZone .bpom-narkotika,
+  html.dark #onsPrintZone .bpom-psikotropika,
+  html.dark #onsPrintZone .ons-status-purple,
+  html.dark #onsPrintZone .ons-badge-purple {
+    background: #FAF5FF !important;
+    background-color: #FAF5FF !important;
+    color: #6B21A8 !important;
+    border-color: #D8B4FE !important;
+  }
+  .ons-public-receipt-card .bpom-narkotika::before,
+  .ons-public-receipt-card .bpom-psikotropika::before,
+  html.dark .ons-public-receipt-card .bpom-narkotika::before,
+  html.dark .ons-public-receipt-card .bpom-psikotropika::before,
+  html.dark #onsPrintZone .bpom-narkotika::before,
+  html.dark #onsPrintZone .bpom-psikotropika::before,
+  html.dark #onsPrintZone .ons-status-purple::before,
+  html.dark #onsPrintZone .ons-badge-purple::before {
+    background: #8B5CF6 !important;
     box-shadow: none !important;
   }
 }
@@ -7408,20 +7522,22 @@ html.dark .ons-pos-denom-card:hover {
   background: #F59E0B !important;
   box-shadow: 0 0 7px rgba(245, 158, 11, 0.7) !important;
 }
-html.dark .ons-status-warning,
-html.dark .ons-badge-amber,
-html.dark .bpom-prekursor,
-html.dark .bpom-oot {
-  background: rgba(245, 158, 11, 0.18) !important;
-  color: #FBBF24 !important;
-  border-color: rgba(251, 191, 36, 0.35) !important;
-}
-html.dark .ons-status-warning::before,
-html.dark .ons-badge-amber::before,
-html.dark .bpom-prekursor::before,
-html.dark .bpom-oot::before {
-  background: #FBBF24 !important;
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.9) !important;
+@media screen {
+  html.dark .ons-status-warning,
+  html.dark .ons-badge-amber,
+  html.dark .bpom-prekursor,
+  html.dark .bpom-oot {
+    background: rgba(245, 158, 11, 0.18) !important;
+    color: #FBBF24 !important;
+    border-color: rgba(251, 191, 36, 0.35) !important;
+  }
+  html.dark .ons-status-warning::before,
+  html.dark .ons-badge-amber::before,
+  html.dark .bpom-prekursor::before,
+  html.dark .bpom-oot::before {
+    background: #FBBF24 !important;
+    box-shadow: 0 0 8px rgba(251, 191, 36, 0.9) !important;
+  }
 }
 
 /* 3. RED / DANGER / NEAR-ED / KRITIS / DEFECTA / BATAL / JATUH TEMPO */
@@ -7440,20 +7556,22 @@ html.dark .bpom-oot::before {
   background: #EF4444 !important;
   box-shadow: 0 0 7px rgba(239, 68, 68, 0.75) !important;
 }
-html.dark .ons-status-danger,
-html.dark .ons-badge-rose,
-html.dark .ons-badge-red,
-html.dark .bpom-keras {
-  background: rgba(239, 68, 68, 0.18) !important;
-  color: #F87171 !important;
-  border-color: rgba(248, 113, 113, 0.35) !important;
-}
-html.dark .ons-status-danger::before,
-html.dark .ons-badge-rose::before,
-html.dark .ons-badge-red::before,
-html.dark .bpom-keras::before {
-  background: #F87171 !important;
-  box-shadow: 0 0 8px rgba(248, 113, 113, 0.9) !important;
+@media screen {
+  html.dark .ons-status-danger,
+  html.dark .ons-badge-rose,
+  html.dark .ons-badge-red,
+  html.dark .bpom-keras {
+    background: rgba(239, 68, 68, 0.18) !important;
+    color: #F87171 !important;
+    border-color: rgba(248, 113, 113, 0.35) !important;
+  }
+  html.dark .ons-status-danger::before,
+  html.dark .ons-badge-rose::before,
+  html.dark .ons-badge-red::before,
+  html.dark .bpom-keras::before {
+    background: #F87171 !important;
+    box-shadow: 0 0 8px rgba(248, 113, 113, 0.9) !important;
+  }
 }
 
 /* 4. BLUE / INFO / TERBATAS / DIPROSES / DITERIMA */
@@ -7470,18 +7588,20 @@ html.dark .bpom-keras::before {
   background: #3B82F6 !important;
   box-shadow: 0 0 7px rgba(59, 130, 246, 0.7) !important;
 }
-html.dark .ons-status-info,
-html.dark .ons-badge-blue,
-html.dark .bpom-terbatas {
-  background: rgba(59, 130, 246, 0.18) !important;
-  color: #60A5FA !important;
-  border-color: rgba(96, 165, 250, 0.35) !important;
-}
-html.dark .ons-status-info::before,
-html.dark .ons-badge-blue::before,
-html.dark .bpom-terbatas::before {
-  background: #60A5FA !important;
-  box-shadow: 0 0 8px rgba(96, 165, 250, 0.9) !important;
+@media screen {
+  html.dark .ons-status-info,
+  html.dark .ons-badge-blue,
+  html.dark .bpom-terbatas {
+    background: rgba(59, 130, 246, 0.18) !important;
+    color: #60A5FA !important;
+    border-color: rgba(96, 165, 250, 0.35) !important;
+  }
+  html.dark .ons-status-info::before,
+  html.dark .ons-badge-blue::before,
+  html.dark .bpom-terbatas::before {
+    background: #60A5FA !important;
+    box-shadow: 0 0 8px rgba(96, 165, 250, 0.9) !important;
+  }
 }
 .ons-badge-indigo {
   background: #EEF2FF !important;
@@ -7492,13 +7612,15 @@ html.dark .bpom-terbatas::before {
   background: #6366F1 !important;
   box-shadow: 0 0 7px rgba(99, 102, 241, 0.7) !important;
 }
-html.dark .ons-badge-indigo {
-  background: rgba(99, 102, 241, 0.18) !important;
-  color: #A5B4FC !important;
-  border-color: rgba(129, 140, 248, 0.35) !important;
-}
-html.dark .ons-badge-indigo::before {
-  background: #818CF8 !important;
+@media screen {
+  html.dark .ons-badge-indigo {
+    background: rgba(99, 102, 241, 0.18) !important;
+    color: #A5B4FC !important;
+    border-color: rgba(129, 140, 248, 0.35) !important;
+  }
+  html.dark .ons-badge-indigo::before {
+    background: #818CF8 !important;
+  }
 }
 
 /* 5. PURPLE / VIOLET / NARKOTIKA & PSIKOTROPIKA */
@@ -7517,20 +7639,22 @@ html.dark .ons-badge-indigo::before {
   background: #8B5CF6 !important;
   box-shadow: 0 0 7px rgba(139, 92, 246, 0.7) !important;
 }
-html.dark .ons-status-purple,
-html.dark .ons-badge-purple,
-html.dark .bpom-narkotika,
-html.dark .bpom-psikotropika {
-  background: rgba(139, 92, 246, 0.2) !important;
-  color: #C4B5FD !important;
-  border-color: rgba(196, 181, 253, 0.35) !important;
-}
-html.dark .ons-status-purple::before,
-html.dark .ons-badge-purple::before,
-html.dark .bpom-narkotika::before,
-html.dark .bpom-psikotropika::before {
-  background: #C4B5FD !important;
-  box-shadow: 0 0 8px rgba(196, 181, 253, 0.9) !important;
+@media screen {
+  html.dark .ons-status-purple,
+  html.dark .ons-badge-purple,
+  html.dark .bpom-narkotika,
+  html.dark .bpom-psikotropika {
+    background: rgba(139, 92, 246, 0.2) !important;
+    color: #C4B5FD !important;
+    border-color: rgba(196, 181, 253, 0.35) !important;
+  }
+  html.dark .ons-status-purple::before,
+  html.dark .ons-badge-purple::before,
+  html.dark .bpom-narkotika::before,
+  html.dark .bpom-psikotropika::before {
+    background: #C4B5FD !important;
+    box-shadow: 0 0 8px rgba(196, 181, 253, 0.9) !important;
+  }
 }
 
 /* ==========================================================================

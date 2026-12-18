@@ -188,12 +188,12 @@
         const rawDibayar = (trx.DIBAYAR !== undefined && trx.DIBAYAR !== null && trx.DIBAYAR !== '') ? trx.DIBAYAR : trx.tunai_diterima;
         const dibayarRp = Number((rawDibayar !== undefined && rawDibayar !== null && rawDibayar !== '') ? rawDibayar : grandTot);
         const kembaliRp = Number(trx.KEMBALI != null ? trx.KEMBALI : (trx.kembalian != null ? trx.kembalian : 0));
-        const tglStr = trx.TANGGAL || (trx.tanggal ? (S().formatTgl ? S().formatTgl(trx.tanggal, true) : trx.tanggal) : (tglParam || new Date().toLocaleDateString('id-ID')));
+        const tglStr = trx.TANGGAL || (trx.tanggal ? (S().formatTgl ? S().formatTgl(trx.tanggal, true) : trx.tanggal) : (tglParam || _witaFormatDateId(new Date())));
         const pelangganNama = trx.PELANGGAN || trx.pelanggan_nama || 'Pasien Umum';
         const kasirNama = trx.KASIR || trx.kasir_id || '-';
         const metodeBayar = trx.METODE || trx.metode_bayar || 'TUNAI';
         const rawStatusTrx = String(trx.STATUS || trx.status_trx || '').trim().toUpperCase();
-        const isCancelledTrx = rawStatusTrx === 'RETUR' || rawStatusTrx === 'VOID' || rawStatusTrx === 'BATAL_RETUR';
+        const isCancelledTrx = rawStatusTrx === 'RETUR' || rawStatusTrx === 'VOID' || rawStatusTrx === 'BATAL_RETUR' || rawStatusTrx === 'DIBATALKAN';
         const isSettledStatus = rawStatusTrx === 'LUNAS' || rawStatusTrx === 'SELESAI';
         const isUnpaidPiutang = !isCancelledTrx
           && rawStatusTrx !== 'RETUR_SEBAGIAN'
@@ -1309,7 +1309,8 @@
       const c = S()._witaClock(dt);
       if (c) return c;
     }
-    const d = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
+    const d = (dt instanceof Date) ? dt : (dt !== undefined && dt !== null && dt !== '' ? new Date(dt) : new Date());
+    if (isNaN(d.getTime())) return null;
     try {
       const parts = {};
       new Intl.DateTimeFormat('en-GB', {
@@ -1319,6 +1320,7 @@
         day: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
+        second: '2-digit',
         hour12: false
       }).formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
       const hh = parts.hour === '24' ? '00' : (parts.hour || '00');
@@ -1329,13 +1331,25 @@
           day: parts.day,
           hour: hh,
           minute: parts.minute || '00',
+          second: parts.second || '00',
           ymd: `${parts.year}-${parts.month}-${parts.day}`,
-          hm: `${hh}:${parts.minute || '00'}`
+          hm: `${hh}:${parts.minute || '00'}`,
+          hms: `${hh}:${parts.minute || '00'}:${parts.second || '00'}`
         };
       }
     } catch (_) {}
     const isoW = new Date(d.getTime() + (8 * 3600000)).toISOString();
-    return { year: isoW.slice(0, 4), month: isoW.slice(5, 7), day: isoW.slice(8, 10), hour: isoW.slice(11, 13), minute: isoW.slice(14, 16), ymd: isoW.slice(0, 10), hm: isoW.slice(11, 16) };
+    return {
+      year: isoW.slice(0, 4),
+      month: isoW.slice(5, 7),
+      day: isoW.slice(8, 10),
+      hour: isoW.slice(11, 13),
+      minute: isoW.slice(14, 16),
+      second: isoW.slice(17, 19),
+      ymd: isoW.slice(0, 10),
+      hm: isoW.slice(11, 16),
+      hms: isoW.slice(11, 19)
+    };
   }
 
   function _formatLoginTimeWita(dt) {
@@ -1363,7 +1377,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.162.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.163.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1869,6 +1883,28 @@
     }
     global.toast('Tautan Etalase E-Apotek Publik disalin: ' + url, 'ok');
   };
+
+  function _witaFormatDateId(dt, opts) {
+    const d = (dt instanceof Date) ? dt : (dt !== undefined && dt !== null && dt !== '' ? new Date(dt) : new Date());
+    if (isNaN(d.getTime())) return '';
+    try {
+      return d.toLocaleDateString('id-ID', Object.assign({ timeZone: 'Asia/Makassar' }, opts || {}));
+    } catch (_) {
+      const c = _witaClockPos(d);
+      return c ? `${c.day}/${c.month}/${c.year}` : '';
+    }
+  }
+
+  function _witaHmPos(dt) {
+    const d = (dt instanceof Date) ? dt : (dt !== undefined && dt !== null && dt !== '' ? new Date(dt) : new Date());
+    if (isNaN(d.getTime())) return '';
+    try {
+      return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' });
+    } catch (_) {
+      const c = _witaClockPos(d);
+      return c ? c.hm : '';
+    }
+  }
 
   function _witaYmdFromDateLocal_(dt) {
     if (!(dt instanceof Date) || isNaN(dt.getTime())) return '';
@@ -2613,7 +2649,7 @@
     const fotoPem = prof.foto_pemilik_url || '';
 
     const nowDt = new Date();
-    let hourNow = nowDt.getHours();
+    let hourNow = Number((_witaClockPos(nowDt) || {}).hour || 0);
     try {
       const hrStr = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Makassar' }).format(nowDt);
       const hrParsed = Number(hrStr);
@@ -2624,10 +2660,10 @@
     try {
       fullDateLabel = nowDt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
     } catch (_) {
-      fullDateLabel = nowDt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      fullDateLabel = _witaFormatDateId(nowDt);
     }
     const todayIso = (S().witaYmd ? S().witaYmd(0) : toLocalYmd_(nowDt));
-    const curWitaYr = Number(todayIso.slice(0, 4)) || nowDt.getFullYear();
+    const curWitaYr = Number(todayIso.slice(0, 4)) || Number((_witaClockPos(nowDt) || {}).year || 2026);
     const range = _getDashDateRange(nowDt);
 
     const allBranchSales = (st.penjualan || []).filter((p) => sameCabang_(p, cabId));
@@ -2871,7 +2907,8 @@
             const h = Number(p);
             if (isFinite(h)) return h % 24;
           } catch (_) {
-            return dtObj.getHours();
+            const cw = _witaClockPos(dtObj);
+            return cw ? Number(cw.hour) : null;
           }
         }
       }
@@ -3694,7 +3731,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.162.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.163.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -3856,7 +3893,8 @@
           try {
             h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Makassar' }).format(dt)) % 24;
           } catch (_) {
-            h = dt.getHours();
+            const cw = _witaClockPos(dt);
+            h = cw ? Number(cw.hour) : null;
           }
         }
       } else {
@@ -5464,7 +5502,7 @@
   }
   function _isPosCreditUnpaidStatus(statusTrx) {
     const stUp = String(statusTrx || '').trim().toUpperCase();
-    return stUp === 'BELUM_LUNAS' || stUp === 'TEMPO' || stUp === 'PIUTANG' || stUp === 'CICIL' || stUp === 'SEBAGIAN';
+    return stUp === 'BELUM_LUNAS' || stUp === 'BELUM LUNAS' || stUp === 'TEMPO' || stUp === 'PIUTANG' || stUp === 'CICIL' || stUp === 'SEBAGIAN' || stUp === 'DP' || stUp === 'DP / TEMPO' || stUp === 'TEMPO / PIUTANG';
   }
 
   function _extractPosReturInfo(trx, mutasiStok) {
@@ -5893,6 +5931,8 @@
   function renderPosReturView(st, subTabHeader) {
     const q = posReturQ.trim().toLowerCase();
     const todayIso = toLocalYmd_(new Date());
+    const sevenStart = _shiftLocalYmd(todayIso, -6);
+    const thirtyStart = _shiftLocalYmd(todayIso, -29);
     const returRowsAll = (st.penjualan || []).filter((p) => {
       const ret = _extractPosReturInfo(p, st.mutasiStok);
       return ret.hasReturHistory;
@@ -5904,9 +5944,9 @@
         if (ymd < posReturStart || ymd > posReturEnd) return false;
       } else if (posReturPeriod === 'TODAY' && ymd !== todayIso) {
         return false;
-      } else if (posReturPeriod === '7D' && new Date(ret.tglRetur || p.tanggal || 0).getTime() < (Date.now() - 7 * 86400000)) {
+      } else if (posReturPeriod === '7D' && (!ymd || ymd < sevenStart || ymd > todayIso)) {
         return false;
-      } else if (posReturPeriod === '30D' && new Date(ret.tglRetur || p.tanggal || 0).getTime() < (Date.now() - 30 * 86400000)) {
+      } else if (posReturPeriod === '30D' && (!ymd || ymd < thirtyStart || ymd > todayIso)) {
         return false;
       }
       if (q) {
@@ -6838,7 +6878,7 @@
         })
         : false;
       if (ans) {
-        const dummyTpl = `[C][B]${(S().getStoreProfile && S().getStoreProfile().nama_usaha) || 'APOTEK ONS FARMA'}[/B]\n[C]Tes Koneksi Bluetooth Printer OK!\n[C]Status: TERHUBUNG & SIAP POS\n[LR]Tanggal||${new Date().toLocaleDateString('id-ID')}\n[C]================================\n[C]Terima kasih\n[CUT]`;
+        const dummyTpl = `[C][B]${(S().getStoreProfile && S().getStoreProfile().nama_usaha) || 'APOTEK ONS FARMA'}[/B]\n[C]Tes Koneksi Bluetooth Printer OK!\n[C]Status: TERHUBUNG & SIAP POS\n[LR]Tanggal||${_witaFormatDateId(new Date())}\n[C]================================\n[C]Terima kasih\n[CUT]`;
         const bytes = global.StrukEngine ? global.StrukEngine.buildEscPosBytes(dummyTpl, {}, 58) : new TextEncoder().encode('TEST BT PRINTER OK\n\n\n');
         await tp.printRawBytes(bytes);
       } else {
@@ -6973,7 +7013,7 @@
 
   global.openPosPickInvoiceForReturnModal = () => {
     const st = S().AppState;
-    const candidates = (st.penjualan || []).filter((p) => String(p.status_trx || '').toUpperCase() !== 'RETUR').slice(0, 25);
+    const candidates = (st.penjualan || []).filter((p) => p && !_isCancelledPosTrxStatus(p.status_trx || p.status)).slice(0, 25);
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Pilih Nota Penjualan untuk Diretur</h3>
@@ -7352,12 +7392,13 @@
           items = res.items || [];
         } catch (err) {}
       }
-      const statusUp = String(trx.status_trx || 'LUNAS').toUpperCase();
+      const statusUp = String(trx.status_trx || 'LUNAS').trim().toUpperCase();
+      const isCreditUnpaid = _isPosCreditUnpaidStatus(statusUp);
       const statusBadge = ret.isFullRetur
         ? '<span class="ons-retur-stamp">&#8617; TRANSAKSI DIRETUR / VOID</span>'
         : (ret.isPartialRetur
           ? '<span class="badge-bpom bpom-prekursor">&#8617; RETUR SEBAGIAN</span>'
-          : `<span class="badge-bpom ${statusUp === 'BELUM_LUNAS' ? 'bpom-prekursor' : 'bpom-bebas'}">${S().esc(statusUp)}</span>`);
+          : `<span class="badge-bpom ${isCreditUnpaid ? 'bpom-prekursor' : 'bpom-bebas'}">${S().esc(statusUp)}</span>`);
 
       S().openModal(`<div class="p-6 space-y-4 text-xs">
         <div class="flex justify-between items-start gap-2">
@@ -7481,12 +7522,12 @@
         })()}
         <div class="border-y border-slate-700/60 my-1 py-1 font-bold text-xs flex justify-between px-2" id="etPrevSub">
           <span>Pasien: <b>${S().esc(pasienName)}</b></span>
-          <span class="font-mono-num">${(() => { try { return new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar' }); } catch (_) { return new Date().toLocaleDateString('id-ID'); } })()}</span>
+          <span class="font-mono-num">${_witaFormatDateId(new Date())}</span>
         </div>
         <div class="font-bold text-sm" id="etPrevObat">${S().esc(it.nama_dagang)} (${it.qty} ${S().esc(it.satuan)})</div>
         <div class="font-extrabold text-sm underline text-blue-900 py-0.5" id="etPrevAturan">${S().esc(defAturan)}</div>
         <div class="text-[10.5px] font-mono-num font-bold text-slate-800" id="etPrevBud">
-          Batas Waktu Penggunaan (BUD): <span class="underline font-black text-rose-700">${(() => { try { return budDate.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar' }); } catch (_) { return budDate.toLocaleDateString('id-ID'); } })()}</span>
+          Batas Waktu Penggunaan (BUD): <span class="underline font-black text-rose-700">${_witaFormatDateId(budDate)}</span>
         </div>
         <div class="text-[10px] pt-1 font-extrabold tracking-wider" id="etPrevFooter">${defBiru ? 'PERHATIAN: OBAT LUAR • TIDAK UNTUK DITELAN' : 'OBAT DALAM • SEMOGA LEKAS SEMBUH'}</div>
       </div>
@@ -7521,7 +7562,7 @@
         budFmt = new Date(budVal + 'T00:00:00+08:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar' });
       } catch (e) { budFmt = budVal; }
     }
-    const todayId = (() => { try { return new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar' }); } catch (_) { return new Date().toLocaleDateString('id-ID'); } })();
+    const todayId = _witaFormatDateId(new Date());
     if (document.getElementById('etPrevSub')) document.getElementById('etPrevSub').innerHTML = `<span>Pasien: <b>${S().esc(p)}</b></span><span class="font-mono-num">${todayId}</span>`;
     if (document.getElementById('etPrevObat')) document.getElementById('etPrevObat').textContent = ob;
     if (document.getElementById('etPrevAturan')) document.getElementById('etPrevAturan').textContent = at;
@@ -7614,7 +7655,7 @@
   }
 
   function _createDefaultPosCart(num, customLabel, heldNote) {
-    const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const nowTime = _witaHmPos(new Date());
     return {
       id: 'K' + (num || 1),
       label: customLabel || ('Pelanggan #' + (num || 1)),
@@ -8633,7 +8674,7 @@
 
   global.addPosCartTab = (customLabel, heldNote) => {
     const st = S().AppState;
-    const nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const nowTime = _witaHmPos(new Date());
     st.carts.push({
       id: 'K' + Date.now().toString().slice(-4),
       label: customLabel || ('Pelanggan #' + (st.carts.length + 1)),
@@ -8693,7 +8734,7 @@
     if (cur && lbl.trim()) {
       cur.label = lbl.trim();
       cur.held_note = note.trim();
-      cur.held_at = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      cur.held_at = _witaHmPos(new Date());
     }
     S().closeModal();
     _savePosCartsSafe();
@@ -8709,7 +8750,7 @@
     if (cur) {
       cur.label = lbl || cur.label || ('Antrean #' + (st.activeCartIdx + 1));
       cur.held_note = note;
-      cur.held_at = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      cur.held_at = _witaHmPos(new Date());
     }
     S().closeModal();
     global.addPosCartTab('', '');
@@ -11742,7 +11783,7 @@
     const s = posModalRacikanState;
     const bg = jenis === 'BIRU' ? '#E0F2FE' : '#FFFFFF';
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
-    const budDate = new Date(Date.now() + 30 * 86400000).toLocaleDateString('id-ID');
+    const budDate = _witaFormatDateId(new Date(Date.now() + 30 * 86400000));
 
     // Rangkum komposisi bahan
     const bahanList = s.ingredients.map((ing) => {
@@ -11758,7 +11799,7 @@
       </div>
       <div style="margin:5px 0;display:flex;justify-content:space-between;border-bottom:1px dashed #000;padding-bottom:3px;font-size:9px;">
         <span>No: <b>${S().esc(s.noResep)}</b></span>
-        <span>Tgl: ${new Date().toLocaleDateString('id-ID')}</span>
+        <span>Tgl: ${_witaFormatDateId(new Date())}</span>
       </div>
       <div style="margin:4px 0;font-size:10px;">
         <div><b>Pasien:</b> ${S().esc(s.pasienNama)}</div>

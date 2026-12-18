@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.162.0"/>
+  <meta name="application-version" content="v18.163.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.162.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.163.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.162.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.162.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.163.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.163.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.162.0"></script>
-  <script src="./js/config.js?v=18.162.0"></script>
-  <script src="./js/struk-engine.js?v=18.162.0"></script>
-  <script src="./js/api-turbo.js?v=18.162.0"></script>
-  <script src="./js/store.js?v=18.162.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.162.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.163.0"></script>
+  <script src="./js/config.js?v=18.163.0"></script>
+  <script src="./js/struk-engine.js?v=18.163.0"></script>
+  <script src="./js/api-turbo.js?v=18.163.0"></script>
+  <script src="./js/store.js?v=18.163.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.163.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -950,7 +950,7 @@
             <div class="px-2 ons-nav-profile-name font-medium truncate"><b>${ONSStore.esc((st.user && st.user.nama_lengkap) || '')}</b></div>
             <div class="grid grid-cols-2 gap-2 px-1">
               <button type="button" onclick="ONSStore.toggleDarkMode();window.closeMobileDrawer();renderApp();" class="ons-btn ons-btn-ghost text-xs py-2 justify-center">${st.darkMode ? svgIcon('sun', 'w-4 h-4') : svgIcon('moon', 'w-4 h-4')}<span>${st.darkMode ? 'Mode Terang' : 'Mode Malam'}</span></button>
-              <button type="button" onclick="window.closeMobileDrawer();bootLoadState(true);window.toast && window.toast('Data berhasil disegarkan','ok')" class="ons-btn ons-btn-ghost text-xs py-2 justify-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg><span>Segarkan</span></button>
+              <button type="button" onclick="window.closeMobileDrawer();window.refreshLiveFromCloud(false);" class="ons-btn ons-btn-ghost text-xs py-2 justify-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg><span>Segarkan</span></button>
             </div>
               <button type="button" onclick="window.closeMobileDrawer();window.showShortcutCheatSheet && window.showShortcutCheatSheet();" class="ons-btn ons-btn-ghost ons-drawer-kbd-btn text-xs py-1.5 w-full justify-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M7 16h10"/></svg><span>Pintasan Keyboard [?]</span></button>
             <button onclick="window.closeMobileDrawer();logoutUser();" class="ons-nav-btn ons-nav-logout-btn">${svgIcon('logout')}<span>Keluar Sesi</span></button>
@@ -2503,10 +2503,17 @@
 
       let _bgSyncTimer = null;
       window.syncAfterWrite = async function () {
+        const st = ONSStore.AppState;
+        if (st && st._isLocalBackupPreview) {
+          window._onsLastWriteHandled = false;
+          if (_bgSyncTimer) { clearTimeout(_bgSyncTimer); _bgSyncTimer = null; }
+          if (typeof window.renderActiveView === 'function') window.renderActiveView();
+          if (typeof window.syncNavHighlight === 'function') window.syncNavHighlight(true);
+          return Promise.resolve();
+        }
         if (ONSApi && typeof ONSApi.isDemoMode === 'function' && ONSApi.isDemoMode()) {
           return window.bootLoadState(true);
         }
-        const st = ONSStore.AppState;
         if (st && st.booted) {
           const alreadySynced = Boolean(window._onsLastWriteHandled);
           window._onsLastWriteHandled = false;
@@ -2523,11 +2530,49 @@
         return window.bootLoadState(true);
       };
 
+      window.refreshLiveFromCloud = async function (withSkeleton) {
+        const st = ONSStore && ONSStore.AppState;
+        if (st && st._isLocalBackupPreview) {
+          const ok = typeof window.onsConfirmAction === 'function'
+            ? await window.onsConfirmAction({
+                tone: 'warning',
+                title: 'Muat Ulang Data Live?',
+                plainText: 'Anda sedang melihat pratinjau backup lokal. Muat ulang data live dari cloud sekarang?',
+                confirmText: 'Ya, Muat Ulang',
+                cancelText: 'Batal'
+              })
+            : true;
+          if (!ok) return;
+          if (withSkeleton && typeof window.showViewSkeleton === 'function') window.showViewSkeleton();
+          if (typeof window.bootLoadState === 'function') {
+            await window.bootLoadState({ force: true, exitBackupPreview: true });
+          } else {
+            st._isLocalBackupPreview = false;
+            if (typeof window.renderApp === 'function') window.renderApp();
+          }
+          if (window.toast) window.toast('Data berhasil disegarkan', 'ok');
+          return;
+        }
+        if (withSkeleton && typeof window.showViewSkeleton === 'function') window.showViewSkeleton();
+        const runLoad = async () => {
+          if (typeof window.bootLoadState === 'function') await window.bootLoadState(true);
+          else if (typeof window.renderApp === 'function') window.renderApp();
+          if (window.toast) window.toast('Data berhasil disegarkan', 'ok');
+        };
+        if (withSkeleton) {
+          return new Promise((resolve) => {
+            setTimeout(() => { runLoad().then(resolve, resolve); }, 80);
+          });
+        }
+        return runLoad();
+      };
+
       window.hydrateBootFromCacheSync = function () {
         try {
           const ses = ONSApi.getSession();
           if (!ses || !ses.token || !ONSApi.getCachedRead) return false;
           const st = ONSStore.AppState;
+          if (st && st._isLocalBackupPreview) return false;
           st.user = ses.user;
           st.cabangId = ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
           const cached = ONSApi.getCachedRead('boot.getState', { cabang_id: st.cabangId });
@@ -2544,8 +2589,14 @@
         const opts = (typeof forceOrOpts === 'object' && forceOrOpts) ? forceOrOpts : { force: !!forceOrOpts };
         const forceRefresh = !!opts.force;
         const st = ONSStore.AppState;
+        if (st && st._isLocalBackupPreview && !opts.exitBackupPreview) return;
+        const _wasLocalBackupPreview = Boolean(st && st._isLocalBackupPreview);
+        if (st && opts.exitBackupPreview) st._isLocalBackupPreview = false;
         const ses = ONSApi.getSession();
-        if (!ses || !ses.token) return;
+        if (!ses || !ses.token) {
+          if (st && _wasLocalBackupPreview) st._isLocalBackupPreview = true;
+          return;
+        }
         st.user = ses.user;
         st.cabangId = ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
 
@@ -2595,6 +2646,7 @@
         }
 
         _setTopbarSyncBusy(true);
+        let _appliedLiveInBoot = false;
         try {
           const bootApiOpts = Object.assign(
             forceRefresh ? { _fresh: true } : {},
@@ -2611,6 +2663,7 @@
             }
             return;
           }
+          _appliedLiveInBoot = true;
           st.booted = true;
           if (!unchanged) {
             const winY = typeof window.scrollY === 'number' ? window.scrollY : 0;
@@ -2639,6 +2692,7 @@
             }).catch(() => {});
           }
         } catch (err) {
+          if (st && _wasLocalBackupPreview && !_appliedLiveInBoot) st._isLocalBackupPreview = true;
           if (!cached && !st.booted) toast('Gagal memuat state: ' + err.message, 'err');
           if (opts.rethrow) throw err;
         } finally {
@@ -3349,6 +3403,7 @@
             prevSes = null;
           }
 
+          const prevLocalBackupPreview = Boolean(st._isLocalBackupPreview);
           st.cabangId = br;
           st.activeShift = null;
           st.carts = [
@@ -3375,13 +3430,14 @@
           } catch (_) {}
           if (typeof window.renderApp === 'function') window.renderApp();
           if (typeof window.bootLoadState === 'function') {
-            window.bootLoadState({ force: true, background: true, rethrow: true }).then(() => {
+            window.bootLoadState({ force: true, background: true, rethrow: true, exitBackupPreview: true }).then(() => {
               if (typeof toast === 'function') {
                 const msgPrefix = (ONSApi && ONSApi.isDemoMode && ONSApi.isDemoMode()) ? 'Cabang aktif: ' : 'Data cabang disinkronkan: ';
                 toast(msgPrefix + (ONSStore.getBranchLabel ? ONSStore.getBranchLabel(br) : br), 'ok');
               }
             }).catch((err) => {
               if (String(st.cabangId || '') === br) {
+                st._isLocalBackupPreview = prevLocalBackupPreview;
                 st.cabangId = prevBr;
                 st.activeShift = prevActiveShift;
                 st.carts = prevCarts;
@@ -3646,10 +3702,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.162.0):
+       * Lazy Module Loader ERP (v18.163.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.162.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.163.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4777,7 +4833,7 @@
                       ${alertsCount ? `<span class="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-bold absolute -top-1 -right-1 shadow-sm">${alertsCount}</span>` : ''}
                     </button>
                   </div>
-                  <button type="button" onclick="if(typeof window.showViewSkeleton==='function') window.showViewSkeleton(); setTimeout(() => { window.bootLoadState ? window.bootLoadState(true) : window.renderApp(); window.toast && window.toast('Data berhasil disegarkan','ok'); }, 80);" aria-label="Segarkan Data dari Cloud" class="ons-topbar-icon-btn hidden sm:flex w-9 h-9 rounded-xl items-center justify-center transition-all" title="Segarkan Data dari Cloud">
+                  <button type="button" onclick="window.refreshLiveFromCloud(true)" aria-label="Segarkan Data dari Cloud" class="ons-topbar-icon-btn hidden sm:flex w-9 h-9 rounded-xl items-center justify-center transition-all" title="Segarkan Data dari Cloud">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                   </button>
                   <button id="pwaInstallBtn" onclick="window.triggerPwaInstall()" class="ons-btn ons-btn-primary text-xs hidden font-bold">Install</button>
@@ -4823,7 +4879,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.162.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.163.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
@@ -4964,7 +5020,7 @@
             bumpActivity();
             if (window.ONSApi && !window.ONSApi.isDemoMode() && window.ONSApi.getSession()) {
               if (typeof window.ONSApi.warmUpBackend === 'function') window.ONSApi.warmUpBackend(false);
-              if (idleMs > 180000 && typeof window.bootLoadState === 'function') {
+              if (idleMs > 180000 && typeof window.bootLoadState === 'function' && !(ONSStore.AppState && ONSStore.AppState._isLocalBackupPreview)) {
                 window.bootLoadState({ force: false, background: true });
               }
             }

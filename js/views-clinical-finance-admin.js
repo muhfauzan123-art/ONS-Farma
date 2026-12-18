@@ -2657,7 +2657,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     return `<div class="font-black tracking-wide text-sm">${S().esc((prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase())}</div>
       <div class="text-[10px] opacity-90">${S().esc(prof.nama_pemilik || 'Apoteker Penanggung Jawab')} &bull; SIPA: ${S().esc(prof.sipa_pemilik || '-')}</div>
-      <div class="border-y border-slate-800 dark:border-slate-200 py-1.5 font-bold my-1">${S().esc(etiketDraft.pasien)} &bull; ${_witaLocaleDateFin()}</div>
+      <div class="border-y border-slate-800 py-1.5 font-bold my-1">${S().esc(etiketDraft.pasien)} &bull; ${_witaLocaleDateFin()}</div>
       <div class="font-bold text-sm">${S().esc(etiketDraft.obat)}</div>
       <div class="font-black text-base underline tracking-tight">${S().esc(etiketDraft.aturan)}</div>
       <div class="text-[10px] font-bold mt-1">${etiketDraft.jenis === 'biru' ? 'OBAT LUAR • TIDAK UNTUK DITELAN' : 'OBAT DALAM • SEMOGA LEKAS SEMBUH'}</div>`;
@@ -2963,7 +2963,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const a = (document.getElementById('etAturan') || {}).value || etiketDraft.aturan;
     const bg = jenis === 'BIRU' ? '#E0F2FE' : '#FFFFFF';
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
-    S().printHtmlZone(`<div style="width:55mm;border:2px solid #000;background:${bg};padding:6px;font-family:Arial,sans-serif;font-size:10px;">
+    S().printHtmlZone(`<div style="width:55mm;border:2px solid #000;background:${bg};color:#0f172a;padding:6px;font-family:Arial,sans-serif;font-size:10px;">
       <div style="text-align:center;border-bottom:1px solid #000;padding-bottom:3px;font-weight:bold;">${S().esc((prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase())}<br/><span style="font-size:8px;font-weight:normal;">SIPA: ${S().esc(prof.sipa_pemilik || '-')}</span></div>
       <div style="margin:4px 0;"><b>Pasien:</b> ${S().esc(p)}<br/><b>Obat:</b> ${S().esc(o)}</div>
       <div style="border:1px dashed #000;padding:4px;font-weight:bold;text-align:center;font-size:11px;">${S().esc(a)}</div>
@@ -3609,30 +3609,49 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     }
     return list;
   }
+  function _isValidCalYmdFin(ymd) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
+    const parts = ymd.split('-').map(Number);
+    const y = parts[0], m = parts[1], d = parts[2];
+    if (y < 1900 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+    const chk = new Date(Date.UTC(y, m - 1, d));
+    return chk.getUTCFullYear() === y && chk.getUTCMonth() === m - 1 && chk.getUTCDate() === d;
+  }
   function _localYmdFin(val) {
     if (arguments.length === 0 || val === undefined) {
       return _witaClockPartsFin().ymd;
     }
-    if (val === null) return '';
+    if (val === null || val === false || val === true) return '';
     if (val instanceof Date) {
       return _witaYmdFromDateFin(val);
     }
-    const trimmed = String(val).trim();
-    if (!trimmed) return '';
-    const raw = trimmed;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+    if (typeof val === 'number') {
+      if (!Number.isFinite(val) || val <= 0) return '';
+      return _witaYmdFromDateFin(new Date(val));
+    }
+    const raw = String(val).trim();
+    if (!raw) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      return _isValidCalYmdFin(raw) ? raw : '';
+    }
     if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
-      return raw.slice(0, 10);
+      const head = raw.slice(0, 10);
+      return _isValidCalYmdFin(head) ? head : '';
     }
-    if (typeof S().normalizeDateIso === 'function' && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
+    if (S() && typeof S().normalizeDateIso === 'function' && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
       const n = S().normalizeDateIso(raw);
-      if (n) return n;
+      if (n && _isValidCalYmdFin(n)) return n;
     }
-    const dt = new Date(val);
-    if (!isNaN(dt.getTime())) {
+    if (/^\d{1,4}$/.test(raw)) return '';
+    const dt = new Date(raw);
+    if (!isNaN(dt.getTime()) && dt.getUTCFullYear() >= 1900) {
       return _witaYmdFromDateFin(dt);
     }
-    return raw.slice(0, 10);
+    return '';
+  }
+  function _resolveFakturDateYmdFin(f) {
+    if (!f || typeof f !== 'object') return '';
+    return _localYmdFin(f.tgl_terima) || _localYmdFin(f.tgl_faktur) || _localYmdFin(f.created_at) || '';
   }
 
   function _resolveJurnalAkunId(j, accounts) {
@@ -9684,7 +9703,7 @@ S. 2 dd 1 tab p.c
       const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
       return sb !== 'DIBATALKAN' && sb !== 'KONSINYASI' && jp !== 'KONSINYASI';
     };
-    const allFaktur = (st.fakturPbf || []).filter((f) => isRegularFaktur(f) && inRange(f.tgl_terima || f.tgl_faktur || f.created_at));
+    const allFaktur = (st.fakturPbf || []).filter((f) => isRegularFaktur(f) && inRange(_resolveFakturDateYmdFin(f)));
     const sq = lapBeliSearchQ.trim().toLowerCase();
     const returSummary = _buildLapBeliReturSummary(st, inRange, allFaktur);
 
@@ -9780,7 +9799,12 @@ S. 2 dd 1 tab p.c
         if (!sq) return true;
         const supNm = _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf);
         return `${f.no_faktur_pbf || ''} ${f.id_pbf || ''} ${supNm} ${f.id_beli || ''} ${f.status_bayar || ''}`.toLowerCase().includes(sq);
-      }).sort((a, b) => String(b.tgl_terima || b.tgl_faktur || '').localeCompare(String(a.tgl_terima || a.tgl_faktur || '')));
+      }).sort((a, b) => {
+        const da = _resolveFakturDateYmdFin(a);
+        const db = _resolveFakturDateYmdFin(b);
+        if (db !== da) return db.localeCompare(da);
+        return String(b.tgl_terima || b.tgl_faktur || b.created_at || '').localeCompare(String(a.tgl_terima || a.tgl_faktur || a.created_at || ''));
+      });
 
       filteredFaktur.forEach((f) => {
         const fKey = String(f.id_beli || f.no_faktur_pbf || f.id_faktur || '').trim();
@@ -9823,7 +9847,7 @@ S. 2 dd 1 tab p.c
                 return `<tr>
                   <td class="font-mono-num text-xs text-slate-400">${idx + 1}</td>
                   <td class="font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400">${S().esc(f.no_faktur_pbf || f.id_beli || '-')}</td>
-                  <td class="font-mono-num text-xs">${S().esc(S().formatEd(f.tgl_terima || f.tgl_faktur || ''))}</td>
+                  <td class="font-mono-num text-xs">${S().esc(S().formatEd(_resolveFakturDateYmdFin(f) || f.tgl_terima || f.tgl_faktur || f.created_at || ''))}</td>
                   <td class="text-xs font-semibold">${S().esc(_resolvePbfNameExp(st, f.id_pbf || f.nama_pbf || '-'))}</td>
                   <td class="font-mono-num text-xs">${S().esc(f.tgl_jatuh_tempo ? S().formatEd(f.tgl_jatuh_tempo) : '-')}</td>
                   <td class="text-right font-mono-num text-xs text-slate-500">${S().rp(bruto)}</td>
@@ -11286,7 +11310,7 @@ S. 2 dd 1 tab p.c
     const allAktifFak = (st.fakturPbf || []).filter((f) => {
       const sb = String(f.status_bayar || '').trim().toUpperCase();
       const jp = String(f.jenis_penerimaan || '').trim().toUpperCase();
-      return sb !== 'DIBATALKAN' && sb !== 'KONSINYASI' && jp !== 'KONSINYASI' && inRange(f.tgl_terima || f.tgl_faktur || f.created_at);
+      return sb !== 'DIBATALKAN' && sb !== 'KONSINYASI' && jp !== 'KONSINYASI' && inRange(_resolveFakturDateYmdFin(f));
     });
     const expReturSummary = _buildLapBeliReturSummary(st, inRange, allAktifFak);
     if (activeMode === 'supplier') {
@@ -11309,7 +11333,12 @@ S. 2 dd 1 tab p.c
         if (!hay.includes(sq)) return false;
       }
       return true;
-    }).sort((a, b) => String(b.tgl_terima || b.tgl_faktur || b.created_at || '').localeCompare(String(a.tgl_terima || a.tgl_faktur || a.created_at || '')));
+    }).sort((a, b) => {
+      const da = _resolveFakturDateYmdFin(a);
+      const db = _resolveFakturDateYmdFin(b);
+      if (db !== da) return db.localeCompare(da);
+      return String(b.tgl_terima || b.tgl_faktur || b.created_at || '').localeCompare(String(a.tgl_terima || a.tgl_faktur || a.created_at || ''));
+    });
     const rows = filteredFaktur.map((f, idx) => {
       const sisa = Number(f.sisa_hutang || 0);
       const fKey = String(f.id_beli || f.no_faktur_pbf || f.id_faktur || '').trim();
@@ -11319,7 +11348,7 @@ S. 2 dd 1 tab p.c
       return {
         no: idx + 1,
         no_faktur: f.no_faktur_pbf || f.id_beli || '-',
-        tanggal: S().formatTgl(f.tgl_terima || f.tgl_faktur || f.created_at, false),
+        tanggal: S().formatTgl(_resolveFakturDateYmdFin(f) || f.tgl_terima || f.tgl_faktur || f.created_at, false),
         supplier: _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf),
         jatuh_tempo: f.tgl_jatuh_tempo ? S().formatTgl(f.tgl_jatuh_tempo, false) : '-',
         bruto,
@@ -17534,7 +17563,6 @@ S. 2 dd 1 tab p.c
 
     const canCallCloud = Boolean(
       API && typeof API === 'function' && API() && typeof API().callApi === 'function' &&
-      (typeof API().isDemoMode !== 'function' || !API().isDemoMode()) &&
       (typeof API().getSession !== 'function' || API().getSession())
     );
     if (canCallCloud) {
@@ -17550,6 +17578,7 @@ S. 2 dd 1 tab p.c
         } catch (_) {}
         customRolesList = prevCustomList;
         if (prevSettings && typeof S().setStoreSettings === 'function') S().setStoreSettings(prevSettings);
+        secProfileGuardDel.restore();
         global.toast('Gagal menghapus peran di server: ' + ((cloudErr && cloudErr.message) || cloudErr), 'err');
         return;
       }
@@ -18695,10 +18724,9 @@ S. 2 dd 1 tab p.c
 
       const canCallCloud = Boolean(
         API && typeof API === 'function' && API() && typeof API().callApi === 'function' &&
-        (typeof API().isDemoMode !== 'function' || !API().isDemoMode()) &&
         (typeof API().getSession !== 'function' || API().getSession())
       );
-      if (canCallCloud && S().getRole() === 'Pemilik') {
+      if (canCallCloud && (!S().getRole || S().getRole() === 'Pemilik')) {
         try {
           await API().callApi('profil.save', { cabang_id: secProfileGuardRole.defBr, config_json: JSON.stringify(mergedSettings) }, { isWrite: true, silent: true, cabang_id: secProfileGuardRole.defBr });
           secProfileGuardRole.restore();
@@ -20881,7 +20909,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.162.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.163.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -23312,8 +23340,11 @@ S. 2 dd 1 tab p.c
           `• Tanggal Backup: ${expTgl}\n` +
           `• Isi: ${cnt.masterObat || 0} obat, ${cnt.stokBatch || 0} batch, ${cnt.penjualan || 0} transaksi\n\n` +
           `Data lokal perangkat saat ini akan diganti dengan isi file backup ini.`;
-        const ok = typeof window.onsConfirmAction === 'function'
-          ? await window.onsConfirmAction({ tone: 'warning', title: 'Pulihkan Data Backup', plainText: backupMsg, confirmText: 'Ya, Pulihkan Data' })
+        const confirmFn = typeof global.onsConfirmAction === 'function'
+          ? global.onsConfirmAction
+          : ((typeof window !== 'undefined' && typeof window.onsConfirmAction === 'function') ? window.onsConfirmAction : null);
+        const ok = confirmFn
+          ? await confirmFn({ tone: 'warning', title: 'Pulihkan Data Backup', plainText: backupMsg, confirmText: 'Ya, Pulihkan Data' })
           : true;
         if (!ok) {
           if (inputEl) inputEl.value = '';
@@ -23321,19 +23352,71 @@ S. 2 dd 1 tab p.c
         }
         const res = S().restoreFullBackupJson(rawText);
         if (inputEl) inputEl.value = '';
+        if (S() && S().AppState) {
+          S().AppState._factoryResetClean = false;
+          const hasStoredCfg = Boolean(
+            preview && preview.storage &&
+            Object.prototype.hasOwnProperty.call(preview.storage, 'ons_farma_store_settings_v1') &&
+            typeof localStorage !== 'undefined' &&
+            localStorage.getItem('ons_farma_store_settings_v1') !== null
+          );
+          if (hasStoredCfg) {
+            S().AppState.storeSettings = null;
+            if (typeof S().getStoreSettings === 'function') S().getStoreSettings();
+          } else if (preview && preview.storage && S().AppState.storeSettings && typeof S().setStoreSettings === 'function') {
+            const rolePatch = {};
+            if (Object.prototype.hasOwnProperty.call(preview.storage, 'ons_custom_roles')) {
+              try {
+                const parsedRoles = JSON.parse(String(preview.storage.ons_custom_roles || '[]'));
+                if (Array.isArray(parsedRoles)) rolePatch.custom_roles = parsedRoles;
+              } catch (_) {}
+            }
+            if (Object.prototype.hasOwnProperty.call(preview.storage, 'ons_role_perms_overrides')) {
+              try {
+                const parsedOvr = JSON.parse(String(preview.storage.ons_role_perms_overrides || '{}'));
+                if (parsedOvr && typeof parsedOvr === 'object' && !Array.isArray(parsedOvr)) rolePatch.role_perms_overrides = parsedOvr;
+              } catch (_) {}
+            }
+            if (Object.keys(rolePatch).length) S().setStoreSettings(rolePatch);
+          }
+        }
+        if (typeof _resetCfaModuleCaches === 'function') _resetCfaModuleCaches();
+        const resetDraftsFn = typeof global.onsResetViewDrafts === 'function'
+          ? global.onsResetViewDrafts
+          : ((typeof window !== 'undefined' && typeof window.onsResetViewDrafts === 'function') ? window.onsResetViewDrafts : null);
+        if (resetDraftsFn) {
+          try { resetDraftsFn(); } catch (_) {}
+        }
+        const hasDemoDb = (res && typeof res.hasDemoDb === 'boolean')
+          ? res.hasDemoDb
+          : Boolean(
+              preview && preview.storage && typeof preview.storage === 'object' &&
+              Object.prototype.hasOwnProperty.call(preview.storage, 'ons_farma_v10_demo_db') &&
+              preview.storage.ons_farma_v10_demo_db !== null &&
+              preview.storage.ons_farma_v10_demo_db !== undefined
+            );
         const isDemoMode = Boolean(API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
-        if (isDemoMode) {
+        const renderAppFn = typeof global.renderApp === 'function'
+          ? global.renderApp
+          : ((typeof window !== 'undefined' && typeof window.renderApp === 'function') ? window.renderApp : null);
+        if (isDemoMode && hasDemoDb) {
           if (S().AppState) S().AppState._isLocalBackupPreview = false;
           global.toast(`Data berhasil dipulihkan (${res.keysRestored} bagian data)! Memuat ulang sistem...`, 'ok');
           if (typeof global.bootLoadState === 'function') {
-            await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
-          } else if (typeof global.renderActiveView === 'function') {
-            global.renderActiveView();
+            await global.bootLoadState({ force: true, exitBackupPreview: true });
+          } else if (typeof global.syncAfterWrite === 'function') {
+            await global.syncAfterWrite();
           }
+          if (renderAppFn) renderAppFn();
+          else if (typeof global.renderActiveView === 'function') global.renderActiveView();
         } else {
           if (S().AppState) S().AppState._isLocalBackupPreview = true;
-          if (typeof global.renderActiveView === 'function') global.renderActiveView();
-          global.toast(`Data berhasil dipulihkan (${res.keysRestored} bagian data) pada sesi lokal ini (database Cloud Sheets tidak ditimpa).`, 'ok');
+          if (renderAppFn) renderAppFn();
+          else if (typeof global.renderActiveView === 'function') global.renderActiveView();
+          const previewMsg = isDemoMode
+            ? `Data backup Cloud berhasil dimuat dalam mode pratinjau lokal (${res.keysRestored} bagian data; database Demo tidak ditimpa).`
+            : `Data berhasil dipulihkan (${res.keysRestored} bagian data) pada mode pratinjau lokal sesi ini (database Cloud Sheets tidak ditimpa).`;
+          global.toast(previewMsg, 'ok');
         }
       } catch (e) {
         if (inputEl) inputEl.value = '';
@@ -23707,10 +23790,13 @@ S. 2 dd 1 tab p.c
 
   global.restoreDemoSampleData = async () => {
     try {
-      const res = await API().callApi('system.factoryReset', { demo_mode: 'restore_demo' }, { isWrite: true });
+      const res = await API().callApi('system.factoryReset', { demo_mode: 'restore_demo', hapus_jadwal: true }, { isWrite: true });
       const st = S().AppState;
       _clearTransactionalCachesAfterReset(st, { clearMaster: false, clearJadwal: true });
-      if (st) st._factoryResetClean = false;
+      if (st) {
+        st._factoryResetClean = false;
+        st._isLocalBackupPreview = false;
+      }
       _resetCfaModuleCaches();
       if (typeof global.onsResetViewDrafts === 'function') {
         try { global.onsResetViewDrafts(); } catch (_) {}
@@ -23718,7 +23804,11 @@ S. 2 dd 1 tab p.c
       resetAuditDraftFromStore();
       S().closeModal();
       global.toast((res && res.pesan) || 'Data contoh Demo berhasil dipulihkan!', 'ok');
-      await (global.syncAfterWrite ? global.syncAfterWrite() : (typeof global.bootLoadState === 'function' ? global.bootLoadState(true) : Promise.resolve()));
+      if (typeof global.bootLoadState === 'function') {
+        await global.bootLoadState({ force: true, exitBackupPreview: true });
+      } else if (typeof global.syncAfterWrite === 'function') {
+        await global.syncAfterWrite();
+      }
       if (typeof global.loadSettingsBundle === 'function') await global.loadSettingsBundle(true);
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
       if (typeof global.renderApp === 'function') global.renderApp();
@@ -24409,6 +24499,7 @@ S. 2 dd 1 tab p.c
     _computeShiftReconciliationData,
     _resolveJurnalAkunId,
     _localYmdFin,
+    _resolveFakturDateYmdFin,
     _clearTransactionalCachesAfterReset
   };
 
@@ -24604,7 +24695,7 @@ S. 2 dd 1 tab p.c
 
         <!-- Kartu Etiket Thermal Realistis (Berada di Tengah Layar) -->
         <div class="flex justify-center my-2">
-          <div id="dosageEtiketCardPreview" class="ons-etiket-box ${isBiru ? 'biru' : 'putih'} w-[270px] shadow-lg rounded-xl text-left text-[11px] p-3 space-y-2 border-2 ${isBiru ? 'border-blue-600 bg-blue-50' : 'border-slate-800 bg-white text-slate-900'}">
+          <div id="dosageEtiketCardPreview" class="ons-etiket-box ${isBiru ? 'biru' : 'putih'} w-[270px] shadow-lg rounded-xl text-left text-[11px] p-3 space-y-2 border-2 ${isBiru ? 'border-blue-600 bg-blue-50 text-slate-900' : 'border-slate-800 bg-white text-slate-900'}">
             <!-- Header Apotek -->
             <div class="text-center border-b pb-1.5" style="border-color:${isBiru ? '#2563eb' : '#0f172a'};">
               <div class="font-black text-xs tracking-wider">${S().esc((prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase())}</div>
@@ -24665,7 +24756,7 @@ S. 2 dd 1 tab p.c
     const tglStr = _witaLocaleDateFin();
     const noResep = 'ETK-' + Date.now().toString().slice(-6);
 
-    const html = `<div style="width:55mm;border:2px solid #000;background:${bg};padding:6px;font-family:Arial,sans-serif;font-size:10px;box-sizing:border-box;">
+    const html = `<div style="width:55mm;border:2px solid #000;background:${bg};color:#0f172a;padding:6px;font-family:Arial,sans-serif;font-size:10px;box-sizing:border-box;">
       <div style="text-align:center;border-bottom:1px solid #000;padding-bottom:3px;font-weight:bold;">
         ${S().esc((prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase())}<br/>
         <span style="font-size:8px;font-weight:normal;">SIPA: ${S().esc(prof.sipa_pemilik || '-')}</span>

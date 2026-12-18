@@ -55,6 +55,19 @@
     }
     return raw.slice(0, 10);
   };
+  const _witaYearInv = () => {
+    const ymd = (S().witaYmd ? S().witaYmd(0) : _localYmdInv(new Date()));
+    return (ymd && ymd.slice(0, 4)) || _witaYmdInvFallback(new Date()).slice(0, 4);
+  };
+  const _witaFmtInv = (dt, mode, opts) => {
+    const d = dt instanceof Date ? dt : new Date(dt || Date.now());
+    const fmtOpts = Object.assign({ timeZone: 'Asia/Makassar' }, opts || {});
+    try {
+      return mode === 'datetime' ? d.toLocaleString('id-ID', fmtOpts) : d.toLocaleDateString('id-ID', fmtOpts);
+    } catch (_) {
+      return _witaYmdInvFallback(d);
+    }
+  };
   const _isCanceledFakturInv = (f) => ['DIBATALKAN', 'BATAL'].includes(String((f && f.status_bayar) || '').trim().toUpperCase())
     || ['DIBATALKAN', 'BATAL'].includes(String((f && f.status_bar) || '').trim().toUpperCase());
   const _isKonsFakturInv = (f) => !_isCanceledFakturInv(f)
@@ -5094,7 +5107,7 @@
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
     const sia = prof.no_sia || prof.sia || prof.no_izin || 'SIA: 503/Apt/DPMPTSP/2024';
-    const todayStr = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    const todayStr = _witaFmtInv(new Date(), 'date', { day: '2-digit', month: 'short', year: 'numeric' });
 
     const shelfTalkerHtml = `
       <div class="ons-shelf-talker space-y-2 text-left bg-white text-slate-900 border-2 border-teal-600 rounded-lg p-3 shadow-md max-w-sm mx-auto">
@@ -5184,7 +5197,7 @@
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
     const sia = prof.no_sia || prof.sia || prof.no_izin || 'SIA: 503/Apt/DPMPTSP/2024';
-    const todayStr = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+    const todayStr = _witaFmtInv(new Date(), 'date', { day: '2-digit', month: 'short', year: 'numeric' });
 
     const printHtml = `
       <div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;width:70mm;padding:3mm;border:1.5px solid #0D9488;border-radius:4px;color:#0F172A;box-sizing:border-box;">
@@ -6689,7 +6702,7 @@
         merges: ['A1:B1', 'A2:B2'],
         rows: [
           [c('RINGKASAN KATALOG MASTER OBAT', XS.TITLE), c('', XS.TITLE)],
-          [c(usahaNama + ' | Dicetak: ' + new Date().toLocaleString('id-ID'), XS.SUBTITLE), c('', XS.SUBTITLE)],
+          [c(usahaNama + ' | Dicetak: ' + _witaFmtInv(new Date(), 'datetime') + ' WITA', XS.SUBTITLE), c('', XS.SUBTITLE)],
           [c('Indikator Katalog', XS.HEADER), c('Nilai', XS.HEADER)],
           [c('Total Produk Terdaftar (SKU)', XS.TEXT), c(list.length, XS.INT, 'n')],
           [c('Total Stok Layak Jual (Unit)', XS.TEXT_ALT), c(totStok, XS.INT_ALT, 'n')],
@@ -9873,7 +9886,10 @@
           opnameCounted++;
           const diff = Number(raw) - Number(b.qty_sisa || 0);
           opnameSelisihUnit += diff;
-          if (seeCost) opnameSelisihRp += diff * Number(b.hpp_beli || 0);
+          if (seeCost) {
+            const ob = _getOb(b.id_obat);
+            opnameSelisihRp += diff * Number(b.hpp_beli || (ob && ob.hpp_avg) || 0);
+          }
         }
       });
     }
@@ -13282,7 +13298,7 @@
         const remOrderQty = faktor > 1 ? Number((remainingBase / faktor).toFixed(2).replace(/\.00$/, '')) : remainingBase;
         return {
           id_obat: it.id_obat,
-          no_batch: 'B-' + new Date().getFullYear() + '-SP' + (idx + 1),
+          no_batch: 'B-' + _witaYearInv() + '-SP' + (idx + 1),
           tgl_kadaluarsa: '2028-12-31',
           qty_sp: remainingBase,
           qty_dasar: remainingBase,
@@ -13352,7 +13368,7 @@
       const o0 = st.masterObat[0];
       grnItems.push({
         id_obat: o0.id_obat,
-        no_batch: 'B-' + new Date().getFullYear() + '-GRN1',
+        no_batch: 'B-' + _witaYearInv() + '-GRN1',
         tgl_kadaluarsa: '2028-12-31',
         qty_dasar: 50,
         hpp_unit: Number(o0.hpp_terakhir || o0.hpp_avg || 5000)
@@ -13364,7 +13380,7 @@
   function _renderPembayaranUtangTab(st) {
     const seeCostUtang = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const allFaktur = st.fakturPbf || [];
-    const openFakturPbf = allFaktur.filter((f) => Number(f.sisa_hutang || 0) > 0 && String(f.status_bayar || '').toUpperCase() !== 'KONSINYASI' && String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI');
+    const openFakturPbf = allFaktur.filter((f) => f && !_isCanceledFakturInv(f) && Number(f.sisa_hutang || 0) > 0 && String(f.status_bayar || '').toUpperCase() !== 'KONSINYASI' && String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI');
     let manualUtang = [];
     try {
       manualUtang = (_readLocalList('ONS_MANUAL_UTANG_V1') || []).filter((u) => Number(u.sisa_utang || 0) > 0);
@@ -15851,7 +15867,7 @@
       id_obat: o.id_obat,
       nama_dagang: o.nama_dagang || '',
       satuan: o.satuan_1 || o.satuan_dasar || 'Unit',
-      no_batch: 'B-' + new Date().getFullYear() + '-R' + (grnItems.length + 1),
+      no_batch: 'B-' + _witaYearInv() + '-R' + (grnItems.length + 1),
       tgl_kadaluarsa: '2028-12-31',
       qty_dasar: 20,
       hpp_unit: Number(o.hpp_terakhir || o.hpp_avg || 5000)
@@ -16695,7 +16711,7 @@
       </div>
 
       <div class="ons-card p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs" style="background:var(--ons-bg-subtle)">
-        <div class="font-bold text-blue-600">Status Konsinyasi per ${S().esc(new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }))}</div>
+        <div class="font-bold text-blue-600">Status Konsinyasi per ${S().esc(_witaFmtInv(new Date(), 'date', { day: '2-digit', month: 'short', year: 'numeric' }))}</div>
         <div class="flex flex-wrap gap-6">
           <div>Total nilai barang konsinyasi : <b class="font-mono-num text-sm">${seeCostKons ? S().rp(totalNilaiBarang) : '*** Terbatas'}</b></div>
           <div>Total hutang konsinyasi : <b class="font-mono-num text-sm ${filteredTagihan > 0 ? 'text-red-600' : 'text-emerald-600'}">${seeCostKons ? S().rp(filteredTagihan) : '*** Terbatas'}</b></div>
@@ -18389,7 +18405,7 @@
         </div>
         <div style="text-align:right;">
           <div><b>Sisa Saldo Fisik:</b> ${S().getSellableStok(ob.id_obat)} ${S().esc(ob.satuan_dasar)}</div>
-          <div><b>Tanggal Cetak:</b> ${new Date().toLocaleDateString('id-ID')}</div>
+          <div><b>Tanggal Cetak:</b> ${_witaFmtInv(new Date(), 'date')}</div>
         </div>
       </div>
       <table style="width:100%;border-collapse:collapse;font-size:9.5px;">
@@ -18633,7 +18649,7 @@
 
         <div style="margin-bottom:10px;display:flex;justify-content:space-between;font-size:9.5px;">
           <div>
-            <div><b>Hari / Tanggal:</b> ${new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
+            <div><b>Hari / Tanggal:</b> ${_witaFmtInv(new Date(), 'date', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
             <div><b>Lokasi Gudang:</b> Gudang Utama Apotek ONS Farma</div>
           </div>
           <div style="text-align:right;">
@@ -19943,7 +19959,7 @@
     var escHtmlSafe = function (s) { return (S() && S().esc) ? S().esc(s) : String(s || '').replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
     var printTitle = escHtmlSafe(title || 'Laporan ONS Farma');
     var safeSubtitle = subtitle ? escHtmlSafe(subtitle) : '';
-    var now = escHtmlSafe(new Date().toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' }));
+    var now = escHtmlSafe(_witaFmtInv(new Date(), 'datetime', { dateStyle: 'long', timeStyle: 'short' }));
     var w = window.open('', '_blank', 'width=1000,height=750');
     if (!w) { if (window.onsShowWarning) window.onsShowWarning('Popup diblokir browser. Izinkan popup untuk mencetak.'); return; }
     w.document.write(`<!DOCTYPE html>
@@ -19981,7 +19997,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.162.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.163.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

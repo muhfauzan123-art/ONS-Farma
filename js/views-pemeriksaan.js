@@ -215,9 +215,13 @@
 
   function _calcDiffDays(fromIso, toIso) {
     if (!fromIso || !toIso) return null;
-    const t1 = Date.parse(String(fromIso).slice(0, 10));
-    const t2 = Date.parse(String(toIso).slice(0, 10));
-    if (!Number.isFinite(t1) || !Number.isFinite(t2)) return null;
+    const ymd1 = _toLocalYmd(fromIso);
+    const ymd2 = _toLocalYmd(toIso);
+    const m1 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd1);
+    const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd2);
+    if (!m1 || !m2) return null;
+    const t1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+    const t2 = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
     return Math.round((t2 - t1) / 86400000);
   }
 

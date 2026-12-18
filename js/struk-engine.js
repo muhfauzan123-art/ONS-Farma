@@ -141,6 +141,19 @@
     return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
   }
 
+  function _witaLocaleStruk(dt, withTime) {
+    const d = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
+    try {
+      return withTime
+        ? d.toLocaleString('id-ID', { timeZone: 'Asia/Makassar' })
+        : d.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar' });
+    } catch (_) {
+      const c = (global.ONSStore && typeof global.ONSStore._witaClock === 'function') ? global.ONSStore._witaClock(d) : null;
+      if (!c) return '';
+      return withTime ? `${c.day}/${c.month}/${c.year} ${c.hms} WITA` : `${c.day}/${c.month}/${c.year}`;
+    }
+  }
+
   function formatTglMod(val) {
     if (!val) return '';
     if (global.ONSStore && typeof global.ONSStore.formatTgl === 'function') {
@@ -229,7 +242,7 @@
     out.PPN = ppn;
     out.PAJAK = ppn;
     out.NOTA = src.NOTA || '-';
-    out.TANGGAL = src.TANGGAL || new Date().toLocaleString('id-ID');
+    out.TANGGAL = src.TANGGAL || _witaLocaleStruk(new Date(), true);
     out.KASIR = src.KASIR || 'Kasir';
     out.PELANGGAN = src.PELANGGAN || 'Pasien Umum';
     out.METODE = src.METODE || 'TUNAI';
@@ -933,7 +946,7 @@
   }
 
   function buildEtiketHtml(item, patientName, aturanPakai, apjInfo, labelColor) {
-    const nowStr = new Date().toLocaleDateString('id-ID');
+    const nowStr = _witaLocaleStruk(new Date(), false);
     const prof = (global.ONSStore && typeof global.ONSStore.getStoreProfile === 'function') ? global.ONSStore.getStoreProfile() : {};
     const storeName = (prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase();
     const apjText = apjInfo || [prof.nama_pemilik || 'Apoteker Penanggung Jawab', prof.sipa_pemilik ? ('SIPA: ' + prof.sipa_pemilik) : ''].filter(Boolean).join(' • ');
