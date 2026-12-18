@@ -482,8 +482,8 @@
       const isApotekOpenNow = (hoursStr) => {
         const m = String(hoursStr || '').match(/(\d{1,2})[.:](\d{2})\s*[-–]\s*(\d{1,2})[.:](\d{2})/);
         if (!m) return true;
-        const now = new Date();
-        const curMin = now.getHours() * 60 + now.getMinutes();
+        const c = _witaClockPos();
+        const curMin = Number(c.hour) * 60 + Number(c.minute);
         const openMin = Number(m[1]) * 60 + Number(m[2]);
         const closeMin = Number(m[3]) * 60 + Number(m[4]);
         if (closeMin <= openMin) return curMin >= openMin || curMin <= closeMin;
@@ -1304,17 +1304,50 @@
   /**
    * W-01: Portal Autentikasi Modern Apotek — Split Showcase & Biru Medis-Toska (v18.95.0)
    */
+  function _witaClockPos(dt) {
+    if (S() && typeof S()._witaClock === 'function') {
+      const c = S()._witaClock(dt);
+      if (c) return c;
+    }
+    const d = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+      const hh = parts.hour === '24' ? '00' : (parts.hour || '00');
+      if (parts.year && parts.month && parts.day) {
+        return {
+          year: parts.year,
+          month: parts.month,
+          day: parts.day,
+          hour: hh,
+          minute: parts.minute || '00',
+          ymd: `${parts.year}-${parts.month}-${parts.day}`,
+          hm: `${hh}:${parts.minute || '00'}`
+        };
+      }
+    } catch (_) {}
+    const isoW = new Date(d.getTime() + (8 * 3600000)).toISOString();
+    return { year: isoW.slice(0, 4), month: isoW.slice(5, 7), day: isoW.slice(8, 10), hour: isoW.slice(11, 13), minute: isoW.slice(14, 16), ymd: isoW.slice(0, 10), hm: isoW.slice(11, 16) };
+  }
+
   function _formatLoginTimeWita(dt) {
-    const d = dt || new Date();
-    const hh = String(d.getHours()).padStart(2, '0');
-    const mm = String(d.getMinutes()).padStart(2, '0');
+    const d = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
+    const c = _witaClockPos(d);
     let tgl = '';
     try {
-      tgl = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+      tgl = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
     } catch (_) {
-      tgl = `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
+      tgl = `${Number(c.day)}/${Number(c.month)}/${c.year}`;
     }
-    return { clock: `${hh}:${mm} WITA`, date: tgl };
+    return { clock: `${c.hm} WITA`, date: tgl };
   }
 
   function renderLoginView(root) {
@@ -1325,12 +1358,12 @@
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
     const usahaTag = prof.tagline || 'Sistem Manajemen Apotek, Kasir FEFO & Layanan Klinis';
     const nowDt = new Date();
-    const hr = nowDt.getHours();
+    const hr = Number(_witaClockPos(nowDt).hour);
     const autoShift = (hr >= 15 && hr < 22) ? 'SORE' : 'PAGI';
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.161.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.162.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -2127,8 +2160,7 @@
    * bila total_hpp transaksi sempat tercatat 0 akibat perbedaan key hpp_batch vs hpp_beli).
    */
   function _calcPosTrxHpp(st, p) {
-    const stUp = String((p && p.status_trx) || '').toUpperCase();
-    if (!p || stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR') return 0;
+    if (!p || _isCancelledPosTrxStatus(p.status_trx)) return 0;
     const hppRow = Number(p.total_hpp || 0);
     if (hppRow > 0) return hppRow;
     const maps = _getDashHppMaps(st);
@@ -2164,9 +2196,7 @@
    * Hitung laba kotor per transaksi secara konsisten (Omzet netto bebas PPN dikurangi Modal HPP aktual).
    */
   function _calcPosTrxLaba(st, p, isPkpOpt) {
-    if (!p) return 0;
-    const stUp = String(p.status_trx || '').toUpperCase();
-    if (stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR') return 0;
+    if (!p || _isCancelledPosTrxStatus(p.status_trx)) return 0;
     const grand = Number(p.grand_total || 0);
     const ppn = Math.max(0, Number(p.pajak_ppn || 0));
     const isPkp = typeof isPkpOpt === 'boolean'
@@ -2179,7 +2209,7 @@
     if (hpp > 0) return netRev - hpp;
     if (p.estimasi_margin !== undefined && p.estimasi_margin !== null && p.estimasi_margin !== '') {
       const em = Number(p.estimasi_margin);
-      if (em !== grand) return em;
+      if (Number.isFinite(em) && em !== grand) return em;
     }
     return netRev - hpp;
   }
@@ -2601,10 +2631,10 @@
     const range = _getDashDateRange(nowDt);
 
     const allBranchSales = (st.penjualan || []).filter((p) => sameCabang_(p, cabId));
-    const validSales = allBranchSales.filter((p) => !['RETUR', 'VOID', 'BATAL_RETUR'].includes(String(p.status_trx || '').toUpperCase()));
+    const validSales = allBranchSales.filter((p) => !_isCancelledPosTrxStatus(p && p.status_trx));
     const returSales = allBranchSales.filter((p) => {
       const up = String(p.status_trx || '').toUpperCase();
-      return up.includes('RETUR') || up === 'VOID';
+      return up.includes('RETUR') || up === 'VOID' || up === 'DIBATALKAN';
     });
     const validTrxIds = new Set(validSales.map((p) => p.id_transaksi));
 
@@ -3664,7 +3694,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.161.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.162.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -4795,7 +4825,7 @@
     const seeCost = S().canSeeFinancialCost();
     const isPkpDash = typeof S().resolveEffectiveStatusPkp === 'function' ? (S().resolveEffectiveStatusPkp() === 'PKP') : false;
     const range = _getDashDateRange(new Date());
-    const rValid = (st.penjualan || []).filter((p) => sameCabang_(p, cabId) && !['RETUR', 'VOID', 'BATAL_RETUR'].includes(String(p.status_trx || '').toUpperCase()) && _inDashRange(p.tanggal, range));
+    const rValid = (st.penjualan || []).filter((p) => sameCabang_(p, cabId) && !_isCancelledPosTrxStatus(p && p.status_trx) && _inDashRange(p.tanggal, range));
     const userMap = {};
     rValid.forEach((p) => {
       const id = String(p.kasir_id || p.dibuat_oleh || 'Kasir');
@@ -5348,7 +5378,7 @@
   function _calcPosTrxReturNominal(st, p) {
     if (!p) return 0;
     const stUp = String(p.status_trx || '').toUpperCase();
-    if (stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR') return Math.max(0, Number(p.grand_total || 0));
+    if (_isCancelledPosTrxStatus(stUp)) return Math.max(0, Number(p.grand_total || 0));
     const noInv = String(p.no_invoice || '').trim();
     const idTrx = String(p.id_transaksi || '').trim();
     if (noInv && Array.isArray(st && st.jurnalKeuangan)) {
@@ -5387,11 +5417,11 @@
   function buildPosDailySummaryStats(penjualan, seeCost) {
     const stNow = S().AppState;
     const todayKey = toLocalYmd_(new Date());
-    const activeRows = (penjualan || []).filter((p) => !['RETUR', 'VOID', 'BATAL_RETUR'].includes(String(p.status_trx || '').toUpperCase()));
+    const activeRows = (penjualan || []).filter((p) => !_isCancelledPosTrxStatus(p && p.status_trx));
     const todayRows = activeRows.filter((p) => toLocalYmd_(p.tanggal || p.created_at) === todayKey);
     const todayReturRows = (penjualan || []).filter((p) => {
       const up = String(p.status_trx || '').toUpperCase();
-      return (up.includes('RETUR') || up === 'VOID') && toLocalYmd_(p.tgl_retur || p.tanggal || p.created_at) === todayKey;
+      return (up.includes('RETUR') || up === 'VOID' || up === 'DIBATALKAN') && toLocalYmd_(p.tgl_retur || p.tanggal || p.created_at) === todayKey;
     });
     const omzetToday = todayRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const returNominalToday = todayReturRows.reduce((s, p) => s + _calcPosTrxReturNominal(stNow, p), 0);
@@ -5430,7 +5460,11 @@
    */
   function _isCancelledPosTrxStatus(statusTrx) {
     const stUp = String(statusTrx || '').trim().toUpperCase();
-    return stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR';
+    return stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR' || stUp === 'DIBATALKAN';
+  }
+  function _isPosCreditUnpaidStatus(statusTrx) {
+    const stUp = String(statusTrx || '').trim().toUpperCase();
+    return stUp === 'BELUM_LUNAS' || stUp === 'TEMPO' || stUp === 'PIUTANG' || stUp === 'CICIL' || stUp === 'SEBAGIAN';
   }
 
   function _extractPosReturInfo(trx, mutasiStok) {
@@ -5488,10 +5522,10 @@
     const hq = posHistQ.trim().toLowerCase();
     const periodRows = _filterPosSalesByPeriod(st.penjualan);
     const filtered = periodRows.filter((p) => {
-      const statusUp = String(p.status_trx || 'LUNAS').toUpperCase();
-      const metUp = String(p.metode_bayar || '').toUpperCase();
-      if (posHistFilter === 'RETUR' && statusUp !== 'RETUR' && statusUp !== 'RETUR_SEBAGIAN') return false;
-      if (posHistFilter === 'BELUM_LUNAS' && statusUp !== 'BELUM_LUNAS') return false;
+      const statusUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
+      const metUp = String(p.metode_bayar || '').trim().toUpperCase();
+      if (posHistFilter === 'RETUR' && !_isCancelledPosTrxStatus(statusUp) && statusUp !== 'RETUR_SEBAGIAN') return false;
+      if (posHistFilter === 'BELUM_LUNAS' && !_isPosCreditUnpaidStatus(statusUp)) return false;
       if (posHistFilter === 'LUNAS' && statusUp !== 'LUNAS') return false;
       if (posHistMethod !== 'SEMUA' && metUp !== posHistMethod) return false;
       if (hq) {
@@ -5524,18 +5558,25 @@
 
   function _renderPosHistorySummaryAndRowsHtml(st, filteredSales) {
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const isPkpPosHist = typeof S().resolveEffectiveStatusPkp === 'function'
+      ? (S().resolveEffectiveStatusPkp() === 'PKP')
+      : false;
+    const _saleNetOmzPos = (p) => (typeof S().calcSaleNetOmzet === 'function'
+      ? S().calcSaleNetOmzet(p, isPkpPosHist)
+      : Math.max(0, Number((p && p.grand_total) || 0) - Math.max(0, Number((p && p.pajak_ppn) || 0))));
     const activeSubset = filteredSales.filter((p) => !_isCancelledPosTrxStatus(p && p.status_trx));
     const returSubset = filteredSales.filter((p) => _isCancelledPosTrxStatus(p && p.status_trx));
     const partialReturSubset = filteredSales.filter((p) => String(p.status_trx || '').trim().toUpperCase() === 'RETUR_SEBAGIAN');
     const activeNominal = activeSubset.reduce((s, p) => s + Number(p.grand_total || 0), 0);
-    const activeLaba = seeCost ? activeSubset.reduce((s, p) => s + _calcPosTrxLaba(st, p), 0) : 0;
+    const activeNetNominal = activeSubset.reduce((s, p) => s + _saleNetOmzPos(p), 0);
+    const activeLaba = seeCost ? activeSubset.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpPosHist), 0) : 0;
     const returNominal = returSubset.reduce((s, p) => s + Number(p.grand_total || 0), 0);
 
     const summaryHtml = `<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-[11px]" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
       <div>Menampilkan <b class="font-mono-num">${filteredSales.length}</b> transaksi${filteredSales.length > 500 ? ' (500 terbaru)' : ''}</div>
       <div class="flex flex-wrap items-center gap-3 font-mono-num">
         <span>Netto Aktif: <b class="text-emerald-600">${S().rp(activeNominal)}</b> (${activeSubset.length} nota)</span>
-        ${seeCost ? `<span>Total Laba: <b class="${activeLaba >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600'}">${S().rp(activeLaba)}</b>${activeNominal > 0 ? ` (${Math.round((activeLaba / activeNominal) * 1000) / 10}%)` : ''}</span>` : ''}
+        ${seeCost ? `<span>Total Laba: <b class="${activeLaba >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600'}">${S().rp(activeLaba)}</b>${activeNetNominal > 0 ? ` (${Math.round((activeLaba / activeNetNominal) * 1000) / 10}%)` : ''}</span>` : ''}
         ${partialReturSubset.length ? `<span class="text-amber-600 dark:text-amber-400 font-bold">Retur Sebagian: ${partialReturSubset.length} nota</span>` : ''}
         ${returSubset.length ? `<span class="text-red-600 dark:text-red-400 font-bold">Penanda Void Penuh: ${returSubset.length} nota (-${S().rp(returNominal)})</span>` : ''}
       </div>
@@ -5546,9 +5587,9 @@
       const ret = _extractPosReturInfo(p, st.mutasiStok);
       const items = _getPosItemsForTrx(st, p);
       const trxHpp = seeCost ? _calcPosTrxHpp(st, p) : 0;
-      const trxLaba = seeCost ? _calcPosTrxLaba(st, p) : 0;
-      const trxGrand = Number(p.grand_total || 0);
-      const trxMarginPct = (seeCost && !ret.isFullRetur && trxGrand > 0) ? Math.round((trxLaba / trxGrand) * 1000) / 10 : 0;
+      const trxLaba = seeCost ? _calcPosTrxLaba(st, p, isPkpPosHist) : 0;
+      const trxNetRev = _saleNetOmzPos(p);
+      const trxMarginPct = (seeCost && !ret.isFullRetur && trxNetRev > 0) ? Math.round((trxLaba / trxNetRev) * 1000) / 10 : 0;
       const itemPreview = items.length
         ? items.slice(0, 2).map((it) => {
             const qtyRet = Number(it.qty_retur || 0);
@@ -5556,9 +5597,10 @@
             return `${S().esc(it.nama_dagang || it.id_obat)} &times;${qtyRet > 0 ? `${qtySisa}<span class="text-amber-600">(ret:${qtyRet})</span>` : Number(it.qty || 1)}`;
           }).join(', ') + (items.length > 2 ? ` <span class="font-semibold">(+${items.length - 2} produk)</span>` : '')
         : 'Klik Rincian untuk lihat produk';
-      const statusUp = String(p.status_trx || 'LUNAS').toUpperCase();
-      const statusCls = ret.isFullRetur ? 'bpom-keras' : (ret.isPartialRetur ? 'bpom-prekursor' : (statusUp === 'BELUM_LUNAS' ? 'bpom-prekursor' : 'bpom-bebas'));
-      const statusLabel = ret.isFullRetur ? '&#8617; DIRETUR / VOID' : (ret.isPartialRetur ? '&#8617; RETUR SEBAGIAN' : (statusUp === 'BELUM_LUNAS' ? 'TEMPO' : 'LUNAS'));
+      const statusUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
+      const isCreditUnpaidRow = _isPosCreditUnpaidStatus(statusUp);
+      const statusCls = ret.isFullRetur ? 'bpom-keras' : (ret.isPartialRetur ? 'bpom-prekursor' : (isCreditUnpaidRow ? 'bpom-prekursor' : 'bpom-bebas'));
+      const statusLabel = ret.isFullRetur ? '&#8617; DIRETUR / VOID' : (ret.isPartialRetur ? '&#8617; RETUR SEBAGIAN' : (isCreditUnpaidRow ? (statusUp === 'SEBAGIAN' || statusUp === 'CICIL' ? 'DP / TEMPO' : 'TEMPO') : 'LUNAS'));
       const metodeCls = _getPosMethodBadgeTone(p.metode_bayar);
       const customerLabel = mem ? mem.nama_pasien : (p.pelanggan_nama || (p.id_member && p.id_member !== 'UMUM' ? p.id_member : 'Pasien Umum'));
 
@@ -5625,7 +5667,7 @@
       colspan: seeCost ? 9 : 8
     });
 
-    return { summaryHtml, rowsHtml, activeNominal, activeLaba, activeCount: activeSubset.length };
+    return { summaryHtml, rowsHtml, activeNominal, activeNetNominal, activeLaba, activeCount: activeSubset.length };
   }
 
   function _syncPosHistoryDomOnly() {
@@ -5653,9 +5695,9 @@
   function renderPosHistoryView(st, subTabHeader) {
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const { periodRows, filtered: filteredSales } = _getFilteredPosHistoryRows(st);
-    const { summaryHtml, rowsHtml, activeNominal, activeLaba, activeCount } = _renderPosHistorySummaryAndRowsHtml(st, filteredSales);
+    const { summaryHtml, rowsHtml, activeNominal, activeNetNominal, activeLaba, activeCount } = _renderPosHistorySummaryAndRowsHtml(st, filteredSales);
     const ds = buildPosDailySummaryStats(st.penjualan, seeCost);
-    const filteredMarginPct = activeNominal > 0 ? Math.round((activeLaba / activeNominal) * 1000) / 10 : 0;
+    const filteredMarginPct = activeNetNominal > 0 ? Math.round((activeLaba / activeNetNominal) * 1000) / 10 : 0;
     const avgBasketToday = ds.countToday > 0 ? Math.round(ds.omzetToday / ds.countToday) : 0;
 
     const allReturRows = (st.penjualan || []).filter((p) => _isCancelledPosTrxStatus(p && p.status_trx));
@@ -6295,7 +6337,7 @@
     const branchLabel = (S().getBranchLabel && S().getBranchLabel(st.cabangId || 'ONS-01')) || (st.cabangId || 'Gudang Utama');
     const todayYmd = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
 
-    const returCountPos = (st.penjualan || []).filter((p) => String(p.status_trx || '').toUpperCase().includes('RETUR')).length;
+    const returCountPos = (st.penjualan || []).filter((p) => _extractPosReturInfo(p, st.mutasiStok).hasReturHistory).length;
     const lostCountPos = _getDashLostSales().length;
     const subTabHeader = `
       <div class="ons-dash-tab-nav ons-view-enter" role="tablist" aria-label="Sub-Menu Penjualan">
@@ -7168,8 +7210,10 @@
     const baseList = (typeof _getFilteredPosHistoryRows === 'function' ? _getFilteredPosHistoryRows(st).filtered : (st.penjualan || [])).slice();
     const rawList = overrideFilter
       ? baseList.filter((p) => {
-          const stUp = String(p.status_trx || 'LUNAS').toUpperCase();
-          return overrideFilter === 'RETUR' ? (stUp === 'RETUR' || stUp === 'RETUR_SEBAGIAN') : stUp === overrideFilter;
+          const stUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
+          if (overrideFilter === 'RETUR') return _isCancelledPosTrxStatus(stUp) || stUp === 'RETUR_SEBAGIAN';
+          if (overrideFilter === 'BELUM_LUNAS') return _isPosCreditUnpaidStatus(stUp);
+          return stUp === overrideFilter;
         })
       : baseList;
     const rows = rawList.map((p, idx) => {
@@ -7433,16 +7477,16 @@
         ${(() => {
           const prof = S().getStoreProfile ? S().getStoreProfile() : {};
           return `<div class="font-black text-sm tracking-wide uppercase">${S().esc(prof.nama_usaha || 'APOTEK ONS FARMA')}</div>
-            <div class="text-[10px] text-slate-700 dark:text-slate-200">${S().esc(prof.nama_pemilik || 'Apoteker Penanggung Jawab')} &bull; SIPA: ${S().esc(prof.sipa_pemilik || '-')}</div>`;
+            <div class="text-[10px] text-slate-700">${S().esc(prof.nama_pemilik || 'Apoteker Penanggung Jawab')} &bull; SIPA: ${S().esc(prof.sipa_pemilik || '-')}</div>`;
         })()}
         <div class="border-y border-slate-700/60 my-1 py-1 font-bold text-xs flex justify-between px-2" id="etPrevSub">
           <span>Pasien: <b>${S().esc(pasienName)}</b></span>
-          <span class="font-mono-num">${new Date().toLocaleDateString('id-ID')}</span>
+          <span class="font-mono-num">${(() => { try { return new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar' }); } catch (_) { return new Date().toLocaleDateString('id-ID'); } })()}</span>
         </div>
         <div class="font-bold text-sm" id="etPrevObat">${S().esc(it.nama_dagang)} (${it.qty} ${S().esc(it.satuan)})</div>
-        <div class="font-extrabold text-sm underline text-blue-900 dark:text-blue-100 py-0.5" id="etPrevAturan">${S().esc(defAturan)}</div>
-        <div class="text-[10.5px] font-mono-num font-bold text-slate-800 dark:text-slate-100" id="etPrevBud">
-          Batas Waktu Penggunaan (BUD): <span class="underline font-black text-rose-700 dark:text-rose-400">${budDate.toLocaleDateString('id-ID')}</span>
+        <div class="font-extrabold text-sm underline text-blue-900 py-0.5" id="etPrevAturan">${S().esc(defAturan)}</div>
+        <div class="text-[10.5px] font-mono-num font-bold text-slate-800" id="etPrevBud">
+          Batas Waktu Penggunaan (BUD): <span class="underline font-black text-rose-700">${(() => { try { return budDate.toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar' }); } catch (_) { return budDate.toLocaleDateString('id-ID'); } })()}</span>
         </div>
         <div class="text-[10px] pt-1 font-extrabold tracking-wider" id="etPrevFooter">${defBiru ? 'PERHATIAN: OBAT LUAR • TIDAK UNTUK DITELAN' : 'OBAT DALAM • SEMOGA LEKAS SEMBUH'}</div>
       </div>
@@ -7453,9 +7497,9 @@
   };
 
   global.setEtiketBudPreset = (days) => {
-    const d = new Date();
-    d.setDate(d.getDate() + Number(days || 30));
-    const ymd = toLocalYmd_(d);
+    const ymd = (S() && S().witaYmd)
+      ? S().witaYmd(Number(days || 30))
+      : toLocalYmd_(new Date(Date.now() + Number(days || 30) * 86400000));
     const inp = document.getElementById('etBudInp');
     if (inp) {
       inp.value = ymd;
@@ -7474,13 +7518,14 @@
     let budFmt = '-';
     if (budVal) {
       try {
-        budFmt = new Date(budVal + 'T00:00:00').toLocaleDateString('id-ID');
+        budFmt = new Date(budVal + 'T00:00:00+08:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar' });
       } catch (e) { budFmt = budVal; }
     }
-    if (document.getElementById('etPrevSub')) document.getElementById('etPrevSub').innerHTML = `<span>Pasien: <b>${S().esc(p)}</b></span><span class="font-mono-num">${new Date().toLocaleDateString('id-ID')}</span>`;
+    const todayId = (() => { try { return new Date().toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar' }); } catch (_) { return new Date().toLocaleDateString('id-ID'); } })();
+    if (document.getElementById('etPrevSub')) document.getElementById('etPrevSub').innerHTML = `<span>Pasien: <b>${S().esc(p)}</b></span><span class="font-mono-num">${todayId}</span>`;
     if (document.getElementById('etPrevObat')) document.getElementById('etPrevObat').textContent = ob;
     if (document.getElementById('etPrevAturan')) document.getElementById('etPrevAturan').textContent = at;
-    if (document.getElementById('etPrevBud')) document.getElementById('etPrevBud').innerHTML = `Batas Waktu Penggunaan (BUD): <span class="underline font-black text-rose-700 dark:text-rose-400">${budFmt}</span>`;
+    if (document.getElementById('etPrevBud')) document.getElementById('etPrevBud').innerHTML = `Batas Waktu Penggunaan (BUD): <span class="underline font-black text-rose-700">${budFmt}</span>`;
     if (document.getElementById('etPrevFooter')) document.getElementById('etPrevFooter').textContent = j === 'biru' ? 'PERHATIAN: OBAT LUAR • TIDAK UNTUK DITELAN' : 'OBAT DALAM • SEMOGA LEKAS SEMBUH';
   };
   global.addPosItemById = (idObat) => {
@@ -10472,7 +10517,7 @@
           tanggal: payload.tgl_transaksi || offIso,
           kasir_id: (st.user && (st.user.id_user || st.user.username)) || 'Kasir',
           total_hpp: estHppChk,
-          estimasi_margin: Math.max(0, netRevChk - estHppChk),
+          estimasi_margin: netRevChk - estHppChk,
           poin_didapat: Math.floor(grandTotal / 10000),
           status_trx: (metode === 'PIUTANG' && piutangDp < grandTotal) ? (piutangDp > 0 ? 'SEBAGIAN' : 'BELUM_LUNAS') : 'LUNAS',
           _offlinePendingSync: true

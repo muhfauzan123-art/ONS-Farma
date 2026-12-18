@@ -22,16 +22,36 @@
     if (!id) return null;
     return (S().getObatById ? S().getObatById(id) : null) || (S().AppState.masterObat || []).find((m) => m.id_obat === id) || null;
   };
+  const _witaYmdInvFallback = (dt) => {
+    const d = dt instanceof Date ? dt : new Date(dt || Date.now());
+    if (isNaN(d.getTime())) return '';
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+      if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
+    } catch (_) {}
+    const w = new Date(d.getTime() + 8 * 3600000);
+    return `${w.getUTCFullYear()}-${String(w.getUTCMonth() + 1).padStart(2, '0')}-${String(w.getUTCDate()).padStart(2, '0')}`;
+  };
   const _localYmdInv = (val) => {
-    if (!val) return (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    if (!val) return (S().witaYmd ? S().witaYmd(0) : (S().localYmd ? S().localYmd(0) : _witaYmdInvFallback(new Date())));
+    if (val instanceof Date) {
+      return (S().witaYmdFromIso ? S().witaYmdFromIso(val) : _witaYmdInvFallback(val));
+    }
     const raw = String(val).trim();
+    if (!raw) return (S().witaYmd ? S().witaYmd(0) : _witaYmdInvFallback(new Date()));
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
     if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
       return raw.slice(0, 10);
     }
+    if (S().witaYmdFromIso) {
+      const w = S().witaYmdFromIso(raw);
+      if (w) return w;
+    }
     const dt = new Date(val);
     if (!isNaN(dt.getTime())) {
-      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      return _witaYmdInvFallback(dt);
     }
     return raw.slice(0, 10);
   };
@@ -9294,7 +9314,9 @@
     const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
     const blindPolicyOn = Boolean(cfg.blind_stock_opname);
     const canRevealSystem = ['Pemilik', 'APJ'].includes(typeof S().getRole === 'function' ? S().getRole() : '');
+    const seeCostOpname = Boolean(S().canSeeFinancialCost && S().canSeeFinancialCost());
     const isBlindMode = _isOpnameBlindActive();
+    const hideFinancialOpname = _isOpnameBlindActive() || !seeCostOpname;
     const infoBanner = (isBlindMode || (blindPolicyOn && canRevealSystem)) ? `<div class="ons-card px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
       <div class="flex items-center gap-2 font-semibold" style="color:var(--ons-text-main)">
         <span>${isBlindMode ? 'Mode Blind Stock Opname Aktif' : 'Stok Opname Fisik & Penyesuaian'}</span>
@@ -9346,7 +9368,7 @@
         </div>
         <div class="ons-glance-tile">
           <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Valuasi Selisih</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${isBlindMode ? 'text-slate-400' : 'text-emerald-600'}">${isBlindMode ? 'Mode Blind' : S().rp(opnameSelisihRp)}</div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${hideFinancialOpname ? 'text-slate-400' : (opnameSelisihRp < 0 ? 'text-red-600' : 'text-emerald-600')}">${isBlindMode ? 'Mode Blind' : (!seeCostOpname ? '*** Terbatas' : S().rp(opnameSelisihRp))}</div>
         </div>
       </div>
       <div class="ons-card p-4 space-y-3">
@@ -9387,7 +9409,7 @@
 
               const val = opnameDraftQty[b.id_batch] !== undefined ? opnameDraftQty[b.id_batch] : '';
               const diff = val !== '' ? (Number(val) - sysQty) : null;
-              const hpp = Number(b.hpp_beli || (o && o.hpp_avg) || 0);
+              const hpp = !hideFinancialOpname ? Number(b.hpp_beli || (o && o.hpp_avg) || 0) : 0;
               return `<div class="p-3.5 rounded-xl border space-y-2.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
                 <div class="flex items-start justify-between gap-2">
                   <div>
@@ -9417,7 +9439,7 @@
                   ${valid2 ? `<button type="button" onclick="window.stepOpnameDraftQty('${S().escJs(b.id_batch)}', ${isBlindMode ? 0 : sysQty}, ${ras2})" class="ons-btn ons-btn-ghost text-xs px-2 py-1">+1 ${S().esc(sat2)}</button>` : `<button type="button" onclick="window.stepOpnameDraftQty('${S().escJs(b.id_batch)}', ${isBlindMode ? 0 : sysQty}, 10)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">+10</button>`}
                   ${isBlindMode ? '' : `<button type="button" onclick="window.setOpnameDraftQty('${S().escJs(b.id_batch)}', ${sysQty})" class="ons-btn ons-btn-emerald text-xs px-2.5 py-1 ml-auto">= Sistem</button>`}
                 </div>
-                ${(!isBlindMode && diff !== null) ? `<div class="text-xs font-mono-num font-bold ${diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600')}">Selisih: ${diff > 0 ? '+' : ''}${diff} ${S().esc(sat1)} (${S().rp(diff * hpp)})</div>` : ''}
+                ${(!isBlindMode && diff !== null) ? `<div class="text-xs font-mono-num font-bold ${diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600')}">Selisih: ${diff > 0 ? '+' : ''}${diff} ${S().esc(sat1)} (${hideFinancialOpname ? '*** Terbatas' : S().rp(diff * hpp)})</div>` : ''}
               </div>`;
             }).join('')}
           </div>
@@ -9449,8 +9471,8 @@
 
                 const val = opnameDraftQty[b.id_batch] !== undefined ? opnameDraftQty[b.id_batch] : '';
                 const diff = val !== '' ? (Number(val) - sysQty) : null;
-                const hpp = Number(b.hpp_beli || (o && o.hpp_avg) || 0);
-                const diffRp = diff !== null ? diff * hpp : 0;
+                const hpp = !hideFinancialOpname ? Number(b.hpp_beli || (o && o.hpp_avg) || 0) : 0;
+                const diffRp = (!hideFinancialOpname && diff !== null) ? diff * hpp : 0;
                 return `<tr>
                   <td class="font-semibold text-xs">
                     <div>${S().esc(o ? o.nama_dagang : b.id_obat)}</div>
@@ -9483,8 +9505,8 @@
                   <td class="font-mono-num font-bold text-xs ${isBlindMode || diff === null ? '' : (diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600'))}">
                     ${isBlindMode ? 'Blind' : (diff === null ? '-' : ((diff > 0 ? '+' : '') + diff + ' ' + S().esc(sat1)))}
                   </td>
-                  <td class="font-mono-num text-xs ${isBlindMode ? 'text-slate-400' : (diffRp < 0 ? 'text-red-600' : 'text-emerald-600')}">
-                    ${isBlindMode ? 'Blind' : (diff === null ? '-' : S().rp(diffRp))}
+                  <td class="font-mono-num text-xs ${hideFinancialOpname ? 'text-slate-400' : (diffRp < 0 ? 'text-red-600' : 'text-emerald-600')}">
+                    ${isBlindMode ? 'Blind' : (!seeCostOpname ? '*** Terbatas' : (diff === null ? '-' : S().rp(diffRp)))}
                   </td>
                 </tr>`;
               }).join('')}
@@ -9851,7 +9873,7 @@
           opnameCounted++;
           const diff = Number(raw) - Number(b.qty_sisa || 0);
           opnameSelisihUnit += diff;
-          opnameSelisihRp += diff * Number(b.hpp_beli || 0);
+          if (seeCost) opnameSelisihRp += diff * Number(b.hpp_beli || 0);
         }
       });
     }
@@ -10082,13 +10104,17 @@
   };
 
 
-  const _curYm = () => { try { return (S().localYm ? S().localYm() : _localYmdInv(new Date()).slice(0, 7)); } catch (e) { return '2026-12'; } };
+  const _curYm = () => { try { return (S().witaYm ? S().witaYm() : (S().localYm ? S().localYm() : _localYmdInv(new Date()).slice(0, 7))); } catch (e) { return '2026-12'; } };
   const _prevYm = () => {
     try {
-      const d = new Date();
-      d.setDate(1);
-      d.setMonth(d.getMonth() - 1);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const ym = _curYm();
+      const parts = String(ym || '').split('-').map(Number);
+      if (parts.length === 2 && parts[0] > 0 && parts[1] >= 1 && parts[1] <= 12) {
+        const py = parts[1] === 1 ? (parts[0] - 1) : parts[0];
+        const pm = parts[1] === 1 ? 12 : (parts[1] - 1);
+        return `${py}-${String(pm).padStart(2, '0')}`;
+      }
+      return ym;
     } catch (e) { return _curYm(); }
   };
   let suhuActiveKategori = 'kulkas'; // 'kulkas' | 'ruangan' | 'grafik'
@@ -14236,18 +14262,19 @@
                 <thead><tr><th>Produk Obat</th><th>No. Batch</th><th>Tanggal ED</th><th>Qty Dasar</th><th>Harga Beli (Rp)</th><th>Diskon Item</th><th>Harga Pokok/Unit</th><th>Subtotal</th><th>Hapus</th></tr></thead>
                 <tbody>
                   ${grnItems.map((it, idx) => {
+                    const seeCostGrnItem = Boolean(seeCostReturTab);
                     const obRef = st.masterObat.find((m) => m.id_obat === it.id_obat);
-                    const bench = S().getObatPurchaseBenchmark ? S().getObatPurchaseBenchmark(it.id_obat) : null;
+                    const bench = (seeCostGrnItem && S().getObatPurchaseBenchmark) ? S().getObatPurchaseBenchmark(it.id_obat) : null;
                     const lastBuy = bench && bench.lastBuy ? bench.lastBuy : null;
                     const cheapBuy = bench && bench.cheapestBuy ? bench.cheapestBuy : null;
                     const oldHpp = lastBuy ? Number(lastBuy.hpp || 0) : (obRef ? Number(obRef.hpp_terakhir || obRef.hpp_avg || 0) : 0);
                     const { qtyD, dItem, rowNet, hargaPokokPreview } = _computeGrnItemPreviewCost(it, grnCtx);
-                    const hppDiffPct = (oldHpp > 0 && hargaPokokPreview > oldHpp) ? Math.round(((hargaPokokPreview - oldHpp) / oldHpp) * 100) : 0;
+                    const hppDiffPct = (seeCostGrnItem && oldHpp > 0 && hargaPokokPreview > oldHpp) ? Math.round(((hargaPokokPreview - oldHpp) / oldHpp) * 100) : 0;
                     const curSell = obRef ? Number(obRef.harga_umum || obRef.harga_jual_1 || 0) : 0;
-                    const hppBelowJual = obRef && hargaPokokPreview > 0 && curSell > 0 && hargaPokokPreview >= curSell;
-                    const newMarginPct = (curSell > 0 && hargaPokokPreview > 0) ? Math.round(((curSell - hargaPokokPreview) / curSell) * 100) : null;
-                    const isThinMargin = !it.is_bonus && obRef && hargaPokokPreview > 0 && curSell > 0 && (hppBelowJual || newMarginPct < 15);
-                    const showCheaperPbf = !it.is_bonus && cheapBuy && cheapBuy.hpp > 0 && hargaPokokPreview > cheapBuy.hpp;
+                    const hppBelowJual = seeCostGrnItem && obRef && hargaPokokPreview > 0 && curSell > 0 && hargaPokokPreview >= curSell;
+                    const newMarginPct = (seeCostGrnItem && curSell > 0 && hargaPokokPreview > 0) ? Math.round(((curSell - hargaPokokPreview) / curSell) * 100) : null;
+                    const isThinMargin = seeCostGrnItem && !it.is_bonus && obRef && hargaPokokPreview > 0 && curSell > 0 && (hppBelowJual || newMarginPct < 15);
+                    const showCheaperPbf = seeCostGrnItem && !it.is_bonus && cheapBuy && cheapBuy.hpp > 0 && hargaPokokPreview > cheapBuy.hpp;
                     const isOcrUnmatched = Boolean(it.ocr_unmatched && !it.id_obat);
                     return `<tr class="${isOcrUnmatched ? 'bg-amber-50/40 dark:bg-amber-950/20' : ''}">
                     <td>
@@ -14261,19 +14288,15 @@
                       ${isOcrUnmatched ? `<div class="text-[10px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">&#9888; Baris OCR belum cocok Master Obat — pilih produk manual${it.ocr_raw_line ? `: <span class="font-mono-num font-normal">${S().esc(it.ocr_raw_line)}</span>` : ''}</div>` : ''}
                       ${it.is_bonus ? '<span class="badge-bpom bpom-bebas text-[9px] font-bold">BARANG BONUS PBF &bull; HPP Rp 0</span>' : `
                       <div class="space-y-0.5 mt-0.5 text-[10px] font-mono-num">
-                        ${seeCostReturTab ? `
+                        ${seeCostGrnItem ? `
                           ${oldHpp > 0 ? `<div style="color:var(--ons-text-soft)">Beli Terakhir: <b>${S().rp(oldHpp)}</b>${lastBuy && lastBuy.pbf ? ` (${S().esc(lastBuy.pbf)})` : ''}${hppDiffPct > 0 ? ` &bull; <span class="text-red-600 dark:text-red-400 font-bold">Naik +${hppDiffPct}%</span>` : ''}</div>` : ''}
                           ${showCheaperPbf ? `<div class="text-amber-700 dark:text-amber-300 font-semibold">PBF Termurah: <b>${S().esc(cheapBuy.pbf)}</b> @ ${S().rp(cheapBuy.hpp)}</div>` : ''}
-                          ${isThinMargin ? `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          ${(seeCostGrnItem && isThinMargin) ? `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
                             <span class="text-red-600 dark:text-red-400 font-bold">${hppBelowJual ? 'RUGI (Modal >= Harga Jual ' + S().rp(curSell) + ')' : 'Margin tipis ' + newMarginPct + '% (Jual ' + S().rp(curSell) + ')'}</span>
-                            ${_canWriteObatInv() ? `<button type="button" onclick="window.quickAdjustHargaFromGrn('${S().escJs(it.id_obat)}', ${hargaPokokPreview}, 25, ${idx})" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[9.5px] hover:bg-emerald-700">Naikkan Jual (+25%)</button>` : ''}
+                            ${(seeCostGrnItem && isThinMargin && _canWriteObatInv()) ? `<button type="button" onclick="window.quickAdjustHargaFromGrn('${S().escJs(it.id_obat)}', ${hargaPokokPreview}, 25, ${idx})" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[9.5px] hover:bg-emerald-700">Naikkan Jual (+25%)</button>` : ''}
                           </div>` : ''}
                         ` : `
                           <div style="color:var(--ons-text-soft)">HPP &amp; Margin: *** Terbatas</div>
-                          ${(isThinMargin && _canWriteObatInv()) ? `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <span class="text-amber-700 dark:text-amber-300 font-bold">Jual ${S().rp(curSell)} (Margin tipis)</span>
-                            <button type="button" onclick="window.quickAdjustHargaFromGrn('${S().escJs(it.id_obat)}', 0, 25, ${idx})" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-bold text-[9.5px] hover:bg-emerald-700">Naikkan Jual (+25%)</button>
-                          </div>` : ''}
                         `}
                       </div>`}
                     </td>
@@ -18809,6 +18832,11 @@
    */
   global.quickAdjustHargaFromGrn = async (idObat, newHpp, markupPct = 25, grnRowIdx = null) => {
     try {
+      const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+      if (!seeCost) {
+        global.toast('Akses dibatasi untuk Pemilik/APJ.', 'warn');
+        return false;
+      }
       if (!_canWriteObatInv()) {
         global.toast('Anda tidak memiliki izin mengubah harga jual Master Obat.', 'warn');
         return false;
@@ -18816,7 +18844,6 @@
       const st = S().AppState;
       const o = (st.masterObat || []).find((m) => m.id_obat === idObat);
       if (!o) return global.toast('Produk tidak ditemukan di Master Obat.', 'warn');
-      const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
       let hpp = Number(newHpp || 0);
       if (!(hpp > 0) && grnRowIdx !== null && grnRowIdx !== undefined && grnItems[grnRowIdx]) {
         hpp = _computeGrnItemPreviewCost(grnItems[grnRowIdx]).hargaPokokPreview;
@@ -19954,7 +19981,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.161.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.162.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

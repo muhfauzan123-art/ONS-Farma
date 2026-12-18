@@ -2219,7 +2219,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.161.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.162.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2534,9 +2534,9 @@
           tanggal: match.tanggal,
           updated_at: match.updated_at || match.tanggal,
           status_order: match.status_order || 'BARU',
-          channel: match.channel || 'E-Apotek Web',
-          kurir: 'Ambil di Apotek',
-          biaya_kirim: 0,
+          channel: match.sumber || match.channel || 'E-Apotek Web',
+          kurir: match.kurir || 'Ambil di Apotek',
+          biaya_kirim: Number(match.biaya_kirim !== undefined ? match.biaya_kirim : (match.ongkir || 0)),
           total_estimasi: Number(match.total_estimasi || 0),
           no_invoice_pos: match.no_invoice_pos || '',
           struk_sig: match.no_invoice_pos ? ('DEMOSIG_' + String(match.no_invoice_pos).slice(-6)) : '',
@@ -2806,10 +2806,13 @@
         if (role === 'Pemilik' || role === 'APJ') return true;
         return bootPerms.some((p) => {
           const s = String(p || '');
-          return s === mod || s.indexOf(mod + ':') === 0 || ((mod === 'defecta' || mod === 'faktur') && (s === 'defecta' || s === 'faktur' || s.indexOf('defecta:') === 0 || s.indexOf('faktur:') === 0));
+          return s === '*' || s === mod || s.indexOf(mod + ':') === 0 || ((mod === 'defecta' || mod === 'faktur') && (s === 'defecta' || s === 'faktur' || s.indexOf('defecta:') === 0 || s.indexOf('faktur:') === 0));
         });
       };
-      const canSeeDelegatedStaffDir = role !== 'Pemilik' && role !== 'APJ' && bootPerms.some((p) => p === 'users' || p === 'users:jadwal');
+      const canSeeDelegatedStaffDir = role !== 'Pemilik' && role !== 'APJ' && bootPerms.some((p) => {
+        const s = String(p || '').trim();
+        return s === '*' || s === 'users' || s === 'users:jadwal';
+      });
       const rawActShift = (db.shift_history || []).find((s) => String(s.status_shift || '').toUpperCase() === 'TERBUKA' && matchBr(s)) || null;
       const bootKonsAllowed = hasBootPerm('konsinyasi') || bootPerms.some((p) => String(p || '').indexOf('faktur:konsinyasi') === 0);
       let bootKonsSummary = { items: [], settlements: [], totals: { qty_terjual: 0, qty_sisa: 0, tagihan_belum_bayar: 0, sudah_dibayar: 0 } };
@@ -2894,7 +2897,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.161.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.162.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -2928,7 +2931,9 @@
       qItems.forEach((tx) => {
         try {
           const safeTx = Object.assign({}, tx || {});
-          const brAllowed = isOwner ? (String(safeTx.cabang_id || cabang || defBrSync).trim() || defBrSync) : (String(cabang || defBrSync).trim() || defBrSync);
+          const rawTxBr = String(safeTx.cabang_id || '').trim();
+          const baseBrSync = String(cabang || defBrSync).trim() || defBrSync;
+          const brAllowed = isOwner ? ((rawTxBr && rawTxBr.toUpperCase() !== 'ALL') ? rawTxBr : baseBrSync) : baseBrSync;
           safeTx.cabang_id = brAllowed;
           if (Array.isArray(safeTx.items)) {
             safeTx.items = safeTx.items.map((it) => (it && typeof it === 'object') ? Object.assign({}, it, { cabang_id: brAllowed }) : it);
@@ -4667,7 +4672,12 @@
       }
       const jenisPenerimaan = String(d.jenis_penerimaan || 'BELI_PUTUS').toUpperCase() === 'KONSINYASI' ? 'KONSINYASI' : 'BELI_PUTUS';
       const isKonsinyasi = jenisPenerimaan === 'KONSINYASI';
-      const reqStatus = String(d.status_bayar || 'BELUM_LUNAS').toUpperCase();
+      const reqStatus = String(d.status_bayar || 'BELUM_LUNAS').trim().toUpperCase();
+      if (reqStatus === 'DIBATALKAN' || reqStatus === 'BATAL') {
+        const errCancFak = new Error('Status bayar "' + reqStatus + '" tidak dapat digunakan saat input faktur PBF baru.');
+        errCancFak.statusCode = 400;
+        throw errCancFak;
+      }
       const rawBayarAwal = (d.bayar_awal !== undefined && d.bayar_awal !== '') ? d.bayar_awal : ((d.dp_bayar !== undefined && d.dp_bayar !== '') ? d.dp_bayar : undefined);
       const bayarAwal = isKonsinyasi ? 0 : Math.min(netto, Math.max(0, Number(rawBayarAwal !== undefined ? rawBayarAwal : (reqStatus === 'LUNAS' ? netto : (d.sisa_hutang !== undefined ? Math.max(0, netto - Number(d.sisa_hutang || 0)) : 0)))));
       const metBeliPre = d.metode_bayar || 'TRANSFER_BANK';
@@ -7897,7 +7907,7 @@
         }
       });
       if (processedD > 0) saveDb(db);
-      return { ok: true, processed: processedD, sent: sentD, gagal: 0, cache_drained: 0, cache_sent: 0 };
+      return { ok: true, drained: processedD, processed: processedD, sent: sentD, terkirim: sentD, gagal: 0, mode: 'DEMO', cache_drained: 0, cache_sent: 0 };
     }
 
     // --- MODUL v11.0 (RETUR POS PIN, KARTU STOK, E-RX APJ, OMNICHANNEL, WA CRM & THERMAL STRUK) ---
@@ -8439,21 +8449,78 @@
       saveDb(db);
       return { ok: true, item: maskRow(kl, role) };
     }
-    if (action === 'omni.list') return { items: (db.omnichannel_orders || []).filter(matchListBranch) };
-    if (action === 'omni.save') {
-      const ordCab = cabang;
-      const ord = {
-        id_order: 'ORD-' + Date.now().toString().slice(-5),
-        no_order: 'ONL-' + isoToday.replace(/-/g, '') + '-' + String((db.omnichannel_orders || []).length + 1).padStart(2, '0'),
-        tanggal: nowIso, cabang_id: ordCab, channel: d.channel || 'WhatsApp Apotek', nama_pelanggan: d.nama_pelanggan,
-        no_wa: String(d.no_wa || '').replace(/[^0-9]/g, ''), alamat: d.alamat || '',
-        items_json: d.items_json || '[]', catatan: d.catatan || '', total_estimasi: Number(d.total_estimasi || 0),
-        ongkir: Number(d.ongkir || 0), status_order: 'BARU', kurir: '', no_invoice_pos: '', petugas_id: userNama
+    if (action === 'omni.list') {
+      return {
+        items: (db.omnichannel_orders || []).filter(matchListBranch).map((r) => Object.assign({}, r, {
+          channel: r.channel || r.sumber || 'Online',
+          sumber: r.sumber || r.channel || 'Online',
+          alamat: r.alamat || r.alamat_kirim || '',
+          alamat_kirim: r.alamat_kirim || r.alamat || '',
+          ongkir: Number(r.ongkir !== undefined ? r.ongkir : (r.biaya_kirim || 0)),
+          biaya_kirim: Number(r.biaya_kirim !== undefined ? r.biaya_kirim : (r.ongkir || 0)),
+          catatan: r.catatan || r.catatan_resep || '',
+          catatan_resep: r.catatan_resep || r.catatan || ''
+        }))
       };
-      db.omnichannel_orders.unshift(ord);
+    }
+    if (action === 'omni.save') {
+      if (!Array.isArray(db.omnichannel_orders)) db.omnichannel_orders = [];
+      const ongkir = Number(d.biaya_kirim !== undefined ? d.biaya_kirim : (d.ongkir || 0));
+      const totalEst = Number(d.total_estimasi || 0);
+      if (!Number.isFinite(ongkir) || ongkir < 0 || !Number.isFinite(totalEst) || totalEst < 0) {
+        const eOmniNum = new Error('Biaya kirim dan total estimasi omnichannel wajib angka >= 0.');
+        eOmniNum.statusCode = 400;
+        throw eOmniNum;
+      }
+      const idOrder = String(d.id_order || ('ORD-' + Date.now().toString().slice(-5) + '-' + Math.random().toString(36).slice(2, 4).toUpperCase())).trim();
+      const existingOmni = db.omnichannel_orders.find((x) => String(x.id_order || '') === idOrder) || null;
+      if (existingOmni && role !== 'Pemilik' && (String(existingOmni.cabang_id || 'ONS-01').trim() || 'ONS-01') !== cabang) {
+        const eOmniCross = new Error('AKSES DITOLAK: Pesanan Omnichannel milik cabang lain.');
+        eOmniCross.statusCode = 403;
+        throw eOmniCross;
+      }
+      const ordCab = existingOmni ? (existingOmni.cabang_id || cabang) : cabang;
+      const noOrder = d.no_order || (existingOmni && existingOmni.no_order) || ('ONL-' + witaToday.replace(/-/g, '') + '-' + String(db.omnichannel_orders.length + 1).padStart(2, '0'));
+      const srcVal = String(d.sumber || d.channel || (existingOmni && (existingOmni.sumber || existingOmni.channel)) || 'Resep WA');
+      const alamatVal = String(d.alamat_kirim !== undefined ? d.alamat_kirim : (d.alamat !== undefined ? d.alamat : ((existingOmni && (existingOmni.alamat_kirim || existingOmni.alamat)) || 'Ambil di Apotek')));
+      const kurirVal = String(d.kurir !== undefined ? d.kurir : ((existingOmni && existingOmni.kurir) || 'Ambil di Apotek'));
+      const catVal = d.catatan_resep !== undefined ? d.catatan_resep : (d.catatan !== undefined ? d.catatan : ((existingOmni && (existingOmni.catatan_resep || existingOmni.catatan)) || ''));
+      const itemsJsonVal = typeof d.items_json === 'string'
+        ? d.items_json
+        : (Array.isArray(d.items) ? JSON.stringify(d.items) : ((existingOmni && existingOmni.items_json) || '[]'));
+      const rawWaIn = d.no_wa !== undefined ? d.no_wa : ((existingOmni && existingOmni.no_wa) || '');
+      const ord = {
+        id_order: idOrder,
+        no_order: noOrder,
+        tanggal: d.tanggal || (existingOmni && existingOmni.tanggal) || nowIso,
+        cabang_id: ordCab,
+        sumber: srcVal,
+        channel: srcVal,
+        nama_pelanggan: d.nama_pelanggan || (existingOmni && existingOmni.nama_pelanggan) || 'Pelanggan',
+        no_wa: _demoHp62(rawWaIn),
+        alamat_kirim: alamatVal,
+        alamat: alamatVal,
+        kurir: kurirVal,
+        biaya_kirim: ongkir,
+        ongkir: ongkir,
+        items_json: itemsJsonVal,
+        catatan_resep: catVal,
+        catatan: catVal,
+        status_order: d.status_order || (existingOmni && existingOmni.status_order) || 'BARU',
+        no_invoice_pos: d.no_invoice_pos !== undefined ? d.no_invoice_pos : ((existingOmni && existingOmni.no_invoice_pos) || ''),
+        total_estimasi: totalEst,
+        petugas_id: userNama,
+        handled_by: userNama,
+        updated_at: nowIso
+      };
+      if (existingOmni) {
+        Object.assign(existingOmni, ord);
+      } else {
+        db.omnichannel_orders.unshift(ord);
+      }
       db.epoch++;
       saveDb(db);
-      return { item: ord };
+      return { item: Object.assign({}, ord) };
     }
     if (action === 'omni.updateStatus') {
       const ord = (db.omnichannel_orders || []).find((x) => x.id_order === d.id_order);
@@ -8620,13 +8687,25 @@
       };
       const isOwnerAllBlast = role === 'Pemilik' && String((d && d.cabang_id) || '').trim().toUpperCase() === 'ALL';
       const blastBrDemo = isOwnerAllBlast ? 'ALL' : cabang;
+      const _matchDemoCrmSegmen = (rowSeg, reqSeg) => {
+        const req = String(reqSeg || 'SEMUA').trim().toUpperCase();
+        if (!req || req === 'SEMUA') return true;
+        const rs = String(rowSeg || '').trim().toUpperCase();
+        if (!rs) return false;
+        if (rs === req) return true;
+        const tokens = rs.split(/[,;|]+/).map((s) => s.trim()).filter(Boolean);
+        if (tokens.includes(req)) return true;
+        if (req === 'TERAPI_RUTIN' && (rs === 'TERAPI_RUTIN' || rs.includes('PRB') || rs.includes('KRONIS'))) return true;
+        if ((req === 'PRB_KRONIS' || req === 'PRB' || req === 'KRONIS') && (rs.includes('PRB') || rs.includes('KRONIS') || rs === 'TERAPI_RUTIN')) return true;
+        if ((req === 'ONLINE' || req === 'OMNICHANNEL') && (rs === 'OMNICHANNEL' || rs.includes('ONLINE'))) return true;
+        return false;
+      };
       const contacts = (db.crm_kontak || []).filter((c) => {
         if (!c) return false;
         if (blastBrDemo !== 'ALL' && (String(c.cabang_id || 'ONS-01').trim() || 'ONS-01') !== blastBrDemo) return false;
         if (String(c.opt_out || 'TIDAK').toUpperCase() === 'YA' || String(c.status_aktif || '').toUpperCase() === 'OPT_OUT') return false;
         if (!normPhoneDemo(c.no_wa_62 || c.no_wa || c.no_hp)) return false;
-        if (!segReq || segReq.toUpperCase() === 'SEMUA') return true;
-        return String(c.segmen || '').toUpperCase().split(/[,;|]+/).map((s) => s.trim()).includes(segReq.toUpperCase());
+        return _matchDemoCrmSegmen(c.segmen, segReq);
       });
       if (!contacts.length) {
         const eNoC = new Error('Tidak ada kontak valid (non Opt-Out) pada segmen tersebut.');
@@ -9680,7 +9759,8 @@
     if (action === 'system.factoryReset') {
       if (role !== 'Pemilik') throw new Error('Hanya Pemilik yang dapat melakukan Reset Data Pabrik.');
       const clearJadwalReset = Boolean(d && d.hapus_jadwal === true);
-      const _clearDemoResetLocalCaches = (targetDb, clearMasterLs, clearJadwalLs) => {
+      const clearPayrollReset = Boolean(d && d.hapus_payroll === true);
+      const _clearDemoResetLocalCaches = (targetDb, clearMasterLs, clearJadwalLs, clearPayrollLs) => {
         try {
           const lsKeysClear = [
             'ons_cash_drawer_tx_v1', 'ONS_KAS_ACCOUNTS_V1',
@@ -9693,10 +9773,13 @@
             'ONS_OPNAME_HIST_V1', 'ONS_SALES_STAFF_V1', 'ons_pub_recent_orders_v1',
             'ons_pub_customer_v1', 'ons_farma_offline_queue', 'ons_farma_v10_offline_queue',
             'ONS_PRESENSI_LOGS_V1', 'ons_farma_tele_refill_patients_v2',
-            'ONS_EXTRA_MASTER_PENDING_V1', 'ons_price_changed_log_v1', 'ONS_PAYROLL_CONFIG_V1'
+            'ONS_EXTRA_MASTER_PENDING_V1'
           ];
           if (clearMasterLs) {
-            lsKeysClear.push('ONS_PELANGGAN_EXTRA_V1', 'ONS_DOKTER_EXTRA_V1', 'ONS_SUPPLIER_EXTRA_V1');
+            lsKeysClear.push('ONS_PELANGGAN_EXTRA_V1', 'ONS_DOKTER_EXTRA_V1', 'ONS_SUPPLIER_EXTRA_V1', 'ons_price_changed_log_v1');
+          }
+          if (clearPayrollLs) {
+            lsKeysClear.push('ONS_PAYROLL_CONFIG_V1');
           }
           if (clearJadwalLs) {
             lsKeysClear.push('ONS_JADWAL_KERJA_V1', 'ONS_JADWAL_PERIODE_V1', 'ONS_JADWAL_WEEK_IDX_V1', 'ONS_JADWAL_AUTO_CFG_V1');
@@ -9771,7 +9854,7 @@
           diff_sesudah_json: JSON.stringify({ info: 'Data contoh simulasi demo dipulihkan' })
         });
         saveDb(fresh);
-        _clearDemoResetLocalCaches(fresh, true, clearJadwalReset);
+        _clearDemoResetLocalCaches(fresh, true, clearJadwalReset, clearPayrollReset);
         return { ok: true, demo_mode: 'restore_demo', epoch: fresh.epoch, pesan: 'Data contoh Demo Simulasi berhasil dipulihkan!' };
       }
       const conf = String((d && d.konfirmasi) || '').trim().toUpperCase();
@@ -9886,7 +9969,7 @@
       saveDb(db);
 
       // Bersihkan juga cache browser & storage transaksi lokal
-      _clearDemoResetLocalCaches(db, hapusMaster, clearJadwalReset);
+      _clearDemoResetLocalCaches(db, hapusMaster, clearJadwalReset, clearPayrollReset);
 
       return {
         ok: true,
@@ -10018,7 +10101,7 @@
       };
       const hasCrmWaSyncDemo = (kvKey === 'tele_refill') && _resolveDemoEffectivePerms(db, role, userId, tokenPayload).some((p) => {
         const sp = String(p || '');
-        return sp === 'crm-wa' || sp.indexOf('crm-wa:') === 0;
+        return sp === '*' || sp === 'crm-wa' || sp.indexOf('crm-wa:') === 0;
       });
       const kasirAppendOnly = Boolean(role === 'Kasir' && !hasCrmWaSyncDemo && ['cash_drawer_tx', 'lost_sales', 'tele_refill', 'internal_transfers', 'adj_meta'].includes(kvKey));
       let rejectedCrossStaff = 0;
@@ -10208,7 +10291,7 @@
                   if (!_sameCanonD(nextList[idx], itemToSave)) kasirIgnoredExisting++;
                 } else {
                   if (isKasirPresensi) {
-                    if (nextList[idx].id_user && String(nextList[idx].id_user) !== String(userId)) {
+                    if (String(nextList[idx].id_user || '') !== String(userId)) {
                       const errCrossA2 = new Error('Akses ditolak: Kasir tidak dapat menambah atau mengubah data presensi milik staf lain.');
                       errCrossA2.statusCode = 403;
                       throw errCrossA2;

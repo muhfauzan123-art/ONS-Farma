@@ -3610,13 +3610,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     return list;
   }
   function _localYmdFin(val) {
-    if (!val) {
+    if (arguments.length === 0 || val === undefined) {
       return _witaClockPartsFin().ymd;
     }
+    if (val === null) return '';
     if (val instanceof Date) {
       return _witaYmdFromDateFin(val);
     }
-    const raw = String(val).trim();
+    const trimmed = String(val).trim();
+    if (!trimmed) return '';
+    const raw = trimmed;
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
     if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
       return raw.slice(0, 10);
@@ -4708,7 +4711,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     }
 
     const inDateRange = (isoDate) => {
-      const d = _localYmdFin(isoDate);
+      const d = _localYmdFin(isoDate || '');
       if (financeDateFrom && (!d || d < financeDateFrom)) return false;
       if (financeDateTo && (!d || d > financeDateTo)) return false;
       return true;
@@ -4717,8 +4720,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const kasAccounts = _computeKasAccountsWithBalance(st);
     const curCabFin = (st && st.cabangId) || '';
     const jurnalAll = (st.jurnalKeuangan || []).filter((j) => !curCabFin || curCabFin === 'ALL' || !j.cabang_id || String(j.cabang_id) === String(curCabFin));
-    const jurnalScoped = jurnalAll.filter((j) => inDateRange(j.tanggal));
-    const salesValid = (st.penjualan || []).filter((p) => _isValidSaleFin(p) && inDateRange(p.tanggal));
+    const jurnalScoped = jurnalAll.filter((j) => inDateRange(j.tanggal || j.created_at));
+    const salesValid = (st.penjualan || []).filter((p) => _isValidSaleFin(p) && inDateRange(p.tanggal || p.created_at));
 
     const jurnalKasRiil = jurnalScoped.filter((j) => !_isNonKasJurnal(j) && !_isTransferKasJurnal(j));
     const totalMasuk = jurnalKasRiil.filter((j) => String(j.jenis_trx).includes('MASUK')).reduce((s, j) => s + Number(j.nominal || 0), 0);
@@ -5465,7 +5468,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   function _inFinDateRange(isoDate) {
-    const d = _localYmdFin(isoDate);
+    const d = _localYmdFin(isoDate || '');
     if (financeDateFrom && (!d || d < financeDateFrom)) return false;
     if (financeDateTo && (!d || d > financeDateTo)) return false;
     return true;
@@ -6034,7 +6037,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     }
     const st = S().AppState;
     const inFinRange = (isoDate) => {
-      const d = _localYmdFin(isoDate);
+      const d = _localYmdFin(isoDate || '');
       if (financeDateFrom && (!d || d < financeDateFrom)) return false;
       if (financeDateTo && (!d || d > financeDateTo)) return false;
       return true;
@@ -6044,17 +6047,22 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       return inFinRange(p.tanggal || p.created_at);
     });
     const isPkpPnl = _isPkpEffectiveFin();
-    const rows = scopedSales.map((p, idx) => ({
-      no: idx + 1,
-      no_invoice: p.no_invoice || '-',
-      tanggal: _localYmdFin(p.tanggal || p.created_at || ''),
-      metode: p.metode_bayar || 'TUNAI',
-      grand_total: Number(p.grand_total || 0),
-      pajak_ppn: _calcSalePpnFin(p, isPkpPnl),
-      total_hpp: Number(p.total_hpp || 0),
-      margin: _marginOfFin(p, isPkpPnl),
-      status: p.status_trx || 'LUNAS'
-    }));
+    const rows = scopedSales.map((p, idx) => {
+      const ppnVal = _calcSalePpnFin(p, isPkpPnl);
+      return {
+        no: idx + 1,
+        no_invoice: p.no_invoice || '-',
+        tanggal: _localYmdFin(p.tanggal || p.created_at || ''),
+        metode: p.metode_bayar || 'TUNAI',
+        omzet_bersih: _calcSaleNetOmzetFin(p, isPkpPnl),
+        pajak_ppn: ppnVal,
+        ppn_keluaran: ppnVal,
+        total_nota: Number(p.grand_total || 0),
+        total_hpp: Number(p.total_hpp || 0),
+        margin: _marginOfFin(p, isPkpPnl),
+        status: p.status_trx || 'LUNAS'
+      };
+    });
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
     const dStamp = _localYmdFin();
@@ -6063,8 +6071,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       { key: 'no_invoice', label: 'No Invoice', type: 'text', width: 22 },
       { key: 'tanggal', label: 'Tanggal', type: 'date', width: 13 },
       { key: 'metode', label: 'Metode Bayar', type: 'text', width: 15 },
-      { key: 'grand_total', label: 'Omzet (Rp)', type: 'currency', sum: true, width: 17 },
+      { key: 'omzet_bersih', label: 'Omzet Netto (Rp)', type: 'currency', sum: true, width: 17 },
       { key: 'pajak_ppn', label: 'PPN Keluaran (Rp)', type: 'currency', sum: true, width: 15 },
+      { key: 'total_nota', label: 'Total Nota (Rp)', type: 'currency', sum: true, width: 17 },
       { key: 'total_hpp', label: 'HPP / COGS (Rp)', type: 'currency', sum: true, width: 17 },
       { key: 'margin', label: 'Laba Kotor (Rp)', type: 'currency', sum: true, width: 17 },
       { key: 'status', label: 'Status', type: 'status', width: 14 }
@@ -9073,7 +9082,7 @@ S. 2 dd 1 tab p.c
 
     const allPenjualan = (st.penjualan || []).filter((p) => _isValidSaleFin(p));
     const inRange = (dStr) => {
-      const d = _localYmdFin(dStr);
+      const d = _localYmdFin(dStr || '');
       if (lapJualDateFrom && (!d || d < lapJualDateFrom)) return false;
       if (lapJualDateTo && (!d || d > lapJualDateTo)) return false;
       return true;
@@ -9281,7 +9290,7 @@ S. 2 dd 1 tab p.c
     footerItemsJual.push({ label: lapJualMode === 'produk' ? 'Frekuensi Trx / Qty' : 'Frekuensi / Qty', valHtml: lapJualMode === 'produk' ? `${totalTrx.toLocaleString('id-ID')} trx (${totalProdQty.toLocaleString('id-ID')} unit)` : `${totalTrx.toLocaleString('id-ID')} unit/kali` });
     const rekapFooter = _renderLapRekapFooter('lapJual', `Rekap dari ${_fmtDateId(lapJualDateFrom)} s.d. ${_fmtDateId(lapJualDateTo)}`, footerItemsJual);
 
-    const marginPct = totalOmzet > 0 ? Math.round((totalMargin / totalOmzet) * 100) : 0;
+    const marginPct = totalNetProd > 0 ? Math.round((totalMargin / totalNetProd) * 100) : 0;
     const basketSize = totalTrx > 0 ? Math.round(totalOmzet / totalTrx) : 0;
 
 
@@ -9663,7 +9672,7 @@ S. 2 dd 1 tab p.c
     if (!lapBeliDateTo) lapBeliDateTo = today;
 
     const inRange = (dStr) => {
-      const d = _localYmdFin(dStr);
+      const d = _localYmdFin(dStr || '');
       if (lapBeliDateFrom && (!d || d < lapBeliDateFrom)) return false;
       if (lapBeliDateTo && (!d || d > lapBeliDateTo)) return false;
       return true;
@@ -10024,7 +10033,7 @@ S. 2 dd 1 tab p.c
     if (!lapStokDateFrom) lapStokDateFrom = mStart;
     if (!lapStokDateTo) lapStokDateTo = today;
     const inRange = (dStr) => {
-      const d = _localYmdFin(dStr);
+      const d = _localYmdFin(dStr || '');
       if (lapStokDateFrom && (!d || d < lapStokDateFrom)) return false;
       if (lapStokDateTo && (!d || d > lapStokDateTo)) return false;
       return true;
@@ -10107,7 +10116,7 @@ S. 2 dd 1 tab p.c
     const mStr = String(curMonth).padStart(2, '0');
     const yStr = String(curYear);
     const inPeriod = (dStr) => {
-      const d = _localYmdFin(dStr);
+      const d = _localYmdFin(dStr || '');
       if (!d) return false;
       if (lapKeuPeriode === 'tahunan') return d.startsWith(yStr);
       return d.startsWith(`${yStr}-${mStr}`);
@@ -10271,7 +10280,7 @@ S. 2 dd 1 tab p.c
       : ` <span class="text-xs font-normal text-slate-400">(${((Number(val || 0) / omzet) * 100).toFixed(1)}%)</span>`;
 
     let intervalHtml = '';
-    if (lapKeuInterval === 'mingguan' || lapKeuInterval === 'harian') {
+    if (lapKeuJenis === 'labarugi' && (lapKeuInterval === 'mingguan' || lapKeuInterval === 'harian')) {
       const bRows = _buildLapKeuIntervalRows(keu, lapKeuInterval);
       intervalHtml = bRows.length ? `
         <div class="pt-4 border-t space-y-2" style="border-color:var(--ons-border)">
@@ -10358,14 +10367,14 @@ S. 2 dd 1 tab p.c
                   })()}
                 </select>
               </div>
-              <div class="min-w-0">
+              ${lapKeuJenis === 'labarugi' ? `<div class="min-w-0">
                 <span class="block text-xs font-semibold mb-1 text-slate-500 dark:text-slate-400">Interval Data:</span>
                 <select id="lapKeuInterval" class="ons-select text-xs h-8 py-1 w-full sm:w-auto" style="min-width:7.5rem" onchange="window.setLapKeuInterval(this.value)">
                   <option value="none" ${lapKeuInterval === 'none' ? 'selected' : ''}>Tidak Ada</option>
                   <option value="mingguan" ${lapKeuInterval === 'mingguan' ? 'selected' : ''}>Per Minggu</option>
                   <option value="harian" ${lapKeuInterval === 'harian' ? 'selected' : ''}>Per Hari</option>
                 </select>
-              </div>
+              </div>` : ''}
             </div>
             <div class="flex items-center gap-2 self-end">
               <label class="flex items-center gap-1.5 cursor-pointer font-semibold text-xs">
@@ -11128,7 +11137,7 @@ S. 2 dd 1 tab p.c
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const sq = String(lapJualSearchQ || '').trim().toLowerCase();
     const inRange = (dStr) => {
-      const d = _localYmdFin(dStr);
+      const d = _localYmdFin(dStr || '');
       if (lapJualDateFrom && (!d || d < lapJualDateFrom)) return false;
       if (lapJualDateTo && (!d || d > lapJualDateTo)) return false;
       return true;
@@ -11249,7 +11258,7 @@ S. 2 dd 1 tab p.c
     const dTag = _localYmdFin();
     const sq = String(lapBeliSearchQ || '').trim().toLowerCase();
     const inRange = (dStr) => {
-      const d = _localYmdFin(dStr);
+      const d = _localYmdFin(dStr || '');
       if (lapBeliDateFrom && (!d || d < lapBeliDateFrom)) return false;
       if (lapBeliDateTo && (!d || d > lapBeliDateTo)) return false;
       return true;
@@ -11310,7 +11319,7 @@ S. 2 dd 1 tab p.c
       return {
         no: idx + 1,
         no_faktur: f.no_faktur_pbf || f.id_beli || '-',
-        tanggal: S().formatTgl(f.tgl_terima || f.tgl_faktur, false),
+        tanggal: S().formatTgl(f.tgl_terima || f.tgl_faktur || f.created_at, false),
         supplier: _resolvePbfNameExp(st, f.id_pbf || f.nama_pbf),
         jatuh_tempo: f.tgl_jatuh_tempo ? S().formatTgl(f.tgl_jatuh_tempo, false) : '-',
         bruto,
@@ -11456,7 +11465,7 @@ S. 2 dd 1 tab p.c
       cols.push({ key: 'pct_omzet', label: '% Omzet', type: 'percent', width: 14 });
     }
     const exportOpts = { sheetName, subtitle: `Periode ${keu.periodLabel}` };
-    if (lapKeuInterval === 'mingguan' || lapKeuInterval === 'harian') {
+    if (lapKeuJenis === 'labarugi' && (lapKeuInterval === 'mingguan' || lapKeuInterval === 'harian')) {
       const bRows = _buildLapKeuIntervalRows(keu, lapKeuInterval);
       const intvLabel = lapKeuInterval === 'harian' ? 'Harian' : 'Mingguan';
       const isXlsxFmt = targetFmt === 'xlsx' || targetFmt === 'excel' || targetFmt === 'xls';
@@ -11763,7 +11772,7 @@ S. 2 dd 1 tab p.c
     }
     const inRange = (dStr) => {
       if (oCfg.ignoreDateRange) return true;
-      const d = _localYmdFin(dStr);
+      const d = _localYmdFin(dStr || '');
       if (anlParetoDateFrom && (!d || d < anlParetoDateFrom)) return false;
       if (anlParetoDateTo && (!d || d > anlParetoDateTo)) return false;
       return true;
@@ -15610,7 +15619,7 @@ S. 2 dd 1 tab p.c
     const kasirUsers = users.filter((u) => String(u.role || '').toUpperCase() === 'KASIR');
 
     S().openModal(`
-      <div class="rounded-xl overflow-hidden text-xs">
+      <div id="delegateJadwalModalBody" class="rounded-xl overflow-hidden text-xs">
         <div class="p-4 flex items-center justify-between text-white" style="background:linear-gradient(135deg,#059669 0%,#0284C7 100%)">
           <h3 class="font-bold text-sm text-white">Tugaskan Akun Kasir Isi &amp; Atur Jadwal Kerja</h3>
           <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup modal" class="text-white hover:opacity-80 text-xl font-bold">&times;</button>
@@ -15630,7 +15639,7 @@ S. 2 dd 1 tab p.c
                     <div class="text-xs font-mono-num text-slate-500">Username: ${S().esc(u.username)} &bull; ${S().esc(u.jabatan || 'Kasir')}</div>
                   </div>
                   <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
-                    <input type="checkbox" ${isAllowed ? 'checked' : ''} onchange="window.toggleKasirJadwalDelegation('${S().escJs(u.id_user)}', this.checked)" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"/>
+                    <input id="chkJadwalDel_${S().esc(u.id_user)}" type="checkbox" ${isAllowed ? 'checked' : ''} onchange="window.toggleKasirJadwalDelegation('${S().escJs(u.id_user)}', this.checked, this)" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500"/>
                     <span class="font-semibold text-xs ${isAllowed ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}">${isAllowed ? 'Diizinkan Isi Jadwal' : 'Hanya Lihat'}</span>
                   </label>
                 </div>`;
@@ -15646,76 +15655,102 @@ S. 2 dd 1 tab p.c
     `, '540px');
   };
 
-  global.toggleKasirJadwalDelegation = (idUser, allow) => withInflightLock('toggleKasirJadwalDelegation', async () => {
-    try {
-      if (S().getRole && S().getRole() !== 'Pemilik') {
-        global.toast('Akses dibatasi: hanya Pemilik yang berwenang mendelegasikan izin Jadwal Kerja.', 'warn');
-        global.renderActiveView();
-        return;
-      }
-      const list = _getStaffList();
-      const target = list.find((u) => String(u.id_user) === String(idUser));
-      if (!target) throw new Error('Akun kasir tidak ditemukan.');
-      const curPerms = S().getUserPermissions ? S().getUserPermissions(target).slice() : ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'billing', 'tutup-shift', 'kontak'];
-      let nextPerms;
-      if (allow) {
-        nextPerms = curPerms.slice();
-        if (!nextPerms.includes('users:jadwal')) nextPerms.push('users:jadwal');
-      } else {
-        nextPerms = _revokeOnlyUsersJadwal(curPerms);
-      }
-
-      const defBrDel = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
-      const targetCabDel = (target.cabang_id && (target.role === 'Pemilik' || String(target.cabang_id).toUpperCase() !== 'ALL'))
-        ? String(target.cabang_id).trim()
-        : defBrDel;
-
-      const res = await API().callApi('users.save', {
-        id_user: target.id_user,
-        username: target.username,
-        nama_lengkap: target.nama_lengkap,
-        role: target.role || 'Kasir',
-        cabang_id: targetCabDel,
-        hak_akses: nextPerms,
-        jadwal_delegated: Boolean(allow),
-        status_aktif: target.status_aktif || 'AKTIF'
-      }, { isWrite: true });
-
-      const allDir = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
-      const di = allDir.findIndex((u) => String(u.id_user) === String(idUser));
-      if (di >= 0) {
-        allDir[di].hak_akses = nextPerms.slice();
-        allDir[di].jadwal_delegated = Boolean(allow);
-      }
-      if (settingsCache.users) {
-        const si = settingsCache.users.findIndex((u) => String(u.id_user) === String(idUser));
-        if (si >= 0) {
-          settingsCache.users[si].hak_akses = nextPerms.slice();
-          settingsCache.users[si].jadwal_delegated = Boolean(allow);
-        }
-      }
-      if (Array.isArray(S().AppState.pengguna)) {
-        const pi = S().AppState.pengguna.findIndex((u) => String(u.id_user) === String(idUser));
-        if (pi >= 0) {
-          S().AppState.pengguna[pi].hak_akses = nextPerms.slice();
-          S().AppState.pengguna[pi].jadwal_delegated = Boolean(allow);
-        }
-      }
-      target.hak_akses = nextPerms.slice();
-      target.jadwal_delegated = Boolean(allow);
-      if (res && res.rbac_permissions) {
-        S().AppState.rbacPermissions = res.rbac_permissions;
-      } else {
-        if (!S().AppState.rbacPermissions || typeof S().AppState.rbacPermissions !== 'object') S().AppState.rbacPermissions = {};
-        if (target.id_user) S().AppState.rbacPermissions[target.id_user] = nextPerms.slice();
-        if (target.username) S().AppState.rbacPermissions[String(target.username).toLowerCase()] = nextPerms.slice();
-      }
-      global.toast(`${target.nama_lengkap} ${allow ? 'kini diizinkan mengisi Jadwal Kerja!' : 'izin ubah jadwal dicabut.'}`, 'ok');
-      window.openDelegateJadwalModal();
-    } catch (e) {
-      global.toast(e.message || 'Gagal memperbarui wewenang.', 'err');
+  global.toggleKasirJadwalDelegation = (idUser, allow, checkboxEl) => {
+    const grant = Boolean(allow);
+    const uidKey = String(idUser || '');
+    const getChk = () => {
+      if (checkboxEl && typeof checkboxEl === 'object' && 'checked' in checkboxEl) return checkboxEl;
+      return typeof document !== 'undefined' ? document.getElementById('chkJadwalDel_' + uidKey) : null;
+    };
+    const revertChk = () => {
+      const chk = getChk();
+      if (chk) chk.checked = !grant;
+    };
+    const lockKey = 'toggleKasirJadwalDelegation:' + uidKey;
+    if (_inflightLocks[lockKey]) {
+      revertChk();
+      return Promise.resolve();
     }
-  });
+    return withInflightLock(lockKey, async () => {
+      try {
+        if (S().getRole && S().getRole() !== 'Pemilik') {
+          revertChk();
+          global.toast('Akses dibatasi: hanya Pemilik yang berwenang mendelegasikan izin Jadwal Kerja.', 'warn');
+          global.renderActiveView();
+          return;
+        }
+        const list = _getStaffList();
+        const target = list.find((u) => String(u.id_user) === uidKey);
+        if (!target) throw new Error('Akun kasir tidak ditemukan.');
+        const curPerms = S().getUserPermissions ? S().getUserPermissions(target).slice() : ['dashboard', 'pos', 'gudang', 'pemeriksaan', 'billing', 'tutup-shift', 'kontak'];
+        let nextPerms;
+        if (grant) {
+          nextPerms = curPerms.slice();
+          if (!nextPerms.includes('users:jadwal')) nextPerms.push('users:jadwal');
+        } else {
+          nextPerms = _revokeOnlyUsersJadwal(curPerms);
+        }
+
+        const defBrDel = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+        const targetCabDel = (target.cabang_id && (target.role === 'Pemilik' || String(target.cabang_id).toUpperCase() !== 'ALL'))
+          ? String(target.cabang_id).trim()
+          : defBrDel;
+
+        const res = await API().callApi('users.save', {
+          id_user: target.id_user,
+          username: target.username,
+          nama_lengkap: target.nama_lengkap,
+          role: target.role || 'Kasir',
+          cabang_id: targetCabDel,
+          hak_akses: nextPerms,
+          jadwal_delegated: grant,
+          status_aktif: target.status_aktif || 'AKTIF'
+        }, { isWrite: true });
+        if (res && res.ok === false) {
+          throw new Error(res.message || res.error || 'Gagal memperbarui wewenang.');
+        }
+
+        const allDir = Array.isArray(S().AppState.staffDirectory) ? S().AppState.staffDirectory : [];
+        const di = allDir.findIndex((u) => String(u.id_user) === uidKey);
+        if (di >= 0) {
+          allDir[di].hak_akses = nextPerms.slice();
+          allDir[di].jadwal_delegated = grant;
+        }
+        if (settingsCache.users) {
+          const si = settingsCache.users.findIndex((u) => String(u.id_user) === uidKey);
+          if (si >= 0) {
+            settingsCache.users[si].hak_akses = nextPerms.slice();
+            settingsCache.users[si].jadwal_delegated = grant;
+          }
+        }
+        if (Array.isArray(S().AppState.pengguna)) {
+          const pi = S().AppState.pengguna.findIndex((u) => String(u.id_user) === uidKey);
+          if (pi >= 0) {
+            S().AppState.pengguna[pi].hak_akses = nextPerms.slice();
+            S().AppState.pengguna[pi].jadwal_delegated = grant;
+          }
+        }
+        target.hak_akses = nextPerms.slice();
+        target.jadwal_delegated = grant;
+        if (res && res.rbac_permissions) {
+          S().AppState.rbacPermissions = res.rbac_permissions;
+        } else {
+          if (!S().AppState.rbacPermissions || typeof S().AppState.rbacPermissions !== 'object') S().AppState.rbacPermissions = {};
+          if (target.id_user) S().AppState.rbacPermissions[target.id_user] = nextPerms.slice();
+          if (target.username) S().AppState.rbacPermissions[String(target.username).toLowerCase()] = nextPerms.slice();
+        }
+        global.toast(`${target.nama_lengkap} ${grant ? 'kini diizinkan mengisi Jadwal Kerja!' : 'izin ubah jadwal dicabut.'}`, 'ok');
+        window.openDelegateJadwalModal();
+      } catch (e) {
+        revertChk();
+        const modalStillOpen = Boolean(typeof document !== 'undefined' && (document.getElementById('delegateJadwalModalBody') || document.getElementById('chkJadwalDel_' + uidKey)));
+        if (modalStillOpen && typeof window.openDelegateJadwalModal === 'function') {
+          try { window.openDelegateJadwalModal(); } catch (_) {}
+        }
+        global.toast((e && e.message) || 'Gagal memperbarui wewenang.', 'err');
+      }
+    });
+  };
 
   let autoSchedRandSeed = 0;
 
@@ -17555,20 +17590,25 @@ S. 2 dd 1 tab p.c
     const prevCurRole = curU ? curU.role : undefined;
     const prevCurCustomRole = curU ? curU.custom_role : undefined;
     const prevCurHakAkses = curU ? (Array.isArray(curU.hak_akses) ? curU.hak_akses.slice() : curU.hak_akses) : undefined;
+    const prevCurJadwal = curU ? curU.jadwal_delegated : undefined;
+    const _isJadwalDelFlag = (v) => v === true || /^(YA|TRUE|1)$/i.test(String(v === undefined || v === null ? '' : v).trim());
     const _restoreUserSnap = (u, snap) => {
       if (!u || !snap) return;
       if (snap.origRole !== undefined) u.role = snap.origRole;
       u.custom_role = snap.uCustom;
       u.hak_akses = snap.uHak;
+      u.jadwal_delegated = snap.uJadwal;
       if (snap.dirMatch && snap.dirMatch !== u) {
         if (snap.dRole !== undefined) snap.dirMatch.role = snap.dRole;
         snap.dirMatch.custom_role = snap.dCustom;
         snap.dirMatch.hak_akses = snap.dHak;
+        snap.dirMatch.jadwal_delegated = snap.dJadwal;
       }
       if (snap.cacheMatch && snap.cacheMatch !== u) {
         if (snap.cRole !== undefined) snap.cacheMatch.role = snap.cRole;
         snap.cacheMatch.custom_role = snap.cCustom;
         snap.cacheMatch.hak_akses = snap.cHak;
+        snap.cacheMatch.jadwal_delegated = snap.cJadwal;
       }
       if (S().AppState.rbacPermissions && typeof S().AppState.rbacPermissions === 'object') {
         if (u.id_user) {
@@ -17597,8 +17637,16 @@ S. 2 dd 1 tab p.c
       const cacheMatch = _findCacheUserMatch(u);
       const rawRoleLow = String(u.role || '').trim().toLowerCase();
       const defRole = (rawRoleLow === 'pemilik' || rawRoleLow === 'admin') ? 'Pemilik' : ((rawRoleLow === 'apj' || rawRoleLow.includes('apoteker')) ? 'APJ' : 'Kasir');
+      const isDefSup = defRole === 'Pemilik' || defRole === 'APJ';
+      const origJadwalDelegated = !isDefSup && Boolean(
+        _isJadwalDelFlag(u.jadwal_delegated) ||
+        (dirMatch && _isJadwalDelFlag(dirMatch.jadwal_delegated)) ||
+        (cacheMatch && _isJadwalDelFlag(cacheMatch.jadwal_delegated))
+      );
       const snap = {
         origRole: String(u.role || ''),
+        origCanonRole: defRole,
+        origJadwalDelegated,
         dRole: dirMatch ? dirMatch.role : undefined,
         cRole: cacheMatch ? cacheMatch.role : undefined,
         defRole,
@@ -17606,28 +17654,34 @@ S. 2 dd 1 tab p.c
         cacheMatch,
         uCustom: u.custom_role,
         uHak: Array.isArray(u.hak_akses) ? u.hak_akses.slice() : u.hak_akses,
+        uJadwal: u.jadwal_delegated,
         dCustom: dirMatch ? dirMatch.custom_role : undefined,
         dHak: dirMatch ? (Array.isArray(dirMatch.hak_akses) ? dirMatch.hak_akses.slice() : dirMatch.hak_akses) : undefined,
+        dJadwal: dirMatch ? dirMatch.jadwal_delegated : undefined,
         cCustom: cacheMatch ? cacheMatch.custom_role : undefined,
         cHak: cacheMatch ? (Array.isArray(cacheMatch.hak_akses) ? cacheMatch.hak_akses.slice() : cacheMatch.hak_akses) : undefined,
+        cJadwal: cacheMatch ? cacheMatch.jadwal_delegated : undefined,
         rbacId: (u.id_user && S().AppState.rbacPermissions) ? S().AppState.rbacPermissions[u.id_user] : undefined,
         rbacUser: (u.username && S().AppState.rbacPermissions) ? S().AppState.rbacPermissions[String(u.username).toLowerCase()] : undefined
       };
       const defPerms = _resolveRoleBasePerms(defRole, null);
-      const isDefSup = defRole === 'Pemilik' || defRole === 'APJ';
       const nextCustom = String(u.custom_role || '').trim().toLowerCase() === norm ? '' : u.custom_role;
+      const nextJadwalDelegated = false;
       u.role = defRole;
       u.custom_role = nextCustom;
       u.hak_akses = defPerms.slice();
+      u.jadwal_delegated = nextJadwalDelegated;
       if (dirMatch && dirMatch !== u) {
         dirMatch.role = defRole;
         dirMatch.custom_role = nextCustom;
         dirMatch.hak_akses = defPerms.slice();
+        dirMatch.jadwal_delegated = nextJadwalDelegated;
       }
       if (cacheMatch && cacheMatch !== u) {
         cacheMatch.role = defRole;
         cacheMatch.custom_role = nextCustom;
         cacheMatch.hak_akses = defPerms.slice();
+        cacheMatch.jadwal_delegated = nextJadwalDelegated;
       }
       if (S().AppState.rbacPermissions && typeof S().AppState.rbacPermissions === 'object') {
         if (isDefSup) {
@@ -17638,7 +17692,7 @@ S. 2 dd 1 tab p.c
           if (u.username) S().AppState.rbacPermissions[String(u.username).toLowerCase()] = defPerms.slice();
         }
       }
-      mutatedUsers.push({ u, snap, nextCustom, defRole, defPerms });
+      mutatedUsers.push({ u, snap, nextCustom, defRole, defPerms, nextJadwalDelegated });
       if (canCallCloud && u.id_user && u.username) {
         try {
           await API().callApi('users.save', {
@@ -17648,9 +17702,10 @@ S. 2 dd 1 tab p.c
             role: defRole,
             cabang_id: _resolveUserBranchForSaveFin(Object.assign({}, u, { role: defRole }), secProfileGuardDel.defBr),
             custom_role: u.custom_role || '',
-            hak_akses: isDefSup ? null : defPerms
+            hak_akses: isDefSup ? null : defPerms,
+            jadwal_delegated: nextJadwalDelegated
           }, { isWrite: true });
-          succeededUsers.push({ u, snap, nextCustom, defRole, defPerms });
+          succeededUsers.push({ u, snap, nextCustom, defRole, defPerms, nextJadwalDelegated });
         } catch (userErr) {
           _restoreUserSnap(u, snap);
           failedUsers.push({
@@ -17680,10 +17735,11 @@ S. 2 dd 1 tab p.c
             id_user: sEntry.u.id_user,
             username: sEntry.u.username,
             nama_lengkap: sEntry.u.nama_lengkap,
-            role: sEntry.snap.origRole,
-            cabang_id: _resolveUserBranchForSaveFin(Object.assign({}, sEntry.u, { role: sEntry.snap.origRole }), secProfileGuardDel.defBr),
+            role: sEntry.snap.origCanonRole,
+            cabang_id: _resolveUserBranchForSaveFin(Object.assign({}, sEntry.u, { role: sEntry.snap.origCanonRole }), secProfileGuardDel.defBr),
             custom_role: sEntry.snap.uCustom || '',
-            hak_akses: origHakPayload
+            hak_akses: origHakPayload,
+            jadwal_delegated: sEntry.snap.origJadwalDelegated
           }, { isWrite: true });
           _restoreUserSnap(sEntry.u, sEntry.snap);
         } catch (rbErr) {
@@ -17713,10 +17769,12 @@ S. 2 dd 1 tab p.c
           curU.role = curUCompFailedEntry.defRole;
           curU.custom_role = curUCompFailedEntry.nextCustom;
           curU.hak_akses = curUCompFailedEntry.defPerms.slice();
+          curU.jadwal_delegated = curUCompFailedEntry.nextJadwalDelegated;
         } else {
           curU.role = prevCurRole;
           curU.custom_role = prevCurCustomRole;
           curU.hak_akses = prevCurHakAkses;
+          curU.jadwal_delegated = prevCurJadwal;
         }
       }
       if (rollbackFailedUsers.length) {
@@ -17736,6 +17794,7 @@ S. 2 dd 1 tab p.c
       curU.role = defCurRole;
       curU.custom_role = '';
       curU.hak_akses = _resolveRoleBasePerms(defCurRole, null);
+      curU.jadwal_delegated = false;
     }
 
     global.toast(`Peran "${targetRoleId}" dihapus!`, 'ok');
@@ -20822,7 +20881,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.161.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.162.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -22173,6 +22232,20 @@ S. 2 dd 1 tab p.c
   global.handleProfileImageUpload = async (kind, inputEl) => {
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
+    const prevDraftMedia = profileMediaDraft[kind];
+    const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
+    const natInput = document.getElementById(kind === 'foto' ? 'profFotoUrlNative' : 'profLogoUrlNative');
+    const prevUrlVal = urlInput ? String(urlInput.value || '') : '';
+    const prevNatVal = natInput ? String(natInput.value || '') : '';
+    const curProfBefore = (S().getStoreProfile && S().getStoreProfile()) || {};
+    const prevFallbackUrl = kind === 'foto' ? (curProfBefore.foto_pemilik_url || '') : (curProfBefore.logo_usaha_url || '');
+    const prevPreviewUrl = prevUrlVal || prevNatVal || (prevDraftMedia !== null && prevDraftMedia !== undefined ? prevDraftMedia : prevFallbackUrl);
+    const restoreMediaUi = () => {
+      if (urlInput) urlInput.value = prevUrlVal;
+      if (natInput) natInput.value = prevNatVal;
+      global.refreshProfileLivePreview(kind, prevPreviewUrl);
+      profileMediaDraft[kind] = prevDraftMedia;
+    };
     try {
       let dataUrl;
       if (file.type && file.type.startsWith('image/')) {
@@ -22184,25 +22257,29 @@ S. 2 dd 1 tab p.c
       } else {
         dataUrl = await _readFileAsDataUrlPromise(file);
       }
-      const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
-      const natInput = document.getElementById(kind === 'foto' ? 'profFotoUrlNative' : 'profLogoUrlNative');
       if (urlInput) urlInput.value = dataUrl;
       if (natInput) natInput.value = dataUrl;
       global.refreshProfileLivePreview(kind, dataUrl);
       const syncRes = await _syncProfileChangesSilently(null);
-      if (syncRes.cloudSynced && syncRes.saved) {
+      const label = kind === 'foto' ? 'Foto APJ / Pemilik' : 'Logo Usaha';
+      if (syncRes && syncRes.rolledBack) {
+        restoreMediaUi();
+        global.toast(label + ' gagal disinkronkan ke server (' + (syncRes.cloudError || 'sinkronisasi ditolak') + '). Perubahan dibatalkan.', 'warn');
+        return;
+      }
+      if (syncRes && syncRes.cloudSynced && syncRes.saved) {
         const syncedUrl = kind === 'foto' ? (syncRes.saved.foto_pemilik_url || dataUrl) : (syncRes.saved.logo_usaha_url || dataUrl);
         global.refreshProfileLivePreview(kind, syncedUrl);
         if (typeof global.syncOwnerIdentityFromProfile === 'function') global.syncOwnerIdentityFromProfile();
         if (typeof global.renderApp === 'function') global.renderApp();
       }
-      const label = kind === 'foto' ? 'Foto APJ / Pemilik' : 'Logo Usaha';
-      if (syncRes.cloudSynced) {
+      if (syncRes && syncRes.cloudSynced) {
         global.toast(label + ' berhasil diunggah, tampil langsung & tersimpan permanen!', 'ok');
       } else {
-        global.toast(label + ' tampil sementara (' + (syncRes.cloudError || 'menunggu koneksi cloud') + ').', 'warn');
+        global.toast(label + ' tampil sementara (' + ((syncRes && syncRes.cloudError) || 'menunggu koneksi cloud') + ').', 'warn');
       }
     } catch (e) {
+      restoreMediaUi();
       global.toast((e && e.message) || 'Gagal memproses gambar.', 'err');
     } finally {
       try { if (inputEl) inputEl.value = ''; } catch (_) {}
@@ -22211,8 +22288,14 @@ S. 2 dd 1 tab p.c
 
   global.resetProfileMedia = async (kind) => {
     const val = kind === 'logo' ? './icons/ons-farma-app-icon.png' : '';
+    const prevDraftMedia = profileMediaDraft[kind];
     const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
     const natInput = document.getElementById(kind === 'foto' ? 'profFotoUrlNative' : 'profLogoUrlNative');
+    const prevUrlVal = urlInput ? String(urlInput.value || '') : '';
+    const prevNatVal = natInput ? String(natInput.value || '') : '';
+    const curProfBefore = (S().getStoreProfile && S().getStoreProfile()) || {};
+    const prevFallbackUrl = kind === 'foto' ? (curProfBefore.foto_pemilik_url || '') : (curProfBefore.logo_usaha_url || '');
+    const prevPreviewUrl = prevUrlVal || prevNatVal || (prevDraftMedia !== null && prevDraftMedia !== undefined ? prevDraftMedia : prevFallbackUrl);
     if (urlInput) urlInput.value = val;
     if (natInput) natInput.value = val;
     profileMediaDraft[kind] = val;
@@ -22220,20 +22303,74 @@ S. 2 dd 1 tab p.c
     const fileInp = document.getElementById(kind === 'foto' ? 'profFotoUploadInput' : 'profLogoUploadInput');
     if (fileInp) fileInp.value = '';
     const syncRes = await _syncProfileChangesSilently(null);
+    const label = kind === 'foto' ? 'Foto profil' : 'Logo usaha';
+    if (syncRes && syncRes.rolledBack) {
+      if (urlInput) urlInput.value = prevUrlVal;
+      if (natInput) natInput.value = prevNatVal;
+      global.refreshProfileLivePreview(kind, prevPreviewUrl);
+      profileMediaDraft[kind] = prevDraftMedia;
+      if (typeof global.syncOwnerIdentityFromProfile === 'function') global.syncOwnerIdentityFromProfile();
+      if (typeof global.renderApp === 'function') global.renderApp();
+      global.toast(label + ' gagal sinkron ke server (' + (syncRes.cloudError || 'sinkronisasi ditolak') + '). Perubahan dibatalkan.', 'warn');
+      return;
+    }
     if (typeof global.syncOwnerIdentityFromProfile === 'function') global.syncOwnerIdentityFromProfile();
     if (typeof global.renderApp === 'function') global.renderApp();
     if (syncRes && syncRes.cloudSynced) {
-      global.toast((kind === 'foto' ? 'Foto profil' : 'Logo usaha') + ' dihapus & disinkronkan.', 'ok');
+      global.toast(label + ' dihapus & disinkronkan.', 'ok');
     } else if (syncRes && syncRes.cloudError) {
-      global.toast((kind === 'foto' ? 'Foto profil' : 'Logo usaha') + ' direset secara lokal, namun gagal sinkron ke server: ' + syncRes.cloudError, 'warn');
+      global.toast(label + ' direset secara lokal, namun gagal sinkron ke server: ' + syncRes.cloudError, 'warn');
     } else {
-      global.toast((kind === 'foto' ? 'Foto profil' : 'Logo usaha') + ' direset secara lokal (belum tersinkron ke server).', 'warn');
+      global.toast(label + ' direset secara lokal (belum tersinkron ke server).', 'warn');
     }
   };
 
   global.handleProfileDocUpload = async (docKey, inputEl) => {
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
+    const prevDraftSnap = Object.prototype.hasOwnProperty.call(profileDocsDraft, docKey)
+      ? (profileDocsDraft[docKey] ? Object.assign({}, profileDocsDraft[docKey]) : profileDocsDraft[docKey])
+      : undefined;
+    const prevUrlEl = document.getElementById('profDocUrl_' + docKey);
+    const prevNameEl = document.getElementById('profDocName_' + docKey);
+    const prevUrlVal = prevUrlEl ? String(prevUrlEl.value || '') : '';
+    const prevNameVal = prevNameEl ? String(prevNameEl.value || '') : '';
+    const metaEl = document.getElementById('profDocSyncMeta_' + docKey);
+    const prevMetaHtml = metaEl ? String(metaEl.innerHTML || '') : '';
+    const prevMetaWarn = Boolean(metaEl && metaEl.classList && typeof metaEl.classList.contains === 'function' && metaEl.classList.contains('is-warn'));
+    const prevHeroNamaEl = document.getElementById('profHeroNamaUsaha');
+    const prevHeroSiaTxtEl = document.getElementById('profHeroSiaText');
+    const prevHeroNamaTxt = prevHeroNamaEl ? prevHeroNamaEl.textContent : '';
+    const prevHeroSiaTxt = prevHeroSiaTxtEl ? prevHeroSiaTxtEl.textContent : '';
+    const autoFieldSnaps = [];
+    const restoreDocUploadUi = (keepErrorMeta) => {
+      if (prevDraftSnap === undefined) delete profileDocsDraft[docKey];
+      else profileDocsDraft[docKey] = prevDraftSnap;
+      if (autoFieldSnaps.length) {
+        autoFieldSnaps.forEach((s) => {
+          s.el.value = s.prevVal;
+          try { if (!s.hadAutoCls && s.el.classList && typeof s.el.classList.remove === 'function') s.el.classList.remove('ons-field-autosynced'); } catch (_) {}
+        });
+        if (typeof global.refreshProfileKopPreview === 'function') global.refreshProfileKopPreview();
+        if (typeof global.refreshBankCardMockup === 'function') global.refreshBankCardMockup();
+        if (typeof global.updateGmapsLinkFromInputs === 'function') global.updateGmapsLinkFromInputs();
+        if (prevHeroNamaEl) prevHeroNamaEl.textContent = prevHeroNamaTxt;
+        if (prevHeroSiaTxtEl) prevHeroSiaTxtEl.textContent = prevHeroSiaTxt;
+      }
+      const restoredUrl = prevUrlVal || (prevDraftSnap && prevDraftSnap.dataUrl) || '';
+      const restoredName = prevNameVal || (prevDraftSnap && prevDraftSnap.name) || '';
+      global.refreshProfileDocStatus(docKey, restoredUrl, restoredName);
+      const curUrlEl = document.getElementById('profDocUrl_' + docKey);
+      const curNameEl = document.getElementById('profDocName_' + docKey);
+      if (curUrlEl) curUrlEl.value = prevUrlVal;
+      if (curNameEl) curNameEl.value = prevNameVal;
+      if (prevUrlEl && prevUrlEl !== curUrlEl) prevUrlEl.value = prevUrlVal;
+      if (prevNameEl && prevNameEl !== curNameEl) prevNameEl.value = prevNameVal;
+      if (!keepErrorMeta) {
+        _setDocSyncMetaUi(docKey, prevMetaHtml, prevMetaWarn ? 'is-warn' : '');
+      }
+    };
+
     _setDocSyncMetaUi(docKey, '<span>Membaca berkas &amp; menyinkronkan data ke formulir...</span>');
     try {
       const rawDataUrl = await _readFileAsDataUrlPromise(file);
@@ -22255,9 +22392,29 @@ S. 2 dd 1 tab p.c
 
       const extractedText = await _extractTextFromProfileUpload(file, rawDataUrl);
       const parsed = parseProfileDocumentFields(docKey, extractedText, fileName);
+      if (parsed && Array.isArray(parsed.updates)) {
+        parsed.updates.forEach((u) => {
+          const fEl = document.getElementById(u.id);
+          if (fEl && !fEl.disabled && !fEl.readOnly) {
+            autoFieldSnaps.push({
+              el: fEl,
+              prevVal: fEl.value,
+              hadAutoCls: Boolean(fEl.classList && typeof fEl.classList.contains === 'function' && fEl.classList.contains('ons-field-autosynced'))
+            });
+          }
+        });
+      }
       const applied = _applyParsedProfileFieldsToForm(parsed);
 
       const syncRes = await _syncProfileChangesSilently(docKey);
+      if (syncRes && syncRes.rolledBack) {
+        restoreDocUploadUi(false);
+        global.toast(
+          'Gagal menyinkronkan berkas "' + fileName + '" ke server (' + (syncRes.cloudError || 'sinkronisasi ditolak') + '). Perubahan dibatalkan.',
+          'warn'
+        );
+        return;
+      }
       const localOk = Boolean(syncRes.localCacheSaved && !syncRes.localPayloadOmitted);
       let syncTag;
       let isCacheWarn = false;
@@ -22302,8 +22459,11 @@ S. 2 dd 1 tab p.c
         );
       }
     } catch (e) {
+      restoreDocUploadUi(true);
       _setDocSyncMetaUi(docKey, `<span>Gagal membaca atau menyinkronkan berkas: ${S().esc((e && e.message) || 'Error')}</span>`, 'is-warn');
       ONSStore.toast((e && e.message) || 'Gagal membaca berkas.', 'err');
+    } finally {
+      try { if (inputEl) inputEl.value = ''; } catch (_) {}
     }
   };
 
@@ -23161,11 +23321,19 @@ S. 2 dd 1 tab p.c
         }
         const res = S().restoreFullBackupJson(rawText);
         if (inputEl) inputEl.value = '';
-        global.toast(`Data berhasil dipulihkan (${res.keysRestored} bagian data)! Memuat ulang sistem...`, 'ok');
-        if (typeof global.bootLoadState === 'function') {
-          await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+        const isDemoMode = Boolean(API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
+        if (isDemoMode) {
+          if (S().AppState) S().AppState._isLocalBackupPreview = false;
+          global.toast(`Data berhasil dipulihkan (${res.keysRestored} bagian data)! Memuat ulang sistem...`, 'ok');
+          if (typeof global.bootLoadState === 'function') {
+            await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+          } else if (typeof global.renderActiveView === 'function') {
+            global.renderActiveView();
+          }
         } else {
-          global.renderActiveView();
+          if (S().AppState) S().AppState._isLocalBackupPreview = true;
+          if (typeof global.renderActiveView === 'function') global.renderActiveView();
+          global.toast(`Data berhasil dipulihkan (${res.keysRestored} bagian data) pada sesi lokal ini (database Cloud Sheets tidak ditimpa).`, 'ok');
         }
       } catch (e) {
         if (inputEl) inputEl.value = '';
@@ -23351,9 +23519,9 @@ S. 2 dd 1 tab p.c
 
   function _clearTransactionalCachesAfterReset(st, opts) {
     const clearMaster = Boolean(opts && opts.clearMaster);
-    const clearJadwal = !opts || opts.clearJadwal !== false;
-    const clearPayroll = !opts || opts.clearPayroll !== false;
-    const clearPriceLog = !opts || opts.clearPriceLog !== false;
+    const clearJadwal = Boolean(opts && opts.clearJadwal === true);
+    const clearPayroll = Boolean(opts && opts.clearPayroll === true);
+    const clearPriceLog = Boolean(clearMaster || (opts && opts.clearPriceLog === true));
     const txKeys = [
       'ons_lost_sales_v10', 'ons_lost_sales_v1', 'ons_pos_lost_sales', 'ons_dash_lost_sales_v1',
       'ONS_MANUAL_UTANG_V1', 'ONS_MANUAL_PIUTANG_V1', 'ONS_TTF_PIUTANG_V1',
@@ -23445,7 +23613,10 @@ S. 2 dd 1 tab p.c
         kvClearKeys.forEach((kvK) => {
           st.sharedSync[kvK] = [];
         });
-        ['payroll_config', 'sp_preview_config', 'adj_meta'].forEach((kvObj) => {
+        const kvObjClearKeys = ['adj_meta'];
+        if (clearPayroll) kvObjClearKeys.push('payroll_config');
+        if (opts && opts.clearSpPreview === true) kvObjClearKeys.push('sp_preview_config');
+        kvObjClearKeys.forEach((kvObj) => {
           st.sharedSync[kvObj] = {};
         });
         if (clearJadwal && st.sharedSync.extra_master_meta && typeof st.sharedSync.extra_master_meta === 'object') {
@@ -23538,7 +23709,7 @@ S. 2 dd 1 tab p.c
     try {
       const res = await API().callApi('system.factoryReset', { demo_mode: 'restore_demo' }, { isWrite: true });
       const st = S().AppState;
-      _clearTransactionalCachesAfterReset(st, { clearMaster: false });
+      _clearTransactionalCachesAfterReset(st, { clearMaster: false, clearJadwal: true });
       if (st) st._factoryResetClean = false;
       _resetCfaModuleCaches();
       if (typeof global.onsResetViewDrafts === 'function') {
@@ -24236,7 +24407,9 @@ S. 2 dd 1 tab p.c
     _calcSaleNetOmzetFin,
     _resolveEffectiveStatusPkp,
     _computeShiftReconciliationData,
-    _resolveJurnalAkunId
+    _resolveJurnalAkunId,
+    _localYmdFin,
+    _clearTransactionalCachesAfterReset
   };
 
   function _applyDosagePreset(p) {
@@ -25207,21 +25380,30 @@ S. 2 dd 1 tab p.c
     // 2. Directly update store profile & sinkron ke backend (rollback bila profil.save gagal)
     if (typeof S === 'function' && S().getStoreProfile && S().setStoreProfile) {
       const curProf = S().getStoreProfile();
-      const updatedProf = Object.assign({}, curProf, {
-        latitude: lat || curProf.latitude,
-        longitude: lng || curProf.longitude,
-        alamat_usaha: alamat || curProf.alamat_usaha,
-        kelurahan: kel || curProf.kelurahan,
-        kecamatan: kec || curProf.kecamatan,
-        kota: kota || curProf.kota,
-        provinsi: prov || curProf.provinsi,
-        kode_pos: kodePos || curProf.kode_pos
-      });
+      const defBrGps = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+      const sesGps = (typeof API === 'function' && API() && typeof API().getSession === 'function') ? API().getSession() : null;
+      const rawGpsCab = String((S().AppState && S().AppState.cabangId) || (sesGps && sesGps.cabang_id) || curProf.cabang_id || defBrGps).trim() || defBrGps;
+      const activeGpsCab = rawGpsCab.toUpperCase() === 'ALL' ? defBrGps : rawGpsCab;
+      const gpsPayload = {
+        cabang_id: activeGpsCab,
+        latitude: lat || curProf.latitude || '',
+        longitude: lng || curProf.longitude || '',
+        alamat_usaha: alamat || curProf.alamat_usaha || '',
+        kelurahan: kel || curProf.kelurahan || '',
+        kecamatan: kec || curProf.kecamatan || '',
+        kota: kota || curProf.kota || '',
+        provinsi: prov || curProf.provinsi || '',
+        kode_pos: kodePos || curProf.kode_pos || ''
+      };
+      const updatedProf = Object.assign({}, curProf, gpsPayload);
       S().setStoreProfile(updatedProf);
 
       if (typeof API === 'function' && API() && typeof API().callApi === 'function') {
         try {
-          await API().callApi('profil.save', updatedProf, { isWrite: true });
+          const gpsRes = await API().callApi('profil.save', gpsPayload, { isWrite: true });
+          if (gpsRes && gpsRes.ok === false) {
+            throw new Error(gpsRes.message || gpsRes.error || 'Gagal menyimpan titik GPS ke server.');
+          }
         } catch (err) {
           S().setStoreProfile(curProf);
           Object.keys(prevDomVals).forEach((id) => {

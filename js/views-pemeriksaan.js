@@ -115,49 +115,102 @@
     return 'GDS Sewaktu < 140 mg/dL';
   }
 
-  function _todayIso() {
-    if (S() && S().localYmd) return S().localYmd(0);
-    const d = new Date();
+  function _witaClockPem(dt) {
+    if (S() && typeof S()._witaClock === 'function') {
+      const c = S()._witaClock(dt);
+      if (c) return c;
+    }
+    const d = (dt instanceof Date) ? dt : (dt !== undefined && dt !== null && dt !== '' ? new Date(dt) : new Date());
+    if (isNaN(d.getTime())) return null;
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+      const hh = parts.hour === '24' ? '00' : (parts.hour || '00');
+      if (parts.year && parts.month && parts.day) {
+        return {
+          year: parts.year,
+          month: parts.month,
+          day: parts.day,
+          hour: hh,
+          minute: parts.minute || '00',
+          second: parts.second || '00',
+          ymd: `${parts.year}-${parts.month}-${parts.day}`,
+          hm: `${hh}:${parts.minute || '00'}`,
+          hms: `${hh}:${parts.minute || '00'}:${parts.second || '00'}`
+        };
+      }
+    } catch (_) {}
+    const w = new Date(d.getTime() + 8 * 3600000);
     const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    const yr = String(w.getUTCFullYear());
+    const mo = p(w.getUTCMonth() + 1);
+    const dy = p(w.getUTCDate());
+    const hh = p(w.getUTCHours());
+    const mm = p(w.getUTCMinutes());
+    const ss = p(w.getUTCSeconds());
+    return { year: yr, month: mo, day: dy, hour: hh, minute: mm, second: ss, ymd: `${yr}-${mo}-${dy}`, hm: `${hh}:${mm}`, hms: `${hh}:${mm}:${ss}` };
+  }
+
+  function _todayIso() {
+    if (S() && S().witaYmd) return S().witaYmd(0);
+    if (S() && S().localYmd) return S().localYmd(0);
+    const c = _witaClockPem(new Date());
+    return c ? c.ymd : '';
   }
 
   function _toLocalYmd(val) {
     if (!val) return '';
+    if (val instanceof Date) {
+      const c = _witaClockPem(val);
+      return c ? c.ymd : '';
+    }
     const raw = String(val).trim();
+    if (!raw) return '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
     if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
       return raw.slice(0, 10);
     }
-    const dt = new Date(val);
-    if (!isNaN(dt.getTime())) {
-      const p = (n) => String(n).padStart(2, '0');
-      return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
+    if (S() && typeof S().witaYmdFromIso === 'function') {
+      const w = S().witaYmdFromIso(raw);
+      if (w) return w;
     }
+    const c = _witaClockPem(raw);
+    if (c) return c.ymd;
     return raw.slice(0, 10);
   }
 
   function _toLocalDateTime(val) {
     if (!val) return '';
+    if (val instanceof Date) {
+      const c = _witaClockPem(val);
+      return c ? `${c.ymd} ${c.hm}` : '';
+    }
     const raw = String(val).trim();
+    if (!raw) return '';
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
     if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(raw) && !raw.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(raw)) {
       return raw.slice(0, 16).replace('T', ' ');
     }
-    const dt = new Date(val);
-    if (!isNaN(dt.getTime())) {
-      const p = (n) => String(n).padStart(2, '0');
-      return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}`;
-    }
+    const c = _witaClockPem(raw);
+    if (c) return `${c.ymd} ${c.hm}`;
     return raw.slice(0, 16).replace('T', ' ');
   }
 
   function _addDaysIso(days) {
-    if (S() && S().localYmd) return S().localYmd(Number(days || 0));
-    const d = new Date();
-    d.setDate(d.getDate() + Number(days || 0));
-    const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    const off = Number(days || 0);
+    if (S() && S().witaYmd) return S().witaYmd(off);
+    if (S() && S().localYmd) return S().localYmd(off);
+    const c = _witaClockPem(new Date(Date.now() + off * 86400000));
+    return c ? c.ymd : '';
   }
 
   function _calcDiffDays(fromIso, toIso) {
@@ -1365,7 +1418,7 @@
       biaya_cek: Number(val('chkBiaya') || 0),
       petugas: val('chkPetugas') || (S().AppState.user && S().AppState.user.nama_lengkap) || 'Apoteker Penanggung Jawab',
       informed_consent: document.getElementById('chkInformedConsent') ? document.getElementById('chkInformedConsent').checked : true,
-      tanggal: (existingRec && existingRec.tanggal) || (S().witaIsoNow ? S().witaIsoNow() : (() => { const d = new Date(); const ymd = S().localYmd ? S().localYmd(0) : (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); return `${ymd}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}+08:00`; })())
+      tanggal: (existingRec && existingRec.tanggal) || (S().witaIsoNow ? S().witaIsoNow() : (() => { const c = _witaClockPem(new Date()); return c ? `${c.ymd}T${c.hms}+08:00` : ''; })())
     };
     const ev = evalPemeriksaanStatus(draft);
     draft.imt_bmi = ev.imt_bmi;
@@ -1678,7 +1731,8 @@
       keluhan: mbr.penyakit_kronis && mbr.penyakit_kronis !== '-' ? ('Kontrol rutin: ' + mbr.penyakit_kronis) : ''
     });
     if (mbr.tgl_lahir && /^\d{4}-\d{2}-\d{2}/.test(mbr.tgl_lahir)) {
-      const age = Math.max(1, new Date().getFullYear() - Number(mbr.tgl_lahir.slice(0, 4)));
+      const wYear = Number(_todayIso().slice(0, 4)) || new Date().getFullYear();
+      const age = Math.max(1, wYear - Number(mbr.tgl_lahir.slice(0, 4)));
       const uEl = document.getElementById('chkUsia');
       if (uEl && age < 120) uEl.value = String(age);
     }
@@ -2516,8 +2570,15 @@
       ? stEv.red_flag_reasons
       : ['Hasil pemeriksaan POCT berada di luar rentang aman dan memerlukan pemeriksaan diagnostik / penanganan dokter segera.'];
 
-    const noSurat = 'RUJUK/' + (rec.id_periksa || '000') + '/' + new Date().getFullYear();
-    const tglSurat = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+    const noSurat = 'RUJUK/' + (rec.id_periksa || '000') + '/' + (_todayIso().slice(0, 4) || new Date().getFullYear());
+    const tglSurat = (() => {
+      try {
+        return new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
+      } catch (_) {
+        const c = _witaClockPem(new Date());
+        return c ? c.ymd : new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+      }
+    })();
 
     const html = `<div style="max-width:760px;margin:0 auto;font-family:'Times New Roman',Times,serif;color:#0F172A;padding:24px 30px;background:#FFFFFF;line-height:1.6;">
       <!-- KOP RESMI APOTEK -->
@@ -2640,7 +2701,7 @@
         </div>
         <div style="text-align:right;font-size:10px;">
           <div>Kategori: <b>${S().esc(subTab.toUpperCase())}</b></div>
-          <div>Dicetak: ${S().esc(new Date().toLocaleString('id-ID'))}</div>
+          <div>Dicetak: ${S().esc((() => { try { return new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) + ' WITA'; } catch (_) { const c = _witaClockPem(new Date()); return c ? `${c.day}/${c.month}/${c.year} ${c.hms} WITA` : new Date().toLocaleString('id-ID'); } })())}</div>
           <div>Total Baris: <b>${list.length} Pemeriksaan</b></div>
         </div>
       </div>

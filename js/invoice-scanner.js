@@ -217,16 +217,30 @@
     return '';
   }
 
+  function _witaYmdInvScan(dt) {
+    const d = dt instanceof Date ? dt : new Date(dt || Date.now());
+    if (isNaN(d.getTime())) return '';
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+      if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
+    } catch (_) {}
+    const w = new Date(d.getTime() + 8 * 3600000);
+    return `${w.getUTCFullYear()}-${pad2(w.getUTCMonth() + 1)}-${pad2(w.getUTCDate())}`;
+  }
+
   function addDaysToIso(baseIso, days) {
-    let dt;
+    const off = Number(days || 0);
     if (baseIso && /^\d{4}-\d{2}-\d{2}$/.test(baseIso)) {
       const parts = baseIso.split('-').map(Number);
-      dt = new Date(parts[0], parts[1] - 1, parts[2] + Number(days || 0));
-    } else {
-      dt = new Date();
-      dt.setDate(dt.getDate() + Number(days || 0));
+      const dtUtc = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + off));
+      return `${dtUtc.getUTCFullYear()}-${pad2(dtUtc.getUTCMonth() + 1)}-${pad2(dtUtc.getUTCDate())}`;
     }
-    return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+    if (global.ONSStore && typeof global.ONSStore.witaYmd === 'function') {
+      return global.ONSStore.witaYmd(off);
+    }
+    return _witaYmdInvScan(new Date(Date.now() + off * 86400000));
   }
 
   function parseIdMoney(numStr) {
@@ -893,10 +907,13 @@
     }
 
     const resolvedSatuan = matchedObat ? baseUnit : (detectedUnit || '');
+    const witaYear = (global.ONSStore && typeof global.ONSStore.witaYmd === 'function')
+      ? global.ONSStore.witaYmd(0).slice(0, 4)
+      : _witaYmdInvScan(new Date()).slice(0, 4);
     return {
       id_obat: (matchedObat && matchedObat.id_obat) || '',
       nama_dagang: (matchedObat && matchedObat.nama_dagang) || '',
-      no_batch: noBatch || ('B-' + new Date().getFullYear() + '-SCAN'),
+      no_batch: noBatch || ('B-' + witaYear + '-SCAN'),
       tgl_kadaluarsa: tglEd || '',
       ed_missing: !tglEd,
       raw_qty: rawQty,

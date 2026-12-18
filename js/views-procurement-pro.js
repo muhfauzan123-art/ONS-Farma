@@ -41,15 +41,31 @@
     }
   }
 
+  function _witaYmdSpFallback(offsetDays, baseDt) {
+    const dt = baseDt instanceof Date ? baseDt : new Date(Date.now() + (Number(offsetDays) || 0) * 86400000);
+    if (isNaN(dt.getTime())) return '';
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(dt).forEach((p) => { parts[p.type] = p.value; });
+      if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
+    } catch (_) {}
+    const w = new Date(dt.getTime() + 8 * 3600000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${w.getUTCFullYear()}-${pad(w.getUTCMonth() + 1)}-${pad(w.getUTCDate())}`;
+  }
+
   // ==========================
   // STATE INTERNAL MODUL & QUICK PILL HELPERS
   // ==========================
   global.setSpQuickPill = (type, val) => {
     if (type === 'STATUS') {
-      spFilterStatus = val || 'SEMUA';
-      if (val !== 'SEMUA') spFilterGol = 'SEMUA';
+      const nextSt = (!val || String(val).toUpperCase() === 'ALL') ? 'SEMUA' : val;
+      spFilterStatus = nextSt;
+      spFilterGol = 'SEMUA';
     } else if (type === 'GOL') {
-      spFilterGol = val || 'SEMUA';
+      const nextGol = (!val || String(val).toUpperCase() === 'ALL') ? 'SEMUA' : val;
+      spFilterGol = nextGol;
       spFilterStatus = 'SEMUA';
     } else if (type === 'DRAFT') {
       if (typeof global.openSpDraftModal === 'function') global.openSpDraftModal();
@@ -61,9 +77,9 @@
   };
 
   global.setSpQuickDate = (preset) => {
-    const today = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const isoToday = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+    const isoToday = (S() && typeof S().witaYmd === 'function')
+      ? S().witaYmd(0)
+      : (S() && typeof S().localYmd === 'function' ? S().localYmd(0) : _witaYmdSpFallback(0));
 
     if (preset === 'ALL') {
       spDateFrom = '';
@@ -72,11 +88,10 @@
       spDateFrom = isoToday;
       spDateTo = isoToday;
     } else if (preset === '7D') {
-      const d7 = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-      spDateFrom = `${d7.getFullYear()}-${pad(d7.getMonth() + 1)}-${pad(d7.getDate())}`;
+      spDateFrom = (S() && typeof S().witaYmd === 'function') ? S().witaYmd(-7) : _witaYmdSpFallback(-7);
       spDateTo = isoToday;
     } else if (preset === 'MONTH') {
-      spDateFrom = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`;
+      spDateFrom = `${isoToday.slice(0, 7)}-01`;
       spDateTo = isoToday;
     }
     if (typeof global.playFeedback === 'function') global.playFeedback('key');
@@ -554,10 +569,33 @@
     const st = S().AppState;
     const pbf = (st.supplierPbf || []).find((p) => p.id_pbf === pbfIdOrName || p.nama_pbf === pbfIdOrName);
     const termin = Number((pbf && pbf.termin_hari) || 30);
-    const baseMs = baseDate ? new Date(baseDate).getTime() : Date.now();
+    let baseMs = Date.now();
+    if (baseDate instanceof Date) {
+      if (!isNaN(baseDate.getTime())) baseMs = baseDate.getTime();
+    } else if (typeof baseDate === 'string' && baseDate.trim()) {
+      const s = baseDate.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+        baseMs = new Date(s + 'T00:00:00+08:00').getTime();
+      } else if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(s) && !s.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(s)) {
+        baseMs = new Date(s.replace(' ', 'T') + '+08:00').getTime();
+      } else {
+        const parsed = new Date(s).getTime();
+        if (Number.isFinite(parsed)) {
+          baseMs = parsed;
+        } else if (S() && typeof S().normalizeDateIso === 'function') {
+          const norm = S().normalizeDateIso(s);
+          if (norm) baseMs = new Date(norm + 'T00:00:00+08:00').getTime();
+        }
+      }
+    } else if (baseDate) {
+      const parsed = new Date(baseDate).getTime();
+      if (Number.isFinite(parsed)) baseMs = parsed;
+    }
     const validMs = Number.isFinite(baseMs) ? baseMs : Date.now();
     const dt = new Date(validMs + termin * 86400000);
-    return (S() && S().localYmd) ? S().localYmd(dt) : dt.toISOString().slice(0, 10);
+    return (S() && typeof S().witaYmdFromIso === 'function')
+      ? S().witaYmdFromIso(dt)
+      : (S() && typeof S().localYmd === 'function' ? S().localYmd(dt) : _witaYmdSpFallback(0, dt));
   }
 
   let priceTargetMargin = 25;

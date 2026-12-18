@@ -448,22 +448,103 @@
     return fallback || '';
   }
 
+  let _witaClockFmt = null;
+  function _getWitaClockFmt() {
+    if (_witaClockFmt !== null) return _witaClockFmt;
+    try {
+      _witaClockFmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+    } catch (_) {
+      _witaClockFmt = false;
+    }
+    return _witaClockFmt;
+  }
+
+  function _witaClock(dt) {
+    const d = (dt instanceof Date) ? dt : (dt !== undefined && dt !== null && dt !== '' ? new Date(dt) : new Date());
+    if (isNaN(d.getTime())) return null;
+    try {
+      const fmt = _getWitaClockFmt();
+      if (fmt) {
+        const parts = {};
+        fmt.formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
+        const hh = parts.hour === '24' ? '00' : (parts.hour || '00');
+        if (parts.year && parts.month && parts.day) {
+          return {
+            year: parts.year,
+            month: parts.month,
+            day: parts.day,
+            hour: hh,
+            minute: parts.minute || '00',
+            second: parts.second || '00',
+            ymd: `${parts.year}-${parts.month}-${parts.day}`,
+            hm: `${hh}:${parts.minute || '00'}`,
+            hms: `${hh}:${parts.minute || '00'}:${parts.second || '00'}`
+          };
+        }
+      }
+    } catch (_) {}
+    const w = new Date(d.getTime() + (8 * 3600000));
+    const yr = String(w.getUTCFullYear());
+    const mo = _pad2Date(w.getUTCMonth() + 1);
+    const dy = _pad2Date(w.getUTCDate());
+    const hh = _pad2Date(w.getUTCHours());
+    const mm = _pad2Date(w.getUTCMinutes());
+    const ss = _pad2Date(w.getUTCSeconds());
+    return {
+      year: yr,
+      month: mo,
+      day: dy,
+      hour: hh,
+      minute: mm,
+      second: ss,
+      ymd: `${yr}-${mo}-${dy}`,
+      hm: `${hh}:${mm}`,
+      hms: `${hh}:${mm}:${ss}`
+    };
+  }
+
   function formatTgl(iso, withTime) {
     if (!iso) return '-';
     try {
-      const raw = String(iso).trim();
-      const dt = (raw.includes('T') || /\d{2}:\d{2}/.test(raw))
-        ? new Date(raw)
-        : (() => {
-            const norm = normalizeDateIso(raw);
-            return norm ? new Date(norm + 'T00:00:00') : new Date(raw);
-          })();
-      if (isNaN(dt.getTime())) return raw.slice(0, 10);
-      if (withTime) {
-        return dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
-          dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      let dt;
+      if (iso instanceof Date) {
+        dt = iso;
+      } else {
+        const raw = String(iso).trim();
+        if (!raw) return '-';
+        if (raw.includes('T') || /\d{2}:\d{2}/.test(raw)) {
+          if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(raw)) {
+            dt = new Date(raw.replace(' ', 'T') + '+08:00');
+          } else {
+            dt = new Date(raw);
+          }
+        } else {
+          const norm = normalizeDateIso(raw);
+          dt = norm ? new Date(norm + 'T00:00:00+08:00') : new Date(raw);
+        }
+        if (isNaN(dt.getTime())) return raw.slice(0, 10);
       }
-      return dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+      if (isNaN(dt.getTime())) return '-';
+      try {
+        if (withTime) {
+          return dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' }) + ' ' +
+            dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Makassar' });
+        }
+        return dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Makassar' });
+      } catch (_) {
+        const c = _witaClock(dt);
+        if (!c) return String(iso).slice(0, 10);
+        return withTime ? `${c.day}-${c.month}-${c.year} ${c.hm}` : `${c.day}-${c.month}-${c.year}`;
+      }
     } catch (e) { return String(iso).slice(0, 10); }
   }
 
@@ -481,9 +562,14 @@
   }
 
   function _localYmd(dt) {
-    const d = dt instanceof Date ? dt : new Date(dt || Date.now());
-    if (isNaN(d.getTime())) return '';
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (dt === null || dt === undefined || dt === '') return witaYmd(0);
+    if (dt instanceof Date) return _witaYmdFromDate(dt);
+    if (typeof dt === 'string') {
+      const norm = normalizeDateIso(dt);
+      if (norm) return norm;
+    }
+    const d = new Date(dt);
+    return isNaN(d.getTime()) ? '' : _witaYmdFromDate(d);
   }
 
   let _nowCache = { ts: 0, iso: '' };
@@ -524,14 +610,8 @@
 
   function _witaYmdFromDate(dt) {
     if (!(dt instanceof Date) || isNaN(dt.getTime())) return '';
-    try {
-      const parts = {};
-      new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit', day: '2-digit' })
-        .formatToParts(dt).forEach((p) => { parts[p.type] = p.value; });
-      if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
-    } catch (_) {}
-    const w = new Date(dt.getTime() + (8 * 3600000));
-    return `${w.getUTCFullYear()}-${_pad2Date(w.getUTCMonth() + 1)}-${_pad2Date(w.getUTCDate())}`;
+    const c = _witaClock(dt);
+    return c ? c.ymd : '';
   }
 
   function localYmd(dtOrOffsetDays) {
@@ -539,8 +619,7 @@
       return witaYmd(Math.trunc(dtOrOffsetDays));
     }
     if (dtOrOffsetDays instanceof Date) {
-      if (isNaN(dtOrOffsetDays.getTime())) return '';
-      return `${dtOrOffsetDays.getFullYear()}-${_pad2Date(dtOrOffsetDays.getMonth() + 1)}-${_pad2Date(dtOrOffsetDays.getDate())}`;
+      return _witaYmdFromDate(dtOrOffsetDays);
     }
     if (typeof dtOrOffsetDays === 'string') {
       const trimmed = dtOrOffsetDays.trim();
@@ -551,35 +630,26 @@
   }
 
   function localYm(dt) {
-    if (dt instanceof Date && !isNaN(dt.getTime())) return localYmd(dt).slice(0, 7);
+    if (dt instanceof Date) return isNaN(dt.getTime()) ? '' : _witaYmdFromDate(dt).slice(0, 7);
+    if (typeof dt === 'string' && dt.trim()) {
+      const iso = witaYmdFromIso(dt);
+      if (iso) return iso.slice(0, 7);
+    }
     return witaYmd(0).slice(0, 7);
   }
 
   function localDateTime(dt) {
-    const d = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
-    return `${d.getFullYear()}-${_pad2Date(d.getMonth() + 1)}-${_pad2Date(d.getDate())} ${_pad2Date(d.getHours())}:${_pad2Date(d.getMinutes())}`;
+    const d = (dt instanceof Date && !isNaN(dt.getTime()))
+      ? dt
+      : (typeof dt === 'string' && dt.trim() && !isNaN(new Date(dt).getTime()) ? new Date(dt) : new Date());
+    const c = _witaClock(d);
+    return c ? `${c.ymd} ${c.hm}` : '';
   }
 
   function witaIsoNow(dt) {
     const d = (dt instanceof Date && !isNaN(dt.getTime())) ? dt : new Date();
-    try {
-      const parts = {};
-      new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Asia/Makassar',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false
-      }).formatToParts(d).forEach((p) => { parts[p.type] = p.value; });
-      const hh = parts.hour === '24' ? '00' : (parts.hour || '00');
-      return `${parts.year}-${parts.month}-${parts.day}T${hh}:${parts.minute}:${parts.second}+08:00`;
-    } catch (_) {
-      const w = new Date(d.getTime() + (8 * 3600000));
-      return `${w.getUTCFullYear()}-${_pad2Date(w.getUTCMonth() + 1)}-${_pad2Date(w.getUTCDate())}T${_pad2Date(w.getUTCHours())}:${_pad2Date(w.getUTCMinutes())}:${_pad2Date(w.getUTCSeconds())}+08:00`;
-    }
+    const c = _witaClock(d);
+    return c ? `${c.ymd}T${c.hms}+08:00` : '';
   }
 
   /**
@@ -618,7 +688,7 @@
   function _normalizeDateIsoUncached(val) {
     if (val === null || val === undefined) return '';
     if (val instanceof Date) {
-      return isNaN(val.getTime()) ? '' : `${val.getFullYear()}-${_pad2Date(val.getMonth() + 1)}-${_pad2Date(val.getDate())}`;
+      return _witaYmdFromDate(val);
     }
     if (typeof val === 'number' && isFinite(val) && val > 20000 && val < 90000) {
       const dt = new Date(Math.round((val - 25569) * 86400000));
@@ -667,7 +737,8 @@
     if (m) {
       let dy = Number(m[1]), mo = Number(m[2]);
       const yy = Number(m[3]);
-      const curYy = new Date().getFullYear() % 100;
+      const wClock = _witaClock(new Date());
+      const curYy = (wClock ? Number(wClock.year) : new Date().getFullYear()) % 100;
       const yr = yy <= (curYy + 15) ? (2000 + yy) : (1900 + yy);
       if (mo > 12 && dy <= 12) { const tmp = dy; dy = mo; mo = tmp; }
       if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 && isCalYmd(yr, mo, dy)) {
@@ -704,8 +775,9 @@
     }
     // Native fallback
     const parsed = new Date(raw);
-    if (!isNaN(parsed.getTime()) && parsed.getFullYear() >= 1970) {
-      return `${parsed.getFullYear()}-${_pad2Date(parsed.getMonth() + 1)}-${_pad2Date(parsed.getDate())}`;
+    const wParsed = !isNaN(parsed.getTime()) ? _witaClock(parsed) : null;
+    if (wParsed && Number(wParsed.year) >= 1970) {
+      return wParsed.ymd;
     }
     return '';
   }
@@ -806,10 +878,10 @@
   function daysUntil(dateStr, refDateStr) {
     if (!dateStr) return 9999;
     const todayIso = _getNowCache().iso || witaYmd(0);
-    let nowTs = new Date(todayIso + 'T00:00:00').getTime();
+    let nowTs = new Date(todayIso + 'T00:00:00+08:00').getTime();
     const refIso = refDateStr ? normalizeDateIso(refDateStr) : '';
     if (refIso) {
-      const refMs = new Date(refIso + 'T00:00:00').getTime();
+      const refMs = new Date(refIso + 'T00:00:00+08:00').getTime();
       if (!isNaN(refMs)) nowTs = refMs;
     }
     const isPrim = !refIso && (typeof dateStr === 'string' || typeof dateStr === 'number');
@@ -823,7 +895,7 @@
     const iso = normalizeDateIso(dateStr);
     let res = 9999;
     if (iso) {
-      const ms = new Date(iso + 'T00:00:00').getTime() - nowTs;
+      const ms = new Date(iso + 'T00:00:00+08:00').getTime() - nowTs;
       if (!isNaN(ms)) {
         res = Math.round(ms / 86400000);
         if (Object.is(res, -0) || res === 0) res = 0;
@@ -3412,7 +3484,14 @@
     const siaNo = prof.no_sia || '-';
     const alamatLine = [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ');
     const userName = (AppState.user && AppState.user.nama_lengkap) || prof.nama_pemilik || 'Petugas Apotek';
-    const stampText = new Date().toLocaleString('id-ID');
+    const stampText = (() => {
+      try {
+        return new Date().toLocaleString('id-ID', { timeZone: 'Asia/Makassar' }) + ' WITA';
+      } catch (_) {
+        const c = _witaClock(new Date());
+        return c ? `${c.day}/${c.month}/${c.year} ${c.hms} WITA` : new Date().toLocaleString('id-ID');
+      }
+    })();
     const colCount = Math.max(1, normHeaders.length);
     const lastCol = _xlsxColLetter(colCount - 1);
     const hasSum = normHeaders.some((h) => h.sum === true) && cleanRows.length > 0;
@@ -3639,7 +3718,7 @@
           <tr>
             <td style="width:65%;vertical-align:bottom;border:0;padding:0;">Dokumen dihasilkan secara otomatis oleh Sistem ${esc(usahaNama)}.</td>
             <td style="width:35%;text-align:center;vertical-align:bottom;border:0;padding:0;">
-              <div>${esc(prof.kota || 'Lokasi Apotek')}, ${esc(new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))}</div>
+              <div>${esc(prof.kota || 'Lokasi Apotek')}, ${esc((() => { try { return new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' }); } catch (_) { const c = _witaClock(new Date()); return c ? c.ymd : ''; } })())}</div>
               <div style="height:28px;"></div>
               <div style="font-weight:700;color:#0F172A;text-decoration:underline;">${esc(prof.nama_pemilik || 'Apoteker Penanggung Jawab')}</div>
               <div>SIPA: ${esc(prof.sipa_pemilik || '-')}</div>
@@ -4272,7 +4351,7 @@
    */
   function buildOwnerDailyDigestText(dateIso, shiftObj) {
     const prof = getStoreProfile();
-    const todayIso = dateIso || _localYmd(new Date());
+    const todayIso = dateIso || witaYmd(0);
     const tglDisp = formatEd(todayIso);
     const activeCab = AppState.cabangId || 'ONS-01';
     const inBr = (rec) => !rec || activeCab === 'ALL' || !rec.cabang_id || String(rec.cabang_id) === activeCab;
@@ -4599,7 +4678,7 @@
       const hoursAgo = Math.max(0, Math.round(((Date.now() - ms) / 3600000) * 10) / 10);
       return {
         timestamp: ts,
-        isoDate: ts.slice(0, 10),
+        isoDate: witaYmdFromIso(ts) || ts.slice(0, 10),
         filename: obj.filename || '',
         label: formatTgl(ts, true),
         hoursAgo,
@@ -4610,13 +4689,24 @@
     }
   }
 
+  const _BACKUP_EXCLUDED_KEYS = new Set([
+    'ons_farma_v10_session',
+    'ons_farma_v10_mode_override',
+    'ons_v10_epoch',
+    'ons_last_session_uid'
+  ]);
+  function _isProtectedBackupStorageKey(k) {
+    if (!k) return true;
+    return _BACKUP_EXCLUDED_KEYS.has(k) || k.indexOf('ons_swr_') === 0 || k.indexOf('ons_pub_receipt_') === 0;
+  }
+
   function buildFullBackupPayload() {
     const storageDump = {};
     try {
       if (typeof localStorage !== 'undefined') {
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
-          if (k && /^(ons_|ONS_)/.test(k)) {
+          if (k && /^(ons_|ONS_)/.test(k) && !_isProtectedBackupStorageKey(k)) {
             storageDump[k] = localStorage.getItem(k);
           }
         }
@@ -4625,7 +4715,7 @@
     const prof = getStoreProfile();
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.161.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.162.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -4652,9 +4742,8 @@
 
   function downloadFullBackupJson() {
     const payload = buildFullBackupPayload();
-    const now = new Date();
-    const pad2 = (n) => String(n).padStart(2, '0');
-    const stamp = `${pad2(now.getDate())}-${pad2(now.getMonth() + 1)}-${now.getFullYear()}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
+    const c = _witaClock(new Date()) || { day: '01', month: '01', year: '2026', hour: '00', minute: '00' };
+    const stamp = `${c.day}-${c.month}-${c.year}_${c.hour}${c.minute}`;
     const filename = `ONS_Farma_Backup_${stamp}.json`;
     const jsonStr = JSON.stringify(payload, null, 2);
     const blob = typeof Blob === 'function' ? new Blob([jsonStr], { type: 'application/json;charset=utf-8;' }) : jsonStr;
@@ -4680,18 +4769,29 @@
     let keysRestored = 0;
     if (typeof localStorage !== 'undefined') {
       Object.keys(parsed.storage).forEach((k) => {
-        if (/^(ons_|ONS_)/.test(k) && parsed.storage[k] !== null && parsed.storage[k] !== undefined) {
+        if (/^(ons_|ONS_)/.test(k) && !_isProtectedBackupStorageKey(k) && parsed.storage[k] !== null && parsed.storage[k] !== undefined) {
           localStorage.setItem(k, String(parsed.storage[k]));
           keysRestored++;
         }
       });
+      if (Object.prototype.hasOwnProperty.call(parsed.storage, PROFILE_CACHE_KEY)) {
+        AppState.storeProfile = loadCachedProfile();
+      }
+      if (Object.prototype.hasOwnProperty.call(parsed.storage, AUDIT_SYS_KEY)) {
+        AppState.auditSystem = loadCachedAuditSystem();
+      }
     }
     if (parsed.snapshot && typeof parsed.snapshot === 'object') {
       ['masterObat', 'stokBatch', 'penjualan', 'fakturPbf', 'supplierPbf', 'members', 'shiftHistory', 'mutasiStok'].forEach((k) => {
         if (Array.isArray(parsed.snapshot[k])) AppState[k] = parsed.snapshot[k];
       });
-      invalidateStockIndex();
     }
+    invalidateStockIndex();
+    try {
+      if (global.ONSApi && typeof global.ONSApi.clearCachedReads === 'function') {
+        global.ONSApi.clearCachedReads();
+      }
+    } catch (_) {}
     return {
       keysRestored,
       exportedAt: parsed.exported_at || '',
@@ -4745,9 +4845,7 @@
   // ============================================================================
   function getOwnerLeakageRadar(daysWindow = 1) {
     const winDays = Math.max(1, Number(daysWindow || 1));
-    const cutDt = new Date();
-    cutDt.setDate(cutDt.getDate() - (winDays - 1));
-    const cutoffIso = _localYmd(cutDt);
+    const cutoffIso = witaYmd(-(winDays - 1));
     const inWindow = (rawDate) => {
       const iso = normalizeDateIso(rawDate) || String(rawDate || '').slice(0, 10);
       if (!iso) return false;
@@ -4846,7 +4944,7 @@
 
   function markObatPriceChanged(idObat, oldPrice, newPrice) {
     if (!idObat) return;
-    const todayIso = _localYmd(new Date());
+    const todayIso = witaYmd(0);
     const log = getPriceChangedLog();
     log[idObat] = {
       id_obat: idObat,
@@ -4863,7 +4961,7 @@
   }
 
   function getTodayChangedPriceObatIds(dateIso) {
-    const targetIso = dateIso || _localYmd(new Date());
+    const targetIso = dateIso || witaYmd(0);
     const log = getPriceChangedLog();
     return Object.keys(log).filter((id) => log[id] && log[id].date === targetIso);
   }
@@ -4963,6 +5061,8 @@
     witaYmd,
     witaYm,
     witaYmdFromIso,
+    _witaClock,
+    _witaYmdFromDate,
     formatEd,
     invalidateStockIndex,
     getMasterObatMap,
