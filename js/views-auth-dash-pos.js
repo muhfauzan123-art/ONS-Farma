@@ -1386,7 +1386,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.166.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.167.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3745,7 +3745,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.166.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.167.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -6761,6 +6761,10 @@
     </div>`;
   }
   global.toggleDashAuditCheck = async (itemId, isChecked) => {
+    if (_isPreviewReadOnlyPos()) {
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      return false;
+    }
     const roleAudit = S().getRole ? S().getRole() : ((S().AppState.user && S().AppState.user.role) || 'Kasir');
     const canToggle = roleAudit === 'Pemilik' || roleAudit === 'APJ' || Boolean(S().canAccessSubTab && S().canAccessSubTab('settings', 'audit'));
     if (!canToggle) {
@@ -7759,8 +7763,9 @@
   }
 
   global.posSaveCarts = () => {
-    const key = _getPosCartScopeKey();
     const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) return false;
+    const key = _getPosCartScopeKey();
     if (!key || !st || typeof localStorage === 'undefined') return false;
     try {
       _posCartActiveScope = key;

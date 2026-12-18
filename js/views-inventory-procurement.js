@@ -267,11 +267,13 @@
       }
       return it;
     });
-    if (touchedLegacy) _writeJsonLsRaw(key, tagged);
+    const isPreview = Boolean(S() && S().AppState && S().AppState._isLocalBackupPreview);
+    if (touchedLegacy && !isPreview) _writeJsonLsRaw(key, tagged);
     const scope = _getInvDraftScope();
     return tagged.filter((it) => _isMatchingInvDraftScope(it, scope));
   }
   function _writeScopedDraftList(key, scopedArr) {
+    if (_isPreviewReadOnlyInv(false)) return false;
     const scope = _getInvDraftScope();
     const raw = _readJsonLsRaw(key, []);
     const existing = Array.isArray(raw) ? raw : [];
@@ -287,14 +289,17 @@
       Object.assign({}, it, { cabang_id: scope.cabang_id, id_user: scope.id_user })
     );
     _writeJsonLsRaw(key, stampedCurrent.concat(preservedOthers));
+    return true;
   }
   function _readJsonLs(key, fallback) {
     if (key === 'ONS_TRANSFER_DRAFTS_V1') return _readScopedDraftList(key);
     return _readJsonLsRaw(key, fallback);
   }
   function _writeJsonLs(key, val) {
+    if (_isPreviewReadOnlyInv(false)) return false;
     if (key === 'ONS_TRANSFER_DRAFTS_V1') return _writeScopedDraftList(key, val);
-    return _writeJsonLsRaw(key, val);
+    _writeJsonLsRaw(key, val);
+    return true;
   }
 
   const SALES_STAFF_KEY = 'ONS_SALES_STAFF_V1';
@@ -2221,26 +2226,49 @@
     [MASTER_PAJAK_KEY]: 'master_pajak'
   };
 
-  function _persistMasterRefList(lsKey, stateKey, list) {
+  async function _persistMasterRefList(lsKey, stateKey, list, opts) {
+    const st = S() && S().AppState;
+    const shouldThrow = !opts || opts.throwOnError !== false;
+    if (st && st._isLocalBackupPreview) {
+      const previewErr = new Error(_PREVIEW_READONLY_MSG_INV);
+      previewErr.statusCode = 403;
+      previewErr.code = 403;
+      previewErr.isPreviewBlocked = true;
+      if (shouldThrow) throw previewErr;
+      if (typeof global.toast === 'function') global.toast(_PREVIEW_READONLY_MSG_INV, 'warn');
+      return false;
+    }
     const prevLsRaw = (typeof localStorage !== 'undefined') ? localStorage.getItem(lsKey) : null;
     const prevState = Array.isArray(S().AppState[stateKey]) ? S().AppState[stateKey].slice() : S().AppState[stateKey];
+    const rollbackMasterRef = () => {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          if (prevLsRaw === null) localStorage.removeItem(lsKey);
+          else localStorage.setItem(lsKey, prevLsRaw);
+        }
+      } catch (_) {}
+      if (S() && S().AppState) S().AppState[stateKey] = prevState;
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
+    };
     _writeLocalList(lsKey, list);
-    S().AppState[stateKey] = list;
+    if (S() && S().AppState) S().AppState[stateKey] = list;
     const cloudKey = _MASTER_REF_CLOUD_KEYS[lsKey];
     if (cloudKey) {
-      _syncConfigPatchSafe({ [cloudKey]: list }, 'Data referensi', {
-        onRollback: () => {
-          try {
-            if (typeof localStorage !== 'undefined') {
-              if (prevLsRaw === null) localStorage.removeItem(lsKey);
-              else localStorage.setItem(lsKey, prevLsRaw);
-            }
-          } catch (_) {}
-          S().AppState[stateKey] = prevState;
-          if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      if (shouldThrow) {
+        if (typeof S().syncConfigPatch !== 'function') return list;
+        try {
+          await S().syncConfigPatch({ [cloudKey]: list });
+          return list;
+        } catch (e) {
+          rollbackMasterRef();
+          throw e;
         }
+      }
+      return _syncConfigPatchSafe({ [cloudKey]: list }, 'Data referensi', {
+        onRollback: rollbackMasterRef
       });
     }
+    return list;
   }
 
   let mdKategoriSearchQ = '';
@@ -2250,10 +2278,19 @@
   let mdKatPelangganSearchQ = '';
   let mdPajakSearchQ = '';
 
-  function _getMasterKategoriList() {
-    const list = _readLocalList(MASTER_KATEGORI_KEY);
+  function _getMasterRefOrDefault(lsKey, fallbackList) {
+    const list = _readLocalList(lsKey);
     if (list && list.length) return list;
-    const def = (S().DEFAULT_MASTER_KATEGORI ? S().DEFAULT_MASTER_KATEGORI.slice() : [
+    const def = Array.isArray(fallbackList) ? fallbackList.slice() : [];
+    const st = S() && S().AppState;
+    if (!(st && st._isLocalBackupPreview)) {
+      _writeLocalList(lsKey, def);
+    }
+    return def;
+  }
+
+  function _getMasterKategoriList() {
+    return _getMasterRefOrDefault(MASTER_KATEGORI_KEY, S().DEFAULT_MASTER_KATEGORI || [
       { id_kategori: 'KAT-001', nama_kategori: 'Obat Bebas', status: 'Aktif' },
       { id_kategori: 'KAT-002', nama_kategori: 'Obat Bebas Terbatas', status: 'Aktif' },
       { id_kategori: 'KAT-003', nama_kategori: 'Obat Keras', status: 'Aktif' },
@@ -2267,14 +2304,10 @@
       { id_kategori: 'KAT-011', nama_kategori: 'Perlengkapan Bayi & Ibu', status: 'Aktif' },
       { id_kategori: 'KAT-012', nama_kategori: 'Produk Konsumsi & Lainnya', status: 'Aktif' }
     ]);
-    _writeLocalList(MASTER_KATEGORI_KEY, def);
-    return def;
   }
 
   function _getMasterSatuanList() {
-    const list = _readLocalList(MASTER_SATUAN_KEY);
-    if (list && list.length) return list;
-    const def = (S().DEFAULT_MASTER_SATUAN ? S().DEFAULT_MASTER_SATUAN.slice() : [
+    return _getMasterRefOrDefault(MASTER_SATUAN_KEY, S().DEFAULT_MASTER_SATUAN || [
       { id_satuan: 'SAT-001', nama_satuan: 'Ampul', status: 'Aktif' },
       { id_satuan: 'SAT-002', nama_satuan: 'Batang', status: 'Aktif' },
       { id_satuan: 'SAT-003', nama_satuan: 'Biji', status: 'Aktif' },
@@ -2294,14 +2327,10 @@
       { id_satuan: 'SAT-017', nama_satuan: 'Pot', status: 'Aktif' },
       { id_satuan: 'SAT-018', nama_satuan: 'Pcs', status: 'Aktif' }
     ]);
-    _writeLocalList(MASTER_SATUAN_KEY, def);
-    return def;
   }
 
   function _getMasterRakList() {
-    const list = _readLocalList(MASTER_RAK_KEY);
-    if (list && list.length) return list;
-    const def = (S().DEFAULT_MASTER_RAK ? S().DEFAULT_MASTER_RAK.slice() : [
+    return _getMasterRefOrDefault(MASTER_RAK_KEY, S().DEFAULT_MASTER_RAK || [
       { id_rak: 'RAK-001', nama_rak: 'Gudang Utama - Rak 1', status: 'Aktif' },
       { id_rak: 'RAK-002', nama_rak: 'Gudang Utama - Rak 2', status: 'Aktif' },
       { id_rak: 'RAK-003', nama_rak: 'Gudang Utama - Rak 3', status: 'Aktif' },
@@ -2310,43 +2339,29 @@
       { id_rak: 'RAK-006', nama_rak: 'Chiller Kulkas (2-8°C Vaksin & Insulin)', status: 'Aktif' },
       { id_rak: 'RAK-007', nama_rak: 'Lemari Narkotika & Psikotropika (Double Lock)', status: 'Aktif' }
     ]);
-    _writeLocalList(MASTER_RAK_KEY, def);
-    return def;
   }
 
   function _getMasterGudangList() {
-    const list = _readLocalList(MASTER_GUDANG_KEY);
-    if (list && list.length) return list;
-    const def = (S().DEFAULT_MASTER_GUDANG ? S().DEFAULT_MASTER_GUDANG.slice() : [
+    return _getMasterRefOrDefault(MASTER_GUDANG_KEY, S().DEFAULT_MASTER_GUDANG || [
       { id_gudang: 'GDG-001', nama_gudang: 'Gudang Utama', status: 'Aktif' }
     ]);
-    _writeLocalList(MASTER_GUDANG_KEY, def);
-    return def;
   }
 
   function _getMasterKatPelangganList() {
-    const list = _readLocalList(MASTER_KAT_PELANGGAN_KEY);
-    if (list && list.length) return list;
-    const def = (S().DEFAULT_MASTER_KAT_PELANGGAN ? S().DEFAULT_MASTER_KAT_PELANGGAN.slice() : [
+    return _getMasterRefOrDefault(MASTER_KAT_PELANGGAN_KEY, S().DEFAULT_MASTER_KAT_PELANGGAN || [
       { id_kat_pelanggan: 'MKP-001', nama_kategori: 'Umum / Reguler', kode: 'REG', status: 'Aktif' },
       { id_kat_pelanggan: 'MKP-002', nama_kategori: 'Member Terapi Rutin', kode: 'RUTIN', status: 'Aktif' },
       { id_kat_pelanggan: 'MKP-003', nama_kategori: 'Pasien Klinik Mitra', kode: 'KLINIK', status: 'Aktif' },
       { id_kat_pelanggan: 'MKP-004', nama_kategori: 'Karyawan / Staf Apotek', kode: 'STAF', status: 'Aktif' },
       { id_kat_pelanggan: 'MKP-005', nama_kategori: 'VIP / Prioritas', kode: 'VIP', status: 'Aktif' }
     ]);
-    _writeLocalList(MASTER_KAT_PELANGGAN_KEY, def);
-    return def;
   }
 
   function _getMasterPajakList() {
-    const list = _readLocalList(MASTER_PAJAK_KEY);
-    if (list && list.length) return list;
-    const def = (S().DEFAULT_MASTER_PAJAK ? S().DEFAULT_MASTER_PAJAK.slice() : [
+    return _getMasterRefOrDefault(MASTER_PAJAK_KEY, S().DEFAULT_MASTER_PAJAK || [
       { id_pajak: 'TAX-001', nama_pajak: 'PPN', nilai_pajak: 11, status: 'Aktif' },
       { id_pajak: 'TAX-002', nama_pajak: 'Tanpa Pajak', nilai_pajak: 0, status: 'Aktif' }
     ]);
-    _writeLocalList(MASTER_PAJAK_KEY, def);
-    return def;
   }
 
   function _renderMasterKategoriSubTab() {
@@ -3221,9 +3236,27 @@
   };
 
   function _assertMasterRefWrite() {
+    if (_isPreviewReadOnlyInv()) return false;
     if (S().canSeeFinancialCost()) return true;
     if (global.toast) global.toast('Hanya Pemilik / Apoteker (APJ) yang berhak mengubah data master.', 'warn');
     return false;
+  }
+  async function _applyMasterRefChange(lsKey, stateKey, nextList, successMsg, failPrefix) {
+    const lockKey = 'masterRef:' + lsKey;
+    if (_invInflightLocks[lockKey]) return false;
+    return withInvLock(lockKey, async () => {
+      try {
+        await _persistMasterRefList(lsKey, stateKey, nextList, { throwOnError: true });
+        S().closeModal();
+        global.toast(successMsg, 'ok');
+        global.renderActiveView();
+        return true;
+      } catch (e) {
+        const msg = (e && e.message) ? String(e.message) : 'Koneksi terganggu';
+        global.toast(`${failPrefix || 'Gagal menyimpan data referensi ke server (perubahan dibatalkan)'}: ${msg}`, 'err');
+        return false;
+      }
+    });
   }
   function _nextMasterRefId(prefix, list, keyField) {
     let maxNum = 0;
@@ -3268,11 +3301,12 @@
     </div>`, '440px');
   };
   global.saveKategoriFromModal = async (id) => {
-    if (!_assertMasterRefWrite()) return;
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const nama = ((document.getElementById('kategoriNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('kategoriStatusInp') || {}).value || 'Aktif').trim();
-    if (!nama) return global.toast('Nama kategori wajib diisi!', 'warn');
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan kategori "' + nama + '"?' : 'Konfirmasi: Tambahkan kategori baru "' + nama + '"?'))) return;
+    if (!nama) { global.toast('Nama kategori wajib diisi!', 'warn'); return false; }
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan kategori "' + nama + '"?' : 'Konfirmasi: Tambahkan kategori baru "' + nama + '"?'))) return false;
     const list = _getMasterKategoriList().slice();
     if (id) {
       const idx = list.findIndex((k) => k.id_kategori === id);
@@ -3281,10 +3315,7 @@
       const newId = _nextMasterRefId('KAT', list, 'id_kategori');
       list.push({ id_kategori: newId, nama_kategori: nama, status });
     }
-    _persistMasterRefList(MASTER_KATEGORI_KEY, 'masterKategori', list);
-    S().closeModal();
-    global.toast('Kategori berhasil disimpan', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_KATEGORI_KEY, 'masterKategori', list, 'Kategori berhasil disimpan', 'Gagal menyimpan kategori ke server (perubahan dibatalkan)');
   };
   global.deleteKategoriConfirm = (id) => {
     if (!_assertMasterRefWrite()) return;
@@ -3299,13 +3330,11 @@
       confirmFnName: 'window.confirmDeleteKategori'
     });
   };
-  global.confirmDeleteKategori = (id) => {
-    if (!_assertMasterRefWrite()) return;
+  global.confirmDeleteKategori = async (id) => {
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const list = _getMasterKategoriList().filter((k) => k.id_kategori !== id);
-    _persistMasterRefList(MASTER_KATEGORI_KEY, 'masterKategori', list);
-    S().closeModal();
-    global.toast('Kategori berhasil dihapus', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_KATEGORI_KEY, 'masterKategori', list, 'Kategori berhasil dihapus', 'Gagal menghapus kategori di server (perubahan dibatalkan)');
   };
   global.exportMasterKategoriExcel = (fmt = 'xlsx') => {
     const q = mdKategoriSearchQ.toLowerCase().trim();
@@ -3351,11 +3380,12 @@
     </div>`, '440px');
   };
   global.saveSatuanFromModal = async (id) => {
-    if (!_assertMasterRefWrite()) return;
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const nama = ((document.getElementById('satuanNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('satuanStatusInp') || {}).value || 'Aktif').trim();
-    if (!nama) return global.toast('Nama satuan kemasan wajib diisi!', 'warn');
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan satuan "' + nama + '"?' : 'Konfirmasi: Tambahkan satuan baru "' + nama + '"?'))) return;
+    if (!nama) { global.toast('Nama satuan kemasan wajib diisi!', 'warn'); return false; }
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan satuan "' + nama + '"?' : 'Konfirmasi: Tambahkan satuan baru "' + nama + '"?'))) return false;
     const list = _getMasterSatuanList().slice();
     if (id) {
       const idx = list.findIndex((s) => s.id_satuan === id);
@@ -3364,10 +3394,7 @@
       const newId = _nextMasterRefId('SAT', list, 'id_satuan');
       list.push({ id_satuan: newId, nama_satuan: nama, status });
     }
-    _persistMasterRefList(MASTER_SATUAN_KEY, 'masterSatuan', list);
-    S().closeModal();
-    global.toast('Satuan kemasan berhasil disimpan', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_SATUAN_KEY, 'masterSatuan', list, 'Satuan kemasan berhasil disimpan', 'Gagal menyimpan satuan kemasan ke server (perubahan dibatalkan)');
   };
   global.deleteSatuanConfirm = (id) => {
     if (!_assertMasterRefWrite()) return;
@@ -3382,13 +3409,11 @@
       confirmFnName: 'window.confirmDeleteSatuan'
     });
   };
-  global.confirmDeleteSatuan = (id) => {
-    if (!_assertMasterRefWrite()) return;
+  global.confirmDeleteSatuan = async (id) => {
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const list = _getMasterSatuanList().filter((s) => s.id_satuan !== id);
-    _persistMasterRefList(MASTER_SATUAN_KEY, 'masterSatuan', list);
-    S().closeModal();
-    global.toast('Satuan kemasan berhasil dihapus', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_SATUAN_KEY, 'masterSatuan', list, 'Satuan kemasan berhasil dihapus', 'Gagal menghapus satuan kemasan di server (perubahan dibatalkan)');
   };
   global.exportMasterSatuanExcel = (fmt = 'xlsx') => {
     const q = mdSatuanSearchQ.toLowerCase().trim();
@@ -3434,11 +3459,12 @@
     </div>`, '440px');
   };
   global.saveRakFromModal = async (id) => {
-    if (!_assertMasterRefWrite()) return;
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const nama = ((document.getElementById('rakNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('rakStatusInp') || {}).value || 'Aktif').trim();
-    if (!nama) return global.toast('Nama rak wajib diisi!', 'warn');
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan lokasi rak "' + nama + '"?' : 'Konfirmasi: Tambahkan lokasi rak baru "' + nama + '"?'))) return;
+    if (!nama) { global.toast('Nama rak wajib diisi!', 'warn'); return false; }
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan lokasi rak "' + nama + '"?' : 'Konfirmasi: Tambahkan lokasi rak baru "' + nama + '"?'))) return false;
     const list = _getMasterRakList().slice();
     if (id) {
       const idx = list.findIndex((r) => r.id_rak === id);
@@ -3447,10 +3473,7 @@
       const newId = _nextMasterRefId('RAK', list, 'id_rak');
       list.push({ id_rak: newId, nama_rak: nama, status });
     }
-    _persistMasterRefList(MASTER_RAK_KEY, 'masterRak', list);
-    S().closeModal();
-    global.toast('Rak berhasil disimpan', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_RAK_KEY, 'masterRak', list, 'Rak berhasil disimpan', 'Gagal menyimpan rak ke server (perubahan dibatalkan)');
   };
   global.deleteRakConfirm = (id) => {
     if (!_assertMasterRefWrite()) return;
@@ -3465,13 +3488,11 @@
       confirmFnName: 'window.confirmDeleteRak'
     });
   };
-  global.confirmDeleteRak = (id) => {
-    if (!_assertMasterRefWrite()) return;
+  global.confirmDeleteRak = async (id) => {
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const list = _getMasterRakList().filter((r) => r.id_rak !== id);
-    _persistMasterRefList(MASTER_RAK_KEY, 'masterRak', list);
-    S().closeModal();
-    global.toast('Rak berhasil dihapus', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_RAK_KEY, 'masterRak', list, 'Rak berhasil dihapus', 'Gagal menghapus rak di server (perubahan dibatalkan)');
   };
   global.exportMasterRakExcel = (fmt = 'xlsx') => {
     const q = mdRakSearchQ.toLowerCase().trim();
@@ -3517,11 +3538,12 @@
     </div>`, '440px');
   };
   global.saveGudangFromModal = async (id) => {
-    if (!_assertMasterRefWrite()) return;
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const nama = ((document.getElementById('gudangNamaInp') || {}).value || '').trim();
     const status = ((document.getElementById('gudangStatusInp') || {}).value || 'Aktif').trim();
-    if (!nama) return global.toast('Nama gudang wajib diisi!', 'warn');
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan gudang "' + nama + '"?' : 'Konfirmasi: Tambahkan gudang baru "' + nama + '"?'))) return;
+    if (!nama) { global.toast('Nama gudang wajib diisi!', 'warn'); return false; }
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan gudang "' + nama + '"?' : 'Konfirmasi: Tambahkan gudang baru "' + nama + '"?'))) return false;
     const list = _getMasterGudangList().slice();
     if (id) {
       const idx = list.findIndex((g) => g.id_gudang === id);
@@ -3530,10 +3552,7 @@
       const newId = _nextMasterRefId('GDG', list, 'id_gudang');
       list.push({ id_gudang: newId, nama_gudang: nama, status });
     }
-    _persistMasterRefList(MASTER_GUDANG_KEY, 'masterGudang', list);
-    S().closeModal();
-    global.toast('Gudang berhasil disimpan', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_GUDANG_KEY, 'masterGudang', list, 'Gudang berhasil disimpan', 'Gagal menyimpan gudang ke server (perubahan dibatalkan)');
   };
   global.deleteGudangConfirm = (id) => {
     if (!_assertMasterRefWrite()) return;
@@ -3548,13 +3567,11 @@
       confirmFnName: 'window.confirmDeleteGudang'
     });
   };
-  global.confirmDeleteGudang = (id) => {
-    if (!_assertMasterRefWrite()) return;
+  global.confirmDeleteGudang = async (id) => {
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const list = _getMasterGudangList().filter((g) => g.id_gudang !== id);
-    _persistMasterRefList(MASTER_GUDANG_KEY, 'masterGudang', list);
-    S().closeModal();
-    global.toast('Gudang berhasil dihapus', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_GUDANG_KEY, 'masterGudang', list, 'Gudang berhasil dihapus', 'Gagal menghapus gudang di server (perubahan dibatalkan)');
   };
   global.exportMasterGudangExcel = (fmt = 'xlsx') => {
     const q = mdGudangSearchQ.toLowerCase().trim();
@@ -3604,12 +3621,13 @@
     </div>`, '440px');
   };
   global.saveKatPelangganFromModal = async (id) => {
-    if (!_assertMasterRefWrite()) return;
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const nama = ((document.getElementById('katPelangganNamaInp') || {}).value || '').trim();
     const kode = (((document.getElementById('katPelangganKodeInp') || {}).value || '').trim() || 'REG').toUpperCase();
     const status = ((document.getElementById('katPelangganStatusInp') || {}).value || 'Aktif').trim();
-    if (!nama) return global.toast('Nama kategori pelanggan wajib diisi!', 'warn');
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan kategori pelanggan "' + nama + '"?' : 'Konfirmasi: Tambahkan kategori pelanggan baru "' + nama + '"?'))) return;
+    if (!nama) { global.toast('Nama kategori pelanggan wajib diisi!', 'warn'); return false; }
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan kategori pelanggan "' + nama + '"?' : 'Konfirmasi: Tambahkan kategori pelanggan baru "' + nama + '"?'))) return false;
     const list = _getMasterKatPelangganList().slice();
     if (id) {
       const idx = list.findIndex((kp) => kp.id_kat_pelanggan === id);
@@ -3618,10 +3636,7 @@
       const newId = _nextMasterRefId('KPEL', list, 'id_kat_pelanggan');
       list.push({ id_kat_pelanggan: newId, nama_kategori: nama, kode, status });
     }
-    _persistMasterRefList(MASTER_KAT_PELANGGAN_KEY, 'masterKategoriPelanggan', list);
-    S().closeModal();
-    global.toast('Kategori pelanggan berhasil disimpan', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_KAT_PELANGGAN_KEY, 'masterKategoriPelanggan', list, 'Kategori pelanggan berhasil disimpan', 'Gagal menyimpan kategori pelanggan ke server (perubahan dibatalkan)');
   };
   global.deleteKatPelangganConfirm = (id) => {
     if (!_assertMasterRefWrite()) return;
@@ -3636,13 +3651,11 @@
       confirmFnName: 'window.confirmDeleteKatPelanggan'
     });
   };
-  global.confirmDeleteKatPelanggan = (id) => {
-    if (!_assertMasterRefWrite()) return;
+  global.confirmDeleteKatPelanggan = async (id) => {
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const list = _getMasterKatPelangganList().filter((kp) => kp.id_kat_pelanggan !== id);
-    _persistMasterRefList(MASTER_KAT_PELANGGAN_KEY, 'masterKategoriPelanggan', list);
-    S().closeModal();
-    global.toast('Kategori pelanggan berhasil dihapus', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_KAT_PELANGGAN_KEY, 'masterKategoriPelanggan', list, 'Kategori pelanggan berhasil dihapus', 'Gagal menghapus kategori pelanggan di server (perubahan dibatalkan)');
   };
   global.exportMasterKatPelangganExcel = (fmt = 'xlsx') => {
     const q = mdKatPelangganSearchQ.toLowerCase().trim();
@@ -3686,11 +3699,12 @@
     </div>`, '440px');
   };
   global.savePajakFromModal = async (id) => {
-    if (!_assertMasterRefWrite()) return;
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const nama = ((document.getElementById('pajakNamaInp') || {}).value || '').trim();
     const nilai = Number((document.getElementById('pajakNilaiInp') || {}).value || 0);
-    if (!nama) return global.toast('Nama pajak wajib diisi!', 'warn');
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan data pajak "' + nama + '" (' + nilai + '%)?' : 'Konfirmasi: Tambahkan data pajak baru "' + nama + '" (' + nilai + '%)?'))) return;
+    if (!nama) { global.toast('Nama pajak wajib diisi!', 'warn'); return false; }
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(id ? 'Konfirmasi: Simpan perubahan data pajak "' + nama + '" (' + nilai + '%)?' : 'Konfirmasi: Tambahkan data pajak baru "' + nama + '" (' + nilai + '%)?'))) return false;
     const list = _getMasterPajakList().slice();
     if (id) {
       const idx = list.findIndex((p) => p.id_pajak === id);
@@ -3699,10 +3713,7 @@
       const newId = _nextMasterRefId('TAX', list, 'id_pajak');
       list.push({ id_pajak: newId, nama_pajak: nama, nilai_pajak: nilai });
     }
-    _persistMasterRefList(MASTER_PAJAK_KEY, 'masterPajak', list);
-    S().closeModal();
-    global.toast('Pajak berhasil disimpan', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_PAJAK_KEY, 'masterPajak', list, 'Pajak berhasil disimpan', 'Gagal menyimpan data pajak ke server (perubahan dibatalkan)');
   };
   global.deletePajakConfirm = (id) => {
     if (!_assertMasterRefWrite()) return;
@@ -3717,13 +3728,11 @@
       confirmFnName: 'window.confirmDeletePajak'
     });
   };
-  global.confirmDeletePajak = (id) => {
-    if (!_assertMasterRefWrite()) return;
+  global.confirmDeletePajak = async (id) => {
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_assertMasterRefWrite()) return false;
     const list = _getMasterPajakList().filter((p) => p.id_pajak !== id);
-    _persistMasterRefList(MASTER_PAJAK_KEY, 'masterPajak', list);
-    S().closeModal();
-    global.toast('Pajak berhasil dihapus', 'ok');
-    global.renderActiveView();
+    return _applyMasterRefChange(MASTER_PAJAK_KEY, 'masterPajak', list, 'Pajak berhasil dihapus', 'Gagal menghapus data pajak di server (perubahan dibatalkan)');
   };
   global.exportMasterPajakExcel = (fmt = 'xlsx') => {
     const q = mdPajakSearchQ.toLowerCase().trim();
@@ -11626,6 +11635,7 @@
     if (cabBox) cabBox.classList.toggle('hidden', modeVal !== 'CABANG');
   };
   global.submitPindahkanStokModal = async (asDraft) => {
+    if (_isPreviewReadOnlyInv()) return false;
     try {
       const mode = (document.getElementById('mvModeInp') || {}).value || 'INTERNAL';
       const idObat = (document.getElementById('mvObatInp') || {}).value || '';
@@ -11660,7 +11670,6 @@
         return;
       }
 
-      if (_isPreviewReadOnlyInv()) return;
       const avStok = S().getSellableStok(idObat);
       if (avStok < qty) throw new Error(`Stok tersedia hanya ${avStok} ${ob.satuan_dasar || 'unit'}.`);
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perpindahan Stok:\nPindahkan ' + qty + ' ' + (ob.satuan_1 || ob.satuan_dasar || 'unit') + ' "' + (ob.nama_dagang || idObat) + '" dari ' + asal + ' ke ' + tujuan + '?'))) return;
@@ -11716,6 +11725,7 @@
     if (target) global.openPindahkanStokModal(target);
   };
   global.deleteTransferDraft = (idDraft) => {
+    if (_isPreviewReadOnlyInv()) return false;
     const drafts = _readJsonLs('ONS_TRANSFER_DRAFTS_V1', []).filter((d) => d.id !== idDraft);
     _writeJsonLs('ONS_TRANSFER_DRAFTS_V1', drafts);
     global.openTransferDraftsModal();
@@ -12082,7 +12092,18 @@
   };
 
   global.openBlindOpnameModal = () => {
-    const activeBatches = S().AppState.stokBatch.filter((b) => b.status_batch === 'AKTIF').slice(0, 8);
+    if (!_isSupervisorRoleInv()) {
+      global.toast('Hanya Pemilik / APJ yang berwenang melakukan Blind Stock Opname.', 'warn');
+      return false;
+    }
+    const st = S().AppState;
+    const br = String((st && st.cabangId) || (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const isAllBr = br.toUpperCase() === 'ALL';
+    const activeBatches = (st.stokBatch || []).filter((b) => {
+      if (!b || String(b.status_batch || '') !== 'AKTIF') return false;
+      if (!isAllBr && b.cabang_id && String(b.cabang_id).trim() !== br) return false;
+      return true;
+    }).slice(0, 8);
     S().openModal(`<div class="p-6 space-y-4">
       <div class="flex justify-between items-center"><h3 class="font-bold text-base">Cycle Count Blind Stock Opname</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button></div>
       <p class="text-xs" style="color:var(--ons-text-soft)">Stok sistem sengaja disembunyikan (Blind Count). Masukkan jumlah fisik riil di rak:</p>
@@ -12096,7 +12117,7 @@
               <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">Batch: ${S().esc(b.no_batch)} | ED: ${S().esc(S().formatEd(b.tgl_kadaluarsa))} | Satuan 1: <b>${S().esc(sat1)}</b></div>
             </div>
             <div class="flex items-center gap-1.5">
-              <input type="number" min="0" data-opname-batch="${b.id_batch}" class="ons-input font-mono-num w-24 text-right font-bold" placeholder="Qty Fisik"/>
+              <input type="number" min="0" data-opname-batch="${S().esc(b.id_batch)}" class="ons-input font-mono-num w-24 text-right font-bold" placeholder="Qty Fisik"/>
               <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${S().esc(sat1)}</span>
             </div>
           </div>`;
@@ -12107,6 +12128,11 @@
   };
 
   global.submitBlindOpname = async () => {
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!_isSupervisorRoleInv()) {
+      global.toast('Hanya Pemilik / APJ yang berwenang menyimpan hasil Blind Stock Opname.', 'warn');
+      return false;
+    }
     const entries = [];
     document.querySelectorAll('[data-opname-batch]').forEach((inp) => {
       if (inp.value !== '') entries.push({ id_batch: inp.getAttribute('data-opname-batch'), qty_fisik: Number(inp.value) });
@@ -13245,9 +13271,11 @@
     if (key === PLANS_KEY && _isPreviewReadOnlyInv()) {
       return false;
     }
+    if (_isPreviewReadOnlyInv(false)) {
+      return false;
+    }
     if (_SCOPED_PROC_DRAFT_KEYS.has(key)) {
-      _writeScopedDraftList(key, arr);
-      return true;
+      return _writeScopedDraftList(key, arr);
     }
     try {
       const cleanArr = Array.isArray(arr) ? arr : [];
@@ -15790,6 +15818,7 @@
   };
 
   global.saveGrnDraftToLocal = () => {
+    if (_isPreviewReadOnlyInv()) return false;
     ensureGrnInitialized();
     const isKns = grnHeader.jenis_penerimaan === 'KONSINYASI';
     const targetKey = isKns ? KONSINYASI_DRAFTS_KEY : FAKTUR_DRAFTS_KEY;
@@ -15820,6 +15849,7 @@
   };
 
   global.deleteGrnDraftFromLocal = (idDraft) => {
+    if (_isPreviewReadOnlyInv()) return false;
     _writeLocalList(FAKTUR_DRAFTS_KEY, _readLocalList(FAKTUR_DRAFTS_KEY).filter((x) => x.id_draft !== idDraft));
     global.openFakturDraftModal();
   };
@@ -17457,6 +17487,7 @@
   };
 
   global.saveReturDraftToLocal = () => {
+    if (_isPreviewReadOnlyInv()) return false;
     const drafts = _readLocalList(RETUR_DRAFTS_KEY);
     const noEl = document.getElementById('returNoBarInp');
     const catEl = document.getElementById('returCatatanInp');
@@ -17480,6 +17511,7 @@
   };
 
   global.deleteReturDraftFromLocal = (idDraft) => {
+    if (_isPreviewReadOnlyInv()) return false;
     _writeLocalList(RETUR_DRAFTS_KEY, _readLocalList(RETUR_DRAFTS_KEY).filter((x) => x.id_draft !== idDraft));
     global.openReturDraftModal();
   };
@@ -18078,6 +18110,7 @@
     else global.setFakturTab('input');
   };
   global.deleteKonsinyasiDraftFromLocal = (idDraft) => {
+    if (_isPreviewReadOnlyInv()) return false;
     _writeLocalList(KONSINYASI_DRAFTS_KEY, _readLocalList(KONSINYASI_DRAFTS_KEY).filter((x) => x.id_draft !== idDraft));
     global.openKonsinyasiDraftModal();
     global.renderActiveView();
@@ -19416,6 +19449,7 @@
   }
 
   global.saveKonsinyasiDraftToLocal = () => {
+    if (_isPreviewReadOnlyInv()) return false;
     const noFaktur = (document.getElementById('knsInpNoFaktur') || {}).value || grnHeader.no_faktur_pbf || 'KNS-DRAFT';
     const idPbf = (document.getElementById('knsInpSupplier') || {}).value || grnHeader.id_pbf || '';
     const tglTerima = (document.getElementById('knsInpTglTerima') || {}).value || grnHeader.tgl_terima || '';
@@ -20087,7 +20121,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.166.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.167.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -20195,7 +20229,13 @@ ${el.outerHTML}
     submitAddOpnameNewBatch: () => 'submitAddOpnameNewBatch',
     batchRecallSelected: () => 'batchRecallSelected',
     executeRecallBatch: (idBatch) => 'executeRecallBatch:' + (idBatch || ''),
-    submitSplitDefectaSpGroups: () => 'submitSplitDefectaSpGroups'
+    submitSplitDefectaSpGroups: () => 'submitSplitDefectaSpGroups',
+    submitQuickAdjustmentModal: () => 'submitQuickAdjustmentModal',
+    submitObatBatchEditModal: () => 'submitObatBatchEditModal',
+    bulkToggleSelectedObatStatus: () => 'bulkToggleSelectedObatStatus',
+    toggleObatStatusJual: (idObat) => 'toggleObatStatusJual:' + (idObat || ''),
+    deleteMasterObat: (idObat) => 'deleteMasterObat:' + (idObat || ''),
+    submitSupplierPbf: (idPbf) => 'submitSupplierPbf:' + (idPbf || '')
   };
   Object.keys(_INV_LOCKED_WRITES).forEach((name) => {
     const orig = global[name];
