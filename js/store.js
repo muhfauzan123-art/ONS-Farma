@@ -4035,6 +4035,13 @@
   }
 
   function syncConfigPatch(patchObj, opts) {
+    if (AppState && AppState._isLocalBackupPreview) {
+      const prevErr = new Error('Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.');
+      prevErr.statusCode = 403;
+      prevErr.code = 403;
+      prevErr.isPreviewBlocked = true;
+      return Promise.reject(prevErr);
+    }
     const api = (typeof global !== 'undefined' && global.ONSApi) ? global.ONSApi : (typeof window !== 'undefined' ? window.ONSApi : null);
     const ses = (api && typeof api.getSession === 'function') ? api.getSession() : null;
     const role = getRole();
@@ -4723,7 +4730,8 @@
     'ons_v10_epoch',
     'ons_last_session_uid',
     'ons_farma_v10_offline_queue',
-    'ONS_EXTRA_MASTER_PENDING_V1'
+    'ONS_EXTRA_MASTER_PENDING_V1',
+    'ons_v18_1_clean_reset_done'
   ]);
   function _isProtectedBackupStorageKey(k) {
     if (!k) return true;
@@ -4886,7 +4894,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5008,8 +5016,40 @@
       AppState.multiCabangAktif = localStorage.getItem(MULTI_BRANCH_KEY) === '1';
     }
 
+    const _apiRef = (typeof global !== 'undefined' && global.ONSApi) ? global.ONSApi : (typeof window !== 'undefined' ? window.ONSApi : null);
+    let _sesRef = null;
+    try {
+      const rawSsSes = (typeof sessionStorage !== 'undefined') ? sessionStorage.getItem('ons_farma_v10_session') : null;
+      if (rawSsSes) {
+        _sesRef = JSON.parse(rawSsSes);
+      } else if (_apiRef && typeof _apiRef.getSession === 'function') {
+        const hasLegacyLsSes = (typeof localStorage !== 'undefined') && Boolean(localStorage.getItem('ons_farma_v10_session'));
+        if (!hasLegacyLsSes) _sesRef = _apiRef.getSession();
+      }
+    } catch (_) {
+      _sesRef = null;
+    }
+    const _sesRole = (_sesRef && _sesRef.user && _sesRef.user.role) || (AppState.user && AppState.user.role) || '';
+    const _sesCab = String((_sesRef && (_sesRef.cabang_id || (_sesRef.user && _sesRef.user.cabang_id))) || '').trim();
+    const _isDemoRef = Boolean(_apiRef && typeof _apiRef.isDemoMode === 'function' && _apiRef.isDemoMode());
     if (snap && snap.cabangId) {
-      AppState.cabangId = String(snap.cabangId).trim() || 'ONS-01';
+      const snapBr = String(snap.cabangId).trim() || 'ONS-01';
+      AppState._backupPreviewBranch = snapBr;
+      if (_sesRole === 'Pemilik') {
+        AppState.cabangId = snapBr;
+        if (_sesRef && _apiRef && typeof _apiRef.setSession === 'function' && String(_sesRef.cabang_id || '') !== snapBr) {
+          try { _apiRef.setSession(Object.assign({}, _sesRef, { cabang_id: snapBr })); } catch (_) {}
+        }
+      } else if (_sesRef && _sesCab) {
+        AppState.cabangId = _sesCab;
+      } else if (!_sesRef || _isDemoRef) {
+        AppState.cabangId = snapBr;
+      }
+    } else {
+      AppState._backupPreviewBranch = '';
+      if (_sesRef && _sesCab && _sesRole !== 'Pemilik') {
+        AppState.cabangId = _sesCab;
+      }
     }
 
     // Rehydrate storeProfile (from restored storage, else snapshot fallback, else clean default)
@@ -5374,6 +5414,7 @@
     normalizeWa62,
     buildWaUrl,
     formatStrukWaMessage,
+    _isCancelledSaleStatus,
     buildOwnerDailyDigestText,
     toggleDarkMode,
     rp,

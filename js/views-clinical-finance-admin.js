@@ -305,6 +305,8 @@
   let settingsTab = 'profil'; // profil | akun | struk | vault | audit
   let profileMediaDraft = { foto: null, logo: null };
   let profileDocsDraft = {};
+  let profileDocsRemoved = {};
+  let _finKonsinyasiRefreshState = { inflight: null, lastAttemptTs: 0, lastAttemptCab: '', lastAttemptWasStale: false, lastAttemptApiEpoch: '', lastCab: '', hadCache: false };
   let billingCache = {
     tagihan: [],
     pending: [],
@@ -3694,6 +3696,14 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const v = String(val || '').trim();
     if (!v || v === '-') return NaN;
     if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return Date.parse(v + 'T00:00:00+08:00');
+    const dmyMatch = v.match(/^(\d{2})[-/](\d{2})[-/](\d{4})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?$/);
+    if (dmyMatch) {
+      const ymdDmy = `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+      if (!_isValidCalYmdFin(ymdDmy)) return NaN;
+      let timePart = dmyMatch[4] || '00:00:00';
+      if (/^\d{2}:\d{2}$/.test(timePart)) timePart += ':00';
+      return Date.parse(`${ymdDmy}T${timePart}+08:00`);
+    }
     let iso = v.replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2');
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(iso)) iso += ':00+08:00';
     else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(iso)) iso += '+08:00';
@@ -3774,6 +3784,14 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (!j) return false;
     const jt = String(j.jenis_trx || '').toUpperCase().trim();
     return jt === 'MASUK_TRANSFER_KAS' || jt === 'KELUAR_TRANSFER_KAS';
+  }
+
+  function _inFinBranchRec(rec, st) {
+    const defCabFin = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCabFin = String((st && st.cabangId) || '').trim();
+    if (!curCabFin || curCabFin.toUpperCase() === 'ALL') return true;
+    const recCab = String((rec && rec.cabang_id) || defCabFin).trim() || defCabFin;
+    return recCab === curCabFin;
   }
 
   function _computeKasAccountsWithBalance(st) {
@@ -4791,10 +4809,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     };
 
     const kasAccounts = _computeKasAccountsWithBalance(st);
-    const curCabFin = (st && st.cabangId) || '';
-    const jurnalAll = (st.jurnalKeuangan || []).filter((j) => !curCabFin || curCabFin === 'ALL' || !j.cabang_id || String(j.cabang_id) === String(curCabFin));
+    const defCabFin = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCabFin = String((st && st.cabangId) || '').trim();
+    const inFinBranch = (rec) => {
+      if (!curCabFin || curCabFin.toUpperCase() === 'ALL') return true;
+      const recCab = String((rec && rec.cabang_id) || defCabFin).trim() || defCabFin;
+      return recCab === curCabFin;
+    };
+    const jurnalAll = (st.jurnalKeuangan || []).filter((j) => inFinBranch(j));
     const jurnalScoped = jurnalAll.filter((j) => inDateRange(j.tanggal || j.created_at));
-    const salesValid = (st.penjualan || []).filter((p) => _isValidSaleFin(p) && inDateRange(p.tanggal || p.created_at));
+    const salesValid = (st.penjualan || []).filter((p) => _isValidSaleFin(p) && inFinBranch(p) && inDateRange(p.tanggal || p.created_at));
 
     const jurnalKasRiil = jurnalScoped.filter((j) => !_isNonKasJurnal(j) && !_isTransferKasJurnal(j));
     const totalMasuk = jurnalKasRiil.filter((j) => String(j.jenis_trx).includes('MASUK')).reduce((s, j) => s + Number(j.nominal || 0), 0);
@@ -4805,12 +4829,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const omzetForTaxFin = salesValid.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const ppnKeluaran = salesValid.reduce((s, p) => s + _calcSalePpnFin(p, isPkpFin), 0);
     const omzetNetPphFin = salesValid.reduce((s, p) => s + _calcSaleNetOmzetFin(p, isPkpFin), 0);
-    const ppnMasukanFaktur = (st.fakturPbf || []).filter((f) => String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && inDateRange(f.tgl_terima || f.tgl_faktur || f.created_at)).reduce((s, f) => s + Number(f.ppn_masukan || 0), 0);
+    const ppnMasukanFaktur = (st.fakturPbf || []).filter((f) => inFinBranch(f) && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && inDateRange(f.tgl_terima || f.tgl_faktur || f.created_at)).reduce((s, f) => s + Number(f.ppn_masukan || 0), 0);
     const ppnKurangBayar = isPkpFin ? Math.max(0, ppnKeluaran - ppnMasukanFaktur) : 0;
     const pphFinal = Math.round(omzetNetPphFin * 0.005);
 
-    const openFakturPbf = (st.fakturPbf || []).filter((f) => Number(f.sisa_hutang || 0) > 0 && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && String(f.status_bayar || '').toUpperCase() !== 'KONSINYASI' && String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI');
-    const manualUtang = _readFinLocalList(MANUAL_UTANG_KEY).filter((u) => Number(u.sisa_utang || 0) > 0);
+    const openFakturPbf = (st.fakturPbf || []).filter((f) => inFinBranch(f) && Number(f.sisa_hutang || 0) > 0 && String(f.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && String(f.status_bayar || '').toUpperCase() !== 'KONSINYASI' && String(f.jenis_penerimaan || '').toUpperCase() !== 'KONSINYASI');
+    const manualUtang = _readFinLocalList(MANUAL_UTANG_KEY).filter((u) => inFinBranch(u) && Number(u.sisa_utang || 0) > 0);
     const combinedOpenUtang = _buildCombinedOpenUtang(openFakturPbf, manualUtang);
 
     const apBuckets = [0, 0, 0, 0];
@@ -4826,9 +4850,14 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const grossProfit = omzetPos - totalHppPos;
     const grossMarginPct = omzetPos > 0 ? ((grossProfit / omzetPos) * 100).toFixed(1) : '0.0';
     const bebanOps = jurnalScoped.filter((j) => String(j.jenis_trx || '') === 'KELUAR_OPERASIONAL' && !/^Retur\b/i.test(String(j.kategori || ''))).reduce((s, j) => s + Number(j.nominal || 0), 0);
-    const netProfit = grossProfit - bebanOps;
+    const pendapatanLain = jurnalScoped.filter((j) => ['MASUK_LAINNYA', 'MASUK_LAYANAN_KLINIS'].includes(String(j.jenis_trx || ''))).reduce((s, j) => s + Number(j.nominal || 0), 0);
+    const bebanLain = jurnalScoped.filter((j) => String(j.jenis_trx || '') === 'KELUAR_LAINNYA').reduce((s, j) => s + Number(j.nominal || 0), 0);
+    const ebitFin = grossProfit - bebanOps + pendapatanLain - bebanLain;
+    const pajakFin = pphFinal;
+    const netProfit = ebitFin - pajakFin;
     const isKonsinyasiStock = (b) => String(b.is_konsinyasi || '').toUpperCase() === 'YA' || String(b.is_konsinyasi || '').toUpperCase() === 'TRUE';
-    const activeBatches = (st.stokBatch || []).filter((b) => String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0);
+    const excludedBatchStatsFin = new Set(['KARANTINA', 'KARANTINA_ED', 'KARANTINA_RECALL', 'EXPIRED', 'MUSNAH', 'RETUR_PBF', 'RETUR_KONSINYASI', 'DITRANSFER', 'HABIS', 'DIBATALKAN', 'BATAL']);
+    const activeBatches = (st.stokBatch || []).filter((b) => inFinBranch(b) && !excludedBatchStatsFin.has(String(b.status_batch || 'AKTIF').toUpperCase()) && Number(b.qty_sisa || 0) > 0);
     const valuasiAsetStok = activeBatches.filter((b) => !isKonsinyasiStock(b))
       .reduce((s, b) => s + Number(b.qty_sisa || 0) * Number(b.hpp_beli || 0), 0);
     const valuasiKonsinyasi = activeBatches.filter((b) => isKonsinyasiStock(b))
@@ -4903,9 +4932,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const scopedMasuk = ascScoped.reduce((s, x) => s + x._masuk, 0);
     const scopedKeluar = ascScoped.reduce((s, x) => s + x._keluar, 0);
 
-    const manualPiutang = _readFinLocalList(MANUAL_PIUTANG_KEY);
+    const manualPiutang = _readFinLocalList(MANUAL_PIUTANG_KEY).filter((pt) => inFinBranch(pt));
     const piutangList = [
-      ...(st.piutangPelanggan || []).map((pt) => Object.assign({}, pt, { is_manual: false })),
+      ...(st.piutangPelanggan || []).filter((pt) => inFinBranch(pt)).map((pt) => Object.assign({}, pt, { is_manual: false })),
       ...manualPiutang.map((pt) => Object.assign({}, pt, { is_manual: true }))
     ];
     const openPiutang = piutangList.filter((pt) => _isOpenPiutangFin(pt));
@@ -5093,7 +5122,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       // Default: 'pnl'
       bodyHtml = _renderFinancePnlSubTab({
         st, salesValid, omzetPos, totalHppPos, grossProfit, grossMarginPct,
-        bebanOps, netProfit, valuasiAsetStok, valuasiKonsinyasi,
+        bebanOps, pendapatanLain, bebanLain, pajak: pajakFin, netProfit, valuasiAsetStok, valuasiKonsinyasi,
         totalMasuk, totalKeluar, payMethodMap, financeDateFrom, financeDateTo
       });
     }
@@ -6063,6 +6092,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.exportPiutangUsahaExcel = (mode) => {
     const st = S().AppState;
     const curCabFin = (st && st.cabangId) || '';
+    const inFinBranch = (rec) => _inFinBranchRec(rec, st);
     if (mode === 'riwayat') {
       const pq = piutangSearchQ.trim().toLowerCase();
       const rows = (st.jurnalKeuangan || []).filter((j) => {
@@ -6086,9 +6116,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         { key: 'nominal', label: 'Nominal Bayar', type: 'currency', sum: true, width: 18 }
       ], rows, { sheetName: 'PembayaranPiutang' });
     }
-    const manualPiutang = _readFinLocalList(MANUAL_PIUTANG_KEY);
+    const manualPiutang = _readFinLocalList(MANUAL_PIUTANG_KEY).filter((pt) => inFinBranch(pt));
     const piutangList = [
-      ...(st.piutangPelanggan || []).map((pt) => Object.assign({}, pt, { is_manual: false })),
+      ...(st.piutangPelanggan || []).filter((pt) => inFinBranch(pt)).map((pt) => Object.assign({}, pt, { is_manual: false })),
       ...manualPiutang.map((pt) => Object.assign({}, pt, { is_manual: true }))
     ];
     const filteredPiutang = _filterPiutangItems(piutangList);
@@ -7237,16 +7267,54 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>`}
         <h3 class="font-bold text-sm">Templat Terdaftar ({{...}} + Modifier |kapital, |rupiah, |terbilang, |tanggal)</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          ${tpls.length ? tpls.map((t) => `<div class="p-3 rounded-xl border space-y-2">
+          ${tpls.length ? tpls.map((t) => {
+            const tBlocks = _parseDocTemplateBlocks(t.BlocksJson !== undefined ? t.BlocksJson : (t.blocks_json !== undefined ? t.blocks_json : t.blocks));
+            return `<div class="p-3 rounded-xl border space-y-2">
             <div class="flex justify-between items-start gap-2">
               <div><div class="font-bold text-sm">${S().esc(t.Nama)}</div><div class="font-mono-num text-blue-600">${S().esc(t.Kode)} &bull; ${S().esc(t.JenisFile)}</div></div>
               <button onclick="window.openCreateDocModal('${S().escJs(t.Kode)}')" class="ons-btn ons-btn-emerald text-xs py-1 px-2">Buat Surat &rarr;</button>
             </div>
-            <div style="color:var(--ons-text-soft)">Placeholder: ${S().esc(t.PlaceholderJson)}</div>
-          </div>`).join('') : `<div class="col-span-full p-6 text-center rounded-xl border border-dashed text-xs" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${(S().getRole && S().getRole() === 'Pemilik') ? 'Belum ada templat surat terdaftar. Tempel ID file Google Docs/Sheets/Slides di atas untuk memindai templat.' : 'Belum ada templat surat terdaftar. Hubungi Pemilik untuk mendaftarkan templat Google Docs/Sheets/Slides.'}</div>`}
+            <div style="color:var(--ons-text-soft)">Placeholder: ${S().esc(t.PlaceholderJson)}${tBlocks.length ? ` &bull; Blok: <b>${S().esc(tBlocks.map((b) => (b && typeof b === 'object' ? (b.name || b.kode || b.block) : b)).filter(Boolean).join(', '))}</b>` : ''}</div>
+          </div>`;
+          }).join('') : `<div class="col-span-full p-6 text-center rounded-xl border border-dashed text-xs" style="border-color:var(--ons-border);color:var(--ons-text-soft)">${(S().getRole && S().getRole() === 'Pemilik') ? 'Belum ada templat surat terdaftar. Tempel ID file Google Docs/Sheets/Slides di atas untuk memindai templat.' : 'Belum ada templat surat terdaftar. Hubungi Pemilik untuk mendaftarkan templat Google Docs/Sheets/Slides.'}</div>`}
         </div>
       </div>`}
     </div>`;
+  }
+
+  const DOC_TPL_BLOCKS_LS_KEY = 'ons_doc_tpl_blocks_v1';
+  function _parseDocTemplateBlocks(rawBlk) {
+    if (Array.isArray(rawBlk)) return rawBlk.slice();
+    if (typeof rawBlk === 'string') {
+      const s = rawBlk.trim();
+      if (!s) return [];
+      try {
+        const parsed = JSON.parse(s);
+        if (Array.isArray(parsed)) return parsed;
+        if (parsed && typeof parsed === 'object' && Array.isArray(parsed.blocks)) return parsed.blocks;
+      } catch (_) {}
+    } else if (rawBlk && typeof rawBlk === 'object' && Array.isArray(rawBlk.blocks)) {
+      return rawBlk.blocks.slice();
+    }
+    return [];
+  }
+  function _readDocTplBlocksCache(kode) {
+    const k = String(kode || '').trim();
+    if (!k || typeof localStorage === 'undefined') return [];
+    try {
+      const map = JSON.parse(localStorage.getItem(DOC_TPL_BLOCKS_LS_KEY) || '{}');
+      return (map && typeof map === 'object' && Array.isArray(map[k])) ? map[k] : [];
+    } catch (_) { return []; }
+  }
+  function _writeDocTplBlocksCache(kode, blocks) {
+    const k = String(kode || '').trim();
+    if (!k || typeof localStorage === 'undefined') return;
+    try {
+      const map = JSON.parse(localStorage.getItem(DOC_TPL_BLOCKS_LS_KEY) || '{}');
+      const next = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+      next[k] = Array.isArray(blocks) ? blocks : [];
+      localStorage.setItem(DOC_TPL_BLOCKS_LS_KEY, JSON.stringify(next));
+    } catch (_) {}
   }
 
   let _docLoading = false;
@@ -7266,7 +7334,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           call('doc.pejabatList', {})
         ]);
         _docLastTs = Date.now();
-        docCache = { templates: t.items || [], docs: d.items || [], pejabat: p.items || [] };
+        const tplItems = (t && Array.isArray(t.items) ? t.items : []).map((tp) => {
+          if (!tp || typeof tp !== 'object') return tp;
+          const hasBlkField = tp.BlocksJson !== undefined || tp.blocks_json !== undefined || tp.blocks !== undefined;
+          if (!hasBlkField && tp.Kode) {
+            const cachedBlk = _readDocTplBlocksCache(tp.Kode);
+            if (cachedBlk.length) return Object.assign({}, tp, { BlocksJson: JSON.stringify(cachedBlk) });
+          }
+          return tp;
+        });
+        docCache = { templates: tplItems, docs: d.items || [], pejabat: p.items || [] };
         if (S().AppState.activeView === 'doc-engine') global.renderActiveView();
       } catch (e) {} finally {
         _docLoading = false;
@@ -7282,7 +7359,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
   };
 
-  global.runDocScanTemplate = async () => {
+  global.runDocScanTemplate = () => withInflightLock('runDocScanTemplate', async () => {
     if (S().getRole && S().getRole() !== 'Pemilik') {
       return global.toast('Akses dibatasi: pemindaian & pendaftaran ID File Drive templat baru khusus Pemilik.', 'warn');
     }
@@ -7293,13 +7370,34 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     try {
       const res = await API().callApi('doc.scanTemplate', { file_id: fileId.trim(), nama: nama.trim(), jenis_file: jenis, save_template: true }, { isWrite: true });
       const tags = res.placeholders || res.tags || [];
-      const blocks = res.blocks || [];
-      const tplKode = (res.template && res.template.Kode) || '';
+      const resTpl = (res && res.template && typeof res.template === 'object') ? res.template : null;
+      let blocks = Array.isArray(res && res.blocks) ? res.blocks : [];
+      if (!blocks.length && resTpl) {
+        const rawResBlk = resTpl.BlocksJson !== undefined ? resTpl.BlocksJson : (resTpl.blocks_json !== undefined ? resTpl.blocks_json : resTpl.blocks);
+        blocks = _parseDocTemplateBlocks(rawResBlk);
+      }
+      const tplKode = (resTpl && resTpl.Kode) || '';
       global._lastScannedDocTags = tags;
       global._lastScannedDocBlocks = blocks;
       global._lastScannedDocMeta = { kode: tplKode, nama: nama.trim(), file_id: fileId.trim(), jenis_file: jenis, tags, blocks };
+      if (tplKode) {
+        _writeDocTplBlocksCache(tplKode, blocks);
+      }
       if (tplKode && typeof global.refreshDocEngineIfNeeded === 'function') {
         await global.refreshDocEngineIfNeeded(true);
+      }
+      if (tplKode) {
+        if (!Array.isArray(docCache.templates)) docCache.templates = [];
+        const existingIdx = docCache.templates.findIndex((x) => x && String(x.Kode || '').trim() === String(tplKode).trim());
+        if (existingIdx >= 0) {
+          const curTp = docCache.templates[existingIdx];
+          const curHasBlk = curTp && (curTp.BlocksJson !== undefined || curTp.blocks_json !== undefined || curTp.blocks !== undefined);
+          if (curTp && !curHasBlk && blocks.length) {
+            docCache.templates[existingIdx] = Object.assign({}, curTp, { BlocksJson: JSON.stringify(blocks) });
+          }
+        } else if (resTpl) {
+          docCache.templates.unshift(Object.assign({}, resTpl, (resTpl.BlocksJson === undefined && blocks.length) ? { BlocksJson: JSON.stringify(blocks) } : {}));
+        }
       }
       const box = document.getElementById('deScanResultBox');
       if (box) {
@@ -7311,7 +7409,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }
       global.toast('Berhasil memindai ' + tags.length + ' placeholder' + (tplKode ? ' & mendaftarkan templat ' + tplKode : '') + '!', 'ok');
     } catch (e) { global.toast(e.message, 'err'); }
-  };
+  });
 
   function _buildDocBlockRowHtml(blkName, fields, rowIdx) {
     if (Array.isArray(fields) && fields.length) {
@@ -7350,7 +7448,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const selKode = preKode || (tpls[0] && tpls[0].Kode) || '';
     const hasTemplate = Boolean(selKode);
     const buildDynFields = (kode, activeCustomTags, activeCustomBlocks) => {
-      const tp = tpls.find((x) => x.Kode === kode);
+      const cleanKode = String(kode || '').trim();
+      const tp = tpls.find((x) => x && String(x.Kode || '').trim() === cleanKode);
       let tags = [];
       if (Array.isArray(activeCustomTags) && activeCustomTags.length) {
         tags = activeCustomTags;
@@ -7366,15 +7465,20 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         tags = ['NAMA_PBF', 'NAMA_APJ', 'NO_SIPA'];
       }
       let blocks = Array.isArray(activeCustomBlocks) && activeCustomBlocks.length ? activeCustomBlocks : [];
+      let hasExplicitTplBlocks = false;
       if (!blocks.length && tp) {
-        try {
-          const rawBlk = tp.BlocksJson || tp.blocks_json || tp.blocks || '[]';
-          const parsedBlk = typeof rawBlk === 'string' ? JSON.parse(rawBlk) : rawBlk;
-          if (Array.isArray(parsedBlk) && parsedBlk.length) blocks = parsedBlk;
-        } catch (e) {}
+        const rawBlk = tp.BlocksJson !== undefined ? tp.BlocksJson : (tp.blocks_json !== undefined ? tp.blocks_json : tp.blocks);
+        if (rawBlk !== undefined && rawBlk !== null && String(rawBlk).trim() !== '') {
+          hasExplicitTplBlocks = true;
+          blocks = _parseDocTemplateBlocks(rawBlk);
+        }
       }
-      if (!blocks.length && global._lastScannedDocMeta && global._lastScannedDocMeta.kode === kode && Array.isArray(global._lastScannedDocMeta.blocks)) {
+      if (!blocks.length && !hasExplicitTplBlocks && global._lastScannedDocMeta && String(global._lastScannedDocMeta.kode || '').trim() === cleanKode && Array.isArray(global._lastScannedDocMeta.blocks)) {
         blocks = global._lastScannedDocMeta.blocks;
+      }
+      if (!blocks.length && !hasExplicitTplBlocks && cleanKode) {
+        const cachedBlk = _readDocTplBlocksCache(cleanKode);
+        if (cachedBlk.length) blocks = cachedBlk;
       }
       const prof = S().getStoreProfile();
       const scalarHtml = tags.map((tg) => {
@@ -10177,11 +10281,16 @@ S. 2 dd 1 tab p.c
     };
     const _isQuarantineMut = (m) => {
       const jm = String((m && m.jenis_mutasi) || '').toUpperCase();
-      if (jm === 'RETUR_KARANTINA' || jm === 'RECALL_KARANTINA' || (jm.includes('KARANTINA') && jm.includes('RECALL'))) return true;
-      if (jm.includes('RETUR_PBF') && /\[Dari Karantina\]/i.test(String((m && m.catatan) || ''))) return true;
+      if (jm === 'RETUR_KARANTINA' || jm === 'REKONSILIASI_STOK_MINUS' || jm === 'RECALL_KARANTINA' || (jm.includes('KARANTINA') && jm.includes('RECALL'))) return true;
+      if ((jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR')) && /\[Dari Karantina\]/i.test(String((m && m.catatan) || ''))) return true;
       return false;
     };
-    const allMutasiStok = _getMergedMutasiList(st);
+    const curCabPers = String((st && st.cabangId) || '').trim();
+    const allMutasiStok = _getMergedMutasiList(st).filter((m) => {
+      if (!curCabPers || curCabPers.toUpperCase() === 'ALL') return true;
+      const mCab = String((m && m.cabang_id) || '').trim();
+      return !mCab || mCab === curCabPers;
+    });
     const muts = allMutasiStok.filter((m) => !_isQuarantineMut(m) && inRange(m.timestamp || m.tanggal || m.created_at));
     const postDeltaByObat = {};
     if (lapStokDateTo) {
@@ -10269,6 +10378,78 @@ S. 2 dd 1 tab p.c
     return { rows, totalSaldoAkhir, totalStokMasuk, totalStokKeluar, totalSaldoMasuk, totalSaldoKeluar, seeCostStok, showValuasi };
   }
 
+  function _computeBranchDerivedKonsinyasiUtangFin(st, inFinBranch, defCabFin, isKonsSt, konsSummaryObj) {
+    const cancelledKonsFak = new Set();
+    const activeKonsFak = new Set();
+    (st.fakturPbf || []).filter(inFinBranch).forEach((f) => {
+      const fCab = String((f && f.cabang_id) || defCabFin).trim() || defCabFin;
+      const sbF = String(f.status_bayar || '').toUpperCase();
+      const stBarF = String(f.status_bar || '').toUpperCase();
+      const jpF = String(f.jenis_penerimaan || '').toUpperCase();
+      if (sbF === 'DIBATALKAN' || sbF === 'BATAL' || stBarF === 'DIBATALKAN' || stBarF === 'BATAL') {
+        if (f.no_faktur_pbf) cancelledKonsFak.add(fCab + '|' + String(f.no_faktur_pbf));
+        return;
+      }
+      if (jpF === 'KONSINYASI' || sbF === 'KONSINYASI') {
+        if (f.no_faktur_pbf) activeKonsFak.add(fCab + '|' + String(f.no_faktur_pbf));
+      }
+    });
+    const konsBatchesBr = (st.stokBatch || []).filter((b) => {
+      if (!b || !inFinBranch(b)) return false;
+      const bCab = String(b.cabang_id || defCabFin).trim() || defCabFin;
+      const stB = String(b.status_batch || 'AKTIF').toUpperCase();
+      if (stB === 'DIBATALKAN' || stB === 'BATAL') return false;
+      if (b.no_faktur_pbf && cancelledKonsFak.has(bCab + '|' + String(b.no_faktur_pbf))) return false;
+      return isKonsSt(b) || b.is_konsinyasi === true || (b.no_faktur_pbf && activeKonsFak.has(bCab + '|' + String(b.no_faktur_pbf)));
+    });
+    if (!konsBatchesBr.length) return 0;
+    const validSaleKeysBr = new Set();
+    (st.penjualan || []).filter((p) => inFinBranch(p) && _isValidSaleFin(p)).forEach((p) => {
+      [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.id_trx, p.no_invoice].filter(Boolean).forEach((k) => validSaleKeysBr.add(String(k)));
+    });
+    const soldByBatchBr = Object.create(null);
+    (st.detailPenjualan || []).forEach((dt) => {
+      if (!dt || !dt.id_batch) return;
+      const dKeys = [dt.id_transaksi, dt.id_penjualan, dt.kode_penjualan, dt.id_trx, dt.no_invoice].filter(Boolean);
+      if (!dKeys.some((k) => validSaleKeysBr.has(String(k)))) return;
+      const nq = Math.max(0, Number(dt.qty || 0) - Number(dt.qty_retur || 0));
+      if (nq > 0) soldByBatchBr[String(dt.id_batch)] = (soldByBatchBr[String(dt.id_batch)] || 0) + nq;
+    });
+    const settlementsBr = (konsSummaryObj && Array.isArray(konsSummaryObj.settlements) ? konsSummaryObj.settlements : [])
+      .filter((s) => inFinBranch(s) && String(s.status_settlement || '').toUpperCase() !== 'BATAL');
+    const settledByBatchBr = Object.create(null);
+    settlementsBr.forEach((s) => {
+      try {
+        const arr = typeof s.detail_json === 'string' ? JSON.parse(s.detail_json || '[]') : s.detail_json;
+        if (Array.isArray(arr)) {
+          arr.forEach((ln) => {
+            if (ln && ln.id_batch) {
+              settledByBatchBr[String(ln.id_batch)] = (settledByBatchBr[String(ln.id_batch)] || 0) + Math.max(0, Number(ln.qty || 0));
+            }
+          });
+        }
+      } catch (_) {}
+    });
+    const obHppMap = Object.create(null);
+    (st.masterObat || []).forEach((o) => { if (o && o.id_obat) obHppMap[String(o.id_obat)] = Number(o.hpp_avg || o.hpp_terakhir || 0); });
+    let grossBranchKons = 0;
+    konsBatchesBr.forEach((b) => {
+      const bid = String(b.id_batch || '');
+      const qt = Math.max(0, Number(soldByBatchBr[bid] || 0));
+      const qd = Math.min(qt, Math.max(0, Number(settledByBatchBr[bid] || 0)));
+      const qb = Math.max(0, qt - qd);
+      const hppB = Math.max(0, Number(b.hpp_beli || obHppMap[String(b.id_obat)] || 0));
+      grossBranchKons += qb * hppB;
+    });
+    if (!settlementsBr.length && grossBranchKons > 0) {
+      const jrnPaidKons = (st.jurnalKeuangan || [])
+        .filter((j) => inFinBranch(j) && String(j.jenis_trx || '').toUpperCase() === 'KELUAR_KONSINYASI')
+        .reduce((s, j) => s + Math.max(0, Number(j.nominal || 0)), 0);
+      grossBranchKons = Math.max(0, grossBranchKons - jrnPaidKons);
+    }
+    return grossBranchKons;
+  }
+
   function _computeLapKeuanganData(st) {
     const _witaCurYm = _witaNowYearMonthFin();
     const curYear = Number(lapKeuTahun) || _witaCurYm.year;
@@ -10283,11 +10464,7 @@ S. 2 dd 1 tab p.c
     };
     const defCabFin = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
     const curCabFin = String((st && st.cabangId) || '').trim();
-    const inFinBranch = (rec) => {
-      if (!curCabFin || curCabFin.toUpperCase() === 'ALL') return true;
-      const recCab = String((rec && rec.cabang_id) || defCabFin).trim() || defCabFin;
-      return recCab === curCabFin;
-    };
+    const inFinBranch = (rec) => _inFinBranchRec(rec, st);
     const profKeu = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const cfgKeu = typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {};
     const isPkpKeu = _resolveEffectiveStatusPkp(profKeu, cfgKeu, _isMainBranchOrOwnerForGlobalConfig()) === 'PKP';
@@ -10321,85 +10498,23 @@ S. 2 dd 1 tab p.c
     const isAllFinBranch = !curCabFin || curCabFin.toUpperCase() === 'ALL';
     const konsSummaryObj = st.konsinyasiSummary && typeof st.konsinyasiSummary === 'object' ? st.konsinyasiSummary : null;
     const konsItemsAll = (konsSummaryObj && Array.isArray(konsSummaryObj.items)) ? konsSummaryObj.items : [];
-    if (isAllFinBranch) {
+    const isKonsSummaryStale = Boolean((st && st._konsinyasiSummaryStale) || (konsSummaryObj && konsSummaryObj._stale));
+    if (isKonsSummaryStale) {
+      utangKonsOpen = _computeBranchDerivedKonsinyasiUtangFin(st, inFinBranch, defCabFin, isKonsSt, konsSummaryObj);
+    } else if (isAllFinBranch) {
       if (konsSummaryObj && konsSummaryObj.totals && konsSummaryObj.totals.tagihan_belum_bayar !== undefined) {
         utangKonsOpen = Math.max(0, Number(konsSummaryObj.totals.tagihan_belum_bayar || 0));
-      } else {
+      } else if (konsItemsAll.length > 0) {
         utangKonsOpen = konsItemsAll.reduce((s, it) => s + Math.max(0, Number((it && it.tagihan_belum_bayar) || 0)), 0);
+      } else {
+        utangKonsOpen = _computeBranchDerivedKonsinyasiUtangFin(st, inFinBranch, defCabFin, isKonsSt, konsSummaryObj);
       }
     } else {
       const konsItemsBranch = konsItemsAll.filter((it) => inFinBranch(it));
       if (konsItemsBranch.length > 0) {
         utangKonsOpen = konsItemsBranch.reduce((s, it) => s + Math.max(0, Number((it && it.tagihan_belum_bayar) || 0)), 0);
       } else {
-        const cancelledKonsFak = new Set();
-        const activeKonsFak = new Set();
-        (st.fakturPbf || []).filter(inFinBranch).forEach((f) => {
-          const sbF = String(f.status_bayar || '').toUpperCase();
-          const stBarF = String(f.status_bar || '').toUpperCase();
-          const jpF = String(f.jenis_penerimaan || '').toUpperCase();
-          if (sbF === 'DIBATALKAN' || sbF === 'BATAL' || stBarF === 'DIBATALKAN' || stBarF === 'BATAL') {
-            if (f.no_faktur_pbf) cancelledKonsFak.add(String(f.no_faktur_pbf));
-            return;
-          }
-          if (jpF === 'KONSINYASI' || sbF === 'KONSINYASI') {
-            if (f.no_faktur_pbf) activeKonsFak.add(String(f.no_faktur_pbf));
-          }
-        });
-        const konsBatchesBr = (st.stokBatch || []).filter((b) => {
-          if (!b || !inFinBranch(b)) return false;
-          const stB = String(b.status_batch || 'AKTIF').toUpperCase();
-          if (stB === 'DIBATALKAN' || stB === 'BATAL') return false;
-          if (b.no_faktur_pbf && cancelledKonsFak.has(String(b.no_faktur_pbf))) return false;
-          return isKonsSt(b) || b.is_konsinyasi === true || (b.no_faktur_pbf && activeKonsFak.has(String(b.no_faktur_pbf)));
-        });
-        if (konsBatchesBr.length > 0) {
-          const validSaleKeysBr = new Set();
-          (st.penjualan || []).filter((p) => inFinBranch(p) && _isValidSaleFin(p)).forEach((p) => {
-            [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.id_trx, p.no_invoice].filter(Boolean).forEach((k) => validSaleKeysBr.add(String(k)));
-          });
-          const soldByBatchBr = Object.create(null);
-          (st.detailPenjualan || []).forEach((dt) => {
-            if (!dt || !dt.id_batch) return;
-            const dKeys = [dt.id_transaksi, dt.id_penjualan, dt.kode_penjualan, dt.id_trx, dt.no_invoice].filter(Boolean);
-            if (!dKeys.some((k) => validSaleKeysBr.has(String(k)))) return;
-            const nq = Math.max(0, Number(dt.qty || 0) - Number(dt.qty_retur || 0));
-            if (nq > 0) soldByBatchBr[String(dt.id_batch)] = (soldByBatchBr[String(dt.id_batch)] || 0) + nq;
-          });
-          const settlementsBr = (konsSummaryObj && Array.isArray(konsSummaryObj.settlements) ? konsSummaryObj.settlements : [])
-            .filter((s) => inFinBranch(s) && String(s.status_settlement || '').toUpperCase() !== 'BATAL');
-          const settledByBatchBr = Object.create(null);
-          settlementsBr.forEach((s) => {
-            try {
-              const arr = typeof s.detail_json === 'string' ? JSON.parse(s.detail_json || '[]') : s.detail_json;
-              if (Array.isArray(arr)) {
-                arr.forEach((ln) => {
-                  if (ln && ln.id_batch) {
-                    settledByBatchBr[String(ln.id_batch)] = (settledByBatchBr[String(ln.id_batch)] || 0) + Math.max(0, Number(ln.qty || 0));
-                  }
-                });
-              }
-            } catch (_) {}
-          });
-          const obHppMap = Object.create(null);
-          (st.masterObat || []).forEach((o) => { if (o && o.id_obat) obHppMap[String(o.id_obat)] = Number(o.hpp_avg || o.hpp_terakhir || 0); });
-          let grossBranchKons = 0;
-          konsBatchesBr.forEach((b) => {
-            const bid = String(b.id_batch || '');
-            const qt = Math.max(0, Number(soldByBatchBr[bid] || 0));
-            const qd = Math.min(qt, Math.max(0, Number(settledByBatchBr[bid] || 0)));
-            const qb = Math.max(0, qt - qd);
-            const hppB = Math.max(0, Number(b.hpp_beli || obHppMap[String(b.id_obat)] || 0));
-            grossBranchKons += qb * hppB;
-          });
-          if (!settlementsBr.length && grossBranchKons > 0) {
-            const jrnPaidKons = (st.jurnalKeuangan || [])
-              .filter((j) => inFinBranch(j) && String(j.jenis_trx || '').toUpperCase() === 'KELUAR_KONSINYASI')
-              .reduce((s, j) => s + Math.max(0, Number(j.nominal || 0)), 0);
-            grossBranchKons = Math.max(0, grossBranchKons - jrnPaidKons);
-          }
-          utangKonsOpen = grossBranchKons;
-        }
+        utangKonsOpen = _computeBranchDerivedKonsinyasiUtangFin(st, inFinBranch, defCabFin, isKonsSt, konsSummaryObj);
       }
     }
     const totalKewajiban = utangPbfOpen + utangKonsOpen;
@@ -10498,6 +10613,71 @@ S. 2 dd 1 tab p.c
       });
   }
 
+  const KONSINYASI_FIN_COOLDOWN_MS = 15000;
+  global._ensureFreshKonsinyasiForFinance = async (force) => {
+    const st = S() && S().AppState;
+    if (!st || st._isLocalBackupPreview) return null;
+    const apiInst = typeof API === 'function' ? API() : null;
+    if (!apiInst || typeof apiInst.callApi !== 'function') return null;
+    if (S().canSeeFinancialCost && !S().canSeeFinancialCost()) return null;
+    if (_finKonsinyasiRefreshState.inflight) return _finKonsinyasiRefreshState.inflight;
+
+    const curCab = String(st.cabangId || '').trim();
+    const reqParams = curCab ? { cabang_id: curCab } : {};
+    const isStale = Boolean(st._konsinyasiSummaryStale || (st.konsinyasiSummary && st.konsinyasiSummary._stale));
+    const missingSummary = !st.konsinyasiSummary || typeof st.konsinyasiSummary !== 'object' || !Array.isArray(st.konsinyasiSummary.items);
+    const hasCachedReadApi = typeof apiInst.getCachedRead === 'function';
+    const cachedSummary = hasCachedReadApi ? apiInst.getCachedRead('konsinyasi.summary', reqParams) : undefined;
+    if (cachedSummary) _finKonsinyasiRefreshState.hadCache = true;
+    const cacheCleared = Boolean(_finKonsinyasiRefreshState.hadCache && hasCachedReadApi && !cachedSummary);
+    const branchChanged = Boolean(_finKonsinyasiRefreshState.lastCab && _finKonsinyasiRefreshState.lastCab !== curCab);
+    const initialUncached = Boolean(hasCachedReadApi && !cachedSummary && _finKonsinyasiRefreshState.lastAttemptCab !== curCab);
+    const shouldFetch = Boolean(force || isStale || missingSummary || cacheCleared || branchChanged || initialUncached);
+    if (!shouldFetch) return null;
+
+    const now = Date.now();
+    const apiEpoch = typeof apiInst.getClientEpoch === 'function' ? String(apiInst.getClientEpoch()) : String(st.epoch || '');
+    if (!force && !cacheCleared && _finKonsinyasiRefreshState.lastAttemptTs && (now - _finKonsinyasiRefreshState.lastAttemptTs) < KONSINYASI_FIN_COOLDOWN_MS && _finKonsinyasiRefreshState.lastAttemptCab === curCab) {
+      const epochChanged = apiEpoch !== '' && apiEpoch !== _finKonsinyasiRefreshState.lastAttemptApiEpoch;
+      const newlyBecameStale = isStale && !_finKonsinyasiRefreshState.lastAttemptWasStale;
+      if (!epochChanged && !newlyBecameStale) return null;
+    }
+
+    if (cacheCleared) _finKonsinyasiRefreshState.hadCache = false;
+    _finKonsinyasiRefreshState.lastAttemptTs = now;
+    _finKonsinyasiRefreshState.lastAttemptCab = curCab;
+    _finKonsinyasiRefreshState.lastAttemptWasStale = isStale;
+    _finKonsinyasiRefreshState.lastAttemptApiEpoch = apiEpoch;
+
+    const p = (async () => {
+      try {
+        const res = await apiInst.callApi('konsinyasi.summary', reqParams, force ? { _fresh: true } : undefined);
+        const curSt = S() && S().AppState;
+        if (!curSt || curSt._isLocalBackupPreview) return null;
+        if (res && typeof res === 'object' && Array.isArray(res.items)) {
+          curSt.konsinyasiSummary = res;
+          curSt._konsinyasiSummaryStale = false;
+          if (curSt.konsinyasiSummary._stale) delete curSt.konsinyasiSummary._stale;
+          _finKonsinyasiRefreshState.lastCab = curCab;
+          _finKonsinyasiRefreshState.hadCache = true;
+          if (typeof apiInst.setCachedRead === 'function') {
+            try { apiInst.setCachedRead('konsinyasi.summary', reqParams, res); } catch (_) {}
+          }
+          if ((curSt.activeView === 'sipnap' && sipnapTab === 'keuangan') || curSt.activeView === 'finance') {
+            if (typeof global.renderActiveView === 'function') global.renderActiveView();
+          }
+        }
+        return res;
+      } catch (_e) {
+        return null;
+      } finally {
+        _finKonsinyasiRefreshState.inflight = null;
+      }
+    })();
+    _finKonsinyasiRefreshState.inflight = p;
+    return p;
+  };
+
   function _renderLapKeuanganSubTab() {
     if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
       return `<div class="ons-card p-6 text-center space-y-2 text-xs">
@@ -10506,6 +10686,9 @@ S. 2 dd 1 tab p.c
       </div>`;
     }
     const st = S().AppState;
+    if (!(st && st._isLocalBackupPreview)) {
+      setTimeout(() => { global._ensureFreshKonsinyasiForFinance(false).catch(() => {}); }, 0);
+    }
     const keu = _computeLapKeuanganData(st);
     const {
       curYear, curMonth, validSales, omzet, totalHpp, labaKotor, jurnalPeriod,
@@ -10764,8 +10947,8 @@ S. 2 dd 1 tab p.c
         const resepRefs = new Set();
         itemMuts.forEach((m) => {
           const jm = String(m.jenis_mutasi || '').toUpperCase();
-          if (jm.includes('RETUR_PBF') && String(m.catatan || '').includes('[Dari Karantina]')) return;
-          if (jm === 'RETUR_KARANTINA') return;
+          if ((jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR')) && /\[Dari Karantina\]/i.test(String(m.catatan || ''))) return;
+          if (jm === 'RETUR_KARANTINA' || jm === 'REKONSILIASI_STOK_MINUS') return;
           const mRawDate = m.timestamp || m.tanggal || m.created_at || '';
           const mMonth = mRawDate ? _localYmdFin(mRawDate).slice(0, 7) : '';
           const q = Number(m.qty_ubah || 0);
@@ -10775,8 +10958,8 @@ S. 2 dd 1 tab p.c
           }
           if (activeMonth && mMonth && mMonth !== activeMonth) return;
           if (q > 0) {
-            if (jm.includes('RETUR_PENJUALAN')) {
-              keluar -= q; // barang kembali dari pasien: mengurangi pengeluaran
+            if (jm.includes('RETUR_PENJUALAN') || jm.indexOf('VOID_') === 0 || jm.includes('VOID_POS') || jm.includes('VOID_PENJUALAN')) {
+              keluar -= q; // barang kembali dari pasien / void POS: mengurangi pengeluaran
             } else if (jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) {
               musnah -= q; // surplus opname/penyesuaian mengimbangi selisih/pemusnahan
             } else if (jm.includes('TRANSFER_MASUK')) {
@@ -10892,6 +11075,10 @@ S. 2 dd 1 tab p.c
       const attemptKeyMut = _mutasiAttemptKey(st);
       if (!(st && st._isLocalBackupPreview) && (fullMutasiCache.cabangId !== curCabMut || fullMutasiCache.attemptedKey !== attemptKeyMut)) {
         setTimeout(() => { global.refreshFullMutasiFromServer(false).catch(() => {}); }, 0);
+      }
+    } else if (sipnapTab === 'keuangan') {
+      if (!(st && st._isLocalBackupPreview) && typeof global._ensureFreshKonsinyasiForFinance === 'function') {
+        setTimeout(() => { global._ensureFreshKonsinyasiForFinance(false).catch(() => {}); }, 0);
       }
     }
     const sipnapRows = _getSipnapRows(st);
@@ -11826,6 +12013,7 @@ S. 2 dd 1 tab p.c
   global.syncSipnapParetoView = () => {
     if (typeof global.refreshFullMutasiFromServer === 'function') global.refreshFullMutasiFromServer(true).catch(() => {});
     if (typeof global.refreshSipnapFromServer === 'function') global.refreshSipnapFromServer(true).catch(() => {});
+    if (typeof global._ensureFreshKonsinyasiForFinance === 'function') global._ensureFreshKonsinyasiForFinance(true).catch(() => {});
     if (typeof global.renderActiveView === 'function') global.renderActiveView();
   };
 
@@ -14734,7 +14922,8 @@ S. 2 dd 1 tab p.c
     const activeLogs = staffLogs.filter((l) => {
       const stTxt = String(l.status || '').toUpperCase();
       if (/^(ALPHA|ABSEN|IZIN|SAKIT|CUTI|LIBUR)/.test(stTxt)) return false;
-      return Number(l.jam_kerja || 0) > 0 || Boolean(l.jam_pulang || l.jam_keluar);
+      const outTime = String(l.jam_pulang || l.jam_keluar || '').trim();
+      return Number(l.jam_kerja || 0) > 0 || (Boolean(outTime && outTime !== '-') && !/BELUM\s*PULANG/i.test(stTxt));
     });
 
     const hariHadir = activeLogs.length;
@@ -17798,7 +17987,7 @@ S. 2 dd 1 tab p.c
     };
   }
 
-  global.deleteRoleConfirm = async (targetRoleId) => {
+  global.deleteRoleConfirm = (targetRoleId) => withInflightLock('deleteRoleConfirm', async () => {
     if (S().getRole && S().getRole() !== 'Pemilik') {
       global.toast('Akses dibatasi: hanya Pemilik yang dapat menghapus peran akses.', 'warn');
       return;
@@ -18056,11 +18245,17 @@ S. 2 dd 1 tab p.c
       } catch (_) {}
       customRolesList = prevCustomList;
       if (prevSettings && typeof S().setStoreSettings === 'function') S().setStoreSettings(prevSettings);
+      let profRollbackErr = null;
       if (canCallCloud && prevSettings) {
         try {
           await API().callApi('profil.save', { cabang_id: secProfileGuardDel.defBr, config_json: JSON.stringify(prevSettings) }, { isWrite: true, silent: true, cabang_id: secProfileGuardDel.defBr });
+        } catch (rbProfErr) {
+          profRollbackErr = (rbProfErr && rbProfErr.message) ? rbProfErr.message : String(rbProfErr || 'Gagal membatalkan config peran');
+        } finally {
           secProfileGuardDel.restore();
-        } catch (_) {}
+        }
+      } else {
+        secProfileGuardDel.restore();
       }
       if (curU) {
         if (curUCompFailedEntry) {
@@ -18075,13 +18270,17 @@ S. 2 dd 1 tab p.c
           curU.jadwal_delegated = prevCurJadwal;
         }
       }
-      if (rollbackFailedUsers.length) {
+      const failListStr = failedUsers.map((x) => x.username || x.id_user || 'staf').join(', ');
+      if (rollbackFailedUsers.length || profRollbackErr) {
+        const rbParts = [];
+        if (rollbackFailedUsers.length) rbParts.push('staf: ' + rollbackFailedUsers.map((x) => x.username || x.id_user || 'staf').join(', '));
+        if (profRollbackErr) rbParts.push('profil peran: ' + profRollbackErr);
         global.toast(
-          'Gagal memperbarui akun staf (' + failedUsers.map((x) => x.username).join(', ') + ': ' + failedUsers[0].error + ') dan gagal membatalkan perubahan cloud untuk: ' + rollbackFailedUsers.map((x) => x.username).join(', ') + '.',
+          `Gagal memperbarui akun staf (${failListStr}: ${failedUsers[0].error}) dan rollback server tidak lengkap (${rbParts.join('; ')}).`,
           'err'
         );
       } else {
-        global.toast('Gagal memperbarui akun staf saat menghapus peran (' + failedUsers.map((x) => x.username).join(', ') + '): ' + failedUsers[0].error, 'err');
+        global.toast(`Gagal memperbarui akun staf saat menghapus peran (${failListStr}): ${failedUsers[0].error}`, 'err');
       }
       global.renderActiveView();
       return;
@@ -18096,7 +18295,7 @@ S. 2 dd 1 tab p.c
 
     global.toast(`Peran "${targetRoleId}" dihapus!`, 'ok');
     global.renderActiveView();
-  };
+  });
 
   // Modal Tambah & Edit Data User (Images 4 & 5)
   global.renderUserRolePermPreview = (forceOpen) => {
@@ -18948,7 +19147,7 @@ S. 2 dd 1 tab p.c
     return { savedCount, failedUsers, rollbackFailedUsers, rollbackFailedEntries };
   }
 
-  global.saveRoleMatrixFromModal = async () => {
+  global.saveRoleMatrixFromModal = () => withInflightLock('saveRoleMatrixFromModal', async () => {
     if (S().getRole && S().getRole() !== 'Pemilik') {
       global.toast('Akses dibatasi: hanya Pemilik yang dapat mengubah matriks peran & hak akses.', 'warn');
       return;
@@ -19144,7 +19343,7 @@ S. 2 dd 1 tab p.c
     } catch (e) {
       global.toast((e && e.message) || 'Gagal menyimpan peran & hak akses.', 'err');
     }
-  };
+  });
 
   /**
    * W-13: Pengaturan Konfirmasi Pemilik & Usaha (Foto & Logo), Akun, Struk Thermal, Secrets Vault & Audit
@@ -19265,10 +19464,13 @@ S. 2 dd 1 tab p.c
   const OWNER_ONLY_PROFILE_DOC_KEYS = new Set(['npwp_usaha', 'ktp_pemilik', 'npwp_pemilik', 'buku_rekening']);
 
   function renderDocUploadRow(docKey, labelText, acceptTypes, currentUrl, currentName, ownerOnly) {
+    const profDoc = (S().getStoreProfile && S().getStoreProfile()) || {};
+    const docMeta = (profDoc.file_docs_meta && typeof profDoc.file_docs_meta === 'object') ? profDoc.file_docs_meta[docKey] : null;
     const draft = profileDocsDraft[docKey];
     const fileUrl = draft ? draft.dataUrl : currentUrl;
-    const fileName = draft ? draft.name : currentName;
-    const hasFile = !!(fileName || fileUrl);
+    const fileName = draft ? draft.name : (currentName || (docMeta && docMeta.omitted_local ? (docMeta.name || `${docKey}.pdf`) : ''));
+    const isOmittedLocal = Boolean(!draft && !fileUrl && docMeta && docMeta.omitted_local === true);
+    const hasFile = !!(fileName || fileUrl || isOmittedLocal);
     const curRole = S().getRole();
     const isOwnerOnlyDoc = Boolean(ownerOnly) || OWNER_ONLY_PROFILE_DOC_KEYS.has(docKey);
     const canModifyDoc = (curRole === 'Pemilik' || curRole === 'APJ') && (!isOwnerOnlyDoc || curRole === 'Pemilik');
@@ -19277,7 +19479,7 @@ S. 2 dd 1 tab p.c
       <span class="font-semibold text-slate-700 dark:text-slate-200">${S().esc(labelText)}</span>
       <div id="profDocStatus_${docKey}" data-owner-only="${isOwnerOnlyDoc ? '1' : '0'}" class="flex flex-wrap items-center gap-2">
         <input type="file" id="profDocInput_${docKey}" accept="${acceptTypes || '.pdf,image/*'}" class="hidden" onchange="window.handleProfileDocUpload('${docKey}', this)"/>
-        <input type="hidden" id="profDocUrl_${docKey}" value="${S().esc(fileUrl || '')}"/>
+        <input type="hidden" id="profDocUrl_${docKey}" value="${S().esc(fileUrl || '')}" data-omitted-local="${isOmittedLocal ? '1' : '0'}"/>
         <input type="hidden" id="profDocName_${docKey}" value="${S().esc(fileName || '')}"/>
         ${hasFile ? `
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" title="${S().esc(fileName || 'Berkas Terlampir')}">
@@ -21297,7 +21499,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.164.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.165.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -22090,6 +22292,19 @@ S. 2 dd 1 tab p.c
     return applied;
   }
 
+  const PROFILE_DOC_URL_META_MAP = {
+    foto_outlet: { urlKey: 'foto_outlet_url', nameKey: 'file_foto_outlet_name' },
+    npwp_usaha: { urlKey: 'file_npwp_usaha_url', nameKey: 'file_npwp_usaha_name' },
+    nib: { urlKey: 'file_nib_url', nameKey: 'file_nib_name' },
+    sia: { urlKey: 'file_sia_url', nameKey: 'file_sia_name' },
+    ktp_pemilik: { urlKey: 'file_ktp_url', nameKey: 'file_ktp_name' },
+    npwp_pemilik: { urlKey: 'file_npwp_pemilik_url', nameKey: 'file_npwp_pemilik_name' },
+    sipa_pemilik: { urlKey: 'file_sipa_url', nameKey: 'file_sipa_name' },
+    sipa_pendamping_1: { urlKey: 'file_sipa_pendamping_1_url', nameKey: 'file_sipa_pendamping_1_name', apIdx: 0 },
+    sipa_pendamping_2: { urlKey: 'file_sipa_pendamping_2_url', nameKey: 'file_sipa_pendamping_2_name', apIdx: 1 },
+    buku_rekening: { urlKey: 'file_buku_rekening_url', nameKey: 'file_buku_rekening_name' }
+  };
+
   function _buildStoreProfilePayloadFromForm() {
     const cur = S().getStoreProfile();
     const getFieldVal = (id, fallback) => {
@@ -22145,7 +22360,7 @@ S. 2 dd 1 tab p.c
       ? _normalizeStatusPkp(getFieldVal('profStatusPkp', cur.status_pkp || (curCfgTax.pembukuan_pkp ? 'PKP' : 'NON_PKP')))
       : _resolveEffectiveStatusPkp(cur, curCfgTax, false);
 
-    return {
+    const payload = {
       nama_pemilik: getFieldVal('profNamaPemilik', cur.nama_pemilik),
       jabatan_pemilik: getFieldVal('profJabatanPemilik', cur.jabatan_pemilik || 'Pemilik Sarana Apotek & Apoteker'),
       sipa_pemilik: getFieldVal('profSipaPemilik', cur.sipa_pemilik),
@@ -22225,6 +22440,42 @@ S. 2 dd 1 tab p.c
       terkonfirmasi: 'YA',
       dikonfirmasi_oleh: getFieldVal('profNamaPemilik', cur.nama_pemilik || 'Apoteker Penanggung Jawab')
     };
+
+    const existingMeta = (cur && cur.file_docs_meta && typeof cur.file_docs_meta === 'object') ? cur.file_docs_meta : null;
+    let nextMeta = existingMeta ? Object.assign({}, existingMeta) : null;
+    let metaChanged = false;
+    Object.keys(PROFILE_DOC_URL_META_MAP).forEach((dk) => {
+      const spec = PROFILE_DOC_URL_META_MAP[dk];
+      const draft = profileDocsDraft[dk];
+      const hasDraftUpload = Boolean(draft && draft.dataUrl);
+      const isRemoved = Boolean(profileDocsRemoved && profileDocsRemoved[dk]);
+      const urlEl = typeof document !== 'undefined' ? document.getElementById('profDocUrl_' + dk) : null;
+      const nameEl = typeof document !== 'undefined' ? document.getElementById('profDocName_' + dk) : null;
+      const domOmittedAttr = Boolean(urlEl && urlEl.getAttribute && urlEl.getAttribute('data-omitted-local') === '1');
+      const curVal = String(payload[spec.urlKey] || '').trim();
+      const metaOmitted = Boolean(existingMeta && existingMeta[dk] && existingMeta[dk].omitted_local === true);
+      const nameStillPresent = nameEl ? Boolean(String(nameEl.value || '').trim()) : Boolean(String(payload[spec.nameKey] || '').trim());
+      if (isRemoved) {
+        if (nextMeta && Object.prototype.hasOwnProperty.call(nextMeta, dk)) {
+          delete nextMeta[dk];
+          metaChanged = true;
+        }
+        return;
+      }
+      if (!hasDraftUpload && !curVal && (metaOmitted || (domOmittedAttr && nameStillPresent))) {
+        delete payload[spec.urlKey];
+        if (typeof spec.apIdx === 'number' && Array.isArray(payload.apoteker_pendamping) && payload.apoteker_pendamping[spec.apIdx]) {
+          delete payload.apoteker_pendamping[spec.apIdx].file_sipa;
+        }
+      } else if (hasDraftUpload && nextMeta && Object.prototype.hasOwnProperty.call(nextMeta, dk)) {
+        delete nextMeta[dk];
+        metaChanged = true;
+      }
+    });
+    if (metaChanged && nextMeta) {
+      payload.file_docs_meta = nextMeta;
+    }
+    return payload;
   }
 
   function _syncOwnerSessionSnapshot(saved) {
@@ -22291,6 +22542,8 @@ S. 2 dd 1 tab p.c
         };
         clone[urlKey] = '';
         omitted = true;
+      } else if ((val && (!isPdfData || (!forceStripAllPdf && val.length <= MAX_LOCAL_PDF_DATAURL_CHARS))) || (!val && !clone[nameKey])) {
+        delete meta[dk];
       }
     });
     if (Array.isArray(clone.apoteker_pendamping)) {
@@ -22313,8 +22566,28 @@ S. 2 dd 1 tab p.c
         return ap;
       });
     }
-    if (omitted || Object.keys(meta).length) clone.file_docs_meta = meta;
+    if (omitted || Object.keys(meta).length || (clone.file_docs_meta && typeof clone.file_docs_meta === 'object')) {
+      clone.file_docs_meta = meta;
+    }
     return { clone, omitted };
+  }
+
+  function _pruneResolvedProfileDocsMeta(obj) {
+    if (!obj || typeof obj !== 'object' || !obj.file_docs_meta || typeof obj.file_docs_meta !== 'object') return obj;
+    const nextMeta = Object.assign({}, obj.file_docs_meta);
+    let changed = false;
+    Object.keys(PROFILE_DOC_URL_META_MAP).forEach((dk) => {
+      if (!Object.prototype.hasOwnProperty.call(nextMeta, dk)) return;
+      const spec = PROFILE_DOC_URL_META_MAP[dk];
+      const val = String(obj[spec.urlKey] || '').trim();
+      const nameVal = String(obj[spec.nameKey] || '').trim();
+      if (val || !nameVal) {
+        delete nextMeta[dk];
+        changed = true;
+      }
+    });
+    if (!changed) return obj;
+    return Object.assign({}, obj, { file_docs_meta: nextMeta });
   }
 
   function _persistProfileLocalSafe(profileObj) {
@@ -22328,7 +22601,7 @@ S. 2 dd 1 tab p.c
 
     if (oversizedPdf) {
       const lite = _buildLightweightProfileForLocal(profileObj, false);
-      saved = S().setStoreProfile(lite.clone);
+      saved = S().setStoreProfile(_pruneResolvedProfileDocsMeta(lite.clone));
       localPayloadOmitted = lite.omitted;
       if (hasStorage) {
         try {
@@ -22341,7 +22614,7 @@ S. 2 dd 1 tab p.c
       return { saved, localCacheSaved, localPayloadOmitted, quotaExceeded, oversizedPdf };
     }
 
-    saved = S().setStoreProfile(profileObj);
+    saved = S().setStoreProfile(_pruneResolvedProfileDocsMeta(profileObj));
     if (hasStorage) {
       try {
         localStorage.setItem(PROFILE_LS_KEY, JSON.stringify(saved));
@@ -22747,6 +23020,7 @@ S. 2 dd 1 tab p.c
     const prevDraftSnap = Object.prototype.hasOwnProperty.call(profileDocsDraft, docKey)
       ? (profileDocsDraft[docKey] ? Object.assign({}, profileDocsDraft[docKey]) : profileDocsDraft[docKey])
       : undefined;
+    const prevRemovedSnap = Object.prototype.hasOwnProperty.call(profileDocsRemoved, docKey) ? profileDocsRemoved[docKey] : undefined;
     const prevUrlEl = document.getElementById('profDocUrl_' + docKey);
     const prevNameEl = document.getElementById('profDocName_' + docKey);
     const prevUrlVal = prevUrlEl ? String(prevUrlEl.value || '') : '';
@@ -22762,6 +23036,8 @@ S. 2 dd 1 tab p.c
     const restoreDocUploadUi = (keepErrorMeta) => {
       if (prevDraftSnap === undefined) delete profileDocsDraft[docKey];
       else profileDocsDraft[docKey] = prevDraftSnap;
+      if (prevRemovedSnap === undefined) delete profileDocsRemoved[docKey];
+      else profileDocsRemoved[docKey] = prevRemovedSnap;
       if (autoFieldSnaps.length) {
         autoFieldSnaps.forEach((s) => {
           s.el.value = s.prevVal;
@@ -22799,6 +23075,7 @@ S. 2 dd 1 tab p.c
       }
 
       const fileName = file.name;
+      delete profileDocsRemoved[docKey];
       profileDocsDraft[docKey] = { dataUrl: storedDataUrl, name: fileName, size: file.size, type: file.type };
       const urlEl = document.getElementById('profDocUrl_' + docKey);
       const nameEl = document.getElementById('profDocName_' + docKey);
@@ -22938,6 +23215,7 @@ S. 2 dd 1 tab p.c
       return;
     }
     const prevDraftSnap = Object.prototype.hasOwnProperty.call(profileDocsDraft, docKey) ? profileDocsDraft[docKey] : undefined;
+    const prevRemovedSnap = Object.prototype.hasOwnProperty.call(profileDocsRemoved, docKey) ? profileDocsRemoved[docKey] : undefined;
     const urlEl = document.getElementById('profDocUrl_' + docKey);
     const nameEl = document.getElementById('profDocName_' + docKey);
     const prevUrlVal = urlEl ? String(urlEl.value || '') : '';
@@ -22947,6 +23225,7 @@ S. 2 dd 1 tab p.c
     const prevMetaWarn = metaEl && metaEl.classList ? metaEl.classList.contains('is-warn') : false;
 
     delete profileDocsDraft[docKey];
+    profileDocsRemoved[docKey] = true;
     if (urlEl) urlEl.value = '';
     if (nameEl) nameEl.value = '';
     const fileInp = document.getElementById('profDocInput_' + docKey);
@@ -22955,10 +23234,13 @@ S. 2 dd 1 tab p.c
     _setDocSyncMetaUi(docKey, '');
     const syncRes = await _syncProfileChangesSilently(null);
     if (syncRes && syncRes.cloudSynced) {
+      delete profileDocsRemoved[docKey];
       ONSStore.toast('Berkas berhasil dihapus & disinkronkan ke cloud.', 'ok');
     } else if (syncRes && syncRes.rolledBack) {
       if (prevDraftSnap === undefined) delete profileDocsDraft[docKey];
       else profileDocsDraft[docKey] = prevDraftSnap;
+      if (prevRemovedSnap === undefined) delete profileDocsRemoved[docKey];
+      else profileDocsRemoved[docKey] = prevRemovedSnap;
       if (urlEl) urlEl.value = prevUrlVal;
       if (nameEl) nameEl.value = prevNameVal;
       const restoredUrl = prevUrlVal || (prevDraftSnap && prevDraftSnap.dataUrl) || '';
@@ -22967,8 +23249,10 @@ S. 2 dd 1 tab p.c
       _setDocSyncMetaUi(docKey, prevMetaHtml, prevMetaWarn ? 'is-warn' : '');
       ONSStore.toast('Gagal menghapus berkas di server (' + ((syncRes && syncRes.cloudError) || 'sinkronisasi ditolak') + '). Status berkas dikembalikan.', 'warn');
     } else if (syncRes && syncRes.localCacheSaved) {
+      delete profileDocsRemoved[docKey];
       ONSStore.toast('Berkas dihapus secara lokal (' + ((syncRes && syncRes.cloudError) || 'menunggu sinkronisasi cloud') + ').', 'warn');
     } else {
+      delete profileDocsRemoved[docKey];
       ONSStore.toast('Berkas dihapus dari sesi aktif, tetapi gagal menyimpan ke cloud/lokal.', 'warn');
     }
   });
@@ -22979,11 +23263,14 @@ S. 2 dd 1 tab p.c
     const isOwnerOnlyDoc = (container.getAttribute && container.getAttribute('data-owner-only') === '1') || OWNER_ONLY_PROFILE_DOC_KEYS.has(docKey);
     const curRole = S().getRole ? S().getRole() : 'Kasir';
     const canModifyDoc = (curRole === 'Pemilik' || curRole === 'APJ') && (!isOwnerOnlyDoc || curRole === 'Pemilik');
-    const hasFile = !!(fileName || dataUrl);
+    const profDoc = (S().getStoreProfile && S().getStoreProfile()) || {};
+    const docMeta = (profDoc.file_docs_meta && typeof profDoc.file_docs_meta === 'object') ? profDoc.file_docs_meta[docKey] : null;
+    const isOmittedLocal = Boolean(!dataUrl && docMeta && docMeta.omitted_local === true);
+    const hasFile = !!(fileName || dataUrl || isOmittedLocal);
     if (hasFile) {
       container.innerHTML = `
         <input type="file" id="profDocInput_${docKey}" accept=".pdf,image/*" class="hidden" onchange="window.handleProfileDocUpload('${docKey}', this)"/>
-        <input type="hidden" id="profDocUrl_${docKey}" value="${S().esc(dataUrl || '')}"/>
+        <input type="hidden" id="profDocUrl_${docKey}" value="${S().esc(dataUrl || '')}" data-omitted-local="${isOmittedLocal ? '1' : '0'}"/>
         <input type="hidden" id="profDocName_${docKey}" value="${S().esc(fileName || '')}"/>
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" title="${S().esc(fileName || 'Berkas Terlampir')}">
           <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
@@ -23115,6 +23402,7 @@ S. 2 dd 1 tab p.c
       if (typeof global.syncOwnerIdentityFromProfile === 'function') global.syncOwnerIdentityFromProfile();
       profileMediaDraft = { foto: null, logo: null };
       profileDocsDraft = {};
+      profileDocsRemoved = {};
       if (typeof global.renderApp === 'function') global.renderApp();
       global.toast('Profil Bisnis, Foto & Seluruh Berkas Legalitas berhasil disimpan permanen!', 'ok');
     } catch (e) {
@@ -24179,7 +24467,7 @@ S. 2 dd 1 tab p.c
         konfirmasi: conf,
         pin,
         hapus_master: hapusMaster
-      }, { isWrite: true });
+      }, { isWrite: true, allowInBackupPreview: true });
 
       const st = S().AppState;
       _clearTransactionalCachesAfterReset(st, { clearMaster: hapusMaster });
@@ -24224,7 +24512,7 @@ S. 2 dd 1 tab p.c
 
   global.restoreDemoSampleData = () => withInflightLock('restoreDemoSampleData', async () => {
     try {
-      const res = await API().callApi('system.factoryReset', { demo_mode: 'restore_demo', hapus_jadwal: true }, { isWrite: true });
+      const res = await API().callApi('system.factoryReset', { demo_mode: 'restore_demo', hapus_jadwal: true }, { isWrite: true, allowInBackupPreview: true });
       const st = S().AppState;
       _clearTransactionalCachesAfterReset(st, { clearMaster: false, clearJadwal: true });
       if (st) {
@@ -24241,7 +24529,7 @@ S. 2 dd 1 tab p.c
       if (typeof global.bootLoadState === 'function') {
         await global.bootLoadState({ force: true, exitBackupPreview: true });
       } else if (typeof global.syncAfterWrite === 'function') {
-        await global.syncAfterWrite();
+        await global.syncAfterWrite({ force: true, exitBackupPreview: true });
       }
       if (typeof global.loadSettingsBundle === 'function') await global.loadSettingsBundle(true);
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
@@ -24302,13 +24590,23 @@ S. 2 dd 1 tab p.c
 
     const cartEntries = [];
     if (etiketItems.length) {
+      const masterList = Array.isArray(st.masterObat) ? st.masterObat : [];
       etiketItems.forEach((ei) => {
         if (!ei) return;
-        const ob = (st.masterObat || []).find((o) =>
-          (ei.id_obat && String(o.id_obat) === String(ei.id_obat)) ||
-          (ei.nama_obat && String(o.nama_dagang || '').toLowerCase().includes(String(ei.nama_obat).toLowerCase())) ||
-          (ei.nama_dagang && String(o.nama_dagang || '').toLowerCase().includes(String(ei.nama_dagang).toLowerCase()))
-        );
+        const targetId = ei.id_obat !== undefined && ei.id_obat !== null ? String(ei.id_obat).trim() : '';
+        const namaObatLow = ei.nama_obat ? String(ei.nama_obat).trim().toLowerCase() : '';
+        const namaDagangLow = ei.nama_dagang ? String(ei.nama_dagang).trim().toLowerCase() : '';
+        let ob = targetId
+          ? masterList.find((o) => o && o.id_obat !== undefined && o.id_obat !== null && String(o.id_obat).trim() === targetId)
+          : null;
+        if (!ob && (namaObatLow || namaDagangLow)) {
+          ob = masterList.find((o) =>
+            o && (
+              (namaObatLow && String(o.nama_dagang || '').toLowerCase().includes(namaObatLow)) ||
+              (namaDagangLow && String(o.nama_dagang || '').toLowerCase().includes(namaDagangLow))
+            )
+          ) || null;
+        }
         if (ob) {
           cartEntries.push({
             obat: ob,
@@ -24934,7 +25232,16 @@ S. 2 dd 1 tab p.c
     _resolveJurnalAkunId,
     _localYmdFin,
     _resolveFakturDateYmdFin,
-    _clearTransactionalCachesAfterReset
+    _clearTransactionalCachesAfterReset,
+    _parseWitaDateMsFin,
+    _buildLapPersediaanData,
+    _buildSipnapRows,
+    _buildStoreProfilePayloadFromForm,
+    _buildLightweightProfileForLocal,
+    _persistProfileLocalSafe,
+    _calculateStaffPayroll,
+    _parseDocTemplateBlocks,
+    _ensureFreshKonsinyasiForFinance: (...args) => global._ensureFreshKonsinyasiForFinance(...args)
   };
 
   function _applyDosagePreset(p) {
@@ -26255,7 +26562,7 @@ S. 2 dd 1 tab p.c
     </div>`;
   }
 
-  global.saveStoreSettings = async () => {
+  global.saveStoreSettings = () => withInflightLock('saveStoreSettings', async () => {
     try {
       const role = S().getRole ? S().getRole() : '';
       if (!['Pemilik', 'APJ'].includes(role)) {
@@ -26405,7 +26712,7 @@ S. 2 dd 1 tab p.c
     } catch (e) {
       global.toast((e && e.message) || 'Gagal menyimpan konfigurasi.', 'err');
     }
-  };
+  });
 
   function _resetCfaModuleCaches() {
     billingCache = { tagihan: [], pending: [], history: [], potongan: [] };
@@ -26430,6 +26737,8 @@ S. 2 dd 1 tab p.c
     dbAuditState = { running: false, dryRun: true, result: null, error: '' };
     profileMediaDraft = { foto: null, logo: null };
     profileDocsDraft = {};
+    profileDocsRemoved = {};
+    _finKonsinyasiRefreshState = { inflight: null, lastAttemptTs: 0, lastAttemptCab: '', lastAttemptWasStale: false, lastAttemptApiEpoch: '', lastCab: '', hadCache: false };
     shiftBlindRevealed = false;
     shiftAktualCustom = null;
     shiftFloatNext = null;
@@ -26473,6 +26782,8 @@ S. 2 dd 1 tab p.c
     const prevDbAudit = dbAuditState;
     const prevMediaDraft = profileMediaDraft;
     const prevDocsDraft = profileDocsDraft;
+    const prevDocsRemoved = profileDocsRemoved;
+    const prevFinKonsinyasiRefreshState = _finKonsinyasiRefreshState;
     const prevShiftBlind = shiftBlindRevealed;
     const prevShiftAkt = shiftAktualCustom;
     const prevShiftFloat = shiftFloatNext;
@@ -26514,6 +26825,8 @@ S. 2 dd 1 tab p.c
       dbAuditState = prevDbAudit;
       profileMediaDraft = prevMediaDraft;
       profileDocsDraft = prevDocsDraft;
+      profileDocsRemoved = prevDocsRemoved;
+      _finKonsinyasiRefreshState = prevFinKonsinyasiRefreshState;
       shiftBlindRevealed = prevShiftBlind;
       shiftAktualCustom = prevShiftAkt;
       shiftFloatNext = prevShiftFloat;

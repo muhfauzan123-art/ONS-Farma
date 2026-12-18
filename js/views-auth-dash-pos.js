@@ -1377,7 +1377,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1845,7 +1845,7 @@
       if (S().AppState.needsPasswordUpgrade && !API().isDemoMode()) {
         setTimeout(() => global.toast('Peringatan Keamanan: Segera ganti sandi & PIN awal Anda di Pengaturan -> Akun.', 'warn'), 1200);
       }
-      if ((typeof navigator === 'undefined' || navigator.onLine !== false) && API() && typeof API().getOfflineQueue === 'function' && typeof API().flushOfflineQueue === 'function') {
+      if ((typeof navigator === 'undefined' || navigator.onLine !== false) && !(S().AppState && S().AppState._isLocalBackupPreview) && API() && typeof API().getOfflineQueue === 'function' && typeof API().flushOfflineQueue === 'function') {
         const allPending = API().getOfflineQueue(false) || [];
         const reauthCount = allPending.filter((it) => it && it.requires_supervisor_reauth).length;
         const autoCount = allPending.length - reauthCount;
@@ -3732,7 +3732,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5054,7 +5054,7 @@
 
   function computePosCartTotals(cart, extraPoinDiscRp) {
     if (!cart) {
-      return { subtotal: 0, itemDiscTotal: 0, subAfterItemDisc: 0, diskonGlobal: 0, biayaServis: 0, biayaEmbalase: 0, ongkosKirim: 0, biayaLainnya: 0, totalBiayaTambahan: 0, pajakPpn: 0, pembulatan: 0, grandTotal: 0 };
+      return { subtotal: 0, itemDiscTotal: 0, subAfterItemDisc: 0, diskonGlobal: 0, poinDiskonRp: 0, biayaServis: 0, biayaEmbalase: 0, ongkosKirim: 0, biayaLainnya: 0, totalBiayaTambahan: 0, pajakPpn: 0, pembulatan: 0, grandTotal: 0 };
     }
     let subtotal = 0;
     let itemDiscTotal = 0;
@@ -5087,6 +5087,7 @@
       itemDiscTotal,
       subAfterItemDisc,
       diskonGlobal: Number(cart.diskon_global || 0),
+      poinDiskonRp: extraDisc,
       biayaServis,
       biayaEmbalase,
       ongkosKirim,
@@ -5096,6 +5097,36 @@
       pembulatan,
       grandTotal
     };
+  }
+
+  function _isPosEffectivePkpMode() {
+    const prof = (typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {}) || {};
+    const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
+    if (typeof S().resolveEffectiveStatusPkp === 'function') {
+      return S().resolveEffectiveStatusPkp(prof, cfg) === 'PKP';
+    }
+    const pkpRaw = String(prof.status_pkp || '').trim().toUpperCase();
+    return pkpRaw.indexOf('PKP') === 0 && pkpRaw.indexOf('NON') !== 0
+      ? true
+      : (!pkpRaw && Boolean(cfg && cfg.pembukuan_pkp));
+  }
+
+  function _calcPosCartProductNetRev(cart, tot) {
+    const c = cart || {};
+    const t = tot || computePosCartTotals(c, 0);
+    const prodGross = Math.max(
+      0,
+      Number(t.subAfterItemDisc || 0) - Number(t.diskonGlobal || 0) - Number(t.poinDiskonRp || 0)
+    );
+    const explicitPpn = Math.max(
+      0,
+      Number(t.ppnAmt !== undefined ? t.ppnAmt : (t.pajakPpn !== undefined ? t.pajakPpn : (c.pajak_ppn || 0)))
+    );
+    let ppnDeduct = explicitPpn > 0 ? Math.round(explicitPpn) : 0;
+    if (ppnDeduct === 0 && prodGross > 0 && _isPosEffectivePkpMode()) {
+      ppnDeduct = Math.round((prodGross * 11) / 111);
+    }
+    return Math.max(0, prodGross - ppnDeduct);
   }
 
   function renderPosSearchDropdownHtml(catalog) {
@@ -6247,7 +6278,7 @@
         </div>
 
         ${seeCost && cart.items.length ? (() => {
-          const prevNetRev = Math.max(0, Number(totals.grandTotal || 0) - Number(cart.pajak_ppn || 0));
+          const prevNetRev = _calcPosCartProductNetRev(cart, totals);
           const prevLaba = prevNetRev - estHppCart;
           return `<div class="flex justify-between text-[11px] font-mono-num pt-1.5 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
           <span>Est. Laba Kotor (HPP ${S().rp(estHppCart)})</span>
@@ -6453,7 +6484,7 @@
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const canOverridePrice = _canOverridePosPricePos();
     const estHppCart = _estimateCartFefoHpp(cart);
-    const netRevCart = Math.max(0, grandTotal - Number(cart.pajak_ppn || 0));
+    const netRevCart = _calcPosCartProductNetRev(cart, totals);
     const isBelowHppCart = estHppCart > 0 && netRevCart < estHppCart;
     const offQueue = API().getOfflineQueue();
     const dailyStats = buildPosDailySummaryStats(st.penjualan, seeCost);
@@ -7073,7 +7104,7 @@
     const labaEl = document.getElementById('posRightLabaSpan');
     if (labaEl) {
       const estHppCart = _estimateCartFefoHpp(cart);
-      const prevNetRev = Math.max(0, Number(tots.grandTotal || 0) - Number(cart.pajak_ppn || 0));
+      const prevNetRev = _calcPosCartProductNetRev(cart, tots);
       const prevLaba = prevNetRev - estHppCart;
       labaEl.textContent = S().rp(prevLaba);
       labaEl.className = prevLaba >= 0 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold';
@@ -9898,7 +9929,8 @@
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const cdss = S().checkCartCdss(cart);
     const estHppCart = _estimateCartFefoHpp(cart);
-    const netRevModal = Math.max(0, total - Number(cart.pajak_ppn || 0));
+    const modalCartTots = computePosCartTotals(cart, 0);
+    const netRevModal = _calcPosCartProductNetRev(cart, modalCartTots);
     const cfgPos = S().getStoreSettings ? S().getStoreSettings() : {};
     const cegahRugi = cfgPos.cegah_penjualan_rugi !== false;
     const isBelowHpp = cegahRugi && ((estHppCart > 0 && netRevModal < estHppCart) || Boolean(forceSupervisorPin));
@@ -10301,7 +10333,16 @@
       const ppnModal = Number(hppBox.getAttribute('data-ppn') || 0);
       const cegahRugi = hppBox.getAttribute('data-cegah-rugi') !== '0';
       const seeCost = hppBox.getAttribute('data-see-cost') === '1';
-      const netRevModal = Math.max(0, net - ppnModal);
+      const cartModal = typeof getPosActiveCart === 'function' ? getPosActiveCart() : null;
+      const ptsModal = Math.max(0, Math.floor(Number((document.getElementById('posRedeemPoinInp') || {}).value || 0)));
+      let netRevModal;
+      if (cartModal && Array.isArray(cartModal.items) && cartModal.items.length) {
+        const modalTots = computePosCartTotals(cartModal, ptsModal * 100);
+        if (ppnModal > 0 && Number(modalTots.pajakPpn || 0) === 0) modalTots.ppnAmt = ppnModal;
+        netRevModal = _calcPosCartProductNetRev(cartModal, modalTots);
+      } else {
+        netRevModal = _calcPosCartProductNetRev({}, { subAfterItemDisc: net, diskonGlobal: 0, poinDiskonRp: 0, ppnAmt: ppnModal });
+      }
       const isNowBelowHpp = cegahRugi && estHpp > 0 && netRevModal < estHpp;
       hppBox.classList.toggle('hidden', !isNowBelowHpp);
       const detEl = document.getElementById('posBelowHppAlertDetail');
@@ -10383,7 +10424,7 @@
     const maxDiscChk = Number(cfgChk.max_kasir_discount_pct !== undefined ? cfgChk.max_kasir_discount_pct : 10);
     const cegahRugiChk = cfgChk.cegah_penjualan_rugi !== false;
     const estHppChk = _estimateCartFefoHpp(cart);
-    const netRevChk = Math.max(0, grandTotal - Number(cart.pajak_ppn || 0));
+    const netRevChk = _calcPosCartProductNetRev(cart, tots);
     const isBelowHppPostPoin = cegahRugiChk && estHppChk > 0 && netRevChk < estHppChk;
     const brutoChk = (cart.items || []).reduce((s, it) => s + (Number(it.harga_jual || 0) * Number(it.qty || 0)), 0);
     const totDiscChk = Number(cart.diskon_global || 0) + tots.itemDiscTotal;
@@ -10568,7 +10609,7 @@
     try {
       let res;
       let queuedOffline = false;
-      if (!navigator.onLine && !API().isDemoMode()) {
+      if (!navigator.onLine && !API().isDemoMode() && !st._isLocalBackupPreview) {
         const offYmd = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
         const offIso = S().witaIsoNow ? S().witaIsoNow() : new Date().toISOString();
         payload.tgl_transaksi = payload.tgl_transaksi || offYmd;
@@ -11941,6 +11982,7 @@
 
   // Expose racikan dialog and active cart helper to window
   global.getPosActiveCart = getPosActiveCart;
+  global._calcPosCartProductNetRev = _calcPosCartProductNetRev;
   global.posModalRacikanState = posModalRacikanState;
   global.renderPosModalRacikanDialog = renderPosModalRacikanDialog;
 

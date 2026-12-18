@@ -2154,6 +2154,12 @@
       if (idx >= 0) arr[idx] = saved;
       else arr.unshift(saved);
       S().AppState.pemeriksaanPasien = arr;
+      if (res && res.jurnal_entry && Array.isArray(S().AppState.jurnalKeuangan)) {
+        const jId = res.jurnal_entry.id_jurnal;
+        if (!jId || !S().AppState.jurnalKeuangan.some((j) => j && j.id_jurnal === jId)) {
+          S().AppState.jurnalKeuangan.unshift(res.jurnal_entry);
+        }
+      }
 
       let soapRes = null;
       if (alsoSoap) {
@@ -2164,8 +2170,16 @@
         ? ('POCT tersimpan, namun catatan SOAP gagal disinkronkan: ' + (soapRes.error || 'Gagal mencatat SOAP klinis.'))
         : '';
 
+      const syncPostSave = async () => {
+        if (!(S().AppState && S().AppState._isLocalBackupPreview) && typeof global.syncAfterWrite === 'function') {
+          await global.syncAfterWrite();
+        } else if (typeof global.renderActiveView === 'function') {
+          global.renderActiveView();
+        }
+      };
+
       if (actionMode === 'next') {
-        global.renderActiveView();
+        await syncPostSave();
         global.resetPemeriksaanDraft();
         if (hasSoapErr) {
           global.toast(soapWarnText, 'warn');
@@ -2181,7 +2195,7 @@
       } else {
         global.toast('Hasil pemeriksaan ' + saved.nama_pasien + ' berhasil disimpan!', 'ok');
       }
-      global.renderActiveView();
+      await syncPostSave();
 
       if (actionMode === true || actionMode === 'wa') {
         await global.kirimWaLangsungPemeriksaan(saved.id_periksa);

@@ -1552,15 +1552,16 @@
   function _computeSmartDefectaDemo(db, branchId, role) {
     const todayWitaDef = _todayWitaDemo();
     const cut30 = _addDaysWitaDemo(-30);
+    const isAllBr = !branchId || String(branchId).toUpperCase() === 'ALL';
     const stokMap = {};
     (db.stok_batch || []).forEach((b) => {
-      if ((!b.cabang_id || b.cabang_id === branchId) && String(b.status_batch || 'AKTIF') === 'AKTIF' && String(b.tgl_kadaluarsa || '9999-12-31').slice(0, 10) >= todayWitaDef) {
+      if ((isAllBr || !b.cabang_id || b.cabang_id === branchId) && String(b.status_batch || 'AKTIF') === 'AKTIF' && String(b.tgl_kadaluarsa || '9999-12-31').slice(0, 10) >= todayWitaDef) {
         stokMap[b.id_obat] = (stokMap[b.id_obat] || 0) + Number(b.qty_sisa || 0);
       }
     });
     const trx30 = {};
     (db.penjualan || []).forEach((p) => {
-      if ((!p.cabang_id || p.cabang_id === branchId) && !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || '').toUpperCase()) && _witaYmdFromValDemo(p.tanggal) >= cut30) {
+      if ((isAllBr || !p.cabang_id || p.cabang_id === branchId) && !['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || '').toUpperCase()) && _witaYmdFromValDemo(p.tanggal) >= cut30) {
         if (p.id_transaksi) trx30[p.id_transaksi] = true;
         if (p.no_invoice) trx30[p.no_invoice] = true;
       }
@@ -2003,7 +2004,7 @@
     return [];
   }
 
-  function _resolveDemoPermsMeta(db, role, userId, tokenPayload) {
+  function _resolveDemoPermsMeta(db, role, userId, tokenPayload, cfgOverride) {
     if (role === 'Pemilik' || role === 'APJ') return { perms: ['*'], source: 'supervisor' };
     const permsMap = (db && db.rbac_permissions) || {};
     const uname = String((tokenPayload && (tokenPayload.u || tokenPayload.username)) || '').trim().toLowerCase();
@@ -2027,10 +2028,12 @@
     }
     const tokExtra = tokenPayload ? _parseDemoPermList(tokenPayload.permissions || tokenPayload.rbac) : [];
     if (tokExtra.length > 0) return { perms: tokExtra, source: 'session_perms' };
-    let cfg = {};
-    try {
-      cfg = db && db.profil_usaha && db.profil_usaha.config_json ? JSON.parse(db.profil_usaha.config_json) : {};
-    } catch (_) {}
+    let cfg = (cfgOverride && typeof cfgOverride === 'object') ? cfgOverride : {};
+    if (!cfgOverride || typeof cfgOverride !== 'object') {
+      try {
+        cfg = db && db.profil_usaha && db.profil_usaha.config_json ? JSON.parse(db.profil_usaha.config_json) : {};
+      } catch (_) {}
+    }
     const customRoles = Array.isArray(cfg.custom_roles) ? cfg.custom_roles : [];
     const roleMatchName = String((dbUser && dbUser.custom_role) || (tokenPayload && tokenPayload.custom_role) || (!['Pemilik', 'APJ', 'Kasir'].includes(role) ? role : '') || '').trim().toLowerCase();
     if (customRoles.length && roleMatchName) {
@@ -2254,7 +2257,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2808,21 +2811,6 @@
         ? (db.users || []).find((u) => String(u.id_user) === String(uidBoot))
         : (unameBoot ? (db.users || []).find((u) => String(u.username || '').trim().toLowerCase() === unameBoot) : null);
       const effectiveUidBoot = uidBoot || (dbUserBoot && dbUserBoot.id_user) || '';
-      const hasExplicitBootPerms = Boolean(
-        (effectiveUidBoot && Object.prototype.hasOwnProperty.call(permsMap, effectiveUidBoot) && Array.isArray(permsMap[effectiveUidBoot])) ||
-        (dbUserBoot && Array.isArray(dbUserBoot.hak_akses)) ||
-        (tokenPayload && Array.isArray(tokenPayload.hak_akses))
-      );
-      const bootUser = Object.assign({}, tokenPayload || {}, {
-        custom_role: (dbUserBoot && dbUserBoot.custom_role) || (tokenPayload && tokenPayload.custom_role) || '',
-        jabatan: (dbUserBoot && dbUserBoot.jabatan) || (tokenPayload && tokenPayload.jabatan) || '',
-        jadwal_delegated: Boolean(dbUserBoot && (dbUserBoot.jadwal_delegated === true || /^(YA|TRUE|1)$/i.test(String(dbUserBoot.jadwal_delegated || '').trim()))),
-        hak_akses: hasExplicitBootPerms
-          ? ((effectiveUidBoot && Object.prototype.hasOwnProperty.call(permsMap, effectiveUidBoot) && Array.isArray(permsMap[effectiveUidBoot]))
-            ? permsMap[effectiveUidBoot]
-            : ((dbUserBoot && Array.isArray(dbUserBoot.hak_akses)) ? dbUserBoot.hak_akses : tokenPayload.hak_akses))
-          : null
-      });
       const bootProf = _getDemoStoreProfile(db, activeBr);
       let cfgBoot = {};
       let blindCashBoot = true;
@@ -2830,36 +2818,27 @@
         cfgBoot = bootProf && bootProf.config_json ? JSON.parse(bootProf.config_json) : {};
         blindCashBoot = (cfgBoot.blind_cash_count !== undefined ? cfgBoot.blind_cash_count : cfgBoot.blind_count_tutup_shift) !== false;
       } catch (_) {}
-      const resolveBootPerms = () => {
-        if (role === 'Pemilik' || role === 'APJ') return ['*'];
-        if (Array.isArray(bootUser.hak_akses)) return _parseDemoPermList(bootUser.hak_akses);
-        const customRoles = Array.isArray(cfgBoot.custom_roles) ? cfgBoot.custom_roles : [];
-        const roleMatchName = String(bootUser.custom_role || (!['Pemilik', 'APJ', 'Kasir'].includes(role) ? role : '') || '').trim().toLowerCase();
-        if (customRoles.length && roleMatchName) {
-          const cr = customRoles.find((x) => x && String(x.name || x.nama || '').trim().toLowerCase() === roleMatchName);
-          const crPerms = cr && (Array.isArray(cr.perms) ? cr.perms : (Array.isArray(cr.permissions) ? cr.permissions : null));
-          if (Array.isArray(crPerms)) return _parseDemoPermList(crPerms);
-        }
-        const ovr = cfgBoot.role_perms_overrides;
-        if (ovr && typeof ovr === 'object') {
-          const rLowB = String(role || '').toLowerCase().trim();
-          const rKey = (rLowB === 'pemilik' || rLowB === 'admin')
-            ? 'admin'
-            : ((rLowB === 'apj' || rLowB.indexOf('apoteker') !== -1) ? 'apoteker penanggung jawab' : 'cashier');
-          const candKeysB = (rKey === 'cashier')
-            ? ['cashier', 'kasir', rLowB]
-            : ((rKey === 'admin') ? ['admin', 'pemilik', rLowB] : ['apoteker penanggung jawab', 'apj', rLowB]);
-          for (let ci = 0; ci < candKeysB.length; ci++) {
-            const ck = candKeysB[ci];
-            if (ck && Array.isArray(ovr[ck])) return _parseDemoPermList(ovr[ck]);
-          }
-        }
-        return [];
-      };
+      const bootMeta = _resolveDemoPermsMeta(db, role, effectiveUidBoot, tokenPayload, cfgBoot);
+      const resolveBootPerms = () => (Array.isArray(bootMeta.perms) ? bootMeta.perms : []);
       const bootPerms = resolveBootPerms();
-      if (role !== 'Pemilik' && role !== 'APJ' && (hasExplicitBootPerms || bootPerms.length > 0)) {
-        bootUser.hak_akses = bootPerms;
-      }
+      const hasExplicitBootPerms = ['rbac_uid', 'rbac_uname', 'row_hak_akses', 'session_hak_akses', 'session_perms'].includes(bootMeta.source);
+      const hasResolvedBootPerms = hasExplicitBootPerms || bootMeta.source === 'custom_role' || bootMeta.source === 'role_override' || bootPerms.length > 0;
+      const bootUser = Object.assign({}, tokenPayload || {}, {
+        custom_role: (dbUserBoot && dbUserBoot.custom_role) || (tokenPayload && tokenPayload.custom_role) || '',
+        jabatan: (dbUserBoot && dbUserBoot.jabatan) || (tokenPayload && tokenPayload.jabatan) || '',
+        jadwal_delegated: Boolean(dbUserBoot && (dbUserBoot.jadwal_delegated === true || /^(YA|TRUE|1)$/i.test(String(dbUserBoot.jadwal_delegated || '').trim()))),
+        hak_akses: (role !== 'Pemilik' && role !== 'APJ')
+          ? (hasResolvedBootPerms ? bootPerms : null)
+          : ((effectiveUidBoot && Object.prototype.hasOwnProperty.call(permsMap, effectiveUidBoot) && Array.isArray(permsMap[effectiveUidBoot]))
+            ? permsMap[effectiveUidBoot]
+            : ((unameBoot && Object.prototype.hasOwnProperty.call(permsMap, unameBoot) && Array.isArray(permsMap[unameBoot]))
+              ? permsMap[unameBoot]
+              : ((dbUserBoot && _parseDemoPermList(dbUserBoot.hak_akses).length > 0)
+                ? _parseDemoPermList(dbUserBoot.hak_akses)
+                : ((tokenPayload && _parseDemoPermList(tokenPayload.hak_akses).length > 0)
+                  ? _parseDemoPermList(tokenPayload.hak_akses)
+                  : null))))
+      });
       const hasBootPerm = (mod) => {
         if (role === 'Pemilik' || role === 'APJ') return true;
         return bootPerms.some((p) => {
@@ -2955,7 +2934,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.164.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.165.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -7620,14 +7599,16 @@
         const rawJ = String(d.jenis_file || 'DOCS').toUpperCase();
         const jenisFile = rawJ.includes('SHEET') ? 'SHEETS' : (rawJ.includes('SLIDE') ? 'SLIDES' : 'DOCS');
         let tplObj = db.de_templat.find((t) => t.FileIdTemplate === d.file_id || t.Kode === kodeTpl);
+        const blkJsonDemo = JSON.stringify(scanRes.blocks || []);
         if (tplObj) {
           tplObj.Nama = d.nama || tplObj.Nama;
           tplObj.JenisFile = jenisFile;
           tplObj.PlaceholderJson = JSON.stringify(scanRes.placeholders);
+          tplObj.BlocksJson = blkJsonDemo;
           tplObj.Aktif = 'YA';
           tplObj.Diperbarui = nowIso;
         } else {
-          tplObj = { ID: 'TPL-' + Date.now().toString().slice(-5), Kode: kodeTpl, Nama: d.nama || ('Templat Scan (' + String(d.file_id).slice(0, 8) + ')'), Kategori: d.kategori || 'UMUM', JenisFile: jenisFile, FileIdTemplate: d.file_id, PlaceholderJson: JSON.stringify(scanRes.placeholders), ButuhTtdPejabat: 'YA', Aktif: 'YA', Diperbarui: nowIso };
+          tplObj = { ID: 'TPL-' + Date.now().toString().slice(-5), Kode: kodeTpl, Nama: d.nama || ('Templat Scan (' + String(d.file_id).slice(0, 8) + ')'), Kategori: d.kategori || 'UMUM', JenisFile: jenisFile, FileIdTemplate: d.file_id, PlaceholderJson: JSON.stringify(scanRes.placeholders), BlocksJson: blkJsonDemo, ButuhTtdPejabat: 'YA', Aktif: 'YA', Diperbarui: nowIso };
           db.de_templat.push(tplObj);
         }
         saveDb(db);
@@ -8184,7 +8165,7 @@
         const edNormVoid = b ? _normalizeDateIsoDemo(b.tgl_kadaluarsa) : '';
         const isExpiredBatch = Boolean(edNormVoid && edNormVoid < isoToday);
         const isQuarantineBatch = stBatchUp === 'KARANTINA' || stBatchUp === 'KARANTINA_ED';
-        const isNegDebtOrigin = Boolean(b && (String(b.id_batch || '').indexOf('BT-NEG-') === 0 || String(b.no_batch || '').toUpperCase() === 'STOK-MINUS' || Number(b.qty_sisa || 0) < 0));
+        const isNegDebtOrigin = Boolean(b && (String(b.id_batch || '').indexOf('BT-NEG-') === 0 || String(b.no_batch || '').toUpperCase() === 'STOK-MINUS'));
         const isInvalidOrigin = !b || isNegDebtOrigin || stBatchUp === 'DIBATALKAN' || stBatchUp === 'RETUR_PBF' || stBatchUp === 'RETUR_KONSINYASI';
         if (isInvalidOrigin) {
           const safeRetNoBatch = (b && b.no_batch && String(b.no_batch).toUpperCase() !== 'STOK-MINUS')
@@ -9321,7 +9302,7 @@
     }
 
     if (action === 'pengadaan.smartDefecta' || action === 'defecta.forecast') {
-      return _computeSmartDefectaDemo(db, cabang, role);
+      return _computeSmartDefectaDemo(db, cabId || 'ALL', role);
     }
 
     if (action === 'cabang.stockCompare') {

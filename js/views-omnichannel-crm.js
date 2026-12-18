@@ -45,6 +45,17 @@
     BATAL: { badge: 'bpom-keras', label: 'BATAL' }
   };
 
+  const OMNI_STATUS_ALIASES = {
+    DIPROSES: 'DIRACIK_APJ',
+    SIAP_AMBIL: 'SIAP_DIAMBIL',
+    DIKIRIM: 'DIKIRIM_KURIR'
+  };
+
+  function _normalizeOmniStatus(rawStatus) {
+    const up = String(rawStatus || 'BARU').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    return OMNI_STATUS_ALIASES[up] || up || 'BARU';
+  }
+
   let omniFilterStatus = 'SEMUA';
   let omniSearchQ = '';
   let crmTab = 'kontak';
@@ -228,7 +239,7 @@
       targetCart._activeCheckoutFp = '';
       if (typeof global.posSaveCarts === 'function') global.posSaveCarts();
       notifyOrderLoaded();
-      if (typeof global.navigateView === 'function') global.navigateView('pos');
+      if (typeof global.navigateView === 'function') global.navigateView('pos', 'kasir');
     };
 
     if (currentCart && currentCart.items && currentCart.items.length > 0 && emptyIdx >= 0) {
@@ -335,12 +346,13 @@
     const flowOrder = isPickup
       ? ['BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SELESAI', 'BATAL']
       : ['BARU', 'DIRACIK_APJ', 'SIAP_KIRIM', 'DIKIRIM_KURIR', 'SELESAI', 'BATAL'];
-    if (ord.status_order && !flowOrder.includes(ord.status_order) && OMNI_STATUS_FLOW[ord.status_order]) {
-      flowOrder.unshift(ord.status_order);
+    const normCurStatus = _normalizeOmniStatus(ord.status_order);
+    if (normCurStatus && !flowOrder.includes(normCurStatus) && OMNI_STATUS_FLOW[normCurStatus]) {
+      flowOrder.unshift(normCurStatus);
     }
-    const curIdx = flowOrder.indexOf(ord.status_order);
+    const curIdx = flowOrder.indexOf(normCurStatus);
     const selesaiIdx = flowOrder.indexOf('SELESAI');
-    const nextSuggested = (curIdx >= 0 && curIdx < selesaiIdx) ? flowOrder[curIdx + 1] : (ord.status_order || flowOrder[0]);
+    const nextSuggested = (curIdx >= 0 && curIdx < selesaiIdx) ? flowOrder[curIdx + 1] : (normCurStatus || flowOrder[0]);
     const metodeLabel = !_isPickupKurir(ord.kurir) ? ('Kirim (' + S().esc(ord.kurir) + ')') : 'Ambil di Apotek';
     S().openModal(`<div class="p-6 space-y-4 text-sm">
       <div class="flex justify-between items-center">
@@ -402,20 +414,29 @@
   }
 
   function renderOmnichannelView() {
+    const canAccessOmni = S().canAccessView ? S().canAccessView('omnichannel') : true;
+    if (!canAccessOmni) {
+      return `<div class="ons-card p-6 text-center text-sm">Akses Modul Order Online &amp; Delivery Hub dibatasi. Minta Pemilik mengaktifkan izin <code>omnichannel</code> pada peran Anda.</div>`;
+    }
     const st = S().AppState;
     if (!(st.omnichannelOrders || []).length && !renderOmnichannelView._autoFetched && !st._isLocalBackupPreview) {
       renderOmnichannelView._autoFetched = true;
       setTimeout(() => refreshOmniOrders(true), 20);
     }
     omniFilterStatus = (st.subTabs && st.subTabs.omnichannel) || omniFilterStatus || 'SEMUA';
+    if (omniFilterStatus !== 'SEMUA') omniFilterStatus = _normalizeOmniStatus(omniFilterStatus);
     const orders = st.omnichannelOrders || [];
-    const cntBaru = orders.filter((x) => x.status_order === 'BARU').length;
-    const cntRacik = orders.filter((x) => x.status_order === 'DIRACIK_APJ').length;
-    const cntSiap = orders.filter((x) => x.status_order === 'SIAP_DIAMBIL' || x.status_order === 'SIAP_KIRIM' || x.status_order === 'DIKIRIM_KURIR').length;
-    const cntSelesai = orders.filter((x) => x.status_order === 'SELESAI').length;
+    const cntBaru = orders.filter((x) => _normalizeOmniStatus(x && x.status_order) === 'BARU').length;
+    const cntRacik = orders.filter((x) => _normalizeOmniStatus(x && x.status_order) === 'DIRACIK_APJ').length;
+    const cntSiap = orders.filter((x) => {
+      const ns = _normalizeOmniStatus(x && x.status_order);
+      return ns === 'SIAP_DIAMBIL' || ns === 'SIAP_KIRIM' || ns === 'DIKIRIM_KURIR';
+    }).length;
+    const cntSelesai = orders.filter((x) => _normalizeOmniStatus(x && x.status_order) === 'SELESAI').length;
 
     const filtered = orders.filter((o) => {
-      const okStat = omniFilterStatus === 'SEMUA' || o.status_order === omniFilterStatus;
+      const normStat = _normalizeOmniStatus(o && o.status_order);
+      const okStat = omniFilterStatus === 'SEMUA' || normStat === omniFilterStatus;
       const q = omniSearchQ.toLowerCase();
       const okQ = !q || [o.no_order, o.nama_pelanggan, o.no_wa, o.channel].some((v) => String(v || '').toLowerCase().includes(q));
       return okStat && okQ;
@@ -464,7 +485,8 @@
         <div class="space-y-2.5">
           ${filtered.length === 0 ? `<div class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Belum ada pesanan masuk pada filter ini.</div>` : filtered.map((o) => {
             const items = parseItemsJson(o.items_json);
-            const flow = OMNI_STATUS_FLOW[o.status_order] || OMNI_STATUS_FLOW.BARU;
+            const normOrderStatus = _normalizeOmniStatus(o && o.status_order);
+            const flow = OMNI_STATUS_FLOW[normOrderStatus] || OMNI_STATUS_FLOW.BARU;
             const grandEst = Number(o.total_estimasi || 0);
             const metodeHtml = !_isPickupKurir(o.kurir)
               ? `<b>Kirim Kurir (${S().esc(o.kurir)})</b>${o.alamat_kirim ? ` &bull; ${S().esc(o.alamat_kirim)}` : ''}`
@@ -478,7 +500,7 @@
               <div class="space-y-1 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-mono-num font-extrabold text-xs">${S().esc(o.no_order)}</span>
-                  <span class="badge-bpom ${flow.badge}">${S().esc((flow.label || o.status_order || '').replace(/_/g, ' '))}</span>
+                  <span class="badge-bpom ${flow.badge}">${S().esc((flow.label || normOrderStatus || '').replace(/_/g, ' '))}</span>
                   <span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-500/10">${S().esc(o.channel || 'WhatsApp')}</span>
                   <span class="text-xs" style="color:var(--ons-text-soft)">${S().formatTgl(o.tanggal, true)}</span>
                 </div>
@@ -496,7 +518,7 @@
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                   <a href="${S().esc(waHref(o.no_wa, waOrderMsg))}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Chat WA</a>
-                  ${o.status_order !== 'SELESAI' && o.status_order !== 'BATAL' ? `
+                  ${normOrderStatus !== 'SELESAI' && normOrderStatus !== 'BATAL' ? `
                     <button onclick="ONSViewsOmniCrm.openUpdateOmniModal('${S().escJs(o.id_order)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Update Status</button>
                     <button onclick="ONSViewsOmniCrm.loadOmniOrderToPos('${S().escJs(o.id_order)}')" class="ons-btn ons-btn-primary text-xs py-1 px-3">Muat ke POS &rarr;</button>
                   ` : ''}

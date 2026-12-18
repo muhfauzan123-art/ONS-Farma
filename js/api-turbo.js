@@ -21,6 +21,10 @@
   let _batchQueue = [];
   let _batchScheduled = false;
 
+  function _isLocalBackupPreviewActive() {
+    return Boolean(global.ONSStore && global.ONSStore.AppState && global.ONSStore.AppState._isLocalBackupPreview);
+  }
+
   function isDemoFeatureEnabled() {
     return Boolean(global.ONS_CONFIG && global.ONS_CONFIG.ENABLE_DEMO_MODE === true);
   }
@@ -315,6 +319,21 @@
 
   async function callApi(action, data, opts) {
     const o = opts || {};
+    const actName = String(action || '').trim();
+    const _previewWriteActionRe = /^(pos\.(checkout|voidReturn|syncOfflineQueue)|kasir\.(openShift|closeShift|arusKas)|shift\.(open|close)|stok\.(addBatch|saveOpname|opnameSave|adjustStock|recallBatch)|obat\.(save|delete|bulkImport|updateBatch|updatePrices)|pengadaan\.(spSave|spDelete|spApprove|fakturSave|fakturCancel|returBar)|sp\.(save|cancel|delete)|pbf\.(save|delete)|finance\.(saveJurnal|payHutangPbf|transferKas|lockPeriod)|piutang\.pay|billing\.(gen|generate|submitProof|verify|cancel|ubahNominal|reminderRun)|discount\.(save|delete)|konsinyasi\.(settle|returnUnsold)|cabang\.(transferSend|transferReceive)|pemeriksaan\.(save|delete|markWaSent|waSent)|klinis\.(save|erxApprove)|resep\.copySave|member\.(save|delete)|dokter\.(save|delete)|users?\.(save|delete)|profil\.save|settings\.(save|saveSecret)|struk\.saveTemplate|coldchain\.log|doc\.(scanTemplate|createDraft|approve|signAndIssue|deleteDraft)|omni\.(save|updateStatus)|crm\.(save|sync|toggleOptOut|blastWa|optOut)|notif\.processQueue|audit\.saveChecklist|sync\.saveSharedState|db\.auditAndRepair|backup\.driveSnapshot|system\.(factoryReset|drainQueue|seedStarterCatalog|setupTriggers)|migrasi\.run)$/i;
+    if (
+      _isLocalBackupPreviewActive() &&
+      !o.allowInBackupPreview &&
+      !/^auth\.|public\.trackOrder/i.test(actName) &&
+      (o.isWrite || _previewWriteActionRe.test(actName))
+    ) {
+      const prevErr = new Error('Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.');
+      prevErr.statusCode = 403;
+      prevErr.code = 403;
+      prevErr.isPreviewBlocked = true;
+      throw prevErr;
+    }
+
     const ses = getSession();
     const token = o.token !== undefined ? o.token : (ses && ses.token ? ses.token : '');
     const defBr = (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01';
@@ -395,7 +414,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.164.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.165.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -678,6 +697,13 @@
   }
 
   function pushOfflineQueue(txPayload) {
+    if (_isLocalBackupPreviewActive()) {
+      const prevErr = new Error('Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.');
+      prevErr.statusCode = 403;
+      prevErr.code = 403;
+      prevErr.isPreviewBlocked = true;
+      throw prevErr;
+    }
     const q = _readRawOfflineQueue();
     const sesNow = getSession();
     const qUid = (txPayload && txPayload._queued_uid) || (sesNow && sesNow.user ? String(sesNow.user.id_user || sesNow.user.username || '').trim() : '');
@@ -733,6 +759,7 @@
   let _isFlushingOfflineQueue = false;
 
   async function flushOfflineQueue(opts) {
+    if (_isLocalBackupPreviewActive()) return { synced: 0, failed: 0, skippedPreview: true };
     if (_isFlushingOfflineQueue) return { synced: 0, failed: 0, busy: true };
     const snapshot = getOfflineQueue(false);
     const sesNow = getSession();
@@ -804,13 +831,41 @@
     return q.length - next.length;
   }
 
-  function clearCachedReads() {
+  function _idbDeletePrefixes(prefixes) {
+    if (!Array.isArray(prefixes) || !prefixes.length) return Promise.resolve();
+    return _openSwrIdb().then((db) => {
+      if (!db) return;
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        const store = tx.objectStore(IDB_STORE);
+        const curReq = store.openCursor();
+        curReq.onsuccess = (ev) => {
+          const cur = ev.target.result;
+          if (!cur) return;
+          const k = String(cur.key || '');
+          if (prefixes.some((p) => k.indexOf(p) === 0)) cur.delete();
+          cur.continue();
+        };
+      } catch (e) {}
+    });
+  }
+
+  function clearCachedReads(actionFilter) {
     _cacheGen++;
+    const filterList = actionFilter
+      ? (Array.isArray(actionFilter) ? actionFilter : [actionFilter])
+          .map((a) => String(a || '').trim())
+          .filter(Boolean)
+      : null;
+    const swrPrefixes = filterList && filterList.length ? filterList.map((a) => 'ons_swr_' + a + '_') : null;
     try {
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && (k.indexOf('ons_swr_') === 0 || k.indexOf('ons_pub_receipt_') === 0)) {
+        if (!k) continue;
+        if (swrPrefixes) {
+          if (swrPrefixes.some((p) => k.indexOf(p) === 0)) toRemove.push(k);
+        } else if (k.indexOf('ons_swr_') === 0 || k.indexOf('ons_pub_receipt_') === 0) {
           toRemove.push(k);
         }
       }
@@ -821,14 +876,21 @@
         const sRemove = [];
         for (let i = 0; i < sessionStorage.length; i++) {
           const k = sessionStorage.key(i);
-          if (k && (k.indexOf('ons_pub_receipt_') === 0 || k.indexOf('ons_swr_') === 0)) {
+          if (!k) continue;
+          if (swrPrefixes) {
+            if (swrPrefixes.some((p) => k.indexOf(p) === 0)) sRemove.push(k);
+          } else if (k.indexOf('ons_pub_receipt_') === 0 || k.indexOf('ons_swr_') === 0) {
             sRemove.push(k);
           }
         }
         sRemove.forEach((k) => sessionStorage.removeItem(k));
       }
     } catch (e) {}
-    _idbPrune(null);
+    if (swrPrefixes) {
+      _idbDeletePrefixes(swrPrefixes);
+    } else {
+      _idbPrune(null);
+    }
   }
 
   function logoutSession(notifyServer) {

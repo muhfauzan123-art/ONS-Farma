@@ -22,6 +22,21 @@
     if (!id) return null;
     return (S().getObatById ? S().getObatById(id) : null) || (S().AppState.masterObat || []).find((m) => m.id_obat === id) || null;
   };
+  function _domSafeId(rawId) {
+    return String(rawId == null ? '' : rawId).replace(/[^A-Za-z0-9_-]/g, (ch) => '__' + ch.codePointAt(0).toString(16).toUpperCase() + '__');
+  }
+  function _getSimEl(prefix, idObat) {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return null;
+    const safeSuffix = _domSafeId(idObat);
+    return document.getElementById(prefix + safeSuffix)
+      || (safeSuffix !== String(idObat == null ? '' : idObat) ? document.getElementById(prefix + String(idObat)) : null);
+  }
+  function _isCancelledSaleStatusInv(statusTrx) {
+    if (S() && typeof S()._isCancelledSaleStatus === 'function') {
+      return S()._isCancelledSaleStatus(statusTrx);
+    }
+    return ['RETUR', 'BATAL_RETUR', 'VOID', 'BATAL', 'DIBATALKAN'].includes(String(statusTrx || 'LUNAS').trim().toUpperCase());
+  }
   const _witaYmdInvFallback = (dt) => {
     const d = dt instanceof Date ? dt : new Date(dt || Date.now());
     if (isNaN(d.getTime())) return '';
@@ -5803,6 +5818,7 @@
     const recPrice25 = calcPriceForMargin(25);
     const recPrice30 = calcPriceForMargin(30);
     const recPrice35 = calcPriceForMargin(35);
+    const safeSimId = _domSafeId(o.id_obat);
 
     return `
       <div class="space-y-4">
@@ -5915,7 +5931,7 @@
                 </label>
                 <div class="relative">
                   <span class="absolute left-3 top-2.5 font-bold text-slate-400 text-xs">Rp</span>
-                  <input id="simPriceInp_${S().esc(o.id_obat)}" type="number" min="0" step="50"
+                  <input id="simPriceInp_${safeSimId}" data-obat-id="${S().esc(o.id_obat)}" type="number" min="0" step="50"
                     class="ons-input pl-9 font-mono-num font-extrabold text-sm text-blue-700 dark:text-blue-400"
                     value="${currentHargaUmum}"
                     oninput="window.onCustomPriceInpChange('${S().escJs(o.id_obat)}', this.value)"/>
@@ -5927,14 +5943,14 @@
                   Proyeksi Harga Satuan Konversi:
                 </label>
                 <div class="p-2 rounded-lg border bg-slate-50 dark:bg-slate-800 text-[11px] font-mono-num text-slate-700 dark:text-slate-300 leading-tight">
-                  ${rasioBesar > 1 ? `<div>${S().esc(satBesar)}: <b id="simProjSat3_${S().esc(o.id_obat)}" class="text-indigo-600 dark:text-indigo-400">${S().rp(currentHargaUmum * rasioBesar)}</b></div>` : ''}
-                  ${rasioSedang > 1 ? `<div>${S().esc(satSedang)}: <b id="simProjSat2_${S().esc(o.id_obat)}" class="text-emerald-600 dark:text-emerald-400">${S().rp(currentHargaUmum * rasioSedang)}</b></div>` : ''}
+                  ${rasioBesar > 1 ? `<div>${S().esc(satBesar)}: <b id="simProjSat3_${safeSimId}" class="text-indigo-600 dark:text-indigo-400">${S().rp(currentHargaUmum * rasioBesar)}</b></div>` : ''}
+                  ${rasioSedang > 1 ? `<div>${S().esc(satSedang)}: <b id="simProjSat2_${safeSimId}" class="text-emerald-600 dark:text-emerald-400">${S().rp(currentHargaUmum * rasioSedang)}</b></div>` : ''}
                   ${rasioBesar <= 1 && rasioSedang <= 1 ? `<div class="italic text-slate-400">Kemasan Tunggal (${S().esc(satDasar)})</div>` : ''}
                 </div>
               </div>
 
               <div class="flex items-center">
-                <button type="button" id="btnApplyPriceSim_${S().esc(o.id_obat)}"
+                <button type="button" id="btnApplyPriceSim_${safeSimId}"
                   onclick="window.applyNewObatPrice('${S().escJs(o.id_obat)}')"
                   class="ons-btn ons-btn-emerald w-full py-2.5 text-xs font-bold shadow-sm">
                   ✓ Terapkan Harga Jual Baru
@@ -5942,15 +5958,15 @@
               </div>
             </div>
 
-            <div id="simFeedbackBox_${S().esc(o.id_obat)}" class="p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 ${isLoss ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800' : (isThin ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700')}">
+            <div id="simFeedbackBox_${safeSimId}" class="p-2.5 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 ${isLoss ? 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800' : (isThin ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800' : 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700')}">
               <div class="flex items-center gap-2">
-                <span id="simStatusIcon_${S().esc(o.id_obat)}" class="font-bold text-[10px] px-1.5 py-0.5 rounded ${isLoss ? 'bg-red-500/15 text-red-700 dark:text-red-300' : (isThin ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300')}">${isLoss ? 'RUGI' : (isThin ? 'TIPIS' : 'SEHAT')}</span>
-                <span id="simStatusMsg_${S().esc(o.id_obat)}" class="font-medium">
+                <span id="simStatusIcon_${safeSimId}" class="font-bold text-[10px] px-1.5 py-0.5 rounded ${isLoss ? 'bg-red-500/15 text-red-700 dark:text-red-300' : (isThin ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300')}">${isLoss ? 'RUGI' : (isThin ? 'TIPIS' : 'SEHAT')}</span>
+                <span id="simStatusMsg_${safeSimId}" class="font-medium">
                   ${isLoss ? `Harga jual rugi! HPP modal ${S().rp(activeHpp)} lebih tinggi dari harga jual saat ini ${S().rp(currentHargaUmum)}.` : `Margin aktif: <b class="font-mono-num">${marginPct}%</b> &bull; Laba kotor: <b class="font-mono-num">${S().rp(marginRp)}</b>/${S().esc(satDasar)}`}
                 </span>
               </div>
               <div class="flex items-center gap-2 font-mono-num text-[11px]">
-                ${rasioBesar > 1 ? `<span>Proyeksi Laba per ${S().esc(satBesar)}: <b id="simProjLabaSat3_${S().esc(o.id_obat)}" class="font-bold ${marginRp <= 0 ? 'text-red-600' : 'text-emerald-600'}">${S().rp(marginRp * rasioBesar)}</b></span>` : ''}
+                ${rasioBesar > 1 ? `<span>Proyeksi Laba per ${S().esc(satBesar)}: <b id="simProjLabaSat3_${safeSimId}" class="font-bold ${marginRp <= 0 ? 'text-red-600' : 'text-emerald-600'}">${S().rp(marginRp * rasioBesar)}</b></span>` : ''}
               </div>
             </div>
           </div>
@@ -6133,7 +6149,7 @@
     }
     const raw = activeHpp / (1 - targetMarginPct / 100);
     const newPrice = Math.ceil(raw / roundTo) * roundTo;
-    const inpPrice = document.getElementById(`simPriceInp_${idObat}`);
+    const inpPrice = _getSimEl('simPriceInp_', idObat);
     if (inpPrice) {
       inpPrice.value = newPrice;
       global.onCustomPriceInpChange(idObat, newPrice);
@@ -6149,19 +6165,19 @@
     const marginRp = newPrice - activeHpp;
     const rasioBesar = Number(data.rasioBesar || 1);
     const rasioSedang = Number(data.rasioSedang || 1);
-    const projSat3El = document.getElementById(`simProjSat3_${idObat}`);
+    const projSat3El = _getSimEl('simProjSat3_', idObat);
     if (projSat3El && rasioBesar > 1) projSat3El.textContent = S().rp(newPrice * rasioBesar);
-    const projSat2El = document.getElementById(`simProjSat2_${idObat}`);
+    const projSat2El = _getSimEl('simProjSat2_', idObat);
     if (projSat2El && rasioSedang > 1) projSat2El.textContent = S().rp(newPrice * rasioSedang);
-    const projLabaSat3El = document.getElementById(`simProjLabaSat3_${idObat}`);
+    const projLabaSat3El = _getSimEl('simProjLabaSat3_', idObat);
     if (projLabaSat3El && rasioBesar > 1) {
       projLabaSat3El.textContent = S().rp(marginRp * rasioBesar);
       projLabaSat3El.className = marginRp <= 0 ? 'font-bold text-red-600' : 'font-bold text-emerald-600';
     }
 
-    const fbBox = document.getElementById(`simFeedbackBox_${idObat}`);
-    const statusIcon = document.getElementById(`simStatusIcon_${idObat}`);
-    const statusMsg = document.getElementById(`simStatusMsg_${idObat}`);
+    const fbBox = _getSimEl('simFeedbackBox_', idObat);
+    const statusIcon = _getSimEl('simStatusIcon_', idObat);
+    const statusMsg = _getSimEl('simStatusMsg_', idObat);
     if (!fbBox || !statusMsg) return;
 
     const marginPct = newPrice > 0 ? Number(((marginRp / newPrice) * 100).toFixed(1)) : 0;
@@ -6197,7 +6213,7 @@
   global.applyNewObatPrice = async (idObat) => {
     const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
     if (!o) return;
-    const inpPrice = document.getElementById(`simPriceInp_${idObat}`);
+    const inpPrice = _getSimEl('simPriceInp_', idObat);
     const newPrice = Number(inpPrice ? inpPrice.value : 0);
 
     if (newPrice <= 0) {
@@ -12113,7 +12129,7 @@
     const nowMs = Date.now();
     const trx30Ids = {};
     (st.penjualan || []).forEach((p) => {
-      if (['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase())) return;
+      if (_isCancelledSaleStatusInv(p && p.status_trx)) return;
       const tMs = new Date(p.tanggal || nowMs).getTime();
       if (isFinite(tMs) && (nowMs - tMs) <= 30 * 86400000) {
         [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.no_invoice].filter(Boolean).forEach((k) => {
@@ -15337,7 +15353,7 @@
     const nowMs = Date.now();
     const trx30Ids = {};
     (st.penjualan || []).forEach((p) => {
-      if (['RETUR', 'BATAL_RETUR', 'VOID'].includes(String(p.status_trx || 'LUNAS').toUpperCase())) return;
+      if (_isCancelledSaleStatusInv(p && p.status_trx)) return;
       const tMs = new Date(p.tanggal || nowMs).getTime();
       if (isFinite(tMs) && (nowMs - tMs) <= 30 * 86400000) {
         [p.id_transaksi, p.id_penjualan, p.kode_penjualan, p.no_invoice].filter(Boolean).forEach((k) => {
@@ -16284,11 +16300,11 @@
         });
       }
 
-      if (parsed.header.ppn_masukan > 0) {
+      let autoApplyPpn = false;
+      if (parsed.header && parsed.header.ppn_masukan > 0) {
         grnHeader.ppn_masukan = parsed.header.ppn_masukan;
-      } else if (parsed.meta.autoPpn11) {
-        const brutoEst = grnItems.reduce((s, it) => s + (Number(it.qty_dasar || 0) * Number(it.hpp_unit || 0)), 0);
-        grnHeader.ppn_masukan = Math.round(Math.max(0, brutoEst - Number(grnHeader.diskon_pbf || 0)) * 0.11);
+      } else if (parsed.meta && parsed.meta.autoPpn11) {
+        autoApplyPpn = true;
       }
 
       const missingEdCount = grnItems.filter((it) => it.ed_missing || !it.tgl_kadaluarsa).length;
@@ -16311,7 +16327,20 @@
       } else {
         global.toast(`Header faktur terdeteksi (${parsed.meta.detectedHeaderFields} field), tetapi nama obat di faktur belum cocok dengan Master Obat — silakan pilih obat secara manual.`, 'warn');
       }
-      global.renderActiveView();
+      if (autoApplyPpn && typeof global.applyGrnPpn11 === 'function') {
+        global.applyGrnPpn11(true);
+      } else {
+        if (autoApplyPpn) {
+          const totalBruto = grnItems.reduce((s, it) => s + Math.max(0, (Number(it.qty_dasar || 0) * Number(it.hpp_unit || 0)) - Number(it.diskon_item || 0)), 0);
+          const hdrDisc = grnHeader.diskon_mode === 'PCT'
+            ? Math.round(totalBruto * Math.min(100, Math.max(0, Number(grnHeader.diskon_pct || 0))) / 100)
+            : Math.max(0, Number(grnHeader.diskon_pbf || 0));
+          const dpp = Math.max(0, totalBruto - hdrDisc);
+          const isInclTax = String(grnHeader.jenis_faktur || '').toUpperCase() === 'SUDAH_PAJAK';
+          grnHeader.ppn_masukan = isInclTax ? (dpp - Math.round(dpp / 1.11)) : Math.round(dpp * 0.11);
+        }
+        global.renderActiveView();
+      }
       return;
     }
 
@@ -20011,7 +20040,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.164.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.165.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
