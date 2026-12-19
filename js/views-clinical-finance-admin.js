@@ -1640,6 +1640,14 @@
             missingMessage = 'Masukkan dosis maksimal (mg/kg) valid (>= dosis minimal)';
           }
         }
+        if (!missingField && mode === 'USIA' && !(isSpecialZinc || isFixedDoseMl)) {
+          const chkUsiaTh = _isNonNegNum(rawUsiaTh) ? Math.max(0, Number(rawUsiaTh)) : -1;
+          const chkUsiaBln = _isNonNegNum(rawUsiaBln) ? Math.max(0, Number(rawUsiaBln)) : 0;
+          if ((chkUsiaTh * 12) + chkUsiaBln <= 0) {
+            missingField = 'usiaBulan';
+            missingMessage = 'Rumus Usia (Fried) tidak valid untuk neonatus (< 1 bulan / 0 mg). Gunakan metode mg/kgBB (BB) atau BSA.';
+          }
+        }
       }
     }
 
@@ -1679,64 +1687,66 @@
 
     const peringatanText = (preset && preset.peringatan) || 'Gunakan sendok takar bawaan obat untuk memastikan volume akurat. Simpan di tempat sejuk terlindung dari cahaya.';
 
+    const _invalidDosageRes = (mField, mMsg) => ({
+      bb: 0,
+      tb: 0,
+      usiaTh,
+      usiaBln,
+      bsa: 0,
+      bsaDubois: 0,
+      doseMin: 0,
+      doseMax: 0,
+      singleMin: 0,
+      singleMax: 0,
+      doseSingleMinMg: 0,
+      doseSingleMaxMg: 0,
+      doseDailyMinMg: 0,
+      doseDailyMaxMg: 0,
+      volSingleMinMl: 0,
+      volSingleMaxMl: 0,
+      spoonMin: '-',
+      spoonMax: '-',
+      totalVolumeNeededMl: 0,
+      botolCount: 0,
+      botolSizeMl: bSize,
+      durasi,
+      freq,
+      jadwalWaktu,
+      tzLabel: _tzLbl,
+      dosisYoung: null,
+      dosisDilling: null,
+      dosisFried: null,
+      dosisClark: null,
+      dosisBsa: 0,
+      dDewasa,
+      tpm,
+      tpmMakro,
+      tpmMikro,
+      tpmDarah,
+      mlPerJam,
+      infusMl,
+      infusJam,
+      infusFaktor,
+      crCl: 0,
+      isPediatricRenal,
+      renalMethodLabel,
+      renalUnit,
+      gfrStage: 'Input Belum Valid',
+      gfrBadgeClass: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600',
+      gfrAdvice: mMsg,
+      sCr: 0,
+      aturanText: mMsg,
+      peringatan: peringatanText,
+      cappedReasons: [],
+      isFixedDoseMl,
+      fixedDoseNote: '',
+      inputInvalid: true,
+      missingField: mField,
+      missingMessage: mMsg
+    });
+
     if (missingField) {
-      return {
-        bb: 0,
-        tb: 0,
-        usiaTh,
-        usiaBln,
-        bsa: 0,
-        bsaDubois: 0,
-        doseMin: 0,
-        doseMax: 0,
-        singleMin: 0,
-        singleMax: 0,
-        doseSingleMinMg: 0,
-        doseSingleMaxMg: 0,
-        doseDailyMinMg: 0,
-        doseDailyMaxMg: 0,
-        volSingleMinMl: 0,
-        volSingleMaxMl: 0,
-        spoonMin: '-',
-        spoonMax: '-',
-        totalVolumeNeededMl: 0,
-        botolCount: 0,
-        botolSizeMl: bSize,
-        durasi,
-        freq,
-        jadwalWaktu,
-        tzLabel: _tzLbl,
-        dosisYoung: null,
-        dosisDilling: null,
-        dosisFried: null,
-        dosisClark: null,
-        dosisBsa: 0,
-        dDewasa,
-        tpm,
-        tpmMakro,
-        tpmMikro,
-        tpmDarah,
-        mlPerJam,
-        infusMl,
-        infusJam,
-        infusFaktor,
-        crCl: 0,
-        isPediatricRenal,
-        renalMethodLabel,
-        renalUnit,
-        gfrStage: 'Input Belum Valid',
-        gfrBadgeClass: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600',
-        gfrAdvice: missingMessage,
-        sCr: 0,
-        aturanText: missingMessage,
-        peringatan: peringatanText,
-        cappedReasons: [],
-        isFixedDoseMl,
-        fixedDoseNote: '',
-        inputInvalid: true,
-        missingField,
-        missingMessage
-      };
+      return _invalidDosageRes(missingField, missingMessage);
     }
 
     const bb = _isPosNum(rawBerat) ? Number(rawBerat) : 0;
@@ -1749,7 +1759,7 @@
     const totalBulan = (usiaTh * 12) + usiaBln;
     const dosisYoung = (dDewasa > 0 && usiaTh >= 1 && usiaTh <= 12) ? Math.round((usiaTh / (usiaTh + 12)) * dDewasa) : null;
     const dosisDilling = (dDewasa > 0 && usiaTh > 8) ? Math.round((usiaTh / 20) * dDewasa) : null;
-    const dosisFried = (dDewasa > 0 && totalBulan <= 12) ? Math.round((totalBulan / 150) * dDewasa) : null;
+    const dosisFried = (dDewasa > 0 && totalBulan > 0 && totalBulan <= 12) ? Math.round((totalBulan / 150) * dDewasa) : null;
     const dosisClark = (bb > 0 && dDewasa > 0) ? Math.round((bb / 70) * dDewasa) : null;
     const dosisBsa = (bsa > 0 && dDewasa > 0) ? Math.round((bsa / 1.73) * dDewasa) : 0;
 
@@ -1795,28 +1805,32 @@
       doseDailyMaxMg = doseDailyMinMg;
       volSingleMinMl = (concMg > 0 && concVol > 0) ? Math.round(((doseSingleMinMg * concVol) / concMg) * 10) / 10 : 0;
       volSingleMaxMl = volSingleMinMl;
-    } else if (mode === 'USIA' && (bb === 0 || !(_isPosNum(rawDMin) && _isPosNum(rawDMax) && Number(rawDMax) >= Number(rawDMin))) && usiaTh >= 0 && freq > 0) {
+    } else if (mode === 'USIA' && usiaTh >= 0 && freq > 0) {
       let ageDose = null;
       if (totalBulan <= 12) {
-        ageDose = dosisFried !== null ? dosisFried : (dosisYoung !== null ? dosisYoung : dosisDilling);
+        ageDose = totalBulan > 0 ? dosisFried : null;
       } else if (usiaTh <= 12) {
         ageDose = dosisYoung !== null ? dosisYoung : (dosisDilling !== null ? dosisDilling : dosisFried);
       } else {
         ageDose = dosisDilling !== null ? dosisDilling : (dosisYoung !== null ? dosisYoung : dosisFried);
       }
-      if (ageDose !== null && ageDose >= 0) {
-        let ageSingle = _roundDoseMg(ageDose);
-        if (dDewasa > 0 && ageSingle > dDewasa) {
-          ageSingle = _roundDoseMg(dDewasa);
-          cappedReasons.push(`Dibatasi dosis dewasa maks: ${dDewasa} mg/kali`);
-        }
-        doseSingleMinMg = ageSingle;
-        doseSingleMaxMg = ageSingle;
-        doseDailyMinMg = _roundDoseMg(ageSingle * freq);
-        doseDailyMaxMg = doseDailyMinMg;
-        volSingleMinMl = (concMg > 0 && concVol > 0) ? Math.round(((doseSingleMinMg * concVol) / concMg) * 10) / 10 : 0;
-        volSingleMaxMl = volSingleMinMl;
+      if (totalBulan <= 0 || ageDose === null || !Number.isFinite(ageDose) || ageDose <= 0 || _roundDoseMg(ageDose) <= 0) {
+        return _invalidDosageRes(
+          'usiaBulan',
+          'Dosis berbasis usia tidak valid (0 mg / neonatus < 1 bulan). Gunakan metode mg/kgBB (BB) atau BSA.'
+        );
       }
+      let ageSingle = _roundDoseMg(ageDose);
+      if (dDewasa > 0 && ageSingle > dDewasa) {
+        ageSingle = _roundDoseMg(dDewasa);
+        cappedReasons.push(`Dibatasi dosis dewasa maks: ${dDewasa} mg/kali`);
+      }
+      doseSingleMinMg = ageSingle;
+      doseSingleMaxMg = ageSingle;
+      doseDailyMinMg = _roundDoseMg(ageSingle * freq);
+      doseDailyMaxMg = doseDailyMinMg;
+      volSingleMinMl = (concMg > 0 && concVol > 0) ? Math.round(((doseSingleMinMg * concVol) / concMg) * 10) / 10 : 0;
+      volSingleMaxMl = volSingleMinMl;
     } else if (bb > 0 && _isPosNum(rawDMin) && _isPosNum(rawDMax) && Number(rawDMax) >= Number(rawDMin) && freq > 0) {
       if (isDailyCalc) {
         const minPerKg = Number(rawDMin);
@@ -1910,10 +1924,10 @@
     if (preset && preset.id === 'zinc-diare' && !preset.aturan_dasar) {
       aturanText = 'Minum {FREQ} kali sehari {TAK_MIN} selama {DURASI} HARI PENUH.';
     }
-    if (mode === 'INFUS' && tpm > 0 && !(volSingleMaxMl > 0 && freq > 0)) {
+    if (mode === 'INFUS' && (tpm > 0 || canCalcInfus)) {
       aturanText = `Kecepatan tetesan infus: ${tpm} TPM (${mlPerJam} mL/Jam) dengan faktor tetes ${infusFaktor} tts/mL.`;
-    } else if (mode === 'GINJAL' && canCalcRenal && !(volSingleMaxMl > 0 && freq > 0)) {
-      aturanText = gfrAdvice;
+    } else if (mode === 'GINJAL' && canCalcRenal) {
+      aturanText = `Penyesuaian Ginjal (${gfrStage}, ${crCl} ${renalUnit}): ${gfrAdvice}`;
     } else {
       if (spoonMin !== '-' && spoonMin === spoonMax && aturanText.includes('{TAK_MIN} sampai {TAK_MAX}')) {
         aturanText = aturanText.replace(/\{TAK_MIN\} sampai \{TAK_MAX\}/g, spoonMin);
@@ -1986,36 +2000,58 @@
 
   function _buildDosageWaUrl(state, res, preset) {
     if (!res || res.inputInvalid) return '';
+    const st = state || {};
+    const mode = String(st.modeHitung || 'BB').trim().toUpperCase();
     const freqInterval = res.freq > 0 ? Math.round(24 / res.freq) : '-';
-    const waText = `*REKOMENDASI ATURAN MINUM OBAT & DOSIS KLINIS*
-*Apotek ONS Farma*
-----------------------------------------
-👤 *Pasien:* ${state.pasienNama || 'Umum'}
-⚖️ *BB / Usia:* ${state.beratKg ? state.beratKg + ' kg' : '-'} / ${state.usiaTahun} th ${state.usiaBulan ? state.usiaBulan + ' bln' : ''}
-💊 *Obat:* ${state.namaObat}
-🧪 *Sediaan:* ${state.kekuatanMg} mg / ${state.volumeSediaanMl} mL (${state.sediaanBentuk})
+    const usiaStr = (st.usiaTahun !== undefined && st.usiaTahun !== '' && st.usiaTahun !== null)
+      ? `${st.usiaTahun} th${st.usiaBulan ? ' ' + st.usiaBulan + ' bln' : ''}`
+      : ((res.usiaTh !== undefined && res.usiaTh !== null) ? `${res.usiaTh} th${res.usiaBln ? ' ' + res.usiaBln + ' bln' : ''}` : '-');
+    let title = 'REKOMENDASI ATURAN MINUM OBAT & DOSIS KLINIS';
+    let detailBlock = `🧪 *Sediaan:* ${st.kekuatanMg} mg / ${st.volumeSediaanMl} mL (${st.sediaanBentuk})
 
 📋 *HASIL DOSIS TERHITUNG:*
 • *Dosis Sekali Minum:* ${res.doseSingleMinMg} - ${res.doseSingleMaxMg} mg
 • *Takaran Minum:* ${res.spoonMax} (${res.volSingleMinMl} - ${res.volSingleMaxMl} mL)
 • *Frekuensi:* ${res.freq} kali sehari (tiap ${freqInterval} jam)
 • *Dosis Harian:* ${res.doseDailyMinMg} - ${res.doseDailyMaxMg} mg/hari
-• *Kebutuhan:* ${res.botolCount} botol untuk ${res.durasi} hari terapi
+• *Kebutuhan:* ${res.botolCount} botol untuk ${res.durasi} hari terapi`;
+    let scheduleBlock = `\n\n⏰ *JADWAL MINUM DISARANKAN:*\n${res.jadwalWaktu.join(' -> ')}`;
+
+    if (mode === 'INFUS') {
+      title = 'REKOMENDASI KECEPATAN TETESAN INFUS (IV)';
+      detailBlock = `📋 *HASIL PERHITUNGAN INFUS:*
+• *Kecepatan Tetesan:* ${res.tpm} TPM (${res.mlPerJam} mL/Jam)
+• *Volume & Durasi:* ${res.infusMl} mL dalam ${res.infusJam} jam
+• *Faktor Tetes:* ${res.infusFaktor} tts/mL`;
+      scheduleBlock = '';
+    } else if (mode === 'GINJAL') {
+      title = 'REKOMENDASI PENYESUAIAN DOSIS GINJAL';
+      detailBlock = `📋 *HASIL KLIRENS GINJAL (${res.renalMethodLabel}):*
+• *eGFR / CrCl:* ${res.crCl} ${res.renalUnit}
+• *Kategori:* ${res.gfrStage}
+• *Serum Kreatinin:* ${res.sCr} mg/dL`;
+      scheduleBlock = '';
+    }
+
+    const waText = `*${title}*
+*Apotek ONS Farma*
+----------------------------------------
+👤 *Pasien:* ${st.pasienNama || 'Umum'}
+⚖️ *BB / Usia:* ${st.beratKg ? st.beratKg + ' kg' : '-'} / ${usiaStr}
+💊 *Obat:* ${st.namaObat}
+${detailBlock}
 
 📌 *ATURAN PAKAI RESMI:*
-${res.aturanText}
-
-⏰ *JADWAL MINUM DISARANKAN:*
-${res.jadwalWaktu.join(' -> ')}
+${res.aturanText}${scheduleBlock}
 
 ⚠️ *CATATAN PENTING APOTEKER:*
 ${res.peringatan}
-${state.catatanApoteker ? ('• Catatan Tambahan: ' + state.catatanApoteker) : ''}
+${st.catatanApoteker ? ('• Catatan Tambahan: ' + st.catatanApoteker) : ''}
 ----------------------------------------
 _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut._`;
 
-    return S().buildWaUrl && state.noWa
-      ? S().buildWaUrl(state.noWa, waText)
+    return S().buildWaUrl && st.noWa
+      ? S().buildWaUrl(st.noWa, waText)
       : ('https://wa.me/?text=' + encodeURIComponent(waText));
   }
 
@@ -7482,9 +7518,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     global.refreshBillingDataIfNeeded();
     const st = S().AppState;
     activeBillingTab = (st.subTabs && st.subTabs.billing) || activeBillingTab || 'tagihan';
-    const list = billingCache.tagihan || [];
-    const pending = billingCache.pending || [];
-    const potongan = billingCache.potongan || [];
+    const curCabBill = String((st && st.cabangId) || '').trim();
+    const isStaleCabBill = Boolean(_billingLastTs && _billingLastCab && curCabBill !== _billingLastCab);
+    const list = isStaleCabBill ? [] : (billingCache.tagihan || []);
+    const pending = isStaleCabBill ? [] : (billingCache.pending || []);
+    const potongan = isStaleCabBill ? [] : (billingCache.potongan || []);
     const seeCost = S().canSeeFinancialCost();
     const canVerifyBill = ['Pemilik', 'APJ'].includes(S().getRole());
 
@@ -7688,28 +7726,58 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   }
 
   let _billingLoading = false;
+  let _billingLoadPromise = null;
+  let _billingInflightCab = '';
   let _billingLastTs = 0;
   let _billingLastCab = '';
   global.refreshBillingDataIfNeeded = async (force) => {
     if (S().AppState && S().AppState._isLocalBackupPreview) return;
-    if (_billingLoading) return;
+    const initCab = String((S().AppState && S().AppState.cabangId) || '').trim();
+    if ((_billingLastTs && initCab !== _billingLastCab) || (_billingLoading && initCab !== _billingInflightCab)) {
+      billingCache = { tagihan: [], pending: [], history: [], potongan: [] };
+      _billingLastTs = 0;
+    }
+    while (_billingLoading && _billingLoadPromise) {
+      const loopCab = String((S().AppState && S().AppState.cabangId) || '').trim();
+      const loopCabChanged = Boolean((_billingLastTs && loopCab !== _billingLastCab) || loopCab !== _billingInflightCab);
+      if (!force && !loopCabChanged) return _billingLoadPromise;
+      try { await _billingLoadPromise; } catch (_) {}
+    }
     const curCab = String((S().AppState && S().AppState.cabangId) || '').trim();
     const cabChanged = Boolean(_billingLastTs && curCab !== _billingLastCab);
     if (!force && !cabChanged && _billingLastTs && (Date.now() - _billingLastTs) < 60000) return;
+    if (cabChanged) {
+      billingCache = { tagihan: [], pending: [], history: [], potongan: [] };
+      _billingLastTs = 0;
+    }
     _billingLoading = true;
+    _billingInflightCab = curCab;
     const call = (API() && (API().callBatched || API().callApi)).bind(API());
-    try {
-      const [l, p, h, d] = await Promise.all([
-        call('billing.list', {}),
-        call('billing.pending', {}),
-        call('billing.history', {}),
-        call('discount.list', {})
-      ]);
-      _billingLastTs = Date.now();
-      _billingLastCab = curCab;
-      billingCache = { tagihan: l.items || [], pending: p.items || [], history: h.items || [], potongan: d.items || [] };
-      if (S().AppState.activeView === 'billing') global.renderActiveView();
-    } catch (e) {} finally { _billingLoading = false; }
+    _billingLoadPromise = (async () => {
+      try {
+        const [l, p, h, d] = await Promise.all([
+          call('billing.list', {}),
+          call('billing.pending', {}),
+          call('billing.history', {}),
+          call('discount.list', {})
+        ]);
+        if (String((S().AppState && S().AppState.cabangId) || '').trim() !== curCab) return;
+        _billingLastTs = Date.now();
+        _billingLastCab = curCab;
+        billingCache = {
+          tagihan: (l && l.items) || [],
+          pending: (p && p.items) || [],
+          history: (h && h.items) || [],
+          potongan: (d && d.items) || []
+        };
+        if (S().AppState.activeView === 'billing') global.renderActiveView();
+      } catch (e) {} finally {
+        _billingLoading = false;
+        _billingInflightCab = '';
+        _billingLoadPromise = null;
+      }
+    })();
+    return _billingLoadPromise;
   };
 
   global.setBillingTab = (t) => {
@@ -7976,10 +8044,13 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     global.refreshDocEngineIfNeeded();
     const st = S().AppState;
     activeDocTab = (st.subTabs && st.subTabs['doc-engine']) || activeDocTab || 'surat';
-    if (Array.isArray(st.deDokumen) && st.deDokumen.length && (!docCache.docs.length || st.deDokumen.length > docCache.docs.length)) {
+    const isPreview = Boolean(st && st._isLocalBackupPreview);
+    if (!isPreview && !_docLastTs && !st._branchSyncing && Array.isArray(st.deDokumen) && st.deDokumen.length) {
       docCache.docs = st.deDokumen.slice();
     }
-    const docs = docCache.docs || st.deDokumen || [];
+    const curCabDoc = String((st && st.cabangId) || '').trim();
+    const isStaleCabDoc = Boolean(_docLastTs && _docLastCab && curCabDoc !== _docLastCab);
+    const docs = isPreview ? (Array.isArray(st.deDokumen) ? st.deDokumen : []) : (isStaleCabDoc ? [] : (docCache.docs || []));
     const tpls = docCache.templates || [];
     const spAll = st.suratPesanan || [];
     const shiftAll = st.shiftHistory || [];
@@ -8127,15 +8198,31 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
   let _docLoading = false;
   let _docLoadPromise = null;
+  let _docInflightCab = '';
   let _docLastTs = 0;
   let _docLastCab = '';
   global.refreshDocEngineIfNeeded = async (force) => {
     if (S().AppState && S().AppState._isLocalBackupPreview) return;
+    const initCab = String((S().AppState && S().AppState.cabangId) || '').trim();
+    if ((_docLastTs && initCab !== _docLastCab) || (_docLoading && initCab !== _docInflightCab)) {
+      docCache = { templates: [], docs: [], pejabat: [] };
+      _docLastTs = 0;
+    }
+    while (_docLoading && _docLoadPromise) {
+      const loopCab = String((S().AppState && S().AppState.cabangId) || '').trim();
+      const loopCabChanged = Boolean((_docLastTs && loopCab !== _docLastCab) || loopCab !== _docInflightCab);
+      if (!force && !loopCabChanged) return _docLoadPromise;
+      try { await _docLoadPromise; } catch (_) {}
+    }
     const curCab = String((S().AppState && S().AppState.cabangId) || '').trim();
     const cabChanged = Boolean(_docLastTs && curCab !== _docLastCab);
-    if (_docLoading && _docLoadPromise && !cabChanged) return _docLoadPromise;
     if (!force && !cabChanged && _docLastTs && (Date.now() - _docLastTs) < 60000) return;
+    if (cabChanged) {
+      docCache = { templates: [], docs: [], pejabat: [] };
+      _docLastTs = 0;
+    }
     _docLoading = true;
+    _docInflightCab = curCab;
     const call = (API() && (API().callBatched || API().callApi)).bind(API());
     _docLoadPromise = (async () => {
       try {
@@ -8144,6 +8231,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           call('doc.list', {}),
           call('doc.pejabatList', {})
         ]);
+        if (String((S().AppState && S().AppState.cabangId) || '').trim() !== curCab) return;
         _docLastTs = Date.now();
         _docLastCab = curCab;
         const tplItems = (t && Array.isArray(t.items) ? t.items : []).map((tp) => {
@@ -8155,10 +8243,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           }
           return tp;
         });
-        docCache = { templates: tplItems, docs: d.items || [], pejabat: p.items || [] };
+        docCache = { templates: tplItems, docs: (d && d.items) || [], pejabat: (p && p.items) || [] };
         if (S().AppState.activeView === 'doc-engine') global.renderActiveView();
       } catch (e) {} finally {
         _docLoading = false;
+        _docInflightCab = '';
         _docLoadPromise = null;
       }
     })();
@@ -23017,7 +23106,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.180.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.181.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -24359,6 +24448,9 @@ S. 2 dd 1 tab p.c
         foto_pemilik_url: nextFoto,
         logo_usaha_url: nextLogo
       }));
+      if (isOwnerSilent && String(payload.qris_nmid || '').trim()) {
+        _vaultClearedNmidFlag = false;
+      }
       const mergedSaved = postPersist.saved;
       _syncOwnerSessionSnapshot(mergedSaved);
       window._profLastSaveTs = Date.now();
@@ -25311,6 +25403,26 @@ S. 2 dd 1 tab p.c
             drive_folder_id: sec.secrets.DRIVE_FOLDER_ID || ''
           });
         }
+        const hasVaultNmid = Boolean(
+          secFetchOk
+          && sec
+          && sec.secrets
+          && String(sec.secrets.QRIS_MERCHANT_NMID || '').trim()
+        );
+        if (hasVaultNmid) {
+          _vaultClearedNmidFlag = false;
+        }
+        const vaultClearedActive = Boolean(_vaultClearedNmidFlag && !hasVaultNmid);
+        const ownerSecHasEmptyVaultNmid = Boolean(
+          isOwnerSec
+          && secFetchOk
+          && sec
+          && sec.secrets
+          && (
+            (Object.prototype.hasOwnProperty.call(sec.secrets, 'QRIS_MERCHANT_NMID') && !String(sec.secrets.QRIS_MERCHANT_NMID || '').trim())
+            || vaultClearedActive
+          )
+        );
         const rawProf = profRes && ((profRes.profile || profRes.item) || (profRes.nama_usaha ? profRes : null));
         const recentlySavedProfile = (Date.now() - Number(window._profLastSaveTs || 0)) < 8000;
         if (rawProf && !recentlySavedProfile && S().setStoreProfile) {
@@ -25320,10 +25432,14 @@ S. 2 dd 1 tab p.c
           let hasExplicitCfgNmid = false;
           if (rawProf.config_json) {
             try {
-              parsedCfgHyd = typeof rawProf.config_json === 'string' ? JSON.parse(rawProf.config_json) : rawProf.config_json;
-              if (parsedCfgHyd && typeof parsedCfgHyd === 'object' && S().setStoreSettings) {
+              const rawParsedCfgHyd = typeof rawProf.config_json === 'string' ? JSON.parse(rawProf.config_json) : rawProf.config_json;
+              if (rawParsedCfgHyd && typeof rawParsedCfgHyd === 'object' && !Array.isArray(rawParsedCfgHyd)) {
+                parsedCfgHyd = Object.assign({}, rawParsedCfgHyd);
                 hasExplicitCfgNmid = Object.prototype.hasOwnProperty.call(parsedCfgHyd, 'qris_nmid');
-                S().setStoreSettings(parsedCfgHyd);
+                if (vaultClearedActive) {
+                  parsedCfgHyd.qris_nmid = '';
+                }
+                if (S().setStoreSettings) S().setStoreSettings(parsedCfgHyd);
                 if (typeof S().applySyncedConfigExtras === 'function') S().applySyncedConfigExtras(parsedCfgHyd);
                 if (parsedCfgHyd.multi_cabang !== undefined && typeof S().setMultiBranchMode === 'function') {
                   S().setMultiBranchMode(!!parsedCfgHyd.multi_cabang, Array.isArray(parsedCfgHyd.branches_list) ? parsedCfgHyd.branches_list : undefined);
@@ -25334,17 +25450,20 @@ S. 2 dd 1 tab p.c
               }
             } catch (e) {}
           }
-          const ownerSecHasEmptyVaultNmid = Boolean(
-            isOwnerSec
-            && secFetchOk
-            && sec
-            && sec.secrets
-            && (
-              (Object.prototype.hasOwnProperty.call(sec.secrets, 'QRIS_MERCHANT_NMID') && !String(sec.secrets.QRIS_MERCHANT_NMID || '').trim())
-              || _vaultClearedNmidFlag
-            )
-          );
-          if (
+          if (vaultClearedActive) {
+            nextProfHyd.qris_nmid = '';
+            const cleanedCfgHyd = Object.assign(
+              {},
+              _parseProfileCfgObjFin(curProf),
+              parsedCfgHyd && typeof parsedCfgHyd === 'object' ? parsedCfgHyd : {},
+              { qris_nmid: '' }
+            );
+            nextProfHyd.config_json = JSON.stringify(cleanedCfgHyd);
+            parsedCfgHyd = cleanedCfgHyd;
+            if (typeof S().setStoreSettings === 'function') {
+              S().setStoreSettings({ qris_nmid: '' });
+            }
+          } else if (
             !String(nextProfHyd.qris_nmid || '').trim()
             && String(curProf.qris_nmid || '').trim()
             && !hasExplicitCfgNmid
@@ -25701,14 +25820,18 @@ S. 2 dd 1 tab p.c
     try {
       const r = await API().callApi('settings.saveSecret', { key, value: val }, { isWrite: true });
       if (isQrisNmid) {
-        if (!val) {
-          _vaultClearedNmidFlag = true;
-          if (typeof S().setStoreSettings === 'function') S().setStoreSettings({ qris_nmid: '' });
-          if (typeof S().getStoreProfile === 'function' && typeof S().setStoreProfile === 'function') {
-            S().setStoreProfile(Object.assign({}, S().getStoreProfile(), { qris_nmid: '' }));
+        _vaultClearedNmidFlag = !val;
+        if (typeof S().setStoreSettings === 'function') S().setStoreSettings({ qris_nmid: val });
+        if (typeof S().getStoreProfile === 'function' && typeof S().setStoreProfile === 'function') {
+          const curProfSec = S().getStoreProfile() || {};
+          const nextCfgSec = Object.assign({}, _parseProfileCfgObjFin(curProfSec), { qris_nmid: val });
+          const savedSecProf = S().setStoreProfile(Object.assign({}, curProfSec, {
+            qris_nmid: val,
+            config_json: JSON.stringify(nextCfgSec)
+          }));
+          if (API() && typeof API().setCachedRead === 'function') {
+            try { API().setCachedRead('profil.get', {}, { profile: savedSecProf }); } catch (_) {}
           }
-        } else {
-          _vaultClearedNmidFlag = false;
         }
       }
       S().closeModal();
@@ -25718,7 +25841,7 @@ S. 2 dd 1 tab p.c
           : ('Secret ' + key + ' diperbarui (' + ((r && r.masked) || '-') + ')'),
         'ok'
       );
-      global.loadSettingsBundle(true);
+      try { await global.loadSettingsBundle(true); } catch (_) {}
     } catch (e) { global.toast(e.message, 'err'); }
   });
 
@@ -28969,9 +29092,11 @@ S. 2 dd 1 tab p.c
     billingCache = { tagihan: [], pending: [], history: [], potongan: [] };
     _billingLastTs = 0;
     _billingLastCab = '';
+    _billingInflightCab = '';
     docCache = { templates: [], docs: [], pejabat: [] };
     _docLastTs = 0;
     _docLastCab = '';
+    _docInflightCab = '';
     _vaultClearedNmidFlag = false;
     lastClosedZReport = null;
     sipnapServer = { key: '', rows: null, loading: false, pendingKey: '', error: '' };
@@ -29117,8 +29242,10 @@ S. 2 dd 1 tab p.c
   function _snapshotCfaModuleCaches() {
     const prevBilling = billingCache;
     const prevBillingTs = _billingLastTs;
+    const prevBillingCab = _billingLastCab;
     const prevDoc = docCache;
     const prevDocTs = _docLastTs;
+    const prevDocCab = _docLastCab;
     const prevLastClosedZ = lastClosedZReport;
     const prevSipnap = sipnapServer;
     const prevFullMutasi = fullMutasiCache;
@@ -29191,8 +29318,10 @@ S. 2 dd 1 tab p.c
     return () => {
       billingCache = prevBilling;
       _billingLastTs = prevBillingTs;
+      _billingLastCab = prevBillingCab;
       docCache = prevDoc;
       _docLastTs = prevDocTs;
+      _docLastCab = prevDocCab;
       lastClosedZReport = prevLastClosedZ;
       sipnapServer = prevSipnap;
       fullMutasiCache = prevFullMutasi;

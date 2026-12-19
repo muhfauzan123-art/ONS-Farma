@@ -43,7 +43,7 @@
         if(type==='e'){value=raw&&raw.trim()?raw.trim():'#ERROR!';}
         else if(type==='s'){value=raw!==''?(shared[Number(raw)]??''):'';}
         else if(type==='b'){value=raw==='1'?'TRUE':'FALSE';}
-        else if(fm&&raw===''){const fTxt=fm[1]!==undefined?decodeXml(fm[1]).trim():'';value=fTxt?(fTxt.startsWith('=')?fTxt:'='+fTxt):'=FORMULA';}
+        else if(fm&&(!vm||(type!=='str'&&raw===''))){const fTxt=fm[1]!==undefined?decodeXml(fm[1]).trim():'';value=fTxt?(fTxt.startsWith('=')?fTxt:'='+fTxt):'=FORMULA';}
         else{value=raw;}
         const idx=ref?colIndex(ref):nextCol;
         row[idx]=value;nextCol=idx+1;

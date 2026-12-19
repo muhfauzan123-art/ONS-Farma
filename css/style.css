@@ -2244,7 +2244,7 @@ html.dark .ons-subnav-bar {
   position: fixed;
   inset: 0;
   background: rgba(2, 6, 23, 0.68);
-  z-index: 80;
+  z-index: 105;
   display: flex;
   animation: onsBackdropFade 0.1s ease-out both;
 }
@@ -3174,7 +3174,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.180.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.181.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -8661,7 +8661,7 @@ html.dark .ons-subhero-banner .w-12.h-12.rounded-2xl {
   .ons-badge,
   .badge-bpom {
     padding: 0.19rem 0.56rem !important;
-    font-size: 0.695rem !important;
+    font-size: 0.75rem !important;
   }
 }
 
@@ -10786,7 +10786,7 @@ html.dark .ons-glance-tile {
   .ons-drawer-backdrop {
     position: fixed !important;
     inset: 0 !important;
-    z-index: 60 !important;
+    z-index: 105 !important;
     pointer-events: auto !important;
   }
   .ons-drawer-panel {
@@ -11316,7 +11316,7 @@ html.dark .ons-action-guide {
 }
 #mainViewSlot .ons-form-eyebrow,
 .ons-modal-box .ons-form-eyebrow {
-  font-size: 11.5px !important;
+  font-size: 12px !important;
   letter-spacing: 0.06em;
 }
 #mainViewSlot .ons-form-label,
@@ -11438,7 +11438,7 @@ html.dark .ons-action-guide {
   justify-content: center;
   padding: 0.1rem 0.42rem;
   border-radius: 9999px;
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 800;
   line-height: 1.2;
   background: rgba(100, 116, 139, 0.14);
@@ -11930,6 +11930,17 @@ html.dark .ons-info-tip:focus-visible {
 #appRoot .ons-glance-tile-badge,
 #appRoot .ons-table th,
 #appRoot .ons-btn-xs,
+#appRoot .ons-form-eyebrow,
+#appRoot .ons-status-badge,
+#appRoot .ons-badge,
+#appRoot .badge-bpom,
+#appRoot .ons-dash-pill-cnt,
+.ons-modal-box .ons-table th:not(.ons-barcode-sticker *, .ons-shelf-talker *, .ons-thermal-paper *, .ons-thermal-paper-box *, #spA4PaperSheet *, .ons-suhu-a4-sheet *),
+.ons-modal-box .ons-form-eyebrow:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box .ons-status-badge:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box .ons-badge:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box .badge-bpom:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box .ons-dash-pill-cnt:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
 #onsDrawerRoot .ons-nav-badge,
 #onsDrawerRoot .ons-cockpit-label,
 #onsDrawerRoot .ons-glance-tile-label,
@@ -11937,6 +11948,10 @@ html.dark .ons-info-tip:focus-visible {
 #onsDrawerRoot .ons-table th,
 #onsDrawerRoot .ons-btn-xs,
 #onsDrawerRoot .ons-form-eyebrow,
+#onsDrawerRoot .ons-status-badge,
+#onsDrawerRoot .ons-badge,
+#onsDrawerRoot .badge-bpom,
+#onsDrawerRoot .ons-dash-pill-cnt,
 #onsFloatingMenuPortal .ons-float-hdr {
   font-size: 12px !important;
   line-height: 1.42 !important;
@@ -12658,7 +12673,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.180.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.181.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12697,7 +12712,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.180.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.181.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {

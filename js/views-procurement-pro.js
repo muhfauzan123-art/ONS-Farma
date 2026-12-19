@@ -2277,7 +2277,7 @@
     </div>`, { mode: 'spotlight', maxWidth: '820px' });
   };
 
-  function syncSpDraftDomInputs() {
+  function syncSpDraftDomInputs(opts) {
     const noEl = document.getElementById('spDraftNoInp');
     const tglEl = document.getElementById('spDraftTglInp');
     const dueEl = document.getElementById('spDraftDueInp');
@@ -2298,10 +2298,27 @@
         if (!it || !field) return;
         const f = _resolveSpItemFaktor(it);
         if (field === 'hpp_terakhir') {
-          const unitHpp = Math.max(0, Number(inp.value || 0));
-          it.hpp_terakhir = unitHpp;
-          it.hpp_unit = unitHpp;
-          it.hpp_dasar = f > 0 ? Math.round(unitHpp / f) : unitHpp;
+          const rawHStr = String(inp.value !== undefined && inp.value !== null ? inp.value : '').trim();
+          const hParsed = rawHStr === '' ? NaN : Number(rawHStr);
+          if (!Number.isFinite(hParsed) || hParsed < 0) {
+            const safePrev = _getSafePrevSpHpp(it);
+            it.hpp_terakhir = safePrev;
+            it.hpp_unit = safePrev;
+            it.hpp_dasar = f > 0 ? Math.round(safePrev / f) : safePrev;
+            inp.value = String(safePrev);
+            if (opts && opts.fromSubmit) {
+              it._invalidHppRaw = rawHStr || String(inp.value);
+            } else {
+              delete it._invalidHppRaw;
+              if (typeof global.toast === 'function') global.toast('Harga beli satuan (HPP) harus berupa angka valid (>= 0).', 'err');
+              _refreshSpDraftRowTotalsDom(idx);
+            }
+          } else {
+            delete it._invalidHppRaw;
+            it.hpp_terakhir = hParsed;
+            it.hpp_unit = hParsed;
+            it.hpp_dasar = f > 0 ? Math.round(hParsed / f) : hParsed;
+          }
         } else if (field === 'qty') {
           const rawQStr = String(inp.value !== undefined && inp.value !== null ? inp.value : '').trim();
           const qParsed = rawQStr === '' ? NaN : Number(rawQStr);
@@ -2708,6 +2725,39 @@
     if (ftrTotal) ftrTotal.textContent = 'TOTAL PESANAN: ' + (seeCostDom ? S().rp(grand) : '*** Terbatas');
   }
 
+  function _getSafePrevSpHpp(it) {
+    const prev = Number(it && (it.hpp_terakhir !== undefined ? it.hpp_terakhir : it.hpp_unit));
+    return (Number.isFinite(prev) && prev >= 0) ? prev : 0;
+  }
+
+  function _applySpDraftHppVal(idx, val) {
+    const it = spDraftItems[idx];
+    if (!it) return false;
+    const rawStr = String(val !== undefined && val !== null ? val : '').trim();
+    const h = rawStr === '' ? NaN : Number(rawStr);
+    if (!Number.isFinite(h) || h < 0) {
+      if (typeof global.toast === 'function') global.toast('Harga beli satuan (HPP) harus berupa angka valid (>= 0).', 'err');
+      const safePrev = _getSafePrevSpHpp(it);
+      const fPrev = _resolveSpItemFaktor(it);
+      it.hpp_terakhir = safePrev;
+      it.hpp_unit = safePrev;
+      it.hpp_dasar = fPrev > 0 ? Math.round(safePrev / fPrev) : safePrev;
+      delete it._invalidHppRaw;
+      if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const inp = document.querySelector(`[data-sp-row="${idx}"][data-sp-field="hpp_terakhir"]`);
+        if (inp) inp.value = String(safePrev);
+      }
+      _refreshSpDraftRowTotalsDom(idx);
+      return false;
+    }
+    delete it._invalidHppRaw;
+    const f = _resolveSpItemFaktor(it);
+    it.hpp_terakhir = h;
+    it.hpp_unit = h;
+    it.hpp_dasar = f > 0 ? Math.round(h / f) : h;
+    return true;
+  }
+
   function _applySpDraftQtyVal(idx, val) {
     const it = spDraftItems[idx];
     if (!it) return false;
@@ -2735,13 +2785,9 @@
   global.updateSpDraftField = (idx, field, val) => {
     const it = spDraftItems[idx];
     if (!it) return;
-    const f = _resolveSpItemFaktor(it);
     let needModalRebuild = false;
     if (field === 'hpp_terakhir') {
-      const unitHpp = Math.max(0, Number(val || 0));
-      it.hpp_terakhir = unitHpp;
-      it.hpp_unit = unitHpp;
-      it.hpp_dasar = f > 0 ? Math.round(unitHpp / f) : unitHpp;
+      if (!_applySpDraftHppVal(idx, val)) return false;
     } else if (field === 'qty') {
       if (!_applySpDraftQtyVal(idx, val)) return false;
     } else {
@@ -2776,7 +2822,7 @@
   global.submitCreateSpManual = async (asNew) => {
     if (_isPreviewReadOnlySp()) return false;
     try {
-      syncSpDraftDomInputs();
+      syncSpDraftDomInputs({ fromSubmit: true });
       if (!spDraftItems.length) throw new Error('Tambahkan minimal 1 item obat ke Surat Pesanan.');
       const saveAsNew = asNew === true;
       const pbf = (S().AppState.supplierPbf || []).find((p) => p.id_pbf === spDraftPbfId || p.nama_pbf === spDraftPbfId) || null;
@@ -2784,11 +2830,18 @@
         throw new Error('Pilih Supplier / Distributor PBF resmi yang valid sebelum menerbitkan Surat Pesanan.');
       }
 
-      // BPOM CDOB Segregation check + strict integer qty check
+      // BPOM CDOB Segregation check + strict integer qty + finite non-negative HPP check
       for (const it of spDraftItems) {
         const q = Number(it && it.qty);
         if ((it && it._invalidQtyRaw !== undefined) || !Number.isFinite(q) || !Number.isInteger(q) || q < 1) {
           throw new Error(`Kuantitas pesanan "${(it && it.nama_dagang) || 'Produk'}" harus berupa bilangan bulat positif (>= 1).`);
+        }
+        const rawH = it && (it.hpp_terakhir !== undefined ? it.hpp_terakhir : it.hpp_unit);
+        const h = (rawH === '' || rawH === null || rawH === undefined) ? NaN : Number(rawH);
+        const hadInvalidHpp = Boolean(it && it._invalidHppRaw !== undefined);
+        if (hadInvalidHpp) delete it._invalidHppRaw;
+        if (hadInvalidHpp || !Number.isFinite(h) || h < 0) {
+          throw new Error(`Harga beli satuan (HPP) "${(it && it.nama_dagang) || 'Produk'}" harus berupa angka valid (>= 0).`);
         }
         const o = (S().AppState.masterObat || []).find((m) => m.id_obat === it.id_obat);
         const itemGol = o && typeof global.resolveObatJenisSp === 'function'
@@ -2846,6 +2899,7 @@
       }
     } catch (e) {
       global.toast(e.message, 'err');
+      return false;
     }
   };
 
@@ -3999,7 +4053,11 @@
     if (!o) return;
     const calc = computePriceDecision(o);
     const d = priceDraftEdits[idObat] || {};
-    const h1 = d.harga_jual_1 !== undefined ? Number(d.harga_jual_1) : (d.harga_umum !== undefined ? Number(d.harga_umum) : calc.saranHarga1);
+    const h1 = d.harga_jual_1 !== undefined
+      ? Number(d.harga_jual_1)
+      : (d.harga_umum !== undefined
+        ? Number(d.harga_umum)
+        : (calc.needsAction ? calc.saranHarga1 : calc.hargaJual1));
     const h1Rose = h1 > Number(calc.hargaJual1 || 0);
     const hasManualH2 = d.harga_jual_2 !== undefined || d.harga_sedang !== undefined;
     const hasManualH3 = d.harga_jual_3 !== undefined || d.harga_besar !== undefined;

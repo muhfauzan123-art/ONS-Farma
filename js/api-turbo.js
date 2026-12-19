@@ -426,6 +426,7 @@
       if (Number.isFinite(raw) && raw >= 1) lsEpoch = raw;
     } catch (_) {}
     _writeEpoch = Math.max(Number.isFinite(_writeEpoch) && _writeEpoch >= 1 ? _writeEpoch : 1, lsEpoch) + 1;
+    _cacheGen++;
     try { localStorage.setItem('ons_v10_epoch', String(_writeEpoch)); } catch (e) {}
     _pruneOldEpochCache();
     _idbPrune('_e' + _writeEpoch + '_');
@@ -442,6 +443,7 @@
       const synced = Math.max(Number.isFinite(_writeEpoch) && _writeEpoch >= 1 ? _writeEpoch : 1, nextEp);
       if (synced > _writeEpoch) {
         _writeEpoch = synced;
+        _cacheGen++;
         _pruneOldEpochCache();
         _idbPrune('_e' + _writeEpoch + '_');
         if (global.ONSStore && typeof global.ONSStore.invalidateStockIndex === 'function') {
@@ -534,9 +536,10 @@
 
     const callScopeTag = _getCacheScopeTag();
     const callGen = _cacheGen;
+    const callEpoch = _writeEpoch;
     const hadTokenAtStart = Boolean(token);
     const inflightScope = _hashStr(callScopeTag);
-    const reqKey = (!o.isWrite && !o._fresh && !o.sesudah) ? (inflightScope + ':' + action + ':' + JSON.stringify(data || {})) : null;
+    const reqKey = (!o.isWrite && !o._fresh && !o.sesudah) ? (inflightScope + ':e' + callEpoch + ':g' + callGen + ':' + action + ':' + JSON.stringify(data || {})) : null;
     if (reqKey && _inflight.has(reqKey)) {
       return _inflight.get(reqKey);
     }
@@ -577,46 +580,56 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.180.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.181.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
 
           if (!json.ok) {
             if (json.code === 401 && action !== 'auth.login' && hadTokenAtStart) {
-              _handleUnauthorized();
+              const curSes401 = getSession();
+              const lockedSes401 = (global._isScreenLocked && typeof global._getLockedOfflineScope === 'function')
+                ? global._getLockedOfflineScope()
+                : null;
+              if ((curSes401 && curSes401.token === token) || (lockedSes401 && lockedSes401.token === token)) {
+                _handleUnauthorized();
+              }
             }
             const apiErr = new Error(json.error || 'Terjadi kesalahan pada server GAS.');
             apiErr.code = json.code || 500;
             throw apiErr;
           }
 
-          if (json.meta && json.meta.token_baru) {
+          const postSes = getSession();
+          const postScopeTag = _getCacheScopeTag();
+          const sameAuthScope = !hadTokenAtStart || (Boolean(postSes && postSes.token) && postScopeTag === callScopeTag);
+          if (json.meta && json.meta.token_baru && hadTokenAtStart) {
             try {
-              if (typeof o.onRenewedToken === 'function') {
-                o.onRenewedToken(json.meta.token_baru);
-              }
-              const curSes = getSession();
-              if (curSes && curSes.token) {
-                curSes.token = json.meta.token_baru;
-                setSession(curSes);
+              if (sameAuthScope && !global._isScreenLocked && postSes && postSes.token === token) {
+                if (typeof o.onRenewedToken === 'function') {
+                  o.onRenewedToken(json.meta.token_baru);
+                }
+                const renewedSes = Object.assign({}, postSes, { token: json.meta.token_baru });
+                setSession(renewedSes);
+              } else if (o.token !== undefined && global._isScreenLocked && !postSes) {
+                const lockedSes = typeof global._getLockedOfflineScope === 'function' ? global._getLockedOfflineScope() : null;
+                if (lockedSes && lockedSes.token === token && typeof o.onRenewedToken === 'function') {
+                  o.onRenewedToken(json.meta.token_baru);
+                }
               }
             } catch (_) {}
           }
 
-          const postSes = getSession();
-          const postScopeTag = _getCacheScopeTag();
-          const sameAuthScope = !hadTokenAtStart || (Boolean(postSes && postSes.token) && postScopeTag === callScopeTag);
           if (o.isWrite) {
             bumpClientEpoch();
             if (sameAuthScope && !global._isScreenLocked && typeof global._onApiWriteSuccess === 'function') {
               try { global._onApiWriteSuccess(action, data || {}, json.data); } catch (_) {}
             }
-          } else if (action !== 'batch' && sameAuthScope && !global._isScreenLocked && _cacheGen === callGen) {
+          } else if (action !== 'batch' && sameAuthScope && !global._isScreenLocked && _cacheGen === callGen && _writeEpoch === callEpoch) {
             setCachedRead(action, data, json.data, callScopeTag);
           }
 
-          if (json.sesudah && typeof json.sesudah === 'object' && sameAuthScope && !global._isScreenLocked) {
+          if (json.sesudah && typeof json.sesudah === 'object' && sameAuthScope && !global._isScreenLocked && (o.isWrite || (_cacheGen === callGen && _writeEpoch === callEpoch))) {
             const isBackupPreview = Boolean(global.ONSStore && global.ONSStore.AppState && global.ONSStore.AppState._isLocalBackupPreview);
             Object.keys(json.sesudah).forEach((sAct) => {
               const sVal = json.sesudah[sAct];
@@ -772,6 +785,7 @@
             const batchHadToken = Boolean(getSession() && getSession().token);
             const batchScopeTag = _getCacheScopeTag();
             const batchGen = _cacheGen;
+            const batchEpoch = _writeEpoch;
             const batchHasWrite = jobs.some((j) => (j.opts && j.opts.isWrite) || !_isReadOnlyBatchAction(j.action, j.opts));
             const maxBatchTimeout = jobs.reduce((mx, j) => Math.max(mx, Number(j.opts && j.opts.timeoutMs) || 0), 0);
             try {
@@ -797,7 +811,7 @@
                 if (r && r.ok) {
                   const isReadOnlySub = _isReadOnlyBatchAction(j.action, j.opts);
                   if (isReadOnlySub) {
-                    if (!batchHasWrite && sameAuthScope && !global._isScreenLocked && _cacheGen === batchGen) {
+                    if (!batchHasWrite && sameAuthScope && !global._isScreenLocked && _cacheGen === batchGen && _writeEpoch === batchEpoch) {
                       try { setCachedRead(j.action, j.data, r.data, batchScopeTag); } catch (_) {}
                     }
                   } else if (sameAuthScope && !global._isScreenLocked && typeof global._onApiWriteSuccess === 'function') {
@@ -815,7 +829,7 @@
                   j.reject(subErr);
                 }
               });
-              if (sawUnauthorized) {
+              if (sawUnauthorized && sameAuthScope) {
                 _handleUnauthorized();
               }
             } catch (err) {

@@ -3043,15 +3043,6 @@
     _qrisCfgExplicitSeq = Object.create(null);
   }
 
-  function _trackExplicitQrisKeys(obj, seqMap) {
-    if (!obj || typeof obj !== 'object') return;
-    _QRIS_CONFIG_KEYS.forEach((k) => {
-      if (Object.prototype.hasOwnProperty.call(obj, k)) {
-        seqMap[k] = ++_qrisFieldWriteSeq;
-      }
-    });
-  }
-
   function _utf8BytesFromString(str) {
     const s = String(str == null ? '' : str);
     if (typeof TextEncoder !== 'undefined') {
@@ -3103,18 +3094,36 @@
   }
 
   function _pickQrisConfigField(profObj, storeCfgObj, key) {
-    const top = String((profObj && profObj[key]) || '').trim();
-    if (top) return top;
-    const pCfg = _parseProfileConfigJsonObj(profObj);
-    if (Object.prototype.hasOwnProperty.call(pCfg, key)) {
-      return String(pCfg[key] || '').trim();
-    }
     const profSeq = Number(_qrisProfExplicitSeq[key] || 0);
     const cfgSeq = Number(_qrisCfgExplicitSeq[key] || 0);
+    const pCfg = _parseProfileConfigJsonObj(profObj);
+    const hasPCfgKey = Object.prototype.hasOwnProperty.call(pCfg, key);
+    const pCfgVal = hasPCfgKey ? String(pCfg[key] || '').trim() : '';
+    const top = String((profObj && profObj[key]) || '').trim();
+    const cfgVal = String((storeCfgObj && storeCfgObj[key]) || '').trim();
+
+    if (cfgSeq > profSeq) {
+      return cfgVal;
+    }
+    if (top) return top;
+    if (hasPCfgKey) return pCfgVal;
     if (profSeq > cfgSeq) {
       return '';
     }
-    return String((storeCfgObj && storeCfgObj[key]) || '').trim();
+    return cfgVal;
+  }
+
+  function clearQrisConfigField(keyOrKeys) {
+    const aliasMap = { QRIS_MERCHANT_NMID: 'qris_nmid' };
+    const list = (Array.isArray(keyOrKeys) ? keyOrKeys : [keyOrKeys])
+      .map((k) => aliasMap[String(k || '').trim()] || String(k || '').trim())
+      .filter((k) => _QRIS_CONFIG_KEYS.indexOf(k) !== -1);
+    if (!list.length) return false;
+    const patch = {};
+    list.forEach((k) => { patch[k] = ''; });
+    setStoreSettings(patch, { clearQrisFields: list });
+    setStoreProfile(patch, { clearQrisFields: list });
+    return true;
   }
 
   function crc16Ccitt(data) {
@@ -4383,10 +4392,20 @@
     return AppState.storeSettings;
   }
 
-  function setStoreSettings(s) {
-    _trackExplicitQrisKeys(s, _qrisCfgExplicitSeq);
+  function setStoreSettings(s, opts) {
+    const src = (s && typeof s === 'object') ? s : {};
+    const clearList = (opts && Array.isArray(opts.clearQrisFields)) ? opts.clearQrisFields : [];
     const base = getStoreSettings();
-    const merged = Object.assign({}, defaultStoreSettings(), base || {}, s || {});
+    const merged = Object.assign({}, defaultStoreSettings(), base || {}, src);
+    _QRIS_CONFIG_KEYS.forEach((k) => {
+      if (clearList.indexOf(k) !== -1 || (Object.prototype.hasOwnProperty.call(src, k) && src[k] === null)) {
+        merged[k] = '';
+        _qrisCfgExplicitSeq[k] = ++_qrisFieldWriteSeq;
+      } else if (Object.prototype.hasOwnProperty.call(src, k)) {
+        merged[k] = String(src[k] == null ? '' : src[k]).trim();
+        _qrisCfgExplicitSeq[k] = ++_qrisFieldWriteSeq;
+      }
+    });
     AppState.storeSettings = merged;
     if (AppState && AppState._isLocalBackupPreview) {
       if (AppState._previewBackupStorage && typeof AppState._previewBackupStorage === 'object') {
@@ -4697,10 +4716,92 @@
     return { clone, omitted };
   }
 
-  function setStoreProfile(prof) {
-    _trackExplicitQrisKeys(prof, _qrisProfExplicitSeq);
+  function setStoreProfile(prof, opts) {
     const cur = (AppState.storeProfile && typeof AppState.storeProfile === 'object') ? AppState.storeProfile : loadCachedProfile();
-    const merged = _normalizeProfileObject(Object.assign({}, cur, prof || {}));
+    const p = (prof && typeof prof === 'object') ? prof : {};
+    const curCfgObj = _parseProfileConfigJsonObj(cur);
+    const hasProfCfgJson = Object.prototype.hasOwnProperty.call(p, 'config_json');
+    const nextCfgObj = Object.assign({}, hasProfCfgJson ? _parseProfileConfigJsonObj(p) : curCfgObj);
+    const isSameCfgJson = hasProfCfgJson && (
+      (cur && cur.config_json === p.config_json)
+      || (typeof cur.config_json === 'string' && typeof p.config_json === 'string' && cur.config_json === p.config_json)
+      || JSON.stringify(curCfgObj) === JSON.stringify(nextCfgObj)
+    );
+    const clearList = (opts && Array.isArray(opts.clearQrisFields)) ? opts.clearQrisFields : [];
+    const mergedRaw = Object.assign({}, cur, p);
+    let cfgDirty = false;
+
+    _QRIS_CONFIG_KEYS.forEach((k) => {
+      const hasTopK = Object.prototype.hasOwnProperty.call(p, k);
+      const topVal = hasTopK ? String(p[k] == null ? '' : p[k]).trim() : '';
+      const curTopVal = String((cur && cur[k]) || '').trim();
+      const curCfgHasK = Object.prototype.hasOwnProperty.call(curCfgObj, k);
+      const curCfgVal = curCfgHasK ? String(curCfgObj[k] == null ? '' : curCfgObj[k]).trim() : '';
+      const nextCfgHasK = Object.prototype.hasOwnProperty.call(nextCfgObj, k);
+      const nextCfgVal = nextCfgHasK ? String(nextCfgObj[k] == null ? '' : nextCfgObj[k]).trim() : '';
+      const explicitClearOpt = clearList.indexOf(k) !== -1 || (hasTopK && p[k] === null);
+      const cfgSeq = Number(_qrisCfgExplicitSeq[k] || 0);
+      const profSeq = Number(_qrisProfExplicitSeq[k] || 0);
+      const cfgStoreVal = String((AppState.storeSettings && AppState.storeSettings[k]) || '').trim();
+      const cfgClearedAfterProf = cfgSeq > profSeq && cfgStoreVal === '';
+
+      if (explicitClearOpt) {
+        mergedRaw[k] = '';
+        if (nextCfgHasK) {
+          nextCfgObj[k] = '';
+          cfgDirty = true;
+        }
+        _qrisProfExplicitSeq[k] = ++_qrisFieldWriteSeq;
+        return;
+      }
+
+      if (hasTopK) {
+        if (topVal !== '') {
+          if ((!hasProfCfgJson || isSameCfgJson) && nextCfgHasK && nextCfgVal !== topVal) {
+            nextCfgObj[k] = topVal;
+            cfgDirty = true;
+          } else if (hasProfCfgJson && !isSameCfgJson && topVal === curTopVal && curTopVal !== '') {
+            if (nextCfgHasK && nextCfgVal === '') {
+              mergedRaw[k] = '';
+            } else if (nextCfgHasK && nextCfgVal !== curCfgVal) {
+              mergedRaw[k] = nextCfgVal;
+            }
+          }
+          _qrisProfExplicitSeq[k] = ++_qrisFieldWriteSeq;
+        } else {
+          const clearedTopFromCur = curTopVal !== '';
+          const clearedViaNoNewCfg = !hasProfCfgJson;
+          const clearedAfterCfgClear = isSameCfgJson && cfgClearedAfterProf;
+          if ((clearedTopFromCur && (!hasProfCfgJson || isSameCfgJson)) || clearedViaNoNewCfg || clearedAfterCfgClear) {
+            if (nextCfgHasK && nextCfgVal !== '') {
+              nextCfgObj[k] = '';
+              cfgDirty = true;
+            }
+          }
+          _qrisProfExplicitSeq[k] = ++_qrisFieldWriteSeq;
+        }
+        return;
+      }
+
+      if (hasProfCfgJson) {
+        if (nextCfgHasK) {
+          if (nextCfgVal === '') {
+            mergedRaw[k] = '';
+          } else if (!isSameCfgJson && curTopVal && curCfgVal !== nextCfgVal) {
+            mergedRaw[k] = nextCfgVal;
+          }
+          _qrisProfExplicitSeq[k] = ++_qrisFieldWriteSeq;
+        } else if (curCfgHasK && curCfgVal !== '') {
+          mergedRaw[k] = '';
+          _qrisProfExplicitSeq[k] = ++_qrisFieldWriteSeq;
+        }
+      }
+    });
+
+    if (cfgDirty) {
+      mergedRaw.config_json = JSON.stringify(nextCfgObj);
+    }
+    const merged = _normalizeProfileObject(mergedRaw);
     if (merged.foto_pemilik_url) merged.foto_pemilik_url = normalizeMediaUrl(merged.foto_pemilik_url);
     if (merged.logo_usaha_url) merged.logo_usaha_url = normalizeMediaUrl(merged.logo_usaha_url);
     if (merged.foto_outlet_url) merged.foto_outlet_url = normalizeMediaUrl(merged.foto_outlet_url);
@@ -5446,7 +5547,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.180.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.181.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -6102,6 +6203,8 @@
     hasConfiguredQrisMerchant,
     validateQrisStaticPayload,
     getQrisMerchantConfig: _getQrisMerchantConfig,
+    pickQrisConfigField: _pickQrisConfigField,
+    clearQrisConfigField,
     buildQrisEmvcoPayload,
     encodeQrMatrix,
     renderSvgQr,

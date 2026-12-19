@@ -490,9 +490,11 @@
       } else if (p.type === 'qr') {
         const qrVal = p.value || norm.QR_URL || norm.URL_VERIFIKASI || '';
         if (qrVal) {
-          const localQrSvg = (typeof window !== 'undefined' && window.ONSStore && typeof window.ONSStore.renderSvgQr === 'function')
-            ? window.ONSStore.renderSvgQr(qrVal, 96)
-            : '';
+          let localQrSvg = '';
+          const storeRef = (typeof window !== 'undefined' && window.ONSStore) ? window.ONSStore : global.ONSStore;
+          if (storeRef && typeof storeRef.renderSvgQr === 'function') {
+            try { localQrSvg = storeRef.renderSvgQr(qrVal, 96) || ''; } catch (_) { localQrSvg = ''; }
+          }
           const qrVisual = localQrSvg
             ? `<div style="display:inline-block;padding:3px;background:#fff;border:1px solid #cbd5e1;border-radius:4px;">${localQrSvg}</div>`
             : `<div style="font-size:8.5px;font-family:monospace;padding:4px 6px;border:1px dashed #94a3b8;border-radius:4px;word-break:break-all;">${escHtml(qrVal)}</div>`;
@@ -751,14 +753,22 @@
           let boxPx = qrImgSize;
           let blockH = lineH - 2;
           if (hasQr) {
-            mat = global.ONSStore.encodeQrMatrix(qv);
-            const dim = mat.length;
-            modPx = Math.max(2, Math.floor(qrImgSize / (dim + 4)));
-            boxPx = (dim + 4) * modPx;
-            blockH = Math.max(qrImgSize + 28, boxPx + 26);
+            try {
+              mat = global.ONSStore.encodeQrMatrix(qv);
+              if (Array.isArray(mat) && mat.length) {
+                const dim = mat.length;
+                modPx = Math.max(2, Math.floor(qrImgSize / (dim + 4)));
+                boxPx = (dim + 4) * modPx;
+                blockH = Math.max(qrImgSize + 28, boxPx + 26);
+              } else {
+                mat = null;
+              }
+            } catch (_) {
+              mat = null;
+            }
           }
           totalLogicalH += blockH;
-          drawOps.push({ type: 'qr', value: qv, hasQr, mat, modPx, boxPx, blockH });
+          drawOps.push({ type: 'qr', value: qv, hasQr: Boolean(hasQr && Array.isArray(mat) && mat.length), mat, modPx, boxPx, blockH });
         }
       } else if (p.type === 'bar') {
         const bv = p.value || norm.NOTA || '';

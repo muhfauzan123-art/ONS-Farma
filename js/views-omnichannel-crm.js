@@ -65,6 +65,70 @@
     return OMNI_STATUS_ALIASES[up] || up || 'BARU';
   }
 
+  function _normCrmSegPrimary(s) {
+    const rs = String(s || '').trim().toUpperCase();
+    if (!rs) return 'UMUM';
+    const tokens = rs.split(/[,;|]+/).map((t) => t.trim()).filter(Boolean);
+    if (rs.includes('PRB') || rs.includes('KRONIS') || tokens.includes('TERAPI_RUTIN')) return 'TERAPI_RUTIN';
+    if (tokens.includes('OMNICHANNEL') || tokens.includes('ONLINE') || rs === 'OMNICHANNEL' || rs.includes('ONLINE')) return 'ONLINE';
+    return tokens[0] || rs;
+  }
+
+  function _matchCrmSegmenClient(rowSeg, reqSeg) {
+    const req = String(reqSeg || 'SEMUA').trim().toUpperCase();
+    if (!req || req === 'SEMUA') return true;
+    const rs = String(rowSeg || '').trim().toUpperCase();
+    if (!rs) return false;
+    if (rs === req) return true;
+    const tokens = rs.split(/[,;|]+/).map((t) => t.trim()).filter(Boolean);
+    if (tokens.includes(req)) return true;
+    if (req === 'TERAPI_RUTIN' && (rs === 'TERAPI_RUTIN' || rs.includes('PRB') || rs.includes('KRONIS'))) return true;
+    if ((req === 'PRB_KRONIS' || req === 'PRB' || req === 'KRONIS') && (rs.includes('PRB') || rs.includes('KRONIS') || rs === 'TERAPI_RUTIN')) return true;
+    if ((req === 'ONLINE' || req === 'OMNICHANNEL') && (rs === 'OMNICHANNEL' || rs.includes('ONLINE') || tokens.includes('OMNICHANNEL') || tokens.includes('ONLINE'))) return true;
+    return false;
+  }
+
+  function _resolveOmniCrmTargetBranch(selectElId) {
+    const st = (S() && S().AppState) || {};
+    const activeBranch = String(st.cabangId || '').trim();
+    if (activeBranch.toUpperCase() !== 'ALL') {
+      return activeBranch || String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    }
+    const role = (S() && typeof S().getRole === 'function')
+      ? S().getRole()
+      : String((st.user && st.user.role) || '');
+    if (role === 'Pemilik' && selectElId && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      const selEl = document.getElementById(selectElId);
+      const picked = selEl ? String(selEl.value || '').trim() : '';
+      if (picked && picked.toUpperCase() !== 'ALL') return picked;
+    }
+    return '';
+  }
+
+  function _renderAllBranchPickHtml(selectId, labelText) {
+    const st = (S() && S().AppState) || {};
+    if (String(st.cabangId || '').trim().toUpperCase() !== 'ALL') return '';
+    const role = (S() && typeof S().getRole === 'function')
+      ? S().getRole()
+      : String((st.user && st.user.role) || '');
+    if (role !== 'Pemilik') {
+      return `<div class="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-300">Mode Semua Cabang (ALL) bersifat baca-saja. Pilih cabang spesifik terlebih dahulu.</div>`;
+    }
+    const rawBranches = (S() && typeof S().getActiveBranches === 'function')
+      ? (S().getActiveBranches() || [])
+      : (Array.isArray(st.branchesList) ? st.branchesList : []);
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const branches = rawBranches.map((b) => String(b || '').trim()).filter((b) => b && b.toUpperCase() !== 'ALL');
+    const finalBranches = branches.length ? branches : [defBr];
+    return `<div>
+      <label class="text-xs font-bold block mb-1">${S().esc(labelText || 'Cabang Tujuan *')}</label>
+      <select id="${S().esc(selectId)}" class="ons-select w-full">
+        <option value="">-- Pilih Cabang Tujuan --</option>
+        ${finalBranches.map((b) => `<option value="${S().esc(b)}">${S().esc(b)}</option>`).join('')}
+      </select>
+    </div>`;
+  }
+
   let omniFilterStatus = 'SEMUA';
   let omniSearchQ = '';
   let crmTab = 'kontak';
@@ -303,6 +367,7 @@
         <div><label class="text-xs font-bold block mb-1">Nama Pelanggan *</label><input id="omNama" class="ons-input" placeholder="Ny. Rina Marlina"/></div>
         <div><label class="text-xs font-bold block mb-1">No WhatsApp *</label><input id="omWa" class="ons-input" placeholder="081234567890"/></div>
       </div>
+      ${_renderAllBranchPickHtml('omCabangPick', 'Cabang Tujuan Pesanan *')}
       <div>
         <label class="text-xs font-bold block mb-1">Kanal Pesanan</label>
         <select id="omChannel" class="ons-select w-full">
@@ -330,10 +395,20 @@
   let _omniSubmitting = false;
   async function submitNewOmni() {
     if (_isPreviewReadOnlyOmni()) return false;
-    if (_omniSubmitting) return;
+    const targetBranch = _resolveOmniCrmTargetBranch('omCabangPick');
+    if (!targetBranch) {
+      global.toast('Mode Semua Cabang (ALL): pilih cabang spesifik terlebih dahulu sebelum mencatat pesanan Omnichannel.', 'warning');
+      return false;
+    }
+    if (_omniSubmitting) return false;
     const nama = (document.getElementById('omNama')?.value || '').trim();
     const wa = (document.getElementById('omWa')?.value || '').trim();
-    if (!nama || !wa) { global.toast('Nama & nomor WA wajib diisi.', 'warning'); return; }
+    if (!nama || !wa) { global.toast('Nama & nomor WA wajib diisi.', 'warning'); return false; }
+    const waDigits = wa.replace(/[^0-9]/g, '');
+    if (waDigits.length < 8 || waDigits.length > 16) {
+      global.toast('Nomor WhatsApp tidak valid (harus berisi 8–16 digit angka).', 'err');
+      return false;
+    }
     const idObat = document.getElementById('omObatPick')?.value || '';
     const qtyEl = document.getElementById('omQtyPick');
     const rawQtyStr = qtyEl ? String(qtyEl.value ?? '').trim() : '1';
@@ -350,6 +425,7 @@
     _omniSubmitting = true;
     try {
       const res = await API().callApi('omni.save', {
+        cabang_id: targetBranch,
         nama_pelanggan: nama,
         no_wa: wa,
         channel: document.getElementById('omChannel')?.value || 'WhatsApp Apotek',
@@ -650,6 +726,7 @@
       </div>
       <div><label class="text-xs font-bold block mb-1">Nama Lengkap *</label><input id="crmAddNama" class="ons-input"/></div>
       <div><label class="text-xs font-bold block mb-1">Nomor WA (08xx / 628xx) *</label><input id="crmAddWa" class="ons-input font-mono-num" placeholder="081234567890"/></div>
+      ${_renderAllBranchPickHtml('crmAddCabang', 'Cabang Kontak CRM *')}
       <div><label class="text-xs font-bold block mb-1">Segmen</label><select id="crmAddSeg" class="ons-select w-full"><option value="UMUM">UMUM</option><option value="TERAPI_RUTIN">TERAPI_RUTIN</option><option value="ONLINE">ONLINE</option></select></div>
       <div><label class="text-xs font-bold block mb-1">Catatan Medis / Alergi</label><input id="crmAddCat" class="ons-input"/></div>
       <div class="flex justify-end gap-2 pt-2">
@@ -661,12 +738,18 @@
 
   function submitAddCrm() {
     if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
+    const targetBranch = _resolveOmniCrmTargetBranch('crmAddCabang');
+    if (!targetBranch) {
+      global.toast('Mode Semua Cabang (ALL): pilih cabang spesifik terlebih dahulu sebelum menambah kontak CRM.', 'warning');
+      return Promise.resolve(false);
+    }
     return withOmniLock('submitAddCrm', async () => {
       _setOmniBtnsBusy('submitAddCrm', true);
       try {
         const nama = ((document.getElementById('crmAddNama') || {}).value || '').trim() || 'Kontak';
         if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan kontak CRM baru "' + nama + '"?'))) return;
         await API().callApi('crm.save', {
+          cabang_id: targetBranch,
           nama: document.getElementById('crmAddNama')?.value || '',
           no_wa: document.getElementById('crmAddWa')?.value || '',
           segmen: document.getElementById('crmAddSeg')?.value || '',
@@ -697,16 +780,14 @@
     if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
     return withOmniLock('sendBlastNow', async () => {
       const isContinuation = Boolean(opts && typeof opts === 'object' && opts.continueBatch);
-      const reqOffset = isContinuation ? Math.max(0, Math.floor(Number(opts.offset || 0))) : 0;
+      const reqAfterId = isContinuation ? String(opts.after_id || '').trim() : '';
+      const reqOffset = (isContinuation && !reqAfterId) ? Math.max(0, Math.floor(Number(opts.offset || 0))) : 0;
+      const queuedSoFar = isContinuation ? Math.max(0, Number(opts.queued_total || (_blastContinuationState && _blastContinuationState.queued_total) || reqOffset || 0)) : 0;
       const pesan = isContinuation ? String(opts.pesan || '').trim() : (document.getElementById('blastPesanTxt')?.value || '').trim();
       const seg = isContinuation ? (opts.segmen || 'SEMUA') : (document.getElementById('blastSegmen')?.value || 'SEMUA');
       if (!pesan) { global.toast('Tulis isi pesan broadcast terlebih dahulu.', 'warning'); return; }
-      const _normSegBlast = (s) => {
-        const u = String(s || '').toUpperCase();
-        return (u.includes('PRB') || u.includes('KRONIS')) ? 'TERAPI_RUTIN' : (u || 'UMUM');
-      };
       const allContacts = (S().AppState && Array.isArray(S().AppState.crmKontak)) ? S().AppState.crmKontak : [];
-      const matchingTargets = allContacts.filter((c) => (seg === 'SEMUA' || _normSegBlast(c.segmen) === seg || c.segmen === seg) && c.status_aktif !== 'OPT_OUT');
+      const matchingTargets = allContacts.filter((c) => _matchCrmSegmenClient(c && c.segmen, seg) && c.status_aktif !== 'OPT_OUT');
       const targetCount = matchingTargets.length;
       const batchWarnHtml = targetCount > 100
         ? `<br/><span style="color:#d97706;font-weight:700">Peringatan Batas Batch: Terdapat ${targetCount} kontak aktif, namun sistem memproses maks. 100 pesan per batch (sisa ${targetCount - 100} penerima memerlukan siaran batch berikutnya).</span>`
@@ -715,14 +796,22 @@
         ? `\nPeringatan: Terdapat ${targetCount} kontak aktif, namun batas 100 pesan per batch akan memproses 100 penerima pertama (sisa ${targetCount - 100} butuh batch lanjutan).`
         : '';
       if (isContinuation) {
-        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Lanjutkan Batch Broadcast WhatsApp', message: 'Kirim batch lanjutan ke segmen <b>' + S().esc(seg) + '</b> (mulai penerima ke-' + (reqOffset + 1) + ')?', plainText: 'Lanjutkan Broadcast WhatsApp segmen "' + seg + '" mulai penerima ke-' + (reqOffset + 1) + '?', confirmText: 'Ya, Lanjutkan Batch' }))) return;
+        const contDetailHtml = reqAfterId
+          ? `setelah ID <code>${S().esc(reqAfterId)}</code>${queuedSoFar > 0 ? `, mulai penerima ke-${queuedSoFar + 1}` : ''}`
+          : `mulai penerima ke-${reqOffset + 1}`;
+        const contDetailPlain = reqAfterId
+          ? `setelah ID ${reqAfterId}${queuedSoFar > 0 ? `, mulai penerima ke-${queuedSoFar + 1}` : ''}`
+          : `mulai penerima ke-${reqOffset + 1}`;
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Lanjutkan Batch Broadcast WhatsApp', message: 'Kirim batch lanjutan ke segmen <b>' + S().esc(seg) + '</b> (' + contDetailHtml + ')?', plainText: 'Lanjutkan Broadcast WhatsApp segmen "' + seg + '" (' + contDetailPlain + ')?', confirmText: 'Ya, Lanjutkan Batch' }))) return;
       } else {
         if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Broadcast WhatsApp', message: 'Kirim pesan siaran massal ke seluruh kontak segmen <b>' + S().esc(seg) + '</b>?' + batchWarnHtml, plainText: 'Konfirmasi Broadcast WhatsApp:\nKirim pesan siaran massal ke seluruh kontak segmen "' + seg + '"?' + batchWarnPlain, confirmText: 'Ya, Antrikan Broadcast' }))) return;
       }
       _setOmniBtnsBusy('sendBlastNow', true);
       _setOmniBtnsBusy('sendBlastNextBatch', true);
       try {
-        const blastPayload = reqOffset > 0 ? { segmen: seg, pesan, offset: reqOffset } : { segmen: seg, pesan };
+        const blastPayload = { segmen: seg, pesan };
+        if (reqAfterId) blastPayload.after_id = reqAfterId;
+        else if (reqOffset > 0) blastPayload.offset = reqOffset;
         const res = await API().callApi('crm.blastWa', blastPayload, { isWrite: true });
         crmTab = 'antrean';
         if (S().AppState && S().AppState.subTabs) S().AppState.subTabs['crm-wa'] = 'antrean';
@@ -731,20 +820,29 @@
         const queuedCnt = Math.max(0, Number((res && res.queued) || 0));
         const cap = Math.max(1, Number((res && res.queue_cap) || 100));
         if (remTrunc > 0) {
-          const hasNextOffset = res && res.next_offset !== undefined && res.next_offset !== null && Number.isFinite(Number(res.next_offset));
-          const nextOffset = hasNextOffset ? Math.max(0, Math.floor(Number(res.next_offset))) : (reqOffset + (queuedCnt || cap));
+          const nextAfterId = String((res && (res.next_after_id || res.last_id_kontak)) || '').trim();
+          const hasNextOffset = res && res.next_offset !== undefined && res.next_offset !== null && Number.isFinite(Number(res.next_offset)) && Number(res.next_offset) > 0;
           const prevQueuedTotal = (isContinuation && _blastContinuationState) ? Number(_blastContinuationState.queued_total || 0) : 0;
+          const totalQueuedNow = prevQueuedTotal + queuedCnt;
+          const nextOffset = nextAfterId
+            ? 0
+            : (hasNextOffset ? Math.max(0, Math.floor(Number(res.next_offset))) : (reqOffset + (queuedCnt || cap)));
           _blastContinuationState = {
             segmen: seg,
             pesan: pesan,
+            after_id: nextAfterId,
+            next_after_id: nextAfterId,
             offset: nextOffset,
             next_offset: nextOffset,
             truncated_remaining: remTrunc,
-            total_matched: Number((res && res.total_matched) || (nextOffset + remTrunc)),
-            queued_total: prevQueuedTotal + queuedCnt,
+            total_matched: Number((res && res.total_matched) || (totalQueuedNow + remTrunc)),
+            queued_total: totalQueuedNow,
             blast_id: (res && res.blast_id) || ''
           };
-          global.toast(`Berhasil mengantrikan ${queuedCnt} pesan WhatsApp ke ANTRIAN_NOTIF (masih ada ${remTrunc} penerima tersisa, klik "Lanjutkan Batch Berikutnya" untuk offset ${nextOffset}).`, 'warning');
+          const resumeHint = nextAfterId
+            ? `setelah ID ${nextAfterId}, klik "Lanjutkan Batch Berikutnya"`
+            : `klik "Lanjutkan Batch Berikutnya" untuk offset ${nextOffset}`;
+          global.toast(`Berhasil mengantrikan ${queuedCnt} pesan WhatsApp ke ANTRIAN_NOTIF (masih ada ${remTrunc} penerima tersisa, ${resumeHint}).`, 'warning');
         } else {
           _blastContinuationState = null;
           global.toast(`Berhasil mengantrikan ${queuedCnt} pesan WhatsApp ke ANTRIAN_NOTIF!`, 'ok');
@@ -771,7 +869,9 @@
       continueBatch: true,
       segmen: _blastContinuationState.segmen,
       pesan: _blastContinuationState.pesan,
-      offset: _blastContinuationState.next_offset
+      after_id: _blastContinuationState.next_after_id || _blastContinuationState.after_id || '',
+      offset: _blastContinuationState.next_offset,
+      queued_total: _blastContinuationState.queued_total
     });
   }
 
@@ -785,11 +885,14 @@
   function _renderBlastContinuationBanner() {
     if (!_blastContinuationState || !(_blastContinuationState.truncated_remaining > 0)) return '';
     const stB = _blastContinuationState;
+    const cursorHtml = stB.next_after_id
+      ? `cursor setelah ID: <span class="font-mono-num">${S().esc(stB.next_after_id)}</span>`
+      : `offset berikutnya: <span class="font-mono-num">${stB.next_offset}</span>`;
     return `
       <div id="blastContinuationBanner" class="ons-card p-3.5 border border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3 mb-4">
         <div class="text-xs text-amber-700 dark:text-amber-300 space-y-0.5">
           <div class="font-bold">Siaran WhatsApp Terpotong Batas Batch (Segmen: ${S().esc(stB.segmen)})</div>
-          <div>Sudah masuk antrean: <b class="font-mono-num">${stB.queued_total}</b> &bull; Sisa belum terantri: <b class="font-mono-num">${stB.truncated_remaining}</b> (offset berikutnya: <span class="font-mono-num">${stB.next_offset}</span>)</div>
+          <div>Sudah masuk antrean: <b class="font-mono-num">${stB.queued_total}</b> &bull; Sisa belum terantri: <b class="font-mono-num">${stB.truncated_remaining}</b> (${cursorHtml})</div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" id="btnContinueBlastBatch" onclick="ONSViewsOmniCrm.sendBlastNextBatch()" class="ons-btn ons-btn-primary text-xs font-bold py-1.5 px-3">Lanjutkan Batch Berikutnya (${stB.truncated_remaining} Sisa)</button>
@@ -805,7 +908,31 @@
       _setOmniBtnsBusy('processQueueNow', true);
       try {
         const res = await API().callApi('notif.processQueue', {}, { isWrite: true });
-        global.toast(`Batch selesai: ${res.terkirim || 0} terkirim, ${res.gagal || 0} gagal (${res.mode || 'LIVE'}).`, 'ok');
+        const sentCnt = Number((res && (res.terkirim !== undefined ? res.terkirim : res.sent)) || 0);
+        const failCnt = Number((res && res.gagal) || 0);
+        const procCnt = Number((res && res.processed) || 0);
+        const cancelledOptOut = Number((res && res.cancelled_opt_out) || 0);
+        const mode = String((res && res.mode) || 'LIVE').trim();
+        const note = String((res && res.note) || '').trim();
+        if (res && res.ok === false) {
+          global.toast(res.error || res.message || 'Gagal memproses antrean notifikasi.', 'err');
+        } else if (/lock\s*sibuk/i.test(note)) {
+          global.toast(`Antrean belum diproses: ${note} Coba beberapa saat lagi.`, 'warning');
+        } else if (mode === 'SIMULASI_NO_TOKEN') {
+          const msgSim = procCnt > 0
+            ? `Mode Simulasi (FONNTE_TOKEN belum diisi): ${procCnt} pesan ditunda, ${sentCnt} terkirim, ${failCnt} gagal.`
+            : (note ? `Mode Simulasi (FONNTE_TOKEN belum diisi): ${note}` : 'Mode Simulasi: FONNTE_TOKEN belum diatur di Script Properties.');
+          global.toast(msgSim, 'warning');
+        } else if (failCnt > 0 && sentCnt === 0) {
+          global.toast(`Pengiriman gagal: 0 terkirim, ${failCnt} gagal (${mode}).`, 'err');
+        } else if (failCnt > 0 || (res && res.lock_save_failed)) {
+          global.toast(`Batch selesai dengan catatan: ${sentCnt} terkirim, ${failCnt} gagal (${mode}).`, 'warning');
+        } else if (/antrean kosong/i.test(note) || (procCnt === 0 && sentCnt === 0 && failCnt === 0 && cancelledOptOut === 0)) {
+          global.toast(note || 'Tidak ada pesan menunggu di antrean notifikasi.', 'info');
+        } else {
+          const optInfo = cancelledOptOut > 0 ? `, ${cancelledOptOut} dibatalkan (Opt-Out)` : '';
+          global.toast(`Batch selesai: ${sentCnt} terkirim, ${failCnt} gagal${optInfo} (${mode}).`, 'ok');
+        }
         await loadCrmAndQueue(true);
       } catch (e) { global.toast(e.message, 'err'); }
       finally { _setOmniBtnsBusy('processQueueNow', false); }
@@ -818,7 +945,7 @@
   // =========================================================================
 
   function _renderCrmKontakSubTab(st, contacts, activeOptIn, optOutCount, queue, pendingQ, sentQ, failedQ, normSeg, filteredContacts, filteredTargets) {
-    const terapiRutinCount = contacts.filter((c) => normSeg(c.segmen) === 'TERAPI_RUTIN').length;
+    const terapiRutinCount = contacts.filter((c) => _matchCrmSegmenClient(c && c.segmen, 'TERAPI_RUTIN')).length;
     return `
       <!-- SUBHERO BANNER: KONTAK & OPT-OUT -->
       <div class="ons-subhero-banner is-crm mb-4">
@@ -893,8 +1020,8 @@
             ${[
               { id: 'SEMUA', label: 'Semua Kontak', count: contacts.length },
               { id: 'TERAPI_RUTIN', label: '<span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span><span>Terapi Rutin / PRB</span>', count: terapiRutinCount },
-              { id: 'ONLINE', label: '<span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span><span>Resep Online / WA</span>', count: contacts.filter(c => normSeg(c.segmen) === 'ONLINE').length },
-              { id: 'UMUM', label: '<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span><span>Pelanggan Umum</span>', count: contacts.filter(c => normSeg(c.segmen) === 'UMUM').length }
+              { id: 'ONLINE', label: '<span class="w-2 h-2 rounded-full bg-sky-500 inline-block"></span><span>Resep Online / WA</span>', count: contacts.filter(c => _matchCrmSegmenClient(c && c.segmen, 'ONLINE')).length },
+              { id: 'UMUM', label: '<span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span><span>Pelanggan Umum</span>', count: contacts.filter(c => _matchCrmSegmenClient(c && c.segmen, 'UMUM')).length }
             ].map((sg) => `
               <button type="button" onclick="ONSViewsOmniCrm.setCrmSeg('${sg.id}')" class="ons-btn ${crmFilterSeg === sg.id ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-1.5 px-3 flex items-center gap-1.5">
                 ${sg.label}
@@ -1089,9 +1216,9 @@
               <label class="text-xs font-bold block mb-1">Target Segmen Pasien *</label>
               <select id="blastSegmen" onchange="ONSViewsOmniCrm.setCrmSeg(this.value)" class="ons-select w-full text-xs font-semibold">
                 <option value="SEMUA" ${crmFilterSeg === 'SEMUA' ? 'selected' : ''}>SEMUA PASIEN AKTIF (${contacts.filter(c => c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
-                <option value="TERAPI_RUTIN" ${crmFilterSeg === 'TERAPI_RUTIN' ? 'selected' : ''}>PASIEN TERAPI RUTIN / KRONIS (${contacts.filter(c => normSeg(c.segmen) === 'TERAPI_RUTIN' && c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
-                <option value="ONLINE" ${crmFilterSeg === 'ONLINE' ? 'selected' : ''}>PELANGGAN RESEP WA / KONSULTASI (${contacts.filter(c => normSeg(c.segmen) === 'ONLINE' && c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
-                <option value="UMUM" ${crmFilterSeg === 'UMUM' ? 'selected' : ''}>PELANGGAN UMUM (${contacts.filter(c => normSeg(c.segmen) === 'UMUM' && c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
+                <option value="TERAPI_RUTIN" ${crmFilterSeg === 'TERAPI_RUTIN' ? 'selected' : ''}>PASIEN TERAPI RUTIN / KRONIS (${contacts.filter(c => _matchCrmSegmenClient(c && c.segmen, 'TERAPI_RUTIN') && c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
+                <option value="ONLINE" ${crmFilterSeg === 'ONLINE' ? 'selected' : ''}>PELANGGAN RESEP WA / KONSULTASI (${contacts.filter(c => _matchCrmSegmenClient(c && c.segmen, 'ONLINE') && c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
+                <option value="UMUM" ${crmFilterSeg === 'UMUM' ? 'selected' : ''}>PELANGGAN UMUM (${contacts.filter(c => _matchCrmSegmenClient(c && c.segmen, 'UMUM') && c.status_aktif !== 'OPT_OUT').length} Pasien)</option>
               </select>
             </div>
 
@@ -1908,20 +2035,16 @@
     const sentQ = queue.filter((q) => ['TERKIRIM', 'SENT'].includes(_normQSt(q)));
     const failedQ = queue.filter((q) => ['GAGAL', 'TUNDA_TOKEN_KOSONG', 'FAILED', 'ERROR'].includes(_normQSt(q)));
 
-    const normSeg = (s) => {
-      const u = String(s || '').toUpperCase();
-      return (u.includes('PRB') || u.includes('KRONIS')) ? 'TERAPI_RUTIN' : (u || 'UMUM');
-    };
+    const normSeg = _normCrmSegPrimary;
 
     const filteredContacts = contacts.filter((c) => {
-      const sg = normSeg(c.segmen);
-      const okSeg = crmFilterSeg === 'SEMUA' || sg === crmFilterSeg || String(c.segmen || '') === crmFilterSeg;
+      const okSeg = _matchCrmSegmenClient(c && c.segmen, crmFilterSeg);
       const q = crmSearchQ.toLowerCase();
       const okQ = !q || [c.nama, c.no_wa_08, c.no_wa_62, c.catatan_medis].some((v) => String(v || '').toLowerCase().includes(q));
       return okSeg && okQ;
     });
 
-    const filteredTargets = contacts.filter((c) => (crmFilterSeg === 'SEMUA' || normSeg(c.segmen) === crmFilterSeg || c.segmen === crmFilterSeg) && c.status_aktif !== 'OPT_OUT');
+    const filteredTargets = contacts.filter((c) => _matchCrmSegmenClient(c && c.segmen, crmFilterSeg) && c.status_aktif !== 'OPT_OUT');
 
     const teleList = _getTeleRefillList();
     const today = toWitaYmdCrm_(0);

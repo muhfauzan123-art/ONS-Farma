@@ -134,6 +134,16 @@
     if (stCab && stCab.toUpperCase() !== 'ALL') return stCab;
     return activeBranches[0] || defBr;
   }
+  function _filterSharedBranchRowsInv(rows, targetCab) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const tgt = String(targetCab || '').trim() || defBr;
+    return (Array.isArray(rows) ? rows : []).filter((it) => {
+      if (!it || typeof it !== 'object') return false;
+      const rawCab = String(it.cabang_id || '').trim();
+      const recCab = (rawCab && rawCab.toUpperCase() !== 'ALL') ? rawCab : defBr;
+      return recCab === tgt;
+    });
+  }
   function _getBranchSellableStokInv(st, idObat, branchId) {
     const curCab = String((st && st.cabangId) || '').trim();
     const tgtBr = String(branchId || '').trim();
@@ -559,6 +569,13 @@
   let wizardFullScrollMode = false;
   let wizardStep = 1;
   let importObatBuffer = [];
+  let _importObatResumeState = null;
+  function _computeImportObatSig(items, createStok) {
+    const st = S() && S().AppState;
+    const br = String((st && st.cabangId) || '').trim();
+    const list = Array.isArray(items) ? items : [];
+    return `${br}|${createStok ? 1 : 0}|${list.length}|${JSON.stringify(list)}`;
+  }
   let gudangTab = 'batch';
   let mutasiFilterObat = '';
   let mutasiFilterJenis = '';
@@ -5468,10 +5485,36 @@
     }
   };
 
+  function _safeCode128SvgInv(codeVal, opts) {
+    if (!global.ONSCode128 || typeof global.ONSCode128.toSvg !== 'function') return '';
+    try {
+      return global.ONSCode128.toSvg(codeVal, opts);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function _resolveCode128DisplayInv(o, opts) {
+    const primary = String((o && o.kode_kfa) || '').trim();
+    const fallback = String((o && o.id_obat) || '').trim();
+    const candidates = [];
+    if (primary) candidates.push(primary);
+    if (fallback && fallback !== primary) candidates.push(fallback);
+    for (let i = 0; i < candidates.length; i++) {
+      const cand = candidates[i];
+      const svg = _safeCode128SvgInv(cand, opts);
+      if (svg) {
+        return { svgStr: svg, usedCode: cand, usedFallback: i > 0 && Boolean(primary), allFailed: false };
+      }
+    }
+    return { svgStr: '', usedCode: primary || fallback || '', usedFallback: false, allFailed: true };
+  }
+
   global.printProductBarcodeDirect = (idObat) => {
     const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
     if (!o) return;
-    const codeVal = o.kode_kfa || o.id_obat || 'OBAT-001';
+    const bcRes = _resolveCode128DisplayInv(o, { height: 34, width: 1.4 });
+    const codeVal = bcRes.usedCode || o.kode_kfa || o.id_obat || 'OBAT-001';
     const hetVal = Math.round(Number(o.harga_umum || 0) * 1.15);
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
@@ -5482,12 +5525,9 @@
         <div style="font-size:9pt;font-weight:bold;line-height:1.2;margin-bottom:1mm;text-align:left;">${S().esc(o.nama_dagang)}</div>
         <div style="font-size:7pt;color:#555;margin-bottom:1.5mm;text-align:left;">${S().esc(o.zat_aktif || '')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''}</div>
         <div style="padding:2mm 0;text-align:center;">
-          ${(() => {
-            const svgStr = _safeCode128SvgInv(codeVal, { height: 34, width: 1.4 });
-            return svgStr
-              ? `<div style="display:flex;justify-content:center;">${svgStr}</div>`
-              : '<div style="font-family:monospace;font-size:16pt;font-weight:bold;letter-spacing:2px;line-height:1;">||| |||| || ||||| |||</div>';
-          })()}
+          ${bcRes.svgStr
+            ? `<div style="display:flex;justify-content:center;">${bcRes.svgStr}</div>`
+            : '<div style="font-family:monospace;font-size:16pt;font-weight:bold;letter-spacing:2px;line-height:1;">||| |||| || ||||| |||</div>'}
           <div style="font-family:monospace;font-size:8pt;font-weight:bold;letter-spacing:1px;margin-top:1mm;">${S().esc(codeVal)}</div>
         </div>
         <div style="display:flex;justify-content:center;align-items:center;border-top:1px solid #ccc;padding-top:1.5mm;margin-top:1.5mm;font-size:8pt;">
@@ -5507,20 +5547,12 @@
     }
   };
 
-  function _safeCode128SvgInv(codeVal, opts) {
-    if (!global.ONSCode128 || typeof global.ONSCode128.toSvg !== 'function') return '';
-    try {
-      return global.ONSCode128.toSvg(codeVal, opts);
-    } catch (_) {
-      return '';
-    }
-  }
-
   global.openProductBarcodeModal = (idObat) => {
     const sId = String(idObat != null ? idObat : '').trim();
     const o = (S().AppState.masterObat || []).find((x) => String(x.id_obat).trim() === sId);
     if (!o) return;
-    const codeVal = o.kode_kfa || o.id_obat || 'OBAT-001';
+    const bcRes = _resolveCode128DisplayInv(o, { height: 38, width: 1.5 });
+    const codeVal = bcRes.usedCode || o.kode_kfa || o.id_obat || 'OBAT-001';
     const hetVal = Math.round(Number(o.harga_umum || 0) * 1.15);
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
     const usahaNama = prof.nama_usaha || 'Apotek ONS Farma';
@@ -5541,12 +5573,9 @@
             <div class="font-extrabold text-sm text-slate-900">${S().esc(o.nama_dagang)}</div>
             <div class="text-[10px] text-slate-500">${S().esc(o.zat_aktif || '')} ${o.kekuatan ? ('(' + S().esc(o.kekuatan) + ')') : ''}</div>
             <div class="py-2 flex flex-col items-center justify-center">
-              ${(() => {
-                const svgStr = _safeCode128SvgInv(codeVal, { height: 38, width: 1.5 });
-                return svgStr
-                  ? `<div class="p-2 bg-white border rounded">${svgStr}</div>`
-                  : '<div class="font-mono text-xl font-bold tracking-widest px-3 py-1 bg-slate-50 border rounded text-slate-800">||| |||| || ||||| |||</div>';
-              })()}
+              ${bcRes.svgStr
+                ? `<div class="p-2 bg-white border rounded">${bcRes.svgStr}</div>`
+                : '<div class="font-mono text-xl font-bold tracking-widest px-3 py-1 bg-slate-50 border rounded text-slate-800">||| |||| || ||||| |||</div>'}
               <div class="font-mono text-[11px] font-bold mt-1 tracking-widest text-slate-700">${S().esc(codeVal)}</div>
             </div>
             <div class="flex items-center justify-center pt-1 border-t border-slate-200 text-[11px]">
@@ -5562,6 +5591,9 @@
         </div>
       </div>
     `, '440px');
+    if (bcRes.allFailed && typeof global.toast === 'function') {
+      global.toast('Gagal merender barcode Code-128: kode produk kosong atau mengandung karakter non-ASCII. Menampilkan fallback label.', 'warn');
+    }
   };
 
   global.openShelfLabelModal = (idObat) => {
@@ -7214,26 +7246,76 @@
     if (!o) return;
     const hDisp = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
     const sDisp = String(o.satuan_1 || o.satuan_dasar || 'Unit');
-    const codeDisp = String(o.kode_kfa || o.id_obat || '');
+    const hasToSvg = Boolean(global.ONSCode128 && typeof global.ONSCode128.toSvg === 'function');
+    const hasRender = Boolean(global.ONSCode128 && typeof global.ONSCode128.render === 'function');
+    const bcRes = hasToSvg ? _resolveCode128DisplayInv(o, { width: 1.8, height: 48 }) : { svgStr: '', usedCode: String(o.kode_kfa || o.id_obat || ''), usedFallback: false, allFailed: !hasRender };
+    const codeDisp = bcRes.usedCode || String(o.kode_kfa || o.id_obat || '');
+    const fallbackHtml = '<div id="obatBarcodeFallback" class="font-mono text-xl font-bold tracking-widest px-3 py-1 bg-slate-50 border rounded text-slate-800">||| |||| || ||||| |||</div><div class="text-[10px] text-amber-700 font-semibold mt-0.5">Barcode Code-128 tidak tersedia (karakter non-ASCII / kosong)</div>';
+    let barcodeInnerHtml = '';
+    if (hasToSvg) {
+      if (bcRes.svgStr) {
+        barcodeInnerHtml = bcRes.svgStr.includes('id=')
+          ? bcRes.svgStr
+          : bcRes.svgStr.replace('<svg ', '<svg id="obatBarcodeSvg" ');
+      } else {
+        barcodeInnerHtml = fallbackHtml;
+      }
+    } else if (hasRender) {
+      barcodeInnerHtml = '<svg id="obatBarcodeSvg"></svg>';
+    } else {
+      barcodeInnerHtml = fallbackHtml;
+    }
+
     S().openModal(`<div class="p-6 text-center space-y-4">
       <h3 class="font-bold">Label Rak Barcode Code-128</h3>
-      <div class="p-4 border rounded-xl inline-block bg-white text-black">
+      <div id="obatBarcodeLabelCard" class="p-4 border rounded-xl inline-block bg-white text-black">
         <div class="font-bold text-xs mb-1">${S().esc(o.nama_dagang)}</div>
-        <svg id="obatBarcodeSvg"></svg>
-        <div class="text-[10px] font-mono-num text-slate-600 mt-0.5">${S().esc(codeDisp || '-')}</div>
+        <div id="obatBarcodeSvgWrap">${barcodeInnerHtml}</div>
+        <div id="obatBarcodeCodeText" class="text-[10px] font-mono-num text-slate-600 mt-0.5">${S().esc(codeDisp || '-')}</div>
         <div class="text-xs font-bold mt-1">${S().rp(hDisp)} / ${S().esc(sDisp)}</div>
       </div>
       <div class="flex gap-2 justify-center">
-        <button onclick="const el=document.getElementById('obatBarcodeSvg');if(el&&el.parentElement)ONSStore.printHtmlZone(el.parentElement.outerHTML);" class="ons-btn ons-btn-primary text-xs">Cetak Label</button>
+        <button onclick="const el=document.getElementById('obatBarcodeLabelCard')||(document.getElementById('obatBarcodeSvg')&&document.getElementById('obatBarcodeSvg').parentElement);if(el)ONSStore.printHtmlZone(el.outerHTML);" class="ons-btn ons-btn-primary text-xs">Cetak Label</button>
         <button onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
       </div>
     </div>`, '420px');
+
+    if (hasToSvg) {
+      if (bcRes.allFailed && typeof global.toast === 'function') {
+        global.toast('Gagal merender barcode Code-128: kode produk kosong atau mengandung karakter non-ASCII. Menampilkan fallback label.', 'warn');
+      }
+      return;
+    }
+    if (!hasRender) {
+      if (typeof global.toast === 'function') {
+        global.toast('Modul barcode Code-128 tidak tersedia. Menampilkan fallback label.', 'warn');
+      }
+      return;
+    }
     setTimeout(() => {
-      try {
-        if (global.ONSCode128 && typeof global.ONSCode128.render === 'function') {
-          global.ONSCode128.render('#obatBarcodeSvg', o.kode_kfa || o.id_obat, { width: 1.8, height: 48 });
+      const primary = String(o.kode_kfa || '').trim();
+      const fallback = String(o.id_obat || '').trim();
+      const candidates = [];
+      if (primary) candidates.push(primary);
+      if (fallback && fallback !== primary) candidates.push(fallback);
+      let renderedCode = '';
+      for (let i = 0; i < candidates.length; i++) {
+        try {
+          global.ONSCode128.render('#obatBarcodeSvg', candidates[i], { width: 1.8, height: 48 });
+          renderedCode = candidates[i];
+          break;
+        } catch (_) {}
+      }
+      if (renderedCode) {
+        const codeEl = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('obatBarcodeCodeText') : null;
+        if (codeEl) codeEl.textContent = renderedCode;
+      } else {
+        const wrapEl = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('obatBarcodeSvgWrap') : null;
+        if (wrapEl) wrapEl.innerHTML = fallbackHtml;
+        if (typeof global.toast === 'function') {
+          global.toast('Gagal merender barcode Code-128: kode produk kosong atau mengandung karakter non-ASCII. Menampilkan fallback label.', 'warn');
         }
-      } catch (_) {}
+      }
     }, 30);
   };
 
@@ -8837,6 +8919,7 @@
       return global.toast('Hanya Pemilik / APJ atau staf dengan izin Master Obat yang berhak melakukan import data obat.', 'warn');
     }
     importObatBuffer = [];
+    _importObatResumeState = null;
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-start gap-3">
         <div>
@@ -9070,6 +9153,7 @@
   global.parseImportObatFile = async (file) => {
     const box = document.getElementById('impObatPreview');
     if (!file || !box) return;
+    _importObatResumeState = null;
     try {
       // Validasi Batas Ukuran File (Audit #13): Maksimal 10 MB untuk mencegah browser freeze
       if (file.size > 10 * 1024 * 1024) {
@@ -9338,6 +9422,7 @@
         (importObatBuffer.length > 8 ? `<div class="mt-2 italic" style="color:var(--ons-text-soft)">... dan ${importObatBuffer.length - 8} item lainnya siap diimport.</div>` : '');
     } catch (e) {
       importObatBuffer = [];
+      _importObatResumeState = null;
       box.innerHTML = `<span class="text-red-600 font-bold">Gagal membaca file: ${S().esc(e.message)}</span>`;
     }
   };
@@ -9425,12 +9510,36 @@
       return outChunks;
     })();
     const totalChunks = chunks.length;
+    const sig = _computeImportObatSig(importObatBuffer, createStok);
+    const canResume = Boolean(
+      _importObatResumeState
+      && _importObatResumeState.sig === sig
+      && Number.isInteger(_importObatResumeState.nextChunkIdx)
+      && _importObatResumeState.nextChunkIdx > 0
+      && _importObatResumeState.nextChunkIdx < totalChunks
+    );
+    const startChunkIdx = canResume ? _importObatResumeState.nextChunkIdx : 0;
+    let totalInserted = canResume ? Number(_importObatResumeState.totalInserted || 0) : 0;
+    let totalUpdated = canResume ? Number(_importObatResumeState.totalUpdated || 0) : 0;
+    let totalStockBatches = canResume ? Number(_importObatResumeState.totalStockBatches || 0) : 0;
+    let totalSkippedExistingStok = canResume ? Number(_importObatResumeState.totalSkippedExistingStok || 0) : 0;
+    let totalProcessed = canResume ? Number(_importObatResumeState.totalProcessed || 0) : 0;
+    _importObatResumeState = {
+      sig,
+      nextChunkIdx: startChunkIdx,
+      totalInserted,
+      totalUpdated,
+      totalStockBatches,
+      totalSkippedExistingStok,
+      totalProcessed
+    };
+    const initPct = totalItems > 0 ? Math.min(100, Math.round((totalProcessed / totalItems) * 100)) : 0;
 
     if (btnSubmit) {
       btnSubmit.disabled = true;
       btnSubmit.innerHTML = `<span class="inline-flex items-center gap-2">
         <svg class="w-4 h-4 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10"/></svg>
-        <span>Sedang Mengimport Data (${totalItems} Produk)...</span>
+        <span>${canResume ? `Melanjutkan Import (Batch ${startChunkIdx + 1}/${totalChunks})...` : `Sedang Mengimport Data (${totalItems} Produk)...`}</span>
       </span>`;
     }
     if (fileInput) fileInput.disabled = true;
@@ -9443,35 +9552,35 @@
           <div class="flex items-center justify-between">
             <div class="font-extrabold text-sm flex items-center gap-2 text-slate-800 dark:text-white">
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span id="impProgTitle">Sedang Mengimport Data Produk...</span>
+              <span id="impProgTitle">${canResume ? `Melanjutkan Import dari Batch ${startChunkIdx + 1}...` : 'Sedang Mengimport Data Produk...'}</span>
             </div>
-            <span id="impProgPercent" class="font-mono-num font-black text-sm text-emerald-600 dark:text-emerald-400">0%</span>
+            <span id="impProgPercent" class="font-mono-num font-black text-sm text-emerald-600 dark:text-emerald-400">${initPct}%</span>
           </div>
 
           <!-- Progress Bar -->
           <div class="w-full bg-slate-200 dark:bg-slate-700 h-3 rounded-full overflow-hidden shadow-inner">
-            <div id="impProgressBar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 transition-all duration-300 rounded-full" style="width: 0%"></div>
+            <div id="impProgressBar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 transition-all duration-300 rounded-full" style="width: ${initPct}%"></div>
           </div>
 
           <!-- Mini Stats Cockpit -->
           <div class="grid grid-cols-3 gap-2 text-center text-[11px] pt-1">
             <div class="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
               <div class="text-slate-500 dark:text-slate-400 font-medium">Item Selesai</div>
-              <div id="impStatProcessed" class="font-black text-sm text-emerald-600 dark:text-emerald-400">0 / ${totalItems}</div>
+              <div id="impStatProcessed" class="font-black text-sm text-emerald-600 dark:text-emerald-400">${totalProcessed} / ${totalItems}</div>
             </div>
             <div class="p-2 rounded-xl bg-blue-500/10 border border-blue-500/20">
               <div class="text-slate-500 dark:text-slate-400 font-medium">Batch Berjalan</div>
-              <div id="impStatBatch" class="font-black text-sm text-blue-600 dark:text-blue-400">1 / ${totalChunks}</div>
+              <div id="impStatBatch" class="font-black text-sm text-blue-600 dark:text-blue-400">${startChunkIdx + 1} / ${totalChunks}</div>
             </div>
             <div class="p-2 rounded-xl bg-teal-500/10 border border-teal-500/20">
               <div class="text-slate-500 dark:text-slate-400 font-medium">Stok Masuk</div>
-              <div id="impStatStock" class="font-black text-sm text-teal-600 dark:text-teal-400">0 Batch</div>
+              <div id="impStatStock" class="font-black text-sm text-teal-600 dark:text-teal-400">${totalStockBatches} Batch</div>
             </div>
           </div>
 
           <!-- Live Activity Log -->
           <div id="impProgLog" class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 font-mono text-[10.5px] text-slate-600 dark:text-slate-300 max-h-28 overflow-y-auto space-y-1">
-            <div>Menggunakan sistem batch turbo (${CHUNK_SIZE} item/batch) anti-timeout &amp; anti-server-sibuk.</div>
+            <div>${canResume ? `Melanjutkan dari Batch ${startChunkIdx + 1}/${totalChunks} (${totalProcessed}/${totalItems} produk sudah masuk sebelumnya).` : `Menggunakan sistem batch turbo (${CHUNK_SIZE} item/batch) anti-timeout &amp; anti-server-sibuk.`}</div>
           </div>
         </div>
       `;
@@ -9494,13 +9603,7 @@
       }
     };
 
-    let totalInserted = 0;
-    let totalUpdated = 0;
-    let totalStockBatches = 0;
-    let totalSkippedExistingStok = 0;
-    let totalProcessed = 0;
-
-    for (let c = 0; c < totalChunks; c++) {
+    for (let c = startChunkIdx; c < totalChunks; c++) {
       const chunkItems = chunks[c];
       const chunkStartNum = totalProcessed + 1;
       const chunkEndNum = totalProcessed + chunkItems.length;
@@ -9529,6 +9632,15 @@
           totalStockBatches += stk;
           totalSkippedExistingStok += skippedStok;
           totalProcessed += chunkItems.length;
+          _importObatResumeState = {
+            sig,
+            nextChunkIdx: c + 1,
+            totalInserted,
+            totalUpdated,
+            totalStockBatches,
+            totalSkippedExistingStok,
+            totalProcessed
+          };
 
           const pct = Math.round((totalProcessed / totalItems) * 100);
           if (pBar) pBar.style.width = `${pct}%`;
@@ -9555,6 +9667,15 @@
       }
 
       if (!chunkSuccess) {
+        _importObatResumeState = {
+          sig,
+          nextChunkIdx: c,
+          totalInserted,
+          totalUpdated,
+          totalStockBatches,
+          totalSkippedExistingStok,
+          totalProcessed
+        };
         addLog(`<span class="text-red-500 font-bold">Batch ${chunkNumber} gagal: ${S().esc(lastErr ? lastErr.message : 'Kesalahan jaringan')}</span>`, true);
         if (btnSubmit) {
           btnSubmit.disabled = false;
@@ -9566,7 +9687,9 @@
           ? `Sebagian data (${totalProcessed} item) sudah berhasil masuk.`
           : 'Belum ada batch yang selesai penuh.';
         global.toast(`Import terhenti di batch ${chunkNumber}: ${lastErr ? lastErr.message : 'Gagal'}. ${partialMsg}`, 'err');
-        await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+        try {
+          await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+        } catch (_) {}
         return;
       }
 
@@ -9575,6 +9698,8 @@
         await new Promise((res) => setTimeout(res, 150));
       }
     }
+
+    _importObatResumeState = null;
 
     // Selesai (atau selesai dengan catatan stok_awal dilewati)!
     if (pBar) pBar.style.width = '100%';
@@ -9739,7 +9864,12 @@
   function _getCombinedTransferRows(st) {
     let internalList = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []);
     if (!Array.isArray(internalList)) internalList = [];
-    const branches = (st.mutasiCabang || []).map((tr) => {
+    const curCabTrf = String((st && st.cabangId) || '').trim();
+    const isAllTrf = !curCabTrf || curCabTrf.toUpperCase() === 'ALL';
+    const defBrInt = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const branches = (st.mutasiCabang || [])
+      .filter((tr) => tr && (isAllTrf || String(tr.cabang_asal || '').trim() === curCabTrf || String(tr.cabang_tujuan || '').trim() === curCabTrf))
+      .map((tr) => {
       let trLines = [];
       if (Array.isArray(tr.items) && tr.items.length) trLines = tr.items;
       else { try { trLines = JSON.parse(tr.items_json || '[]'); } catch (e) {} }
@@ -9754,6 +9884,8 @@
         isoDate: isoTr,
         timestamp: tr.tanggal_kirim || tr.tgl_kirim || '',
         no_transaksi: tr.no_surat_jalan || tr.id_transfer,
+        cabang_asal: tr.cabang_asal || 'ONS-01',
+        cabang_tujuan: tr.cabang_tujuan || 'ONS-02',
         asal: tr.cabang_asal || 'ONS-01',
         tujuan: tr.cabang_tujuan || 'ONS-02',
         produkLabel: trLines.length > 1 ? `${firstLn.nama_dagang || 'Item'} (+${trLines.length - 1} lainnya)` : (firstLn.nama_dagang || tr.nama_dagang || '-'),
@@ -9764,11 +9896,16 @@
         catatan: tr.catatan || '-'
       };
     });
-    const internalRows = (Array.isArray(internalList) ? internalList : []).map((it) => {
+    const internalRows = (Array.isArray(internalList) ? internalList : [])
+      .filter((it) => it && _inInvBranchRec(it, st))
+      .map((it) => {
       const isoInt = (it.timestamp && S().normalizeDateIso) ? (S().normalizeDateIso(it.timestamp) || String(it.timestamp).slice(0, 10)) : String(it.timestamp || '').slice(0, 10);
+      const rawItCab = String(it.cabang_id || '').trim();
+      const itCab = (rawItCab && rawItCab.toUpperCase() !== 'ALL') ? rawItCab : defBrInt;
       return {
       kind: 'INTERNAL',
       id: it.id,
+      cabang_id: itCab,
       isoDate: isoInt,
       timestamp: it.timestamp || '',
       no_transaksi: it.no_transaksi || it.id,
@@ -10404,6 +10541,8 @@
             <tbody>
               ${rows.length ? rows.map((r, idx) => {
                 const isPendingCabang = r.kind === 'CABANG' && r.status !== 'DITERIMA';
+                const activeBranch = String((st && st.cabangId) || '').trim();
+                const canReceiveCabang = isPendingCabang && (activeBranch.toUpperCase() === 'ALL' || String(r.cabang_tujuan || r.tujuan || '').trim() === activeBranch);
                 return `<tr>
                   <td class="font-mono-num text-xs">${idx + 1}.</td>
                   <td class="font-mono-num text-xs whitespace-nowrap">${S().formatTgl(r.timestamp, true)}</td>
@@ -10417,7 +10556,7 @@
                     <div class="flex flex-wrap gap-1.5">
                       ${r.kind === 'CABANG'
                         ? `<button type="button" onclick="window.printSuratJalanMutasi('${S().escJs(r.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak SJ</button>
-                           ${isPendingCabang ? `<button type="button" onclick="window.receiveMutasiCabang('${S().escJs(r.id)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Terima</button>` : ''}`
+                           ${canReceiveCabang ? `<button type="button" onclick="window.receiveMutasiCabang('${S().escJs(r.id)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Terima</button>` : ''}`
                         : `<button type="button" onclick="window.printInternalTransferNote('${S().escJs(r.id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Cetak Bukti</button>`}
                     </div>
                   </td>
@@ -11881,6 +12020,18 @@
   };
 
   global.receiveMutasiCabang = async (idTransfer) => {
+    if (_isPreviewReadOnlyInv()) return false;
+    const st = S().AppState || {};
+    const tr = (st.mutasiCabang || []).find((m) => m && String(m.id_transfer) === String(idTransfer));
+    const activeBranch = String(st.cabangId || '').trim();
+    if (tr && activeBranch && activeBranch.toUpperCase() !== 'ALL' && tr.cabang_tujuan && String(tr.cabang_tujuan).trim() !== activeBranch) {
+      global.toast(`Mutasi ini ditujukan ke cabang ${tr.cabang_tujuan}. Pindah ke cabang ${tr.cabang_tujuan} terlebih dahulu untuk menerima barang.`, 'warn');
+      return false;
+    }
+    const sjLabel = tr ? (tr.no_surat_jalan || tr.id_transfer) : String(idTransfer || '');
+    const tujuanLabel = tr && tr.cabang_tujuan ? ` di cabang ${tr.cabang_tujuan}` : '';
+    const confirmMsg = `Konfirmasi Penerimaan Mutasi Cabang:\nTerima Surat Jalan ${sjLabel}${tujuanLabel} dan masukkan stok ke Batch FEFO tujuan?`;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmMsg))) return false;
     try {
       const res = await API().callApi('cabang.transferReceive', { id_transfer: idTransfer }, { isWrite: true });
       global.toast('Barang mutasi ' + (res.item ? res.item.no_surat_jalan : '') + ' resmi diterima & masuk Batch FEFO tujuan!', 'ok');
@@ -12469,11 +12620,13 @@
       const avStok = S().getSellableStok(idObat);
       if (avStok < qty) throw new Error(`Stok tersedia hanya ${avStok} ${ob.satuan_dasar || 'unit'}.`);
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perpindahan Stok:\nPindahkan ' + qty + ' ' + (ob.satuan_1 || ob.satuan_dasar || 'unit') + ' "' + (ob.nama_dagang || idObat) + '" dari ' + asal + ' ke ' + tujuan + '?'))) return;
+      const targetCab = _resolveNonAllBranchInv(S().AppState);
       const hppUnit = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
       const list = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []);
       const noTrx = 'TRF-INT/' + (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '/' + String(list.length + 1).padStart(3, '0');
       list.unshift({
         id: 'INT-' + Date.now().toString().slice(-6),
+        cabang_id: targetCab,
         no_transaksi: noTrx,
         timestamp: new Date().toISOString(),
         asal, tujuan, id_obat: idObat, nama_dagang: ob.nama_dagang || idObat, qty,
@@ -12482,7 +12635,10 @@
         catatan
       });
       _writeJsonLs('ONS_INTERNAL_TRANSFERS_V1', list);
-      if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('internal_transfers', list, 'replace');
+      if (typeof global.onsSyncSharedList === 'function') {
+        const branchList = _filterSharedBranchRowsInv(list, targetCab);
+        global.onsSyncSharedList('internal_transfers', branchList, 'replace', { cabang_id: targetCab });
+      }
       S().closeModal();
       global.toast(`Perpindahan stok ${ob.nama_dagang || idObat} (${qty} unit) ke ${tujuan} tercatat!`, 'ok');
       global.renderActiveView();
@@ -12543,6 +12699,7 @@
     const txt = ((document.getElementById('impTrfCsv') || {}).value || '').trim();
     if (!txt) return global.toast('Isi minimal 1 baris CSV.', 'warn');
     const st = S().AppState;
+    const targetCab = _resolveNonAllBranchInv(st);
     const list = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []);
     const ymdStamp = (S().witaYmd ? S().witaYmd(0) : (S().localYmd ? S().localYmd(0) : _witaYmdInvFallback(new Date()))).replace(/-/g, '');
     const impPrefix = 'TRF-IMP/' + ymdStamp + '/';
@@ -12583,6 +12740,7 @@
       nextImpSeq++;
       list.unshift({
         id: 'INT-' + Date.now().toString().slice(-5) + '-' + nextImpSeq + '-' + okCount,
+        cabang_id: targetCab,
         no_transaksi: impPrefix + String(nextImpSeq).padStart(3, '0'),
         timestamp: new Date().toISOString(),
         asal,
@@ -12598,14 +12756,17 @@
     });
     if (okCount > 0) {
       _writeJsonLs('ONS_INTERNAL_TRANSFERS_V1', list);
-      if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('internal_transfers', list, 'replace');
+      if (typeof global.onsSyncSharedList === 'function') {
+        const branchList = _filterSharedBranchRowsInv(list, targetCab);
+        global.onsSyncSharedList('internal_transfers', branchList, 'replace', { cabang_id: targetCab });
+      }
     }
     S().closeModal();
     global.toast(`${okCount} baris perpindahan stok berhasil diimport${skipCount ? ` (${skipCount} baris dilewati/tidak valid)` : ''}!`, okCount ? (skipCount ? 'warn' : 'ok') : 'warn');
     global.renderActiveView();
   };
   global.printInternalTransferNote = (idTrx) => {
-    const list = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []);
+    const list = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []).filter((x) => x && _inInvBranchRec(x, S().AppState));
     const tr = list.find((x) => x.id === idTrx);
     if (!tr) return global.toast('Bukti perpindahan tidak ditemukan.', 'warn');
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
@@ -12694,30 +12855,43 @@
       return false;
     }
     try {
+      const idObat = String(document.getElementById('mbObatInp')?.value || '').trim();
+      if (!idObat) throw new Error('Pilih produk obat terlebih dahulu.');
+      const noBatch = String(document.getElementById('mbNoBatchInp')?.value || '').trim();
+      if (!noBatch) throw new Error('Nomor Batch wajib diisi.');
       const rawEd = document.getElementById('mbEdInp')?.value || '';
       const normEd = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso(rawEd) : String(rawEd || '').trim().slice(0, 10);
       if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) {
         throw new Error('Format Tanggal Kadaluarsa (ED) tidak valid (gunakan YYYY-MM-DD).');
       }
+      const rawQtyStr = String(document.getElementById('mbQtyInp')?.value ?? '').trim();
+      const qtyIn = rawQtyStr === '' ? NaN : Number(rawQtyStr);
+      if (!Number.isFinite(qtyIn) || !Number.isInteger(qtyIn) || qtyIn < 1) {
+        throw new Error('Qty Masuk harus berupa bilangan bulat >= 1.');
+      }
+      const hppEl = document.getElementById('mbHppInp');
+      const rawHppStr = hppEl ? String(hppEl.value ?? '').trim() : '0';
+      const hppVal = rawHppStr === '' ? 0 : Number(rawHppStr);
+      if (!Number.isFinite(hppVal) || hppVal < 0) {
+        throw new Error('HPP / Unit harus berupa angka valid >= 0.');
+      }
       const edDays = typeof S().daysUntil === 'function' ? S().daysUntil(normEd) : 999;
       if (edDays < 0) {
         if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Peringatan Batch Kadaluarsa (ED)', plainText: `PERINGATAN ED: Tanggal kadaluarsa ${normEd} sudah terlewat (EXPIRED).\nApakah Anda yakin tetap ingin mencatat batch ini?`, confirmText: 'Ya, Tetap Catat' }))) {
-          return;
+          return false;
         }
       }
-      const qtyIn = Number(document.getElementById('mbQtyInp')?.value || 0);
-      if (qtyIn <= 0) throw new Error('Qty Masuk harus lebih dari 0.');
       const pbfName = String(document.getElementById('mbPbfInp')?.value || '').trim();
       const matchedSup = pbfName ? (S().AppState.supplierPbf || []).find((s) =>
         String(s.id_pbf || '').trim() === pbfName ||
         String(s.nama_pbf || s.nama_supplier || '').trim().toLowerCase() === pbfName.toLowerCase()
       ) : null;
       const payload = {
-        id_obat: document.getElementById('mbObatInp')?.value || '',
-        no_batch: document.getElementById('mbNoBatchInp')?.value || '',
+        id_obat: idObat,
+        no_batch: noBatch,
         tgl_kadaluarsa: normEd,
         qty_sisa: qtyIn,
-        hpp_beli: Number(document.getElementById('mbHppInp')?.value || 0),
+        hpp_beli: hppVal,
         no_faktur_pbf: document.getElementById('mbRefInp')?.value || '',
         id_pbf: matchedSup ? matchedSup.id_pbf : pbfName,
         nama_pbf: matchedSup ? (matchedSup.nama_pbf || pbfName) : pbfName,
@@ -12755,10 +12929,11 @@
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?'))) return;
     try {
       const res = await API().callApi('stok.opnameSave', { entries, penyebab: 'Stok Opname', catatan: reasonText }, { isWrite: true });
+      const targetCab = _resolveNonAllBranchInv(S().AppState);
       const hist = _readJsonLs('ONS_OPNAME_HIST_V1', []);
       hist.unshift({
         id: res.ref_id || ('SO-' + (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '-' + Date.now().toString().slice(-3)),
-        cabang_id: _resolveNonAllBranchInv(S().AppState),
+        cabang_id: targetCab,
         tanggal: new Date().toISOString(),
         gudang: 'Gudang Utama',
         petugas: (S().AppState.user && S().AppState.user.nama_lengkap) || 'Pemilik',
@@ -12767,7 +12942,10 @@
         catatan: reasonText
       });
       _writeJsonLs('ONS_OPNAME_HIST_V1', hist);
-      if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('opname_hist', hist, 'replace');
+      if (typeof global.onsSyncSharedList === 'function') {
+        const branchHist = _filterSharedBranchRowsInv(hist, targetCab);
+        global.onsSyncSharedList('opname_hist', branchHist, 'replace', { cabang_id: targetCab });
+      }
       opnameDraftQty = {};
       opnameSessionActive = false;
       global.toast('Stock Opname berhasil disimpan (' + (res.adjusted || entries.length) + ' batch diperbarui ke Kartu Stok).', 'ok');
@@ -13070,10 +13248,11 @@
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?'))) return false;
     try {
       const res = await API().callApi('stok.opnameSave', { entries }, { isWrite: true });
+      const targetCab = _resolveNonAllBranchInv(S().AppState);
       const hist = _readJsonLs('ONS_OPNAME_HIST_V1', []);
       hist.unshift({
         id: res.ref_id || ('BSO-' + (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '-' + Date.now().toString().slice(-3)),
-        cabang_id: _resolveNonAllBranchInv(S().AppState),
+        cabang_id: targetCab,
         tanggal: new Date().toISOString(),
         gudang: 'Gudang Utama',
         petugas: (S().AppState.user && S().AppState.user.nama_lengkap) || 'Pemilik',
@@ -13082,7 +13261,10 @@
         catatan: 'Blind Stock Opname'
       });
       _writeJsonLs('ONS_OPNAME_HIST_V1', hist);
-      if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('opname_hist', hist, 'replace');
+      if (typeof global.onsSyncSharedList === 'function') {
+        const branchHist = _filterSharedBranchRowsInv(hist, targetCab);
+        global.onsSyncSharedList('opname_hist', branchHist, 'replace', { cabang_id: targetCab });
+      }
       _blindOpnameState = { q: '', page: 1, pageSize: 8, draftQty: {} };
       S().closeModal();
       global.toast('Stock Opname tersimpan untuk ' + res.adjusted + ' batch.', 'ok');
@@ -19529,18 +19711,22 @@
   global._onKartuStokModalDateChange = (which, val) => {
     if (which === 'start') modalKartuStokState.startDate = String(val || '');
     else if (which === 'end') modalKartuStokState.endDate = String(val || '');
-    renderObatKartuStokModalDialog();
     const canFetchServer = typeof API === 'function' && API() && typeof API().callApi === 'function';
-    if (!canFetchServer) return Promise.resolve(false);
     const st = S().AppState;
     const sId = String(modalKartuStokState.idObat != null ? modalKartuStokState.idObat : '').trim();
     const ob = (st && st.masterObat || []).find((o) => String(o.id_obat).trim() === sId);
-    if (!ob) return Promise.resolve(false);
+    if (!canFetchServer || !ob) {
+      modalKartuStokState.loadingObatId = '';
+      renderObatKartuStokModalDialog();
+      return Promise.resolve(false);
+    }
     const curCab = _getKartuStokBranchKeyInv(st);
     const cacheKey = curCab + '::' + String(ob.id_obat).trim();
     const reqGen = (modalKartuStokState.fetchGen || 0) + 1;
     modalKartuStokState.fetchGen = reqGen;
     modalKartuStokState.loadingObatId = ob.id_obat;
+    modalKartuStokState.fetchError = '';
+    renderObatKartuStokModalDialog();
     const payload = {
       id_obat: ob.id_obat,
       cabang_id: st.cabangId,
@@ -19573,10 +19759,11 @@
         }
       }
       return true;
-    }).catch(() => {
+    }).catch((err) => {
       const liveCabErr = _getKartuStokBranchKeyInv(S() && S().AppState);
       if (modalKartuStokState.fetchGen === reqGen && liveCabErr === curCab) {
         modalKartuStokState.loadingObatId = '';
+        modalKartuStokState.fetchError = (err && err.message) ? String(err.message) : 'Gagal memuat riwayat lengkap';
         _refreshObatKartuStokModalView();
       }
       return false;
@@ -21691,7 +21878,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.180.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.181.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -21876,6 +22063,7 @@ ${el.outerHTML}
     opnameRevealSystem = false;
     opnameDraftQty = {};
     opnameDraftReason = '';
+    _importObatResumeState = null;
     if (modalKartuStokState && typeof modalKartuStokState === 'object') {
       modalKartuStokState.idObat = '';
       modalKartuStokState.startDate = '';
@@ -21926,6 +22114,7 @@ ${el.outerHTML}
       opnameSessionActive,
       opnameDraftQty: JSON.parse(JSON.stringify(opnameDraftQty || {})),
       opnameDraftReason,
+      _importObatResumeState: _importObatResumeState ? JSON.parse(JSON.stringify(_importObatResumeState)) : null,
       defectaOrderQty: JSON.parse(JSON.stringify(defectaOrderQty || {})),
       defectaOrderUnit: JSON.parse(JSON.stringify(defectaOrderUnit || {})),
       defectaSelectedIds: Array.from(defectaSelectedIds || []),
@@ -21948,6 +22137,7 @@ ${el.outerHTML}
       opnameSessionActive = snap.opnameSessionActive;
       opnameDraftQty = snap.opnameDraftQty;
       opnameDraftReason = snap.opnameDraftReason;
+      _importObatResumeState = snap._importObatResumeState || null;
       defectaOrderQty = snap.defectaOrderQty;
       defectaOrderUnit = snap.defectaOrderUnit || {};
       defectaSelectedIds.clear();

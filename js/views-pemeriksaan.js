@@ -49,6 +49,10 @@
   let waModalMode = 'HASIL'; // HASIL | REMINDER
   let showClinicalMatrix = true;
 
+  function _hasValidBpPem(rec) {
+    return Boolean(rec && Number(rec.tensi_sistol || 0) > 0 && Number(rec.tensi_diastol || 0) > 0);
+  }
+
   /**
    * Acuan Nilai Normal Klinis Terpadu (v16.8)
    * Sumber: Kemenkes RI P2PTM, PERKI / INA-SH (Hipertensi & Lipid),
@@ -491,7 +495,7 @@
   function computeAllDeltas(cur, prev) {
     if (!cur || !prev) return {};
     const out = {};
-    if (Number(cur.tensi_sistol || 0) > 0 && Number(cur.tensi_diastol || 0) > 0 && Number(prev.tensi_sistol || 0) > 0 && Number(prev.tensi_diastol || 0) > 0) {
+    if (_hasValidBpPem(cur) && _hasValidBpPem(prev)) {
       const ds = Number(cur.tensi_sistol) - Number(prev.tensi_sistol);
       const dd = Number(cur.tensi_diastol) - Number(prev.tensi_diastol);
       const loweredFromHigh = ds < 0 && Number(prev.tensi_sistol) >= 130;
@@ -572,7 +576,7 @@
     ].filter(Boolean);
 
     let idxNum = 1;
-    if (Number(rec.tensi_sistol || 0) > 0 && Number(rec.tensi_diastol || 0) > 0) {
+    if (_hasValidBpPem(rec)) {
       const tdDelta = deltas.tensi ? (' _(vs lalu ' + deltas.tensi.prevText + ': ' + deltas.tensi.text + ')_') : '';
       const nadiVal = Number(rec.nadi_bpm || 0);
       const nadiStTxt = (stEval.status_nadi && stEval.status_nadi !== 'NORMAL') ? (' [' + metaStatusBadge(stEval.status_nadi).label + ']') : '';
@@ -645,7 +649,7 @@
       'Mengingatkan jadwal kontrol ulang pemeriksaan kesehatan Anda pada *' + tglK + '*.',
       '',
       'Pemeriksaan sebelumnya (' + (_toLocalYmd(rec.tanggal) || String(rec.tanggal || '').slice(0, 10)) + '):',
-      (rec.tensi_sistol ? ('- Tensi: ' + rec.tensi_sistol + '/' + rec.tensi_diastol + ' mmHg') : ''),
+      (_hasValidBpPem(rec) ? ('- Tensi: ' + rec.tensi_sistol + '/' + rec.tensi_diastol + ' mmHg') : ''),
       (rec.gula_darah ? ('- Gula Darah (' + (rec.gula_jenis || 'GDS') + '): ' + rec.gula_darah + ' mg/dL') : ''),
       (rec.kolesterol_total ? ('- Kolesterol Total: ' + rec.kolesterol_total + ' mg/dL') : ''),
       (rec.asam_urat ? ('- Asam Urat: ' + rec.asam_urat + ' mg/dL') : ''),
@@ -761,7 +765,7 @@
     const todayIso = _todayIso();
 
     return all.filter((r) => {
-      if (subTab === 'tensi' && !(Number(r.tensi_sistol || 0) > 0 && Number(r.tensi_diastol || 0) > 0)) return false;
+      if (subTab === 'tensi' && !_hasValidBpPem(r)) return false;
       if (subTab === 'gula' && !(Number(r.gula_darah || 0) > 0)) return false;
       if (subTab === 'kolesterol' && !(Number(r.kolesterol_total || 0) > 0)) return false;
       if (subTab === 'asam_urat' && !(Number(r.asam_urat || 0) > 0)) return false;
@@ -845,7 +849,7 @@
     const metricConfig = {
       tensi: {
         title: 'Tensi Darah',
-        rows: allRows.filter((r) => Number(r.tensi_sistol || 0) > 0 && Number(r.tensi_diastol || 0) > 0),
+        rows: allRows.filter(_hasValidBpPem),
         avgFn: (arr) => arr.length ? (Math.round(arr.reduce((s, r) => s + Number(r.tensi_sistol), 0) / arr.length) + '/' + Math.round(arr.reduce((s, r) => s + Number(r.tensi_diastol), 0) / arr.length) + ' mmHg') : '-',
         normFn: (r) => (r.status_tensi || evalPemeriksaanStatus(r).status_tensi) === 'NORMAL',
         highFn: (r) => ['HIPERTENSI_1', 'HIPERTENSI_2', 'KRISIS_HIPERTENSI'].includes(r.status_tensi || evalPemeriksaanStatus(r).status_tensi),
@@ -1055,7 +1059,7 @@
 
     const hasActiveFilter = !!(searchQ.trim() || filterMode !== 'SEMUA');
 
-    const tensiCount = allRows.filter((r) => Number(r.tensi_sistol || 0) > 0).length;
+    const tensiCount = allRows.filter(_hasValidBpPem).length;
     const gulaCount = allRows.filter((r) => Number(r.gula_darah || 0) > 0).length;
     const kolesterolCount = allRows.filter((r) => Number(r.kolesterol_total || 0) > 0).length;
     const asamUratCount = allRows.filter((r) => Number(r.asam_urat || 0) > 0).length;
@@ -1194,7 +1198,7 @@
                 const visitCnt = pKey ? (visitCountMap[pKey] || 1) : 1;
                 const hasWa = !!(S().normalizeWa62 && S().normalizeWa62(r.no_wa));
                 const waSent = String(r.wa_terkirim || '').indexOf('TERKIRIM') === 0 || String(r.wa_terkirim || '').indexOf('ANTRIAN') === 0;
-                const tensiTxt = (Number(r.tensi_sistol || 0) > 0 && Number(r.tensi_diastol || 0) > 0)
+                const tensiTxt = _hasValidBpPem(r)
                   ? (r.tensi_sistol + '/' + r.tensi_diastol + ' mmHg' + (Number(r.nadi_bpm || 0) > 0 ? ' · ' + r.nadi_bpm + ' bpm' : '')) : '';
                 const gulaTxt = Number(r.gula_darah || 0) > 0 ? ((r.gula_jenis || 'GDS') + ': ' + r.gula_darah + ' mg/dL') : '';
                 const kolTxt = Number(r.kolesterol_total || 0) > 0 ? (r.kolesterol_total + ' mg/dL') : '';
@@ -1359,7 +1363,7 @@
     const risk = metaRiskBadge(latest.tingkat_risiko || ev.tingkat_risiko);
     const overallDeltas = histDesc.length > 1 ? computeAllDeltas(latest, histDesc[1]) : {};
 
-    const tensiAsc = histAsc.filter((x) => Number(x.tensi_sistol || 0) > 0 && Number(x.tensi_diastol || 0) > 0);
+    const tensiAsc = histAsc.filter(_hasValidBpPem);
     const gulaAsc = histAsc.filter((x) => Number(x.gula_darah || 0) > 0);
     const kolAsc = histAsc.filter((x) => Number(x.kolesterol_total || 0) > 0);
     const auAsc = histAsc.filter((x) => Number(x.asam_urat || 0) > 0);
@@ -1391,7 +1395,7 @@
 
       <div class="space-y-3">
         ${tensiAsc.length ? `<div class="ons-card p-3">
-          <div class="flex justify-between font-bold mb-1"><span>Tren Tensi Sistol / Diastol (mmHg)</span><span class="font-mono-num text-blue-600">${latest.tensi_sistol ? (S().esc(latest.tensi_sistol) + '/' + S().esc(latest.tensi_diastol)) : '-'}</span></div>
+          <div class="flex justify-between font-bold mb-1"><span>Tren Tensi Sistol / Diastol (mmHg)</span><span class="font-mono-num text-blue-600">${_hasValidBpPem(latest) ? (S().esc(latest.tensi_sistol) + '/' + S().esc(latest.tensi_diastol)) : '-'}</span></div>
           ${buildSvgTrendChart(tensiAsc, 'tensi')}
         </div>` : ''}
         ${gulaAsc.length ? `<div class="ons-card p-3">
@@ -1417,7 +1421,7 @@
               <span class="font-mono-num text-[10px] opacity-75">${S().esc(h.id_periksa)}</span>
             </div>
             <div class="flex flex-wrap gap-2 font-mono-num text-[11px]">
-              ${h.tensi_sistol ? `<span>TD: <b>${S().esc(h.tensi_sistol)}/${S().esc(h.tensi_diastol)}</b></span>` : ''}
+              ${_hasValidBpPem(h) ? `<span>TD: <b>${S().esc(h.tensi_sistol)}/${S().esc(h.tensi_diastol)}</b></span>` : ''}
               ${h.gula_darah ? `<span>${S().esc(h.gula_jenis || 'GDS')}: <b>${S().esc(h.gula_darah)}</b></span>` : ''}
               ${h.kolesterol_total ? `<span>Kol: <b>${S().esc(h.kolesterol_total)}</b></span>` : ''}
               ${h.asam_urat ? `<span>AU: <b>${S().esc(h.asam_urat)}</b></span>` : ''}
@@ -1492,7 +1496,7 @@
         <span class="font-bold text-blue-600 dark:text-blue-400">Pasien Kunjungan Ulang (${hist.length}x tercatat):</span>
         <span>Terakhir ${String((prev.tanggal && S().normalizeDateIso ? S().normalizeDateIso(prev.tanggal) : prev.tanggal) || '').slice(0, 10)}:</span>
         <span class="font-mono-num font-semibold">
-          ${prev.tensi_sistol ? ('TD ' + S().esc(prev.tensi_sistol) + '/' + S().esc(prev.tensi_diastol)) : ''}
+          ${_hasValidBpPem(prev) ? ('TD ' + S().esc(prev.tensi_sistol) + '/' + S().esc(prev.tensi_diastol)) : ''}
           ${prev.gula_darah ? (' · Gula ' + S().esc(prev.gula_darah)) : ''}
           ${prev.kolesterol_total ? (' · Kol ' + S().esc(prev.kolesterol_total)) : ''}
           ${prev.asam_urat ? (' · AU ' + S().esc(prev.asam_urat)) : ''}
@@ -2325,7 +2329,7 @@
     const recCab = _resolveWriteBranchPem(rec);
     const ev = evalPemeriksaanStatus(rec);
     const objMetrics = [
-      rec.tensi_sistol ? ('TD ' + rec.tensi_sistol + '/' + rec.tensi_diastol + ' mmHg') : '',
+      _hasValidBpPem(rec) ? ('TD ' + rec.tensi_sistol + '/' + rec.tensi_diastol + ' mmHg') : '',
       rec.gula_darah ? ((rec.gula_jenis || 'GDS') + ' ' + rec.gula_darah + ' mg/dL') : '',
       rec.kolesterol_total ? ('Kolesterol ' + rec.kolesterol_total + ' mg/dL') : '',
       rec.asam_urat ? ('Asam Urat ' + rec.asam_urat + ' mg/dL') : '',
@@ -2559,7 +2563,7 @@
     const prev = getPreviousCheckup(rec);
     const deltas = prev ? computeAllDeltas(rec, prev) : {};
     const rows = [];
-    if (Number(rec.tensi_sistol || 0) > 0 && Number(rec.tensi_diastol || 0) > 0) {
+    if (_hasValidBpPem(rec)) {
       const nadiVal = Number(rec.nadi_bpm || 0);
       const nadiSt = (stEv.status_nadi && stEv.status_nadi !== 'NORMAL') ? (' [' + metaStatusBadge(stEv.status_nadi).label + ']') : '';
       rows.push({
@@ -2757,13 +2761,13 @@
           </tr>
         </thead>
         <tbody>
-          ${Number(rec.tensi_sistol || 0) > 0 ? `<tr>
+          ${_hasValidBpPem(rec) ? `<tr>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">Tekanan Darah (Tensi)</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.tensi_sistol)}/${S().esc(rec.tensi_diastol)} mmHg ${rec.nadi_bpm ? ('(Nadi: ' + S().esc(rec.nadi_bpm) + ' bpm)') : ''}</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">&lt; 120/80 mmHg</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;color:${stEv.status_tensi === 'KRISIS_HIPERTENSI' ? '#DC2626' : '#0F172A'};">${S().esc(metaStatusBadge(rec.status_tensi || stEv.status_tensi).label)}</td>
           </tr>` : ''}
-          ${(Number(rec.nadi_bpm || 0) > 0 && !(Number(rec.tensi_sistol || 0) > 0)) ? `<tr>
+          ${(Number(rec.nadi_bpm || 0) > 0 && !_hasValidBpPem(rec)) ? `<tr>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">Denyut Nadi</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.nadi_bpm)} bpm</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">60 - 100 bpm</td>
@@ -2860,10 +2864,10 @@
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${S().formatTgl(r.tanggal)}<br/>${S().esc(r.id_periksa)}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;"><b>${S().esc(r.nama_pasien)}</b> (${_normGenderPem(r.jenis_kelamin) === 'P' ? 'P' : 'L'}${r.usia_tahun ? ('/' + S().esc(r.usia_tahun) + 'th') : ''})<br/>WA: ${S().esc(r.no_wa || '-')}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${(() => {
-                const hasBp = Number(r.tensi_sistol || 0) > 0;
+                const hasBp = _hasValidBpPem(r);
                 const hasNadi = Number(r.nadi_bpm || 0) > 0;
-                if (hasBp && hasNadi) return `${S().esc(r.tensi_sistol)}/${S().esc(r.tensi_diastol || 0)} mmHg<br/>Nadi ${S().esc(r.nadi_bpm)} bpm`;
-                if (hasBp) return `${S().esc(r.tensi_sistol)}/${S().esc(r.tensi_diastol || 0)} mmHg`;
+                if (hasBp && hasNadi) return `${S().esc(r.tensi_sistol)}/${S().esc(r.tensi_diastol)} mmHg<br/>Nadi ${S().esc(r.nadi_bpm)} bpm`;
+                if (hasBp) return `${S().esc(r.tensi_sistol)}/${S().esc(r.tensi_diastol)} mmHg`;
                 if (hasNadi) return `Nadi ${S().esc(r.nadi_bpm)} bpm`;
                 return '-';
               })()}</td>
@@ -2916,7 +2920,7 @@
         no_wa: r.no_wa || '',
         gender_usia: jkNorm + (r.usia_tahun ? (' / ' + r.usia_tahun + ' th') : ''),
         imt_bmi: ev.imt_bmi || '',
-        tensi: r.tensi_sistol ? (r.tensi_sistol + '/' + r.tensi_diastol) : '',
+        tensi: _hasValidBpPem(r) ? (r.tensi_sistol + '/' + r.tensi_diastol) : '',
         status_tensi: r.status_tensi || ev.status_tensi || '',
         gula: r.gula_darah ? ((r.gula_jenis || 'GDS') + ': ' + r.gula_darah) : '',
         status_gula: r.status_gula || ev.status_gula || '',

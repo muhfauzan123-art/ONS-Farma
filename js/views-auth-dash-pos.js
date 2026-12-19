@@ -461,7 +461,9 @@
     }
 
     if (search.get('katalog') || String(search.get('page') || '').toLowerCase() === 'katalog') {
-      const pubCabang = (search.get('cabang') || search.get('branch') || '').trim() || (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01';
+      const defaultPubCabang = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+      const pubCabang = (search.get('cabang') || search.get('branch') || '').trim() || defaultPubCabang;
+      const pubCartStorageKey = 'ons_pub_cart_v1__' + pubCabang;
       const shortUsaha = String(usahaNama || 'ONS Farma').replace(/^Apotek\s+/i, '');
       const waInitNum = String(prof.wa_usaha || '628110000990').replace(/[^0-9]/g, '');
       const waConsultInit = S().buildWaUrl ? S().buildWaUrl(waInitNum, `Halo Apoteker ${usahaNama}, saya ingin konsultasi keluhan & ketersediaan obat.`) : 'https://wa.me/';
@@ -633,7 +635,11 @@
       </div>`;
 
       global._pubCatalogItems = [];
-      const restoredCart = safeGetLs('ons_pub_cart_v1', []);
+      let restoredCart = safeGetLs(pubCartStorageKey, null);
+      if (restoredCart === null && pubCabang === defaultPubCabang) {
+        const legacyPubCart = safeGetLs('ons_pub_cart_v1', null);
+        if (Array.isArray(legacyPubCart)) restoredCart = legacyPubCart;
+      }
       global._pubCart = Array.isArray(restoredCart)
         ? restoredCart.reduce((acc, x) => {
             if (!x || typeof x !== 'object' || !x.id_obat || typeof x.qty === 'boolean') return acc;
@@ -643,6 +649,13 @@
             return acc;
           }, [])
         : [];
+      if (pubCabang === defaultPubCabang) {
+        try {
+          if (global.localStorage && global.localStorage.getItem('ons_pub_cart_v1') !== null) {
+            global.localStorage.removeItem('ons_pub_cart_v1');
+          }
+        } catch (_) {}
+      }
       global._pubKatFilter = 'SEMUA';
       global._pubKatCategory = 'SEMUA';
       global._pubKatSort = 'REKOMENDASI';
@@ -700,7 +713,8 @@
       };
 
       global.copyPublicStoreUrl = async () => {
-        const url = global.location.origin + global.location.pathname + '?katalog=1';
+        const cabQs = pubCabang !== defaultPubCabang ? ('&cabang=' + encodeURIComponent(pubCabang)) : '';
+        const url = global.location.origin + global.location.pathname + '?katalog=1' + cabQs;
         try {
           if (global.navigator && global.navigator.clipboard && global.navigator.clipboard.writeText) {
             await global.navigator.clipboard.writeText(url);
@@ -941,7 +955,7 @@
       };
 
       global.renderPublicCartUi = () => {
-        safeSetLs('ons_pub_cart_v1', global._pubCart);
+        safeSetLs(pubCartStorageKey, global._pubCart);
         const list = document.getElementById('pubCartList');
         const subEl = document.getElementById('pubCartSub');
         const ongEl = document.getElementById('pubCartOngkir');
@@ -1158,6 +1172,47 @@
 
       API().callApi('public.catalog', { cabang_id: pubCabang }, { token: '' }).then((res) => {
         global._pubCatalogItems = (res && res.items) || [];
+        if (res && Array.isArray(res.items)) {
+          const catalogById = new Map();
+          global._pubCatalogItems.forEach((ob) => {
+            if (ob && ob.id_obat !== undefined && ob.id_obat !== null && String(ob.id_obat).trim()) {
+              catalogById.set(String(ob.id_obat).trim(), ob);
+            }
+          });
+          const reconciledCart = [];
+          let cartChanged = false;
+          global._pubCart.forEach((c) => {
+            if (!c || !c.id_obat) { cartChanged = true; return; }
+            const ob = catalogById.get(String(c.id_obat).trim());
+            const maxStok = ob ? Math.floor(Number(ob.stok_tersedia || 0)) : 0;
+            if (!ob || maxStok < 1) {
+              cartChanged = true;
+              return;
+            }
+            const nextQty = Math.min(c.qty, maxStok);
+            const nextHarga = Number(ob.harga_umum || 0);
+            const nextNama = ob.nama_dagang || c.nama || '';
+            const nextSat = ob.satuan_dasar || c.satuan || '';
+            const nextGol = String(ob.golongan_bpom || c.golongan_bpom || 'BEBAS').toUpperCase();
+            const nextRx = Boolean(ob.butuh_resep);
+            if (nextQty !== c.qty || nextHarga !== c.harga || nextNama !== c.nama || nextSat !== c.satuan || nextGol !== c.golongan_bpom || nextRx !== Boolean(c.butuh_resep)) {
+              cartChanged = true;
+            }
+            reconciledCart.push(Object.assign({}, c, {
+              id_obat: ob.id_obat,
+              nama: nextNama,
+              satuan: nextSat,
+              golongan_bpom: nextGol,
+              butuh_resep: nextRx,
+              harga: nextHarga,
+              qty: nextQty
+            }));
+          });
+          if (cartChanged) {
+            global._pubCart = reconciledCart;
+            global.renderPublicCartUi();
+          }
+        }
         if (res && res.apotek) {
           const ap = res.apotek;
           global._pubApotekMeta = Object.assign({ cabang: pubCabang }, global._pubApotekMeta, ap);
@@ -1396,7 +1451,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.180.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.181.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3828,7 +3883,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.180.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.181.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
