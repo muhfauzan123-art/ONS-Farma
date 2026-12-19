@@ -12112,3 +12112,407 @@ html.dark .ons-info-tip:focus-visible {
     color: #FFFFFF !important;
   }
 }
+
+/* ==========================================================================
+   KALKULATOR DOSIS OBAT — ENTERPRISE SAAS PRESET CATALOG (v18.170.0)
+   ========================================================================== */
+.ons-dosage-catalog {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04);
+}
+html.dark .ons-dosage-catalog {
+  background: #0F172A;
+  border-color: #1E293B;
+  box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.45);
+}
+.ons-dosage-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ons-dosage-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ons-dosage-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  color: #0F172A;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+html.dark .ons-dosage-icon-box {
+  background: #1E293B;
+  border-color: #334155;
+  color: #E2E8F0;
+}
+.ons-dosage-title {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: #0F172A;
+  margin: 0;
+}
+html.dark .ons-dosage-title {
+  color: #F8FAFC;
+}
+.ons-dosage-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #475569;
+  white-space: nowrap;
+}
+html.dark .ons-dosage-count-pill {
+  background: #1E293B;
+  border-color: #334155;
+  color: #CBD5E1;
+}
+.ons-dosage-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 480px;
+  justify-content: flex-end;
+}
+.ons-dosage-search-wrap {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 240px;
+}
+.ons-dosage-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 32px 0 36px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  color: #0F172A;
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ons-dosage-search-input:focus {
+  outline: none;
+  background: #FFFFFF;
+  border-color: #1D4ED8;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+html.dark .ons-dosage-search-input {
+  background: #020617;
+  border-color: #334155;
+  color: #F1F5F9;
+}
+html.dark .ons-dosage-search-input:focus {
+  background: #0F172A;
+  border-color: #60A5FA;
+}
+.ons-dosage-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ons-dosage-expand-btn:hover {
+  background: #F8FAFC;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+html.dark .ons-dosage-expand-btn {
+  background: #1E293B;
+  border-color: #334155;
+  color: #E2E8F0;
+}
+.ons-dosage-expand-chevron {
+  transition: transform 0.18s ease;
+}
+.ons-dosage-expand-btn[aria-expanded="true"] .ons-dosage-expand-chevron {
+  transform: rotate(180deg);
+}
+.ons-dosage-catbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #E2E8F0;
+}
+html.dark .ons-dosage-catbar {
+  border-top-color: #1E293B;
+}
+.ons-dosage-catlabel {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748B;
+  margin-right: 4px;
+}
+.ons-dosage-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ons-dosage-cat-pill:hover {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+.ons-dosage-cat-pill.is-active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+html.dark .ons-dosage-cat-pill {
+  background: #1E293B;
+  border-color: #334155;
+  color: #CBD5E1;
+}
+html.dark .ons-dosage-cat-pill.is-active {
+  background: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+}
+.ons-dosage-cat-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #E2E8F0;
+  color: #475569;
+}
+.ons-dosage-cat-pill.is-active .ons-dosage-cat-count {
+  background: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+}
+html.dark .ons-dosage-cat-count {
+  background: #334155;
+  color: #CBD5E1;
+}
+/* Precise whole-row viewport: 12px top + 3*70px cards + 2*10px gaps + 12px bottom = 254px (prevents half-cut rows) */
+.ons-dosage-grid-wrap {
+  box-sizing: border-box;
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  max-height: 256px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+.ons-dosage-grid-wrap.is-expanded {
+  max-height: none;
+  overflow-y: visible;
+}
+.ons-dosage-grid-wrap::-webkit-scrollbar {
+  width: 6px;
+}
+.ons-dosage-grid-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ons-dosage-grid-wrap::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+html.dark .ons-dosage-grid-wrap {
+  background: #020617;
+  border-color: #1E293B;
+  scrollbar-color: #334155 transparent;
+}
+.ons-dosage-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 70px;
+  gap: 10px;
+}
+@media (max-width: 1200px) {
+  .ons-dosage-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 820px) {
+  .ons-dosage-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .ons-dosage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ons-dosage-card {
+  box-sizing: border-box;
+  height: 70px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+.ons-dosage-card:hover {
+  border-color: #94A3B8;
+  box-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
+}
+.ons-dosage-card.is-active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.24);
+}
+.ons-dosage-card.is-active:hover {
+  border-color: #1E293B;
+}
+html.dark .ons-dosage-card {
+  background: #0F172A;
+  border-color: #1E293B;
+}
+html.dark .ons-dosage-card:hover {
+  border-color: #475569;
+  background: #1E293B;
+}
+html.dark .ons-dosage-card.is-active {
+  background: #2563EB;
+  border-color: #3B82F6;
+}
+.ons-dosage-card.is-custom {
+  border-style: dashed;
+  border-color: #CBD5E1;
+  background: #FFFFFF;
+}
+.ons-dosage-card.is-custom.is-active {
+  border-style: solid;
+  background: #1E3A8A;
+  border-color: #1E3A8A;
+}
+html.dark .ons-dosage-card.is-custom {
+  border-color: #334155;
+  background: #0F172A;
+}
+.ons-dosage-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ons-dosage-card-name {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #0F172A;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ons-dosage-card.is-active .ons-dosage-card-name {
+  color: #FFFFFF;
+}
+html.dark .ons-dosage-card-name {
+  color: #F8FAFC;
+}
+.ons-dosage-card-check {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: #60A5FA;
+}
+.ons-dosage-card-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.ons-dosage-card-dose {
+  color: #475569;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ons-dosage-card.is-active .ons-dosage-card-dose {
+  color: #CBD5E1;
+}
+html.dark .ons-dosage-card-dose {
+  color: #94A3B8;
+}
+.ons-dosage-card-form {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #F1F5F9;
+  color: #475569;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ons-dosage-card.is-active .ons-dosage-card-form {
+  background: rgba(255, 255, 255, 0.16);
+  color: #F8FAFC;
+}
+html.dark .ons-dosage-card-form {
+  background: #1E293B;
+  color: #CBD5E1;
+}

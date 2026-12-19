@@ -1376,6 +1376,7 @@
     modeHitung: 'BB', // BB | USIA | BSA | INFUS | GINJAL
     kategoriFilter: 'SEMUA',
     searchPresetQ: '',
+    expandedPresets: false,
     idMember: '',
     pasienNama: '',
     noWa: '',
@@ -1727,54 +1728,72 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       return true;
     });
 
+    const isExpandedCatalog = Boolean(dosageState.expandedPresets);
+
     return `<div class="space-y-4 text-xs">
-      <!-- Modern Hero Header Banner -->
-      <div class="rounded-2xl border p-4 shadow-sm" style="background: linear-gradient(135deg, rgba(30,58,138,0.05) 0%, rgba(13,148,136,0.07) 50%, rgba(37,99,235,0.03) 100%); border-color: var(--ons-border);">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="w-7 h-7 rounded-lg bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
-              </div>
-              <h2 class="text-base font-extrabold" style="color:var(--ons-primary)">Kalkulator Dosis Obat &amp; Rekomendasi Klinis Apoteker</h2>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800 whitespace-nowrap shrink-0">41 Sediaan Populer</span>
+      <!-- Enterprise Clinical Preset Selector -->
+      <div class="ons-dosage-catalog">
+        <div class="ons-dosage-header">
+          <div class="ons-dosage-title-wrap">
+            <div class="ons-dosage-icon-box" aria-hidden="true">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
             </div>
-            
+            <h2 class="ons-dosage-title">Kalkulator Dosis Obat &amp; Rekomendasi Klinis Apoteker</h2>
+            <span class="ons-dosage-count-pill">${DOSAGE_PRESETS.length} Sediaan</span>
           </div>
-          <!-- Live Quick Search Bar -->
-          <div class="relative min-w-[260px] max-w-sm">
-            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            <input id="calcPresetSearchInput" type="text" class="ons-input pl-9 pr-7 text-xs h-9 bg-white dark:bg-slate-900 border-blue-300 dark:border-blue-800 focus:ring-2 focus:ring-blue-400 font-semibold" placeholder="Cari: Tempra, Sanmol, Proris, Amoxsan..." value="${S().esc(dosageState.searchPresetQ)}" oninput="window.filterDosagePresetsLive(this.value, ${isModal ? 'true' : 'false'})"/>
-            ${dosageState.searchPresetQ ? `<button type="button" onclick="window.filterDosagePresetsLive('', ${isModal ? 'true' : 'false'})" aria-label="Bersihkan pencarian" class="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs font-bold">&times;</button>` : ''}
+          <div class="ons-dosage-controls">
+            <div class="ons-dosage-search-wrap">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="calcPresetSearchInput" type="text" class="ons-dosage-search-input" placeholder="Cari obat, merk, atau kandungan..." value="${S().esc(dosageState.searchPresetQ)}" oninput="window.filterDosagePresetsLive(this.value, ${isModal ? 'true' : 'false'})"/>
+              ${dosageState.searchPresetQ ? `<button type="button" onclick="window.filterDosagePresetsLive('', ${isModal ? 'true' : 'false'})" aria-label="Bersihkan pencarian" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 text-xs font-bold leading-none">&times;</button>` : ''}
+            </div>
+            ${filteredPresets.length > 11 ? `<button type="button" onclick="window.toggleDosagePresetExpand(${isModal ? 'true' : 'false'})" class="ons-dosage-expand-btn" aria-expanded="${isExpandedCatalog ? 'true' : 'false'}">
+              <span>${isExpandedCatalog ? 'Ringkas' : 'Lihat Semua (' + filteredPresets.length + ')'}</span>
+              <svg class="w-3.5 h-3.5 ons-dosage-expand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>` : ''}
           </div>
         </div>
 
         <!-- Kategori Filter Chips -->
-        <div class="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t" style="border-color:var(--ons-border)">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500 mr-1">Kategori:</span>
+        <div class="ons-dosage-catbar">
+          <span class="ons-dosage-catlabel">Kategori:</span>
           ${categories.map((c) => {
             const active = currentCat === c.id;
-            return `<button type="button" onclick="window.setDosageCategoryFilter('${c.id}', ${isModal ? 'true' : 'false'})" class="px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${active ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-400/40' : 'bg-white/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}" style="${active ? 'background:var(--ons-primary);color:#fff;' : ''}">
-              <span>${c.label}</span> <span class="px-1.5 py-0.2 rounded-full text-xs ${active ? 'bg-white/30 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${c.count}</span>
+            return `<button type="button" onclick="window.setDosageCategoryFilter('${c.id}', ${isModal ? 'true' : 'false'})" class="ons-dosage-cat-pill ${active ? 'is-active' : ''}">
+              <span>${c.label}</span>
+              <span class="ons-dosage-cat-count">${c.count}</span>
             </button>`;
           }).join('')}
         </div>
 
-        <!-- Presets Card Grid with Badges -->
-        <div class="mt-2.5 max-h-[145px] overflow-y-auto p-1.5 rounded-xl border bg-white/60 dark:bg-slate-900/40 flex flex-wrap gap-1.5" style="border-color:var(--ons-border)">
-          ${filteredPresets.length === 0 ? `<div class="p-3 text-center text-slate-500 w-full">Tidak ada obat dengan kata kunci "<b>${S().esc(searchQ)}</b>". Gunakan opsi <b>+ Kustom Formula</b>.</div>` : ''}
-          ${filteredPresets.map((p) => {
-            const active = dosageState.presetId === p.id;
-            return `<button type="button" onclick="window.pickDosagePreset('${p.id}', ${isModal ? 'true' : 'false'})" class="px-3 py-1.5 rounded-xl border text-left transition-all transform hover:-translate-y-0.5 ${active ? 'bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-400/30' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:bg-blue-50/60 dark:hover:bg-slate-700/60'}" style="${active ? 'background:var(--ons-primary);color:#fff;' : ''}">
-              <div class="font-extrabold text-xs leading-tight flex items-center gap-1">
-                ${active ? '✓ ' : ''}${S().esc(p.nama.split(' (')[0])}
+        <!-- Aligned Uniform Presets Grid -->
+        <div class="ons-dosage-grid-wrap ${isExpandedCatalog ? 'is-expanded' : ''}">
+          ${filteredPresets.length === 0 ? `<div class="p-4 text-center text-slate-500 text-xs font-medium">Tidak ada obat dengan kata kunci "<b>${S().esc(searchQ)}</b>". Gunakan <b>+ Kustom Formula</b>.</div>` : ''}
+          <div class="ons-dosage-grid">
+            ${filteredPresets.map((p) => {
+              const active = dosageState.presetId === p.id;
+              const shortName = p.nama.split(' (')[0];
+              return `<button type="button" title="${S().esc(p.nama)}" onclick="window.pickDosagePreset('${p.id}', ${isModal ? 'true' : 'false'})" class="ons-dosage-card ${active ? 'is-active' : ''}">
+                <div class="ons-dosage-card-top">
+                  <span class="ons-dosage-card-name">${S().esc(shortName)}</span>
+                  ${active ? `<svg class="ons-dosage-card-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>` : ''}
+                </div>
+                <div class="ons-dosage-card-sub">
+                  <span class="ons-dosage-card-dose">${p.kekuatan_mg}mg/${p.volume_sediaan_ml}mL</span>
+                  <span class="ons-dosage-card-form">${S().esc(p.sediaan_bentuk)}</span>
+                </div>
+              </button>`;
+            }).join('')}
+            <button type="button" onclick="window.pickDosagePreset('custom', ${isModal ? 'true' : 'false'})" class="ons-dosage-card is-custom ${dosageState.presetId === 'custom' ? 'is-active' : ''}">
+              <div class="ons-dosage-card-top">
+                <span class="ons-dosage-card-name">+ Kustom Formula</span>
+                ${dosageState.presetId === 'custom' ? `<svg class="ons-dosage-card-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>` : ''}
               </div>
-              <div class="text-xs opacity-80 mt-0.5 font-medium flex items-center gap-1">
-                <span>${p.kekuatan_mg}mg/${p.volume_sediaan_ml}mL</span> &bull; <span>${p.sediaan_bentuk}</span>
+              <div class="ons-dosage-card-sub">
+                <span class="ons-dosage-card-dose">Atur kekuatan sediaan manual</span>
               </div>
-            </button>`;
-          }).join('')}
-          <button type="button" onclick="window.pickDosagePreset('custom', ${isModal ? 'true' : 'false'})" class="px-3 py-1.5 rounded-xl border font-bold text-xs ${dosageState.presetId === 'custom' ? 'bg-amber-600 text-white shadow-md' : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 text-amber-800 dark:text-amber-200 hover:bg-amber-100'}">+ Kustom Formula</button>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -22064,7 +22083,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.169.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.170.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -25911,7 +25930,19 @@ S. 2 dd 1 tab p.c
     }
   };
 
+  global.toggleDosagePresetExpand = (isModal) => {
+    dosageState.expandedPresets = !dosageState.expandedPresets;
+    if (isModal) {
+      global.openDosageCalculatorModal();
+    } else {
+      global.renderActiveView();
+    }
+  };
+
   global.filterDosagePresetsLive = (q, isModal) => {
+    const activeInp = typeof document !== 'undefined' ? document.getElementById('calcPresetSearchInput') : null;
+    const selStart = activeInp && typeof activeInp.selectionStart === 'number' ? activeInp.selectionStart : null;
+    const selEnd = activeInp && typeof activeInp.selectionEnd === 'number' ? activeInp.selectionEnd : null;
     dosageState.searchPresetQ = q || '';
     if (isModal) {
       global.openDosageCalculatorModal();
@@ -25922,9 +25953,11 @@ S. 2 dd 1 tab p.c
       const el = document.getElementById('calcPresetSearchInput');
       if (el) {
         el.focus();
-        el.setSelectionRange(el.value.length, el.value.length);
+        const posS = selStart !== null ? Math.min(selStart, el.value.length) : el.value.length;
+        const posE = selEnd !== null ? Math.min(selEnd, el.value.length) : el.value.length;
+        try { el.setSelectionRange(posS, posE); } catch (_) {}
       }
-    }, 50);
+    }, 10);
   };
 
   global.quickSetDosageAge = (th, bb, isModal) => {
