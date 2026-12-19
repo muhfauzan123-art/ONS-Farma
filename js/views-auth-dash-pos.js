@@ -1388,7 +1388,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.177.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1478,7 +1478,7 @@
         <main class="ons-auth-panel">
           <div class="ons-auth-panel-top">
             <span class="ons-auth-eyebrow">${demoMode ? 'MODE DEMO SANDBOX' : 'PORTAL AKSES STAF'}</span>
-            <button type="button" onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="${isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}" title="${isDark ? 'Mode Terang' : 'Mode Gelap'}" class="ons-login-theme-float">
+            <button type="button" id="loginThemeToggleBtn" onclick="window.toggleLoginDarkMode(this);" aria-label="${isDark ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}" title="${isDark ? 'Mode Terang' : 'Mode Gelap'}" class="ons-login-theme-float">
               ${_loginIco(isDark ? 'sun' : 'moon', 'w-4 h-4')}
             </button>
           </div>
@@ -1623,6 +1623,23 @@
     if (p) {
       p.focus();
     }
+  };
+
+  global.toggleLoginDarkMode = (btnEl) => {
+    const isDarkNow = Boolean(S() && typeof S().toggleDarkMode === 'function' ? S().toggleDarkMode() : false);
+    const btn = btnEl || (typeof document !== 'undefined' && document.getElementById ? document.getElementById('loginThemeToggleBtn') : null);
+    if (btn) {
+      btn.innerHTML = _loginIco(isDarkNow ? 'sun' : 'moon', 'w-4 h-4');
+      const lbl = isDarkNow ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap';
+      const ttl = isDarkNow ? 'Mode Terang' : 'Mode Gelap';
+      if (typeof btn.setAttribute === 'function') {
+        btn.setAttribute('aria-label', lbl);
+        btn.setAttribute('title', ttl);
+      } else {
+        btn.title = ttl;
+      }
+    }
+    return isDarkNow;
   };
 
   global.selectLoginShift = (val) => {
@@ -1851,7 +1868,6 @@
       _posCartActiveScope = '';
       if (typeof global.posRestoreCarts === 'function') global.posRestoreCarts();
       _stLogin.needsPasswordUpgrade = !!(res.security_notice && res.security_notice.needs_password_upgrade);
-      if (shift === 'MALAM') S().toggleDarkMode(true);
       _stLogin.activeView = 'dashboard';
 
       if (hasLocalBoot) {
@@ -3804,7 +3820,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.177.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -6574,9 +6590,11 @@
     const grandTotal = totals.grandTotal;
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const canOverridePrice = _canOverridePosPricePos();
+    const cfgPosCart = S().getStoreSettings ? S().getStoreSettings() : {};
+    const cegahRugiCart = cfgPosCart.cegah_penjualan_rugi !== false;
     const estHppCart = _estimateCartFefoHpp(cart);
     const netRevCart = _calcPosCartProductNetRev(cart, totals);
-    const isBelowHppCart = estHppCart > 0 && netRevCart < estHppCart;
+    const isBelowHppCart = cegahRugiCart && estHppCart > 0 && netRevCart < estHppCart;
     const offQueue = API().getOfflineQueue();
     const dailyStats = buildPosDailySummaryStats(st.penjualan, seeCost);
     const crossSell = pickSmartCrossSellCandidate(cart, st.masterObat);
@@ -6682,9 +6700,7 @@
             ${cdss.alerts.map((al) => `<div class="p-3.5 rounded-2xl text-xs font-semibold border shadow-sm ${al.level === 'DANGER' ? 'bg-red-500/15 border-red-500 text-red-700 dark:text-red-300' : 'bg-amber-500/15 border-amber-500 text-amber-800 dark:text-amber-300'}">${S().esc(al.msg)}</div>`).join('')}
           </div>` : ''}
 
-          ${isBelowHppCart ? `<div class="p-3.5 rounded-2xl text-xs font-bold border bg-red-500/15 border-red-500 text-red-700 dark:text-red-300 shadow-sm">
-            &#9888;&#65039; PERINGATAN ANTI-RUGI: Total jual bersih (${S().rp(netRevCart)})${seeCost ? ` di bawah modal HPP (${S().rp(estHppCart)})` : ' di bawah batas modal minimum'}. Checkout mewajibkan PIN APJ.
-          </div>` : ''}
+          <div id="posAntiRugiBannerSlot" class="${isBelowHppCart ? '' : 'hidden'}">${_buildPosAntiRugiBannerHtml(isBelowHppCart, netRevCart, estHppCart, seeCost)}</div>
 
           <!-- Tabel Daftar Keranjang Modern & Rapi -->
           <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm">
@@ -7010,24 +7026,151 @@
   };
 
   const CASH_DRAWER_TX_KEY = 'ons_cash_drawer_tx_v1';
+  function _resolveCashDrawerBranchScope() {
+    const st = S() && S().AppState;
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const role = String((st && st.user && st.user.role) || '').trim();
+    const userCab = String((st && st.user && st.user.cabang_id) || '').trim();
+    const stCab = String((st && st.cabangId) || '').trim();
+    if (st && !st._isLocalBackupPreview && role && role !== 'Pemilik' && userCab && userCab.toUpperCase() !== 'ALL') {
+      return userCab;
+    }
+    return stCab || (userCab && userCab.toUpperCase() !== 'ALL' ? userCab : '') || defBr;
+  }
   function _getCashDrawerTx() {
     try {
       const st = S() && S().AppState;
-      const raw = _readPosLsOrPreview(CASH_DRAWER_TX_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
+      const scopeBr = _resolveCashDrawerBranchScope();
+      const isAll = scopeBr.toUpperCase() === 'ALL';
+      const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+      if (!isAll) {
+        const rawBr = _readPosLsOrPreview(CASH_DRAWER_TX_KEY + '__' + scopeBr);
+        if (rawBr !== null) {
+          const parsedBr = JSON.parse(rawBr);
+          if (Array.isArray(parsedBr)) return parsedBr.filter((tx) => tx && sameCabang_(tx, scopeBr));
+        }
+        const rawLeg = _readPosLsOrPreview(CASH_DRAWER_TX_KEY);
+        if (rawLeg !== null) {
+          const parsedLeg = JSON.parse(rawLeg);
+          if (Array.isArray(parsedLeg)) return parsedLeg.filter((tx) => tx && sameCabang_(tx, scopeBr));
+        }
+        if (st && st._isLocalBackupPreview && st.sharedSync && Array.isArray(st.sharedSync.cash_drawer_tx)) {
+          return st.sharedSync.cash_drawer_tx.filter((tx) => tx && sameCabang_(tx, scopeBr));
+        }
+        return [];
       }
-      if (st && st._isLocalBackupPreview && st.sharedSync && Array.isArray(st.sharedSync.cash_drawer_tx)) {
-        return st.sharedSync.cash_drawer_tx;
+      // Pemilik mode 'ALL': merge legacy + any per-branch LS keys cleanly while preserving every item's cabang_id
+      const merged = [];
+      const seen = new Map();
+      const pushTx = (tx, brHint) => {
+        if (!tx || typeof tx !== 'object') return;
+        const itemCab = String(tx.cabang_id || brHint || defBr).trim() || defBr;
+        const normalized = (tx.cabang_id === itemCab || (tx.cabang_id && String(tx.cabang_id).toUpperCase() !== 'ALL'))
+          ? tx
+          : Object.assign({}, tx, { cabang_id: itemCab === 'ALL' ? defBr : itemCab });
+        const key = normalized.id ? String(normalized.id) : JSON.stringify(normalized);
+        if (seen.has(key)) {
+          const idx = seen.get(key);
+          if ((!merged[idx].cabang_id || String(merged[idx].cabang_id).toUpperCase() === 'ALL') && normalized.cabang_id) {
+            merged[idx] = normalized;
+          }
+          return;
+        }
+        seen.set(key, merged.length);
+        merged.push(normalized);
+      };
+      const rawAll = _readPosLsOrPreview(CASH_DRAWER_TX_KEY);
+      if (rawAll !== null) {
+        const parsedAll = JSON.parse(rawAll);
+        if (Array.isArray(parsedAll)) parsedAll.forEach((tx) => pushTx(tx, ''));
       }
-      return [];
+      if (st && st._isLocalBackupPreview) {
+        const prevMap = st._previewBackupStorage;
+        if (prevMap && typeof prevMap === 'object') {
+          const pfx = CASH_DRAWER_TX_KEY + '__';
+          Object.keys(prevMap).forEach((k) => {
+            if (k.indexOf(pfx) === 0 && prevMap[k] !== null && prevMap[k] !== undefined) {
+              try {
+                const arrBr = JSON.parse(String(prevMap[k]));
+                const brName = k.slice(pfx.length);
+                if (Array.isArray(arrBr)) arrBr.forEach((tx) => pushTx(tx, brName));
+              } catch (_) {}
+            }
+          });
+        }
+        if (!merged.length && st.sharedSync && Array.isArray(st.sharedSync.cash_drawer_tx)) {
+          st.sharedSync.cash_drawer_tx.forEach((tx) => pushTx(tx, ''));
+        }
+      } else if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+        const pfx = CASH_DRAWER_TX_KEY + '__';
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || String(k).indexOf(pfx) !== 0) continue;
+          try {
+            const rawK = localStorage.getItem(k);
+            const arrK = rawK ? JSON.parse(rawK) : [];
+            const brName = String(k).slice(pfx.length);
+            if (Array.isArray(arrK)) arrK.forEach((tx) => pushTx(tx, brName));
+          } catch (_) {}
+        }
+      }
+      return merged;
     } catch (e) { return []; }
   }
   function _saveCashDrawerTx(list) {
-    if (S() && S().AppState && S().AppState._isLocalBackupPreview) return false;
+    const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) return false;
     try {
-      localStorage.setItem(CASH_DRAWER_TX_KEY, JSON.stringify((list || []).slice(-200)));
+      const scopeBr = _resolveCashDrawerBranchScope();
+      const isAll = scopeBr.toUpperCase() === 'ALL';
+      const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+      const role = String((st && st.user && st.user.role) || '').trim();
+      const rawArr = Array.isArray(list) ? list : [];
+      if (!isAll) {
+        const tagged = rawArr
+          .filter((tx) => tx && typeof tx === 'object')
+          .map((tx) => {
+            const txCab = String(tx.cabang_id || scopeBr).trim() || scopeBr;
+            return (tx.cabang_id === txCab && txCab.toUpperCase() !== 'ALL')
+              ? tx
+              : Object.assign({}, tx, { cabang_id: txCab.toUpperCase() === 'ALL' ? scopeBr : txCab });
+          })
+          .filter((tx) => sameCabang_(tx, scopeBr))
+          .slice(-200);
+        localStorage.setItem(CASH_DRAWER_TX_KEY + '__' + scopeBr, JSON.stringify(tagged));
+        if (role && role !== 'Pemilik') {
+          localStorage.setItem(CASH_DRAWER_TX_KEY, JSON.stringify(tagged));
+        } else {
+          let existingOther = [];
+          try {
+            const rawEx = localStorage.getItem(CASH_DRAWER_TX_KEY);
+            const pEx = rawEx ? JSON.parse(rawEx) : [];
+            if (Array.isArray(pEx)) {
+              existingOther = pEx.filter((x) => x && typeof x === 'object' && x.cabang_id && String(x.cabang_id).trim() !== scopeBr);
+            }
+          } catch (_) {}
+          localStorage.setItem(CASH_DRAWER_TX_KEY, JSON.stringify(existingOther.concat(tagged).slice(-200)));
+        }
+        return true;
+      }
+      const taggedAll = rawArr
+        .filter((tx) => tx && typeof tx === 'object')
+        .map((tx) => {
+          const c = String(tx.cabang_id || '').trim();
+          if (c && c.toUpperCase() !== 'ALL') return tx;
+          return Object.assign({}, tx, { cabang_id: defBr });
+        })
+        .slice(-200);
+      localStorage.setItem(CASH_DRAWER_TX_KEY, JSON.stringify(taggedAll));
+      const byBr = new Map();
+      taggedAll.forEach((tx) => {
+        const b = String(tx.cabang_id || defBr).trim() || defBr;
+        if (!byBr.has(b)) byBr.set(b, []);
+        byBr.get(b).push(tx);
+      });
+      byBr.forEach((arrBr, brKey) => {
+        localStorage.setItem(CASH_DRAWER_TX_KEY + '__' + brKey, JSON.stringify(arrBr.slice(-200)));
+      });
       return true;
     } catch (e) {
       return false;
@@ -7147,6 +7290,14 @@
     if (!ket) return global.toast('Keterangan kas wajib diisi', 'warn');
 
     const st = S().AppState;
+    const defBrTx = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const roleTx = String((st.user && st.user.role) || '').trim();
+    const userCabTx = String((st.user && st.user.cabang_id) || '').trim();
+    const stCabTx = String(st.cabangId || '').trim();
+    const curCab = (roleTx && roleTx !== 'Pemilik' && userCabTx && userCabTx.toUpperCase() !== 'ALL')
+      ? userCabTx
+      : String((stCabTx && stCabTx.toUpperCase() !== 'ALL' ? stCabTx : '') || (userCabTx && userCabTx.toUpperCase() !== 'ALL' ? userCabTx : '') || defBrTx);
+    const actShiftTx = _getActiveBranchShift(st);
     const txList = _getCashDrawerTx();
     const newTx = {
       id: 'CDT-' + Date.now().toString(36),
@@ -7155,7 +7306,8 @@
       nominal: nominal,
       keterangan: ket,
       kasir: (st.user && st.user.nama_lengkap) || 'Kasir',
-      shift_id: (_getActiveBranchShift(st) && _getActiveBranchShift(st).id_shift) || 'SHF-AKTIF'
+      cabang_id: curCab,
+      shift_id: (actShiftTx && actShiftTx.id_shift) || 'SHF-AKTIF'
     };
     txList.push(newTx);
     _saveCashDrawerTx(txList);
@@ -7226,13 +7378,38 @@
     global.renderActiveView();
   };
 
+  function _buildPosAntiRugiBannerHtml(isBelowHpp, netRev, estHpp, seeCost) {
+    if (!isBelowHpp) return '';
+    return `<div class="p-3.5 rounded-2xl text-xs font-bold border bg-red-500/15 border-red-500 text-red-700 dark:text-red-300 shadow-sm">
+            &#9888;&#65039; PERINGATAN ANTI-RUGI: Total jual bersih (${S().rp(netRev)})${seeCost ? ` di bawah modal HPP (${S().rp(estHpp)})` : ' di bawah batas modal minimum'}. Checkout mewajibkan PIN APJ.
+          </div>`;
+  }
+
+  function _clampPosGlobalDiscInput(cart, rawVal) {
+    const rawNum = Number(rawVal || 0);
+    const nonNeg = Number.isFinite(rawNum) ? Math.max(0, rawNum) : 0;
+    if (cart && cart.diskon_mode === 'PCT') {
+      return { clamped: Math.min(100, nonNeg), maxVal: 100, wasClamped: !Number.isFinite(rawNum) || rawNum < 0 || rawNum > 100 };
+    }
+    const preTots = computePosCartTotals(cart, 0);
+    const maxRp = Math.max(0, Number(preTots.subAfterItemDisc || 0));
+    return { clamped: Math.min(maxRp, nonNeg), maxVal: maxRp, wasClamped: !Number.isFinite(rawNum) || rawNum < 0 || rawNum > maxRp };
+  }
+
   global.onPosFeeChange = (field, rawVal) => {
     const cart = getPosActiveCart();
     if (!cart) return;
     _markPosCartMutated(cart);
-    let nextVal = Math.max(0, Number(rawVal || 0));
-    if (field === 'diskon_input' && cart.diskon_mode === 'PCT') {
-      nextVal = Math.min(100, nextVal);
+    let nextVal = Number(rawVal || 0);
+    nextVal = Number.isFinite(nextVal) ? Math.max(0, nextVal) : 0;
+    if (field === 'diskon_input') {
+      const clampRes = _clampPosGlobalDiscInput(cart, rawVal);
+      nextVal = clampRes.clamped;
+      const discInp = document.getElementById('posRightDiscInp');
+      if (discInp) {
+        discInp.max = String(clampRes.maxVal);
+        if (clampRes.wasClamped) discInp.value = String(nextVal);
+      }
     }
     cart[field] = nextVal;
     _savePosCartsSafe();
@@ -7251,10 +7428,21 @@
     if (mobTotal) mobTotal.textContent = S().rp(tots.grandTotal);
     const mobMeta = document.getElementById('posMobileDockMeta');
     if (mobMeta) mobMeta.textContent = (cart.items && cart.items.length) ? (cart.items.length + ' ITEM • ' + (tots.pembulatan !== 0 ? 'PEMBULATAN AKTIF' : 'FEFO')) : 'KASIR CEPAT FEFO';
+    const estHppCart = _estimateCartFefoHpp(cart);
+    const prevNetRev = _calcPosCartProductNetRev(cart, tots);
+    const seeCostFee = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const cfgFee = S().getStoreSettings ? S().getStoreSettings() : {};
+    const cegahRugiFee = cfgFee.cegah_penjualan_rugi !== false;
+    const isBelowHppNow = cegahRugiFee && estHppCart > 0 && prevNetRev < estHppCart;
+    const bannerSlot = document.getElementById('posAntiRugiBannerSlot');
+    if (bannerSlot) {
+      bannerSlot.innerHTML = _buildPosAntiRugiBannerHtml(isBelowHppNow, prevNetRev, estHppCart, seeCostFee);
+      if (bannerSlot.classList && typeof bannerSlot.classList.toggle === 'function') {
+        bannerSlot.classList.toggle('hidden', !isBelowHppNow);
+      }
+    }
     const labaEl = document.getElementById('posRightLabaSpan');
     if (labaEl) {
-      const estHppCart = _estimateCartFefoHpp(cart);
-      const prevNetRev = _calcPosCartProductNetRev(cart, tots);
       const prevLaba = prevNetRev - estHppCart;
       labaEl.textContent = S().rp(prevLaba);
       labaEl.className = prevLaba >= 0 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold';
@@ -7540,10 +7728,12 @@
   global.applyCartDiscInput = (v) => {
     const cart = S().AppState.carts[S().AppState.activeCartIdx];
     if (!cart) return;
-    const rawNum = Math.max(0, Number(v || 0));
-    const clamped = cart.diskon_mode === 'PCT' ? Math.min(100, rawNum) : rawNum;
+    const { clamped, maxVal } = _clampPosGlobalDiscInput(cart, v);
     const inp = document.getElementById('posRightDiscInp');
-    if (inp && String(inp.value) !== String(clamped)) inp.value = String(clamped);
+    if (inp) {
+      inp.max = String(maxVal);
+      if (String(inp.value) !== String(clamped)) inp.value = String(clamped);
+    }
     if (typeof global.onPosFeeChange === 'function') {
       global.onPosFeeChange('diskon_input', clamped);
     } else {
@@ -7557,7 +7747,7 @@
     if (!cart) return;
     _markPosCartMutated(cart);
     cart.diskon_mode = mode === 'PCT' ? 'PCT' : 'RP';
-    cart.diskon_input = Math.max(0, Number(val || 0));
+    cart.diskon_input = _clampPosGlobalDiscInput(cart, val).clamped;
     _savePosCartsSafe();
     global.renderActiveView();
   };

@@ -1722,6 +1722,49 @@
     if (obj.keluhan !== undefined) setV('chkKeluhan', obj.keluhan || '');
   }
 
+  function _calcMemberAgeYearsPem(tglLahir) {
+    if (!tglLahir) return '';
+    let age = (S() && typeof S().yearsOld === 'function') ? S().yearsOld(tglLahir) : null;
+    if (age === null && /^\d{4}-\d{2}-\d{2}/.test(String(tglLahir))) {
+      const todayYmd = _todayIso();
+      const [ty, tm, td] = todayYmd.split('-').map(Number);
+      const [by, bm, bd] = String(tglLahir).slice(0, 10).split('-').map(Number);
+      if (ty && by) {
+        age = ty - by;
+        if (tm < bm || (tm === bm && td < bd)) age--;
+        age = Math.max(0, age);
+      }
+    }
+    return (age !== null && Number.isFinite(age) && age >= 0 && age < 120) ? age : '';
+  }
+
+  function _buildMemberPrefillIdentity(mbr, pastRec) {
+    if (!mbr) return null;
+    const kronis = String(mbr.penyakit_kronis || '').trim();
+    const hasKronis = Boolean(kronis && kronis !== '-');
+    const prog = String(mbr.program_prb || '').trim();
+    const hasProg = Boolean(prog && prog !== '-' && prog.toUpperCase() !== 'UMUM');
+    const terapiParts = [];
+    if (hasKronis) terapiParts.push('Terapi Rutin: ' + kronis);
+    if (hasProg) terapiParts.push(prog);
+    const memTerapi = terapiParts.join(' | ');
+    const memKeluhan = hasKronis ? ('Kontrol rutin: ' + kronis) : '';
+    const memAge = _calcMemberAgeYearsPem(mbr.tgl_lahir);
+    const pastAge = (pastRec && pastRec.usia_tahun !== undefined && pastRec.usia_tahun !== null && pastRec.usia_tahun !== '') ? pastRec.usia_tahun : '';
+    return {
+      id_member: mbr.id_member,
+      nama_pasien: mbr.nama_pasien || (pastRec && pastRec.nama_pasien) || '',
+      no_hp: mbr.no_hp || (pastRec && (pastRec.no_wa || pastRec.no_hp)) || '',
+      no_wa: mbr.no_hp || (pastRec && (pastRec.no_wa || pastRec.no_hp)) || '',
+      jenis_kelamin: _normGenderPem(mbr.jenis_kelamin) || _normGenderPem(pastRec && pastRec.jenis_kelamin) || 'L',
+      usia_tahun: memAge !== '' ? memAge : pastAge,
+      berat_badan: (pastRec && pastRec.berat_badan) || '',
+      tinggi_badan: (pastRec && pastRec.tinggi_badan) || '',
+      riwayat_terapi: (pastRec && pastRec.riwayat_terapi) || memTerapi,
+      keluhan: memKeluhan
+    };
+  }
+
   global.onSelectMemberPemeriksaan = (val) => {
     if (!val) {
       _fillPatientIdentity({ id_member: '', nama_pasien: '', no_wa: '', jenis_kelamin: 'L', usia_tahun: '', berat_badan: '', tinggi_badan: '', riwayat_terapi: '', keluhan: '' });
@@ -1738,48 +1781,8 @@
     const cleanId = val.startsWith('MBR:') ? val.slice(4) : val;
     const mbr = (S().AppState.members || []).find((m) => m.id_member === cleanId);
     if (!mbr) return;
-    _fillPatientIdentity({
-      id_member: mbr.id_member,
-      nama_pasien: mbr.nama_pasien,
-      no_hp: mbr.no_hp,
-      jenis_kelamin: _normGenderPem(mbr.jenis_kelamin) || 'L',
-      usia_tahun: '',
-      berat_badan: '',
-      tinggi_badan: '',
-      riwayat_terapi: mbr.penyakit_kronis && mbr.penyakit_kronis !== '-' ? ('Terapi Rutin: ' + mbr.penyakit_kronis) : '',
-      keluhan: mbr.penyakit_kronis && mbr.penyakit_kronis !== '-' ? ('Kontrol rutin: ' + mbr.penyakit_kronis) : ''
-    });
-    if (mbr.tgl_lahir) {
-      let age = (S() && typeof S().yearsOld === 'function') ? S().yearsOld(mbr.tgl_lahir) : null;
-      if (age === null && /^\d{4}-\d{2}-\d{2}/.test(String(mbr.tgl_lahir))) {
-        const todayYmd = _todayIso();
-        const [ty, tm, td] = todayYmd.split('-').map(Number);
-        const [by, bm, bd] = String(mbr.tgl_lahir).slice(0, 10).split('-').map(Number);
-        if (ty && by) {
-          age = ty - by;
-          if (tm < bm || (tm === bm && td < bd)) age--;
-          age = Math.max(0, age);
-        }
-      }
-      const uEl = document.getElementById('chkUsia');
-      if (uEl && age !== null && Number.isFinite(age) && age >= 0 && age < 120) uEl.value = String(age);
-    }
-    const past = getPatientHistory('MBR:' + mbr.id_member)[0];
-    if (past) {
-      const pastJk = _normGenderPem(past.jenis_kelamin);
-      if (pastJk) {
-        const jkEl = document.getElementById('chkJk');
-        if (jkEl) jkEl.value = pastJk;
-      }
-      if (past.berat_badan) {
-        const bbEl = document.getElementById('chkBb');
-        if (bbEl) bbEl.value = String(past.berat_badan);
-      }
-      if (past.tinggi_badan) {
-        const tbEl = document.getElementById('chkTb');
-        if (tbEl) tbEl.value = String(past.tinggi_badan);
-      }
-    }
+    const past = getPatientHistory('MBR:' + mbr.id_member)[0] || null;
+    _fillPatientIdentity(_buildMemberPrefillIdentity(mbr, past));
     global.updatePemeriksaanPreview();
   };
 
@@ -1903,14 +1906,15 @@
     const members = S().AppState.members || [];
     const rec = idPeriksa ? allExams.find((x) => x.id_periksa === idPeriksa) : null;
     const prefillCandidate = !rec ? (prefillFromId || idPeriksa || '') : '';
-    const prefillRec = prefillCandidate ? (allExams.find((x) => x.id_periksa === prefillCandidate) || allExams.find((x) => String(x.id_member || '') === String(prefillCandidate))) : null;
-    const prefillMem = prefillCandidate ? members.find((m) => String(m.id_member) === String(prefillCandidate)) : null;
-    const seedIdentity = rec || (prefillMem ? Object.assign({}, prefillRec || {}, {
-      id_member: prefillMem.id_member,
-      nama_pasien: prefillMem.nama_pasien || (prefillRec && prefillRec.nama_pasien) || '',
-      no_wa: prefillMem.no_hp || (prefillRec && prefillRec.no_wa) || '',
-      riwayat_terapi: (prefillRec && prefillRec.riwayat_terapi) || prefillMem.program_prb || ''
-    }) : prefillRec) || null;
+    const prefillRecById = prefillCandidate ? allExams.find((x) => x.id_periksa === prefillCandidate) : null;
+    const prefillMem = prefillCandidate
+      ? (members.find((m) => String(m.id_member) === String(prefillCandidate))
+        || (prefillRecById && prefillRecById.id_member ? members.find((m) => String(m.id_member) === String(prefillRecById.id_member)) : null))
+      : null;
+    const prefillRec = prefillRecById
+      || (prefillMem ? getPatientHistory('MBR:' + prefillMem.id_member)[0] || null : null)
+      || (prefillCandidate ? allExams.find((x) => String(x.id_member || '') === String(prefillCandidate)) : null);
+    const seedIdentity = rec || (prefillMem ? Object.assign({}, prefillRec || {}, _buildMemberPrefillIdentity(prefillMem, prefillRec)) : prefillRec) || null;
     const focus = focusParam || 'semua';
     const canSoap = S().canAccessView ? S().canAccessView('klinis') : ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
     modalFocusParam = focus;
@@ -2057,7 +2061,7 @@
                       ${quickKeluhanList.map((kl) => `<button type="button" onclick="window.setKeluhanQuickPemeriksaan('${S().escJs(kl)}')" class="inline-flex items-center min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ ${S().esc(kl)}</button>`).join('')}
                     </div>
                   </div>
-                  <input id="chkKeluhan" oninput="window.updatePemeriksaanPreview()" class="ons-input" value="${S().esc((rec && rec.keluhan_catatan) || '')}" placeholder="cth. Pusing ringan sejak pagi / cek kontrol bulanan"/>
+                  <input id="chkKeluhan" oninput="window.updatePemeriksaanPreview()" class="ons-input" value="${S().esc((rec && rec.keluhan_catatan) || (seedIdentity && seedIdentity.keluhan) || '')}" placeholder="cth. Pusing ringan sejak pagi / cek kontrol bulanan"/>
                 </div>
                 <div>
                   <label class="font-semibold block mb-1">Saran &amp; Edukasi Apoteker (Otomatis jika dikosongkan)</label>

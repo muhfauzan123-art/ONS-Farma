@@ -501,10 +501,10 @@
             String(b.catatan || '').includes('[BONUS]') ||
             b.is_bonus === true ||
             /^(YA|TRUE|1)$/i.test(String(b.is_bonus || '')) ||
-            (typeof b.hpp_beli === 'number' && b.hpp_beli === 0 && !Number(b.hpp_batch || 0))
+            (_isDemoPresentNumVal(b.hpp_beli) && Number(b.hpp_beli) === 0 && !Number(b.hpp_batch || 0))
           );
-          if (!isExplicitBonusZero && !Number(b.hpp_beli || 0)) {
-            const fixedHpp = Number(b.hpp_batch || ob.hpp_avg || ob.hpp_terakhir || 0);
+          if (!isExplicitBonusZero && !_isDemoPresentNumVal(b.hpp_beli)) {
+            const fixedHpp = Math.max(0, _firstDemoPresentNum([b.hpp_batch, ob.hpp_avg, ob.hpp_terakhir], 0));
             if (fixedHpp > 0) {
               b.hpp_beli = fixedHpp;
               changed = true;
@@ -517,10 +517,10 @@
         (db.stok_batch || []).forEach((b) => { if (b && b.id_batch) bById[b.id_batch] = b; });
         db.detail_penjualan.forEach((dt) => {
           if (!dt) return;
-          if (!Number(dt.hpp_unit || 0)) {
+          if (!_isDemoPresentNumVal(dt.hpp_unit)) {
             const bt = bById[dt.id_batch] || {};
             const ob = obById[dt.id_obat] || {};
-            const fixedU = Number(bt.hpp_beli || bt.hpp_batch || ob.hpp_avg || ob.hpp_terakhir || 0);
+            const fixedU = Math.max(0, _firstDemoPresentNum([bt.hpp_beli, bt.hpp_batch, ob.hpp_avg, ob.hpp_terakhir], 0));
             if (fixedU > 0) {
               dt.hpp_unit = fixedU;
               changed = true;
@@ -539,7 +539,7 @@
               const netQ = Math.max(0, Number(dt.qty || 0) - Number(dt.qty_retur || 0));
               if (netQ <= 0) return;
               const ob = obById[dt.id_obat] || {};
-              const uHpp = Number(dt.hpp_unit || ob.hpp_avg || ob.hpp_terakhir || 0);
+              const uHpp = Math.max(0, _firstDemoPresentNum([dt.hpp_unit, ob.hpp_avg, ob.hpp_terakhir], 0));
               calcHpp += netQ * uHpp;
             });
             if (calcHpp > 0) {
@@ -952,6 +952,20 @@
       if (['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(gRes)) return gRes;
     }
     return 'REGULER';
+  }
+
+  function _isDemoPresentNumVal(val) {
+    if (val === '' || val === null || val === undefined || typeof val === 'boolean') return false;
+    if (typeof val === 'string' && val.trim() === '') return false;
+    const n = Number(val);
+    return Number.isFinite(n);
+  }
+
+  function _firstDemoPresentNum(vals, fallback) {
+    for (let i = 0; i < vals.length; i++) {
+      if (_isDemoPresentNumVal(vals[i])) return Number(vals[i]);
+    }
+    return fallback !== undefined ? fallback : 0;
   }
 
   function _demoCleanNumGlobal(val, def) {
@@ -1530,7 +1544,7 @@
       const qa = Math.max(qs + qt + qr, Number(inByB[String(b.id_batch)] || 0));
       const qd = Math.min(qt, Math.max(0, Number(settledByB[String(b.id_batch)] || 0)));
       const qb = Math.max(0, qt - qd);
-      const hpp = Math.max(0, Number(b.hpp_beli || ob.hpp_avg || 0));
+      const hpp = Math.max(0, _firstDemoPresentNum([b.hpp_beli, b.hpp_batch, ob.hpp_avg], 0));
       totalTerjual += qt;
       totalSisa += qs;
       totalTagihan += qb * hpp;
@@ -1674,7 +1688,7 @@
         const cut = Math.min(rem, free);
         cutTmp[b.id_batch] = Number(cutTmp[b.id_batch] || 0) + cut;
         rem -= cut;
-        estHpp += cut * Number(b.hpp_beli || b.hpp_batch || obat.hpp_avg || obat.hpp_terakhir || 0);
+        estHpp += cut * Math.max(0, _firstDemoPresentNum([b.hpp_beli, b.hpp_batch, obat.hpp_avg, obat.hpp_terakhir], 0));
         const rowBr = (rem === 0) ? Math.max(0, expectedItemBruto - allocBruto) : Math.round(cut * unitSell);
         allocBruto += rowBr;
         estBruto += rowBr;
@@ -1686,14 +1700,14 @@
         if (cutVirt > 0) {
           virtUsedTmp[it.id_obat] = Number(virtUsedTmp[it.id_obat] || 0) + cutVirt;
           rem -= cutVirt;
-          estHpp += cutVirt * Number(obat.hpp_avg || obat.hpp_terakhir || 0);
+          estHpp += cutVirt * Math.max(0, _firstDemoPresentNum([obat.hpp_avg, obat.hpp_terakhir], 0));
           const rowBrVirt = (rem === 0) ? Math.max(0, expectedItemBruto - allocBruto) : Math.round(cutVirt * unitSell);
           allocBruto += rowBrVirt;
           estBruto += rowBrVirt;
         }
       }
       if (rem > 0 && allowNegativeStock) {
-        estHpp += rem * Number(obat.hpp_avg || obat.hpp_terakhir || 0);
+        estHpp += rem * Math.max(0, _firstDemoPresentNum([obat.hpp_avg, obat.hpp_terakhir], 0));
         estBruto += Math.max(0, expectedItemBruto - allocBruto);
       }
     });
@@ -1757,7 +1771,7 @@
           id_obat: o.id_obat, nama_dagang: o.nama_dagang, zat_aktif: o.zat_aktif, golongan_bpom: o.golongan_bpom || 'BEBAS',
           stok_saat_ini: s, stok_min: hasMin ? min : '', reorder_point: rop, terjual_30_hari: qty30, avg_harian: avgHarian,
           lead_time_hari: leadTime, days_of_stock: dos, rekomendasi_order: smartQty,
-          satuan_dasar: o.satuan_dasar, hpp_terakhir: (role && role !== 'Pemilik' && role !== 'APJ') ? undefined : Number(o.hpp_terakhir || o.hpp_avg || 0), pbf_utama: o.pbf_utama || 'PBF Reguler'
+          satuan_dasar: o.satuan_dasar, hpp_terakhir: (role && role !== 'Pemilik' && role !== 'APJ') ? undefined : Math.max(0, _firstDemoPresentNum([o.hpp_terakhir, o.hpp_avg], 0)), pbf_utama: o.pbf_utama || 'PBF Reguler'
         });
       }
     });
@@ -2560,7 +2574,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.177.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -3263,7 +3277,7 @@
         branch_stock_compare: hasBootPerm('gudang:transfer') ? _computeBranchCompareDemo(db, '') : null,
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.177.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -3553,23 +3567,36 @@
           }
           return NaN;
         };
+        const pickCurPrice = (keys, def) => {
+          for (let i = 0; i < keys.length; i++) {
+            const v = m[keys[i]];
+            if (!isOmittedPr(v)) {
+              const n = _demoCleanNumGlobal(v, NaN);
+              if (Number.isFinite(n)) return n;
+            }
+          }
+          return def;
+        };
+        let h1 = Math.round(pickCurPrice(['harga_umum', 'harga_jual_1'], 0));
         const r1 = pickPriceVal(['harga_jual_1', 'harga_umum'], 'harga_jual_1');
-        if (Number.isFinite(r1)) m.harga_jual_1 = Math.round(r1);
-        else if (m.harga_jual_1 === undefined) m.harga_jual_1 = Number(m.harga_umum || 0);
+        if (Number.isFinite(r1)) h1 = Math.round(r1);
 
+        let h2 = Math.round(pickCurPrice(['harga_sedang', 'harga_jual_2', 'harga_strip'], 0));
         const r2 = pickPriceVal(['harga_jual_2', 'harga_sedang', 'harga_strip'], 'harga_jual_2');
-        if (Number.isFinite(r2)) m.harga_jual_2 = Math.round(r2);
-        else if (m.harga_jual_2 === undefined) m.harga_jual_2 = Number(m.harga_sedang || 0);
+        if (Number.isFinite(r2)) h2 = Math.round(r2);
 
+        let h3 = Math.round(pickCurPrice(['harga_besar', 'harga_jual_3', 'harga_box'], 0));
         const r3 = pickPriceVal(['harga_jual_3', 'harga_besar', 'harga_box'], 'harga_jual_3');
-        if (Number.isFinite(r3)) m.harga_jual_3 = Math.round(r3);
-        else if (m.harga_jual_3 === undefined) m.harga_jual_3 = Number(m.harga_besar || 0);
+        if (Number.isFinite(r3)) h3 = Math.round(r3);
 
-        m.harga_umum = m.harga_jual_1 || 0;
-        m.harga_sedang = m.harga_jual_2 || 0;
-        m.harga_besar = m.harga_jual_3 || 0;
-        m.harga_strip = m.harga_jual_2 || 0;
-        m.harga_box = m.harga_jual_3 || 0;
+        m.harga_umum = h1 || 0;
+        m.harga_sedang = h2 || 0;
+        m.harga_besar = h3 || 0;
+        m.harga_jual_1 = m.harga_umum;
+        m.harga_jual_2 = m.harga_sedang;
+        m.harga_jual_3 = m.harga_besar;
+        m.harga_strip = m.harga_sedang;
+        m.harga_box = m.harga_besar;
 
         const rMem = pickPriceVal(['harga_member'], 'harga_member');
         if (Number.isFinite(rMem)) m.harga_member = Math.round(rMem);
@@ -4067,7 +4094,7 @@
             qty_sisa: mStok,
             qty_karantina: 0,
             status_batch: 'AKTIF',
-            hpp_beli: Number(obat.hpp_avg || obat.hpp_terakhir || 0)
+            hpp_beli: Math.max(0, _firstDemoPresentNum([obat.hpp_avg, obat.hpp_terakhir], 0))
           };
           db.stok_batch.push(initBatch);
           availSellable = mStok;
@@ -4120,7 +4147,7 @@
             if (obat.stok_total !== undefined) obat.stok_total = Math.max(0, Number(obat.stok_total || 0) - cut);
           }
           rem -= cut;
-          const unitHpp = Number(b.hpp_beli || b.hpp_batch || obat.hpp_avg || obat.hpp_terakhir || 0);
+          const unitHpp = Math.max(0, _firstDemoPresentNum([b.hpp_beli, b.hpp_batch, obat.hpp_avg, obat.hpp_terakhir], 0));
           totalHpp += cut * unitHpp;
           const isLastSplitDemo = rem === 0;
           const brutoCut = isLastSplitDemo
@@ -4193,7 +4220,7 @@
               qty_awal: 0,
               qty_sisa: 0,
               qty_karantina: 0,
-              hpp_beli: Number(obat.hpp_avg || obat.hpp_terakhir || 0),
+              hpp_beli: Math.max(0, _firstDemoPresentNum([obat.hpp_avg, obat.hpp_terakhir], 0)),
               status_batch: 'AKTIF',
               created_at: nowIso,
               updated_at: nowIso
@@ -4208,7 +4235,7 @@
             if (obat.stok_akhir !== undefined) obat.stok_akhir = Number(obat.stok_akhir || 0) - rem;
             if (obat.stok_total !== undefined) obat.stok_total = Number(obat.stok_total || 0) - rem;
           }
-          const unitHppNeg = Number(obat.hpp_avg || obat.hpp_terakhir || 0);
+          const unitHppNeg = Math.max(0, _firstDemoPresentNum([obat.hpp_avg, obat.hpp_terakhir], 0));
           totalHpp += rem * unitHppNeg;
           const propDiscNeg = Math.max(0, itemDiscTotal - allocatedItemDiscDemo);
           const brutoNeg = Math.max(0, expectedItemBrutoDemo - allocatedItemBrutoDemo);
@@ -4448,12 +4475,13 @@
       }
       const obat = db.master_obat.find((o) => o.id_obat === d.id_obat) || {};
       const qtyAdd = Math.round(qtyAddRaw);
-      const rawHppAdd = d.hpp_beli !== undefined && d.hpp_beli !== '' ? Number(d.hpp_beli) : Number(obat.hpp_terakhir || obat.hpp_avg || 0);
+      const rawHppAdd = (d.hpp_beli !== undefined && d.hpp_beli !== null && String(d.hpp_beli).trim() !== '') ? Number(d.hpp_beli) : Math.max(0, _firstDemoPresentNum([obat.hpp_terakhir, obat.hpp_avg], 0));
       if (!Number.isFinite(rawHppAdd) || rawHppAdd < 0) {
         const errHppAdd = new Error('HPP beli batch tidak boleh bernilai negatif atau tidak valid.');
         errHppAdd.statusCode = 400;
         throw errHppAdd;
       }
+      const rakLokasiAdd = String(d.rak_lokasi || '').trim();
       const batchCabAdd = (role === 'Pemilik' && d.cabang_id && String(d.cabang_id).toUpperCase() !== 'ALL')
         ? String(d.cabang_id).trim()
         : cabang;
@@ -4477,6 +4505,7 @@
         status_batch: 'AKTIF',
         no_sp: d.no_sp || '-',
         id_pbf: resolvedIdPbf,
+        rak_lokasi: rakLokasiAdd,
         updated_at: nowIso
       };
       db.stok_batch.unshift(b);
@@ -4505,29 +4534,38 @@
         throw errDoubleRecall;
       }
       const recallBr = b.cabang_id || cabang || 'ONS-01';
-      const qtyQ = Number(b.qty_sisa || 0);
-      b.qty_karantina = Number(b.qty_karantina || 0) + qtyQ;
-      b.qty_sisa = 0;
+      const rawCurSisaRecall = Number(b.qty_sisa || 0);
+      const qtyQ = Math.max(0, rawCurSisaRecall);
+      b.qty_karantina = Math.max(0, Number(b.qty_karantina || 0)) + qtyQ;
+      if (rawCurSisaRecall >= 0) {
+        b.qty_sisa = 0;
+      }
+      const curSisaAfterRecall = Number(b.qty_sisa || 0);
       b.status_batch = String(d.status_target || (d.is_expired ? 'KARANTINA_ED' : 'KARANTINA_RECALL')).toUpperCase();
       b.updated_at = nowIso;
       const obat = db.master_obat.find((o) => o.id_obat === b.id_obat) || {};
-      if (qtyQ > 0) {
-        db.mutasi_stok.unshift({
-          id_mutasi: 'MUT-' + Date.now(),
-          timestamp: nowIso, cabang_id: recallBr, id_obat: b.id_obat, nama_dagang: obat.nama_dagang || b.id_obat,
-          id_batch: b.id_batch, no_batch: b.no_batch, tgl_kadaluarsa: b.tgl_kadaluarsa || '',
-          jenis_mutasi: 'RECALL_KARANTINA', qty_ubah: -qtyQ, stok_akhir: 0,
-          referensi_id: b.no_batch, user_id: userId, catatan: d.alasan || 'Recall Darurat & Karantina BPOM'
-        });
-      }
+      db.mutasi_stok.unshift({
+        id_mutasi: 'MUT-' + Date.now(),
+        timestamp: nowIso, cabang_id: recallBr, id_obat: b.id_obat, nama_dagang: obat.nama_dagang || b.id_obat,
+        id_batch: b.id_batch, no_batch: b.no_batch, tgl_kadaluarsa: b.tgl_kadaluarsa || '',
+        jenis_mutasi: 'RECALL_KARANTINA', qty_ubah: qtyQ > 0 ? -qtyQ : 0, stok_akhir: curSisaAfterRecall,
+        referensi_id: b.no_batch, user_id: userId, catatan: d.alasan || 'Recall Darurat & Karantina BPOM'
+      });
       _syncDemoMasterStockAndEd(db, [b.id_obat], recallBr);
       const trxQtyRecall = {};
       (db.detail_penjualan || []).filter((dt) => dt.id_batch === b.id_batch).forEach((dt) => {
-        trxQtyRecall[dt.id_transaksi] = (trxQtyRecall[dt.id_transaksi] || 0) + Number(dt.qty || 0);
+        const netQty = Math.max(0, Number(dt.qty || 0) - Number(dt.qty_retur || 0));
+        if (netQty <= 0) return;
+        trxQtyRecall[dt.id_transaksi] = (trxQtyRecall[dt.id_transaksi] || 0) + netQty;
       });
       const isKasirRecallD = role === 'Kasir';
       const alasanRecall = d.alasan || 'Recall Darurat & Karantina BPOM';
-      const affected = (db.penjualan || []).filter((p) => Boolean(trxQtyRecall[p.id_transaksi])).map((p) => {
+      const inactiveRecallStatusesD = ['RETUR', 'BATAL_RETUR', 'VOID', 'BATAL'];
+      const affected = (db.penjualan || []).filter((p) => {
+        if (!trxQtyRecall[p.id_transaksi]) return false;
+        const stUp = String(p.status_trx || '').toUpperCase().trim();
+        return !inactiveRecallStatusesD.includes(stUp);
+      }).map((p) => {
         const mem = db.members.find((m) => m.id_member === p.id_member);
         return {
           no_invoice: p.no_invoice,
@@ -4700,7 +4738,7 @@
         adj++;
         if (selisih !== 0) {
           const obat = db.master_obat.find((o) => o.id_obat === b.id_obat) || {};
-          const hppUnit = Number(b.hpp_beli || obat.hpp_avg || 0);
+          const hppUnit = Math.max(0, _firstDemoPresentNum([b.hpp_beli, b.hpp_batch, obat.hpp_avg], 0));
           const nilaiSel = selisih * hppUnit;
           if (selisih > 0) sumPos += selisih;
           else sumNeg += selisih;
@@ -5372,7 +5410,7 @@
             byObatHpp[it.id_obat].sumVal += (qtyBase * hppUnit);
             if (hppUnit > 0) {
               byObatHpp[it.id_obat].lastHpp = hppUnit;
-              const prevRef = Number(obat.hpp_terakhir || obat.hpp_avg || 0);
+              const prevRef = Math.max(0, _firstDemoPresentNum([obat.hpp_terakhir, obat.hpp_avg], 0));
               if (prevRef > 0 && hppUnit > prevRef) {
                 const pct = Math.round(((hppUnit - prevRef) / prevRef) * 1000) / 10;
                 hppAlerts.push({
@@ -5422,11 +5460,11 @@
           const entry = byObatHpp[oid];
           if (!obat || entry.sumQty <= 0) return;
           const oldQ = Number(stokSebelum[oid] || 0);
-          const oldAvg = Number(obat.hpp_avg || obat.hpp_terakhir || (entry.lastHpp > 0 ? entry.lastHpp : 0));
+          const oldAvg = Math.max(0, _firstDemoPresentNum([obat.hpp_avg, obat.hpp_terakhir, entry.lastHpp > 0 ? entry.lastHpp : undefined], 0));
           if (entry.lastHpp > 0) obat.hpp_terakhir = entry.lastHpp;
           obat.hpp_avg = (oldQ + entry.sumQty) > 0
             ? Math.round(((oldQ * oldAvg) + entry.sumVal) / (oldQ + entry.sumQty))
-            : entry.lastHpp;
+            : (entry.lastHpp > 0 ? entry.lastHpp : oldAvg);
           obat.updated_at = nowIso;
           stokSebelum[oid] = oldQ + entry.sumQty;
         });
@@ -5818,6 +5856,17 @@
           }
         }
       }
+      const metode = String(d.metode_penyelesaian || 'POTONG_HUTANG').toUpperCase();
+      const akunKas = String(d.akun_kas || 'KAS-01').trim() || 'KAS-01';
+      let repEdNorm = '';
+      if (metode === 'TUKAR_BARANG' && d.no_batch_pengganti && d.ed_pengganti) {
+        repEdNorm = _normalizeDateIsoDemo(d.ed_pengganti);
+        if (!repEdNorm || !/^\d{4}-\d{2}-\d{2}$/.test(repEdNorm)) {
+          const eBadRepEd = new Error('Format Tanggal Kadaluarsa batch pengganti (ed_pengganti) tidak valid: ' + d.ed_pengganti);
+          eBadRepEd.statusCode = 400;
+          throw eBadRepEd;
+        }
+      }
       const cut = Math.min(availPool, reqQty);
       if (useKar) {
         b.qty_karantina = kar - cut;
@@ -5827,8 +5876,6 @@
         if (Number(b.qty_sisa || 0) <= 0 && Number(b.qty_karantina || 0) <= 0) b.status_batch = 'RETUR_PBF';
       }
       b.updated_at = nowIso;
-      const metode = String(d.metode_penyelesaian || 'POTONG_HUTANG').toUpperCase();
-      const akunKas = String(d.akun_kas || 'KAS-01').trim() || 'KAS-01';
       const batchHppBar = Math.max(0, Number(b.hpp_beli || 0));
       const rawHargaRetur = (d.harga_retur !== undefined && d.harga_retur !== '' && Number.isFinite(Number(d.harga_retur)) && Number(d.harga_retur) >= 0)
         ? Number(d.harga_retur)
@@ -5848,12 +5895,6 @@
       });
       let replacementBatch = null;
       if (metode === 'TUKAR_BARANG' && d.no_batch_pengganti && d.ed_pengganti) {
-        const repEdNorm = _normalizeDateIsoDemo(d.ed_pengganti);
-        if (!repEdNorm || !/^\d{4}-\d{2}-\d{2}$/.test(repEdNorm)) {
-          const eBadRepEd = new Error('Format Tanggal Kadaluarsa batch pengganti (ed_pengganti) tidak valid: ' + d.ed_pengganti);
-          eBadRepEd.statusCode = 400;
-          throw eBadRepEd;
-        }
         let repIsKons = String(b.is_konsinyasi || '').toUpperCase() === 'YA' || String(b.is_konsinyasi || '') === 'true';
         if (!repIsKons && b.no_faktur_pbf && Array.isArray(db.faktur_pbf)) {
           repIsKons = db.faktur_pbf.some((f) => f && String(f.no_faktur_pbf || '') === String(b.no_faktur_pbf) && (String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(f.status_bayar || '').toUpperCase() === 'KONSINYASI'));
@@ -8952,13 +8993,13 @@
         origFullLineSubDemo += lineSub;
         origGrossSubAllDemo += grossLine > 0 ? grossLine : (lineSub + itemDiscLine);
         origItemDiscAllDemo += itemDiscLine;
-        origTotalHppAllDemo += origQ * Number(dt.hpp_unit || dt.hpp_per_unit || 0);
+        origTotalHppAllDemo += origQ * Math.max(0, _firstDemoPresentNum([dt.hpp_unit, dt.hpp_per_unit], 0));
         activeLineSubBefore += lineSub * (availR / origQ);
         retLineSubSum += lineSub * (addR / origQ);
         retGrossSubSum += grossLine * (addR / origQ);
         activeItemDiscBefore += itemDiscLine * (availR / origQ);
         retItemDiscSum += itemDiscLine * (addR / origQ);
-        totalHppRestored += addR * Number(dt.hpp_unit || dt.hpp_per_unit || 0);
+        totalHppRestored += addR * Math.max(0, _firstDemoPresentNum([dt.hpp_unit, dt.hpp_per_unit], 0));
         totalQtyRun += addR;
         totalRemAfter += Math.max(0, availR - addR);
       });
@@ -9015,7 +9056,7 @@
             tgl_kadaluarsa: edNormVoid || '',
             qty_sisa: shouldQuarantineNew ? 0 : addR,
             qty_karantina: shouldQuarantineNew ? addR : 0,
-            hpp_beli: Number(dt.hpp_unit || dt.hpp_per_unit || (b && b.hpp_beli) || o.hpp_avg || o.hpp_terakhir || 0),
+            hpp_beli: Math.max(0, _firstDemoPresentNum([dt.hpp_unit, dt.hpp_per_unit, b && b.hpp_beli, b && b.hpp_batch, o.hpp_avg, o.hpp_terakhir], 0)),
             no_faktur_pbf: 'RETUR-' + (trx.no_invoice || trx.id_transaksi || ''),
             status_batch: shouldQuarantineNew ? 'KARANTINA_ED' : 'AKTIF',
             updated_at: nowIso
@@ -10443,11 +10484,14 @@
       }
       const sistol = Number(d.tensi_sistol !== undefined ? d.tensi_sistol : ((existing && existing.tensi_sistol) || 0)) || 0;
       const diastol = Number(d.tensi_diastol !== undefined ? d.tensi_diastol : ((existing && existing.tensi_diastol) || 0)) || 0;
+      const nadiVal = Number(d.nadi_bpm !== undefined ? d.nadi_bpm : ((existing && existing.nadi_bpm) || 0)) || 0;
       const gulaVal = Number(d.gula_darah !== undefined ? d.gula_darah : ((existing && existing.gula_darah) || 0)) || 0;
       const kolVal = Number(d.kolesterol_total !== undefined ? d.kolesterol_total : ((existing && existing.kolesterol_total) || 0)) || 0;
       const auVal = Number(d.asam_urat !== undefined ? d.asam_urat : ((existing && existing.asam_urat) || 0)) || 0;
-      if (!((sistol > 0 && diastol > 0) || gulaVal > 0 || kolVal > 0 || auVal > 0)) {
-        throw new Error('Isi minimal satu hasil pemeriksaan (Tensi, Gula Darah, Kolesterol, atau Asam Urat).');
+      if (!((sistol > 0 && diastol > 0) || nadiVal > 0 || gulaVal > 0 || kolVal > 0 || auVal > 0)) {
+        const errPoctEmpty = new Error('Isi minimal satu hasil pemeriksaan (Tensi, Nadi, Gula Darah, Kolesterol, atau Asam Urat).');
+        errPoctEmpty.statusCode = 400;
+        throw errPoctEmpty;
       }
       if (d.tanggal !== undefined && d.tanggal !== null && String(d.tanggal).trim() !== '') {
         const rawTglPoctDemo = String(d.tanggal).trim();
@@ -10544,7 +10588,6 @@
         else if (sistol >= 120 && diastol < 80) statusTensi = 'MENINGKAT';
         else statusTensi = 'NORMAL';
       }
-      const nadiVal = Number(d.nadi_bpm !== undefined ? d.nadi_bpm : ((existing && existing.nadi_bpm) || 0)) || 0;
       let statusNadi = '';
       if (nadiVal > 0) {
         if (nadiVal < 60) statusNadi = 'BRADIKARDIA';
@@ -11715,7 +11758,10 @@
           return true;
         })
         .map((b) => {
-          const normalized = (b.qty_awal === undefined || b.qty_awal === '') ? Object.assign({}, b, { qty_awal: b.qty_sisa }) : b;
+          const normalized = Object.assign({}, b, {
+            qty_awal: (b.qty_awal === undefined || b.qty_awal === '') ? b.qty_sisa : b.qty_awal,
+            rak_lokasi: String(b.rak_lokasi || '').trim()
+          });
           return maskRow(normalized, role);
         })
         .sort((a, b) => (_normalizeDateIsoDemo(a.tgl_kadaluarsa) || '9999-12-31').localeCompare(_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31'));

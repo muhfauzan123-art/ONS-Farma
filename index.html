@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.177.0"/>
+  <meta name="application-version" content="v18.178.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.177.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.178.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.177.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.177.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.178.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.178.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.177.0"></script>
-  <script src="./js/config.js?v=18.177.0"></script>
-  <script src="./js/struk-engine.js?v=18.177.0"></script>
-  <script src="./js/api-turbo.js?v=18.177.0"></script>
-  <script src="./js/store.js?v=18.177.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.177.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.178.0"></script>
+  <script src="./js/config.js?v=18.178.0"></script>
+  <script src="./js/struk-engine.js?v=18.178.0"></script>
+  <script src="./js/api-turbo.js?v=18.178.0"></script>
+  <script src="./js/store.js?v=18.178.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.178.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1514,15 +1514,38 @@
         });
       }
 
+      function _getCashDrawerLsKeys() {
+        const prefix = _SHARED_LS_MIRROR.cash_drawer_tx + '__';
+        const keys = [_SHARED_LS_MIRROR.cash_drawer_tx];
+        try {
+          if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+            for (let i = 0; i < localStorage.length; i++) {
+              const k = localStorage.key(i);
+              if (k && String(k).indexOf(prefix) === 0 && !keys.includes(k)) keys.push(k);
+            }
+          }
+        } catch (_) {}
+        return keys;
+      }
+
+      function _removeCashDrawerLsMirrors() {
+        _getCashDrawerLsKeys().forEach((k) => {
+          try { if (typeof localStorage !== 'undefined') localStorage.removeItem(k); } catch (_) {}
+        });
+      }
+
       function _getAllSharedMirrorLsKeys() {
         const out = Object.values(_SHARED_LS_MIRROR).concat(['ons_dash_lost_sales_v1', 'ONS_JADWAL_META_V1', 'ONS_SP_PREVIEW_PRESETS_V1'], Object.values(_EXTRA_MASTER_LS_MAP));
         _getTeleRefillLsKeys().forEach((k) => {
           if (!out.includes(k)) out.push(k);
         });
+        _getCashDrawerLsKeys().forEach((k) => {
+          if (!out.includes(k)) out.push(k);
+        });
         return out;
       }
 
-      function _applySharedKvToLocal(kvKey, val) {
+      function _applySharedKvToLocal(kvKey, val, cabOverride) {
         if (!val || typeof val !== 'object') return;
         if (kvKey === 'extra_master_meta') {
           if (Array.isArray(val)) return;
@@ -1551,7 +1574,72 @@
         if ((kvKey === 'payroll_config' || kvKey === 'sp_preview_config') && !Array.isArray(val) && Object.keys(val).length === 0) return;
         try {
           if (typeof localStorage !== 'undefined') {
-            if (kvKey === 'tele_refill') {
+            if (kvKey === 'cash_drawer_tx') {
+              if (!Array.isArray(val)) return;
+              const stCur = typeof ONSStore !== 'undefined' && ONSStore.AppState;
+              const defBr = String((window.ONS_CONFIG && window.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+              const rawRole = String((stCur && stCur.user && stCur.user.role) || '').trim();
+              const rawUserCab = String((stCur && stCur.user && stCur.user.cabang_id) || '').trim();
+              const rawCab = String(cabOverride || (stCur && stCur.cabangId) || '').trim();
+              const kvCab = (rawRole && rawRole !== 'Pemilik' && rawUserCab && rawUserCab.toUpperCase() !== 'ALL')
+                ? rawUserCab
+                : (rawCab || (rawUserCab && rawUserCab.toUpperCase() !== 'ALL' ? rawUserCab : '') || defBr);
+              const isAllKv = kvCab.toUpperCase() === 'ALL';
+              if (!isAllKv) {
+                const tagged = val.map((item) => {
+                  if (!item || typeof item !== 'object') return item;
+                  const c = String(item.cabang_id || kvCab).trim() || kvCab;
+                  const finalCab = c.toUpperCase() === 'ALL' ? kvCab : c;
+                  return item.cabang_id === finalCab ? Object.assign({}, item) : Object.assign({}, item, { cabang_id: finalCab });
+                });
+                localStorage.setItem(lsKey + '__' + kvCab, JSON.stringify(tagged.slice(-200)));
+                if (rawRole && rawRole !== 'Pemilik') {
+                  localStorage.setItem(lsKey, JSON.stringify(tagged.slice(-200)));
+                } else {
+                  let existingOther = [];
+                  try {
+                    const rawEx = localStorage.getItem(lsKey);
+                    const pEx = rawEx ? JSON.parse(rawEx) : [];
+                    if (Array.isArray(pEx)) {
+                      existingOther = pEx.filter((x) => x && typeof x === 'object' && x.cabang_id && String(x.cabang_id).trim() !== kvCab);
+                    }
+                  } catch (_) {}
+                  localStorage.setItem(lsKey, JSON.stringify(existingOther.concat(tagged).slice(-200)));
+                }
+              } else {
+                const prevCabById = new Map();
+                try {
+                  const rawPrev = localStorage.getItem(lsKey);
+                  const pPrev = rawPrev ? JSON.parse(rawPrev) : [];
+                  if (Array.isArray(pPrev)) {
+                    pPrev.forEach((x) => {
+                      if (x && x.id && x.cabang_id && String(x.cabang_id).toUpperCase() !== 'ALL') {
+                        prevCabById.set(String(x.id), String(x.cabang_id).trim());
+                      }
+                    });
+                  }
+                } catch (_) {}
+                const taggedAll = val.map((item) => {
+                  if (!item || typeof item !== 'object') return item;
+                  const rawItemCab = String(item.cabang_id || '').trim();
+                  if (rawItemCab && rawItemCab.toUpperCase() !== 'ALL') return Object.assign({}, item);
+                  const prevCab = (item.id && prevCabById.get(String(item.id))) || '';
+                  return prevCab ? Object.assign({}, item, { cabang_id: prevCab }) : Object.assign({}, item);
+                });
+                localStorage.setItem(lsKey, JSON.stringify(taggedAll.slice(-200)));
+                const byBr = new Map();
+                taggedAll.forEach((item) => {
+                  if (!item || typeof item !== 'object') return;
+                  const b = String(item.cabang_id || defBr).trim() || defBr;
+                  const finalBr = b.toUpperCase() === 'ALL' ? defBr : b;
+                  if (!byBr.has(finalBr)) byBr.set(finalBr, []);
+                  byBr.get(finalBr).push(Object.assign({}, item, { cabang_id: finalBr }));
+                });
+                byBr.forEach((arrBr, brName) => {
+                  localStorage.setItem(lsKey + '__' + brName, JSON.stringify(arrBr.slice(-200)));
+                });
+              }
+            } else if (kvKey === 'tele_refill') {
               const stCur = typeof ONSStore !== 'undefined' && ONSStore.AppState;
               const brCur = String((stCur && stCur.cabangId) || '').trim();
               const defBr = String((window.ONS_CONFIG && window.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
@@ -1610,19 +1698,36 @@
           if (hadPrevShared) st.sharedSync[kvKey] = prevSharedVal;
           else delete st.sharedSync[kvKey];
         };
+        const defBrSync = String((window.ONS_CONFIG && window.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+        const itemCabHint = (kvKey === 'cash_drawer_tx' && isPlainObj && payloadOrItems.cabang_id && String(payloadOrItems.cabang_id).toUpperCase() !== 'ALL')
+          ? String(payloadOrItems.cabang_id).trim()
+          : '';
+        const rawReqCab = String(opts.cabang_id || itemCabHint || (st && st.cabangId) || 'ONS-01').trim() || 'ONS-01';
+        const reqCab = (kvKey === 'cash_drawer_tx' && rawReqCab.toUpperCase() === 'ALL')
+          ? ((st && st.user && st.user.cabang_id && String(st.user.cabang_id).toUpperCase() !== 'ALL') ? String(st.user.cabang_id).trim() : defBrSync)
+          : rawReqCab;
         if (st) {
           if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
           if (mode !== 'append') {
             if (Array.isArray(payloadOrItems)) st.sharedSync[kvKey] = payloadOrItems.slice();
             else if (isPlainObj) st.sharedSync[kvKey] = Object.assign({}, payloadOrItems);
+          } else if (kvKey === 'cash_drawer_tx' && isPlainObj) {
+            const curArr = Array.isArray(st.sharedSync.cash_drawer_tx) ? st.sharedSync.cash_drawer_tx.slice() : [];
+            const itemWithCab = (!payloadOrItems.cabang_id || String(payloadOrItems.cabang_id).toUpperCase() === 'ALL')
+              ? Object.assign({}, payloadOrItems, { cabang_id: reqCab })
+              : Object.assign({}, payloadOrItems);
+            if (!itemWithCab.id || !curArr.some((x) => x && String(x.id) === String(itemWithCab.id))) {
+              curArr.push(itemWithCab);
+              st.sharedSync.cash_drawer_tx = curArr.slice(-200);
+            }
           }
         }
         try {
           const hasSession = ONSApi && typeof ONSApi.getSession === 'function' && ONSApi.getSession() && ONSApi.getSession().token;
           if (hasSession && ONSApi && typeof ONSApi.callApi === 'function') {
             const req = mode === 'append'
-              ? { kv_key: kvKey, mode: 'append', item: payloadOrItems, cabang_id: (st && st.cabangId) || 'ONS-01' }
-              : { kv_key: kvKey, mode: 'replace', items: Array.isArray(payloadOrItems) ? payloadOrItems : (isPlainObj ? payloadOrItems : []), cabang_id: (st && st.cabangId) || 'ONS-01' };
+              ? { kv_key: kvKey, mode: 'append', item: payloadOrItems, cabang_id: reqCab }
+              : { kv_key: kvKey, mode: 'replace', items: Array.isArray(payloadOrItems) ? payloadOrItems : (isPlainObj ? payloadOrItems : []), cabang_id: reqCab };
             _sharedInFlight[kvKey] = (_sharedInFlight[kvKey] || 0) + 1;
             return ONSApi.callApi('sync.saveSharedState', req, { isWrite: true })
               .then((res) => {
@@ -2691,8 +2796,38 @@
           case 'sync.saveSharedState':
             if (resData.kv_key && resData.items !== undefined && resData.items !== null && typeof resData.items === 'object') {
               if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
-              st.sharedSync[resData.kv_key] = resData.items;
-              _applySharedKvToLocal(resData.kv_key, resData.items);
+              const syncCab = String((resData && resData.cabang_id) || (d && d.cabang_id) || (st && st.cabangId) || 'ONS-01').trim() || 'ONS-01';
+              if (resData.kv_key === 'cash_drawer_tx' && Array.isArray(resData.items)) {
+                const taggedRes = (syncCab.toUpperCase() !== 'ALL')
+                  ? resData.items.map((it) => (it && typeof it === 'object' && (!it.cabang_id || String(it.cabang_id).toUpperCase() === 'ALL'))
+                      ? Object.assign({}, it, { cabang_id: syncCab })
+                      : it)
+                  : resData.items;
+                if (String(st.cabangId || '').toUpperCase() === 'ALL' && syncCab.toUpperCase() !== 'ALL') {
+                  const prevAll = Array.isArray(st.sharedSync.cash_drawer_tx) ? st.sharedSync.cash_drawer_tx.slice() : [];
+                  try {
+                    if (typeof localStorage !== 'undefined') {
+                      const rawMir = localStorage.getItem(_SHARED_LS_MIRROR.cash_drawer_tx);
+                      const pMir = rawMir ? JSON.parse(rawMir) : [];
+                      if (Array.isArray(pMir)) {
+                        pMir.forEach((m) => {
+                          if (m && typeof m === 'object' && (!m.id || !prevAll.some((x) => x && String(x.id) === String(m.id)))) {
+                            prevAll.push(m);
+                          }
+                        });
+                      }
+                    }
+                  } catch (_) {}
+                  const otherBr = prevAll.filter((it) => it && typeof it === 'object' && String(it.cabang_id || 'ONS-01').trim() !== syncCab);
+                  st.sharedSync.cash_drawer_tx = otherBr.concat(taggedRes).slice(-200);
+                } else {
+                  st.sharedSync.cash_drawer_tx = taggedRes;
+                }
+                _applySharedKvToLocal(resData.kv_key, taggedRes, syncCab);
+              } else {
+                st.sharedSync[resData.kv_key] = resData.items;
+                _applySharedKvToLocal(resData.kv_key, resData.items);
+              }
             }
             break;
           default:
@@ -2715,6 +2850,12 @@
       };
 
       let _bgSyncTimer = null;
+      window._onsClearBgSyncTimer = function () {
+        if (_bgSyncTimer) {
+          clearTimeout(_bgSyncTimer);
+          _bgSyncTimer = null;
+        }
+      };
       let _liveSnapToken = 0;
       function _clearPendingLiveSnapTimer() {
         _liveSnapToken++;
@@ -2871,7 +3012,7 @@
           try {
             if (typeof window.bootLoadState === 'function') {
               const bRes = await window.bootLoadState({ force: true, rethrow: true, alwaysRender: !!withSkeleton });
-              if (bRes && bRes.aborted) return;
+              if (bRes && (bRes.aborted || bRes.skipped)) return;
             } else if (typeof window.renderApp === 'function') {
               window.renderApp();
             }
@@ -2916,6 +3057,9 @@
         const opts = (typeof forceOrOpts === 'object' && forceOrOpts) ? forceOrOpts : { force: !!forceOrOpts };
         const forceRefresh = !!opts.force;
         const st = ONSStore.AppState;
+        if (!opts.isBranchSwitch && window._onsBranchSwitchInFlight) {
+          return { skipped: true };
+        }
         if (st && st._isLocalBackupPreview && !opts.exitBackupPreview) return;
         const _wasLocalBackupPreview = Boolean(st && st._isLocalBackupPreview);
         const _prevBackupPreviewBranch = st ? (st._backupPreviewBranch || '') : '';
@@ -2941,6 +3085,9 @@
         const _bootSeq = (window._onsBootSeq = (Number(window._onsBootSeq) || 0) + 1);
         const _sesBootUserCab = (ses.user && ses.user.role !== 'Pemilik' && ses.user.cabang_id) ? String(ses.user.cabang_id).trim() : '';
         const _targetBootCab = _sesBootUserCab || ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
+        window._onsLastBootSeqCab = _targetBootCab;
+        window._onsLastBootAbortedSameBranch = '';
+        const _wasBranchSwitch = Boolean(opts.isBranchSwitch || (window._lastAppliedBootCabang && String(window._lastAppliedBootCabang) !== String(_targetBootCab)));
         if (!_wasLocalBackupPreview) {
           st.user = ses.user;
           st.cabangId = _targetBootCab;
@@ -2952,6 +3099,28 @@
         const _bootTokenAtStart = (_bootSesAtStart && _bootSesAtStart.token) || '';
         const _bootCabAtStart = String(st.cabangId || '');
         let _renewedBootToken = '';
+        const _getBootAbortInfo = () => {
+          const sesNow = ONSApi.getSession ? ONSApi.getSession() : null;
+          const tokNow = (sesNow && sesNow.token) || '';
+          const curCabNow = String(st.cabangId || '');
+          const sameToken = Boolean(tokNow && (tokNow === _bootTokenAtStart || tokNow === _renewedBootToken));
+          const sameBranch = curCabNow === _bootCabAtStart;
+          const previewOk = opts.exitBackupPreview
+            ? (Boolean(st._isLocalBackupPreview) === _wasLocalBackupPreview)
+            : !st._isLocalBackupPreview;
+          const supersededSameBranch = Boolean(
+            _bootSeq !== window._onsBootSeq
+            && !window._isScreenLocked
+            && st.user
+            && sameToken
+            && sameBranch
+            && String(window._onsLastBootSeqCab || '') === _bootCabAtStart
+            && previewOk
+            && (!_wasLocalBackupPreview || st._previewBackupStorage === _prevPreviewBackupStorage)
+          );
+          window._onsLastBootAbortedSameBranch = supersededSameBranch ? _bootCabAtStart : '';
+          return { aborted: true };
+        };
         const _bootIsStale = () => {
           const sesNow = ONSApi.getSession ? ONSApi.getSession() : null;
           const tokNow = (sesNow && sesNow.token) || '';
@@ -2975,21 +3144,26 @@
           }
           if (!cachedEntry && ONSApi.getCachedReadEntryAsync) {
             cachedEntry = await ONSApi.getCachedReadEntryAsync('boot.getState', { cabang_id: st.cabangId });
-            if (_bootIsStale()) return { aborted: true };
+            if (_bootIsStale()) return _getBootAbortInfo();
           }
         }
         const cached = cachedEntry ? cachedEntry.data : (!forceRefresh && !_wasLocalBackupPreview && ONSApi.getCachedRead ? ONSApi.getCachedRead('boot.getState', { cabang_id: st.cabangId }) : null);
         let renderedDigest = st.booted ? _computeBootDigest(_buildLiveBootSnapshot()) : '';
         if (cached && !forceRefresh && !_wasLocalBackupPreview) {
-          if (!st.booted) {
+          if (!st.booted || _wasBranchSwitch) {
             renderedDigest = _computeBootDigest(cached);
             const okCached = applyBootPayload(cached);
             if (okCached !== false) {
               st.booted = true;
               window.renderApp();
+            } else {
+              if (typeof window.logoutUser === 'function') {
+                window.logoutUser('Identitas sesi tidak cocok dengan server. Silakan login kembali.');
+              }
+              return { aborted: true };
             }
           }
-          if (st.booted && cachedEntry && cachedEntry.ageMs < 90000) {
+          if (st.booted && cachedEntry && cachedEntry.ageMs < 90000 && !opts.isBranchSwitch) {
             return;
           }
         } else if (!st.booted) {
@@ -3007,7 +3181,7 @@
             { cabang_id: _targetBootCab, onRenewedToken: (nt) => { _renewedBootToken = String(nt || ''); } }
           );
           const live = await ONSApi.callApi('boot.getState', { cabang_id: _targetBootCab }, bootApiOpts);
-          if (_bootIsStale()) return { aborted: true };
+          if (_bootIsStale()) return _getBootAbortInfo();
           const liveDigest = _computeBootDigest(live);
           const unchanged = st.booted && renderedDigest && liveDigest === renderedDigest;
           const _wasKonsStaleBeforeBoot = Boolean(st && st._konsinyasiSummaryStale);
@@ -3327,11 +3501,22 @@
           st.sharedSync = mergedShared;
           Object.keys(_SHARED_LS_MIRROR).forEach((k) => {
             if (mergedShared[k] && typeof mergedShared[k] === 'object') {
-              _applySharedKvToLocal(k, mergedShared[k]);
+              if (k === 'cash_drawer_tx' && Array.isArray(mergedShared[k])) {
+                const bootCashCab = String((data && data.cabang_id) || st.cabangId || 'ONS-01').trim() || 'ONS-01';
+                if (bootCashCab.toUpperCase() !== 'ALL') {
+                  mergedShared[k] = mergedShared[k].map((it) => (it && typeof it === 'object' && (!it.cabang_id || String(it.cabang_id).toUpperCase() === 'ALL'))
+                    ? Object.assign({}, it, { cabang_id: bootCashCab })
+                    : it);
+                }
+                _applySharedKvToLocal(k, mergedShared[k], bootCashCab);
+              } else {
+                _applySharedKvToLocal(k, mergedShared[k]);
+              }
             } else if (!_sharedInFlight[k]) {
               try {
                 if (typeof localStorage !== 'undefined') {
                   localStorage.removeItem(_SHARED_LS_MIRROR[k]);
+                  if (k === 'cash_drawer_tx') _removeCashDrawerLsMirrors();
                   if (k === 'lost_sales') localStorage.removeItem('ons_dash_lost_sales_v1');
                   if (k === 'sp_preview_config') localStorage.removeItem('ONS_SP_PREVIEW_PRESETS_V1');
                   if (k === 'tele_refill') _removeTeleRefillLsMirrors();
@@ -3344,6 +3529,7 @@
               _applySharedKvToLocal(k, mergedShared[k]);
             }
           });
+          window._lastAppliedBootCabang = String((data && data.cabang_id) || st.cabangId || 'ONS-01').trim() || 'ONS-01';
           if (!(mergedShared.extra_master_meta && typeof mergedShared.extra_master_meta === 'object' && !Array.isArray(mergedShared.extra_master_meta)) && !_sharedInFlight.extra_master_meta && !pendingExtraKeys.length) {
             _removeExtraMasterLsMirrors();
           }
@@ -3360,6 +3546,7 @@
             st.sharedSync.extra_master_meta = baseExtra;
             _applySharedKvToLocal('extra_master_meta', baseExtra);
           }
+          window._lastAppliedBootCabang = String((data && data.cabang_id) || st.cabangId || 'ONS-01').trim() || 'ONS-01';
         }
         if (data.erx_signed_token) st.erxSignedToken = data.erx_signed_token;
         if (data.audit_system && ONSStore.setAuditSystem) ONSStore.setAuditSystem(data.audit_system);
@@ -3466,6 +3653,9 @@
 
       window.logoutUser = function (reasonMsg) {
         _clearPendingLiveSnapTimer();
+        if (_bgSyncTimer) { clearTimeout(_bgSyncTimer); _bgSyncTimer = null; }
+        window._onsBranchSwitchInFlight = 0;
+        window._lastAppliedBootCabang = '';
         if (ONSApi && typeof ONSApi.logoutSession === 'function') {
           ONSApi.logoutSession(true);
         } else {
@@ -3808,6 +3998,7 @@
         const prevBr = st.cabangId || 'ONS-01';
         const applyBranchChange = () => {
           if (typeof window._clearPendingLiveSnapTimer === 'function') window._clearPendingLiveSnapTimer();
+          if (typeof window._onsClearBgSyncTimer === 'function') window._onsClearBgSyncTimer();
           let prevCarts = [];
           try {
             prevCarts = Array.isArray(st.carts) ? JSON.parse(JSON.stringify(st.carts)) : [];
@@ -3876,6 +4067,7 @@
           if (typeof window.renderApp === 'function') window.renderApp();
           if (typeof window.bootLoadState === 'function') {
             const _switchSeq = (window._onsBranchSwitchSeq = (Number(window._onsBranchSwitchSeq) || 0) + 1);
+            window._onsBranchSwitchInFlight = _switchSeq;
             const rollbackBranchChange = (err, optsRb) => {
               if (_switchSeq !== window._onsBranchSwitchSeq || !st.user || String(st.cabangId || '') !== br) return;
               if (!prevLocalBackupPreview && st._isLocalBackupPreview) return;
@@ -3935,19 +4127,31 @@
                 toast('Sinkronisasi cabang ' + br + ' dibatalkan; dikembalikan ke ' + (ONSStore.getBranchLabel ? ONSStore.getBranchLabel(prevBr) : prevBr) + '.', 'warn');
               }
             };
-            window.bootLoadState({ force: true, background: true, rethrow: true, exitBackupPreview: true }).then((bootRes) => {
-              if (bootRes && bootRes.aborted) {
-                rollbackBranchChange(null, { aborted: true });
-                return;
-              }
-              if (_switchSeq !== window._onsBranchSwitchSeq || !st.user || String(st.cabangId || '') !== br) return;
-              if (typeof toast === 'function') {
-                const msgPrefix = (ONSApi && ONSApi.isDemoMode && ONSApi.isDemoMode()) ? 'Cabang aktif: ' : 'Data cabang disinkronkan: ';
-                toast(msgPrefix + (ONSStore.getBranchLabel ? ONSStore.getBranchLabel(br) : br), 'ok');
-              }
-            }).catch((err) => {
-              rollbackBranchChange(err);
-            });
+            Promise.resolve(window.bootLoadState({ force: true, background: true, rethrow: true, exitBackupPreview: true, isBranchSwitch: true }))
+              .then((bootRes) => {
+                if (window._onsBranchSwitchInFlight === _switchSeq) window._onsBranchSwitchInFlight = 0;
+                if (bootRes && bootRes.aborted) {
+                  const isSupersededSameBranch = Boolean(
+                    window._onsLastBootAbortedSameBranch === br
+                    && !window._isScreenLocked
+                    && st.user
+                    && String(st.cabangId || '') === br
+                  );
+                  if (!isSupersededSameBranch) {
+                    rollbackBranchChange(null, { aborted: true });
+                  }
+                  return;
+                }
+                if (_switchSeq !== window._onsBranchSwitchSeq || !st.user || String(st.cabangId || '') !== br) return;
+                if (typeof toast === 'function') {
+                  const msgPrefix = (ONSApi && ONSApi.isDemoMode && ONSApi.isDemoMode()) ? 'Cabang aktif: ' : 'Data cabang disinkronkan: ';
+                  toast(msgPrefix + (ONSStore.getBranchLabel ? ONSStore.getBranchLabel(br) : br), 'ok');
+                }
+              })
+              .catch((err) => {
+                if (window._onsBranchSwitchInFlight === _switchSeq) window._onsBranchSwitchInFlight = 0;
+                rollbackBranchChange(err);
+              });
           } else if (typeof toast === 'function') {
             toast('Cabang aktif: ' + (ONSStore.getBranchLabel ? ONSStore.getBranchLabel(br) : br), 'ok');
           }
@@ -4197,10 +4401,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.177.0):
+       * Lazy Module Loader ERP (v18.178.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.177.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.178.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -5389,7 +5593,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.177.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.178.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;
@@ -5530,7 +5734,7 @@
             bumpActivity();
             if (window.ONSApi && !window.ONSApi.isDemoMode() && window.ONSApi.getSession()) {
               if (typeof window.ONSApi.warmUpBackend === 'function') window.ONSApi.warmUpBackend(false);
-              if (idleMs > 180000 && typeof window.bootLoadState === 'function' && !(ONSStore.AppState && ONSStore.AppState._isLocalBackupPreview)) {
+              if (idleMs > 180000 && typeof window.bootLoadState === 'function' && !(ONSStore.AppState && ONSStore.AppState._isLocalBackupPreview) && !window._onsBranchSwitchInFlight) {
                 window.bootLoadState({ force: false, background: true });
               }
             }

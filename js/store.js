@@ -3041,18 +3041,47 @@
   }
 
   function buildQrisEmvcoPayload(amount, invoice) {
-    let raw = '000201010212';
-    const mai = '0014ID.LINKAJA.WWW0118ID102000000000102150000000000000000303UMI';
-    raw += '26' + String(mai.length).padStart(2, '0') + mai;
-    raw += '520459125303360';
-    if (amount > 0) {
-      const aStr = String(Math.round(amount));
-      raw += '54' + String(aStr.length).padStart(2, '0') + aStr;
+    const tlv = (tag, val) => {
+      const s = String(val == null ? '' : val);
+      return tag + String(s.length).padStart(2, '0') + s;
+    };
+    const cleanAscii = (val, maxLen, fallback) => {
+      const cleaned = String(val == null ? '' : val)
+        .replace(/[\x00-\x1F\x7F]/g, ' ')
+        .replace(/[^\x20-\x7E]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase()
+        .slice(0, maxLen)
+        .trim();
+      return cleaned || fallback;
+    };
+    const prof = (typeof getStoreProfile === 'function' ? getStoreProfile() : {}) || {};
+    const mName = cleanAscii(prof.nama_usaha, 25, 'APOTEK ONS FARMA');
+    const mCity = cleanAscii(prof.kota || 'MAKASSAR', 15, 'MAKASSAR');
+    const mai = tlv('00', 'ID.LINKAJA.WWW')
+      + tlv('01', 'ID1020000000001')
+      + tlv('02', '000000000000000')
+      + tlv('03', 'UMI');
+    const amtNum = Number(amount || 0);
+    const invClean = invoice
+      ? String(invoice).replace(/[\x00-\x1F\x7F]/g, '').replace(/[^\x20-\x7E]/g, '').trim().slice(0, 50)
+      : '';
+
+    let raw = tlv('00', '01')
+      + tlv('01', '12')
+      + tlv('26', mai)
+      + tlv('52', '5912')
+      + tlv('53', '360');
+    if (Number.isFinite(amtNum) && amtNum > 0) {
+      const aStr = String(Math.round(amtNum));
+      if (aStr.length <= 13) raw += tlv('54', aStr);
     }
-    raw += '5802ID5917APOTEK ONS FARMA6008MAKASSAR';
-    if (invoice) {
-      const add = '01' + String(invoice.length).padStart(2, '0') + invoice;
-      raw += '62' + String(add.length).padStart(2, '0') + add;
+    raw += tlv('58', 'ID')
+      + tlv('59', mName)
+      + tlv('60', mCity);
+    if (invClean) {
+      raw += tlv('62', tlv('01', invClean));
     }
     raw += '6304';
     return raw + crc16Ccitt(raw);
@@ -5119,7 +5148,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.177.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

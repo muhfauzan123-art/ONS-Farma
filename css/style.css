@@ -3174,7 +3174,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.177.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.178.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -4134,6 +4134,12 @@ html.dark .ons-login-meta-link {
 }
 .ons-login-meta-link:hover {
   text-decoration: underline;
+}
+@media (min-width: 860px) {
+  .ons-login-meta-bar .ons-auth-mobile-only,
+  .ons-auth-mobile-only {
+    display: none !important;
+  }
 }
 .ons-login-ver {
   display: inline-flex;
@@ -11087,7 +11093,9 @@ html.dark .badge-emerald { background: rgba(16, 185, 129, 0.22); color: #6EE7B7;
 .min-w-\[104px\] { min-width: 104px; }
 .min-w-\[115px\] { min-width: 115px; }
 .min-w-\[122px\] { min-width: 122px; }
+.min-w-\[125px\] { min-width: 125px; }
 .min-w-\[128px\] { min-width: 128px; }
+.min-w-\[130px\] { min-width: 130px; }
 .min-w-\[132px\] { min-width: 132px; }
 .min-w-\[140px\] { min-width: 140px; }
 .min-w-\[142px\] { min-width: 142px; }
@@ -12650,7 +12658,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.177.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.178.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 @media (min-width: 640px) {
   .sm\:w-36 { width: 9rem; }
@@ -12661,6 +12669,8 @@ html.dark .ons-dosage-card-form {
   .sm\:w-64 { width: 16rem; }
   .sm\:max-w-sm { max-width: 24rem; }
   .sm\:w-auto { width: auto; }
+  .sm\:min-w-\[170px\] { min-width: 170px; }
+  .sm\:min-w-\[195px\] { min-width: 195px; }
 }
 @media (min-width: 1024px) {
   .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -12686,7 +12696,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.177.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.178.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -12829,25 +12839,36 @@ html.dark #mainViewSlot .ons-card .ons-kpi-alert-emerald {
 
 /* 4. Unified Sub-Menu Pill Rail & Profil Jumpbar */
 #mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
+.ons-dash-tab-nav > .ons-dash-tab-nav-inner,
 .ons-dash-tab-nav-inner {
   display: flex !important;
   align-items: center;
-  padding: 0.35rem !important;
+  flex-wrap: wrap;
+  padding: 0 !important;
   gap: 0.38rem !important;
-  border-radius: 0.9rem;
-  background: #F1F5F9;
-  border: 1px solid #E2E8F0;
+  border-radius: 0.75rem;
+  background: transparent !important;
+  border: 0 !important;
   min-width: 0;
   max-width: 100%;
 }
 html.dark #mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
+html.dark .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
 html.dark .ons-dash-tab-nav-inner {
-  background: #0F172A;
-  border-color: #1E293B;
+  background: transparent !important;
+  border: 0 !important;
 }
 .ons-dash-tab-nav-inner .ons-dash-tab-btn {
   flex-shrink: 0;
   white-space: nowrap;
+}
+.ons-prof-jumpbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  min-width: 0;
+  max-width: 100%;
 }
 .ons-prof-jumpbar a {
   flex-shrink: 0;
@@ -12855,6 +12876,7 @@ html.dark .ons-dash-tab-nav-inner {
 }
 @media (min-width: 768px) {
   #mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
+  .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
   .ons-dash-tab-nav-inner {
     flex-wrap: wrap !important;
     overflow-x: visible !important;
@@ -12868,17 +12890,12 @@ html.dark .ons-dash-tab-nav-inner {
 }
 @media (max-width: 767.98px) {
   #mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
+  .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
   .ons-dash-tab-nav-inner {
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none !important;
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 0.38rem !important;
     width: 100% !important;
-  }
-  #mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner::-webkit-scrollbar,
-  .ons-dash-tab-nav-inner::-webkit-scrollbar {
-    display: none !important;
   }
   .ons-prof-jumpbar {
     display: flex !important;
@@ -12973,13 +12990,19 @@ html.dark #mainViewSlot .ons-table th {
 #mainViewSlot .ons-table:not(.is-compact):not(.ons-table-compact):not(.ons-pos-cart-table) td {
   padding: 0.72rem 0.9rem;
 }
+#mainViewSlot .ons-table tbody tr:nth-child(even) {
+  background-color: #F8FAFC;
+}
+html.dark #mainViewSlot .ons-table tbody tr:nth-child(even) {
+  background-color: #151E2E;
+}
 #mainViewSlot .ons-table tbody tr:hover {
-  background-color: #F8FAFC !important;
+  background-color: #F1F5F9 !important;
 }
 html.dark #mainViewSlot .ons-table tbody tr:hover {
-  background-color: rgba(30, 41, 59, 0.52) !important;
+  background-color: #1E293B !important;
 }
-@media (max-width: 1279.98px) {
+@media screen and (max-width: 1279.98px) {
   #mainViewSlot .ons-table-sticky-col thead th:first-child,
   #mainViewSlot .ons-table-sticky-col tbody td:first-child,
   .ons-table-sticky-col thead th:first-child,
@@ -12990,6 +13013,10 @@ html.dark #mainViewSlot .ons-table tbody tr:hover {
     background: #FFFFFF;
     box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
   }
+  #mainViewSlot .ons-table-sticky-col tbody tr:nth-child(even) td:first-child,
+  .ons-table-sticky-col tbody tr:nth-child(even) td:first-child {
+    background: #F8FAFC;
+  }
   #mainViewSlot .ons-table-sticky-col thead th:first-child,
   .ons-table-sticky-col thead th:first-child {
     z-index: 6;
@@ -12998,7 +13025,7 @@ html.dark #mainViewSlot .ons-table tbody tr:hover {
   }
   #mainViewSlot .ons-table-sticky-col tbody tr:hover td:first-child,
   .ons-table-sticky-col tbody tr:hover td:first-child {
-    background: #F8FAFC;
+    background: #F1F5F9 !important;
   }
   html.dark #mainViewSlot .ons-table-sticky-col thead th:first-child,
   html.dark #mainViewSlot .ons-table-sticky-col tbody td:first-child,
@@ -13006,6 +13033,10 @@ html.dark #mainViewSlot .ons-table tbody tr:hover {
   html.dark .ons-table-sticky-col tbody td:first-child {
     background: #111827;
     box-shadow: 2px 0 8px -2px rgba(0, 0, 0, 0.45);
+  }
+  html.dark #mainViewSlot .ons-table-sticky-col tbody tr:nth-child(even) td:first-child,
+  html.dark .ons-table-sticky-col tbody tr:nth-child(even) td:first-child {
+    background: #151E2E;
   }
   html.dark #mainViewSlot .ons-table-sticky-col thead th:first-child,
   html.dark .ons-table-sticky-col thead th:first-child {
@@ -13015,7 +13046,34 @@ html.dark #mainViewSlot .ons-table tbody tr:hover {
   }
   html.dark #mainViewSlot .ons-table-sticky-col tbody tr:hover td:first-child,
   html.dark .ons-table-sticky-col tbody tr:hover td:first-child {
-    background: #182234;
+    background: #1E293B !important;
+  }
+}
+@media screen and (max-width: 639.98px) {
+  #mainViewSlot .ons-table-sticky-col thead th:first-child,
+  #mainViewSlot .ons-table-sticky-col tbody td:first-child,
+  .ons-table-sticky-col thead th:first-child,
+  .ons-table-sticky-col tbody td:first-child {
+    max-width: 142px;
+    white-space: normal !important;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  #mainViewSlot .ons-table-sticky-col tbody td:first-child select,
+  #mainViewSlot .ons-table-sticky-col tbody td:first-child .ons-select,
+  .ons-table-sticky-col tbody td:first-child select,
+  .ons-table-sticky-col tbody td:first-child .ons-select {
+    max-width: 100%;
+  }
+}
+@media print {
+  #mainViewSlot .ons-table-sticky-col thead th:first-child,
+  #mainViewSlot .ons-table-sticky-col tbody td:first-child,
+  .ons-table-sticky-col thead th:first-child,
+  .ons-table-sticky-col tbody td:first-child {
+    position: static !important;
+    left: auto !important;
+    box-shadow: none !important;
   }
 }
 
