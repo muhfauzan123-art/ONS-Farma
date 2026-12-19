@@ -25,13 +25,13 @@
   }
 
   let _appStateInitialized = false;
-  function _isPreviewBackupStorageActive() {
-    return _appStateInitialized && Boolean(AppState && AppState._isLocalBackupPreview && AppState._previewBackupStorage && typeof AppState._previewBackupStorage === 'object');
+  function _isPreviewModeActiveStore() {
+    return _appStateInitialized && Boolean(AppState && AppState._isLocalBackupPreview);
   }
   function _readStoreLsOrPreview(k) {
-    if (_isPreviewBackupStorageActive() && k && !_isProtectedBackupStorageKey(k)) {
+    if (_isPreviewModeActiveStore() && k && !_isProtectedBackupStorageKey(k)) {
       const map = AppState._previewBackupStorage;
-      if (Object.prototype.hasOwnProperty.call(map, k) && map[k] !== null && map[k] !== undefined) {
+      if (map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, k) && map[k] !== null && map[k] !== undefined) {
         return String(map[k]);
       }
       return null;
@@ -325,20 +325,24 @@
   };
   _appStateInitialized = true;
 
+  function _syncDarkModeDom(isDark) {
+    try {
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+        document.documentElement.classList.toggle('dark', Boolean(isDark));
+      }
+      if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#051324' : '#072547');
+      }
+    } catch (_) {}
+  }
+
   function toggleDarkMode(force) {
     AppState.darkMode = force !== undefined ? !!force : !AppState.darkMode;
     localStorage.setItem(DARK_KEY, AppState.darkMode ? '1' : '0');
-    document.documentElement.classList.toggle('dark', AppState.darkMode);
-    try {
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) metaTheme.setAttribute('content', AppState.darkMode ? '#051324' : '#072547');
-    } catch (_) {}
+    _syncDarkModeDom(AppState.darkMode);
   }
-  document.documentElement.classList.toggle('dark', AppState.darkMode);
-  try {
-    const _initMetaTheme = document.querySelector('meta[name="theme-color"]');
-    if (_initMetaTheme) _initMetaTheme.setAttribute('content', AppState.darkMode ? '#051324' : '#072547');
-  } catch (_) {}
+  _syncDarkModeDom(AppState.darkMode);
 
   /**
    * Helper Universal Format Titik Pemisah Ribuan (Indonesian Currency / Number Formatting)
@@ -5088,7 +5092,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.170.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.171.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5200,6 +5204,7 @@
       } else if (typeof localStorage !== 'undefined') {
         AppState.darkMode = localStorage.getItem(DARK_KEY) === '1';
       }
+      _syncDarkModeDom(AppState.darkMode);
       AppState.multiCabangAktif = Object.prototype.hasOwnProperty.call(parsed.storage, MULTI_BRANCH_KEY) && String(parsed.storage[MULTI_BRANCH_KEY]) === '1';
     } else if (typeof localStorage !== 'undefined') {
       const toRemove = [];
@@ -5229,6 +5234,7 @@
         }
       });
       AppState.darkMode = localStorage.getItem(DARK_KEY) === '1';
+      _syncDarkModeDom(AppState.darkMode);
       AppState.multiCabangAktif = localStorage.getItem(MULTI_BRANCH_KEY) === '1';
     }
 
@@ -5566,7 +5572,7 @@
 
   function getPriceChangedLog() {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(PRICE_CHANGED_LOG_KEY) : null;
+      const raw = _readStoreLsOrPreview(PRICE_CHANGED_LOG_KEY);
       return raw ? JSON.parse(raw) : {};
     } catch (e) { return {}; }
   }
@@ -5597,6 +5603,10 @@
   }
 
   global.ONSStore = {
+    DARK_KEY,
+    MULTI_BRANCH_KEY,
+    EXTRA_BRANCHES_KEY,
+    loadBranchesList,
     _SHARED_LS_MIRROR,
     _EXTRA_MASTER_LS_MAP,
     getLastBackupInfo,

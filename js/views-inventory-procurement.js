@@ -571,15 +571,32 @@
     if (!itemCab || !itemUsr || itemCab === '__LEGACY__' || itemUsr === '__LEGACY__') return false;
     return itemCab === scope.cabang_id && itemUsr === scope.id_user;
   }
+  function _readStorageOrPreviewInv(key) {
+    const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) {
+      const map = st._previewBackupStorage;
+      if (map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, key) && map[key] !== null && map[key] !== undefined) {
+        return String(map[key]);
+      }
+      return null;
+    }
+    try {
+      const storage = typeof localStorage !== 'undefined' ? localStorage : (global && global.localStorage);
+      return storage && typeof storage.getItem === 'function' ? storage.getItem(key) : null;
+    } catch (_) {
+      return null;
+    }
+  }
   function _readJsonLsRaw(key, fallback) {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+      const raw = _readStorageOrPreviewInv(key);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
       return parsed !== null && parsed !== undefined ? parsed : fallback;
     } catch (e) { return fallback; }
   }
   function _writeJsonLsRaw(key, val) {
+    if (_isPreviewReadOnlyInv(false)) return;
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
   }
   function _readScopedDraftList(key) {
@@ -713,10 +730,21 @@
     return Array.isArray(arr) ? arr : [];
   }
   async function _saveSalesStaffList(list, opts) {
+    const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) {
+      if (opts && opts.throwOnError) {
+        const previewErr = new Error(_PREVIEW_READONLY_MSG_INV);
+        previewErr.statusCode = 403;
+        previewErr.code = 403;
+        previewErr.isPreviewBlocked = true;
+        throw previewErr;
+      }
+      if (typeof global.toast === 'function') global.toast(_PREVIEW_READONLY_MSG_INV, 'warn');
+      return false;
+    }
     const clean = Array.isArray(list) ? list : [];
     const hasLs = typeof localStorage !== 'undefined';
     const prevLsRaw = hasLs ? localStorage.getItem(SALES_STAFF_KEY) : null;
-    const st = S() && S().AppState;
     const hadSettingsSales = Boolean(st && st.storeSettings && Object.prototype.hasOwnProperty.call(st.storeSettings, 'sales_staff'));
     const prevSettingsSales = (hadSettingsSales && Array.isArray(st.storeSettings.sales_staff))
       ? st.storeSettings.sales_staff.slice()
@@ -766,6 +794,8 @@
     return `${uid}::${br}`;
   }
   function _getPendingExtraRootInv() {
+    const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) return {};
     if (typeof global._onsGetPendingExtraMasterMeta === 'function') {
       const m = global._onsGetPendingExtraMasterMeta();
       return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {};
@@ -776,6 +806,7 @@
     return (bucket && typeof bucket === 'object' && !Array.isArray(bucket)) ? bucket : {};
   }
   function _recordPendingExtraInv(storageKey, deltaMap) {
+    if (_isPreviewReadOnlyInv(false)) return;
     if (!storageKey || !deltaMap || typeof deltaMap !== 'object' || !Object.keys(deltaMap).length) return;
     if (typeof global._onsRecordPendingExtraMasterMeta === 'function') {
       global._onsRecordPendingExtraMasterMeta(storageKey, deltaMap);
@@ -791,6 +822,7 @@
     _writeJsonLs(EXTRA_META_PENDING_LS_KEY, safeStore);
   }
   function _clearPendingExtraInv(storageKey, keysOrMap) {
+    if (_isPreviewReadOnlyInv(false)) return;
     if (!storageKey) return;
     if (typeof global._onsClearPendingExtraMasterMeta === 'function') {
       global._onsClearPendingExtraMasterMeta(storageKey, keysOrMap);
@@ -838,6 +870,7 @@
 
   function _getExtraMapMerged(storageKey) {
     const st = S() && S().AppState;
+    const isPreview = Boolean(st && st._isLocalBackupPreview);
     const isAllBr = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
     const lsMap = isAllBr ? {} : _readJsonLs(storageKey, {});
     const lsObj = (lsMap && typeof lsMap === 'object' && !Array.isArray(lsMap)) ? Object.assign({}, lsMap) : {};
@@ -848,7 +881,7 @@
     const cloudRaw = hasCloudRoot ? st.sharedSync.extra_master_meta[storageKey] : null;
     const cloudObj = (cloudRaw && typeof cloudRaw === 'object' && !Array.isArray(cloudRaw)) ? cloudRaw : null;
     if (!cloudObj && !Object.keys(pendingObj).length) {
-      if (!isAllBr && _pruneDeletedExtraMapInv(lsObj) && typeof localStorage !== 'undefined') {
+      if (!isAllBr && !isPreview && _pruneDeletedExtraMapInv(lsObj) && typeof localStorage !== 'undefined') {
         _writeJsonLs(storageKey, lsObj);
       }
       return lsObj;
@@ -856,7 +889,7 @@
     const merged = Object.assign({}, lsObj, cloudObj || {}, pendingObj);
     const pruned = _pruneDeletedExtraMapInv(merged);
     try {
-      if (!isAllBr && (pruned || (cloudObj && Object.keys(cloudObj).length > 0) || Object.keys(pendingObj).length > 0) && typeof localStorage !== 'undefined') {
+      if (!isAllBr && !isPreview && (pruned || (cloudObj && Object.keys(cloudObj).length > 0) || Object.keys(pendingObj).length > 0) && typeof localStorage !== 'undefined') {
         const serialized = JSON.stringify(merged);
         if (localStorage.getItem(storageKey) !== serialized) {
           _writeJsonLs(storageKey, merged);
@@ -2619,15 +2652,7 @@
   function _getMasterRefOrDefault(lsKey, fallbackList) {
     const st = S() && S().AppState;
     try {
-      let rawLs = null;
-      if (st && st._isLocalBackupPreview && st._previewBackupStorage && typeof st._previewBackupStorage === 'object') {
-        rawLs = (Object.prototype.hasOwnProperty.call(st._previewBackupStorage, lsKey) && st._previewBackupStorage[lsKey] !== null && st._previewBackupStorage[lsKey] !== undefined)
-          ? String(st._previewBackupStorage[lsKey])
-          : null;
-      } else {
-        const storage = typeof localStorage !== 'undefined' ? localStorage : (global && global.localStorage);
-        rawLs = storage && typeof storage.getItem === 'function' ? storage.getItem(lsKey) : null;
-      }
+      const rawLs = _readStorageOrPreviewInv(lsKey);
       if (rawLs !== null && rawLs !== undefined && rawLs !== '') {
         const parsed = JSON.parse(rawLs);
         if (Array.isArray(parsed)) return parsed;
@@ -12845,10 +12870,12 @@
     const estTotalPo = lowStock.reduce((acc, o) => acc + getOrderQty(o) * _resolveDefectaUnitMeta(o).hppUnit, 0);
     let lostSalesList = [];
     try {
-      const rawLs = localStorage.getItem('ons_lost_sales_v10') || localStorage.getItem('ons_dash_lost_sales_v1');
+      const rawLs = _readStorageOrPreviewInv('ons_lost_sales_v10') || _readStorageOrPreviewInv('ons_dash_lost_sales_v1');
       if (rawLs) {
         const parsedLs = JSON.parse(rawLs);
         if (Array.isArray(parsedLs)) lostSalesList = parsedLs;
+      } else if (st && st.sharedSync && Array.isArray(st.sharedSync.lost_sales)) {
+        lostSalesList = st.sharedSync.lost_sales;
       }
     } catch (e) {}
 
@@ -13627,7 +13654,7 @@
   function _readLocalList(key) {
     if (_SCOPED_PROC_DRAFT_KEYS.has(key)) return _readScopedDraftList(key);
     try {
-      const raw = global.localStorage ? global.localStorage.getItem(key) : null;
+      const raw = _readStorageOrPreviewInv(key);
       if (raw !== null && raw !== undefined) {
         const arr = JSON.parse(raw);
         if (Array.isArray(arr)) return arr;
@@ -20548,7 +20575,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.170.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.171.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

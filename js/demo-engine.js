@@ -94,7 +94,7 @@
     if (mPlain) {
       const yr = Number(mPlain[1]), mo = Number(mPlain[2]), dy = Number(mPlain[3]);
       const chk = new Date(Date.UTC(yr, mo - 1, dy));
-      if (chk.getUTCFullYear() !== yr || chk.getUTCMonth() !== mo - 1 || chk.getUTCDate() !== dy) {
+      if (mo < 1 || mo > 12 || dy < 1 || dy > 31 || chk.getUTCFullYear() !== yr || chk.getUTCMonth() !== mo - 1 || chk.getUTCDate() !== dy) {
         throwBad('Tanggal ' + lbl + ' tidak valid: ' + s);
       }
       return s;
@@ -697,6 +697,53 @@
       }
     }
     return c;
+  }
+
+  function _maskDemoDocForRole(docObj, role) {
+    if (!docObj || typeof docObj !== 'object') return docObj;
+    const r = String(role || '').trim();
+    if (r === 'Pemilik' || r === 'APJ') return docObj;
+    const clone = Object.assign({}, docObj);
+    if (clone.DataJson !== undefined && clone.DataJson !== null && clone.DataJson !== '') {
+      try {
+        const parsed = (typeof clone.DataJson === 'string')
+          ? JSON.parse(clone.DataJson)
+          : (typeof clone.DataJson === 'object' ? Object.assign({}, clone.DataJson) : null);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const costKeyRe = /^(estimasi_total|total_hpp|estimasi_margin|hpp|hpp_beli|hpp_unit|hpp_terakhir|hpp_avg|harga_beli|subtotal|subtotal_estimasi|estimasi_harga)$/i;
+          Object.keys(parsed).forEach((k) => {
+            if (costKeyRe.test(k)) delete parsed[k];
+          });
+          const stripItemCosts = (arr) => arr.map((it) => {
+            if (!it || typeof it !== 'object') return it;
+            const cp = Object.assign({}, it);
+            Object.keys(cp).forEach((ik) => {
+              if (costKeyRe.test(ik)) delete cp[ik];
+            });
+            return cp;
+          });
+          ['ITEMS', 'items'].forEach((arrKey) => {
+            if (Array.isArray(parsed[arrKey])) {
+              parsed[arrKey] = stripItemCosts(parsed[arrKey]);
+            }
+          });
+          ['ITEMS_JSON', 'items_json'].forEach((jsonKey) => {
+            if (typeof parsed[jsonKey] === 'string' && parsed[jsonKey].trim()) {
+              try {
+                const arrParsed = JSON.parse(parsed[jsonKey]);
+                if (Array.isArray(arrParsed)) parsed[jsonKey] = JSON.stringify(stripItemCosts(arrParsed));
+              } catch (_) {}
+            }
+          });
+          clone.DataJson = JSON.stringify(parsed);
+        }
+      } catch (_) {
+        if (String(clone.KodeTemplat || '').toUpperCase().indexOf('SP') === 0 || /estimasi_total|hpp|harga_beli/i.test(String(clone.DataJson))) {
+          clone.DataJson = '{}';
+        }
+      }
+    }
+    return clone;
   }
 
   const _DEMO_GLOBAL_PROFILE_CFG_KEYS = [
@@ -2322,8 +2369,11 @@
 
   function handleAction(action, d, tokenPayload) {
     d = Object.assign({}, d || {});
+    const rawRouterBrIn = (d._routerBranch !== undefined && d._routerBranch !== null) ? String(d._routerBranch).trim() : '';
+    delete d._routerBranch;
     const db = loadDb();
     const role = (tokenPayload && tokenPayload.role) || 'Pemilik';
+    const _demoRouterBranch = (role === 'Pemilik' && rawRouterBrIn) ? rawRouterBrIn : '';
     const userNama = (tokenPayload && tokenPayload.nama) || 'Demo User';
     const userId = (tokenPayload && tokenPayload.uid) || 'USR-001';
     const isPublicDemoAction = action === 'ping'
@@ -2349,7 +2399,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.170.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.171.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2372,9 +2422,12 @@
             : ((c.data && c.data.cabang_id !== undefined && c.data.cabang_id !== '')
               ? c.data.cabang_id
               : (preserveOwnerBatchSub ? undefined : topCabBatch));
-          const subData = (effSubCab !== undefined && (!c.data || c.data.cabang_id === undefined || c.data.cabang_id === ''))
-            ? Object.assign({}, c.data || {}, { cabang_id: effSubCab })
-            : (c.data || {});
+          const subData = Object.assign({}, c.data || {});
+          if (effSubCab !== undefined && (subData.cabang_id === undefined || subData.cabang_id === '')) {
+            subData.cabang_id = effSubCab;
+          } else if (preserveOwnerBatchSub && topCabBatch !== undefined && (subData.cabang_id === undefined || subData.cabang_id === '')) {
+            subData._routerBranch = topCabBatch;
+          }
           const subOut = handleAction(c.action, subData, tokenPayload);
           return { ok: true, action: c.action, data: subOut, ms: Date.now() - subT0 };
         } catch (subErr) {
@@ -3020,7 +3073,7 @@
         konsinyasi_summary: bootKonsSummary,
         jurnal_keuangan: hasBootPerm('finance') ? (db.jurnal_keuangan || []).filter(matchBr).map((j) => maskRow(j, role, 'KEUANGAN_KAS_PAJAK')) : [],
         surat_pesanan: hasBootPerm('defecta') ? (db.surat_pesanan || []).filter(matchBr).map((sp) => maskRow(sp, role, 'SURAT_PESANAN')) : [],
-        de_dokumen: hasBootPerm('doc-engine') ? (db.de_dokumen || []).filter(matchBr) : [],
+        de_dokumen: hasBootPerm('doc-engine') ? (db.de_dokumen || []).filter(matchBr).map((doc) => _maskDemoDocForRole(doc, role)) : [],
         shift_history: (db.shift_history || []).filter(matchBr).map((s) => maskRow(s, role, 'TUKAR_SHIFT_CLOSE', { blindCash: blindCashBoot })),
         active_shift: rawActShift ? maskRow(rawActShift, role, 'TUKAR_SHIFT_CLOSE', { blindCash: blindCashBoot }) : null,
         piutang_pelanggan: (db.piutang_pelanggan || []).filter(matchBr),
@@ -3035,7 +3088,7 @@
         branch_stock_compare: _computeBranchCompareDemo(db, ''),
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.170.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.171.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -4522,7 +4575,7 @@
     }
 
     if (action === 'sp.list') {
-      return { items: (db.surat_pesanan || []).filter(matchListBranch).slice() };
+      return { items: (db.surat_pesanan || []).filter(matchListBranch).map((r) => maskRow(r, role, 'SURAT_PESANAN')) };
     }
 
     const _isRegDemoSpGol = (g) => ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(String(g || '').toUpperCase().trim());
@@ -4721,10 +4774,20 @@
         }
       }
 
+      const reqSpCabRaw = (d && d.cabang_id !== undefined && d.cabang_id !== null) ? String(d.cabang_id).trim() : '';
+      const isReqSpAll = reqSpCabRaw.toUpperCase() === 'ALL';
+      const routerSpCab = (_demoRouterBranch && _demoRouterBranch.toUpperCase() !== 'ALL') ? _demoRouterBranch : '';
+      const spCabang = (role === 'Pemilik' && reqSpCabRaw && !isReqSpAll)
+        ? reqSpCabRaw
+        : ((existing && existing.cabang_id && String(existing.cabang_id).trim().toUpperCase() !== 'ALL')
+          ? String(existing.cabang_id).trim()
+          : (routerSpCab || cabang));
+
       let docObj = null;
       if (!isUpdate && d.create_doc !== false) {
         docObj = {
           ID: 'DOC-' + Date.now().toString().slice(-5),
+          cabang_id: spCabang,
           ID_Templat: 'TPL-SP',
           KodeTemplat: d.kode_templat || 'SP_BPOM_5_GOL',
           NomorSurat: noSp,
@@ -4759,14 +4822,6 @@
         else if (typeof d.preview_override_json === 'string') previewOverrideStr = d.preview_override_json.slice(0, 20000);
         else if (typeof d.preview_override_json === 'object') previewOverrideStr = JSON.stringify(d.preview_override_json).slice(0, 20000);
       }
-
-      const reqSpCabRaw = (d && d.cabang_id !== undefined && d.cabang_id !== null) ? String(d.cabang_id).trim() : '';
-      const isReqSpAll = reqSpCabRaw.toUpperCase() === 'ALL';
-      const spCabang = (role === 'Pemilik' && reqSpCabRaw && !isReqSpAll)
-        ? reqSpCabRaw
-        : ((existing && existing.cabang_id && String(existing.cabang_id).trim().toUpperCase() !== 'ALL')
-          ? String(existing.cabang_id).trim()
-          : cabang);
 
       if (isUpdate) {
         const beforeSnapshot = { no_sp: existing.no_sp, pbf: existing.nama_pbf, status_sp: existing.status_sp, estimasi_total: existing.estimasi_total };
@@ -4818,7 +4873,7 @@
       db.audit_log.unshift({ id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: row.cabang_id, aksi: 'SURAT_PESANAN_CREATE', entitas: 'SURAT_PESANAN', entitas_id: idSp, diff_sesudah_json: JSON.stringify({ no_sp: noSp, pbf: namaPbf, jml_item: spItems.length }) });
       db.epoch++;
       saveDb(db);
-      return { item: maskRow(row, role, 'SURAT_PESANAN'), doc: docObj };
+      return { item: maskRow(row, role, 'SURAT_PESANAN'), doc: docObj ? _maskDemoDocForRole(docObj, role) : null };
     }
 
     
@@ -4957,21 +5012,10 @@
       const sisaHutang = isKonsinyasi ? 0 : Math.max(0, netto - bayarAwal);
       const statusBayar = isKonsinyasi ? 'KONSINYASI' : ((netto - bayarAwal) <= 0 ? 'LUNAS' : (bayarAwal > 0 ? 'SEBAGIAN' : (reqStatus || 'BELUM_LUNAS')));
       const hasTglFak = d.tgl_faktur !== undefined && d.tgl_faktur !== null && (d.tgl_faktur instanceof Date || String(d.tgl_faktur).trim() !== '');
-      let tglFakturIn = '';
-      if (hasTglFak) {
-        if (d.tgl_faktur instanceof Date) {
-          tglFakturIn = _parseStrictDemoCalendarYmd(d.tgl_faktur, 'tgl_faktur');
-        } else {
-          const rawTglFakStr = String(d.tgl_faktur).trim();
-          const mDmyFak = rawTglFakStr.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-          const preNormFak = mDmyFak
-            ? (mDmyFak[3] + '-' + String(mDmyFak[2]).padStart(2, '0') + '-' + String(mDmyFak[1]).padStart(2, '0'))
-            : rawTglFakStr;
-          tglFakturIn = _parseStrictDemoCalendarYmd(preNormFak, 'tgl_faktur');
-        }
-      }
+      const tglFakturIn = hasTglFak ? _parseStrictDemoCalendarYmd(d.tgl_faktur, 'tgl_faktur') : '';
       const fakPeriode = tglFakturIn ? tglFakturIn.slice(0, 7) : witaMonthNow;
-      const tglBayarIn = (d.tgl_bayar !== undefined && d.tgl_bayar !== null && String(d.tgl_bayar).trim() !== '') ? _parseStrictDemoCalendarYmd(d.tgl_bayar, 'tgl_bayar') : '';
+      const hasTglBayar = d.tgl_bayar !== undefined && d.tgl_bayar !== null && (d.tgl_bayar instanceof Date || String(d.tgl_bayar).trim() !== '');
+      const tglBayarIn = hasTglBayar ? _parseStrictDemoCalendarYmd(d.tgl_bayar, 'tgl_bayar') : '';
       const fakPayPeriode = tglBayarIn ? (_extractDemoPeriodeFromTanggal(tglBayarIn) || witaMonthNow) : witaMonthNow;
       const fakLockCab = cabFak;
       _assertDemoPeriodNotLocked(db, fakPeriode, fakLockCab);
@@ -5632,9 +5676,10 @@
       }
       const reqMbrCabRaw = (d && d.cabang_id !== undefined && d.cabang_id !== null) ? String(d.cabang_id).trim() : '';
       const isReqMbrAll = reqMbrCabRaw.toUpperCase() === 'ALL';
+      const routerMbrCab = (_demoRouterBranch && _demoRouterBranch.toUpperCase() !== 'ALL') ? _demoRouterBranch : '';
       const brMbr = idx >= 0
-        ? ((role === 'Pemilik' && reqMbrCabRaw && !isReqMbrAll) ? reqMbrCabRaw : String(prev.cabang_id || cabang || 'ONS-01').trim())
-        : ((role === 'Pemilik' && reqMbrCabRaw && !isReqMbrAll) ? reqMbrCabRaw : cabang);
+        ? ((role === 'Pemilik' && reqMbrCabRaw && !isReqMbrAll) ? reqMbrCabRaw : String((prev.cabang_id && String(prev.cabang_id).trim().toUpperCase() !== 'ALL') ? prev.cabang_id : (routerMbrCab || cabang || 'ONS-01')).trim())
+        : ((role === 'Pemilik' && reqMbrCabRaw && !isReqMbrAll) ? reqMbrCabRaw : (routerMbrCab || cabang));
       const isSupvMbrDemo = role === 'Pemilik' || role === 'APJ';
       let canSaveClinicalDemo = isSupvMbrDemo;
       if (!isSupvMbrDemo) {
@@ -6499,16 +6544,27 @@
             nextJadwalDelegated = parseBoolFlag(old.jadwal_delegated);
           }
         }
-        let brTargetUpd = String((d && d.cabang_id) || old.cabang_id || _demoDefBranch()).trim() || _demoDefBranch();
-        if (brTargetUpd.toUpperCase() === 'ALL') brTargetUpd = 'ALL';
-        if (nextRole !== 'Pemilik' && brTargetUpd === 'ALL') {
-          if (d && String(d.cabang_id || '').trim().toUpperCase() === 'ALL') {
-            const eAllRole = new Error('Hanya peran Pemilik yang dapat memiliki akses ALL cabang.');
-            eAllRole.statusCode = 400;
-            throw eAllRole;
+        const reqBrUpdRaw = String((d && d.cabang_id) || '').trim();
+        const isReqBrUpdAll = reqBrUpdRaw.toUpperCase() === 'ALL';
+        let brTargetUpd = '';
+        if (reqBrUpdRaw) {
+          if (isReqBrUpdAll) {
+            if (nextRole !== 'Pemilik') {
+              const eAllRole = new Error('Hanya peran Pemilik yang dapat memiliki akses ALL cabang.');
+              eAllRole.statusCode = 400;
+              throw eAllRole;
+            }
+            brTargetUpd = (old.cabang_id && String(old.cabang_id).trim().toUpperCase() !== 'ALL')
+              ? String(old.cabang_id).trim()
+              : 'ALL';
+          } else {
+            brTargetUpd = reqBrUpdRaw;
           }
-          brTargetUpd = _demoDefBranch();
+        } else {
+          const exBrUpd = String(old.cabang_id || '').trim();
+          brTargetUpd = exBrUpd ? (exBrUpd.toUpperCase() === 'ALL' ? 'ALL' : exBrUpd) : _demoDefBranch();
         }
+        if (nextRole !== 'Pemilik' && brTargetUpd === 'ALL') brTargetUpd = _demoDefBranch();
         const updatedUser = Object.assign({}, old, {
           username: uname,
           nama_lengkap: nama,
@@ -6622,16 +6678,26 @@
         newId = 'USR-' + String(nextNum).padStart(3, '0');
       }
       const newJadwalDelegated = (newRole !== 'Pemilik' && newRole !== 'APJ') ? parseBoolFlag(d.jadwal_delegated) : false;
-      let brTargetNew = String((d && d.cabang_id) || cabang || _demoDefBranch()).trim() || _demoDefBranch();
-      if (brTargetNew.toUpperCase() === 'ALL') brTargetNew = 'ALL';
-      if (newRole !== 'Pemilik' && brTargetNew === 'ALL') {
-        if (d && String(d.cabang_id || '').trim().toUpperCase() === 'ALL') {
-          const eAllRoleNew = new Error('Hanya peran Pemilik yang dapat memiliki akses ALL cabang.');
-          eAllRoleNew.statusCode = 400;
-          throw eAllRoleNew;
+      const reqBrNewRaw = String((d && d.cabang_id) || '').trim();
+      const isReqBrNewAll = reqBrNewRaw.toUpperCase() === 'ALL';
+      let brTargetNew = '';
+      if (reqBrNewRaw) {
+        if (isReqBrNewAll) {
+          if (newRole !== 'Pemilik') {
+            const eAllRoleNew = new Error('Hanya peran Pemilik yang dapat memiliki akses ALL cabang.');
+            eAllRoleNew.statusCode = 400;
+            throw eAllRoleNew;
+          }
+          brTargetNew = 'ALL';
+        } else {
+          brTargetNew = reqBrNewRaw;
         }
-        brTargetNew = _demoDefBranch();
+      } else if (_demoRouterBranch && _demoRouterBranch.toUpperCase() !== 'ALL') {
+        brTargetNew = _demoRouterBranch;
+      } else {
+        brTargetNew = cabang || _demoDefBranch();
       }
+      if (newRole !== 'Pemilik' && brTargetNew === 'ALL') brTargetNew = _demoDefBranch();
       const usr = {
         id_user: newId,
         username: uname,
@@ -7131,7 +7197,18 @@
       f.status_bayar = f.sisa_hutang === 0 ? 'LUNAS' : 'SEBAGIAN';
       const metPbf = d.metode || 'TRANSFER_BANK';
       const reqAkPbf = String((d && d.id_akun) || '').trim();
-      const akMapPbf = { BANK_BCA: 'BANK-01', BANK_MANDIRI: 'BANK-01', KAS_UTAMA: 'KAS-02', KAS_KASIR: 'KAS-01' };
+      const akMapPbf = {
+        BANK_BCA: 'BANK-01',
+        BANK_MANDIRI: 'BANK-01',
+        TRANSFER_BANK: 'BANK-01',
+        TRANSFER: 'BANK-01',
+        KAS_UTAMA: 'KAS-02',
+        KAS_KASIR: 'KAS-01',
+        KAS_TUNAI: 'KAS-01',
+        TUNAI: 'KAS-01',
+        CASH: 'KAS-01',
+        QRIS: 'WALLET-01'
+      };
       const akTagPbf = akMapPbf[reqAkPbf.toUpperCase()] || (reqAkPbf || _resolveDemoCashAccountTag(metPbf));
       const fakCabPbf = f.cabang_id || cabang || 'ONS-01';
       const jrnPbf = { id_jurnal: 'JRN-' + Date.now(), tanggal: nowIso, cabang_id: fakCabPbf, jenis_trx: 'KELUAR_PEMBAYARAN_PBF', kategori: 'Bayar Faktur ' + f.no_faktur_pbf, nominal: pay, metode: metPbf, referensi_id: f.no_faktur_pbf + ' [AKUN:' + akTagPbf + ']', periode_bulan: _witaMonthDemo(nowDt) || isoToday.slice(0, 7), status_lock: 'TERBUKA', user_id: userId };
@@ -7253,13 +7330,21 @@
         throw ePotBr;
       }
       const rawExplicitPotCab = (d && d.cabang_id) ? String(d.cabang_id).trim() : '';
+      const routerPotCab = _demoRouterBranch;
       const isOwnerGlobalPot = Boolean(
         role === 'Pemilik' && (
           rawExplicitPotCab.toUpperCase() === 'ALL' ||
-          (!rawExplicitPotCab && String((tokenPayload && (tokenPayload.branch || tokenPayload.cabang)) || '').toUpperCase() === 'ALL')
+          (!rawExplicitPotCab && (
+            routerPotCab.toUpperCase() === 'ALL' ||
+            (!routerPotCab && String((tokenPayload && (tokenPayload.branch || tokenPayload.cabang)) || '').toUpperCase() === 'ALL')
+          ))
         )
       );
-      const reqCabPot = isOwnerGlobalPot ? 'ALL' : ((role === 'Pemilik' && rawExplicitPotCab) ? rawExplicitPotCab : cabang);
+      const reqCabPot = isOwnerGlobalPot
+        ? 'ALL'
+        : ((role === 'Pemilik' && rawExplicitPotCab)
+          ? rawExplicitPotCab
+          : ((role === 'Pemilik' && routerPotCab && routerPotCab.toUpperCase() !== 'ALL') ? routerPotCab : cabang));
       const targetCabPot = (prevPot && prevPot.cabang_id && !rawExplicitPotCab)
         ? String(prevPot.cabang_id).trim()
         : reqCabPot;
@@ -7846,7 +7931,7 @@
     }
     if (action === 'doc.list') {
       const lim = Number((d && d.limit) || 100);
-      return { items: (db.de_dokumen || []).filter(matchListBranch).slice(0, lim) };
+      return { items: (db.de_dokumen || []).filter(matchListBranch).slice(0, lim).map((doc) => _maskDemoDocForRole(doc, role)) };
     }
     if (action === 'doc.pejabatList') return { items: db.de_pejabat };
     if (action === 'doc.createDraft') {
@@ -7888,7 +7973,7 @@
       };
       db.de_dokumen.unshift(docObj);
       saveDb(db);
-      return { item: docObj };
+      return { item: _maskDemoDocForRole(docObj, role) };
     }
     if (action === 'doc.signAndIssue') {
       if (role !== 'Pemilik' && role !== 'APJ') {
@@ -9069,9 +9154,10 @@
       }
       const reqCrmCabRaw = (d && d.cabang_id !== undefined && d.cabang_id !== null) ? String(d.cabang_id).trim() : '';
       const hasExplicitSpecificCrmCab = Boolean(reqCrmCabRaw && reqCrmCabRaw.toUpperCase() !== 'ALL');
+      const routerCrmCab = (_demoRouterBranch && _demoRouterBranch.toUpperCase() !== 'ALL') ? _demoRouterBranch : '';
       const targetCabCrm = (byId && byId.cabang_id && !hasExplicitSpecificCrmCab)
         ? String(byId.cabang_id).trim()
-        : cabang;
+        : (hasExplicitSpecificCrmCab ? reqCrmCabRaw : (routerCrmCab || cabang));
       const _normWa62Crm = (v) => {
         const dg = String(v || '').replace(/[^0-9]/g, '');
         if (!dg) return '';
@@ -9720,7 +9806,7 @@
       });
       db.epoch++;
       saveDb(db);
-      return { item: row };
+      return { item: maskRow(row, role, 'MUTASI_ANTAR_CABANG') };
     }
 
     if (action === 'cabang.transferReceive') {
@@ -9753,6 +9839,7 @@
           no_batch: ln.no_batch || 'TRF-BATCH',
           tgl_kadaluarsa: ln.tgl_kadaluarsa || '2028-12-31',
           qty_sisa: qty,
+          qty_awal: qty,
           qty_karantina: 0,
           hpp_beli: Number(ln.hpp_beli || 0),
           no_faktur_pbf: trfRow.no_surat_jalan,
@@ -9780,7 +9867,7 @@
       });
       db.epoch++;
       saveDb(db);
-      return { item: trfRow, batches_added: batchesAdded };
+      return { item: maskRow(trfRow, role, 'MUTASI_ANTAR_CABANG'), batches_added: batchesAdded };
     }
 
     if (action === 'pemeriksaan.list') {

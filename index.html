@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.170.0"/>
+  <meta name="application-version" content="v18.171.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.170.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.171.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.170.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.170.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.171.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.171.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.170.0"></script>
-  <script src="./js/config.js?v=18.170.0"></script>
-  <script src="./js/struk-engine.js?v=18.170.0"></script>
-  <script src="./js/api-turbo.js?v=18.170.0"></script>
-  <script src="./js/store.js?v=18.170.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.170.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.171.0"></script>
+  <script src="./js/config.js?v=18.171.0"></script>
+  <script src="./js/struk-engine.js?v=18.171.0"></script>
+  <script src="./js/api-turbo.js?v=18.171.0"></script>
+  <script src="./js/store.js?v=18.171.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.171.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1325,6 +1325,8 @@
       }
 
       function _getExtraMasterPendingForScope(storageKey, scopeOverride) {
+        const stCur = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : null;
+        if (stCur && stCur._isLocalBackupPreview) return {};
         const all = _readExtraMasterPendingStore();
         const scope = scopeOverride || _getExtraMasterPendingScopeKey();
         const scoped = (all[scope] && typeof all[scope] === 'object' && !Array.isArray(all[scope])) ? all[scope] : {};
@@ -1334,10 +1336,14 @@
       }
 
       window._onsGetPendingExtraMasterMeta = function (storageKey) {
+        const stCur = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : null;
+        if (stCur && stCur._isLocalBackupPreview) return {};
         return _getExtraMasterPendingForScope(storageKey);
       };
 
       window._onsRecordPendingExtraMasterMeta = function (storageKey, entriesMap) {
+        const stCur = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : null;
+        if (stCur && stCur._isLocalBackupPreview) return false;
         if (!storageKey || !entriesMap || typeof entriesMap !== 'object' || Array.isArray(entriesMap)) return false;
         const keys = Object.keys(entriesMap);
         if (!keys.length) return false;
@@ -1355,6 +1361,8 @@
       };
 
       window._onsClearPendingExtraMasterMeta = function (storageKey, keysOrMap) {
+        const stCur = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : null;
+        if (stCur && stCur._isLocalBackupPreview) return false;
         if (!storageKey) return false;
         const scope = _getExtraMasterPendingScopeKey();
         const all = _readExtraMasterPendingStore();
@@ -2736,6 +2744,86 @@
         return window.bootLoadState(true);
       };
 
+      function _rehydrateHostLiveFlagsFromStorage(liveData) {
+        const st = ONSStore && ONSStore.AppState;
+        if (!st) return;
+        const darkKey = (ONSStore && ONSStore.DARK_KEY) || 'ons_farma_v10_dark';
+        const multiBranchKey = (ONSStore && ONSStore.MULTI_BRANCH_KEY) || 'ons_farma_v172_multi_cabang';
+        const extraBrKey = (ONSStore && ONSStore.EXTRA_BRANCHES_KEY) || 'ons_farma_v172_branches';
+        let isDark = false;
+        try {
+          isDark = typeof localStorage !== 'undefined' && localStorage.getItem(darkKey) === '1';
+        } catch (_) {}
+        st.darkMode = isDark;
+        try {
+          if (typeof document !== 'undefined' && document.documentElement && document.documentElement.classList) {
+            document.documentElement.classList.toggle('dark', Boolean(st.darkMode));
+          }
+          if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+            const metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) metaTheme.setAttribute('content', st.darkMode ? '#051324' : '#072547');
+          }
+        } catch (_) {}
+
+        let liveMulti = false;
+        try {
+          liveMulti = typeof localStorage !== 'undefined' && localStorage.getItem(multiBranchKey) === '1';
+        } catch (_) {}
+        let liveBranches = (ONSStore && typeof ONSStore.loadBranchesList === 'function')
+          ? ONSStore.loadBranchesList()
+          : ['ONS-01'];
+        if (!Array.isArray(liveBranches) || !liveBranches.length) liveBranches = ['ONS-01'];
+
+        if (liveData && typeof liveData === 'object') {
+          let cfgFromProf = null;
+          if (liveData.store_profile && liveData.store_profile.config_json) {
+            try {
+              cfgFromProf = typeof liveData.store_profile.config_json === 'string'
+                ? JSON.parse(liveData.store_profile.config_json)
+                : liveData.store_profile.config_json;
+            } catch (_) {}
+          }
+          if (cfgFromProf && typeof cfgFromProf === 'object' && typeof cfgFromProf.multi_cabang === 'boolean') {
+            liveMulti = cfgFromProf.multi_cabang;
+            if (typeof localStorage !== 'undefined') {
+              try { localStorage.setItem(multiBranchKey, liveMulti ? '1' : '0'); } catch (_) {}
+            }
+          }
+          if (Array.isArray(liveData.branches_list) && liveData.branches_list.length) {
+            liveBranches = Array.from(new Set(['ONS-01'].concat(liveData.branches_list.map((x) => String(x || '').trim()).filter(Boolean))));
+          } else if (Array.isArray(liveData.store_branches) && liveData.store_branches.length) {
+            liveBranches = Array.from(new Set(['ONS-01'].concat(liveData.store_branches.map((x) => String(x || '').trim()).filter(Boolean))));
+          } else if (cfgFromProf && Array.isArray(cfgFromProf.branches_list) && cfgFromProf.branches_list.length) {
+            liveBranches = Array.from(new Set(['ONS-01'].concat(cfgFromProf.branches_list.map((x) => String(x || '').trim()).filter(Boolean))));
+          } else if (cfgFromProf && cfgFromProf.multi_cabang === false) {
+            liveBranches = ['ONS-01'];
+          }
+          if (cfgFromProf && typeof cfgFromProf === 'object' && typeof cfgFromProf.multi_cabang === 'boolean' && typeof localStorage !== 'undefined') {
+            try { localStorage.setItem(extraBrKey, JSON.stringify(liveBranches)); } catch (_) {}
+          }
+        }
+
+        st.multiCabangAktif = Boolean(liveMulti);
+        st.branchesList = liveBranches.slice();
+        st.storeBranches = Array.isArray(liveData && liveData.store_branches)
+          ? liveData.store_branches.slice()
+          : liveBranches.slice();
+      }
+
+      function _resetCartsAndRestoreFromLive(st) {
+        if (!st) return;
+        st.carts = [
+          { id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }
+        ];
+        st.activeCartIdx = 0;
+        st.posSearchQ = '';
+        st.posFilterGol = '';
+        st._forcePosCartRestore = true;
+        if (typeof window.posRestoreCarts === 'function') {
+          try { window.posRestoreCarts({ force: true }); } catch (_) {}
+        }
+      }
+
       window.refreshLiveFromCloud = async function (withSkeleton) {
         const st = ONSStore && ONSStore.AppState;
         if (st && st._isLocalBackupPreview) {
@@ -2750,22 +2838,41 @@
             : true;
           if (!ok) return;
           if (withSkeleton && typeof window.showViewSkeleton === 'function') window.showViewSkeleton();
-          if (typeof window.bootLoadState === 'function') {
-            await window.bootLoadState({ force: true, exitBackupPreview: true });
-          } else {
-            st._isLocalBackupPreview = false;
-            st._backupPreviewBranch = '';
-            st._previewBackupStorage = null;
+          try {
+            if (typeof window.bootLoadState === 'function') {
+              await window.bootLoadState({ force: true, exitBackupPreview: true, rethrow: true, alwaysRender: !!withSkeleton });
+            } else {
+              st._isLocalBackupPreview = false;
+              st._backupPreviewBranch = '';
+              st._previewBackupStorage = null;
+              _rehydrateHostLiveFlagsFromStorage(null);
+              if (typeof window.onsResetViewDrafts === 'function') window.onsResetViewDrafts();
+              _resetCartsAndRestoreFromLive(st);
+              if (typeof window.renderApp === 'function') window.renderApp();
+            }
+            if (st.user && window.toast) window.toast('Data berhasil disegarkan', 'ok');
+          } catch (e) {
             if (typeof window.renderApp === 'function') window.renderApp();
+            if (window.toast) window.toast('Gagal memuat data live dari cloud: ' + ((e && e.message) || e || 'koneksi terganggu'), 'err');
           }
-          if (window.toast) window.toast('Data berhasil disegarkan', 'ok');
           return;
         }
         if (withSkeleton && typeof window.showViewSkeleton === 'function') window.showViewSkeleton();
         const runLoad = async () => {
-          if (typeof window.bootLoadState === 'function') await window.bootLoadState(true);
-          else if (typeof window.renderApp === 'function') window.renderApp();
-          if (window.toast) window.toast('Data berhasil disegarkan', 'ok');
+          try {
+            if (typeof window.bootLoadState === 'function') {
+              await window.bootLoadState({ force: true, rethrow: true, alwaysRender: !!withSkeleton });
+            } else if (typeof window.renderApp === 'function') {
+              window.renderApp();
+            }
+            if (withSkeleton && !(ONSApi && ONSApi.getSession && ONSApi.getSession() && ONSApi.getSession().token) && typeof window.renderApp === 'function') {
+              window.renderApp();
+            }
+            if ((!st || st.user) && window.toast) window.toast('Data berhasil disegarkan', 'ok');
+          } catch (e) {
+            if (typeof window.renderApp === 'function') window.renderApp();
+            if (window.toast) window.toast('Gagal memuat data live dari cloud: ' + ((e && e.message) || e || 'koneksi terganggu'), 'err');
+          }
         };
         if (withSkeleton) {
           return new Promise((resolve) => {
@@ -2801,6 +2908,8 @@
         const _wasLocalBackupPreview = Boolean(st && st._isLocalBackupPreview);
         const _prevBackupPreviewBranch = st ? (st._backupPreviewBranch || '') : '';
         const _prevPreviewBackupStorage = st ? (st._previewBackupStorage || null) : null;
+        const _prevCabangIdBoot = st ? st.cabangId : 'ONS-01';
+        const _prevUserBoot = st ? st.user : null;
         if (st && opts.exitBackupPreview) {
           _clearPendingLiveSnapTimer();
           st._isLocalBackupPreview = false;
@@ -2809,10 +2918,14 @@
         }
         const ses = ONSApi.getSession();
         if (!ses || !ses.token) {
-          if (st && _wasLocalBackupPreview) {
-            st._isLocalBackupPreview = true;
-            st._backupPreviewBranch = _prevBackupPreviewBranch;
-            st._previewBackupStorage = _prevPreviewBackupStorage;
+          if (st) {
+            st.cabangId = _prevCabangIdBoot;
+            st.user = _prevUserBoot;
+            if (_wasLocalBackupPreview) {
+              st._isLocalBackupPreview = true;
+              st._backupPreviewBranch = _prevBackupPreviewBranch;
+              st._previewBackupStorage = _prevPreviewBackupStorage;
+            }
           }
           return;
         }
@@ -2877,6 +2990,19 @@
           const unchanged = st.booted && renderedDigest && liveDigest === renderedDigest;
           const _wasKonsStaleBeforeBoot = Boolean(st && st._konsinyasiSummaryStale);
           _clearPendingLiveSnapTimer();
+          if (st && _wasLocalBackupPreview) {
+            if (typeof window.onsResetViewDrafts === 'function') window.onsResetViewDrafts();
+            _rehydrateHostLiveFlagsFromStorage(live);
+            if (typeof ONSStore.loadCachedProfile === 'function') st.storeProfile = ONSStore.loadCachedProfile();
+            st.storeSettings = null;
+            if (typeof ONSStore.getStoreSettings === 'function') ONSStore.getStoreSettings();
+            if (typeof ONSStore.loadCachedAuditSystem === 'function') st.auditSystem = ONSStore.loadCachedAuditSystem(st.cabangId || 'ONS-01');
+            st.sharedSync = {};
+            st.crmKontak = [];
+            st.antrianNotif = [];
+            if (typeof window.renderCrmWaView === 'function') window.renderCrmWaView._autoFetched = false;
+            if (typeof window.renderOmnichannelView === 'function') window.renderOmnichannelView._autoFetched = false;
+          }
           const okLive = applyBootPayload(live);
           if (okLive === false) {
             if (typeof window.logoutUser === 'function') {
@@ -2886,13 +3012,17 @@
           }
           _appliedLiveInBoot = true;
           st.booted = true;
-          if (!unchanged || _wasLocalBackupPreview || (_wasKonsStaleBeforeBoot && !st._konsinyasiSummaryStale)) {
+          if (st && _wasLocalBackupPreview) {
+            _rehydrateHostLiveFlagsFromStorage(live);
+            _resetCartsAndRestoreFromLive(st);
+          }
+          if (!unchanged || _wasLocalBackupPreview || opts.alwaysRender || (_wasKonsStaleBeforeBoot && !st._konsinyasiSummaryStale)) {
             const winY = typeof window.scrollY === 'number' ? window.scrollY : 0;
             const prevSlot = document.getElementById('mainViewSlot');
             const slotScroll = prevSlot ? prevSlot.scrollTop : 0;
             const activeTag = document.activeElement && document.activeElement.tagName;
             const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
-            if (!(opts.background && isTyping)) {
+            if (!(opts.background && isTyping) || _wasLocalBackupPreview) {
               window.renderApp();
               if (typeof requestAnimationFrame === 'function') {
                 requestAnimationFrame(() => {
@@ -2913,10 +3043,14 @@
             }).catch(() => {});
           }
         } catch (err) {
-          if (st && _wasLocalBackupPreview && !_appliedLiveInBoot) {
-            st._isLocalBackupPreview = true;
-            st._backupPreviewBranch = _prevBackupPreviewBranch;
-            st._previewBackupStorage = _prevPreviewBackupStorage;
+          if (st && !_appliedLiveInBoot && !_bootIsStale()) {
+            st.cabangId = _prevCabangIdBoot;
+            st.user = _prevUserBoot;
+            if (_wasLocalBackupPreview) {
+              st._isLocalBackupPreview = true;
+              st._backupPreviewBranch = _prevBackupPreviewBranch;
+              st._previewBackupStorage = _prevPreviewBackupStorage;
+            }
           }
           if (!cached && !st.booted) toast('Gagal memuat state: ' + err.message, 'err');
           if (opts.rethrow) throw err;
@@ -3294,6 +3428,10 @@
         st._isLocalBackupPreview = false;
         st._backupPreviewBranch = '';
         st._previewBackupStorage = null;
+        _rehydrateHostLiveFlagsFromStorage(null);
+        if (typeof ONSStore.loadCachedProfile === 'function') st.storeProfile = ONSStore.loadCachedProfile();
+        st.storeSettings = null;
+        if (typeof ONSStore.getStoreSettings === 'function') ONSStore.getStoreSettings();
         st.erxSignedToken = '';
         st.vaultLinks = null;
         st.schemaSync = null;
@@ -3990,10 +4128,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.170.0):
+       * Lazy Module Loader ERP (v18.171.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.170.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.171.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -5175,7 +5313,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.170.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.171.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

@@ -1386,7 +1386,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.170.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.171.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1984,6 +1984,21 @@
   let dashKpiYear = ((S() && S().witaYmd ? S().witaYmd(0) : '').slice(0, 4)) || String(new Date().getFullYear());
 
   const DASH_LOST_SALES_KEY = 'ons_lost_sales_v10';
+  function _readPosLsOrPreview(key) {
+    const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) {
+      const map = st._previewBackupStorage;
+      if (map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, key) && map[key] !== null && map[key] !== undefined) {
+        return String(map[key]);
+      }
+      return null;
+    }
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+    } catch (_) {
+      return null;
+    }
+  }
   function _saveDashLostSales(arr, limit) {
     if (S() && S().AppState && S().AppState._isLocalBackupPreview) return false;
     const next = (limit && limit > 0) ? (arr || []).slice(-limit) : (arr || []);
@@ -2060,11 +2075,18 @@
   function _getDashLostSales(range) {
     let arr = [];
     try {
-      const parsed = JSON.parse(localStorage.getItem(DASH_LOST_SALES_KEY) || 'null');
-      if (Array.isArray(parsed)) arr = parsed;
+      const st = S() && S().AppState;
+      const raw = _readPosLsOrPreview(DASH_LOST_SALES_KEY) || (st && st._isLocalBackupPreview ? _readPosLsOrPreview('ons_dash_lost_sales_v1') : null);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) arr = parsed;
+      } else if (st && st._isLocalBackupPreview && st.sharedSync && Array.isArray(st.sharedSync.lost_sales)) {
+        arr = st.sharedSync.lost_sales;
+      }
     } catch (e) {}
     return range ? arr.filter((ls) => !ls.tanggal || _inDashRange(ls.tanggal, range)) : arr;
   }
+  global._getDashLostSales = _getDashLostSales;
 
   function _computeDashInventoryStatus(st, cabId) {
     const obatArr = st.masterObat || [];
@@ -3747,7 +3769,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.170.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.171.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -6907,8 +6929,16 @@
   const CASH_DRAWER_TX_KEY = 'ons_cash_drawer_tx_v1';
   function _getCashDrawerTx() {
     try {
-      const raw = localStorage.getItem(CASH_DRAWER_TX_KEY);
-      return raw ? JSON.parse(raw) : [];
+      const st = S() && S().AppState;
+      const raw = _readPosLsOrPreview(CASH_DRAWER_TX_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      }
+      if (st && st._isLocalBackupPreview && st.sharedSync && Array.isArray(st.sharedSync.cash_drawer_tx)) {
+        return st.sharedSync.cash_drawer_tx;
+      }
+      return [];
     } catch (e) { return []; }
   }
   function _saveCashDrawerTx(list) {
@@ -7795,8 +7825,9 @@
     const key = _getPosCartScopeKey();
     const st = S() && S().AppState;
     if (!key || !st) return false;
-    const isPreviewStorage = Boolean(st._isLocalBackupPreview && st._previewBackupStorage && typeof st._previewBackupStorage === 'object');
-    if (!isPreviewStorage && typeof localStorage === 'undefined') return false;
+    const isPreview = Boolean(st._isLocalBackupPreview);
+    const hasPreviewStorage = Boolean(isPreview && st._previewBackupStorage && typeof st._previewBackupStorage === 'object');
+    if (!isPreview && typeof localStorage === 'undefined') return false;
     const force = Boolean((opts && opts.force) || st._forcePosCartRestore);
     if (st._forcePosCartRestore) st._forcePosCartRestore = false;
     if (!force && !_isDefaultEmptyPosCartList(st.carts)) {
@@ -7804,8 +7835,8 @@
       return false;
     }
     try {
-      const raw = isPreviewStorage
-        ? ((Object.prototype.hasOwnProperty.call(st._previewBackupStorage, key) && st._previewBackupStorage[key] !== null && st._previewBackupStorage[key] !== undefined)
+      const raw = isPreview
+        ? ((hasPreviewStorage && Object.prototype.hasOwnProperty.call(st._previewBackupStorage, key) && st._previewBackupStorage[key] !== null && st._previewBackupStorage[key] !== undefined)
             ? String(st._previewBackupStorage[key])
             : null)
         : localStorage.getItem(key);

@@ -352,32 +352,45 @@
   ];
   const LOST_SALES_KEY = 'ons_lost_sales_v10';
 
-  let racikanState = {
-    jumlahBungkus: 10,
-    jasaRacik: 7500,
-    embalase: 2500,
-    ingredients: []
-  };
-  let etiketDraft = {
-    jenis: 'putih',
-    pasien: 'Tn. Bambang Suryono',
-    obat: 'Amoxicillin 500mg / Racikan',
-    aturan: '3 x 1 Sehari (Sesudah Makan)'
-  };
-  let mesoState = {
-    pasien: 'Tn. Bambang Suryono',
-    obat: 'Captopril 25mg',
-    gejala: 'Batuk kering persisten / Ruam alergi ringan',
-    scores: [0, 2, 1, 0, 0, 0, 0, 0, 0, 0]
-  };
-  let pioState = {
-    pasien: 'Tn. Bambang Suryono',
-    noWa: '081234567890',
-    idMember: 'MBR-001',
-    itemsText: 'Amoxicillin 500mg (3x1 sesudah makan)\nParacetamol 500mg (Bila demam)\nAmlodipine 10mg (1x1 pagi hari)',
-    jadwalKeys: ['PAGI', 'SIANG', 'MALAM'],
-    catatan: 'Habiskan antibiotik hingga tuntas. Hindari konsumsi kopi berlebih bersamaan.'
-  };
+  function _createDefaultRacikanState() {
+    return {
+      jumlahBungkus: 10,
+      jasaRacik: 7500,
+      embalase: 2500,
+      ingredients: []
+    };
+  }
+  function _createDefaultEtiketDraft() {
+    return {
+      jenis: 'putih',
+      pasien: 'Tn. Bambang Suryono',
+      obat: 'Amoxicillin 500mg / Racikan',
+      aturan: '3 x 1 Sehari (Sesudah Makan)'
+    };
+  }
+  function _createDefaultMesoState() {
+    return {
+      pasien: 'Tn. Bambang Suryono',
+      obat: 'Captopril 25mg',
+      gejala: 'Batuk kering persisten / Ruam alergi ringan',
+      scores: [0, 2, 1, 0, 0, 0, 0, 0, 0, 0]
+    };
+  }
+  function _createDefaultPioState() {
+    return {
+      pasien: 'Tn. Bambang Suryono',
+      noWa: '081234567890',
+      idMember: 'MBR-001',
+      itemsText: 'Amoxicillin 500mg (3x1 sesudah makan)\nParacetamol 500mg (Bila demam)\nAmlodipine 10mg (1x1 pagi hari)',
+      jadwalKeys: ['PAGI', 'SIANG', 'MALAM'],
+      catatan: 'Habiskan antibiotik hingga tuntas. Hindari konsumsi kopi berlebih bersamaan.'
+    };
+  }
+
+  let racikanState = _createDefaultRacikanState();
+  let etiketDraft = _createDefaultEtiketDraft();
+  let mesoState = _createDefaultMesoState();
+  let pioState = _createDefaultPioState();
   const NARANJO_CRITERIA = [
     { label: '1. Ada laporan reaksi serupa sebelumnya di literatur ilmiah?', pts: 1 },
     { label: '2. Reaksi muncul setelah obat yang dicurigai diberikan?', pts: 2 },
@@ -1372,44 +1385,49 @@
   }
 ];
 
-  let dosageState = {
-    modeHitung: 'BB', // BB | USIA | BSA | INFUS | GINJAL
-    kategoriFilter: 'SEMUA',
-    searchPresetQ: '',
-    expandedPresets: false,
-    idMember: '',
-    pasienNama: '',
-    noWa: '',
-    beratKg: 12,
-    tinggiCm: 90,
-    usiaTahun: 3,
-    usiaBulan: 0,
-    gender: 'L',
-    presetId: 'tempra-sirup',
-    namaObat: 'Tempra Sirup 160mg/5mL (Paracetamol Anak)',
-    kategori: 'Demam & Nyeri',
-    target: 'Pediatrik (Usia 1 - 6 Tahun)',
-    dosisMinMgPerKg: 10,
-    dosisMaxMgPerKg: 15,
-    dosisHarianMaxMgPerKg: 60,
-    isDailyDoseCalc: false,
-    isSpecialZinc: false,
-    frekuensiHari: 3,
-    jedaJam: 6,
-    waktuMinum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    sediaanBentuk: 'SIRUP',
-    kekuatanMg: 160,
-    volumeSediaanMl: 5,
-    volumeBotolMl: 60,
-    durasiHari: 3,
-    dosisDewasaRef: 500,
-    infusVolMl: 500,
-    infusJam: 8,
-    infusFaktor: 20,
-    serumKreatinin: 1.0,
-    customAturan: '',
-    catatanApoteker: ''
-  };
+  function _createDefaultDosageState() {
+    return {
+      modeHitung: 'BB', // BB | USIA | BSA | INFUS | GINJAL
+      kategoriFilter: 'SEMUA',
+      searchPresetQ: '',
+      expandedPresets: false,
+      idMember: '',
+      pasienNama: '',
+      noWa: '',
+      beratKg: 12,
+      tinggiCm: 90,
+      usiaTahun: 3,
+      usiaBulan: 0,
+      gender: 'L',
+      presetId: 'tempra-sirup',
+      namaObat: 'Tempra Sirup 160mg/5mL (Paracetamol Anak)',
+      kategori: 'Demam & Nyeri',
+      target: 'Pediatrik (Usia 1 - 6 Tahun)',
+      dosisMinMgPerKg: 10,
+      dosisMaxMgPerKg: 15,
+      dosisHarianMaxMgPerKg: 60,
+      isDailyDoseCalc: false,
+      isSpecialZinc: false,
+      frekuensiHari: 3,
+      jedaJam: 6,
+      waktuMinum: 'SESUDAH_MAKAN_ATAU_DEMAM',
+      sediaanBentuk: 'SIRUP',
+      kekuatanMg: 160,
+      volumeSediaanMl: 5,
+      volumeBotolMl: 60,
+      durasiHari: 3,
+      dosisDewasaRef: 500,
+      infusVolMl: 500,
+      infusJam: 8,
+      infusFaktor: 20,
+      serumKreatinin: 1.0,
+      customAturan: '',
+      catatanApoteker: '',
+      _etiketNoResep: ''
+    };
+  }
+
+  let dosageState = _createDefaultDosageState();
 
   function _formatSpoonHelper(ml, bentuk) {
     if (bentuk === 'DROP') return `${ml} mL (pipet tetes)`;
@@ -1701,12 +1719,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     });
   }
 
-  function renderDosageCalculatorTabHtml(isModal) {
-    const st = S().AppState;
-    const curPreset = DOSAGE_PRESETS.find((p) => p.id === dosageState.presetId) || null;
-    const res = computeDosageCalculation(dosageState, curPreset);
-    const waHref = _buildDosageWaUrl(dosageState, res, curPreset);
-
+  function _getDosageCatalogFiltered(catFilter, rawQ) {
     const categories = [
       { id: 'SEMUA', label: 'Semua Obat', count: DOSAGE_PRESETS.length },
       { id: 'Demam & Nyeri', label: 'Demam & Nyeri', count: DOSAGE_PRESETS.filter(p => p.kategori === 'Demam & Nyeri').length },
@@ -1715,10 +1728,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       { id: 'Pencernaan & Mual', label: 'Pencernaan & Mual', count: DOSAGE_PRESETS.filter(p => p.kategori === 'Pencernaan & Mual').length },
       { id: 'Alergi & Imun', label: 'Alergi & Imun', count: DOSAGE_PRESETS.filter(p => p.kategori === 'Alergi & Imun').length }
     ];
-
-    const currentCat = dosageState.kategoriFilter || 'SEMUA';
-    const searchQ = String(dosageState.searchPresetQ || '').toLowerCase().trim();
-
+    const currentCat = catFilter || 'SEMUA';
+    const searchQ = String(rawQ || '').toLowerCase().trim();
     const filteredPresets = DOSAGE_PRESETS.filter((p) => {
       if (currentCat !== 'SEMUA' && p.kategori !== currentCat) return false;
       if (searchQ) {
@@ -1727,33 +1738,26 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }
       return true;
     });
+    return { categories, currentCat, searchQ, filteredPresets };
+  }
 
-    const isExpandedCatalog = Boolean(dosageState.expandedPresets);
+  function _renderDosageSearchClearBtnHtml(hasQuery, isModal) {
+    if (!hasQuery) return '';
+    return `<button type="button" onclick="window.filterDosagePresetsLive('', ${isModal ? 'true' : 'false'})" aria-label="Bersihkan pencarian" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 text-xs font-bold leading-none">&times;</button>`;
+  }
 
-    return `<div class="space-y-4 text-xs">
-      <!-- Enterprise Clinical Preset Selector -->
-      <div class="ons-dosage-catalog">
-        <div class="ons-dosage-header">
-          <div class="ons-dosage-title-wrap">
-            <div class="ons-dosage-icon-box" aria-hidden="true">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
-            </div>
-            <h2 class="ons-dosage-title">Kalkulator Dosis Obat &amp; Rekomendasi Klinis Apoteker</h2>
-            <span class="ons-dosage-count-pill">${DOSAGE_PRESETS.length} Sediaan</span>
-          </div>
-          <div class="ons-dosage-controls">
-            <div class="ons-dosage-search-wrap">
-              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input id="calcPresetSearchInput" type="text" class="ons-dosage-search-input" placeholder="Cari obat, merk, atau kandungan..." value="${S().esc(dosageState.searchPresetQ)}" oninput="window.filterDosagePresetsLive(this.value, ${isModal ? 'true' : 'false'})"/>
-              ${dosageState.searchPresetQ ? `<button type="button" onclick="window.filterDosagePresetsLive('', ${isModal ? 'true' : 'false'})" aria-label="Bersihkan pencarian" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 text-xs font-bold leading-none">&times;</button>` : ''}
-            </div>
-            ${filteredPresets.length > 11 ? `<button type="button" onclick="window.toggleDosagePresetExpand(${isModal ? 'true' : 'false'})" class="ons-dosage-expand-btn" aria-expanded="${isExpandedCatalog ? 'true' : 'false'}">
-              <span>${isExpandedCatalog ? 'Ringkas' : 'Lihat Semua (' + filteredPresets.length + ')'}</span>
+  function _renderDosageExpandBtnHtml(filteredLen, isExpandedCatalog, isModal) {
+    if (filteredLen <= 11) return '';
+    return `<button type="button" onclick="window.toggleDosagePresetExpand(${isModal ? 'true' : 'false'})" class="ons-dosage-expand-btn" aria-expanded="${isExpandedCatalog ? 'true' : 'false'}">
+              <span>${isExpandedCatalog ? 'Ringkas' : 'Lihat Semua (' + filteredLen + ')'}</span>
               <svg class="w-3.5 h-3.5 ons-dosage-expand-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>` : ''}
-          </div>
-        </div>
+            </button>`;
+  }
 
+  function _renderDosageCatalogFilterAreaHtml(catData, isModal) {
+    const { categories, currentCat, searchQ, filteredPresets } = catData;
+    const isExpandedCatalog = Boolean(dosageState.expandedPresets);
+    return `
         <!-- Kategori Filter Chips -->
         <div class="ons-dosage-catbar">
           <span class="ons-dosage-catlabel">Kategori:</span>
@@ -1794,7 +1798,41 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               </div>
             </button>
           </div>
+        </div>`;
+  }
+
+  function renderDosageCalculatorTabHtml(isModal) {
+    const st = S().AppState;
+    const curPreset = DOSAGE_PRESETS.find((p) => p.id === dosageState.presetId) || null;
+    const res = computeDosageCalculation(dosageState, curPreset);
+    const waHref = _buildDosageWaUrl(dosageState, res, curPreset);
+
+    const catData = _getDosageCatalogFiltered(dosageState.kategoriFilter, dosageState.searchPresetQ);
+    const { filteredPresets } = catData;
+    const isExpandedCatalog = Boolean(dosageState.expandedPresets);
+
+    return `<div class="space-y-4 text-xs">
+      <!-- Enterprise Clinical Preset Selector -->
+      <div class="ons-dosage-catalog">
+        <div class="ons-dosage-header">
+          <div class="ons-dosage-title-wrap">
+            <div class="ons-dosage-icon-box" aria-hidden="true">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
+            </div>
+            <h2 class="ons-dosage-title">Kalkulator Dosis Obat &amp; Rekomendasi Klinis Apoteker</h2>
+            <span class="ons-dosage-count-pill">${DOSAGE_PRESETS.length} Sediaan</span>
+          </div>
+          <div class="ons-dosage-controls">
+            <div class="ons-dosage-search-wrap">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="calcPresetSearchInput" type="text" class="ons-dosage-search-input" placeholder="Cari obat, merk, atau kandungan..." value="${S().esc(dosageState.searchPresetQ)}" oninput="window.filterDosagePresetsLive(this.value, ${isModal ? 'true' : 'false'})"/>
+              <span id="onsDosageClearSlot">${_renderDosageSearchClearBtnHtml(Boolean(dosageState.searchPresetQ), isModal)}</span>
+            </div>
+            <span id="onsDosageExpandSlot" class="${filteredPresets.length > 11 ? 'inline-flex' : 'hidden'}">${_renderDosageExpandBtnHtml(filteredPresets.length, isExpandedCatalog, isModal)}</span>
+          </div>
         </div>
+
+        <div id="onsDosageCatalogFilterArea">${_renderDosageCatalogFilterAreaHtml(catData, isModal)}</div>
       </div>
 
       <!-- Mode Perhitungan Sub-Bar -->
@@ -11394,10 +11432,20 @@ S. 2 dd 1 tab p.c
   }
 
   function _getLostSales() {
+    const st = S() && S().AppState;
+    const isPreview = Boolean(st && st._isLocalBackupPreview);
     try {
-      const arr = JSON.parse(localStorage.getItem(LOST_SALES_KEY) || 'null');
-      if (Array.isArray(arr)) return arr;
+      const raw = _readStorageOrPreviewFin(LOST_SALES_KEY) || (isPreview ? _readStorageOrPreviewFin('ons_dash_lost_sales_v1') : null);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr) && (arr.length || !(st && st.sharedSync && Array.isArray(st.sharedSync.lost_sales) && st.sharedSync.lost_sales.length))) {
+          return arr;
+        }
+      }
     } catch (e) {}
+    if (st && st.sharedSync && Array.isArray(st.sharedSync.lost_sales)) {
+      return st.sharedSync.lost_sales.map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
+    }
     return [];
   }
 
@@ -12655,6 +12703,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.addLostSaleNow = async () => {
+    if (_isPreviewReadOnlyFin()) return;
     const nama = (document.getElementById('lsNama') || {}).value || '';
     if (!nama.trim()) return global.toast('Tulis nama obat yang ditanyakan pasien.', 'warn');
     const rawVal = (document.getElementById('lsQty') || {}).value;
@@ -14199,15 +14248,22 @@ S. 2 dd 1 tab p.c
   }
 
   function _getRolePermsOverridesMap() {
-    const cfgSync = S().AppState && S().AppState.storeSettings;
-    if (cfgSync && cfgSync.role_perms_overrides && typeof cfgSync.role_perms_overrides === 'object') {
+    const st = S() && S().AppState;
+    const cfgSync = st && st.storeSettings;
+    if (cfgSync && cfgSync.role_perms_overrides && typeof cfgSync.role_perms_overrides === 'object' && !Array.isArray(cfgSync.role_perms_overrides)) {
       return cfgSync.role_perms_overrides;
     }
-    try {
-      return JSON.parse(localStorage.getItem('ons_role_perms_overrides') || '{}') || {};
-    } catch (_) {
-      return {};
+    if (st && st.sharedSync && st.sharedSync.role_perms_overrides && typeof st.sharedSync.role_perms_overrides === 'object' && !Array.isArray(st.sharedSync.role_perms_overrides)) {
+      return st.sharedSync.role_perms_overrides;
     }
+    try {
+      const raw = _readStorageOrPreviewFin('ons_role_perms_overrides');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+      }
+    } catch (_) {}
+    return {};
   }
 
   function _resolveRoleBasePerms(internalRole, matchedCustom) {
@@ -14231,13 +14287,18 @@ S. 2 dd 1 tab p.c
   }
 
   function getCustomRoles() {
-    const cfgSync = S().AppState && S().AppState.storeSettings;
+    const st = S() && S().AppState;
+    const cfgSync = st && st.storeSettings;
     if (cfgSync && Array.isArray(cfgSync.custom_roles)) {
       customRolesList = cfgSync.custom_roles.slice();
       return customRolesList;
     }
+    if (st && st.sharedSync && Array.isArray(st.sharedSync.custom_roles)) {
+      customRolesList = st.sharedSync.custom_roles.slice();
+      return customRolesList;
+    }
     try {
-      const raw = localStorage.getItem('ons_custom_roles');
+      const raw = _readStorageOrPreviewFin('ons_custom_roles');
       if (raw !== null && raw !== undefined) {
         const saved = JSON.parse(raw || '[]');
         if (Array.isArray(saved)) {
@@ -14246,6 +14307,10 @@ S. 2 dd 1 tab p.c
         }
       }
     } catch (e) {}
+    if (st && st._isLocalBackupPreview) {
+      customRolesList = [];
+      return customRolesList;
+    }
     if (!customRolesList) customRolesList = [];
     return customRolesList;
   }
@@ -18571,6 +18636,7 @@ S. 2 dd 1 tab p.c
   }
 
   global.deleteRoleConfirm = (targetRoleId) => withInflightLock('deleteRoleConfirm', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (S().getRole && S().getRole() !== 'Pemilik') {
       global.toast('Akses dibatasi: hanya Pemilik yang dapat menghapus peran akses.', 'warn');
       return;
@@ -19731,6 +19797,7 @@ S. 2 dd 1 tab p.c
   }
 
   global.saveRoleMatrixFromModal = () => withInflightLock('saveRoleMatrixFromModal', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (S().getRole && S().getRole() !== 'Pemilik') {
       global.toast('Akses dibatasi: hanya Pemilik yang dapat mengubah matriks peran & hak akses.', 'warn');
       return;
@@ -20906,13 +20973,20 @@ S. 2 dd 1 tab p.c
   let activePayMdrType = '%';
 
   function getPaymentChannelsList() {
+    const st = S() && S().AppState;
     try {
-      const raw = localStorage.getItem('ons_payment_channels_v1');
+      const raw = _readStorageOrPreviewFin('ons_payment_channels_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed;
       }
     } catch (e) {}
+    if (st && st.storeSettings && Array.isArray(st.storeSettings.payment_channels)) {
+      return st.storeSettings.payment_channels.map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
+    }
+    if (st && st.sharedSync && Array.isArray(st.sharedSync.payment_channels)) {
+      return st.sharedSync.payment_channels.map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
+    }
     return [
       { id: 'PAY-001', nama: 'Tunai', deskripsi: 'Pembayaran tunai langsung di kasir', mdr_type: '%', mdr_val: 0, min_tx: 0, is_asuransi: false, target_akun: 'Kas Utama', status: 'Aktif' },
       { id: 'PAY-002', nama: 'Transfer Bank', deskripsi: 'Transfer via VA / Rekening Bank Apotek', mdr_type: '%', mdr_val: 0, min_tx: 10000, is_asuransi: false, target_akun: 'Bank Mandiri', status: 'Aktif' },
@@ -20923,6 +20997,7 @@ S. 2 dd 1 tab p.c
   }
 
   function savePaymentChannelsList(list) {
+    if (_isPreviewReadOnlyFin()) return Promise.reject(new Error(_PREVIEW_READONLY_MSG_FIN));
     try {
       localStorage.setItem('ons_payment_channels_v1', JSON.stringify(list));
     } catch (e) {}
@@ -21080,6 +21155,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.savePaymentChannelFromModal = () => withInflightLock('savePaymentChannelFromModal', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     let prevPayRaw = null;
     let prevPayCaptured = false;
     let prevPaySettings = null;
@@ -21220,6 +21296,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.deletePaymentChannelConfirm = (targetId) => withInflightLock('deletePaymentChannelConfirm:' + targetId, async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (!['Pemilik', 'APJ'].includes(S().getRole())) {
       return global.toast('Akses dibatasi: hanya Pemilik/APJ yang dapat menghapus metode pembayaran.', 'warn');
     }
@@ -22083,7 +22160,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.170.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.171.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -24705,21 +24782,47 @@ S. 2 dd 1 tab p.c
                 }
               } catch (_) {}
             }
-          } else if (preview && preview.storage && S().AppState.storeSettings && typeof S().setStoreSettings === 'function') {
-            const rolePatch = {};
-            if (Object.prototype.hasOwnProperty.call(preview.storage, 'ons_custom_roles')) {
-              try {
-                const parsedRoles = JSON.parse(String(preview.storage.ons_custom_roles || '[]'));
-                if (Array.isArray(parsedRoles)) rolePatch.custom_roles = parsedRoles;
-              } catch (_) {}
+          }
+          if (preview && preview.storage && typeof preview.storage === 'object') {
+            if (!S().AppState.storeSettings && typeof S().getStoreSettings === 'function') {
+              try { S().getStoreSettings(); } catch (_) {}
             }
-            if (Object.prototype.hasOwnProperty.call(preview.storage, 'ons_role_perms_overrides')) {
-              try {
-                const parsedOvr = JSON.parse(String(preview.storage.ons_role_perms_overrides || '{}'));
-                if (parsedOvr && typeof parsedOvr === 'object' && !Array.isArray(parsedOvr)) rolePatch.role_perms_overrides = parsedOvr;
-              } catch (_) {}
+            const curCfg = S().AppState.storeSettings;
+            if (curCfg && typeof S().setStoreSettings === 'function') {
+              const rolePatch = {};
+              if (
+                !Array.isArray(curCfg.custom_roles) &&
+                Object.prototype.hasOwnProperty.call(preview.storage, 'ons_custom_roles') &&
+                preview.storage.ons_custom_roles !== null &&
+                preview.storage.ons_custom_roles !== undefined
+              ) {
+                try {
+                  const parsedRoles = typeof preview.storage.ons_custom_roles === 'string'
+                    ? JSON.parse(preview.storage.ons_custom_roles || '[]')
+                    : preview.storage.ons_custom_roles;
+                  if (Array.isArray(parsedRoles)) rolePatch.custom_roles = parsedRoles;
+                } catch (_) {}
+              }
+              const hasCurOvr = Boolean(
+                curCfg.role_perms_overrides &&
+                typeof curCfg.role_perms_overrides === 'object' &&
+                !Array.isArray(curCfg.role_perms_overrides)
+              );
+              if (
+                !hasCurOvr &&
+                Object.prototype.hasOwnProperty.call(preview.storage, 'ons_role_perms_overrides') &&
+                preview.storage.ons_role_perms_overrides !== null &&
+                preview.storage.ons_role_perms_overrides !== undefined
+              ) {
+                try {
+                  const parsedOvr = typeof preview.storage.ons_role_perms_overrides === 'string'
+                    ? JSON.parse(preview.storage.ons_role_perms_overrides || '{}')
+                    : preview.storage.ons_role_perms_overrides;
+                  if (parsedOvr && typeof parsedOvr === 'object' && !Array.isArray(parsedOvr)) rolePatch.role_perms_overrides = parsedOvr;
+                } catch (_) {}
+              }
+              if (Object.keys(rolePatch).length) S().setStoreSettings(rolePatch);
             }
-            if (Object.keys(rolePatch).length) S().setStoreSettings(rolePatch);
           }
         }
         if (typeof _resetCfaModuleCaches === 'function') _resetCfaModuleCaches();
@@ -25940,24 +26043,52 @@ S. 2 dd 1 tab p.c
   };
 
   global.filterDosagePresetsLive = (q, isModal) => {
-    const activeInp = typeof document !== 'undefined' ? document.getElementById('calcPresetSearchInput') : null;
-    const selStart = activeInp && typeof activeInp.selectionStart === 'number' ? activeInp.selectionStart : null;
-    const selEnd = activeInp && typeof activeInp.selectionEnd === 'number' ? activeInp.selectionEnd : null;
     dosageState.searchPresetQ = q || '';
+    const filterArea = typeof document !== 'undefined' ? document.getElementById('onsDosageCatalogFilterArea') : null;
+    const inputEl = typeof document !== 'undefined' ? document.getElementById('calcPresetSearchInput') : null;
+    if (filterArea && inputEl) {
+      const catData = _getDosageCatalogFiltered(dosageState.kategoriFilter, dosageState.searchPresetQ);
+      const isExpandedCatalog = Boolean(dosageState.expandedPresets);
+      if (inputEl.value !== dosageState.searchPresetQ) {
+        inputEl.value = dosageState.searchPresetQ;
+      }
+      const clearSlot = document.getElementById('onsDosageClearSlot');
+      if (clearSlot) {
+        clearSlot.innerHTML = _renderDosageSearchClearBtnHtml(Boolean(dosageState.searchPresetQ), isModal);
+      }
+      const expandSlot = document.getElementById('onsDosageExpandSlot');
+      if (expandSlot) {
+        expandSlot.innerHTML = _renderDosageExpandBtnHtml(catData.filteredPresets.length, isExpandedCatalog, isModal);
+        if (expandSlot.classList && typeof expandSlot.classList.toggle === 'function') {
+          expandSlot.classList.toggle('hidden', catData.filteredPresets.length <= 11);
+          expandSlot.classList.toggle('inline-flex', catData.filteredPresets.length > 11);
+        }
+      }
+      filterArea.innerHTML = _renderDosageCatalogFilterAreaHtml(catData, isModal);
+      if (document.activeElement !== inputEl && typeof inputEl.focus === 'function') {
+        try { inputEl.focus({ preventScroll: true }); } catch (_) { try { inputEl.focus(); } catch (_2) {} }
+        try {
+          const len = String(inputEl.value || '').length;
+          if (typeof inputEl.setSelectionRange === 'function') inputEl.setSelectionRange(len, len);
+        } catch (_3) {}
+      }
+      return;
+    }
+
+    const selStart = inputEl && typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : null;
+    const selEnd = inputEl && typeof inputEl.selectionEnd === 'number' ? inputEl.selectionEnd : null;
     if (isModal) {
       global.openDosageCalculatorModal();
     } else {
       global.renderActiveView();
     }
-    setTimeout(() => {
-      const el = document.getElementById('calcPresetSearchInput');
-      if (el) {
-        el.focus();
-        const posS = selStart !== null ? Math.min(selStart, el.value.length) : el.value.length;
-        const posE = selEnd !== null ? Math.min(selEnd, el.value.length) : el.value.length;
-        try { el.setSelectionRange(posS, posE); } catch (_) {}
-      }
-    }, 10);
+    const elAfter = typeof document !== 'undefined' ? document.getElementById('calcPresetSearchInput') : null;
+    if (elAfter && typeof elAfter.focus === 'function') {
+      try { elAfter.focus({ preventScroll: true }); } catch (_) { try { elAfter.focus(); } catch (_2) {} }
+      const posS = selStart !== null ? Math.min(selStart, elAfter.value.length) : elAfter.value.length;
+      const posE = selEnd !== null ? Math.min(selEnd, elAfter.value.length) : elAfter.value.length;
+      try { if (typeof elAfter.setSelectionRange === 'function') elAfter.setSelectionRange(posS, posE); } catch (_) {}
+    }
   };
 
   global.quickSetDosageAge = (th, bb, isModal) => {
@@ -26069,7 +26200,7 @@ S. 2 dd 1 tab p.c
     const noResep = String(keepNoResep || ('ETK-' + Date.now().toString().slice(-6))).trim();
     dosageState._etiketNoResep = noResep;
 
-    S().openModal(`<div class="ons-ws-modal max-w-lg mx-auto" data-ws-custom="1">
+    S().openModal(`<div class="ons-ws-modal is-full" data-ws-custom="1">
       <div class="ons-ws-topbar border-b pb-2.5">
         <div class="flex items-center gap-1.5">
           <h3 class="font-extrabold text-base flex items-center gap-1.5" style="color:var(--ons-primary)">
@@ -26080,7 +26211,8 @@ S. 2 dd 1 tab p.c
         <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-sm font-bold">&times;</button>
       </div>
 
-      <div class="p-4 space-y-4">
+      <div class="ons-ws-pane p-4 space-y-4 overflow-y-auto">
+        <div class="max-w-lg mx-auto space-y-4">
         <!-- Pilihan Tipe Etiket (Putih / Biru) -->
         <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl border bg-slate-50 dark:bg-slate-900/50" style="border-color:var(--ons-border)">
           <span class="text-xs font-bold text-slate-700 dark:text-slate-300">Jenis Etiket:</span>
@@ -26089,7 +26221,7 @@ S. 2 dd 1 tab p.c
               <span class="w-2.5 h-2.5 rounded-full bg-white border border-slate-500 inline-block shrink-0"></span> Etiket Putih (Obat Dalam)
             </button>
             <button type="button" onclick="window.openDosageEtiketModal('biru', '${S().escJs(noResep)}')" class="px-3 py-1 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1.5 ${isBiru ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-400' : 'border border-blue-300 dark:border-blue-600 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/40'}">
-              <span class="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white/70 inline-block shrink-0"></span> Etiket Biru (Obat Luar)
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-500 border border-white inline-block shrink-0"></span> Etiket Biru (Obat Luar)
             </button>
           </div>
         </div>
@@ -26139,6 +26271,7 @@ S. 2 dd 1 tab p.c
           <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost px-4 py-2.5 text-xs font-semibold">
             Tutup
           </button>
+        </div>
         </div>
       </div>
     </div>`, '520px');
@@ -26353,7 +26486,57 @@ S. 2 dd 1 tab p.c
       const p = DOSAGE_PRESETS.find((x) => x.id === presetId);
       if (p) _applyDosagePreset(p);
     }
-    S().openModal(`<div class="ons-ws-modal" data-ws-custom="1">
+    const paneEl = typeof document !== 'undefined' ? document.getElementById('onsDosageModalPane') : null;
+    if (paneEl) {
+      const prevPaneScroll = paneEl.scrollTop || 0;
+      const prevGridWrap = typeof paneEl.querySelector === 'function' ? paneEl.querySelector('.ons-dosage-grid-wrap') : null;
+      const prevGridScroll = prevGridWrap ? (prevGridWrap.scrollTop || 0) : 0;
+      const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+      const wasActiveInsidePane = Boolean(
+        activeEl && (
+          typeof paneEl.contains === 'function'
+            ? paneEl.contains(activeEl)
+            : (activeEl.id && typeof paneEl.querySelector === 'function' && paneEl.querySelector('#' + activeEl.id))
+        )
+      );
+      let focusMarker = null;
+      if (wasActiveInsidePane) {
+        if (activeEl.id) focusMarker = { type: 'id', value: activeEl.id };
+        else if (typeof activeEl.getAttribute === 'function') {
+          const onClickAttr = activeEl.getAttribute('onclick');
+          const onChangeAttr = activeEl.getAttribute('onchange');
+          if (onClickAttr) focusMarker = { type: 'onclick', value: onClickAttr };
+          else if (onChangeAttr) focusMarker = { type: 'onchange', value: onChangeAttr };
+        }
+      }
+
+      paneEl.innerHTML = renderDosageCalculatorTabHtml(true);
+      paneEl.scrollTop = prevPaneScroll;
+      const nextGridWrap = typeof paneEl.querySelector === 'function' ? paneEl.querySelector('.ons-dosage-grid-wrap') : null;
+      if (nextGridWrap) nextGridWrap.scrollTop = prevGridScroll;
+
+      if (wasActiveInsidePane && focusMarker) {
+        let targetFocus = null;
+        if (focusMarker.type === 'id') {
+          targetFocus = document.getElementById(focusMarker.value);
+        } else if (typeof paneEl.querySelectorAll === 'function') {
+          const candidates = paneEl.querySelectorAll(`[${focusMarker.type}]`);
+          for (let i = 0; i < candidates.length; i++) {
+            const c = candidates[i];
+            if (c && typeof c.getAttribute === 'function' && c.getAttribute(focusMarker.type) === focusMarker.value) {
+              targetFocus = c;
+              break;
+            }
+          }
+        }
+        if (targetFocus && typeof targetFocus.focus === 'function') {
+          try { targetFocus.focus({ preventScroll: true }); } catch (_) { try { targetFocus.focus(); } catch (_2) {} }
+        }
+      }
+      return;
+    }
+
+    S().openModal(`<div class="ons-ws-modal is-full" data-ws-custom="1">
       <div class="ons-ws-topbar">
         <div class="flex items-center gap-1.5">
           <h3 class="font-extrabold text-base" style="color:var(--ons-primary)">Kalkulator Dosis Obat &amp; Aturan Pakai Klinis</h3>
@@ -26361,7 +26544,7 @@ S. 2 dd 1 tab p.c
         </div>
         <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup &times;</button>
       </div>
-      <div class="ons-ws-pane p-4 max-h-[85vh] overflow-y-auto">${renderDosageCalculatorTabHtml(true)}</div>
+      <div id="onsDosageModalPane" class="ons-ws-pane p-4">${renderDosageCalculatorTabHtml(true)}</div>
     </div>`, 'full');
   };
 
@@ -27432,7 +27615,11 @@ S. 2 dd 1 tab p.c
     global._lastScannedDocText = null;
     global._lastScannedDocPlaceholders = null;
     _lapBeliShowAllDates = false;
-    if (dosageState && typeof dosageState === 'object') dosageState._etiketNoResep = '';
+    dosageState = _createDefaultDosageState();
+    racikanState = _createDefaultRacikanState();
+    etiketDraft = _createDefaultEtiketDraft();
+    mesoState = _createDefaultMesoState();
+    pioState = _createDefaultPioState();
   }
 
   function _snapshotCfaModuleCaches() {
@@ -27480,7 +27667,11 @@ S. 2 dd 1 tab p.c
     const prevScannedDocText = global._lastScannedDocText;
     const prevScannedDocPlaceholders = global._lastScannedDocPlaceholders;
     const prevLapBeliShowAllDates = _lapBeliShowAllDates;
-    const prevEtiketNoResep = (dosageState && typeof dosageState === 'object') ? dosageState._etiketNoResep : undefined;
+    const prevDosageState = JSON.parse(JSON.stringify(dosageState || _createDefaultDosageState()));
+    const prevRacikanState = JSON.parse(JSON.stringify(racikanState || _createDefaultRacikanState()));
+    const prevEtiketDraft = JSON.parse(JSON.stringify(etiketDraft || _createDefaultEtiketDraft()));
+    const prevMesoState = JSON.parse(JSON.stringify(mesoState || _createDefaultMesoState()));
+    const prevPioState = JSON.parse(JSON.stringify(pioState || _createDefaultPioState()));
     return () => {
       billingCache = prevBilling;
       _billingLastTs = prevBillingTs;
@@ -27527,7 +27718,11 @@ S. 2 dd 1 tab p.c
       global._lastScannedDocText = prevScannedDocText;
       global._lastScannedDocPlaceholders = prevScannedDocPlaceholders;
       _lapBeliShowAllDates = prevLapBeliShowAllDates;
-      if (dosageState && typeof dosageState === 'object') dosageState._etiketNoResep = prevEtiketNoResep;
+      dosageState = JSON.parse(JSON.stringify(prevDosageState));
+      racikanState = JSON.parse(JSON.stringify(prevRacikanState));
+      etiketDraft = JSON.parse(JSON.stringify(prevEtiketDraft));
+      mesoState = JSON.parse(JSON.stringify(prevMesoState));
+      pioState = JSON.parse(JSON.stringify(prevPioState));
     };
   }
 
