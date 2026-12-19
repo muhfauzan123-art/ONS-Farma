@@ -1388,7 +1388,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.175.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.176.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1401,11 +1401,11 @@
         <aside class="ons-auth-showcase">
           <div class="ons-auth-showcase-bg" aria-hidden="true">
             <svg class="ons-auth-pattern-svg" viewBox="0 0 460 620" fill="none" preserveAspectRatio="xMidYMid slice">
-              <circle cx="380" cy="70" r="150" stroke="white" stroke-opacity="0.09" stroke-width="1.2"/>
-              <circle cx="380" cy="70" r="95" stroke="white" stroke-opacity="0.12" stroke-width="1"/>
-              <circle cx="65" cy="540" r="145" stroke="#5EEAD4" stroke-opacity="0.14" stroke-width="1.2"/>
-              <path d="M-20 355H92l18-32 24 64 20-48 16 16h125l14-24 18 40 15-16h145" stroke="white" stroke-opacity="0.16" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M352 496h24v-24h16v24h24v16h-24v24h-16v-24h-24z" fill="white" fill-opacity="0.07"/>
+              <circle cx="380" cy="70" r="150" stroke="white" stroke-opacity="0.06" stroke-width="1.2"/>
+              <circle cx="380" cy="70" r="95" stroke="white" stroke-opacity="0.08" stroke-width="1"/>
+              <circle cx="65" cy="540" r="145" stroke="#93C5FD" stroke-opacity="0.09" stroke-width="1.2"/>
+              <path d="M-20 355H92l18-32 24 64 20-48 16 16h125l14-24 18 40 15-16h145" stroke="white" stroke-opacity="0.1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M352 496h24v-24h16v24h24v16h-24v24h-16v-24h-24z" fill="white" fill-opacity="0.05"/>
             </svg>
           </div>
 
@@ -3806,7 +3806,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.175.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.176.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
