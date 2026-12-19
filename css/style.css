@@ -7311,7 +7311,8 @@ html, body {
     position: sticky !important;
     left: auto !important;
     right: auto !important;
-    bottom: 0.65rem !important;
+    bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 42 !important;
     margin: 0.5rem 0 0 0 !important;
   }
   .ons-scanner-fab-host {
@@ -9571,8 +9572,10 @@ html, body {
   .ons-dash-tab-nav > div:first-child::-webkit-scrollbar {
     display: none !important;
   }
+  .ons-subhero-banner h1,
   .ons-subhero-banner h2 {
-    font-size: 1rem !important;
+    font-size: 1.05rem !important;
+    line-height: 1.3 !important;
     overflow-wrap: anywhere !important;
   }
   input[type="date"].ons-input,
@@ -10823,7 +10826,7 @@ html.dark .ons-glance-tile {
 
   /* Baris Biaya POS & Kartu Umum */
   .ons-pos-fee-row {
-    grid-template-columns: minmax(98px, 1fr) minmax(130px, 1.15fr) !important;
+    grid-template-columns: minmax(92px, 0.85fr) minmax(162px, 1.4fr) !important;
     gap: 0.5rem !important;
   }
 
@@ -10865,6 +10868,12 @@ html.dark .ons-glance-tile {
   .ons-ws-modal .ons-table td {
     white-space: normal !important;
     padding: 0.5rem 0.55rem !important;
+  }
+}
+@media (max-width: 379.98px) {
+  .ons-pos-fee-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.35rem !important;
   }
 }
 
@@ -12342,15 +12351,16 @@ html.dark .ons-dosage-cat-count {
   background: #334155;
   color: #CBD5E1;
 }
-/* Precise whole-row viewport: 12px top + 3*70px cards + 2*10px gaps + 12px bottom = 254px (prevents half-cut rows) */
+/* Precise whole-row viewport: 14px top + 3*72px cards + 2*10px gaps + 14px bottom + 2px border = 266px <= 268px (prevents half-cut rows) */
 .ons-dosage-grid-wrap {
   box-sizing: border-box;
   margin-top: 14px;
-  padding: 12px;
+  padding: 14px;
+  scroll-padding-block: 14px;
   border-radius: 14px;
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
-  max-height: 256px;
+  max-height: 268px;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -12378,7 +12388,7 @@ html.dark .ons-dosage-grid-wrap {
 .ons-dosage-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: 70px;
+  grid-auto-rows: 72px;
   gap: 10px;
 }
 @media (max-width: 1200px) {
@@ -12398,7 +12408,7 @@ html.dark .ons-dosage-grid-wrap {
 }
 .ons-dosage-card {
   box-sizing: border-box;
-  height: 70px;
+  height: 72px;
   width: 100%;
   min-width: 0;
   padding: 10px 14px;
@@ -12541,4 +12551,435 @@ html.dark .ons-dosage-card-dose {
 html.dark .ons-dosage-card-form {
   background: #1E293B;
   color: #CBD5E1;
+}
+@media (max-width: 639.98px) {
+  .ons-dosage-controls {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+  .ons-dosage-search-wrap {
+    min-width: 0;
+  }
+  .ons-dosage-catbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .ons-dosage-catbar::-webkit-scrollbar {
+    display: none;
+  }
+  .ons-dosage-catlabel {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .ons-dosage-cat-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 40px;
+  }
+  .ons-dosage-cat-pill.is-active {
+    box-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.28), 0 0 0 2px rgba(29, 78, 216, 0.26);
+  }
+  html.dark .ons-dosage-cat-pill.is-active {
+    box-shadow: 0 3px 10px -2px rgba(37, 99, 235, 0.42), 0 0 0 2px rgba(96, 165, 250, 0.34);
+  }
+}
+
+/* ==========================================================================
+   v18.175.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   ========================================================================== */
+@media (min-width: 640px) {
+  .sm\:w-36 { width: 9rem; }
+  .sm\:w-44 { width: 11rem; }
+  .sm\:w-48 { width: 12rem; }
+  .sm\:w-56 { width: 14rem; }
+  .sm\:w-60 { width: 15rem; }
+  .sm\:w-64 { width: 16rem; }
+  .sm\:max-w-sm { max-width: 24rem; }
+  .sm\:w-auto { width: auto; }
+}
+@media (min-width: 1024px) {
+  .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .lg\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .lg\:col-span-3 { grid-column: span 3 / span 3; }
+  .lg\:col-span-4 { grid-column: span 4 / span 4; }
+  .lg\:col-span-5 { grid-column: span 5 / span 5; }
+  .lg\:col-span-6 { grid-column: span 6 / span 6; }
+  .lg\:col-span-12 { grid-column: span 12 / span 12; }
+}
+@media (min-width: 1280px) {
+  .xl\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .xl\:col-span-3 { grid-column: span 3 / span 3; }
+  .xl\:col-span-4 { grid-column: span 4 / span 4; }
+  .xl\:col-span-6 { grid-column: span 6 / span 6; }
+  .xl\:col-span-8 { grid-column: span 8 / span 8; }
+}
+@media (min-width: 1536px) {
+  .\32xl\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+/* v18.175.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+
+/* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
+:is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
+  background: #1D4ED8 !important;
+  background-image: none !important;
+  border-color: #1D4ED8 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px -2px rgba(29, 78, 216, 0.28) !important;
+}
+:is(#mainViewSlot, .ons-modal-box) .ons-btn-primary:hover:not(:disabled) {
+  background: #1E40AF !important;
+  background-image: none !important;
+  border-color: #1E40AF !important;
+  filter: none !important;
+  box-shadow: 0 4px 14px -2px rgba(30, 64, 175, 0.38) !important;
+}
+html.dark :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
+  background: #2563EB !important;
+  background-image: none !important;
+  border-color: #2563EB !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 10px -2px rgba(37, 99, 235, 0.42) !important;
+}
+html.dark :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary:hover:not(:disabled) {
+  background: #1D4ED8 !important;
+  background-image: none !important;
+  border-color: #1D4ED8 !important;
+}
+:is(#mainViewSlot, .ons-modal-box) .ons-btn-emerald {
+  background: #047857 !important;
+  background-image: none !important;
+  border-color: #047857 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px -2px rgba(4, 120, 87, 0.28) !important;
+}
+:is(#mainViewSlot, .ons-modal-box) .ons-btn-emerald:hover:not(:disabled) {
+  background: #065F46 !important;
+  background-image: none !important;
+  border-color: #065F46 !important;
+  filter: none !important;
+  box-shadow: 0 4px 14px -2px rgba(6, 95, 70, 0.38) !important;
+}
+#mainViewSlot .ons-dash-tab-btn.is-active,
+#mainViewSlot .ons-dash-tab-btn.active {
+  background: #0F172A !important;
+  background-image: none !important;
+  border-color: #0F172A !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.25) !important;
+}
+html.dark #mainViewSlot .ons-dash-tab-btn.is-active,
+html.dark #mainViewSlot .ons-dash-tab-btn.active {
+  background: #1D4ED8 !important;
+  background-image: none !important;
+  border-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+.ons-btn.ons-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  min-width: 34px;
+  min-height: 34px;
+}
+
+/* 2. Layered Dark Mode Card Depth */
+html.dark #mainViewSlot .ons-card,
+html.dark #mainViewSlot .ons-kpi-card,
+html.dark #mainViewSlot .ons-cockpit-card,
+html.dark #mainViewSlot .ons-glance-tile,
+html.dark #mainViewSlot .ons-dash-stat-tile,
+html.dark #mainViewSlot .ons-dash-status-card,
+html.dark #mainViewSlot .ons-subhero-banner,
+html.dark #mainViewSlot .ons-md-kpi,
+html.dark #mainViewSlot .ons-chart-box,
+html.dark #mainViewSlot .ons-pos-card,
+html.dark #mainViewSlot .ons-pos-ticket {
+  background: #111827 !important;
+  border-color: rgba(51, 65, 85, 0.78) !important;
+  border-top-color: rgba(51, 65, 85, 0.78) !important;
+  border-left-color: rgba(51, 65, 85, 0.78) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 4px 16px -4px rgba(0, 0, 0, 0.48) !important;
+}
+html.dark #mainViewSlot .ons-card :is(.ons-card, .ons-chart-box, .ons-dash-stat-tile, .ons-glance-tile, .ons-kpi-card, .ons-pos-card, .ons-pos-fee-panel),
+html.dark #mainViewSlot :is(.ons-pos-fee-panel, .ons-pos-bottom-bar, .ons-subpanel, .ons-inset-box),
+html.dark #mainViewSlot .ons-card > div:is(.bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/80, .dark\:bg-slate-900\/50, .dark\:bg-slate-900\/60, .dark\:bg-slate-900\/70, .dark\:bg-slate-800\/50, .dark\:bg-slate-800\/70),
+html.dark #mainViewSlot .ons-card .grid > div:is(.bg-slate-50, .bg-slate-50\/70, .bg-slate-50\/80, .dark\:bg-slate-900\/50, .dark\:bg-slate-900\/60, .dark\:bg-slate-900\/70, .dark\:bg-slate-800\/50, .dark\:bg-slate-800\/70) {
+  background: #162033 !important;
+  border-color: rgba(51, 65, 85, 0.78) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03) !important;
+}
+
+/* 3. Semantic Alert KPI Variants (Subtle Tinted Cards, Zero Gaudy Borders) */
+#mainViewSlot .ons-kpi-alert-rose,
+#mainViewSlot .ons-card .ons-kpi-alert-rose {
+  background: #FFF1F2 !important;
+  background-image: none !important;
+  border: 1px solid #FECDD3 !important;
+  border-top: 1px solid #FECDD3 !important;
+  border-left: 1px solid #FECDD3 !important;
+}
+html.dark #mainViewSlot .ons-kpi-alert-rose,
+html.dark #mainViewSlot .ons-card .ons-kpi-alert-rose {
+  background: rgba(136, 19, 55, 0.22) !important;
+  border-color: rgba(244, 63, 94, 0.35) !important;
+  border-top-color: rgba(244, 63, 94, 0.35) !important;
+  border-left-color: rgba(244, 63, 94, 0.35) !important;
+}
+#mainViewSlot .ons-kpi-alert-amber,
+#mainViewSlot .ons-card .ons-kpi-alert-amber {
+  background: #FFFBEB !important;
+  background-image: none !important;
+  border: 1px solid #FDE68A !important;
+  border-top: 1px solid #FDE68A !important;
+  border-left: 1px solid #FDE68A !important;
+}
+html.dark #mainViewSlot .ons-kpi-alert-amber,
+html.dark #mainViewSlot .ons-card .ons-kpi-alert-amber {
+  background: rgba(120, 53, 15, 0.22) !important;
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  border-top-color: rgba(245, 158, 11, 0.35) !important;
+  border-left-color: rgba(245, 158, 11, 0.35) !important;
+}
+#mainViewSlot .ons-kpi-alert-emerald,
+#mainViewSlot .ons-card .ons-kpi-alert-emerald {
+  background: #ECFDF5 !important;
+  background-image: none !important;
+  border: 1px solid #A7F3D0 !important;
+  border-top: 1px solid #A7F3D0 !important;
+  border-left: 1px solid #A7F3D0 !important;
+}
+html.dark #mainViewSlot .ons-kpi-alert-emerald,
+html.dark #mainViewSlot .ons-card .ons-kpi-alert-emerald {
+  background: rgba(6, 78, 59, 0.22) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+  border-top-color: rgba(16, 185, 129, 0.35) !important;
+  border-left-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+/* 4. Unified Sub-Menu Pill Rail & Profil Jumpbar */
+#mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
+.ons-dash-tab-nav-inner {
+  display: flex !important;
+  align-items: center;
+  padding: 0.35rem !important;
+  gap: 0.38rem !important;
+  border-radius: 0.9rem;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  min-width: 0;
+  max-width: 100%;
+}
+html.dark #mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
+html.dark .ons-dash-tab-nav-inner {
+  background: #0F172A;
+  border-color: #1E293B;
+}
+.ons-dash-tab-nav-inner .ons-dash-tab-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.ons-prof-jumpbar a {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  #mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
+  .ons-dash-tab-nav-inner {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+  }
+  .ons-prof-jumpbar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    gap: 0.45rem !important;
+  }
+}
+@media (max-width: 767.98px) {
+  #mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner,
+  .ons-dash-tab-nav-inner {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none !important;
+    width: 100% !important;
+  }
+  #mainViewSlot .ons-dash-tab-nav > .ons-dash-tab-nav-inner::-webkit-scrollbar,
+  .ons-dash-tab-nav-inner::-webkit-scrollbar {
+    display: none !important;
+  }
+  .ons-prof-jumpbar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none !important;
+    gap: 0.4rem !important;
+  }
+  .ons-prof-jumpbar::-webkit-scrollbar {
+    display: none !important;
+  }
+}
+
+/* 5. Mobile KPI Font Fix (< 640px) */
+@media (max-width: 639.98px) {
+  #mainViewSlot .ons-cockpit-val,
+  #mainViewSlot .ons-glance-tile-value {
+    font-size: clamp(1rem, 4.1vw, 1.24rem) !important;
+    line-height: 1.22 !important;
+  }
+}
+
+/* 6. Mobile Hero Headline Parity, Full-Width Filter Inputs & Touch Targets (<= 767.98px) */
+@media (max-width: 767.98px) {
+  .ons-subhero-banner h1,
+  .ons-subhero-banner h2 {
+    font-size: 1.05rem !important;
+    line-height: 1.3 !important;
+    overflow-wrap: anywhere !important;
+  }
+  #mainViewSlot .flex.flex-wrap > :is(.w-36, .w-44, .w-48, .w-56, .w-60, .w-64) {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    flex-basis: 100% !important;
+  }
+  #mainViewSlot .ons-btn:not(.ons-btn-icon),
+  #mainViewSlot .ons-btn-sm:not(.ons-btn-icon) {
+    min-height: 40px !important;
+  }
+  #mainViewSlot .ons-btn-xs:not(.ons-btn-icon) {
+    min-height: 38px !important;
+  }
+  #mainViewSlot .ons-tab-btn,
+  #mainViewSlot .ons-dash-tab-btn,
+  #mainViewSlot .ons-quick-pill,
+  #mainViewSlot .ons-dash-hero-btn,
+  #mainViewSlot .ons-quick-denom,
+  #mainViewSlot .ons-pos-chip,
+  #mainViewSlot .ons-pos-bar-tool {
+    min-height: 40px !important;
+  }
+  #mainViewSlot .ons-kas-seg button {
+    min-height: 38px !important;
+  }
+  #mainViewSlot .ons-pos-disc-toggle button {
+    min-width: 38px !important;
+    min-height: 38px !important;
+  }
+  #mainViewSlot .ons-btn.ons-btn-icon {
+    min-width: 34px !important;
+    min-height: 34px !important;
+  }
+  #mainViewSlot .ons-input.h-8,
+  #mainViewSlot .ons-select.h-8 {
+    min-height: 40px !important;
+    height: auto !important;
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+}
+
+/* 7. Table Ergonomics & Sticky First Column */
+#mainViewSlot .ons-table thead th,
+#mainViewSlot .ons-table th {
+  background: #F8FAFC !important;
+  background-image: none !important;
+  color: #475569 !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+  box-shadow: inset 0 -1px 0 #E2E8F0;
+}
+html.dark #mainViewSlot .ons-table thead th,
+html.dark #mainViewSlot .ons-table th {
+  background: #0F172A !important;
+  background-image: none !important;
+  color: #CBD5E1 !important;
+  border-bottom-color: rgba(51, 65, 85, 0.85) !important;
+  box-shadow: inset 0 -1px 0 rgba(51, 65, 85, 0.85);
+}
+#mainViewSlot .ons-table:not(.is-compact):not(.ons-table-compact):not(.ons-pos-cart-table) th,
+#mainViewSlot .ons-table:not(.is-compact):not(.ons-table-compact):not(.ons-pos-cart-table) td {
+  padding: 0.72rem 0.9rem;
+}
+#mainViewSlot .ons-table tbody tr:hover {
+  background-color: #F8FAFC !important;
+}
+html.dark #mainViewSlot .ons-table tbody tr:hover {
+  background-color: rgba(30, 41, 59, 0.52) !important;
+}
+@media (max-width: 1279.98px) {
+  #mainViewSlot .ons-table-sticky-col thead th:first-child,
+  #mainViewSlot .ons-table-sticky-col tbody td:first-child,
+  .ons-table-sticky-col thead th:first-child,
+  .ons-table-sticky-col tbody td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: #FFFFFF;
+    box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+  }
+  #mainViewSlot .ons-table-sticky-col thead th:first-child,
+  .ons-table-sticky-col thead th:first-child {
+    z-index: 6;
+    background: #F8FAFC !important;
+    box-shadow: inset 0 -1px 0 #E2E8F0, 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+  }
+  #mainViewSlot .ons-table-sticky-col tbody tr:hover td:first-child,
+  .ons-table-sticky-col tbody tr:hover td:first-child {
+    background: #F8FAFC;
+  }
+  html.dark #mainViewSlot .ons-table-sticky-col thead th:first-child,
+  html.dark #mainViewSlot .ons-table-sticky-col tbody td:first-child,
+  html.dark .ons-table-sticky-col thead th:first-child,
+  html.dark .ons-table-sticky-col tbody td:first-child {
+    background: #111827;
+    box-shadow: 2px 0 8px -2px rgba(0, 0, 0, 0.45);
+  }
+  html.dark #mainViewSlot .ons-table-sticky-col thead th:first-child,
+  html.dark .ons-table-sticky-col thead th:first-child {
+    z-index: 6;
+    background: #0F172A !important;
+    box-shadow: inset 0 -1px 0 rgba(51, 65, 85, 0.85), 2px 0 8px -2px rgba(0, 0, 0, 0.45);
+  }
+  html.dark #mainViewSlot .ons-table-sticky-col tbody tr:hover td:first-child,
+  html.dark .ons-table-sticky-col tbody tr:hover td:first-child {
+    background: #182234;
+  }
+}
+
+/* 8. Input Alignment & Focus Halo */
+@media (min-width: 768px) {
+  #mainViewSlot .ons-input:not(.h-8),
+  #mainViewSlot .ons-select:not(.h-8) {
+    min-height: 40px;
+  }
+  #mainViewSlot .ons-input.h-8,
+  #mainViewSlot .ons-select.h-8 {
+    min-height: 34px;
+    height: 34px;
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+  }
+}
+#mainViewSlot .ons-input:focus,
+#mainViewSlot .ons-select:focus {
+  border-color: #2563EB !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+  outline: none;
+}
+html.dark #mainViewSlot .ons-input:focus,
+html.dark #mainViewSlot .ons-select:focus {
+  border-color: #60A5FA !important;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.18) !important;
+  outline: none;
 }

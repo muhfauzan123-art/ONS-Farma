@@ -2560,7 +2560,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.174.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.175.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -3263,7 +3263,7 @@
         branch_stock_compare: hasBootPerm('gudang:transfer') ? _computeBranchCompareDemo(db, '') : null,
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.174.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.175.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,

@@ -1388,7 +1388,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.174.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.175.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3758,8 +3758,8 @@
             ${canGudang ? `<button onclick="navigateView('gudang','batch')" class="ons-btn ons-btn-ghost text-xs ml-1">Kelola Gudang &amp; Recall &rarr;</button>` : ''}
           </div>
         </div>
-        ${activeBatches.length ? `<div class="ons-table-wrap">
-          <table class="ons-table">
+        ${activeBatches.length ? `<div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>Nama Obat</th><th>No. Batch</th><th>Tanggal ED</th><th>Sisa Hari</th><th>Stok Sisa</th><th>Aksi</th></tr></thead>
             <tbody>
               ${activeBatches.slice().sort((a, b) => String(a.tgl_kadaluarsa).localeCompare(String(b.tgl_kadaluarsa))).slice(0, 6).map((b) => {
@@ -3806,7 +3806,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.174.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.175.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -4019,40 +4019,40 @@
             <button type="button" onclick="window.openDashUserSalesModal()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Performa User Kasir &rsaquo;</button>
           </div>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t text-xs" style="border-color:var(--ons-border)">
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Rata-rata Nota</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1">${S().rp(avgBasket)}</div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t text-xs" style="border-color:var(--ons-border)">
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Rata-rata Nota</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1">${S().rp(avgBasket)}</div>
           </div>
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Transaksi Selesai</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${rTrxCount} nota</div>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Transaksi Selesai</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${rTrxCount} nota</div>
           </div>
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Rasio Retur</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num text-amber-600 dark:text-amber-400 mt-1">${returRatio}%</div>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Rasio Retur</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-amber-600 dark:text-amber-400 mt-1">${returRatio}%</div>
           </div>
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">${seeCost ? 'Margin Keuntungan' : 'Permintaan Tertolak'}</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num ${seeCost ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-1">${seeCost ? (profitMarginPct + '%') : (rLost.length + ' kasus')}</div>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">${seeCost ? 'Margin Keuntungan' : 'Permintaan Tertolak'}</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num ${seeCost ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-1">${seeCost ? (profitMarginPct + '%') : (rLost.length + ' kasus')}</div>
           </div>
         </div>
-        ${rGrossSales > 0 || rTotalRetur > 0 ? `<div class="grid grid-cols-1 sm:grid-cols-${seeCost ? '4' : '3'} gap-2.5 pt-2 text-xs">
-          <div class="px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-            <span style="color:var(--ons-text-soft)">Omzet Bruto</span>
-            <b class="font-mono-num" style="color:var(--ons-text-main)">${S().rp(rGrossSales)}</b>
+        ${rGrossSales > 0 || rTotalRetur > 0 ? `<div class="grid ${seeCost ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3'} gap-3 pt-2 text-xs">
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Omzet Bruto</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${S().rp(rGrossSales)}</div>
           </div>
-          <div class="px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-            <span style="color:var(--ons-text-soft)">Potongan Retur</span>
-            <b class="font-mono-num text-amber-600 dark:text-amber-400">-${S().rp(rTotalRetur)}</b>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Potongan Retur</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-amber-600 dark:text-amber-400 mt-1">-${S().rp(rTotalRetur)}</div>
           </div>
-          <div class="px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-            <span style="color:var(--ons-text-soft)">Omzet Bersih</span>
-            <b class="font-mono-num text-blue-700 dark:text-sky-400">${S().rp(rNetSales)}</b>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Omzet Bersih</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1">${S().rp(rNetSales)}</div>
           </div>
-          ${seeCost ? `<div class="px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-            <span style="color:var(--ons-text-soft)">Estimasi Laba</span>
-            <b class="font-mono-num text-emerald-600 dark:text-emerald-400">${S().rp(rTotalProfit)}</b>
+          ${seeCost ? `<div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Estimasi Laba</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-emerald-600 dark:text-emerald-400 mt-1">${S().rp(rTotalProfit)}</div>
           </div>` : ''}
         </div>` : ''}
       </div>
@@ -4080,19 +4080,19 @@
               <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${mNow.trxCount} nota bulan ini</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div class="p-4 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+              <div class="ons-cockpit-card">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Bulan Ini (${S().esc(curMonthPrefix)})</span>
+                  <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Bulan Ini (${S().esc(curMonthPrefix)})</span>
                   <span class="px-2 py-0.5 rounded-full text-xs font-bold font-mono-num ${momSalesPct >= 0 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-600'}">${momSalesPct >= 0 ? '+' : ''}${momSalesPct}% MoM</span>
                 </div>
-                <div class="text-xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1.5">${S().rp(mNow.sales)}</div>
+                <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1.5">${S().rp(mNow.sales)}</div>
               </div>
-              <div class="p-4 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+              <div class="ons-cockpit-card">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Tahun Ini (${curWitaYr})</span>
+                  <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Tahun Ini (${curWitaYr})</span>
                   <span class="px-2 py-0.5 rounded-full text-xs font-bold font-mono-num ${yoySalesPct >= 0 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-600'}">${yoySalesPct >= 0 ? '+' : ''}${yoySalesPct}% YoY</span>
                 </div>
-                <div class="text-xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1.5">${S().rp(yNow.sales)}</div>
+                <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1.5">${S().rp(yNow.sales)}</div>
               </div>
             </div>
           </div>
@@ -4105,19 +4105,19 @@
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div class="p-4 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+              <div class="ons-cockpit-card">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Bulan Ini (${S().esc(curMonthPrefix)})</span>
+                  <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Bulan Ini (${S().esc(curMonthPrefix)})</span>
                   <span class="px-2 py-0.5 rounded-full text-xs font-bold font-mono-num ${momProfitPct >= 0 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-600'}">${momProfitPct >= 0 ? '+' : ''}${momProfitPct}% MoM</span>
                 </div>
-                <div class="text-xl font-extrabold font-mono-num text-emerald-600 mt-1.5">${S().rp(mNow.profit)}</div>
+                <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-emerald-600 mt-1.5">${S().rp(mNow.profit)}</div>
               </div>
-              <div class="p-4 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+              <div class="ons-cockpit-card">
                 <div class="flex items-center justify-between gap-1">
-                  <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Tahun Ini (${curWitaYr})</span>
+                  <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Tahun Ini (${curWitaYr})</span>
                   <span class="px-2 py-0.5 rounded-full text-xs font-bold font-mono-num ${yoyProfitPct >= 0 ? 'bg-emerald-500/15 text-emerald-600' : 'bg-rose-500/15 text-rose-600'}">${yoyProfitPct >= 0 ? '+' : ''}${yoyProfitPct}% YoY</span>
                 </div>
-                <div class="text-xl font-extrabold font-mono-num text-emerald-600 mt-1.5">${S().rp(yNow.profit)}</div>
+                <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-emerald-600 mt-1.5">${S().rp(yNow.profit)}</div>
               </div>
             </div>
           </div>` : ''}
@@ -4212,7 +4212,7 @@
           const pagiPct = totalShiftTrx > 0 ? Math.round((shiftPagi / totalShiftTrx) * 100) : 50;
           const sorePct = 100 - pagiPct;
           return totalShiftTrx > 0 ? `<div class="space-y-1">
-            <div class="flex items-center justify-between text-[10.5px] font-bold">
+            <div class="flex items-center justify-between text-xs font-bold">
               <span class="text-sky-600 dark:text-sky-400">Shift Pagi ${pagiPct}% (${shiftPagi} nota)</span>
               <span class="text-emerald-600 dark:text-emerald-400">Shift Sore ${sorePct}% (${shiftSore} nota)</span>
             </div>
@@ -4223,27 +4223,27 @@
           </div>` : '';
         })()}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div class="p-3.5 rounded-xl border flex items-center justify-between gap-3" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+          <div class="ons-cockpit-card flex items-center justify-between gap-3">
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5 font-bold text-sky-600 dark:text-sky-400">
+              <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                 <span>Shift Pagi (08:00 &ndash; 15:00)</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-300 font-semibold">7 Jam</span>
+                <span class="text-xs px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-600 dark:text-sky-300 font-semibold">7 Jam</span>
               </div>
-              <div class="text-lg sm:text-xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${shiftPagi} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">nota</span> &bull; <span class="text-sky-600 dark:text-sky-400 font-bold">${S().rp(shiftPagiOmzet)}</span></div>
-              <div class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">Rata-rata: ${Math.round((shiftPagi / 7) * 10) / 10} transaksi/jam</div>
+              <div class="text-xl sm:text-2xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${shiftPagi} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">nota</span> &bull; <span class="text-sky-600 dark:text-sky-400 font-bold">${S().rp(shiftPagiOmzet)}</span></div>
+              <div class="text-xs mt-0.5" style="color:var(--ons-text-soft)">Rata-rata: ${Math.round((shiftPagi / 7) * 10) / 10} transaksi/jam</div>
             </div>
             <span class="w-10 h-10 rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
             </span>
           </div>
-          <div class="p-3.5 rounded-xl border flex items-center justify-between gap-3" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+          <div class="ons-cockpit-card flex items-center justify-between gap-3">
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-400">
+              <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                 <span>Shift Sore (15:00 &ndash; 22:00)</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 font-semibold">7 Jam</span>
+                <span class="text-xs px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-300 font-semibold">7 Jam</span>
               </div>
-              <div class="text-lg sm:text-xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${shiftSore} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">nota</span> &bull; <span class="text-emerald-600 dark:text-emerald-400 font-bold">${S().rp(shiftSoreOmzet)}</span></div>
-              <div class="text-[11px] mt-0.5" style="color:var(--ons-text-soft)">Rata-rata: ${Math.round((shiftSore / 7) * 10) / 10} transaksi/jam</div>
+              <div class="text-xl sm:text-2xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${shiftSore} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">nota</span> &bull; <span class="text-emerald-600 dark:text-emerald-400 font-bold">${S().rp(shiftSoreOmzet)}</span></div>
+              <div class="text-xs mt-0.5" style="color:var(--ons-text-soft)">Rata-rata: ${Math.round((shiftSore / 7) * 10) / 10} transaksi/jam</div>
             </div>
             <span class="w-10 h-10 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
@@ -4278,7 +4278,7 @@
               })()}
             </div>
           </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[10.5px] px-1 mt-1.5 font-medium" style="color:var(--ons-text-soft)">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-1 mt-1.5 font-medium" style="color:var(--ons-text-soft)">
             <span>08:00 &bull; Shift Pagi</span>
             <span class="font-bold" style="color:var(--ons-text-main)">15:00 &bull; Pergantian Shift Sore</span>
             <span>22:00 &bull; Tutup</span>
@@ -4296,15 +4296,15 @@
             </span>
             ${canObat ? `<button type="button" onclick="navigateView('obat','obat')" class="text-xs font-bold underline">Katalog &rsaquo;</button>` : ''}
           </div>
-          <div class="ons-table-wrap">
-            <table class="ons-table ons-table-compact text-xs">
+          <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+            <table class="ons-table ons-table-sticky-col ons-table-compact text-xs">
               <thead><tr><th>#</th><th>Nama Produk</th><th class="text-right">Terjual</th><th class="text-right">Total Nilai</th></tr></thead>
               <tbody>
                 ${top10Produk.length ? top10Produk.map((p, i) => {
                   const sharePct = Math.max(10, Math.round((Number(p.qty || 0) / maxProdQty) * 100));
                   const badgeCls = i === 0 ? 'bg-amber-500 text-white' : (i === 1 ? 'bg-blue-600 text-white' : (i === 2 ? 'bg-teal-600 text-white' : 'bg-slate-500/15 text-slate-700 dark:text-slate-300'));
                   return `<tr>
-                    <td><span class="px-2 py-0.5 rounded font-mono-num font-extrabold text-[10px] ${badgeCls}">#${i + 1}</span></td>
+                    <td><span class="px-2 py-0.5 rounded font-mono-num font-extrabold text-xs ${badgeCls}">#${i + 1}</span></td>
                     <td class="font-semibold max-w-[140px] sm:max-w-none">
                       <div class="truncate">${S().esc(p.nama)}</div>
                       <div class="h-1 rounded-full bg-slate-200 dark:bg-slate-700 mt-1 max-w-[110px] overflow-hidden">
@@ -4328,14 +4328,14 @@
             </span>
             ${canObat ? `<button type="button" onclick="navigateView('obat','pelanggan')" class="text-xs font-bold underline">Member &rsaquo;</button>` : ''}
           </div>
-          <div class="ons-table-wrap">
-            <table class="ons-table ons-table-compact text-xs">
+          <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+            <table class="ons-table ons-table-sticky-col ons-table-compact text-xs">
               <thead><tr><th>#</th><th>Nama Pelanggan</th><th>Status</th><th class="text-right">Frek.</th><th class="text-right">Total Belanja</th></tr></thead>
               <tbody>
                 ${top10Cust.length ? top10Cust.map((c, i) => `<tr>
                   <td class="font-mono-num">${i + 1}</td>
                   <td class="font-semibold max-w-[130px] sm:max-w-none truncate">${S().esc(c.nama)}</td>
-                  <td><span class="badge-bpom ${c.isMember ? 'bpom-bebas' : 'bpom-terbatas'} font-semibold text-[10px]">${c.isMember ? 'Member' : 'Umum'}</span></td>
+                  <td><span class="badge-bpom ${c.isMember ? 'bpom-bebas' : 'bpom-terbatas'} font-semibold text-xs">${c.isMember ? 'Member' : 'Umum'}</span></td>
                   <td class="text-right font-mono-num">${c.nota} nota</td>
                   <td class="text-right font-mono-num font-extrabold text-emerald-600 dark:text-emerald-400">${S().rp(c.total)}</td>
                 </tr>`).join('') : '<tr><td colspan="5" class="text-center py-6" style="color:var(--ons-text-soft)">Data pelanggan belum tersedia pada rentang ini.</td></tr>'}
@@ -4442,22 +4442,22 @@
             ${canFin ? `<button type="button" onclick="navigateView('finance','hutang')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Buku Hutang PBF &rsaquo;</button>` : ''}
           </div>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t text-xs" style="border-color:var(--ons-border)">
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Komitmen Pengadaan</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1">${S().rp(rencanaPembelianRp + pesananAktifRp + hutangPembelianRp)}</div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t text-xs" style="border-color:var(--ons-border)">
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Komitmen Pengadaan</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1">${S().rp(rencanaPembelianRp + pesananAktifRp + hutangPembelianRp)}</div>
           </div>
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Pesanan Aktif</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num text-slate-900 dark:text-white mt-1">${openSpList.length} SP</div>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Pesanan Aktif</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-slate-900 dark:text-white mt-1">${openSpList.length} SP</div>
           </div>
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Faktur Belum Lunas</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num text-amber-600 dark:text-amber-400 mt-1">${openFakturList.length} Faktur</div>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Faktur Belum Lunas</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-amber-600 dark:text-amber-400 mt-1">${openFakturList.length} Faktur</div>
           </div>
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Jatuh Tempo &le;7 Hari</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num ${apNearDueCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'} mt-1">${apNearDueCount} Faktur</div>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Jatuh Tempo &le;7 Hari</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num ${apNearDueCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'} mt-1">${apNearDueCount} Faktur</div>
           </div>
         </div>
         ${(() => {
@@ -4477,9 +4477,9 @@
             { lbl: 'Tempo 4–7h', val: ap7d, cls: 'bg-sky-500', txt: 'text-sky-600 dark:text-sky-400' },
             { lbl: 'Tempo >7h', val: apLater, cls: 'bg-emerald-500', txt: 'text-emerald-600 dark:text-emerald-400' }
           ];
-          return openFakturList.length ? `<div class="pt-2.5 border-t space-y-1.5 text-[11px]" style="border-color:var(--ons-border)">
+          return openFakturList.length ? `<div class="pt-2.5 border-t space-y-1.5 text-xs" style="border-color:var(--ons-border)">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="font-bold uppercase tracking-wider text-[10px]" style="color:var(--ons-text-soft)">Sebaran Aging Hutang PBF</span>
+              <span class="font-bold uppercase tracking-wider text-xs" style="color:var(--ons-text-soft)">Sebaran Aging Hutang PBF</span>
               <div class="flex flex-wrap items-center gap-3">
                 ${segs.map((sg) => `<span class="inline-flex items-center gap-1 font-semibold ${sg.txt}"><span class="w-2 h-2 rounded-full ${sg.cls}"></span>${sg.lbl}: <b class="font-mono-num">${S().rp(sg.val)}</b></span>`).join('')}
               </div>
@@ -4525,8 +4525,8 @@
             </span>
             ${canFaktur ? `<button type="button" onclick="navigateView('faktur','daftar')" class="text-xs font-bold underline shrink-0">Daftar Faktur &rsaquo;</button>` : ''}
           </div>
-          <div class="ons-table-wrap">
-            <table class="ons-table ons-table-compact text-xs">
+          <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+            <table class="ons-table ons-table-sticky-col ons-table-compact text-xs">
               <thead><tr><th class="w-8">#</th><th>Supplier PBF</th><th>Tempo</th><th>Urgensi</th><th class="text-right">Sisa Hutang</th></tr></thead>
               <tbody>
                 ${openFakturList.length ? openFakturList.slice(0, 6).map((f, i) => {
@@ -4554,15 +4554,15 @@
             </span>
             ${canDefecta ? `<button type="button" onclick="navigateView('defecta','sp')" class="text-xs font-bold underline shrink-0">Surat Pesanan &rsaquo;</button>` : ''}
           </div>
-          <div class="ons-table-wrap">
-            <table class="ons-table ons-table-compact text-xs">
+          <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+            <table class="ons-table ons-table-sticky-col ons-table-compact text-xs">
               <thead><tr><th class="w-8">#</th><th>Supplier PBF</th><th>Tgl. SP</th><th>Status</th><th class="text-right">Estimasi</th></tr></thead>
               <tbody>
                 ${openSpList.length ? openSpList.slice(0, 6).map((sp, i) => `<tr class="cursor-pointer hover:bg-blue-500/5 transition" onclick="if(window.openSpA4PreviewModal)window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')">
                   <td class="font-mono-num">${i + 1}</td>
                   <td class="font-semibold max-w-[130px] sm:max-w-[165px] truncate">${S().esc(sp.nama_pbf || sp.id_pbf || '-')}</td>
                   <td class="font-mono-num">${S().esc(sp.tanggal || '-')}</td>
-                  <td><span class="badge-bpom bpom-prekursor font-bold text-[10px]">${S().esc(sp.status_sp || 'AKTIF')}</span></td>
+                  <td><span class="badge-bpom bpom-prekursor font-bold text-xs">${S().esc(sp.status_sp || 'AKTIF')}</span></td>
                   <td class="text-right font-mono-num font-bold text-blue-600 dark:text-blue-400">${S().rp(sp.estimasi_total || 0)}</td>
                 </tr>`).join('') : '<tr><td colspan="5" class="text-center py-6" style="color:var(--ons-text-soft)">Semua Surat Pesanan sudah selesai diterima / tidak ada SP aktif.</td></tr>'}
               </tbody>
@@ -4759,22 +4759,22 @@
             ${canDefecta ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Defecta Kritis &rsaquo;</button>` : ''}
           </div>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t text-xs" style="border-color:var(--ons-border)">
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">${seeCost ? 'Total Valuasi Aset' : 'Total Stok Fisik'}</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num text-emerald-600 dark:text-emerald-400 mt-1">${seeCost ? S().rp(persediaanAkhirRp) : (persediaanAkhirUnits + ' unit')}</div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t text-xs" style="border-color:var(--ons-border)">
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">${seeCost ? 'Total Valuasi Aset' : 'Total Stok Fisik'}</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-emerald-600 dark:text-emerald-400 mt-1">${seeCost ? S().rp(persediaanAkhirRp) : (persediaanAkhirUnits + ' unit')}</div>
           </div>
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Katalog Obat</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${totalKatalog} produk</div>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Katalog Obat</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${totalKatalog} produk</div>
           </div>
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Stok Aman</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1">${safeStockPct}%</div>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Stok Aman</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1">${safeStockPct}%</div>
           </div>
-          <div class="p-3.5 rounded-xl border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-            <div class="text-xs font-semibold uppercase tracking-wider" style="color:var(--ons-text-soft)">Batch Aktif</div>
-            <div class="text-lg sm:text-xl font-extrabold font-mono-num text-slate-900 dark:text-white mt-1">${invStatus.activeBatches.length} batch</div>
+          <div class="ons-cockpit-card">
+            <div class="ons-cockpit-label">Batch Aktif</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-slate-900 dark:text-white mt-1">${invStatus.activeBatches.length} batch</div>
           </div>
         </div>
         ${totalKatalog > 0 ? `<div class="pt-2.5 border-t space-y-1.5 text-xs" style="border-color:var(--ons-border)">
@@ -4819,53 +4819,53 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
-          <div class="ons-dash-stat-tile ons-dash-flow-card flex-col items-start gap-1 p-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3.5">
+          <div class="ons-cockpit-card ons-dash-flow-card flex-col items-start gap-1">
             <div class="flex items-center justify-between w-full gap-1">
-              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Saldo Awal</span>
+              <span class="ons-cockpit-label">Saldo Awal</span>
               <span class="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs font-bold shrink-0">&bull;</span>
             </div>
-            <div class="text-base sm:text-lg font-extrabold font-mono-num mt-1.5 leading-tight break-words" style="color:var(--ons-text-main)">${seeCost ? S().rp(persediaanAwalRp) : (persediaanAwalUnits + ' unit')}</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num mt-1.5 leading-tight break-words" style="color:var(--ons-text-main)">${seeCost ? S().rp(persediaanAwalRp) : (persediaanAwalUnits + ' unit')}</div>
           </div>
 
-          <div class="ons-dash-stat-tile ons-dash-flow-card flex-col items-start gap-1 p-4">
+          <div class="ons-cockpit-card ons-dash-flow-card flex-col items-start gap-1">
             <div class="flex items-center justify-between w-full gap-1">
-              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">(+) Pembelian</span>
+              <span class="ons-cockpit-label">(+) Pembelian</span>
               <span class="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-blue-700 dark:text-sky-400 flex items-center justify-center text-xs font-bold shrink-0">+</span>
             </div>
-            <div class="text-base sm:text-lg font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1.5 leading-tight break-words">${seeCost ? `${fmtCard(pembelianRp, pembelianQty)}<span class="block text-xs font-semibold mt-1 font-sans" style="color:var(--ons-text-soft)">${pembelianQty} unit masuk</span>` : `${pembelianQty} unit masuk`}</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-blue-700 dark:text-sky-400 mt-1.5 leading-tight break-words">${seeCost ? `${fmtCard(pembelianRp, pembelianQty)}<span class="block text-xs font-semibold mt-1 font-sans" style="color:var(--ons-text-soft)">${pembelianQty} unit masuk</span>` : `${pembelianQty} unit masuk`}</div>
           </div>
 
-          <div class="ons-dash-stat-tile ons-dash-flow-card flex-col items-start gap-1 p-4">
+          <div class="ons-cockpit-card ons-dash-flow-card flex-col items-start gap-1">
             <div class="flex items-center justify-between w-full gap-1">
-              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">(-) Terjual POS</span>
+              <span class="ons-cockpit-label">(-) Terjual POS</span>
               <span class="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold shrink-0">&minus;</span>
             </div>
-            <div class="text-base sm:text-lg font-extrabold font-mono-num text-emerald-600 dark:text-emerald-400 mt-1.5 leading-tight break-words">${seeCost ? `${fmtCard(terjualRp, terjualQty)}<span class="block text-xs font-semibold mt-1 font-sans" style="color:var(--ons-text-soft)">${terjualQty} unit keluar</span>` : `${terjualQty} unit keluar`}</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-emerald-600 dark:text-emerald-400 mt-1.5 leading-tight break-words">${seeCost ? `${fmtCard(terjualRp, terjualQty)}<span class="block text-xs font-semibold mt-1 font-sans" style="color:var(--ons-text-soft)">${terjualQty} unit keluar</span>` : `${terjualQty} unit keluar`}</div>
           </div>
 
-          <div class="ons-dash-stat-tile ons-dash-flow-card flex-col items-start gap-1 p-4">
+          <div class="ons-cockpit-card ons-dash-flow-card flex-col items-start gap-1">
             <div class="flex items-center justify-between w-full gap-1">
-              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">(&plusmn;) Opname</span>
+              <span class="ons-cockpit-label">(&plusmn;) Opname</span>
               <span class="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs font-bold shrink-0">&plusmn;</span>
             </div>
-            <div class="text-base sm:text-lg font-extrabold font-mono-num text-amber-600 dark:text-amber-400 mt-1.5 leading-tight break-words">${seeCost ? `${fmtCard(penyesuaianRp, penyesuaianQty)}<span class="block text-xs font-semibold mt-1 font-sans" style="color:var(--ons-text-soft)">${penyesuaianQty >= 0 ? '+' : ''}${penyesuaianQty} unit selisih</span>` : `${penyesuaianQty >= 0 ? '+' : ''}${penyesuaianQty} unit selisih`}</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-amber-600 dark:text-amber-400 mt-1.5 leading-tight break-words">${seeCost ? `${fmtCard(penyesuaianRp, penyesuaianQty)}<span class="block text-xs font-semibold mt-1 font-sans" style="color:var(--ons-text-soft)">${penyesuaianQty >= 0 ? '+' : ''}${penyesuaianQty} unit selisih</span>` : `${penyesuaianQty >= 0 ? '+' : ''}${penyesuaianQty} unit selisih`}</div>
           </div>
 
-          <div class="ons-dash-stat-tile ons-dash-flow-card flex-col items-start gap-1 p-4">
+          <div class="ons-cockpit-card ons-dash-flow-card flex-col items-start gap-1">
             <div class="flex items-center justify-between w-full gap-1">
-              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">(&plusmn;) Mutasi Lain</span>
+              <span class="ons-cockpit-label">(&plusmn;) Mutasi Lain</span>
               <span class="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs font-bold shrink-0">&sim;</span>
             </div>
-            <div class="text-base sm:text-lg font-extrabold font-mono-num mt-1.5 leading-tight break-words" style="color:var(--ons-text-main)">${seeCost ? `${fmtCard(mutasiLainRp, mutasiLainQty)}<span class="block text-xs font-semibold mt-1 font-sans" style="color:var(--ons-text-soft)">${mutasiLainQty >= 0 ? '+' : ''}${mutasiLainQty} unit internal</span>` : `${mutasiLainQty >= 0 ? '+' : ''}${mutasiLainQty} unit internal`}</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num mt-1.5 leading-tight break-words" style="color:var(--ons-text-main)">${seeCost ? `${fmtCard(mutasiLainRp, mutasiLainQty)}<span class="block text-xs font-semibold mt-1 font-sans" style="color:var(--ons-text-soft)">${mutasiLainQty >= 0 ? '+' : ''}${mutasiLainQty} unit internal</span>` : `${mutasiLainQty >= 0 ? '+' : ''}${mutasiLainQty} unit internal`}</div>
           </div>
 
-          <div class="ons-dash-stat-tile ons-dash-flow-card flex-col items-start gap-1 p-4">
+          <div class="ons-cockpit-card ons-dash-flow-card flex-col items-start gap-1">
             <div class="flex items-center justify-between w-full gap-1">
-              <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">(=) Saldo Akhir</span>
+              <span class="ons-cockpit-label">(=) Saldo Akhir</span>
               <span class="w-6 h-6 rounded-lg bg-slate-900 dark:bg-slate-700 text-white flex items-center justify-center text-xs font-bold shrink-0">=</span>
             </div>
-            <div class="text-base sm:text-lg font-extrabold font-mono-num text-slate-900 dark:text-white mt-1.5 leading-tight break-words">${seeCost ? S().rp(persediaanAkhirRp) : (persediaanAkhirUnits + ' unit')}</div>
+            <div class="text-xl sm:text-2xl font-extrabold font-mono-num text-slate-900 dark:text-white mt-1.5 leading-tight break-words">${seeCost ? S().rp(persediaanAkhirRp) : (persediaanAkhirUnits + ' unit')}</div>
           </div>
         </div>
 
@@ -4891,8 +4891,8 @@
           </span>
           ${canDefecta ? `<button type="button" onclick="navigateView('faktur','defecta')" class="text-xs font-bold underline">Buka Buku Defecta &rsaquo;</button>` : ''}
         </div>
-        <div class="ons-table-wrap">
-          <table class="ons-table ons-table-compact text-xs">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col ons-table-compact text-xs">
             <thead><tr><th>Nama Obat</th><th>Golongan</th><th>Stok Saat Ini</th><th>Batas Min &bull; Max</th><th>Saran Pesan</th><th>Aksi</th></tr></thead>
             <tbody>
               ${defectaList.map((o) => {
@@ -4957,8 +4957,8 @@
         </div>
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
-      <div class="ons-table-wrap">
-        <table class="ons-table text-xs">
+      <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+        <table class="ons-table ons-table-sticky-col text-xs">
           <thead><tr><th>Nama Pengguna</th><th>Role</th><th class="text-right">Nota</th><th class="text-right">Total Penjualan</th>${seeCost ? '<th class="text-right">Laba</th>' : ''}</tr></thead>
           <tbody>
             ${rows.length ? rows.map((r) => `<tr>
@@ -5913,11 +5913,11 @@
       </div>` : ''}
 
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[260px]">
-            <div>
-              <label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Pilihan Data</label>
-              <select aria-label="Pilihan Data Penjualan" class="ons-select text-xs h-9 py-1 w-44 rounded-xl" onchange="window.setPosHistFilter(this.value)">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div class="flex flex-wrap items-end gap-2.5 flex-1 w-full lg:w-auto">
+            <div class="w-full sm:w-auto">
+              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Pilihan Data</label>
+              <select aria-label="Pilihan Data Penjualan" class="ons-select text-xs min-h-[40px] py-1.5 w-full sm:w-44 rounded-xl" onchange="window.setPosHistFilter(this.value)">
                 ${[
                   { id: 'SEMUA', lbl: `Semua Transaksi (${periodRows.length})` },
                   { id: 'LUNAS', lbl: 'Struk Penjualan (Lunas)' },
@@ -5926,16 +5926,16 @@
                 ].map((opt) => `<option value="${opt.id}" ${posHistFilter === opt.id ? 'selected' : ''}>${opt.lbl}</option>`).join('')}
               </select>
             </div>
-            <div class="flex-1 min-w-[180px] max-w-xs">
-              <label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Cari Data Penjualan</label>
+            <div class="w-full sm:flex-1 sm:max-w-xs">
+              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Cari Data Penjualan</label>
               <div class="relative">
-                <input id="posHistSearchInp" class="ons-input text-xs h-9 py-1 pr-7 rounded-xl" placeholder="Cari No. Struk, Pelanggan, Kasir, Obat..." value="${S().esc(posHistQ)}" oninput="window.setPosHistQ(this.value)"/>
+                <input id="posHistSearchInp" class="ons-input text-xs min-h-[40px] py-1.5 pr-8 rounded-xl w-full" placeholder="Cari No. Struk, Pelanggan, Kasir, Obat..." value="${S().esc(posHistQ)}" oninput="window.setPosHistQ(this.value)"/>
                 <button id="posHistClearBtn" type="button" onclick="window.setPosHistQ('')" aria-label="Bersihkan pencarian" class="${posHistQ.trim() ? '' : 'hidden '}absolute right-2.5 top-1/2 -translate-y-1/2 text-sm px-1 font-bold text-slate-400 hover:text-slate-600">&times;</button>
               </div>
             </div>
-            <div>
-              <label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Metode Pembayaran</label>
-              <select aria-label="Filter metode pembayaran" class="ons-select text-xs h-9 py-1 w-36 rounded-xl" onchange="window.setPosHistMethod(this.value)">
+            <div class="w-full sm:w-auto">
+              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Metode Pembayaran</label>
+              <select aria-label="Filter metode pembayaran" class="ons-select text-xs min-h-[40px] py-1.5 w-full sm:w-36 rounded-xl" onchange="window.setPosHistMethod(this.value)">
                 ${[
                   { id: 'SEMUA', lbl: 'Semua Metode' },
                   { id: 'TUNAI', lbl: 'Tunai' },
@@ -5948,17 +5948,17 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-end gap-2">
-            <div>
-              <label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Rentang Tanggal</label>
-              <div class="flex items-center gap-1.5">
-                <input id="posHistDateStart" type="date" value="${S().esc(posHistStart)}" onchange="window.setPosHistDateRange(this.value, document.getElementById('posHistDateEnd')?.value)" class="ons-input text-xs h-9 py-1 w-32 font-mono-num rounded-xl"/>
+          <div class="flex flex-wrap items-end gap-2 w-full lg:w-auto">
+            <div class="w-full sm:w-auto">
+              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Rentang Tanggal</label>
+              <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                <input id="posHistDateStart" type="date" value="${S().esc(posHistStart)}" onchange="window.setPosHistDateRange(this.value, document.getElementById('posHistDateEnd')?.value)" class="ons-input text-xs min-h-[40px] py-1.5 flex-1 sm:w-36 font-mono-num rounded-xl"/>
                 <span class="text-xs text-slate-400">-</span>
-                <input id="posHistDateEnd" type="date" value="${S().esc(posHistEnd)}" onchange="window.setPosHistDateRange(document.getElementById('posHistDateStart')?.value, this.value)" class="ons-input text-xs h-9 py-1 w-32 font-mono-num rounded-xl"/>
+                <input id="posHistDateEnd" type="date" value="${S().esc(posHistEnd)}" onchange="window.setPosHistDateRange(document.getElementById('posHistDateStart')?.value, this.value)" class="ons-input text-xs min-h-[40px] py-1.5 flex-1 sm:w-36 font-mono-num rounded-xl"/>
               </div>
             </div>
             ${seeCost ? `<div class="ons-dd-wrap inline-block">
-              <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-emerald text-xs h-9 px-3.5 font-semibold rounded-xl inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Ekspor &#9662;</span></button>
+              <button type="button" onclick="window.toggleOnsDropdown(this, event)" class="ons-btn ons-btn-emerald text-xs min-h-[40px] px-3.5 font-semibold rounded-xl inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Ekspor &#9662;</span></button>
               <div class="ons-dd-items hidden">
                 <div class="ons-float-hdr">Unduh Riwayat Penjualan</div>
                 <button type="button" onclick="window.exportPosHistoryExcel('xlsx')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8M8 17h8"/></svg><span>Export Excel (.xlsx)</span></button>
@@ -5967,7 +5967,7 @@
                 <button type="button" onclick="window.exportPosHistoryExcel('pdf')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg><span>Export PDF</span></button>
               </div>
             </div>` : ''}
-            <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-primary text-xs h-9 px-3.5 rounded-xl">Segarkan</button>
+            <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-primary text-xs min-h-[40px] px-3.5 rounded-xl">Segarkan</button>
           </div>
         </div>
 
@@ -5985,8 +5985,8 @@
 
         <div id="posHistorySummaryLine">${summaryHtml}</div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No.</th><th>Tanggal</th><th>No. Struk</th><th>Pelanggan</th><th>Produk</th><th>Total Penjualan</th>${seeCost ? '<th>Laba</th>' : ''}<th>Status</th><th>Aksi</th></tr></thead>
             <tbody id="posHistoryTableBody">${rowsHtml}</tbody>
           </table>
@@ -6108,27 +6108,27 @@
 
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm">
         <div class="flex flex-wrap items-end justify-between gap-3">
-          <div class="flex-1 min-w-[220px] max-w-sm">
-            <label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Cari Data Retur</label>
-            <input id="posReturSearchInp" class="ons-input text-xs h-9 rounded-xl" placeholder="Cari No. Retur, No. Faktur Asal, Pelanggan, Obat..." value="${S().esc(posReturQ)}" oninput="window.setPosReturQ(this.value)"/>
+          <div class="w-full sm:flex-1 sm:max-w-sm">
+            <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Cari Data Retur</label>
+            <input id="posReturSearchInp" class="ons-input text-xs min-h-[40px] rounded-xl w-full" placeholder="Cari No. Retur, No. Faktur Asal, Pelanggan, Obat..." value="${S().esc(posReturQ)}" oninput="window.setPosReturQ(this.value)"/>
           </div>
-          <div class="flex flex-wrap items-end gap-2">
-            <div>
-              <label class="text-[10px] font-bold block mb-1" style="color:var(--ons-text-soft)">Rentang Tanggal</label>
-              <div class="flex items-center gap-1.5">
-                <input id="posReturDateStart" type="date" value="${S().esc(posReturStart)}" onchange="window.setPosReturDateRange(this.value, document.getElementById('posReturDateEnd')?.value)" class="ons-input text-xs h-9 w-32 font-mono-num rounded-xl"/>
+          <div class="flex flex-wrap items-end gap-2 w-full lg:w-auto">
+            <div class="w-full sm:w-auto">
+              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Rentang Tanggal</label>
+              <div class="flex items-center gap-1.5 w-full sm:w-auto">
+                <input id="posReturDateStart" type="date" value="${S().esc(posReturStart)}" onchange="window.setPosReturDateRange(this.value, document.getElementById('posReturDateEnd')?.value)" class="ons-input text-xs min-h-[40px] flex-1 sm:w-36 font-mono-num rounded-xl"/>
                 <span class="text-xs text-slate-400">-</span>
-                <input id="posReturDateEnd" type="date" value="${S().esc(posReturEnd)}" onchange="window.setPosReturDateRange(document.getElementById('posReturDateStart')?.value, this.value)" class="ons-input text-xs h-9 w-32 font-mono-num rounded-xl"/>
+                <input id="posReturDateEnd" type="date" value="${S().esc(posReturEnd)}" onchange="window.setPosReturDateRange(document.getElementById('posReturDateStart')?.value, this.value)" class="ons-input text-xs min-h-[40px] flex-1 sm:w-36 font-mono-num rounded-xl"/>
               </div>
             </div>
             ${['ALL', 'TODAY', '7D', '30D'].map((pr) => `<button type="button" onclick="window.setPosReturPeriod('${pr}')" class="ons-pos-chip ${!posReturStart && !posReturEnd && posReturPeriod === pr ? 'is-active' : ''}">${pr === 'ALL' ? 'Semua' : (pr === 'TODAY' ? 'Hari Ini' : pr)}</button>`).join('')}
-            <button type="button" onclick="window.exportPosHistoryExcel('xlsx', { filterStatus: 'RETUR' })" class="ons-btn ons-btn-emerald text-xs h-9 px-3.5 rounded-xl font-semibold">Export Excel</button>
-            <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs h-9 px-3.5 rounded-xl border" style="border-color:var(--ons-border-strong)">Segarkan</button>
+            <button type="button" onclick="window.exportPosHistoryExcel('xlsx', { filterStatus: 'RETUR' })" class="ons-btn ons-btn-emerald text-xs min-h-[40px] px-3.5 rounded-xl font-semibold">Export Excel</button>
+            <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs min-h-[40px] px-3.5 rounded-xl border" style="border-color:var(--ons-border-strong)">Segarkan</button>
           </div>
         </div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No.</th><th>Tanggal Retur</th><th>No. Retur</th><th>No. Faktur Asal</th><th>Pelanggan</th><th>Produk</th><th>Nilai Retur</th><th>Aksi</th></tr></thead>
             <tbody>
               ${filtered.length ? filtered.map((p, idx) => {
@@ -6145,13 +6145,13 @@
                   <td class="text-xs font-semibold">${S().esc(mem ? mem.nama_pasien : (p.pelanggan_nama || 'Pasien Umum'))}</td>
                   <td class="text-xs max-w-[260px]">
                     <div class="truncate font-semibold">${prodText}</div>
-                    <div class="text-[10px]" style="color:var(--ons-text-soft)">PIN: <b>${S().esc(ret.authorizer)}</b> &bull; <i>${S().esc(ret.alasan)}</i></div>
+                    <div class="text-xs" style="color:var(--ons-text-soft)">PIN: <b>${S().esc(ret.authorizer)}</b> &bull; <i>${S().esc(ret.alasan)}</i></div>
                   </td>
                   <td class="text-xs font-mono-num font-extrabold text-red-600">-${S().rp(retVal)}</td>
                   <td class="text-xs">
                     <div class="flex flex-wrap gap-1">
-                      <button type="button" onclick="window.openPosDetailItemsModal('${S().escJs(p.no_invoice)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 rounded-lg border">Bukti Retur</button>
-                      <button type="button" onclick="window.openPosReprintModal('${S().escJs(p.no_invoice)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 rounded-lg">Nota Void</button>
+                      <button type="button" onclick="window.openPosDetailItemsModal('${S().escJs(p.no_invoice)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 rounded-lg border">Bukti Retur</button>
+                      <button type="button" onclick="window.openPosReprintModal('${S().escJs(p.no_invoice)}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5 rounded-lg">Nota Void</button>
                     </div>
                   </td>
                 </tr>`;
@@ -6231,20 +6231,20 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
             <div class="sm:col-span-4">
-              <label class="text-[10px] font-bold block mb-1">Nama Obat / Produk yg Dicari *</label>
-              <input id="posTertolakNama" class="ons-input text-xs h-9 rounded-xl" placeholder="Cth: Salbutamol Nebules 2.5mg"/>
+              <label class="text-xs font-bold block mb-1">Nama Obat / Produk yg Dicari *</label>
+              <input id="posTertolakNama" class="ons-input text-xs min-h-[40px] rounded-xl" placeholder="Cth: Salbutamol Nebules 2.5mg"/>
             </div>
             <div class="sm:col-span-2">
-              <label class="text-[10px] font-bold block mb-1">Qty Diminta</label>
-              <input id="posTertolakQty" type="number" min="1" value="1" class="ons-input text-xs h-9 font-mono-num rounded-xl"/>
+              <label class="text-xs font-bold block mb-1">Qty Diminta</label>
+              <input id="posTertolakQty" type="number" min="1" value="1" class="ons-input text-xs min-h-[40px] font-mono-num rounded-xl"/>
             </div>
             <div class="sm:col-span-2">
-              <label class="text-[10px] font-bold block mb-1">Est. Harga (Rp)</label>
-              <input id="posTertolakHarga" type="number" min="0" value="0" class="ons-input text-xs h-9 font-mono-num rounded-xl" placeholder="Opsional"/>
+              <label class="text-xs font-bold block mb-1">Est. Harga (Rp)</label>
+              <input id="posTertolakHarga" type="number" min="0" value="0" class="ons-input text-xs min-h-[40px] font-mono-num rounded-xl" placeholder="Opsional"/>
             </div>
             <div class="sm:col-span-2">
-              <label class="text-[10px] font-bold block mb-1">Alasan Tertolak</label>
-              <select id="posTertolakAlasan" class="ons-select w-full text-xs h-9 rounded-xl">
+              <label class="text-xs font-bold block mb-1">Alasan Tertolak</label>
+              <select id="posTertolakAlasan" class="ons-select w-full text-xs min-h-[40px] rounded-xl">
                 <option value="Stok habis sementara">Stok habis sementara</option>
                 <option value="Produk belum ada di katalog">Belum ada di katalog</option>
                 <option value="Harga tidak sesuai">Harga tidak sesuai</option>
@@ -6252,18 +6252,18 @@
               </select>
             </div>
             <div class="sm:col-span-2">
-              <button type="button" onclick="window.submitPosLostSaleInline()" class="ons-btn ons-btn-primary w-full h-9 text-xs font-bold rounded-xl shadow-sm">+ Catat Tertolak</button>
+              <button type="button" onclick="window.submitPosLostSaleInline()" class="ons-btn ons-btn-primary w-full min-h-[40px] text-xs font-bold rounded-xl shadow-sm">+ Catat Tertolak</button>
             </div>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <input id="posTertolakSearch" class="ons-input text-xs h-9 max-w-xs rounded-xl" placeholder="Cari produk tertolak atau alasan..." value="${S().esc(posTertolakQ)}" oninput="window.setPosTertolakQ(this.value)"/>
-          <span class="text-[11px]" style="color:var(--ons-text-soft)">Terhubung langsung dengan metrik Penjualan Tertolak di Dashboard &amp; Defecta.</span>
+          <input id="posTertolakSearch" class="ons-input text-xs min-h-[40px] w-full sm:max-w-xs rounded-xl" placeholder="Cari produk tertolak atau alasan..." value="${S().esc(posTertolakQ)}" oninput="window.setPosTertolakQ(this.value)"/>
+          <span class="text-xs" style="color:var(--ons-text-soft)">Terhubung langsung dengan metrik Penjualan Tertolak di Dashboard &amp; Defecta.</span>
         </div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No.</th><th>Tanggal</th><th>Nama Produk</th><th>Qty</th><th>Est. Nilai Hilang</th><th>Alasan</th><th>Aksi</th></tr></thead>
             <tbody>
               ${filtered.length ? filtered.slice().reverse().map((ls, rIdx) => {
@@ -6278,8 +6278,8 @@
                   <td class="text-xs"><span class="badge-bpom bpom-prekursor">${S().esc(ls.alasan || 'Stok habis')}</span></td>
                   <td class="text-xs">
                     <div class="flex gap-1.5">
-                      ${S().canAccessView('faktur') ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 rounded-lg border">Ajukan Defecta</button>` : ''}
-                      ${canDeleteLost ? `<button type="button" onclick="window.deletePosLostSale(${origIdx})" class="ons-btn ons-btn-danger text-[11px] py-1 px-2.5 rounded-lg">Hapus</button>` : ''}
+                      ${S().canAccessView('faktur') ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 rounded-lg border">Ajukan Defecta</button>` : ''}
+                      ${canDeleteLost ? `<button type="button" onclick="window.deletePosLostSale(${origIdx})" class="ons-btn ons-btn-danger text-xs py-1 px-2.5 rounded-lg">Hapus</button>` : ''}
                     </div>
                   </td>
                 </tr>`;
@@ -6307,6 +6307,11 @@
     return `<div class="space-y-3">
       <!-- Panel Kanan 1: Rincian Sub-total, Diskon, Biaya & Tombol Bayar/Tunda -->
       <div class="ons-pos-fee-panel ons-pos-ticket space-y-2.5 text-xs rounded-2xl shadow-sm p-4">
+        <div class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+          <span class="text-xs font-extrabold uppercase tracking-wider" style="color:var(--ons-text-soft)">TOTAL TAGIHAN</span>
+          <span id="posRightTotalDisplay" class="font-mono-num text-lg sm:text-xl font-black text-blue-700 dark:text-sky-400">${S().rp(totals.grandTotal)}</span>
+        </div>
+
         <div class="ons-pos-fee-row">
           <span class="font-semibold" style="color:var(--ons-text-soft)">Sub-total</span>
           <input id="posRightSubTotalInp" readonly class="ons-input font-mono-num text-right text-xs h-8 py-1 font-bold rounded-xl" style="background:var(--ons-bg-subtle)" value="${totals.subtotal}"/>
@@ -6322,19 +6327,19 @@
           </div>
           <div class="relative w-full">
             <input id="posRightDiscInp" type="number" min="0" max="${cart.diskon_mode === 'PCT' ? 100 : totals.subAfterItemDisc}" value="${cart.diskon_input || 0}" oninput="window.onPosFeeChange('diskon_input', this.value)" class="ons-input font-mono-num text-right text-xs h-8 py-1 pr-8 rounded-xl w-full"/>
-            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold pointer-events-none select-none" style="color:var(--ons-text-soft)">${cart.diskon_mode === 'PCT' ? '%' : 'Rp'}</span>
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold pointer-events-none select-none" style="color:var(--ons-text-soft)">${cart.diskon_mode === 'PCT' ? '%' : 'Rp'}</span>
           </div>
         </div>` : ''}
 
         ${(cart.items.length && posCfg.pos_show_voucher !== false && posCfg.pos_show_diskon_faktur !== false) ? `<div class="flex flex-wrap gap-1 justify-end">
-          <button type="button" onclick="window.applyPosDiscPreset('PCT', 0)" class="ons-quick-denom text-[10px] py-0.5 px-2 rounded-lg">Reset</button>
-          <button type="button" onclick="window.applyPosDiscPreset('PCT', 5)" class="ons-quick-denom text-[10px] py-0.5 px-2 rounded-lg font-bold text-emerald-600 bg-emerald-500/10">Member 5%</button>
-          <button type="button" onclick="window.applyPosDiscPreset('PCT', 10)" class="ons-quick-denom text-[10px] py-0.5 px-2 rounded-lg font-bold text-indigo-600 bg-indigo-500/10">Lansia 10%</button>
-          <button type="button" onclick="window.applyPosDiscPreset('RP', 5000)" class="ons-quick-denom text-[10px] py-0.5 px-2 rounded-lg font-bold text-amber-600 bg-amber-500/10">-5rb</button>
-          <button type="button" onclick="window.applyPosDiscPreset('RP', 10000)" class="ons-quick-denom text-[10px] py-0.5 px-2 rounded-lg font-bold text-rose-600 bg-rose-500/10">-10rb</button>
+          <button type="button" onclick="window.applyPosDiscPreset('PCT', 0)" class="ons-quick-denom text-xs py-0.5 px-2 rounded-lg">Reset</button>
+          <button type="button" onclick="window.applyPosDiscPreset('PCT', 5)" class="ons-quick-denom text-xs py-0.5 px-2 rounded-lg font-bold text-emerald-600 bg-emerald-500/10">Member 5%</button>
+          <button type="button" onclick="window.applyPosDiscPreset('PCT', 10)" class="ons-quick-denom text-xs py-0.5 px-2 rounded-lg font-bold text-indigo-600 bg-indigo-500/10">Lansia 10%</button>
+          <button type="button" onclick="window.applyPosDiscPreset('RP', 5000)" class="ons-quick-denom text-xs py-0.5 px-2 rounded-lg font-bold text-amber-600 bg-amber-500/10">-5rb</button>
+          <button type="button" onclick="window.applyPosDiscPreset('RP', 10000)" class="ons-quick-denom text-xs py-0.5 px-2 rounded-lg font-bold text-rose-600 bg-rose-500/10">-10rb</button>
         </div>` : ''}
 
-        ${totals.itemDiscTotal > 0 ? `<div class="flex justify-between text-[11px] text-emerald-600 font-semibold p-2 rounded-xl bg-emerald-500/5">
+        ${totals.itemDiscTotal > 0 ? `<div class="flex justify-between text-xs text-emerald-600 font-semibold p-2 rounded-xl bg-emerald-500/5">
           <span>Promo Near-ED Item</span>
           <span class="font-mono-num">-${S().rp(totals.itemDiscTotal)}</span>
         </div>` : ''}
@@ -6359,7 +6364,7 @@
         <div id="posPembulatanRow" class="ons-pos-fee-row font-semibold ${totals.pembulatan === 0 ? 'hidden' : ''}" style="color:#0050CA;">
           <span class="flex items-center gap-1.5">
             <span>Pembulatan Kasir</span>
-            <span class="text-[9px] px-1 py-0.2 rounded bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200 font-normal">Auto</span>
+            <span class="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200 font-normal">Auto</span>
           </span>
           <span id="posPembulatanVal" class="font-mono-num text-right text-xs font-bold">${totals.pembulatan > 0 ? '+' : ''}${S().rp(totals.pembulatan)}</span>
         </div>
@@ -6367,7 +6372,7 @@
         ${seeCost && cart.items.length ? (() => {
           const prevNetRev = _calcPosCartProductNetRev(cart, totals);
           const prevLaba = prevNetRev - estHppCart;
-          return `<div class="flex justify-between text-[11px] font-mono-num pt-1.5 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
+          return `<div class="flex justify-between text-xs font-mono-num pt-1.5 border-t" style="border-color:var(--ons-border);color:var(--ons-text-soft)">
           <span>Est. Laba Kotor (HPP ${S().rp(estHppCart)})</span>
           <span id="posRightLabaSpan" class="${prevLaba >= 0 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold'}">${S().rp(prevLaba)}</span>
         </div>`;
@@ -6375,11 +6380,11 @@
 
         <!-- CTA Utama: Bayar & Tunda -->
         <div class="grid grid-cols-2 gap-2 pt-2">
-          <button id="posBayarPrimaryBtn" type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-btn ons-btn-primary py-2.5 text-xs font-extrabold shadow-sm justify-center rounded-xl">
+          <button id="posBayarPrimaryBtn" type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-btn ons-btn-primary min-h-[42px] py-2.5 text-xs font-extrabold shadow-sm justify-center rounded-xl">
             <span>Bayar</span>
             <span class="ons-kbd-desktop px-1.5 py-0.5 rounded text-[10px] bg-white/20 font-mono-num">F2</span>
           </button>
-          <button id="posTundaPrimaryBtn" type="button" onclick="window.openHoldCartModal()" class="ons-btn ons-btn-ghost py-2.5 text-xs font-bold border justify-center rounded-xl" style="border-color:var(--ons-border-strong)" title="Tahan transaksi sementara (F4)">
+          <button id="posTundaPrimaryBtn" type="button" onclick="window.openHoldCartModal()" class="ons-btn ons-btn-ghost min-h-[42px] py-2.5 text-xs font-bold border justify-center rounded-xl" style="border-color:var(--ons-border-strong)" title="Tahan transaksi sementara (F4)">
             <span>Tunda</span>
             <span class="ons-kbd-desktop px-1.5 py-0.5 rounded text-[10px] bg-slate-200 dark:bg-slate-700 font-mono-num">F4</span>
           </button>
@@ -6387,11 +6392,11 @@
 
         <!-- Pilihan Metode Bayar Cepat -->
         <div class="ons-pos-pay-methods pt-1">
-          <button type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Tunai</button>
-          <button type="button" onclick="window.posQuickCheckoutShortcut('QRIS')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg" title="Shortcut [F8]">QRIS BI</button>
-          <button type="button" onclick="window.posQuickCheckoutShortcut('TRANSFER')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Transfer</button>
-          ${posCfg.allow_split_payment !== false ? `<button type="button" onclick="window.posQuickCheckoutShortcut('SPLIT')" class="ons-pos-chip text-[11px] justify-center py-1 rounded-lg">Split</button>` : ''}
-          ${posCfg.pos_show_piutang !== false ? `<button type="button" onclick="window.posQuickCheckoutShortcut('PIUTANG')" class="ons-pos-chip text-[11px] justify-center py-1 text-amber-700 dark:text-amber-300 rounded-lg">Tempo</button>` : ''}
+          <button type="button" onclick="window.posQuickCheckoutShortcut('TUNAI')" class="ons-pos-chip text-xs font-semibold justify-center py-1.5 h-9 rounded-xl">Tunai</button>
+          <button type="button" onclick="window.posQuickCheckoutShortcut('QRIS')" class="ons-pos-chip text-xs font-semibold justify-center py-1.5 h-9 rounded-xl" title="Shortcut [F8]">QRIS BI</button>
+          <button type="button" onclick="window.posQuickCheckoutShortcut('TRANSFER')" class="ons-pos-chip text-xs font-semibold justify-center py-1.5 h-9 rounded-xl">Transfer</button>
+          ${posCfg.allow_split_payment !== false ? `<button type="button" onclick="window.posQuickCheckoutShortcut('SPLIT')" class="ons-pos-chip text-xs font-semibold justify-center py-1.5 h-9 rounded-xl">Split</button>` : ''}
+          ${posCfg.pos_show_piutang !== false ? `<button type="button" onclick="window.posQuickCheckoutShortcut('PIUTANG')" class="ons-pos-chip text-xs font-semibold justify-center py-1.5 h-9 text-amber-700 dark:text-amber-300 rounded-xl">Tempo</button>` : ''}
         </div>
       </div>
 
@@ -6407,7 +6412,7 @@
               <option value="UMUM" ${cart.id_member === 'UMUM' ? 'selected' : ''}>Pasien Umum</option>
               ${st.members.map((m) => `<option value="${S().esc(m.id_member)}" ${cart.id_member === m.id_member ? 'selected' : ''}>${S().esc(m.nama_pasien)}</option>`).join('')}
             </select>
-            ${posCfg.pos_show_add_pelanggan !== false ? `<button type="button" aria-label="Tambah Pelanggan Baru" onclick="window.openPosQuickAddCustomerModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Tambah Pelanggan Baru">+</button>` : ''}
+            ${posCfg.pos_show_add_pelanggan !== false ? `<button type="button" aria-label="Tambah Pelanggan Baru" onclick="window.openPosQuickAddCustomerModal()" class="ons-btn ons-btn-ghost ons-btn-icon w-10 h-10 min-h-[40px] p-0 text-sm font-extrabold rounded-xl border shrink-0" style="border-color:var(--ons-border-strong)" title="Tambah Pelanggan Baru">+</button>` : ''}
           </div>
         </div>
         ${posCfg.pos_show_add_dokter !== false ? `<div class="flex items-center justify-between gap-2">
@@ -6424,7 +6429,7 @@
               }).join('')}
               ${cart.dokter_nama && !dokterList.some((d) => (d.nama_dokter || d.nama) === cart.dokter_nama) ? `<option value="${S().esc(cart.dokter_nama)}" selected>${S().esc(cart.dokter_nama)}</option>` : ''}
             </select>
-            ${canManageDokter ? `<button type="button" aria-label="Tambah Dokter Resep" onclick="window.openPosQuickAddDoctorModal()" class="ons-btn ons-btn-ghost px-2 h-8 min-h-0 text-sm font-extrabold rounded-xl border" style="border-color:var(--ons-border-strong)" title="Input / Tambah Dokter Resep">+</button>` : ''}
+            ${canManageDokter ? `<button type="button" aria-label="Tambah Dokter Resep" onclick="window.openPosQuickAddDoctorModal()" class="ons-btn ons-btn-ghost ons-btn-icon w-10 h-10 min-h-[40px] p-0 text-sm font-extrabold rounded-xl border shrink-0" style="border-color:var(--ons-border-strong)" title="Input / Tambah Dokter Resep">+</button>` : ''}
           </div>
         </div>` : ''}
       </div>
@@ -6607,9 +6612,9 @@
             return `<div class="inline-flex items-center rounded-xl overflow-hidden border transition-all" style="border-color:${idx === st.activeCartIdx ? '#0066FE' : 'var(--ons-border)'}">
               <button type="button" onclick="window.switchPosCart(${idx})" class="ons-btn rounded-none border-0 text-xs py-1 px-3 min-h-0 h-8 ${idx === st.activeCartIdx ? 'ons-btn-primary font-bold shadow-sm' : 'ons-btn-ghost'}">
                 <span>${S().esc(c.label)}</span>
-                <span class="font-mono-num opacity-90 text-[11px]">(${c.items.length})${tabTot > 0 ? ` &bull; ${S().rp(tabTot)}` : ''}</span>
+                <span class="font-mono-num opacity-90 text-xs">(${c.items.length})${tabTot > 0 ? ` &bull; ${S().rp(tabTot)}` : ''}</span>
               </button>
-              ${st.carts.length > 1 ? `<button type="button" onclick="window.closePosCartTab(${idx})" title="Tutup antrean" aria-label="Tutup antrean" class="px-2 py-1 text-xs hover:bg-red-500/20 text-red-500 font-bold">&times;</button>` : ''}
+              ${st.carts.length > 1 ? `<button type="button" onclick="window.closePosCartTab(${idx})" title="Tutup antrean" aria-label="Tutup antrean ${S().esc(c.label)}" class="ons-btn-icon w-8 h-8 min-h-[32px] inline-flex items-center justify-center hover:bg-red-500/20 text-red-500 font-bold shrink-0"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>` : ''}
             </div>`;
           }).join('')}
           <button type="button" onclick="window.openHoldCartModal()" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 min-h-0 h-8 rounded-xl border" style="border-color:var(--ons-border-strong)" title="Tahan transaksi pelanggan saat ini">+ Hold Antrean</button>
@@ -6657,7 +6662,7 @@
             <button type="button" onclick="window._callGroupAction ? window._callGroupAction('clinical','openDosageCalculatorModal',[]) : (window.openDosageCalculatorModal && window.openDosageCalculatorModal())" class="ons-pos-bar-tool font-bold rounded-xl justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Kalkulator Dosis &amp; Aturan Pakai"><svg class="w-3.5 h-3.5 shrink-0 text-teal-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/></svg><span class="sm:hidden">Dosis</span><span class="hidden sm:inline">Hitung Dosis</span></button>
             <button type="button" onclick="window.openClearPosCartModal()" class="ons-pos-bar-tool font-bold rounded-xl text-red-600 dark:text-red-400 justify-center text-center inline-flex items-center gap-1 whitespace-nowrap" title="Kosongkan Keranjang"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Bersihkan</span></button>
           </div>
-          <div class="ons-pos-total-box flex flex-col items-end justify-center">
+          <div class="ons-pos-total-box w-full sm:flex-1 lg:w-auto min-w-[200px] flex flex-col items-end justify-center">
             <div class="text-xs uppercase tracking-wider font-bold text-blue-100">TOTAL TAGIHAN</div>
             <div id="posHeroTotalDisplay" aria-live="polite" aria-atomic="true" class="ons-pos-total-hero text-xl sm:text-2xl font-black">${S().rp(grandTotal)}</div>
           </div>
@@ -6700,8 +6705,8 @@
               </div>
               ${cart.items.length ? `<span class="badge-bpom bpom-terbatas font-mono-num text-xs">${S().esc(cart.tier_harga || 'UMUM')}</span>` : ''}
             </div>
-            ${cart.items.length ? `<div class="ons-table-wrap min-h-[240px]">
-              <table class="ons-table ons-pos-cart-table">
+            ${cart.items.length ? `<div class="ons-table-wrap overflow-x-auto rounded-xl border min-h-[240px]" style="border-color:var(--ons-border)">
+              <table class="ons-table ons-table-sticky-col ons-pos-cart-table">
                 <thead>
                   <tr>
                     <th>Produk &amp; Signa</th>
@@ -6753,7 +6758,7 @@
                             ? `<button type="button" onclick="window.openPosEditItemModal(${idx})" class="hover:text-blue-600 underline font-mono-num font-bold" style="text-decoration-style:dotted;text-underline-offset:2px" title="Ubah harga jual, satuan, atau diskon item">${S().rp(it.harga_jual)}</button>`
                             : `<span title="Ubah harga jual dikunci untuk non-admin">${S().rp(it.harga_jual)}</span>`}
                         </div>
-                        ${it.harga_manual ? `<div class="text-[10px] font-bold text-amber-600 dark:text-amber-400">Harga Kustom</div>` : ''}
+                        ${it.harga_manual ? `<div class="text-xs font-bold text-amber-600 dark:text-amber-400">Harga Kustom</div>` : ''}
                         <button type="button" onclick="window.openPosEditItemModal(${idx})" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold border transition whitespace-nowrap ${discLine > 0 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:text-blue-600'}" title="${canOverridePrice ? 'Atur harga jual, diskon &amp; satuan item' : 'Atur diskon &amp; satuan item'}">
                           ${discLine > 0 ? `-${S().rp(discLine)}` : (canOverridePrice ? 'Ubah / Diskon' : '+ Diskon')}
                         </button>
@@ -6761,7 +6766,7 @@
                       <td class="text-right align-top whitespace-nowrap">
                         <div class="flex items-center justify-end gap-1.5">
                           <span class="font-mono-num font-extrabold text-sm text-blue-600 dark:text-sky-400">${S().rp(netLine)}</span>
-                          <button type="button" onclick="window.posRemoveItem(${idx})" class="ons-btn ons-btn-danger text-xs px-2 py-1 min-h-0 h-7 rounded-lg" title="Hapus item" aria-label="Hapus item">&times;</button>
+                          <button type="button" onclick="window.posRemoveItem(${idx})" class="ons-btn ons-btn-danger ons-btn-icon w-8 h-8 min-h-[32px] p-0 inline-flex items-center justify-center rounded-lg shrink-0" title="Hapus item" aria-label="Hapus item ${S().esc(it.nama_dagang || '')}"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
                         </div>
                       </td>
                     </tr>`;
@@ -6807,18 +6812,18 @@
           ${canPosTab('tertolak') ? `<button type="button" onclick="window.setPosSubTab('tertolak')" class="ons-pos-bar-tool font-semibold rounded-xl text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5" title="Catat Penjualan Tertolak / Lost Sales"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Obat Kosong</span></button>` : ''}
         </div>
         <div class="flex flex-wrap items-center gap-2 ml-auto pt-1 sm:pt-0">
-          ${seeCost ? `<label class="flex items-center gap-1.5 text-[11px] font-semibold" style="color:var(--ons-text-soft)">
+          ${seeCost ? `<label class="flex items-center gap-1.5 text-xs font-semibold" style="color:var(--ons-text-soft)">
             <span>Tgl. Transaksi:</span>
             <input type="date" value="${S().esc(cart.tgl_transaksi || todayYmd)}" onchange="window.onPosCartMetaChange('tgl_transaksi', this.value)" class="ons-input text-xs font-mono-num py-1 px-2.5 h-8 w-36 rounded-xl"/>
           </label>` : ''}
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold select-none" style="background:transparent;border:1px dashed var(--ons-border-strong);color:var(--ons-text-soft)" title="Status Pajak Apotek"><span class="w-1.5 h-1.5 rounded-full ${isPkpPos ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${isPkpPos ? 'PKP' : 'Non-PKP'}</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold select-none" style="background:transparent;border:1px dashed var(--ons-border-strong);color:var(--ons-text-soft)" title="Status Pajak Apotek"><span class="w-1.5 h-1.5 rounded-full ${isPkpPos ? 'bg-emerald-500' : 'bg-slate-400'}"></span>${isPkpPos ? 'PKP' : 'Non-PKP'}</span>
           <span class="px-3 py-1 rounded-xl font-bold text-xs border select-none" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-main)">${S().esc(branchLabel)}</span>
         </div>
       </div>
       <!-- Mobile Floating Quick-Checkout Dock (Hanya tampil saat ada item di keranjang agar tidak menutupi empty state) -->
       <aside aria-label="Ringkasan Cepat Kasir Mobile" class="ons-pos-mobile-checkout-dock ${cart.items.length ? '' : 'hidden'} lg:hidden fixed z-30 bottom-[4.35rem] inset-x-2 p-2.5 rounded-2xl flex items-center justify-between gap-2 shadow-2xl backdrop-blur-xl border border-blue-500/30" style="background:rgba(15, 23, 42, 0.94); color:#FFFFFF;">
         <div class="min-w-0 flex-1 pl-1">
-          <div id="posMobileDockMeta" class="text-[9.5px] uppercase tracking-wider font-extrabold text-blue-300 truncate">${cart.items.length ? `${cart.items.length} ITEM &bull; ${totals.pembulatan !== 0 ? 'PEMBULATAN AKTIF' : 'FEFO'}` : 'KASIR CEPAT FEFO'}</div>
+          <div id="posMobileDockMeta" class="text-xs uppercase tracking-wider font-extrabold text-blue-300 truncate">${cart.items.length ? `${cart.items.length} ITEM &bull; ${totals.pembulatan !== 0 ? 'PEMBULATAN AKTIF' : 'FEFO'}` : 'KASIR CEPAT FEFO'}</div>
           <div id="posMobileDockTotal" class="text-base font-black text-white font-mono-num leading-tight truncate">${S().rp(grandTotal)}</div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
@@ -7236,6 +7241,8 @@
     const tots = computePosCartTotals(cart);
     const hero = document.getElementById('posHeroTotalDisplay');
     if (hero) hero.textContent = S().rp(tots.grandTotal);
+    const rightTot = document.getElementById('posRightTotalDisplay');
+    if (rightTot) rightTot.textContent = S().rp(tots.grandTotal);
     const subInp = document.getElementById('posRightSubTotalInp');
     if (subInp) subInp.value = tots.subtotal;
     const pembRow = document.getElementById('posPembulatanRow');

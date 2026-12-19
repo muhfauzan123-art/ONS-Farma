@@ -777,30 +777,30 @@
         const sa = r.status_asam_urat || ev.status_asam_urat;
         return (sk && sk !== 'NORMAL') || (sa && sa !== 'NORMAL');
       }).length;
-      return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
-        <div class="ons-glance-tile">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Pemeriksaan</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${allRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
+      return `<div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div class="ons-glance-tile min-w-0">
+          <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Pemeriksaan</span>
+          <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-blue-700 dark:text-sky-400">${allRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
         </div>
-        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('KRISIS')" title="Filter pasien kritis rujukan dokter">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kritis / Rujuk</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${krisisCount > 0 ? 'text-red-600' : 'text-emerald-600'}">${krisisCount} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
+        <div class="ons-glance-tile min-w-0 cursor-pointer" onclick="window.setPemeriksaanFilter('KRISIS')" title="Filter pasien kritis rujukan dokter">
+          <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kritis / Rujuk</span>
+          <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words ${krisisCount > 0 ? 'text-red-600' : 'text-emerald-600'}">${krisisCount} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
         </div>
-        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanTab('tensi')" title="Buka sub-tab Cek Tensi Darah">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Tensi Waspada</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${tensiHigh} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
+        <div class="ons-glance-tile min-w-0 cursor-pointer" onclick="window.setPemeriksaanTab('tensi')" title="Buka sub-tab Cek Tensi Darah">
+          <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Tensi Waspada</span>
+          <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-amber-600">${tensiHigh} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
         </div>
-        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanTab('gula')" title="Buka sub-tab Cek Gula Darah">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Metabolik Pantau</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-slate-900 dark:text-white">${gulaHigh} <span class="text-xs font-normal opacity-75">/ ${lipidAuHigh} AU</span></div>
+        <div class="ons-glance-tile min-w-0 cursor-pointer" onclick="window.setPemeriksaanTab('gula')" title="Buka sub-tab Cek Gula Darah">
+          <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Metabolik Pantau</span>
+          <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-slate-900 dark:text-white">${gulaHigh} <span class="text-xs font-normal opacity-75">/ ${lipidAuHigh} AU</span></div>
         </div>
-        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter pasien jadwal kontrol dekat">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kontrol &le;7 Hari</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${kontrolDue} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
+        <div class="ons-glance-tile min-w-0 cursor-pointer" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter pasien jadwal kontrol dekat">
+          <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Kontrol &le;7 Hari</span>
+          <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-blue-700 dark:text-sky-400">${kontrolDue} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
         </div>
-        <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('TERKIRIM_WA')" title="Filter pasien yang sudah menerima hasil WA">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Terkirim ke WA</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${waSentCount} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
+        <div class="ons-glance-tile min-w-0 cursor-pointer" onclick="window.setPemeriksaanFilter('TERKIRIM_WA')" title="Filter pasien yang sudah menerima hasil WA">
+          <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Terkirim ke WA</span>
+          <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-emerald-600">${waSentCount} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
         </div>
       </div>`;
     }
@@ -859,30 +859,30 @@
       return d && d.tone === 'good';
     }).length;
 
-    return `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
-      <div class="ons-glance-tile">
-        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Cek ${cfg.title}</span>
-        <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${subRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">rekam</span></div>
+    return `<div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div class="ons-glance-tile min-w-0">
+        <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Cek ${cfg.title}</span>
+        <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-blue-700 dark:text-sky-400">${subRows.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">rekam</span></div>
       </div>
-      <div class="ons-glance-tile">
-        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Rata-Rata Terukur</span>
-        <div class="text-xl sm:text-2xl font-black font-mono-num mt-2 tracking-tight text-slate-900 dark:text-white">${cfg.avgFn(subRows)}</div>
+      <div class="ons-glance-tile min-w-0">
+        <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Rata-Rata Terukur</span>
+        <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-slate-900 dark:text-white">${cfg.avgFn(subRows)}</div>
       </div>
-      <div class="ons-glance-tile">
-        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Target Normal</span>
-        <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${pctNormal}%</div>
+      <div class="ons-glance-tile min-w-0">
+        <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Target Normal</span>
+        <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-emerald-600">${pctNormal}%</div>
       </div>
-      <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('WASPADA')" title="Filter data yang perlu pantau atau tinggi">
-        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Perlu Pantau / Tinggi</span>
-        <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-red-600">${highCnt} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
+      <div class="ons-glance-tile min-w-0 cursor-pointer" onclick="window.setPemeriksaanFilter('WASPADA')" title="Filter data yang perlu pantau atau tinggi">
+        <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Perlu Pantau / Tinggi</span>
+        <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-red-600">${highCnt} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
       </div>
-      <div class="ons-glance-tile">
-        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Membaik vs Cek Lalu</span>
-        <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${membaikCnt} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
+      <div class="ons-glance-tile min-w-0">
+        <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Membaik vs Cek Lalu</span>
+        <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-emerald-600">${membaikCnt} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
       </div>
-      <div class="ons-glance-tile cursor-pointer" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter jadwal kontrol <= 7 hari">
-        <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Jadwal Kontrol &le;7H</span>
-        <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${kontrolDue} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
+      <div class="ons-glance-tile min-w-0 cursor-pointer" onclick="window.setPemeriksaanFilter('KONTROL_DEKAT')" title="Filter jadwal kontrol <= 7 hari">
+        <span class="block text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Jadwal Kontrol &le;7H</span>
+        <div class="ons-cockpit-val text-base sm:text-xl font-extrabold font-mono-num mt-1.5 tracking-tight break-words text-amber-600">${kontrolDue} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">pasien</span></div>
       </div>
     </div>`;
   }
@@ -1026,36 +1026,45 @@
     // 1. Executive Sub-Menu Header Navigation (Cockpit Bar)
     const subTabHeader = `
       <div class="ons-dash-tab-nav ons-view-enter" role="tablist" aria-label="Sub-Menu Pelayanan Klinik">
-        <div class="flex flex-wrap items-center gap-1.5">
+        <div class="ons-dash-tab-nav-inner flex flex-wrap items-center gap-1.5">
           <button type="button" onclick="window.setPemeriksaanTab('semua')" class="ons-dash-tab-btn ${subTab === 'semua' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
             <span>Semua Pemeriksaan</span>
-            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subTab === 'semua' ? 'bg-white/25 text-white' : 'bg-blue-600/15 text-blue-600'} font-mono-num">${allRows.length}</span>
+            <span class="ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${subTab === 'semua' ? 'bg-white/25 text-white' : 'bg-blue-600/15 text-blue-600'} font-mono-num">${allRows.length}</span>
           </button>
           <button type="button" onclick="window.setPemeriksaanTab('tensi')" class="ons-dash-tab-btn ${subTab === 'tensi' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             <span>Cek Tensi Darah</span>
-            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subTab === 'tensi' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${tensiCount}</span>
+            <span class="ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${subTab === 'tensi' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${tensiCount}</span>
           </button>
           <button type="button" onclick="window.setPemeriksaanTab('gula')" class="ons-dash-tab-btn ${subTab === 'gula' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
             <span>Cek Gula Darah</span>
-            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subTab === 'gula' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${gulaCount}</span>
+            <span class="ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${subTab === 'gula' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${gulaCount}</span>
           </button>
           <button type="button" onclick="window.setPemeriksaanTab('kolesterol')" class="ons-dash-tab-btn ${subTab === 'kolesterol' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
             <span>Cek Kolesterol</span>
-            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subTab === 'kolesterol' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${kolesterolCount}</span>
+            <span class="ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${subTab === 'kolesterol' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${kolesterolCount}</span>
           </button>
           <button type="button" onclick="window.setPemeriksaanTab('asam_urat')" class="ons-dash-tab-btn ${subTab === 'asam_urat' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
             <span>Cek Asam Urat</span>
-            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${subTab === 'asam_urat' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${asamUratCount}</span>
+            <span class="ml-1 px-1.5 py-0.5 rounded-full text-xs font-bold ${subTab === 'asam_urat' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${asamUratCount}</span>
           </button>
         </div>
       </div>`;
 
     // 2. Executive Sub-Hero Banner (Contextual per Sub-Menu)
+    const pemTooltipText = subTab === 'tensi'
+      ? 'Pencatatan Tensi Darah, MAP, Pulse Pressure, & Nadi sesuai panduan PERKI/INA-SH dengan kirim hasil WA otomatis.'
+      : (subTab === 'gula'
+        ? 'Pencatatan Glukosa Darah (GDS/GDP/GD2PP) sesuai standar PERKENI dengan deteksi risiko & reminder kontrol WA.'
+        : (subTab === 'kolesterol'
+          ? 'Pencatatan Kolesterol Total POCT dengan evaluasi batas normal & tindak lanjut konseling apoteker.'
+          : (subTab === 'asam_urat'
+            ? 'Pencatatan Asam Urat (Uric Acid) sesuai batas normal L/P dengan notifikasi WhatsApp pasien.'
+            : 'Layanan Point-of-Care Testing (POCT) apotek: Tensi, Gula Darah, Kolesterol, Asam Urat, IMT, serta riwayat tren & WA pasien.')));
     const subHeroBanner = `
       <div class="ons-subhero-banner is-pemeriksaan">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -1068,13 +1077,13 @@
                 `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`)))}
             </div>
             <div class="min-w-0">
-              <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">${
+              <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)"><span class="inline-flex items-center gap-2 flex-wrap"><span>${
                   subTab === 'tensi' ? 'Pemeriksaan Tekanan Darah (Tensi &amp; MAP)' :
                   (subTab === 'gula' ? 'Pemeriksaan Glukosa Darah (POCT)' :
                   (subTab === 'kolesterol' ? 'Pemeriksaan Kolesterol Total' :
                   (subTab === 'asam_urat' ? 'Pemeriksaan Asam Urat (Uric Acid)' :
                   'Pelayanan Klinik &amp; Pemeriksaan Pasien (POCT)')))
-                }</h2>
+                }</span>${S().infoTooltip(pemTooltipText)}</span></h2>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -1103,7 +1112,7 @@
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-2 w-full sm:flex-1 sm:min-w-0">
-            <input id="pemSearchInput" type="text" value="${S().esc(searchQ)}" oninput="window.setPemeriksaanSearch(this.value)" class="ons-input w-full sm:max-w-xs text-xs rounded-xl" placeholder="Cari pasien, No. WA, terapi, atau kode cek..."/>
+            <input id="pemSearchInput" type="text" value="${S().esc(searchQ)}" oninput="window.setPemeriksaanSearch(this.value)" class="ons-input w-full sm:w-64 text-xs rounded-xl" placeholder="Cari pasien, No. WA, terapi, atau kode cek..."/>
             <select onchange="window.setPemeriksaanFilter(this.value)" class="ons-select w-full sm:w-56 text-xs rounded-xl">
               <option value="SEMUA" ${filterMode === 'SEMUA' ? 'selected' : ''}>Semua Status Pemeriksaan</option>
               <option value="KRISIS" ${filterMode === 'KRISIS' ? 'selected' : ''}>Prioritas Kritis / Rujuk Dokter</option>
@@ -1113,7 +1122,7 @@
               <option value="TERKIRIM_WA" ${filterMode === 'TERKIRIM_WA' ? 'selected' : ''}>Sudah Dikirim ke WA</option>
               <option value="BELUM_WA" ${filterMode === 'BELUM_WA' ? 'selected' : ''}>Belum Dikirim ke WA</option>
             </select>
-            ${hasActiveFilter ? `<button onclick="window.resetPemeriksaanFilter()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 rounded-xl border">Reset</button>` : ''}
+            ${hasActiveFilter ? `<button onclick="window.resetPemeriksaanFilter()" class="ons-btn ons-btn-ghost text-xs min-h-[38px] py-1.5 px-3 rounded-xl border">Reset</button>` : ''}
           </div>
           <div class="text-xs" style="color:var(--ons-text-soft)">Menampilkan <b class="font-mono-num text-blue-600">${list.length}</b> catatan pemeriksaan tersimpan</div>
         </div>
@@ -1125,7 +1134,7 @@
             ${hasActiveFilter ? `<button onclick="window.resetPemeriksaanFilter()" class="ons-btn ons-btn-ghost text-xs">Tampilkan Semua</button>` : ''}
             <button onclick="window.openPemeriksaanModal('','${S().escJs(subTab)}')" class="ons-btn ons-btn-primary text-xs">+ Mulai Pemeriksaan Pasien</button>
           </div>
-        </div>` : `<div class="ons-table-wrap rounded-xl border" style="border-color:var(--ons-border)">
+        </div>` : `<div class="ons-table-wrap ons-table-sticky-col rounded-xl border" style="border-color:var(--ons-border)">
           <table class="ons-table">
             <thead>
               <tr>
@@ -1160,13 +1169,13 @@
                   <td>
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="font-bold text-xs">${S().esc(r.nama_pasien)}</span>
-                      ${visitCnt > 1 ? `<button onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-[10px] font-bold hover:opacity-80" title="Lihat grafik & riwayat kunjungan">${visitCnt}x Cek</button>` : ''}
+                      ${visitCnt > 1 ? `<button type="button" onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="inline-flex items-center min-h-[38px] px-3 py-1.5 rounded-lg bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-xs font-bold hover:opacity-80" title="Lihat grafik & riwayat kunjungan">${visitCnt}x Cek</button>` : ''}
                     </div>
-                    <div class="text-[11px]" style="color:var(--ons-text-soft)">${_normGenderPem(r.jenis_kelamin) === 'P' ? 'P' : 'L'}${r.usia_tahun ? (' · ' + S().esc(r.usia_tahun) + ' th') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''} &bull; <span class="font-mono-num">${S().esc(r.no_wa || 'No. WA belum diisi')}</span></div>
-                    <div class="text-[10px] font-mono-num opacity-75">${S().formatTgl(r.tanggal)} &bull; ${S().esc(r.id_periksa)}${r.id_member ? (' &bull; Member ' + S().esc(r.id_member)) : ''}</div>
-                    <div class="mt-1 flex flex-wrap gap-1">
-                      <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${risk.cls}">${S().esc(risk.label)}</span>
-                      ${(!r.id_member && canRegisterMemberPem) ? `<button onclick="window.daftarkanMemberDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="px-1.5 py-0.5 rounded border text-[10px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ Member</button>` : ''}
+                    <div class="text-xs" style="color:var(--ons-text-soft)">${_normGenderPem(r.jenis_kelamin) === 'P' ? 'P' : 'L'}${r.usia_tahun ? (' · ' + S().esc(r.usia_tahun) + ' th') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''} &bull; <span class="font-mono-num">${S().esc(r.no_wa || 'No. WA belum diisi')}</span></div>
+                    <div class="text-xs font-mono-num opacity-75">${S().formatTgl(r.tanggal)} &bull; ${S().esc(r.id_periksa)}${r.id_member ? (' &bull; Member ' + S().esc(r.id_member)) : ''}</div>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span class="inline-flex items-center px-2 py-1 rounded-md border text-xs font-bold ${risk.cls}">${S().esc(risk.label)}</span>
+                      ${(!r.id_member && canRegisterMemberPem) ? `<button type="button" onclick="window.daftarkanMemberDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="inline-flex items-center min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ Member</button>` : ''}
                     </div>
                   </td>
                   ${(subTab === 'semua' || subTab === 'tensi') ? `<td>${renderParamChip(tensiTxt, r.status_tensi || stEv.status_tensi, deltas.tensi, 'mmHg')}${stEv.map_mmhg ? `<div class="text-[10px] font-mono-num opacity-70 mt-0.5">MAP ${S().esc(stEv.map_mmhg)} · PP ${S().esc(stEv.pulse_pressure || '-')}</div>` : ''}${(stEv.status_nadi && stEv.status_nadi !== 'NORMAL') ? `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${metaStatusBadge(stEv.status_nadi).hex}">${S().esc(metaStatusBadge(stEv.status_nadi).label)}</span></div>` : ''}</td>` : ''}
@@ -1183,15 +1192,15 @@
                     </div>
                   </td>
                   <td class="text-right">
-                    <div class="flex flex-wrap justify-end gap-1">
-                      <button onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Grafik Tren & Riwayat Pasien">Tren</button>
-                      <button onclick="window.kirimWaLangsungPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2" ${!hasWa ? 'title="Lengkapi No. WA di Pratinjau"' : 'title="Kirim laporan langsung ke WhatsApp pasien"'}>Kirim WA</button>
-                      <button onclick="window.openWaPemeriksaanModal('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pratinjau</button>
-                      <button onclick="window.printPemeriksaanCard('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Kartu Hasil Pasien">Cetak</button>
-                      ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Rujukan Dokter IGD" class="ons-btn text-[11px] py-1 px-2 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">Rujukan!</button>` : `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Pengantar Rujukan Dokter" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
-                      ${canClinicalSoap ? `<button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>` : ''}
-                      <button onclick="window.openPemeriksaanModal('${S().escJs(r.id_periksa)}','${S().escJs(subTab)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Ubah</button>
-                      ${isSupv ? `<button onclick="window.deletePemeriksaanRecord('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-danger text-[11px] py-1 px-2">Hapus</button>` : ''}
+                    <div class="flex flex-wrap justify-end gap-1.5">
+                      <button onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Grafik Tren & Riwayat Pasien">Tren</button>
+                      <button onclick="window.kirimWaLangsungPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5" ${!hasWa ? 'title="Lengkapi No. WA di Pratinjau"' : 'title="Kirim laporan langsung ke WhatsApp pasien"'}>Kirim WA</button>
+                      <button onclick="window.openWaPemeriksaanModal('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5">Pratinjau</button>
+                      <button onclick="window.printPemeriksaanCard('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Kartu Hasil Pasien">Cetak</button>
+                      ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Rujukan Dokter IGD" class="ons-btn text-xs py-1.5 px-2.5 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">Rujukan!</button>` : `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Pengantar Rujukan Dokter" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
+                      ${canClinicalSoap ? `<button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>` : ''}
+                      <button onclick="window.openPemeriksaanModal('${S().escJs(r.id_periksa)}','${S().escJs(subTab)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5">Ubah</button>
+                      ${isSupv ? `<button onclick="window.deletePemeriksaanRecord('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-danger text-xs py-1.5 px-2.5">Hapus</button>` : ''}
                     </div>
                   </td>
                 </tr>`;
@@ -2044,8 +2053,8 @@
                 <div>
                   <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <label class="font-semibold">Keluhan / Catatan Pasien</label>
-                    <div class="flex flex-wrap gap-1">
-                      ${quickKeluhanList.map((kl) => `<button type="button" onclick="window.setKeluhanQuickPemeriksaan('${S().escJs(kl)}')" class="px-2 py-0.5 rounded border text-[10px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ ${S().esc(kl)}</button>`).join('')}
+                    <div class="flex flex-wrap gap-1.5">
+                      ${quickKeluhanList.map((kl) => `<button type="button" onclick="window.setKeluhanQuickPemeriksaan('${S().escJs(kl)}')" class="inline-flex items-center min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ ${S().esc(kl)}</button>`).join('')}
                     </div>
                   </div>
                   <input id="chkKeluhan" oninput="window.updatePemeriksaanPreview()" class="ons-input" value="${S().esc((rec && rec.keluhan_catatan) || '')}" placeholder="cth. Pusing ringan sejak pagi / cek kontrol bulanan"/>
@@ -2061,15 +2070,15 @@
                   <div class="flex gap-1.5 items-center">
                     <input id="chkTglKontrol" type="date" onchange="window.updatePemeriksaanPreview()" class="ons-input font-mono-num flex-1" value="${S().esc((rec && rec.tgl_kontrol) || '')}"/>
                   </div>
-                  <div class="flex flex-wrap gap-1 mt-1.5">
-                    ${[3, 7, 14, 30].map((d) => `<button type="button" onclick="window.quickSetKontrolDays(${d})" class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+${d} Hari</button>`).join('')}
+                  <div class="flex flex-wrap gap-1.5 mt-1.5">
+                    ${[3, 7, 14, 30].map((d) => `<button type="button" onclick="window.quickSetKontrolDays(${d})" class="inline-flex items-center min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+${d} Hari</button>`).join('')}
                   </div>
                 </div>
                 <div>
                   <label class="font-semibold block mb-1">Biaya Layanan Cek (Rp)</label>
                   <input id="chkBiaya" type="number" min="0" oninput="window.updatePemeriksaanPreview()" class="ons-input font-mono-num font-bold" value="${S().esc(rec && rec.biaya_cek !== undefined ? rec.biaya_cek : 0)}"/>
-                  <div class="flex flex-wrap gap-1 mt-1.5">
-                    ${quickTarifList.map((amt) => `<button type="button" data-tarif-amt="${amt}" onclick="window.setTarifQuickPemeriksaan(${amt})" class="px-2.5 py-1 rounded-lg border text-[11px] font-mono-num font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">${amt === 0 ? 'Gratis' : ('Rp ' + (amt / 1000) + 'rb')}</button>`).join('')}
+                  <div class="flex flex-wrap gap-1.5 mt-1.5">
+                    ${quickTarifList.map((amt) => `<button type="button" data-tarif-amt="${amt}" onclick="window.setTarifQuickPemeriksaan(${amt})" class="inline-flex items-center min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-mono-num font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">${amt === 0 ? 'Gratis' : ('Rp ' + (amt / 1000) + 'rb')}</button>`).join('')}
                   </div>
                   <div class="text-[10px] mt-1" style="color:var(--ons-text-soft)">Jika &gt; Rp 0 pada cek baru, masuk otomatis ke Jurnal Kas Layanan Klinis.</div>
                 </div>

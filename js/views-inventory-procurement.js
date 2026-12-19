@@ -1446,12 +1446,12 @@
     const _renderPaginationBar = () => {
       if (totalFiltered <= 0) return '';
       return `<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border mt-3 text-xs" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-        <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
+        <div class="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
           <span>Menampilkan <b class="font-mono-num text-slate-900 dark:text-slate-100">${totalFiltered === 0 ? 0 : (startIdx + 1)}–${endIdx}</b> dari <b class="font-mono-num text-slate-900 dark:text-slate-100">${totalFiltered}</b> obat${hasFilter ? ' (terfilter)' : ''}</span>
           <span class="text-slate-300 dark:text-slate-600">|</span>
           <label class="flex items-center gap-1.5 text-slate-500">
             <span>Per Hal:</span>
-            <select aria-label="Jumlah per halaman" onchange="window.setMasterPageSize(this.value)" class="ons-select w-auto py-1 px-2 text-xs font-mono-num rounded-lg border cursor-pointer" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
+            <select aria-label="Jumlah per halaman" onchange="window.setMasterPageSize(this.value)" class="ons-select w-auto min-h-[40px] py-1 px-2 text-xs font-mono-num rounded-lg border cursor-pointer" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
               <option value="25" ${masterPageSize === 25 ? 'selected' : ''}>25</option>
               <option value="50" ${masterPageSize === 50 ? 'selected' : ''}>50</option>
               <option value="100" ${masterPageSize === 100 ? 'selected' : ''}>100</option>
@@ -1459,18 +1459,18 @@
             </select>
           </label>
         </div>
-        <div class="ons-pagi-actions">
-          <button type="button" onclick="window.setMasterPage(1)" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Pertama" aria-label="Halaman Pertama">&laquo;<span class="hidden sm:inline"> Pertama</span></button>
-          <button type="button" onclick="window.setMasterPage(${masterPage - 1})" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Sebelumnya" aria-label="Halaman Sebelumnya">&lsaquo;<span class="hidden sm:inline"> Prev</span></button>
-          <label class="flex items-center gap-1 font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1 rounded-lg cursor-pointer" title="Pilih langsung nomor halaman">
-            <span class="text-[11px]">Hal.</span>
+        <div class="ons-pagi-actions flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="window.setMasterPage(1)" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost min-h-[40px] text-xs py-1.5 px-2.5 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Pertama" aria-label="Halaman Pertama">&laquo;<span class="hidden sm:inline"> Pertama</span></button>
+          <button type="button" onclick="window.setMasterPage(${masterPage - 1})" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost min-h-[40px] text-xs py-1.5 px-2.5 rounded-lg border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Sebelumnya" aria-label="Halaman Sebelumnya">&lsaquo;<span class="hidden sm:inline"> Prev</span></button>
+          <label class="flex items-center gap-1 min-h-[40px] font-bold text-blue-600 dark:text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-1.5 rounded-lg cursor-pointer" title="Pilih langsung nomor halaman">
+            <span class="text-xs">Hal.</span>
             <select onchange="window.setMasterPage(this.value)" class="bg-transparent border-0 font-mono-num font-bold text-xs text-blue-600 dark:text-blue-400 cursor-pointer focus:outline-none pr-1">
               ${Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => `<option value="${p}" ${p === masterPage ? 'selected' : ''} class="text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-800">${p}</option>`).join('')}
             </select>
-            <span class="text-[11px] text-slate-500 font-normal">/ ${totalPages}</span>
+            <span class="text-xs text-slate-500 font-normal">/ ${totalPages}</span>
           </label>
-          <button type="button" onclick="window.setMasterPage(${masterPage + 1})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Berikutnya" aria-label="Halaman Berikutnya"><span class="hidden sm:inline">Next </span>&rsaquo;</button>
-          <button type="button" onclick="window.setMasterPage(${totalPages})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Terakhir" aria-label="Halaman Terakhir"><span class="hidden sm:inline">Terakhir </span>&raquo;</button>
+          <button type="button" onclick="window.setMasterPage(${masterPage + 1})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost min-h-[40px] text-xs py-1.5 px-2.5 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Berikutnya" aria-label="Halaman Berikutnya"><span class="hidden sm:inline">Next </span>&rsaquo;</button>
+          <button type="button" onclick="window.setMasterPage(${totalPages})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost min-h-[40px] text-xs py-1.5 px-2.5 rounded-lg border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Terakhir" aria-label="Halaman Terakhir"><span class="hidden sm:inline">Terakhir </span>&raquo;</button>
         </div>
       </div>`;
     };
@@ -1567,8 +1567,8 @@
         <button onclick="window.resetMasterFilter()" class="ons-btn ons-btn-ghost text-xs">Reset Filter</button>
       `}
     </div>` : (masterViewMode === 'CARD' ? `
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11.5px]" style="color:var(--ons-text-soft)">
-      <div class="flex items-center gap-2.5">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs" style="color:var(--ons-text-soft)">
+      <div class="flex flex-wrap items-center gap-2.5">
         <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
           <input type="checkbox" ${allPageSelected ? 'checked' : ''} onchange="window.toggleSelectAllMasterPage(this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 cursor-pointer accent-blue-600"/>
           <span>Pilih Hal. Ini</span>
@@ -1577,7 +1577,7 @@
         <span>Menampilkan <b>${totalFiltered === 0 ? 0 : (startIdx + 1)}–${endIdx}</b> dari ${totalCount} produk${hasFilter ? ' (terfilter)' : ''}</span>
         ${hasFilter ? '<button type="button" onclick="window.resetMasterFilter()" class="text-blue-600 font-semibold hover:underline text-xs">&times; Reset Filter</button>' : ''}
       </div>
-      ${totalPages > 1 ? '<div class="flex items-center gap-1.5"><button type="button" onclick="window.setMasterPage(' + (masterPage - 1) + ')" ' + (!hasPrev ? 'disabled' : '') + ' class="ons-btn ons-btn-ghost text-[11px] py-0.5 px-2 rounded border ' + (!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800') + '" title="Halaman Sebelumnya">&lsaquo; Prev</button><span class="font-mono-num font-bold text-xs text-blue-600 px-1">Hal. ' + masterPage + '/' + totalPages + '</span><button type="button" onclick="window.setMasterPage(' + (masterPage + 1) + ')" ' + (!hasNext ? 'disabled' : '') + ' class="ons-btn ons-btn-ghost text-[11px] py-0.5 px-2 rounded border ' + (!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800') + '" title="Halaman Berikutnya">Next &rsaquo;</button></div>' : ''}
+      ${totalPages > 1 ? '<div class="flex flex-wrap items-center gap-1.5"><button type="button" onclick="window.setMasterPage(' + (masterPage - 1) + ')" ' + (!hasPrev ? 'disabled' : '') + ' class="ons-btn ons-btn-ghost min-h-[40px] text-xs py-1 px-2.5 rounded border ' + (!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800') + '" title="Halaman Sebelumnya">&lsaquo; Prev</button><span class="font-mono-num font-bold text-xs text-blue-600 px-1">Hal. ' + masterPage + '/' + totalPages + '</span><button type="button" onclick="window.setMasterPage(' + (masterPage + 1) + ')" ' + (!hasNext ? 'disabled' : '') + ' class="ons-btn ons-btn-ghost min-h-[40px] text-xs py-1 px-2.5 rounded border ' + (!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800') + '" title="Halaman Berikutnya">Next &rsaquo;</button></div>' : ''}
     </div>
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
       ${paged.map((m) => {
@@ -1677,20 +1677,20 @@
     </div>
     ${_renderPaginationBar()}` : `
     <div class="ons-card p-3">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11.5px]" style="color:var(--ons-text-soft)">
-        <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs" style="color:var(--ons-text-soft)">
+        <div class="flex flex-wrap items-center gap-2">
           <span>Menampilkan <b>${totalFiltered === 0 ? 0 : (startIdx + 1)}–${endIdx}</b> dari ${totalCount} produk obat${hasFilter ? ' (terfilter)' : ''}</span>
           ${hasFilter ? `<button type="button" onclick="window.resetMasterFilter()" class="text-blue-600 font-semibold hover:underline text-xs">&times; Reset Filter</button>` : ''}
         </div>
         ${totalPages > 1 ? `
-        <div class="flex items-center gap-1.5">
-          <button type="button" onclick="window.setMasterPage(${masterPage - 1})" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-[11px] py-0.5 px-2 rounded border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Sebelumnya">&lsaquo; Prev</button>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="window.setMasterPage(${masterPage - 1})" ${!hasPrev ? 'disabled' : ''} class="ons-btn ons-btn-ghost min-h-[40px] text-xs py-1 px-2.5 rounded border ${!hasPrev ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Sebelumnya">&lsaquo; Prev</button>
           <span class="font-mono-num font-bold text-xs text-blue-600 px-1">Hal. ${masterPage}/${totalPages}</span>
-          <button type="button" onclick="window.setMasterPage(${masterPage + 1})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-[11px] py-0.5 px-2 rounded border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Berikutnya">Next &rsaquo;</button>
+          <button type="button" onclick="window.setMasterPage(${masterPage + 1})" ${!hasNext ? 'disabled' : ''} class="ons-btn ons-btn-ghost min-h-[40px] text-xs py-1 px-2.5 rounded border ${!hasNext ? 'opacity-40 cursor-not-allowed' : 'hover:bg-slate-100 dark:hover:bg-slate-800'}" title="Halaman Berikutnya">Next &rsaquo;</button>
         </div>` : '<span>Klik nama produk atau <b>Detail</b> untuk batch FEFO lengkap &amp; monograf</span>'}
       </div>
-      <div class="ons-table-wrap">
-        <table class="ons-table is-compact">
+      <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+        <table class="ons-table ons-table-sticky-col is-compact">
           <thead>
             <tr>
               <th class="min-w-[195px]">
@@ -1905,7 +1905,7 @@
               return `<option value="${g.id}" ${masterFilterGol === g.id ? 'selected' : ''}>${g.label} (${cnt})</option>`;
             }).join('')}
           </select>
-          <select class="ons-select w-auto text-xs py-1.5 px-2.5 min-w-[130px] max-w-[165px]" onchange="window.setMasterStokFilter(this.value)" aria-label="Filter Status Stok">
+          <select class="ons-select w-full sm:w-44 text-xs py-1.5 px-2.5" onchange="window.setMasterStokFilter(this.value)" aria-label="Filter Status Stok">
             <option value="SEMUA" ${masterFilterStok === 'SEMUA' ? 'selected' : ''}>Semua Stok</option>
             <option value="AMAN" ${masterFilterStok === 'AMAN' ? 'selected' : ''}>Stok Aman</option>
             <option value="KRITIS" ${masterFilterStok === 'KRITIS' ? 'selected' : ''}>Menipis (&le; Min)</option>
@@ -2032,8 +2032,8 @@
         <span>Menampilkan <b class="font-mono-num text-slate-800 dark:text-slate-100">${filtered.length}</b> dari ${allPbf.length} Supplier PBF${isFiltered ? ' (terfilter)' : ''}</span>
         ${isFiltered ? `<button type="button" onclick="window.resetMasterSupplierFilter()" class="text-blue-600 font-semibold hover:underline">Reset Filter</button>` : ''}
       </div>
-      <div class="hidden md:block ons-table-wrap">
-        <table class="ons-table is-compact">
+      <div class="hidden md:block ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+        <table class="ons-table ons-table-sticky-col is-compact">
           <thead>
             <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
               <th>Nama Supplier &amp; ID</th>
@@ -2192,8 +2192,8 @@
         <span>Menampilkan <b class="font-mono-num text-slate-800 dark:text-slate-100">${filtered.length}</b> dari ${allMbr.length} pelanggan${isFiltered ? ' (terfilter)' : ''}</span>
         ${isFiltered ? `<button type="button" onclick="window.resetMasterPelangganFilter()" class="text-blue-600 font-semibold hover:underline">Reset Filter</button>` : ''}
       </div>
-      <div class="hidden md:block ons-table-wrap">
-        <table class="ons-table is-compact">
+      <div class="hidden md:block ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+        <table class="ons-table ons-table-sticky-col is-compact">
           <thead>
             <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
               <th>Nama Pelanggan</th>
@@ -2356,8 +2356,8 @@
         <span>Menampilkan <b class="font-mono-num text-slate-800 dark:text-slate-100">${filtered.length}</b> dari ${allDocs.length} Dokter Mitra${isFiltered ? ' (terfilter)' : ''}</span>
         ${isFiltered ? `<button type="button" onclick="window.resetMasterDokterFilter()" class="text-blue-600 font-semibold hover:underline">Reset Filter</button>` : ''}
       </div>
-      <div class="hidden md:block ons-table-wrap">
-        <table class="ons-table is-compact">
+      <div class="hidden md:block ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+        <table class="ons-table ons-table-sticky-col is-compact">
           <thead>
             <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
               <th>Nama Dokter &amp; Spesialisasi</th>
@@ -2506,8 +2506,8 @@
         <span>Menampilkan <b class="font-mono-num text-slate-800 dark:text-slate-100">${filtered.length}</b> dari ${allSales.length} Sales/Pelayan${isFiltered ? ' (terfilter)' : ''}</span>
         ${isFiltered ? `<button type="button" onclick="window.clearMasterSalesSearch()" class="text-blue-600 font-semibold hover:underline">Reset Filter</button>` : ''}
       </div>
-      <div class="hidden md:block ons-table-wrap">
-        <table class="ons-table is-compact">
+      <div class="hidden md:block ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+        <table class="ons-table ons-table-sticky-col is-compact">
           <thead>
             <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
               <th style="width:50px">No.</th>
@@ -2772,7 +2772,7 @@
       <div class="ons-card p-4 space-y-3 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
-          <div class="relative w-64">
+          <div class="relative w-full sm:w-64">
             <input type="text" value="${S().esc(mdKategoriSearchQ)}" oninput="window.setKategoriSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
@@ -2901,7 +2901,7 @@
       <div class="ons-card p-4 space-y-3 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
-          <div class="relative w-64">
+          <div class="relative w-full sm:w-64">
             <input type="text" value="${S().esc(mdSatuanSearchQ)}" oninput="window.setSatuanSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
@@ -2968,7 +2968,7 @@
       <div class="ons-card p-4 space-y-3 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
-          <div class="relative w-64">
+          <div class="relative w-full sm:w-64">
             <input type="text" value="${S().esc(mdRakSearchQ)}" oninput="window.setRakSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
@@ -3031,7 +3031,7 @@
       <div class="ons-card p-4 space-y-3 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
-          <div class="relative w-64">
+          <div class="relative w-full sm:w-64">
             <input type="text" value="${S().esc(mdGudangSearchQ)}" oninput="window.setGudangSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
@@ -3094,7 +3094,7 @@
       <div class="ons-card p-4 space-y-3 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
-          <div class="relative w-64">
+          <div class="relative w-full sm:w-64">
             <input type="text" value="${S().esc(mdKatPelangganSearchQ)}" oninput="window.setKatPelangganSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
@@ -3159,7 +3159,7 @@
       <div class="ons-card p-4 space-y-3 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
-          <div class="relative w-64">
+          <div class="relative w-full sm:w-64">
             <input type="text" value="${S().esc(mdPajakSearchQ)}" oninput="window.setPajakSearch(this.value)" placeholder="Cari data" class="ons-input text-xs pl-8 w-full"/>
             <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
@@ -7758,7 +7758,7 @@
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label class="font-semibold block mb-1" for="wSuhu">Suhu Penyimpanan CDOB</label>
-                      <select id="wSuhu" class="ons-select w-full min-h-[38px] text-xs" onchange="window.syncColdCheckFromSuhu(this.value);window.updateObatWizardPreview();">
+                      <select id="wSuhu" class="ons-select w-full min-h-[40px] text-xs" onchange="window.syncColdCheckFromSuhu(this.value);window.updateObatWizardPreview();">
                         ${suhuOpts.map((s) => `<option value="${S().esc(s)}" ${curSuhu === s ? 'selected' : ''}>${S().esc(s)}</option>`).join('')}
                       </select>
                     </div>
@@ -9727,8 +9727,8 @@
             actionLabel: 'Reset Filter Batch',
             actionOnClick: 'window.resetEdSearch()'
           })}
-        </div>` : `<div class="ons-table-wrap">
-          <table class="ons-table is-compact">
+        </div>` : `<div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col is-compact">
             <thead>
               <tr>
                 <th>Pilih</th>
@@ -9874,9 +9874,9 @@
       </div>
       <div class="ons-card p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <input class="ons-input text-xs w-52" placeholder="Cari obat / KFA / batch opname..." value="${S().esc(gudangBatchQ)}" oninput="window.setGudangBatchQ(this.value)"/>
-            <select class="ons-select text-xs w-40" onchange="window.setOpnameRakFilter(this.value)" aria-label="Filter Lokasi Rak">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input class="ons-input text-xs w-full sm:w-52" placeholder="Cari obat / KFA / batch opname..." value="${S().esc(gudangBatchQ)}" oninput="window.setGudangBatchQ(this.value)"/>
+            <select class="ons-select text-xs w-full sm:w-44" onchange="window.setOpnameRakFilter(this.value)" aria-label="Filter Lokasi Rak">
               <option value="">-- Semua Rak --</option>
               ${rakList.map((rk) => `<option value="${S().esc(rk)}" ${opnameRakFilter === rk ? 'selected' : ''}>Rak: ${S().esc(rk)}</option>`).join('')}
             </select>
@@ -9891,7 +9891,7 @@
             <button type="button" onclick="window.printBeritaAcaraOpname()" class="ons-btn ons-btn-ghost text-xs font-semibold" title="Cetak Berita Acara Stock Opname">&#128438; Berita Acara (BA)</button>
             <button type="button" onclick="window.openRiwayatOpnameModal()" class="ons-btn ons-btn-ghost text-xs">Riwayat Opname</button>
             <button type="button" onclick="window.closeOpnameSession()" class="ons-btn ons-btn-ghost text-xs">Tutup Sesi</button>
-            <input id="opnameWorkspaceReason" class="ons-input text-xs w-48" placeholder="Catatan/Alasan SO..." value="${S().esc(opnameDraftReason || 'Stock Opname Rutin Gudang')}" oninput="window.setOpnameDraftReason(this.value)"/>
+            <input id="opnameWorkspaceReason" class="ons-input text-xs w-full sm:w-48" placeholder="Catatan/Alasan SO..." value="${S().esc(opnameDraftReason || 'Stock Opname Rutin Gudang')}" oninput="window.setOpnameDraftReason(this.value)"/>
             <button id="opnameSubmitBtn" onclick="window.submitFullOpnameWorkspace()" class="ons-btn ons-btn-emerald text-xs">Simpan Hasil Opname (${opnameCounted} Batch)</button>
           </div>
         </div>
@@ -9949,8 +9949,8 @@
             }).join('')}
           </div>
         ` : `
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead>
               <tr>
                 <th>Nama Obat &amp; Rak</th>
@@ -10076,17 +10076,17 @@
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm border" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <select class="ons-select text-xs w-44" onchange="window.setAdjFilterType(this.value)" aria-label="Pilihan Data Penyesuaian">
+            <select class="ons-select text-xs w-full sm:w-44" onchange="window.setAdjFilterType(this.value)" aria-label="Pilihan Data Penyesuaian">
               <option value="SEMUA" ${adjFilterType === 'SEMUA' ? 'selected' : ''}>Semua Penyesuaian</option>
               <option value="POSITIF" ${adjFilterType === 'POSITIF' ? 'selected' : ''}>Penyesuaian Positif (+)</option>
               <option value="NEGATIF" ${adjFilterType === 'NEGATIF' ? 'selected' : ''}>Penyesuaian Negatif (-)</option>
             </select>
-            <input class="ons-input text-xs w-52" placeholder="Cari data produk / petugas..." value="${S().esc(adjSearchQ)}" oninput="window.setAdjSearchQ(this.value)"/>
-            <div class="flex items-center gap-1 text-xs">
-              <span class="text-[11px]" style="color:var(--ons-text-soft)">Filter Tgl:</span>
-              <input type="date" value="${S().esc(adjDateFrom)}" onchange="window.setAdjDateRange(this.value, '${S().escJs(adjDateTo)}')" class="ons-input text-xs py-1 w-32 font-mono-num"/>
+            <input class="ons-input text-xs w-full sm:w-52" placeholder="Cari data produk / petugas..." value="${S().esc(adjSearchQ)}" oninput="window.setAdjSearchQ(this.value)"/>
+            <div class="flex items-center gap-1 text-xs w-full sm:w-auto">
+              <span class="text-xs" style="color:var(--ons-text-soft)">Filter Tgl:</span>
+              <input type="date" value="${S().esc(adjDateFrom)}" onchange="window.setAdjDateRange(this.value, '${S().escJs(adjDateTo)}')" class="ons-input text-xs py-1 flex-1 sm:w-36 font-mono-num"/>
               <span>-</span>
-              <input type="date" value="${S().esc(adjDateTo)}" onchange="window.setAdjDateRange('${S().escJs(adjDateFrom)}', this.value)" class="ons-input text-xs py-1 w-32 font-mono-num"/>
+              <input type="date" value="${S().esc(adjDateTo)}" onchange="window.setAdjDateRange('${S().escJs(adjDateFrom)}', this.value)" class="ons-input text-xs py-1 flex-1 sm:w-36 font-mono-num"/>
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
@@ -10095,8 +10095,8 @@
           </div>
         </div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table is-compact">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col is-compact">
             <thead>
               <tr>
                 <th>No.</th>
@@ -10186,14 +10186,14 @@
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm border" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            <input class="ons-input text-xs w-52" placeholder="Cari data transaksi / produk..." value="${S().esc(trfSearchQ)}" oninput="window.setTrfSearchQ(this.value)"/>
-            <div class="flex items-center gap-1 text-xs">
-              <span class="text-[11px]" style="color:var(--ons-text-soft)">Filter Tgl:</span>
-              <input type="date" value="${S().esc(trfDateFrom)}" onchange="window.setTrfDateRange(this.value, '${S().escJs(trfDateTo)}')" class="ons-input text-xs py-1 w-32 font-mono-num"/>
+            <input class="ons-input text-xs w-full sm:w-52" placeholder="Cari data transaksi / produk..." value="${S().esc(trfSearchQ)}" oninput="window.setTrfSearchQ(this.value)"/>
+            <div class="flex items-center gap-1 text-xs w-full sm:w-auto">
+              <span class="text-xs" style="color:var(--ons-text-soft)">Filter Tgl:</span>
+              <input type="date" value="${S().esc(trfDateFrom)}" onchange="window.setTrfDateRange(this.value, '${S().escJs(trfDateTo)}')" class="ons-input text-xs py-1 flex-1 sm:w-36 font-mono-num"/>
               <span>-</span>
-              <input type="date" value="${S().esc(trfDateTo)}" onchange="window.setTrfDateRange('${S().escJs(trfDateFrom)}', this.value)" class="ons-input text-xs py-1 w-32 font-mono-num"/>
+              <input type="date" value="${S().esc(trfDateTo)}" onchange="window.setTrfDateRange('${S().escJs(trfDateFrom)}', this.value)" class="ons-input text-xs py-1 flex-1 sm:w-36 font-mono-num"/>
             </div>
-            <select class="ons-select text-xs w-36" onchange="window.setTrfFilterMode(this.value)" aria-label="Filter Jenis Perpindahan">
+            <select class="ons-select text-xs w-full sm:w-36" onchange="window.setTrfFilterMode(this.value)" aria-label="Filter Jenis Perpindahan">
               <option value="SEMUA" ${trfFilterMode === 'SEMUA' ? 'selected' : ''}>Semua Mode</option>
               <option value="INTERNAL" ${trfFilterMode === 'INTERNAL' ? 'selected' : ''}>Gudang / Rak</option>
               <option value="CABANG" ${trfFilterMode === 'CABANG' ? 'selected' : ''}>Antar-Cabang</option>
@@ -10207,8 +10207,8 @@
           </div>
         </div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table is-compact">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col is-compact">
             <thead>
               <tr>
                 <th>No.</th>
@@ -10632,17 +10632,17 @@
           ${global.ONSProcurementPro ? global.ONSProcurementPro.renderStockFlowSummary(mutasiRows) : ''}
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap gap-2 flex-1">
-              <input class="ons-input w-56 text-xs" placeholder="Cari obat, batch, faktur/nota..." value="${S().esc(mutasiSearchQ)}" oninput="window.setMutasiSearchQ(this.value)"/>
-              <select class="ons-select w-44 text-xs" onchange="window.setMutasiFilterArah(this.value)" aria-label="Filter Arah Alur Obat">
+              <input class="ons-input w-full sm:w-56 text-xs" placeholder="Cari obat, batch, faktur/nota..." value="${S().esc(mutasiSearchQ)}" oninput="window.setMutasiSearchQ(this.value)"/>
+              <select class="ons-select w-full sm:w-44 text-xs" onchange="window.setMutasiFilterArah(this.value)" aria-label="Filter Arah Alur Obat">
                 <option value="SEMUA" ${mutasiFilterArah === 'SEMUA' ? 'selected' : ''}>Semua Arus (Masuk &amp; Keluar)</option>
                 <option value="MASUK" ${mutasiFilterArah === 'MASUK' ? 'selected' : ''}>Hanya Obat Masuk (+)</option>
                 <option value="KELUAR" ${mutasiFilterArah === 'KELUAR' ? 'selected' : ''}>Hanya Obat Keluar (-)</option>
               </select>
-              <select class="ons-select w-56 text-xs" onchange="window.setMutasiFilterObat(this.value)">
+              <select class="ons-select w-full sm:w-56 text-xs" onchange="window.setMutasiFilterObat(this.value)">
                 <option value="">-- Semua Produk Obat --</option>
                 ${st.masterObat.map((o) => `<option value="${S().esc(o.id_obat)}" ${mutasiFilterObat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)}</option>`).join('')}
               </select>
-              <select class="ons-select w-48 text-xs" onchange="window.setMutasiFilterJenis(this.value)">
+              <select class="ons-select w-full sm:w-48 text-xs" onchange="window.setMutasiFilterJenis(this.value)">
                 <option value="">-- Semua Jenis Mutasi --</option>
                 ${['PENJUALAN_POS', 'RETUR_PENJUALAN', 'PEMBELIAN_PBF', 'OPNAME', 'PENYESUAIAN', 'RECALL_KARANTINA', 'RETUR_PBF', 'PENYESUAIAN_MASUK'].map((j) => `<option value="${j}" ${mutasiFilterJenis === j ? 'selected' : ''}>${j}</option>`).join('')}
               </select>
@@ -10654,8 +10654,8 @@
               <button onclick="window.exportKartuStok('pdf')" class="ons-btn ons-btn-ghost text-xs">Cetak PDF</button>
             </div>
           </div>
-          <div class="ons-table-wrap">
-            <table class="ons-table">
+          <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+            <table class="ons-table ons-table-sticky-col">
               <thead><tr><th class="w-8">No.</th><th>Tanggal &amp; Jam</th><th>Dokumen &amp; Transaksi</th><th>Produk Obat</th><th>Gudang / Lokasi</th><th>No. Batch</th><th>Expired Date</th>${seeCost ? '<th class="text-right">HPP</th>' : ''}<th class="text-right text-emerald-600">Masuk (+)</th><th class="text-right text-red-600">Keluar (-)</th><th class="text-right font-extrabold">Sisa Saldo</th></tr></thead>
               <tbody>
                 ${mutasiRows.length === 0 ? `<tr><td colspan="${seeCost ? 11 : 10}" class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Belum ada histori mutasi pada filter ini.</td></tr>` : mutasiRows.slice(0, 150).map((m, idx) => {
@@ -11030,7 +11030,7 @@
           </div>
           <div class="flex items-center gap-1">
             <span class="font-semibold" style="color:var(--ons-text-soft)">Unit:</span>
-            <select aria-label="Pilih Unit Lokasi" class="ons-select text-xs py-1 min-h-0 w-44" onchange="window.setSuhuUnitFilter(this.value)">
+            <select aria-label="Pilih Unit Lokasi" class="ons-select text-xs py-1 min-h-0 w-full sm:w-44" onchange="window.setSuhuUnitFilter(this.value)">
               <option value="">Semua Unit (${currentUnits.length})</option>
               ${currentUnits.map((u) => `<option value="${S().esc(u)}" ${suhuUnitFilter === u ? 'selected' : ''}>${S().esc(u)}</option>`).join('')}
             </select>
@@ -11888,16 +11888,16 @@
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <select id="roStatusFilter" class="ons-select text-xs w-36" onchange="window.filterRiwayatOpnameModal()">
+        <select id="roStatusFilter" class="ons-select text-xs w-full sm:w-36" onchange="window.filterRiwayatOpnameModal()">
           <option value="">Filter Status</option>
           <option value="SELESAI">SELESAI</option>
           <option value="PROSES">PROSES</option>
         </select>
-        <select id="roGudangFilter" class="ons-select text-xs w-40" onchange="window.filterRiwayatOpnameModal()">
+        <select id="roGudangFilter" class="ons-select text-xs w-full sm:w-44" onchange="window.filterRiwayatOpnameModal()">
           <option value="">Filter Gudang</option>
           ${gudangOptions.map((g) => `<option value="${S().esc(g)}">${S().esc(g)}</option>`).join('')}
         </select>
-        <input id="roDateFilter" type="date" class="ons-input text-xs w-36 font-mono-num" onchange="window.filterRiwayatOpnameModal()"/>
+        <input id="roDateFilter" type="date" class="ons-input text-xs w-full sm:w-36 font-mono-num" onchange="window.filterRiwayatOpnameModal()"/>
         <button type="button" onclick="ONSStore.closeModal();window.startNewOpnameSession()" class="ons-btn ons-btn-primary text-xs ml-auto">+ Mulai Opname Baru</button>
       </div>
       <div class="ons-table-wrap max-h-72 overflow-y-auto">
@@ -13186,7 +13186,7 @@
       <div class="ons-card p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b" style="border-color:var(--ons-border)">
           <div class="flex flex-wrap items-center gap-2">
-            <input class="ons-input text-xs w-60" placeholder="Cari nama obat, zat aktif, distributor..." value="${S().esc(defectaSearchQ)}" oninput="window.setDefectaSearchQ(this.value)"/>
+            <input class="ons-input text-xs w-full sm:w-60" placeholder="Cari nama obat, zat aktif, distributor..." value="${S().esc(defectaSearchQ)}" oninput="window.setDefectaSearchQ(this.value)"/>
             <div class="ons-tab-bar">
               <button onclick="window.setDefectaStatusFilter('SEMUA')" class="ons-tab-btn ${defectaStatusFilter === 'SEMUA' ? 'active font-bold' : ''}">Semua (${totalDefectaCount})</button>
               <button onclick="window.setDefectaStatusFilter('KOSONG')" class="ons-tab-btn ${defectaStatusFilter === 'KOSONG' ? 'active font-bold text-red-600' : ''}">Stok Kosong (${emptyCount})</button>
@@ -13200,8 +13200,8 @@
           </div>
         </div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table is-compact">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col is-compact">
             <thead>
               <tr>
                 <th class="w-8 text-center">
@@ -14151,8 +14151,8 @@
         ${hutangProcView === 'TAGIHAN' ? `
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t" style="border-color:var(--ons-border)">
             <div class="flex flex-wrap items-center gap-2">
-              <input class="ons-input text-xs w-52" placeholder="Cari kreditur, No. Faktur, keterangan..." value="${S().esc(hutangProcSearchQ)}" oninput="window.setHutangProcFilter('q', this.value)"/>
-              <input type="date" aria-label="Jatuh tempo maks" class="ons-input text-xs py-1 min-h-0 w-36" title="Tgl. Jatuh Tempo maks" value="${S().esc(hutangProcDueFilter)}" onchange="window.setHutangProcFilter('due', this.value)"/>
+              <input class="ons-input text-xs w-full sm:w-52" placeholder="Cari kreditur, No. Faktur, keterangan..." value="${S().esc(hutangProcSearchQ)}" oninput="window.setHutangProcFilter('q', this.value)"/>
+              <input type="date" aria-label="Jatuh tempo maks" class="ons-input text-xs py-1 min-h-0 w-full sm:w-36" title="Tgl. Jatuh Tempo maks" value="${S().esc(hutangProcDueFilter)}" onchange="window.setHutangProcFilter('due', this.value)"/>
               <div class="ons-tab-bar">
                 ${[
                   { id: 'SEMUA', label: 'Semua Tempo' },
@@ -14163,8 +14163,8 @@
             </div>
           </div>
 
-          <div class="ons-table-wrap">
-            <table class="ons-table">
+          <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+            <table class="ons-table ons-table-sticky-col">
               <thead>
                 <tr>
                   <th>No.</th>
@@ -14623,12 +14623,12 @@
             <div class="ons-card p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2 flex-1">
-                  <input class="ons-input text-xs w-56" placeholder="Cari data (produk, supplier, keterangan)..." value="${S().esc(planSearchQ)}" oninput="window.setPlanFilter('q', this.value)"/>
-                  <select aria-label="Filter Supplier Rencana" class="ons-select text-xs w-44" onchange="window.setPlanFilter('supplier', this.value)">
+                  <input class="ons-input text-xs w-full sm:w-56" placeholder="Cari data (produk, supplier, keterangan)..." value="${S().esc(planSearchQ)}" oninput="window.setPlanFilter('q', this.value)"/>
+                  <select aria-label="Filter Supplier Rencana" class="ons-select text-xs w-full sm:w-44" onchange="window.setPlanFilter('supplier', this.value)">
                     <option value="">Semua Supplier (${planSuppliers.length})</option>
                     ${planSuppliers.map((sup) => `<option value="${S().esc(sup)}" ${planSupplierFilter === sup ? 'selected' : ''}>${S().esc(sup)}</option>`).join('')}
                   </select>
-                  <select aria-label="Filter Jenis SP Rencana" class="ons-select text-xs w-36" onchange="window.setPlanFilter('jenis', this.value)">
+                  <select aria-label="Filter Jenis SP Rencana" class="ons-select text-xs w-full sm:w-36" onchange="window.setPlanFilter('jenis', this.value)">
                     <option value="">Semua Jenis SP</option>
                     ${['REGULER', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].map((g) => `<option value="${g}" ${planJenisSpFilter === g ? 'selected' : ''}>${g}</option>`).join('')}
                   </select>
@@ -14642,8 +14642,8 @@
                 </div>
               </div>
 
-            <div class="ons-table-wrap">
-              <table class="ons-table">
+            <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+              <table class="ons-table ons-table-sticky-col">
                 <thead>
                   <tr>
                     <th class="w-8"><input type="checkbox" aria-label="Pilih semua rencana" ${allFilteredPlansChecked ? 'checked' : ''} onchange="window.toggleAllPlansSelected(this.checked)"/></th>
@@ -14837,12 +14837,12 @@
                       <img src="${S().esc(grnScanState.processedDataUrl || grnScanState.previewDataUrl)}" alt="Preview Faktur" class="max-h-56 w-auto object-contain"/>
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
-                      <select class="ons-select text-[11px] flex-1 min-w-[150px] py-1 min-h-[34px]" onchange="window.setGrnScanOption('enhanceMode', this.value)" aria-label="Mode Peningkat Gambar OCR">
+                      <select class="ons-select text-xs flex-1 min-w-[150px] py-1 min-h-[40px]" onchange="window.setGrnScanOption('enhanceMode', this.value)" aria-label="Mode Peningkat Gambar OCR">
                         <option value="contrast" ${grnScanState.enhanceMode === 'contrast' ? 'selected' : ''}>Mode: Kontras Cerah (Foto HP)</option>
                         <option value="sharp_bw" ${grnScanState.enhanceMode === 'sharp_bw' ? 'selected' : ''}>Mode: Hitam-Putih Dot Matrix</option>
                         <option value="original" ${grnScanState.enhanceMode === 'original' ? 'selected' : ''}>Mode: Warna Asli</option>
                       </select>
-                      <button type="button" onclick="window.runGrnImageScan()" class="ons-btn ons-btn-primary text-[11px] py-1 px-3 min-h-[34px]">Scan Ulang Foto</button>
+                      <button type="button" onclick="window.runGrnImageScan()" class="ons-btn ons-btn-primary text-xs py-1 px-3 min-h-[40px]">Scan Ulang Foto</button>
                     </div>
                   </div>
                 ` : ''}
@@ -14950,8 +14950,8 @@
               <h4 class="font-bold text-xs">Rincian Item Batch Obat Masuk (${grnItems.length} Baris)</h4>
               <button type="button" onclick="window.addGrnItemRow()" class="ons-btn ons-btn-ghost text-xs">+ Tambah Baris Obat</button>
             </div>
-            <div class="ons-table-wrap">
-              <table class="ons-table">
+            <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+              <table class="ons-table ons-table-sticky-col">
                 <thead><tr><th>Produk Obat</th><th>No. Batch</th><th>Tanggal ED</th><th>Qty Dasar</th><th>Harga Beli (Rp)</th><th>Diskon Item</th><th>Harga Pokok/Unit</th><th>Subtotal</th><th>Hapus</th></tr></thead>
                 <tbody>
                   ${grnItems.map((it, idx) => {
@@ -15019,9 +15019,9 @@
                 <div class="text-base font-extrabold text-blue-600">TOTAL / Netto Faktur: <span id="grnNettoPreview" class="font-mono-num">${seeCostReturTab ? S().rp(nettoGrn) : '*** Terbatas'}</span></div>
                 <div class="flex flex-wrap gap-2 items-center">
                   <input class="ons-input text-xs py-1 min-h-0 max-w-xs" placeholder="Catatan penerimaan faktur..." value="${S().esc(grnHeader.catatan || '')}" oninput="window.setGrnField('catatan', this.value)"/>
-                  ${grnHeader.id_sp ? `<label class="inline-flex items-center gap-2 text-[11px] font-semibold">
+                  ${grnHeader.id_sp ? `<label class="inline-flex flex-wrap items-center gap-2 text-xs font-semibold">
                     <span>Status SP (${S().esc(grnHeader.no_sp)}):</span>
-                    <select class="ons-select text-[11px] py-1 min-h-0 w-56" onchange="window.setGrnField('sp_status', this.value)">
+                    <select class="ons-select text-xs py-1 min-h-0 w-full sm:w-56" onchange="window.setGrnField('sp_status', this.value)">
                       <option value="SELESAI_DITERIMA" ${grnHeader.sp_status !== 'DITERIMA_SEBAGIAN' ? 'selected' : ''}>Tutup SP (Selesai Diterima Penuh)</option>
                       <option value="DITERIMA_SEBAGIAN" ${grnHeader.sp_status === 'DITERIMA_SEBAGIAN' ? 'selected' : ''}>Diterima Sebagian (Sisa Menyusul)</option>
                     </select>
@@ -15076,14 +15076,14 @@
                 <button type="button" onclick="window.setReturFilterMode('NEAR_ED')" class="ons-tab-btn ${returFilterMode === 'NEAR_ED' ? 'active' : ''}">Near-ED &le;180h (${nearEdBatches.length})</button>
                 <button type="button" onclick="window.setReturFilterMode('ALL')" class="ons-tab-btn ${returFilterMode === 'ALL' ? 'active' : ''}">Semua Batch Aktif (${allActiveBatches.length})</button>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <input class="ons-input text-xs w-52" placeholder="Cari data (Obat, Batch, Faktur, PBF)..." value="${S().esc(returSearchQ)}" oninput="window.setReturSearchQ(this.value)"/>
-                <input type="date" aria-label="Filter Retur Dari Tanggal" class="ons-input text-xs py-1 min-h-0 w-32" value="${S().esc(returDateFrom)}" onchange="window.setReturDateRange('from', this.value)"/>
-                <input type="date" aria-label="Filter Retur Sampai Tanggal" class="ons-input text-xs py-1 min-h-0 w-32" value="${S().esc(returDateTo)}" onchange="window.setReturDateRange('to', this.value)"/>
+              <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <input class="ons-input text-xs w-full sm:w-52" placeholder="Cari data (Obat, Batch, Faktur, PBF)..." value="${S().esc(returSearchQ)}" oninput="window.setReturSearchQ(this.value)"/>
+                <input type="date" aria-label="Filter Retur Dari Tanggal" class="ons-input text-xs py-1 min-h-0 flex-1 sm:w-36" value="${S().esc(returDateFrom)}" onchange="window.setReturDateRange('from', this.value)"/>
+                <input type="date" aria-label="Filter Retur Sampai Tanggal" class="ons-input text-xs py-1 min-h-0 flex-1 sm:w-36" value="${S().esc(returDateTo)}" onchange="window.setReturDateRange('to', this.value)"/>
               </div>
             </div>
-            <div class="ons-table-wrap">
-              <table class="ons-table">
+            <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+              <table class="ons-table ons-table-sticky-col">
                 <thead><tr><th>Nama Obat</th><th>Supplier PBF</th><th>No. Batch &amp; ED</th><th class="text-right">Qty Sisa</th><th class="text-right">HPP / Est. Potong Hutang</th><th>Aksi BAR-PBF</th></tr></thead>
                 <tbody>
                   ${returCandidates.length ? returCandidates.map((b) => {
@@ -15109,8 +15109,8 @@
 
           <div class="ons-card p-4 space-y-3">
             <h3 class="font-bold text-sm">Riwayat Retur Pembelian (${filteredReturHistory.length})</h3>
-            <div class="ons-table-wrap">
-              <table class="ons-table">
+            <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+              <table class="ons-table ons-table-sticky-col">
                 <thead><tr><th>No.</th><th>Tanggal</th><th>No. Faktur (BAR)</th><th>No. Faktur Asal</th><th>Supplier</th><th>Produk</th><th class="text-right">Total Retur</th><th>Aksi</th></tr></thead>
                 <tbody>
                   ${filteredReturHistory.length ? filteredReturHistory.map((r, i) => `<tr>
@@ -15144,12 +15144,12 @@
               <span class="ons-cockpit-val font-mono-num">${seeCostReturTab ? S().rp(totalPembelianNetto) : '*** Terbatas'}</span>
               
             </div>
-            <div onclick="window.setFakturListFilter('BELUM_LUNAS')" class="ons-cockpit-card ${totalSisaHutang > 0 ? 'is-red ring-2 ring-rose-500 shadow-sm' : 'is-emerald'} cursor-pointer transition-all hover:scale-[1.01]">
+            <div onclick="window.setFakturListFilter('BELUM_LUNAS')" class="ons-cockpit-card ${totalSisaHutang > 0 ? 'ons-kpi-alert-rose' : 'ons-kpi-alert-emerald'} cursor-pointer transition-all">
               <span class="ons-cockpit-label ${totalSisaHutang > 0 ? 'text-rose-600 dark:text-rose-400' : ''}">Sisa Hutang Dagang PBF</span>
               <span class="ons-cockpit-val font-mono-num ${totalSisaHutang > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}">${seeCostReturTab ? S().rp(totalSisaHutang) : '*** Terbatas'}</span>
               
             </div>
-            <div onclick="window.setFakturListFilter('JATUH_TEMPO')" class="ons-cockpit-card ${dueSoonCount > 0 ? 'is-amber ring-2 ring-amber-500 shadow-sm' : 'is-emerald'} cursor-pointer transition-all hover:scale-[1.01]">
+            <div onclick="window.setFakturListFilter('JATUH_TEMPO')" class="ons-cockpit-card ${dueSoonCount > 0 ? 'ons-kpi-alert-amber' : 'ons-kpi-alert-emerald'} cursor-pointer transition-all">
               <span class="ons-cockpit-label ${dueSoonCount > 0 ? 'text-amber-600 dark:text-amber-400' : ''}">Jatuh Tempo &le; 7 Hari</span>
               <span class="ons-cockpit-val font-mono-num ${dueSoonCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">${dueSoonCount} <span class="text-xs font-normal">Faktur</span></span>
               
@@ -15178,17 +15178,17 @@
               </div>
             </div>
             ${fakturPilihanData !== 'MARGIN' ? `<div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <input class="ons-input text-xs w-52" placeholder="Cari No. Faktur, SP, PBF, produk..." value="${S().esc(fakturListQ)}" oninput="window.setFakturListQ(this.value)"/>
-                <select aria-label="Filter Supplier Faktur" class="ons-select text-xs w-44" onchange="window.setFakturListPbfFilter(this.value)">
+              <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <input class="ons-input text-xs w-full sm:w-52" placeholder="Cari No. Faktur, SP, PBF, produk..." value="${S().esc(fakturListQ)}" oninput="window.setFakturListQ(this.value)"/>
+                <select aria-label="Filter Supplier Faktur" class="ons-select text-xs w-full sm:w-44" onchange="window.setFakturListPbfFilter(this.value)">
                   <option value="">Semua Supplier (${fakturSuppliers.length})</option>
                   ${fakturSuppliers.map((sup) => `<option value="${S().esc(sup)}" ${fakturListPbfFilter === sup ? 'selected' : ''}>${S().esc(sup)}</option>`).join('')}
                 </select>
-                <div class="flex items-center gap-1 text-xs">
-                  <span class="text-[11px] font-semibold" style="color:var(--ons-text-soft)">Tgl. Terima:</span>
-                  <input type="date" aria-label="Tgl Terima Dari" class="ons-input text-xs py-1 min-h-0 w-32" value="${S().esc(fakturDateFrom)}" onchange="window.setFakturDateRange('from', this.value)"/>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs w-full sm:w-auto">
+                  <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Tgl. Terima:</span>
+                  <input type="date" aria-label="Tgl Terima Dari" class="ons-input text-xs py-1 min-h-0 flex-1 sm:w-36" value="${S().esc(fakturDateFrom)}" onchange="window.setFakturDateRange('from', this.value)"/>
                   <span>&ndash;</span>
-                  <input type="date" aria-label="Tgl Terima Sampai" class="ons-input text-xs py-1 min-h-0 w-32" value="${S().esc(fakturDateTo)}" onchange="window.setFakturDateRange('to', this.value)"/>
+                  <input type="date" aria-label="Tgl Terima Sampai" class="ons-input text-xs py-1 min-h-0 flex-1 sm:w-36" value="${S().esc(fakturDateTo)}" onchange="window.setFakturDateRange('to', this.value)"/>
                 </div>
                 <div class="ons-tab-bar">
                   ${[
@@ -15202,8 +15202,8 @@
               </div>
             </div>` : ''}
             ${fakturPilihanData === 'MARGIN' ? (!seeCostReturTab ? `<div class="p-6 text-center space-y-2 text-xs"><div class="font-bold text-sm text-amber-700 dark:text-amber-300">Akses Terbatas &mdash; Analisa Margin &amp; HPP</div><p style="color:var(--ons-text-soft)">Akses Analisa Margin &amp; HPP dibatasi untuk Pemilik/APJ.</p></div>` : (global.ONSProcurementPro ? global.ONSProcurementPro.renderAnalisaHargaTab() : '')) : fakturPilihanData === 'PRODUK' ? `
-              <div class="ons-table-wrap">
-                <table class="ons-table">
+              <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+                <table class="ons-table ons-table-sticky-col">
                   <thead><tr><th>No.</th><th>Nama Obat / Produk</th><th>Supplier PBF</th><th>No. Faktur</th><th>No. Batch &amp; ED</th><th class="text-right">Qty Masuk</th><th class="text-right">HPP Beli</th><th class="text-right">Subtotal</th></tr></thead>
                   <tbody>
                     ${(() => {
@@ -15239,8 +15239,8 @@
                 </table>
               </div>
             ` : fakturPilihanData === 'PENERIMA' ? `
-              <div class="ons-table-wrap">
-                <table class="ons-table">
+              <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+                <table class="ons-table ons-table-sticky-col">
                   <thead><tr><th>No.</th><th>Petugas Penerima</th><th class="text-center">Jumlah Faktur</th><th class="text-right">Total Nilai Pembelian</th><th>Faktur Terakhir</th><th>Aksi</th></tr></thead>
                   <tbody>
                     ${(() => {
@@ -15270,8 +15270,8 @@
                 </table>
               </div>
             ` : fakturPilihanData === 'SUPPLIER' ? `
-              <div class="ons-table-wrap">
-                <table class="ons-table">
+              <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+                <table class="ons-table ons-table-sticky-col">
                   <thead><tr><th>No.</th><th>Nama Supplier / PBF</th><th class="text-center">Termin Bawaan</th><th class="text-center">Jumlah Faktur</th><th class="text-right">Total Pembelian</th><th class="text-right">Sisa Utang</th><th>Aksi</th></tr></thead>
                   <tbody>
                     ${(() => {
@@ -15311,8 +15311,8 @@
                 </table>
               </div>
             ` : `
-            <div class="ons-table-wrap">
-              <table class="ons-table">
+            <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+              <table class="ons-table ons-table-sticky-col">
                 <thead><tr><th>No.</th><th>Tanggal Terima</th><th>Petugas</th><th>No. Faktur &amp; SP</th><th>Supplier</th><th>Produk</th><th>Jatuh Tempo</th><th class="text-right">Total / Sisa Hutang</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>
                   ${filteredFaktur.length ? filteredFaktur.map((f, idx) => {
@@ -17186,20 +17186,20 @@
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm border" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-sm">Daftar Konsinyasi Masuk</h3>
-          <div class="flex flex-wrap items-center gap-2">
-            <select class="ons-select text-xs w-36" onchange="window.setKonsEntryMode(this.value)">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <select class="ons-select text-xs w-full sm:w-36" onchange="window.setKonsEntryMode(this.value)">
               <option value="faktur" ${konsEntryMode !== 'produk' ? 'selected' : ''}>Pilihan: Faktur</option>
               <option value="produk" ${konsEntryMode === 'produk' ? 'selected' : ''}>Pilihan: Produk</option>
             </select>
-            <input data-kons-search="1" class="ons-input text-xs w-48" placeholder="Cari data (faktur/supplier/obat)..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" title="Dari tanggal" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" title="Sampai tanggal" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
+            <input data-kons-search="1" class="ons-input text-xs w-full sm:w-48" placeholder="Cari data (faktur/supplier/obat)..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap w-full sm:w-auto" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs flex-1 sm:w-36" title="Dari tanggal" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap w-full sm:w-auto" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs flex-1 sm:w-36" title="Sampai tanggal" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
             ${(konsDateFrom || konsDateTo || konsSearchQ) ? `<button type="button" onclick="window.setKonsSearchQ('');window.setKonsDateRange('','')" class="ons-btn ons-btn-ghost text-xs">Reset</button>` : ''}
             <button type="button" onclick="window.exportKonsinyasiData('masuk')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
           </div>
         </div>
-        <div class="ons-table-wrap">
-          ${konsEntryMode === 'produk' ? `<table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          ${konsEntryMode === 'produk' ? `<table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No.</th><th>Tanggal</th><th>No. Faktur</th><th>Supplier</th><th>Produk &amp; Batch</th><th class="text-right">Qty Masuk</th><th class="text-right">Total Konsinyasi Masuk</th></tr></thead>
             <tbody>
               ${masukProdRows.length ? masukProdRows.map((it, idx) => `<tr>
@@ -17212,7 +17212,7 @@
                 <td class="text-right font-mono-num text-xs font-bold">${seeCostKons ? S().rp(Number(it.qty_awal || 0) * Number(it.hpp_beli || 0)) : '*** Terbatas'}</td>
               </tr>`).join('') : '<tr><td colspan="7" class="text-center py-6 text-xs">Data tidak ditemukan.</td></tr>'}
             </tbody>
-          </table>` : `<table class="ons-table">
+          </table>` : `<table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No.</th><th>Tanggal</th><th>No. Faktur</th><th>Supplier</th><th>Produk</th><th class="text-right">Total Konsinyasi Masuk</th><th>Aksi</th></tr></thead>
             <tbody>
               ${masukRows.length ? masukRows.map((r, idx) => `<tr>
@@ -17264,15 +17264,15 @@
         <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm border" style="border-color:var(--ons-border)">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-sm">Retur Konsinyasi</h3>
-            <div class="flex flex-wrap items-center gap-2">
-              <input data-kons-search="1" class="ons-input text-xs w-48" placeholder="Cari data retur..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
-              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
-              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <input data-kons-search="1" class="ons-input text-xs w-full sm:w-48" placeholder="Cari data retur..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap w-full sm:w-auto" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs flex-1 sm:w-36" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
+              <label class="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap w-full sm:w-auto" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs flex-1 sm:w-36" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
               <button type="button" onclick="window.exportKonsinyasiData('retur')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
             </div>
           </div>
-          <div class="ons-table-wrap">
-            <table class="ons-table">
+          <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+            <table class="ons-table ons-table-sticky-col">
               <thead><tr><th>No.</th><th>Tanggal</th><th>No. Faktur</th><th>Supplier</th><th>Produk</th><th class="text-right">Total Retur</th><th>Aksi</th></tr></thead>
               <tbody>
                 ${returRows.length ? returRows.map((r, idx) => `<tr>
@@ -17310,19 +17310,19 @@
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm border" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-bold text-sm">Stok Konsinyasi</h3>
-          <div class="flex flex-wrap items-center gap-2">
-            <input data-kons-search="1" class="ons-input text-xs w-48" placeholder="Cari produk / batch..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
-            <select class="ons-select text-xs w-48" onchange="window.setKonsinyasiSupplierFilter(this.value)">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input data-kons-search="1" class="ons-input text-xs w-full sm:w-48" placeholder="Cari produk / batch..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
+            <select class="ons-select text-xs w-full sm:w-48" onchange="window.setKonsinyasiSupplierFilter(this.value)">
               <option value="">Semua Supplier (${suppliers.length})</option>
               ${suppliers.map((sup) => `<option value="${S().esc(sup)}" ${fakturKonsinyasiPbfFilter === sup ? 'selected' : ''}>${S().esc(sup)}</option>`).join('')}
             </select>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs w-36" title="ED dari" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
-            <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs w-36" title="ED sampai" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap w-full sm:w-auto" style="color:var(--ons-text-soft)"><span>Dari</span><input type="date" aria-label="Dari tanggal" class="ons-input text-xs flex-1 sm:w-36" title="ED dari" value="${S().esc(konsDateFrom)}" onchange="window.setKonsDateRange(this.value, '${S().escJs(konsDateTo)}')"/></label>
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap w-full sm:w-auto" style="color:var(--ons-text-soft)"><span>s.d.</span><input type="date" aria-label="Sampai tanggal" class="ons-input text-xs flex-1 sm:w-36" title="ED sampai" value="${S().esc(konsDateTo)}" onchange="window.setKonsDateRange('${S().escJs(konsDateFrom)}', this.value)"/></label>
             <button type="button" onclick="window.exportKonsinyasiData('stok')" class="ons-btn ons-btn-ghost text-xs">Excel</button>
           </div>
         </div>
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No.</th><th>Nama Produk</th><th>Batch &amp; ED</th><th>No. Faktur</th><th>Supplier / Penitip</th><th class="text-right">Kuantitas</th></tr></thead>
             <tbody>
               ${stokRows.length ? stokRows.map((it, idx) => `<tr>
@@ -17359,9 +17359,9 @@
 
       bodyHtml = `<div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm border" style="border-color:var(--ons-border)">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <input data-kons-search="1" class="ons-input text-xs w-48" placeholder="Cari data..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
-            <select class="ons-select text-xs w-56" onchange="window.setKonsinyasiSupplierFilter(this.value)">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input data-kons-search="1" class="ons-input text-xs w-full sm:w-48" placeholder="Cari data..." value="${S().esc(konsSearchQ)}" oninput="window.setKonsSearchQ(this.value)"/>
+            <select class="ons-select text-xs w-full sm:w-56" onchange="window.setKonsinyasiSupplierFilter(this.value)">
               <option value="">Semua Supplier Konsinyasi (${suppliers.length})</option>
               ${suppliers.map((sup) => `<option value="${S().esc(sup)}" ${fakturKonsinyasiPbfFilter === sup ? 'selected' : ''}>${S().esc(sup)}</option>`).join('')}
             </select>
@@ -17369,8 +17369,8 @@
           </div>
           ${(canSettleKons && filteredTagihan > 0) ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(fakturKonsinyasiPbfFilter || '')}')" class="ons-btn ons-btn-emerald text-xs font-bold">${fakturKonsinyasiPbfFilter ? 'Lunasi / Settle Terjual' : 'Lunasi / Settle Semua Terjual'} (${seeCostKons ? S().rp(filteredTagihan) : '*** Terbatas'})</button>` : ''}
         </div>
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No.</th><th>Penitip</th><th class="text-right">Sisa Produk</th><th class="text-right">Terjual</th><th class="text-right">Belum Disetor</th><th>Aksi</th></tr></thead>
             <tbody>
               ${penitipRows.length ? penitipRows.map((p, idx) => `<tr>
@@ -17396,8 +17396,8 @@
           <h3 class="font-bold text-sm">Rincian Batch Konsinyasi &amp; Retur Tak Laku</h3>
           <span class="text-[11px]" style="color:var(--ons-text-soft)">Klik <b>Tarik Tak Laku</b> untuk retur barang ke supplier</span>
         </div>
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>Obat &amp; Batch / ED</th><th>Supplier PBF &amp; Faktur</th><th class="text-right">Masuk / Laku / Retur / Sisa</th><th class="text-right">HPP &amp; Belum Settle</th><th>Aksi</th></tr></thead>
             <tbody>
               ${filteredItems.length ? filteredItems.map((it) => `<tr>
@@ -17419,8 +17419,8 @@
 
       <div class="ons-card p-4 space-y-2.5">
         <h3 class="font-bold text-sm">Riwayat Settlement Konsinyasi (${settlements.length})</h3>
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No. Settlement</th><th>Tanggal</th><th>Supplier PBF</th><th class="text-right">Qty Laku</th><th class="text-right">Nominal Dibayar</th><th>Metode</th><th>Status</th></tr></thead>
             <tbody>
               ${settlements.length ? settlements.map((sr) => `<tr>
@@ -17874,16 +17874,16 @@
             const showSupPinRetur = !isSupRetur && curAkunRetur !== 'KAS-01';
             return `<div class="lg:col-span-6 p-2.5 rounded-xl border bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 flex flex-wrap items-center gap-3">
             <div class="font-bold text-emerald-700 dark:text-emerald-300 shrink-0">Pengembalian Dana PBF ke Kas:</div>
-            <select id="returAkunKasSel" class="ons-select text-xs w-64" onchange="window.setReturFormField('akun_kas', this.value)">
+            <select id="returAkunKasSel" class="ons-select text-xs w-full sm:w-64" onchange="window.setReturFormField('akun_kas', this.value)">
               <option value="KAS-01" ${(returFormState.akun_kas || 'KAS-01') === 'KAS-01' ? 'selected' : ''}>KAS-01 (Kas Laci / Tunai)</option>
               <option value="KAS-02" ${returFormState.akun_kas === 'KAS-02' ? 'selected' : ''}>KAS-02 (Brankas Pemilik)</option>
               <option value="BANK-01" ${returFormState.akun_kas === 'BANK-01' ? 'selected' : ''}>BANK-01 (Rekening Transfer Bank)</option>
               <option value="WALLET-01" ${returFormState.akun_kas === 'WALLET-01' ? 'selected' : ''}>WALLET-01 (Dompet QRIS / E-Wallet)</option>
             </select>
-            <span class="text-[11px]" style="color:var(--ons-text-soft)">Otomatis mencatat pemasukan kas (<b>MASUK_RETUR_PBF</b>) tanpa memotong hutang.</span>
+            <span class="text-xs" style="color:var(--ons-text-soft)">Otomatis mencatat pemasukan kas (<b>MASUK_RETUR_PBF</b>) tanpa memotong hutang.</span>
             ${!isSupRetur ? `<div id="returBarSupPinWrap" class="${showSupPinRetur ? '' : 'hidden'} w-full flex flex-wrap items-center gap-2 pt-2 mt-1 border-t border-emerald-200 dark:border-emerald-800">
-              <label for="returBarSupPin" class="text-[11px] font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">PIN Otorisasi Supervisor (APJ/Pemilik) *</label>
-              <input id="returBarSupPin" type="password" inputmode="numeric" maxlength="12" autocomplete="one-time-code" class="ons-input text-xs font-mono-num w-48" value="${S().esc(returFormState.supervisor_pin || '')}" placeholder="PIN APJ/Pemilik untuk non-KAS-01" oninput="window.setReturFormField('supervisor_pin', this.value)"/>
+              <label for="returBarSupPin" class="text-xs font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">PIN Otorisasi Supervisor (APJ/Pemilik) *</label>
+              <input id="returBarSupPin" type="password" inputmode="numeric" maxlength="12" autocomplete="one-time-code" class="ons-input text-xs font-mono-num w-full sm:w-48" value="${S().esc(returFormState.supervisor_pin || '')}" placeholder="PIN APJ/Pemilik untuk non-KAS-01" oninput="window.setReturFormField('supervisor_pin', this.value)"/>
               <span class="text-[10.5px] text-amber-700 dark:text-amber-300">Wajib untuk akun kas non-KAS-01 oleh staf kasir.</span>
             </div>` : ''}
           </div>`;
@@ -20778,7 +20778,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.174.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.175.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

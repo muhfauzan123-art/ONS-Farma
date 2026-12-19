@@ -894,7 +894,7 @@
             <b class="text-amber-700">&#9888; Kenaikan HPP Faktur Terbaru Terdeteksi (${alerts.length} Produk):</b>
             <span class="ml-1">${alerts.map((a) => `${S().esc(a.nama_dagang)} (${seeCost ? `${S().rp(a.old_hpp)} &rarr; ${S().rp(a.new_hpp)}` : '*** Terbatas'})`).join(', ')}</span>
           </div>
-          <button type="button" onclick="window.setPriceFilterStatus('BARU_NAIK')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5">Fokus HPP Naik</button>
+          <button type="button" onclick="window.setPriceFilterStatus('BARU_NAIK')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5">Fokus HPP Naik</button>
         </div>
       ` : ''}
 
@@ -912,12 +912,12 @@
             ${[15, 20, 25, 30, 35].map((pct) => `<button type="button" onclick="window.setPriceTargetMargin(${pct})" class="px-2.5 py-1 rounded-lg font-bold border transition-all ${priceTargetMargin === pct ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600'}">${pct}%</button>`).join('')}
             <input type="number" min="1" max="85" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0" value="${priceTargetMargin}" onchange="window.setPriceTargetMargin(this.value)" title="Target Margin % Custom"/>
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <select class="ons-select text-xs w-48" onchange="window.setPriceHppBasis(this.value)" aria-label="Basis HPP">
+          <div class="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
+            <select class="ons-select text-xs w-full sm:w-48" onchange="window.setPriceHppBasis(this.value)" aria-label="Basis HPP">
               <option value="LAST" ${priceHppBasis === 'LAST' ? 'selected' : ''}>Basis: HPP Terakhir Faktur</option>
               <option value="AVG" ${priceHppBasis === 'AVG' ? 'selected' : ''}>Basis: HPP Rata-Rata</option>
             </select>
-            <select class="ons-select text-xs w-44" onchange="window.setPriceRoundStep(this.value)" aria-label="Pembulatan Harga">
+            <select class="ons-select text-xs w-full sm:w-44" onchange="window.setPriceRoundStep(this.value)" aria-label="Pembulatan Harga">
               <option value="500" ${priceRoundStep === 500 ? 'selected' : ''}>Bulatkan ke Rp 500</option>
               <option value="100" ${priceRoundStep === 100 ? 'selected' : ''}>Bulatkan ke Rp 100</option>
               <option value="1000" ${priceRoundStep === 1000 ? 'selected' : ''}>Bulatkan ke Rp 1.000</option>
@@ -927,9 +927,9 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2 flex-1">
-            <input id="priceAnalysisSearchInput" class="ons-input text-xs w-64" placeholder="Cari nama obat, zat aktif, atau PBF..." value="${S().esc(priceSearchQ)}" oninput="window.setPriceSearchQ(this.value)"/>
-            <select class="ons-select text-xs w-48" onchange="window.setPriceFilterStatus(this.value)">
+          <div class="flex flex-wrap items-center gap-2 w-full sm:flex-1">
+            <input id="priceAnalysisSearchInput" class="ons-input text-xs w-full sm:w-64" placeholder="Cari nama obat, zat aktif, atau PBF..." value="${S().esc(priceSearchQ)}" oninput="window.setPriceSearchQ(this.value)"/>
+            <select class="ons-select text-xs w-full sm:w-48" onchange="window.setPriceFilterStatus(this.value)">
               <option value="ACTION" ${priceFilterStatus === 'ACTION' ? 'selected' : ''}>Tampilkan: Perlu Naik / Pantau</option>
               <option value="WAJIB_NAIK" ${priceFilterStatus === 'WAJIB_NAIK' ? 'selected' : ''}>Hanya Wajib Naik (Rugi)</option>
               <option value="BARU_NAIK" ${priceFilterStatus === 'BARU_NAIK' ? 'selected' : ''}>Hanya HPP Faktur Naik</option>
@@ -939,8 +939,8 @@
           ${seeCost && canEditPrices && needAdjustItems.length ? `<button type="button" onclick="window.applyBulkPriceAnalysis()" class="ons-btn ons-btn-emerald text-xs">Terapkan Saran Harga (${needAdjustItems.length} Produk Perlu Naik)</button>` : ''}
         </div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead>
               <tr>
                 <th>Produk Obat &amp; Satuan</th>
@@ -1579,9 +1579,9 @@
             ${(spFilterStatus !== 'SEMUA' || spFilterGol !== 'SEMUA' || spFilterPbf || spDateFrom || spDateTo) ? `<button type="button" onclick="window.resetSpArchiveFilters()" class="text-blue-600 dark:text-blue-400 font-bold hover:underline">Reset filter status &amp; tanggal</button>` : ''}
           </div>
         ` : '')}
-        <div class="ons-table-wrap">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
           ${spViewMode === 'PRODUK' ? `
-            <table class="ons-table">
+            <table class="ons-table ons-table-sticky-col">
               <thead>
                 <tr>
                   <th class="w-10">No.</th>
@@ -1639,7 +1639,7 @@
               </tbody>
             </table>
           ` : spViewMode === 'SUPPLIER' ? `
-            <table class="ons-table">
+            <table class="ons-table ons-table-sticky-col">
               <thead>
                 <tr>
                   <th class="w-10">No.</th>
@@ -1703,7 +1703,7 @@
               </tbody>
             </table>
           ` : `
-            <table class="ons-table">
+            <table class="ons-table ons-table-sticky-col">
               <thead>
                 <tr>
                   <th class="w-8"><input type="checkbox" aria-label="Pilih semua pesanan" ${allVisibleSelected ? 'checked' : ''} onchange="window.toggleSelectAllSp(this.checked)"/></th>
@@ -1947,9 +1947,9 @@
           <span class="badge-bpom ${spDraftGol === 'REGULER' ? 'bpom-bebas' : 'bpom-keras'} shrink-0">${spDraftGol}</span>
         </div>
 
-        <div class="ons-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
+        <div class="ons-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 text-xs">
           <div class="lg:col-span-2">
-            <label class="text-[11px] font-bold block mb-1">Supplier *</label>
+            <label class="text-xs font-bold block mb-1">Supplier *</label>
             <div class="flex gap-1.5">
               <select class="ons-select text-xs flex-1" onchange="window.setSpDraftField('pbf', this.value)">
                 ${pbfs.map((p) => `<option value="${S().esc(p.id_pbf)}" ${spDraftPbfId === p.id_pbf ? 'selected' : ''}>${S().esc(p.nama_pbf)} (${S().esc(p.kode_cdob || 'CDOB')})</option>`).join('')}
@@ -1958,32 +1958,32 @@
             </div>
           </div>
           <div>
-            <label class="text-[11px] font-bold block mb-1">No. Surat Pesanan *</label>
+            <label class="text-xs font-bold block mb-1">No. Surat Pesanan *</label>
             <div class="flex gap-1.5">
               <input id="spDraftNoInp" class="ons-input font-mono-num text-xs flex-1" value="${S().esc(spDraftNoSp)}" placeholder="Kosongkan untuk Otomatis" oninput="window.setSpDraftField('no_sp', this.value)"/>
               <button type="button" onclick="window.regenerateDraftSpNumber()" title="Generate Nomor SP Otomatis" class="ons-btn ons-btn-ghost text-xs px-2 shrink-0">&#9851; Auto</button>
             </div>
           </div>
           <div>
-            <label class="text-[11px] font-bold block mb-1">Tanggal Pemesanan</label>
+            <label class="text-xs font-bold block mb-1">Tanggal Pemesanan</label>
             <input id="spDraftTglInp" type="date" class="ons-input text-xs" value="${S().esc(spDraftTanggal)}" onchange="window.setSpDraftField('tanggal', this.value)"/>
           </div>
           <div>
-            <label class="text-[11px] font-bold block mb-1">Jenis Surat Pesanan</label>
+            <label class="text-xs font-bold block mb-1">Jenis Surat Pesanan</label>
             <select class="ons-select w-full text-xs" onchange="window.setSpDraftField('gol', this.value)">
               ${['REGULER', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].map((g) => `<option value="${g}" ${spDraftGol === g ? 'selected' : ''}>${g === 'REGULER' ? 'Biasa (Reguler)' : g}</option>`).join('')}
             </select>
           </div>
           <div class="ons-sp-due-grid">
             <div>
-              <label class="text-[11px] font-bold block mb-1">Metode Bayar</label>
+              <label class="text-xs font-bold block mb-1">Metode Bayar</label>
               <select class="ons-select w-full text-xs" onchange="window.setSpDraftField('pay_method', this.value)">
                 <option value="KREDIT" ${spDraftPayMethod !== 'TUNAI' ? 'selected' : ''}>Kredit</option>
                 <option value="TUNAI" ${spDraftPayMethod === 'TUNAI' ? 'selected' : ''}>Tunai</option>
               </select>
             </div>
             <div>
-              <label class="text-[11px] font-bold block mb-1">Jatuh Tempo</label>
+              <label class="text-xs font-bold block mb-1">Jatuh Tempo</label>
               <input id="spDraftDueInp" type="date" class="ons-input text-xs w-full" ${spDraftPayMethod === 'TUNAI' ? 'disabled' : ''} value="${S().esc(spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate)}" onchange="window.setSpDraftField('due_date', this.value)"/>
             </div>
           </div>
@@ -2019,8 +2019,8 @@
               </div>
               <span id="spDraftEstTotalBadge" class="font-mono-num text-sm font-extrabold text-blue-600">TOTAL ${seeCostSpModal ? S().rp(estTotal) : '*** Terbatas'}</span>
             </div>
-            <div class="ons-table-wrap flex-1">
-              <table class="ons-table">
+            <div class="ons-table-wrap overflow-x-auto rounded-xl border flex-1" style="border-color:var(--ons-border)">
+              <table class="ons-table ons-table-sticky-col">
                 <thead><tr><th>No.</th><th>Produk</th><th class="text-right">Stok Sistem</th><th class="text-right">Sedang Dipesan</th><th>Kuantitas</th><th>Satuan &amp; Konversi</th><th>Harga Beli Satuan</th><th class="text-right">Sub Total</th><th>Keterangan</th><th></th></tr></thead>
                 <tbody>
                   ${spDraftItems.length ? spDraftItems.map((it, idx) => {
@@ -3342,8 +3342,8 @@
 
         <div class="ons-card p-4 space-y-2">
           <div class="text-xs font-extrabold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Daftar Item Obat Terlampir (${items.length} Produk)</div>
-          <div class="ons-table-wrap">
-            <table class="ons-table">
+          <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+            <table class="ons-table ons-table-sticky-col">
               <thead><tr><th>No.</th><th>Produk Obat</th><th>Zat Aktif &amp; Golongan</th><th class="text-right">Qty Pesan</th><th>Satuan</th><th class="text-right">Est. HPP Unit</th><th class="text-right">Est. Subtotal</th><th>Catatan</th></tr></thead>
               <tbody>
                 ${items.map((it, idx) => {
@@ -3630,7 +3630,7 @@
             <option value="A5" ${cfg.paper_size === 'A5' ? 'selected' : ''}>Ukuran A5</option>
           </select>
           ${isNarc ? `
-            <select class="ons-select text-xs w-36" onchange="window.changeSpRangkap('${safeIdJs}', this.value)">
+            <select class="ons-select text-xs w-full sm:w-36" onchange="window.changeSpRangkap('${safeIdJs}', this.value)">
               <option value="0" ${cfg.rangkap === 0 ? 'selected' : ''}>Semua 4 Rangkap</option>
               <option value="1" ${cfg.rangkap === 1 ? 'selected' : ''}>Rangkap 1 (PBF)</option>
               <option value="2" ${cfg.rangkap === 2 ? 'selected' : ''}>Rangkap 2 (Dinkes)</option>

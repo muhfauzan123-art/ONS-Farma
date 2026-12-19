@@ -478,7 +478,7 @@
               <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             </div>
             <div>
-              <h1 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">Pesanan Masuk Online &amp; WhatsApp (Ambil di Apotek)</h1>
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight" style="color:var(--ons-text-main)">Pesanan Masuk Online &amp; WhatsApp (Ambil di Apotek)</h1>
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -489,11 +489,35 @@
         </div>
       </div>
 
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div class="ons-card p-3.5 ons-card-interactive"><div class="text-xs" style="color:var(--ons-text-soft)">Pesanan Baru Masuk</div><div class="text-2xl font-extrabold font-mono-num text-blue-600 mt-1">${cntBaru}</div></div>
-        <div class="ons-card p-3.5 ons-card-interactive"><div class="text-xs" style="color:var(--ons-text-soft)">Sedang Disiapkan APJ</div><div class="text-2xl font-extrabold font-mono-num text-amber-600 mt-1">${cntRacik}</div></div>
-        <div class="ons-card p-3.5 ons-card-interactive"><div class="text-xs" style="color:var(--ons-text-soft)">Siap Diambil di Apotek</div><div class="text-2xl font-extrabold font-mono-num text-blue-600 mt-1">${cntSiap}</div></div>
-        <div class="ons-card p-3.5 ons-card-interactive"><div class="text-xs" style="color:var(--ons-text-soft)">Selesai &amp; Lunas POS</div><div class="text-2xl font-extrabold font-mono-num text-emerald-600 mt-1">${cntSelesai}</div></div>
+      <div class="ons-cockpit-strip mb-4">
+        <div class="ons-cockpit-card">
+          <div class="ons-cockpit-label">
+            <span>Pesanan Baru Masuk</span>
+            <span class="ons-cockpit-badge text-blue-600 bg-blue-500/10 font-mono-num">${cntBaru}</span>
+          </div>
+          <div class="ons-cockpit-val text-blue-600">${cntBaru} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Order</span></div>
+        </div>
+        <div class="ons-cockpit-card">
+          <div class="ons-cockpit-label">
+            <span>Sedang Disiapkan APJ</span>
+            <span class="ons-cockpit-badge text-amber-600 bg-amber-500/10 font-mono-num">${cntRacik}</span>
+          </div>
+          <div class="ons-cockpit-val text-amber-600">${cntRacik} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Order</span></div>
+        </div>
+        <div class="ons-cockpit-card">
+          <div class="ons-cockpit-label">
+            <span>Siap Diambil di Apotek</span>
+            <span class="ons-cockpit-badge text-blue-600 bg-blue-500/10 font-mono-num">${cntSiap}</span>
+          </div>
+          <div class="ons-cockpit-val text-blue-600">${cntSiap} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Order</span></div>
+        </div>
+        <div class="ons-cockpit-card">
+          <div class="ons-cockpit-label">
+            <span>Selesai &amp; Lunas POS</span>
+            <span class="ons-cockpit-badge text-emerald-600 bg-emerald-500/10 font-mono-num">${cntSelesai}</span>
+          </div>
+          <div class="ons-cockpit-val text-emerald-600">${cntSelesai} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">Order</span></div>
+        </div>
       </div>
 
       <div class="ons-card p-4 space-y-4">
@@ -503,9 +527,9 @@
               `<button onclick="ONSViewsOmniCrm.setOmniFilter('${st}')" class="ons-tab-btn ${omniFilterStatus === st ? 'active' : ''}">${st.replace(/_/g, ' ')}</button>`
             ).join('')}
           </div>
-          <div class="flex gap-2">
-            <input id="omniSearchInput" class="ons-input w-56 text-xs" value="${S().esc(omniSearchQ)}" oninput="ONSViewsOmniCrm.setOmniSearch(this.value)" placeholder="Cari no order / pasien / WA..."/>
-            <button onclick="ONSViewsOmniCrm.refreshOmniOrders()" class="ons-btn ons-btn-ghost text-xs">Refresh</button>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input id="omniSearchInput" class="ons-input w-full sm:w-56 text-xs" value="${S().esc(omniSearchQ)}" oninput="ONSViewsOmniCrm.setOmniSearch(this.value)" placeholder="Cari no order / pasien / WA..."/>
+            <button onclick="ONSViewsOmniCrm.refreshOmniOrders()" class="ons-btn ons-btn-ghost text-xs shrink-0">Refresh</button>
           </div>
         </div>
 
@@ -798,8 +822,8 @@
           </div>
         </div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead>
               <tr>
                 <th>Pasien</th>
@@ -1150,8 +1174,8 @@
           </div>
         </div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead>
               <tr>
                 <th>Waktu</th>
@@ -1663,13 +1687,13 @@
               </button>
             `).join('')}
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <input id="teleRefillSearchInput" class="ons-input w-56 text-xs" value="${S().esc(teleRefillSearchQ)}" oninput="ONSViewsOmniCrm.setTeleRefillSearch(this.value)" placeholder="Cari pasien / no WA / obat..."/>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <input id="teleRefillSearchInput" class="ons-input w-full sm:w-56 text-xs" value="${S().esc(teleRefillSearchQ)}" oninput="ONSViewsOmniCrm.setTeleRefillSearch(this.value)" placeholder="Cari pasien / no WA / obat..."/>
           </div>
         </div>
 
-        <div class="ons-table-wrap">
-          <table class="ons-table">
+        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table ons-table-sticky-col">
             <thead>
               <tr>
                 <th>Pasien &amp; Kontak</th>
