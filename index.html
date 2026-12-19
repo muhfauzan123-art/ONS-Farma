@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.171.0"/>
+  <meta name="application-version" content="v18.172.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.171.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.172.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.171.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.171.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.172.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.172.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.171.0"></script>
-  <script src="./js/config.js?v=18.171.0"></script>
-  <script src="./js/struk-engine.js?v=18.171.0"></script>
-  <script src="./js/api-turbo.js?v=18.171.0"></script>
-  <script src="./js/store.js?v=18.171.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.171.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.172.0"></script>
+  <script src="./js/config.js?v=18.172.0"></script>
+  <script src="./js/struk-engine.js?v=18.172.0"></script>
+  <script src="./js/api-turbo.js?v=18.172.0"></script>
+  <script src="./js/store.js?v=18.172.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.172.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1458,7 +1458,7 @@
           const tokenAfter = String((sesAfter && sesAfter.token) || '');
           const scopeAfter = _getExtraMasterPendingScopeKey();
           const stNow = (typeof ONSStore !== 'undefined' && ONSStore.AppState) ? ONSStore.AppState : null;
-          if (!sesAfter || !tokenAfter || tokenAfter !== startToken || scopeAfter !== scope || window._isScreenLocked || !stNow) {
+          if (!sesAfter || !tokenAfter || tokenAfter !== startToken || scopeAfter !== scope || window._isScreenLocked || !stNow || stNow._isLocalBackupPreview) {
             return { ok: true, flushed: 0, aborted: true };
           }
 
@@ -2840,7 +2840,8 @@
           if (withSkeleton && typeof window.showViewSkeleton === 'function') window.showViewSkeleton();
           try {
             if (typeof window.bootLoadState === 'function') {
-              await window.bootLoadState({ force: true, exitBackupPreview: true, rethrow: true, alwaysRender: !!withSkeleton });
+              const bRes = await window.bootLoadState({ force: true, exitBackupPreview: true, rethrow: true, alwaysRender: !!withSkeleton });
+              if (bRes && bRes.aborted) return;
             } else {
               st._isLocalBackupPreview = false;
               st._backupPreviewBranch = '';
@@ -2861,7 +2862,8 @@
         const runLoad = async () => {
           try {
             if (typeof window.bootLoadState === 'function') {
-              await window.bootLoadState({ force: true, rethrow: true, alwaysRender: !!withSkeleton });
+              const bRes = await window.bootLoadState({ force: true, rethrow: true, alwaysRender: !!withSkeleton });
+              if (bRes && bRes.aborted) return;
             } else if (typeof window.renderApp === 'function') {
               window.renderApp();
             }
@@ -2900,6 +2902,7 @@
         return false;
       };
 
+      let _activeBootBusySeq = 0;
       window.bootLoadState = async function (forceOrOpts) {
         const opts = (typeof forceOrOpts === 'object' && forceOrOpts) ? forceOrOpts : { force: !!forceOrOpts };
         const forceRefresh = !!opts.force;
@@ -2912,9 +2915,6 @@
         const _prevUserBoot = st ? st.user : null;
         if (st && opts.exitBackupPreview) {
           _clearPendingLiveSnapTimer();
-          st._isLocalBackupPreview = false;
-          st._backupPreviewBranch = '';
-          st._previewBackupStorage = null;
         }
         const ses = ONSApi.getSession();
         if (!ses || !ses.token) {
@@ -2929,37 +2929,47 @@
           }
           return;
         }
-        st.user = ses.user;
-        st.cabangId = ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
+        const _bootSeq = (window._onsBootSeq = (Number(window._onsBootSeq) || 0) + 1);
+        const _targetBootCab = ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
+        if (!_wasLocalBackupPreview) {
+          st.user = ses.user;
+          st.cabangId = _targetBootCab;
+        } else if (!st.user) {
+          st.user = ses.user;
+        }
 
         const _bootSesAtStart = ONSApi.getSession ? ONSApi.getSession() : null;
         const _bootTokenAtStart = (_bootSesAtStart && _bootSesAtStart.token) || '';
-        let _bootCabAtStart = String(st.cabangId || '');
+        const _bootCabAtStart = String(st.cabangId || '');
         let _renewedBootToken = '';
         const _bootIsStale = () => {
           const sesNow = ONSApi.getSession ? ONSApi.getSession() : null;
           const tokNow = (sesNow && sesNow.token) || '';
+          if (_bootSeq !== window._onsBootSeq) return true;
           if (!st.user || !tokNow) return true;
           if (String(st.cabangId || '') !== _bootCabAtStart) return true;
           // Token boleh diperbarui oleh request yang sama melalui meta.token_baru; perubahan token di luar itu = sesi baru / usang.
           if (tokNow !== _bootTokenAtStart && tokNow !== _renewedBootToken) return true;
+          if (!opts.exitBackupPreview && st._isLocalBackupPreview) return true;
+          if (opts.exitBackupPreview && Boolean(st._isLocalBackupPreview) !== _wasLocalBackupPreview) return true;
+          if (_wasLocalBackupPreview && st._previewBackupStorage !== _prevPreviewBackupStorage) return true;
           return false;
         };
 
         // SWR Instant Cache Render (cek localStorage lalu IndexedDB) + Smart Freshness TTL (90 detik)
         let cachedEntry = null;
-        if (!forceRefresh) {
+        if (!forceRefresh && !_wasLocalBackupPreview) {
           if (ONSApi.getCachedReadEntry) {
             cachedEntry = ONSApi.getCachedReadEntry('boot.getState', { cabang_id: st.cabangId });
           }
           if (!cachedEntry && ONSApi.getCachedReadEntryAsync) {
             cachedEntry = await ONSApi.getCachedReadEntryAsync('boot.getState', { cabang_id: st.cabangId });
-            if (_bootIsStale()) return;
+            if (_bootIsStale()) return { aborted: true };
           }
         }
-        const cached = cachedEntry ? cachedEntry.data : (!forceRefresh && ONSApi.getCachedRead ? ONSApi.getCachedRead('boot.getState', { cabang_id: st.cabangId }) : null);
+        const cached = cachedEntry ? cachedEntry.data : (!forceRefresh && !_wasLocalBackupPreview && ONSApi.getCachedRead ? ONSApi.getCachedRead('boot.getState', { cabang_id: st.cabangId }) : null);
         let renderedDigest = st.booted ? _computeBootDigest(_buildLiveBootSnapshot()) : '';
-        if (cached && !forceRefresh) {
+        if (cached && !forceRefresh && !_wasLocalBackupPreview) {
           if (!st.booted) {
             renderedDigest = _computeBootDigest(cached);
             const okCached = applyBootPayload(cached);
@@ -2977,6 +2987,7 @@
           }
         }
 
+        _activeBootBusySeq = _bootSeq;
         _setTopbarSyncBusy(true);
         let _appliedLiveInBoot = false;
         try {
@@ -2984,13 +2995,18 @@
             forceRefresh ? { _fresh: true } : {},
             { onRenewedToken: (nt) => { _renewedBootToken = String(nt || ''); } }
           );
-          const live = await ONSApi.callApi('boot.getState', { cabang_id: _bootCabAtStart || st.cabangId }, bootApiOpts);
-          if (_bootIsStale()) return;
+          const live = await ONSApi.callApi('boot.getState', { cabang_id: _targetBootCab }, bootApiOpts);
+          if (_bootIsStale()) return { aborted: true };
           const liveDigest = _computeBootDigest(live);
           const unchanged = st.booted && renderedDigest && liveDigest === renderedDigest;
           const _wasKonsStaleBeforeBoot = Boolean(st && st._konsinyasiSummaryStale);
           _clearPendingLiveSnapTimer();
           if (st && _wasLocalBackupPreview) {
+            st._isLocalBackupPreview = false;
+            st._backupPreviewBranch = '';
+            st._previewBackupStorage = null;
+            st.user = ses.user;
+            st.cabangId = _targetBootCab;
             if (typeof window.onsResetViewDrafts === 'function') window.onsResetViewDrafts();
             _rehydrateHostLiveFlagsFromStorage(live);
             if (typeof ONSStore.loadCachedProfile === 'function') st.storeProfile = ONSStore.loadCachedProfile();
@@ -3008,7 +3024,7 @@
             if (typeof window.logoutUser === 'function') {
               window.logoutUser('Identitas sesi tidak cocok dengan server. Silakan login kembali.');
             }
-            return;
+            return { aborted: true };
           }
           _appliedLiveInBoot = true;
           st.booted = true;
@@ -3055,7 +3071,10 @@
           if (!cached && !st.booted) toast('Gagal memuat state: ' + err.message, 'err');
           if (opts.rethrow) throw err;
         } finally {
-          _setTopbarSyncBusy(false);
+          if (_activeBootBusySeq === _bootSeq) {
+            _activeBootBusySeq = 0;
+            _setTopbarSyncBusy(false);
+          }
         }
       };
 
@@ -3825,13 +3844,15 @@
           } catch (_) {}
           if (typeof window.renderApp === 'function') window.renderApp();
           if (typeof window.bootLoadState === 'function') {
-            window.bootLoadState({ force: true, background: true, rethrow: true, exitBackupPreview: true }).then(() => {
+            const _switchSeq = (window._onsBranchSwitchSeq = (Number(window._onsBranchSwitchSeq) || 0) + 1);
+            window.bootLoadState({ force: true, background: true, rethrow: true, exitBackupPreview: true }).then((bootRes) => {
+              if ((bootRes && bootRes.aborted) || _switchSeq !== window._onsBranchSwitchSeq || !st.user || String(st.cabangId || '') !== br) return;
               if (typeof toast === 'function') {
                 const msgPrefix = (ONSApi && ONSApi.isDemoMode && ONSApi.isDemoMode()) ? 'Cabang aktif: ' : 'Data cabang disinkronkan: ';
                 toast(msgPrefix + (ONSStore.getBranchLabel ? ONSStore.getBranchLabel(br) : br), 'ok');
               }
             }).catch((err) => {
-              if (String(st.cabangId || '') === br) {
+              if (_switchSeq === window._onsBranchSwitchSeq && st.user && String(st.cabangId || '') === br) {
                 st._isLocalBackupPreview = prevLocalBackupPreview;
                 st._backupPreviewBranch = prevBackupPreviewBranch;
                 st._previewBackupStorage = prevPreviewBackupStorage;
@@ -3874,9 +3895,9 @@
                 if (msel) msel.value = prevBr;
                 if (typeof ONSStore.saveState === 'function') ONSStore.saveState();
                 if (typeof window.renderApp === 'function') window.renderApp();
-              }
-              if (typeof toast === 'function') {
-                toast('Gagal memuat data cabang ' + br + ': ' + ((err && err.message) || 'Coba ulangi.'), 'err');
+                if (typeof toast === 'function') {
+                  toast('Gagal memuat data cabang ' + br + ': ' + ((err && err.message) || 'Coba ulangi.'), 'err');
+                }
               }
             });
           } else if (typeof toast === 'function') {
@@ -4128,10 +4149,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.171.0):
+       * Lazy Module Loader ERP (v18.172.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.171.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.172.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -5313,7 +5334,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.171.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.172.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

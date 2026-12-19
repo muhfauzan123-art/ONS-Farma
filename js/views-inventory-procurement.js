@@ -10585,6 +10585,7 @@
 
   global.setSuhuKategoriTab = (kat) => {
     suhuActiveKategori = kat || 'kulkas';
+    suhuUnitFilter = '';
     if (typeof global.renderActiveView === 'function') global.renderActiveView();
   };
 
@@ -12142,23 +12143,49 @@
     if (!txt) return global.toast('Isi minimal 1 baris CSV.', 'warn');
     const st = S().AppState;
     const list = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []);
+    const ymdStamp = (S().witaYmd ? S().witaYmd(0) : (S().localYmd ? S().localYmd(0) : _witaYmdInvFallback(new Date()))).replace(/-/g, '');
+    const impPrefix = 'TRF-IMP/' + ymdStamp + '/';
+    let maxImpSeq = 0;
+    list.forEach((row) => {
+      const nt = String((row && row.no_transaksi) || '');
+      if (nt.indexOf(impPrefix) === 0) {
+        const seqNum = parseInt(nt.slice(impPrefix.length), 10);
+        if (Number.isFinite(seqNum) && seqNum > maxImpSeq) maxImpSeq = seqNum;
+      }
+    });
+    let nextImpSeq = Math.max(maxImpSeq, list.length);
+    const plannedQtyByObat = Object.create(null);
     let okCount = 0;
     let skipCount = 0;
     txt.split(/\r?\n/).forEach((line) => {
       const parts = line.split(',').map((s) => s.trim());
       if (parts.length < 2) { if (line.trim()) skipCount++; return; }
       const key = parts[0];
+      if (!key) { skipCount++; return; }
       const rawQty = Number(parts[1]);
       if (!Number.isFinite(rawQty) || rawQty <= 0) { skipCount++; return; }
       const qty = Math.floor(rawQty) || rawQty;
-      const ob = (st.masterObat || []).find((o) => o.id_obat === key || o.kode_kfa === key || o.nama_dagang.toLowerCase() === key.toLowerCase());
+      const keyLower = key.toLowerCase();
+      const ob = (st.masterObat || []).find((o) => o && (
+        String(o.id_obat || '') === key ||
+        (o.kode_kfa && String(o.kode_kfa) === key) ||
+        String(o.nama_dagang || '').toLowerCase() === keyLower
+      ));
       if (!ob) { skipCount++; return; }
+      const asal = parts[2] || 'Gudang Utama';
+      const tujuan = parts[3] || 'Etalase Depan';
+      if (!asal || !tujuan || asal.toLowerCase() === tujuan.toLowerCase()) { skipCount++; return; }
+      const sellable = S().getSellableStok ? Number(S().getSellableStok(ob.id_obat) || 0) : Number(ob.total_stok || 0);
+      const alreadyPlanned = plannedQtyByObat[ob.id_obat] || 0;
+      if (alreadyPlanned + qty > sellable) { skipCount++; return; }
+      plannedQtyByObat[ob.id_obat] = alreadyPlanned + qty;
+      nextImpSeq++;
       list.unshift({
-        id: 'INT-' + Date.now().toString().slice(-5) + okCount,
-        no_transaksi: 'TRF-IMP/' + (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '/' + (okCount + 1),
+        id: 'INT-' + Date.now().toString().slice(-5) + '-' + nextImpSeq + '-' + okCount,
+        no_transaksi: impPrefix + String(nextImpSeq).padStart(3, '0'),
         timestamp: new Date().toISOString(),
-        asal: parts[2] || 'Gudang Utama',
-        tujuan: parts[3] || 'Etalase Depan',
+        asal,
+        tujuan,
         id_obat: ob.id_obat,
         nama_dagang: ob.nama_dagang,
         qty,
@@ -12168,8 +12195,10 @@
       });
       okCount++;
     });
-    _writeJsonLs('ONS_INTERNAL_TRANSFERS_V1', list);
-    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('internal_transfers', list, 'replace');
+    if (okCount > 0) {
+      _writeJsonLs('ONS_INTERNAL_TRANSFERS_V1', list);
+      if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('internal_transfers', list, 'replace');
+    }
     S().closeModal();
     global.toast(`${okCount} baris perpindahan stok berhasil diimport${skipCount ? ` (${skipCount} baris dilewati/tidak valid)` : ''}!`, okCount ? (skipCount ? 'warn' : 'ok') : 'warn');
     global.renderActiveView();
@@ -19011,7 +19040,7 @@
                 const sat2 = String(o.satuan_2 !== undefined ? o.satuan_2 : (o.satuan_sedang || '')).trim();
                 const sat3 = String(o.satuan_3 !== undefined ? o.satuan_3 : (o.satuan_besar || '')).trim();
                 const multiTxt = (sat2 || sat3) ? ` [Multi: ${sat1} • ${sat2}${sat3 ? ` • ${sat3}` : ''}]` : ` [Satuan 1: ${sat1}]`;
-                return `<option value="${o.id_obat}">${S().esc(o.nama_dagang)} (${S().esc(o.id_obat)})${S().esc(multiTxt)}</option>`;
+                return `<option value="${S().esc(o.id_obat)}">${S().esc(o.nama_dagang)} (${S().esc(o.id_obat)})${S().esc(multiTxt)}</option>`;
               }).join('')}
             </select>
           </div>
@@ -20575,7 +20604,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.171.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.172.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

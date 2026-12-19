@@ -187,7 +187,7 @@
     if (!cfg || typeof cfg !== 'object' || typeof cfg.pembukuan_pkp !== 'boolean') return false;
     if (cfg.pembukuan_pkp === true) return true;
     try {
-      if (typeof localStorage !== 'undefined' && localStorage.getItem(STORE_SETTINGS_LS_KEY) !== null) return true;
+      if (_readStorageOrPreviewFin(STORE_SETTINGS_LS_KEY) !== null) return true;
     } catch (_) {}
     if (!Object.prototype.hasOwnProperty.call(cfg, 'pembulatan_kasir')) return true;
     return false;
@@ -304,7 +304,10 @@
   let anlHargaStatusFilter = 'SEMUA'; // SEMUA | NAIK | PERLU | AMAN
   let anlHargaSelected = new Set();
   let anlHargaTargetMarkup = 25;
-  let shiftDenomCounts = { 100000: 0, 50000: 0, 20000: 0, 10000: 0, 5000: 0, 2000: 0, 1000: 0, 500: 0, 200: 0, 100: 0 };
+  function _createDefaultShiftDenomCounts() {
+    return { 100000: 0, 50000: 0, 20000: 0, 10000: 0, 5000: 0, 2000: 0, 1000: 0, 500: 0, 200: 0, 100: 0 };
+  }
+  let shiftDenomCounts = _createDefaultShiftDenomCounts();
   let shiftBlindRevealed = false;
   let shiftAktualCustom = null;
   let shiftFloatNext = null;
@@ -3659,6 +3662,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     };
   }
   function _writeFinLocalList(key, arr, skipCloud, syncOpts) {
+    const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) {
+      if (!skipCloud) return Promise.reject(new Error(_PREVIEW_READONLY_MSG_FIN));
+      return Promise.resolve();
+    }
     try { localStorage.setItem(key, JSON.stringify(arr || [])); } catch (e) {}
     const kvKey = _FIN_SHARED_KV_MAP[key];
     if (!skipCloud && kvKey && typeof global.onsSyncSharedList === 'function') {
@@ -4842,6 +4850,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   }
 
   function _renderFinancePajakSubTab(data) {
+    if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
+      return `<div class="ons-card p-6 text-center space-y-2 text-xs">
+        <div class="font-bold text-sm text-amber-700 dark:text-amber-300">Akses Terbatas &mdash; Pajak &amp; Slip Gaji Staf</div>
+        <p style="color:var(--ons-text-soft)">Akses dibatasi: rekonsiliasi PPN Masukan faktur PBF serta estimasi gaji / slip gaji (Payroll) staf hanya tersedia untuk Pemilik dan APJ.</p>
+      </div>`;
+    }
     const { ppnKeluaran, ppnMasukanFaktur, ppnKurangBayar, pphFinal } = data;
 
     const cockpitStrip = `<div class="ons-cockpit-strip">
@@ -5168,6 +5182,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     let dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`;
     let headerActions = '';
 
+    const cfgSipExp = S().getStoreSettings ? S().getStoreSettings() : {};
+    const isSipnapXmlLocked = !(S().canSeeFinancialCost && S().canSeeFinancialCost()) && cfgSipExp.lock_kasir_export !== false;
     const syncBtn = `<button type="button" onclick="window.syncSipnapParetoView()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold" title="Segarkan Data"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Sinkron</span></button>`;
 
     if (financeTab === 'pnl') {
@@ -5354,6 +5370,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     });
   };
   global.saveAkunKasModal = () => withInflightLock('saveAkunKasModal', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (S().getRole && S().getRole() !== 'Pemilik') {
       return global.toast('Akses dibatasi: hanya Pemilik yang dapat menyimpan akun kas baru.', 'warn');
     }
@@ -5441,6 +5458,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   global.syncParetoToDefecta = () => withInflightLock('syncParetoToDefecta', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     try {
       const st = S().AppState;
       const curCabPar = String((st && st.cabangId) || '').trim();
@@ -5504,7 +5522,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const RENCANA_KEY = 'ONS_PURCHASE_PLANS_V1';
       const restorePlansSnap = _snapshotSharedLsState(RENCANA_KEY, 'purchase_plans');
       let rList = [];
-      try { rList = JSON.parse(localStorage.getItem(RENCANA_KEY) || '[]'); } catch(e){}
+      try { rList = JSON.parse(_readStorageOrPreviewFin(RENCANA_KEY) || '[]'); } catch(e){}
       if (!Array.isArray(rList)) rList = [];
       let addedCount = 0;
       criticalParetoA.forEach((item) => {
@@ -5951,6 +5969,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (tb) tb.innerHTML = `<tr><td>1</td><td>Hutang Usaha</td><td class="text-right">-</td><td class="text-right font-mono-num">${S().rp(val)}</td></tr><tr><td>2</td><td>${S().esc(akun)}</td><td class="text-right font-mono-num">${S().rp(val)}</td><td class="text-right">-</td></tr>`;
   };
   global.submitCatatUtangModal = () => withInflightLock('submitCatatUtangModal', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     const amt = Math.max(0, window.parseNumber ? window.parseNumber((document.getElementById('cuJumlah') || {}).value || 0) : Number((document.getElementById('cuJumlah') || {}).value || 0));
     if (amt <= 0) return global.toast('Jumlah Utang harus lebih dari 0.', 'warn');
     const sup = (document.getElementById('cuSupplier') || {}).value || 'Supplier';
@@ -6150,6 +6169,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     if (tb) tb.innerHTML = `<tr><td>1</td><td>Piutang Usaha</td><td class="text-right font-mono-num">${S().rp(val)}</td><td class="text-right">-</td></tr><tr><td>2</td><td>${S().esc(akun)}</td><td class="text-right">-</td><td class="text-right font-mono-num">${S().rp(val)}</td></tr>`;
   };
   global.submitCatatPiutangModal = () => withInflightLock('submitCatatPiutangModal', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     const cust = String((document.getElementById('cpCustomer') || {}).value || '').trim();
     const amt = Math.max(0, window.parseNumber ? window.parseNumber((document.getElementById('cpJumlah') || {}).value || 0) : Number((document.getElementById('cpJumlah') || {}).value || 0));
     if (!cust) return global.toast('Customer wajib diisi.', 'warn');
@@ -6202,6 +6222,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     </div>`, '500px');
   };
   global.submitBuatTtfModal = () => withInflightLock('submitBuatTtfModal', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     const noTtf = String((document.getElementById('ttfNoInp') || {}).value || '').trim();
     const kodeF = String((document.getElementById('ttfFakInp') || {}).value || '').trim();
     if (!noTtf || !kodeF) return global.toast('No. TTF dan Kode Faktur wajib diisi.', 'warn');
@@ -6816,6 +6837,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   });
 
   global.openSlipGajiModal = () => {
+    if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
+      return global.toast('Akses dibatasi: hanya Pemilik atau APJ yang dapat mengakses generator slip gaji.', 'warn');
+    }
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center"><h3 class="font-bold text-base">Generator Slip Gaji Apotek ONS Farma (A4)</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button></div>
       <div class="grid grid-cols-2 gap-3">
@@ -6831,6 +6855,9 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   };
 
   global.printSlipGajiPdf = () => {
+    if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
+      return global.toast('Akses dibatasi: hanya Pemilik atau APJ yang dapat mencetak slip gaji.', 'warn');
+    }
     const nama = document.getElementById('sgNama')?.value || '';
     const jab = document.getElementById('sgJab')?.value || '';
     const pokok = window.parseNumber ? window.parseNumber(document.getElementById('sgPokok')?.value || 0) : Number(document.getElementById('sgPokok')?.value || 0);
@@ -7481,15 +7508,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   }
   function _readDocTplBlocksCache(kode) {
     const k = String(kode || '').trim();
-    if (!k || typeof localStorage === 'undefined') return [];
+    if (!k) return [];
     try {
-      const map = JSON.parse(localStorage.getItem(DOC_TPL_BLOCKS_LS_KEY) || '{}');
+      const map = JSON.parse(_readStorageOrPreviewFin(DOC_TPL_BLOCKS_LS_KEY) || '{}');
       return (map && typeof map === 'object' && Array.isArray(map[k])) ? map[k] : [];
     } catch (_) { return []; }
   }
   function _writeDocTplBlocksCache(kode, blocks) {
     const k = String(kode || '').trim();
-    if (!k || typeof localStorage === 'undefined') return;
+    const st = S() && S().AppState;
+    if (!k || (st && st._isLocalBackupPreview) || typeof localStorage === 'undefined') return;
     try {
       const map = JSON.parse(localStorage.getItem(DOC_TPL_BLOCKS_LS_KEY) || '{}');
       const next = (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
@@ -8147,7 +8175,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         /(Pembalikan Layanan Klinis|Hapus Pemeriksaan POCT|Pembatalan POCT|Hapus\s+(?:CHK|POCT)-)/i.test(katStrJ) ||
         (/hapus|batal/i.test(katStrJ) && /poct|pemeriksaan|layanan klinis/i.test(katStrJ))
       );
-      if (jt !== 'KELUAR_RETUR_POS' && jt !== 'MASUK_PIUTANG' && jt !== 'MASUK_LAYANAN_KLINIS' && !isPoctReversalJrn) return;
+      if (jt !== 'KELUAR_RETUR_POS' && jt !== 'MASUK_PIUTANG' && jt !== 'MASUK_PIUTANG_TAGIHAN' && jt !== 'MASUK_LAYANAN_KLINIS' && !isPoctReversalJrn) return;
       const metStr = String(j.metode || '').trim().toUpperCase();
       const metNorm = metStr.replace(/[\s_-]+/g, ' ').trim();
       const isNonCashOrVault = metStr && /TRANSFER|QRIS|BANK|EDC|WALLET|E-?WALLET|GOPAY|OVO|DANA|SHOPEE|GIRO|DEBIT|KREDIT|CEK|VIRTUAL|NON_TUNAI|NON-TUNAI|BRANKAS|VAULT|KAS_UTAMA|KAS-02|BANK-01|WALLET-01/.test(metStr);
@@ -8157,7 +8185,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const rawJ = String(j.tanggal || j.created_at || '').trim();
       const jMs = _parseShiftDateMs(rawJ);
       if (effectiveStartMs > 0) {
-        if (/^\d{4}-\d{2}-\d{2}$/.test(rawJ) && (jt === 'MASUK_LAYANAN_KLINIS' || isPoctReversalJrn)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(rawJ) && (jt === 'MASUK_LAYANAN_KLINIS' || jt === 'MASUK_PIUTANG_TAGIHAN' || isPoctReversalJrn)) {
           if (!effStartYmd || rawJ < effStartYmd || rawJ > endRangeYmd) return;
           if (!allowDateOnlySameDay && rawJ === effStartYmd) return;
         } else if (!Number.isFinite(jMs) || jMs < effectiveStartMs) {
@@ -8262,7 +8290,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           if (!j.baseRefInv || !thisShiftPiutangInvSet[j.baseRefInv] || !dpJrnByInv[j.baseRefInv]) return;
         }
         sisTunai += j.nomJ;
-      } else if (j.jt === 'MASUK_LAYANAN_KLINIS') {
+      } else if (j.jt === 'MASUK_LAYANAN_KLINIS' || j.jt === 'MASUK_PIUTANG_TAGIHAN') {
         sisTunai += j.nomJ;
       } else if (j.jt === 'KELUAR_LAINNYA' && j.isPoctReversal) {
         sisTunai -= j.nomJ;
@@ -8423,8 +8451,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="text-xs font-semibold" style="color:var(--ons-text-soft)">Non-Tunai (QRIS &amp; EDC)</div>
-              <div class="text-xl font-extrabold font-mono-num mt-1.5 text-emerald-600 truncate">${isKasirBlindLocked ? 'Blind Count' : S().rp(sisQris + sisTransfer)}</div>
-              <div class="text-xs font-semibold font-mono-num mt-1" style="color:var(--ons-text-soft)">QRIS: ${isKasirBlindLocked ? 'Blind Count' : S().rp(sisQris)} &bull; EDC: ${isKasirBlindLocked ? 'Blind Count' : S().rp(sisTransfer)}</div>
+              <div class="text-xl font-extrabold font-mono-num mt-1.5 text-emerald-600 truncate">${!showShiftTarget ? 'Blind Count' : S().rp(sisQris + sisTransfer)}</div>
+              <div class="text-xs font-semibold font-mono-num mt-1" style="color:var(--ons-text-soft)">QRIS: ${!showShiftTarget ? 'Blind Count' : S().rp(sisQris)} &bull; EDC: ${!showShiftTarget ? 'Blind Count' : S().rp(sisTransfer)}</div>
             </div>
             <span class="ons-kpi-ico bg-slate-100 dark:bg-slate-800 text-emerald-600"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h7v7h-7z"/></svg></span>
           </div>
@@ -11731,8 +11759,11 @@ S. 2 dd 1 tab p.c
       if (qtySisa < 5 || S().daysUntil(b.tgl_kadaluarsa) <= 30) return false;
       if ((soldInWindowByObat[b.id_obat] || 0) > 0) return false;
       const lastSale = lastSaleMsByObat[b.id_obat] || 0;
-      if (lastSale > 0) return lastSale <= cutoffMsDead;
       const recvMs = getDeadBatchReceiptMs(b);
+      if (lastSale > 0) {
+        if (Number.isFinite(recvMs) && recvMs > 0 && recvMs > cutoffMsDead) return false;
+        return lastSale <= cutoffMsDead;
+      }
       if (Number.isFinite(recvMs) && recvMs > 0) return recvMs <= cutoffMsDead;
       return false;
     });
@@ -11783,6 +11814,8 @@ S. 2 dd 1 tab p.c
     let dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/></svg>`;
     let headerActions = '';
 
+    const cfgSipExp = S().getStoreSettings ? S().getStoreSettings() : {};
+    const isSipnapXmlLocked = !(S().canSeeFinancialCost && S().canSeeFinancialCost()) && cfgSipExp.lock_kasir_export !== false;
     const syncBtn = `<button type="button" onclick="window.syncSipnapParetoView()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold" title="Segarkan Data"><svg class="w-3.5 h-3.5 mr-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Sinkron</span></button>`;
 
     const xlsIco = `<svg class="w-3.5 h-3.5 shrink-0 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h8"/></svg>`;
@@ -11840,7 +11873,7 @@ S. 2 dd 1 tab p.c
       pageDesc = 'Agregasi kartu stok nyata format 8 kolom resmi Kemenkes: Narkotika, Psikotropika, Prekursor Farmasi, dan Obat-Obat Tertentu (OOT).';
       dynamicIcon = `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`;
       headerActions = `
-        <button type="button" onclick="window.exportSipnapXml()" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>XML SIPNAP</span></button>
+        ${isSipnapXmlLocked ? '' : `<button type="button" onclick="window.exportSipnapXml()" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>XML SIPNAP</span></button>`}
         <button type="button" onclick="window.exportSipnapExcel()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5">${xlsIco}<span>Excel SIPNAP (.xlsx)</span></button>
         <button type="button" onclick="window.exportSipnapCsv()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>Unduh CSV SIPNAP</span></button>
         ${syncBtn}
@@ -11923,9 +11956,14 @@ S. 2 dd 1 tab p.c
         </div>
       `;
     } else if (sipnapTab === 'deadstock') {
+      const getDeadBatchHpp = (b, ob) => {
+        const hasExplicit = b && b.hpp_beli !== undefined && b.hpp_beli !== null && b.hpp_beli !== '';
+        const parsed = hasExplicit ? Number(b.hpp_beli) : NaN;
+        return Number.isFinite(parsed) ? parsed : Number((ob && ob.hpp_avg) || 0);
+      };
       const totalValuasiDead = deadBatches.reduce((acc, b) => {
         const ob = st.masterObat.find((m) => m.id_obat === b.id_obat);
-        const hpp = Number((ob && ob.hpp_avg) || b.hpp_beli || 0);
+        const hpp = getDeadBatchHpp(b, ob);
         return acc + (Number(b.qty_sisa || 0) * hpp);
       }, 0);
       const seeCostDead = !!(S().canSeeFinancialCost && S().canSeeFinancialCost());
@@ -11977,7 +12015,7 @@ S. 2 dd 1 tab p.c
                 <tbody>
                   ${deadBatches.length ? deadBatches.map((b) => {
                     const ob = st.masterObat.find((m) => m.id_obat === b.id_obat);
-                    const hpp = Number((ob && ob.hpp_avg) || b.hpp_beli || 0);
+                    const hpp = getDeadBatchHpp(b, ob);
                     const valBatch = Number(b.qty_sisa || 0) * hpp;
                     return `<tr>
                       <td class="font-semibold text-xs">
@@ -12077,7 +12115,7 @@ S. 2 dd 1 tab p.c
                   <option value="PREKURSOR" ${sipnapGolFilter === 'PREKURSOR' ? 'selected' : ''}>Prekursor</option>
                   <option value="OOT" ${sipnapGolFilter === 'OOT' ? 'selected' : ''}>OOT</option>
                 </select>
-                <button type="button" onclick="window.exportSipnapXml()" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>XML SIPNAP</span></button>
+                ${isSipnapXmlLocked ? '' : `<button type="button" onclick="window.exportSipnapXml()" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>XML SIPNAP</span></button>`}
                 <button type="button" onclick="window.exportSipnapExcel()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3 font-semibold inline-flex items-center gap-1.5">${xlsIco}<span>Excel SIPNAP (.xlsx)</span></button>
                 <button type="button" onclick="window.exportSipnapCsv()" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold inline-flex items-center gap-1.5">${dlIco}<span>Unduh CSV SIPNAP</span></button>
               </div>
@@ -12771,6 +12809,11 @@ S. 2 dd 1 tab p.c
   }
 
   global.exportSipnapXml = () => {
+    const cfgExp = S().getStoreSettings ? S().getStoreSettings() : {};
+    if (!(S().canSeeFinancialCost && S().canSeeFinancialCost()) && cfgExp.lock_kasir_export !== false) {
+      if (global.toast) global.toast('Ekspor XML SIPNAP dikunci untuk peran non-supervisor.', 'warn');
+      return false;
+    }
     const st = S().AppState;
     const periode = sipnapMonth || _localYmdFin().slice(0, 7);
     const cabang = st.cabangId || 'ONS-01';
@@ -14210,7 +14253,7 @@ S. 2 dd 1 tab p.c
     'billing',
     'users:daftar', 'users:peran', 'users:shift',
     'settings:profil', 'settings:konfigurasi', 'settings:metode-bayar', 'settings:akun', 'settings:struk', 'settings:vault',
-    'finance:lock', 'migrasi',
+    'finance:lock', 'finance:pajak', 'migrasi',
     'dashboard:pembelian', 'sipnap:pembelian', 'sipnap:keuangan', 'analisis:harga'
   ]);
   function _canonicalizeBaseRoleFin(rawRole) {
@@ -14926,6 +14969,9 @@ S. 2 dd 1 tab p.c
   }
 
   function _syncJadwalWeekMeta(weekIdx, nextPeriode, nowIso) {
+    if (_isPreviewReadOnlyFin()) {
+      return Promise.resolve({ ok: false, error: _PREVIEW_READONLY_MSG_FIN, blocked: true });
+    }
     const metaObj = {
       week_idx: Number(weekIdx || 0),
       periode: String(nextPeriode || _getDefaultJadwalPeriodeLabel(weekIdx)),
@@ -15085,6 +15131,9 @@ S. 2 dd 1 tab p.c
   }
 
   function _saveJadwalKerjaList(list, skipSyncOrOpts) {
+    if (_isPreviewReadOnlyFin()) {
+      return Promise.resolve({ ok: false, error: _PREVIEW_READONLY_MSG_FIN, blocked: true });
+    }
     const opts = (skipSyncOrOpts && typeof skipSyncOrOpts === 'object') ? skipSyncOrOpts : { skipSync: Boolean(skipSyncOrOpts) };
     const skipSync = Boolean(opts.skipSync);
     const rollbackSnapshot = !skipSync ? _snapshotSharedLsState(JADWAL_KEY, 'jadwal_kerja', opts.extraLsKeys) : null;
@@ -15325,6 +15374,16 @@ S. 2 dd 1 tab p.c
   }
 
   function _savePresensiLogs(logs, skipSync, opts) {
+    const stPresSave = S() && S().AppState;
+    if (stPresSave && stPresSave._isLocalBackupPreview) {
+      if (!skipSync) {
+        _isPreviewReadOnlyFin(true);
+        return Promise.resolve({ ok: false, error: _PREVIEW_READONLY_MSG_FIN, blocked: true });
+      }
+      const arrPrev = Array.isArray(logs) ? logs : [];
+      _presensiMemCache = arrPrev.map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
+      return Promise.resolve();
+    }
     let out = Array.isArray(logs) ? logs : [];
     const activeLogId = opts && (opts.newLogId || opts.activeLogId) ? String(opts.newLogId || opts.activeLogId) : '';
     const isSameAsNewLog = (x) => Boolean(activeLogId && x && String(x.id_presensi || x.id || '') === activeLogId);
@@ -17094,6 +17153,7 @@ S. 2 dd 1 tab p.c
   const JADWAL_AUTO_CFG_KEY = 'ONS_JADWAL_AUTO_CFG_V1';
 
   global.runAutoScheduleGenerator = () => withInflightLock('jadwalRosterMutation', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (!_canEditJadwalRoster()) {
       return global.toast('Akses dibatasi: Anda tidak memiliki izin menyimpan jadwal otomatis.', 'warn');
     }
@@ -17259,6 +17319,7 @@ S. 2 dd 1 tab p.c
   const JADWAL_WEEK_IDX_KEY = 'ONS_JADWAL_WEEK_IDX_V1';
 
   global.copyJadwalToNextWeek = () => withInflightLock('jadwalRosterMutation', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (!_canEditJadwalRoster()) {
       return global.toast('Akses dibatasi: Anda tidak memiliki izin memutar jadwal pekan berikutnya.', 'warn');
     }
@@ -17268,7 +17329,7 @@ S. 2 dd 1 tab p.c
     const nextPeriode = _getDefaultJadwalPeriodeLabel(curWeekIdx);
 
     let savedAutoCfg = {};
-    try { savedAutoCfg = JSON.parse(localStorage.getItem(JADWAL_AUTO_CFG_KEY) || '{}') || {}; } catch (_) {}
+    try { savedAutoCfg = JSON.parse(_readStorageOrPreviewFin(JADWAL_AUTO_CFG_KEY) || '{}') || {}; } catch (_) {}
     const activeAutoItems = list.filter((x) => x.roster_active !== false && x.auto_weekday_off === true);
     if (activeAutoItems.length) {
       const autoIds = activeAutoItems.map((x) => String(x.id_user));
@@ -17574,6 +17635,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.saveInputPresensi = () => withInflightLock('presensiLogsMutation', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     const cfg = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
     const fotoEl = document.getElementById('inpPrsFoto');
     const gpsEl = document.getElementById('inpPrsGps');
@@ -17783,6 +17845,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.saveEditPresensi = (idPresensi) => withInflightLock('presensiLogsMutation', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     const curRole = S().getRole ? S().getRole() : '';
     const isSup = ['Pemilik', 'APJ'].includes(curRole);
     const curUid = String((S().AppState && S().AppState.user && S().AppState.user.id_user) || '').trim();
@@ -17869,6 +17932,7 @@ S. 2 dd 1 tab p.c
   });
 
   global.deletePresensi = (idPresensi) => withInflightLock('presensiLogsMutation', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (!['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '')) {
       return global.toast('Akses ditolak: hanya Pemilik atau APJ yang berwenang menghapus log presensi.', 'warn');
     }
@@ -21233,6 +21297,7 @@ S. 2 dd 1 tab p.c
   });
 
   global.quickAddAkunKasFromPayModal = async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (S().getRole && S().getRole() !== 'Pemilik') {
       global.toast('Penambahan akun kas & rekening baru hanya dapat dilakukan oleh Pemilik.', 'warn');
       return;
@@ -22160,7 +22225,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.171.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.172.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -23254,9 +23319,10 @@ S. 2 dd 1 tab p.c
 
   function _persistProfileLocalSafe(profileObj) {
     const PROFILE_LS_KEY = 'ons_farma_v13_profile';
-    const hasStorage = typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function';
+    const isPreview = Boolean(S() && S().AppState && S().AppState._isLocalBackupPreview);
+    const hasStorage = !isPreview && typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function';
     const oversizedPdf = _hasOversizedPdfPayload(profileObj);
-    let localCacheSaved = true;
+    let localCacheSaved = !isPreview;
     let localPayloadOmitted = false;
     let quotaExceeded = false;
     let saved;
@@ -23265,6 +23331,7 @@ S. 2 dd 1 tab p.c
       const lite = _buildLightweightProfileForLocal(profileObj, false);
       saved = S().setStoreProfile(_pruneResolvedProfileDocsMeta(lite.clone));
       localPayloadOmitted = lite.omitted;
+      if (isPreview) localCacheSaved = false;
       if (hasStorage) {
         try {
           localStorage.setItem(PROFILE_LS_KEY, JSON.stringify(saved));
@@ -23285,6 +23352,7 @@ S. 2 dd 1 tab p.c
       if (storeStorageMeta.quotaExceeded) quotaExceeded = true;
       if (storeStorageMeta.localCacheSaved === false) localCacheSaved = false;
     }
+    if (isPreview) localCacheSaved = false;
     if (hasStorage && localCacheSaved && !localPayloadOmitted) {
       try {
         localStorage.setItem(PROFILE_LS_KEY, JSON.stringify(saved));
@@ -23309,6 +23377,18 @@ S. 2 dd 1 tab p.c
 
   async function _syncProfileChangesSilently(docKey) {
     const cur = S().getStoreProfile();
+    if (_isPreviewReadOnlyFin()) {
+      return {
+        cloudSynced: false,
+        rolledBack: true,
+        cloudError: _PREVIEW_READONLY_MSG_FIN,
+        saved: cur,
+        localCacheSaved: false,
+        localPayloadOmitted: true,
+        quotaExceeded: false,
+        oversizedPdf: false
+      };
+    }
     const canEditGlobalTax = _isMainBranchOrOwnerForGlobalConfig();
     const prevCfg = typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {};
     let prevProfileSnap = cur;
@@ -23347,7 +23427,8 @@ S. 2 dd 1 tab p.c
       if (prevSessionSnap && API() && typeof API().setSession === 'function') {
         try { API().setSession(prevSessionSnap); } catch (_) {}
       }
-      if (capturedLsSnap && typeof localStorage !== 'undefined') {
+      const isPreviewRb = Boolean(S() && S().AppState && S().AppState._isLocalBackupPreview);
+      if (!isPreviewRb && capturedLsSnap && typeof localStorage !== 'undefined') {
         try {
           if (prevProfileLsRaw === null) localStorage.removeItem(STORE_PROFILE_LS_KEY);
           else localStorage.setItem(STORE_PROFILE_LS_KEY, prevProfileLsRaw);
@@ -23490,10 +23571,12 @@ S. 2 dd 1 tab p.c
     } catch (err) {
       const errMsg = String((err && (err.message || err.error)) || '');
       const statusNum = Number((err && (err.status || err.statusCode || err.code)) || 0);
-      const isServerRejection = statusNum >= 400 || /\b(4\d\d|5\d\d|ditolak|forbidden|unauthorized|tidak berwenang|gagal menyimpan)\b/i.test(errMsg);
-      const isOfflineNetwork = (typeof navigator !== 'undefined' && navigator.onLine === false)
-        || (!isServerRejection && (/\b(offline|network|fetch|timeout|econnrefused|load failed|koneksi)\b/i.test(errMsg) || errMsg.trim().toLowerCase() === 'offline'));
-      if (!docKey || !isOfflineNetwork) {
+      const isPreviewErr = Boolean(err && err.isPreviewBlocked);
+      const isServerRejection = isPreviewErr || statusNum >= 400 || /\b(4\d\d|5\d\d|ditolak|forbidden|unauthorized|tidak berwenang|gagal menyimpan)\b/i.test(errMsg);
+      const isOfflineNetwork = !isServerRejection && ((typeof navigator !== 'undefined' && navigator.onLine === false)
+        || /\b(offline|network|fetch|timeout|econnrefused|load failed|koneksi)\b/i.test(errMsg)
+        || errMsg.trim().toLowerCase() === 'offline');
+      if (!docKey || isServerRejection || !isOfflineNetwork) {
         rollbackSilentSync();
         return {
           cloudSynced: false,
@@ -23589,6 +23672,10 @@ S. 2 dd 1 tab p.c
   }
 
   global.handleProfileImageUpload = (kind, inputEl) => withInflightLock('handleProfileImageUpload:' + kind, async () => {
+    if (_isPreviewReadOnlyFin()) {
+      try { if (inputEl) inputEl.value = ''; } catch (_) {}
+      return;
+    }
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
     const prevDraftMedia = profileMediaDraft[kind];
@@ -23646,6 +23733,7 @@ S. 2 dd 1 tab p.c
   });
 
   global.resetProfileMedia = async (kind) => {
+    if (_isPreviewReadOnlyFin()) return;
     const val = kind === 'logo' ? './icons/ons-farma-app-icon.png' : '';
     const prevDraftMedia = profileMediaDraft[kind];
     const urlInput = document.getElementById(kind === 'foto' ? 'profFotoUrl' : 'profLogoUrl');
@@ -23685,6 +23773,10 @@ S. 2 dd 1 tab p.c
   };
 
   global.handleProfileDocUpload = (docKey, inputEl) => withInflightLock('handleProfileDocUpload:' + docKey, async () => {
+    if (_isPreviewReadOnlyFin()) {
+      try { if (inputEl) inputEl.value = ''; } catch (_) {}
+      return;
+    }
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
     const prevDraftSnap = Object.prototype.hasOwnProperty.call(profileDocsDraft, docKey)
@@ -23877,6 +23969,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.removeProfileDoc = (docKey) => withInflightLock('removeProfileDoc:' + docKey, async () => {
+    if (_isPreviewReadOnlyFin()) return;
     const container = document.getElementById('profDocStatus_' + docKey);
     const isOwnerOnlyDoc = (container && container.getAttribute && container.getAttribute('data-owner-only') === '1') || OWNER_ONLY_PROFILE_DOC_KEYS.has(docKey);
     const curRole = S().getRole ? S().getRole() : 'Kasir';
@@ -23972,6 +24065,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.submitStoreProfileForm = () => withInflightLock('submitStoreProfileForm', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (!['Pemilik', 'APJ'].includes(S().getRole())) {
       ONSStore.toast('Akses dibatasi: hanya Pemilik/APJ yang dapat menyimpan perubahan profil apotek.', 'warn');
       return;
@@ -24083,7 +24177,8 @@ S. 2 dd 1 tab p.c
         S().AppState.storeProfile = prevProfileSnap;
         S().AppState.storeSettings = prevCfgSnap;
       }
-      if (capturedLsSnap && typeof localStorage !== 'undefined') {
+      const isPreviewRb = Boolean(S() && S().AppState && S().AppState._isLocalBackupPreview);
+      if (!isPreviewRb && capturedLsSnap && typeof localStorage !== 'undefined') {
         try {
           if (prevProfileLsRaw === null) localStorage.removeItem(STORE_PROFILE_LS_KEY);
           else localStorage.setItem(STORE_PROFILE_LS_KEY, prevProfileLsRaw);
@@ -25585,6 +25680,7 @@ S. 2 dd 1 tab p.c
   global.saveStoreProfile = global.submitStoreProfileForm;
 
   global.convertLostSaleToRencanaOrder = async (lsOrIdx) => {
+    if (_isPreviewReadOnlyFin()) return;
     const ls = (typeof lsOrIdx === 'number' || /^\d+$/.test(String(lsOrIdx || '')))
       ? ((typeof _getLostSales === 'function' ? _getLostSales() : [])[Number(lsOrIdx)] || null)
       : lsOrIdx;
@@ -25594,7 +25690,7 @@ S. 2 dd 1 tab p.c
     const plansKey = 'ONS_PURCHASE_PLANS_V1';
     const restorePlansSnap = _snapshotSharedLsState(plansKey, 'purchase_plans');
     let plans = [];
-    try { plans = JSON.parse(localStorage.getItem(plansKey) || '[]'); } catch (e) {}
+    try { plans = JSON.parse(_readStorageOrPreviewFin(plansKey) || '[]'); } catch (e) {}
     if (!Array.isArray(plans)) plans = [];
     const idObat = ob ? ob.id_obat : (ls.id_obat || ('OBT-' + Date.now()));
     const namaProd = ob ? ob.nama_dagang : (ls.nama_obat || 'Produk Permintaan');
@@ -25681,6 +25777,7 @@ S. 2 dd 1 tab p.c
   }
 
   global.toggleUserStatus = (idUser) => withInflightLock('toggleUserStatus:' + idUser, async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (S().getRole && S().getRole() !== 'Pemilik') {
       return global.toast && global.toast('Akses dibatasi: hanya Pemilik yang dapat mengubah status aktif pengguna.', 'warn');
     }
@@ -27018,6 +27115,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.applyGpsLocationToForm = () => withInflightLock('applyGpsLocationToForm', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     if (!['Pemilik', 'APJ'].includes(S().getRole())) {
       global.toast && global.toast('Akses dibatasi: hanya Pemilik/APJ yang dapat menyimpan koordinat lokasi apotek.', 'warn');
       return;
@@ -27103,6 +27201,14 @@ S. 2 dd 1 tab p.c
 
   // Helper sync preview di tab Pajak & Slip Gaji
   global.syncPajakStaffSelection = (idUser, periode) => {
+    if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
+      const boxLocked = document.getElementById('sgStaffPreviewBox');
+      if (boxLocked) {
+        boxLocked.innerHTML = '<div class="text-amber-700 dark:text-amber-300 font-semibold">Akses dibatasi: rincian gaji &amp; payroll staf hanya tersedia untuk Pemilik dan APJ.</div>';
+      }
+      if (global.toast) global.toast('Akses dibatasi: hanya Pemilik atau APJ yang dapat melihat rincian payroll staf.', 'warn');
+      return;
+    }
     const per = periode || (document.getElementById('sgPer') ? document.getElementById('sgPer').value : _witaYmNowFin());
     const p = _calculateStaffPayroll(idUser, per);
     const box = document.getElementById('sgStaffPreviewBox');
@@ -27405,6 +27511,7 @@ S. 2 dd 1 tab p.c
   }
 
   global.saveStoreSettings = () => withInflightLock('saveStoreSettings', async () => {
+    if (_isPreviewReadOnlyFin()) return;
     try {
       const role = S().getRole ? S().getRole() : '';
       if (!['Pemilik', 'APJ'].includes(role)) {
@@ -27598,6 +27705,7 @@ S. 2 dd 1 tab p.c
     if (stResetKons && stResetKons.konsinyasiSummary && typeof stResetKons.konsinyasiSummary === 'object') {
       stResetKons._konsinyasiSummaryStale = true;
     }
+    shiftDenomCounts = _createDefaultShiftDenomCounts();
     shiftBlindRevealed = false;
     shiftAktualCustom = null;
     shiftFloatNext = null;
@@ -27650,6 +27758,7 @@ S. 2 dd 1 tab p.c
     const stSnapKons = S() && S().AppState;
     const prevKonsSummaryRef = stSnapKons ? stSnapKons.konsinyasiSummary : undefined;
     const prevKonsSummaryStale = stSnapKons ? stSnapKons._konsinyasiSummaryStale : undefined;
+    const prevShiftDenomCounts = JSON.parse(JSON.stringify(shiftDenomCounts || _createDefaultShiftDenomCounts()));
     const prevShiftBlind = shiftBlindRevealed;
     const prevShiftAkt = shiftAktualCustom;
     const prevShiftFloat = shiftFloatNext;
@@ -27701,6 +27810,7 @@ S. 2 dd 1 tab p.c
       if (stRestoreKons && prevKonsSummaryStale !== undefined && stRestoreKons.konsinyasiSummary === prevKonsSummaryRef) {
         stRestoreKons._konsinyasiSummaryStale = prevKonsSummaryStale;
       }
+      shiftDenomCounts = JSON.parse(JSON.stringify(prevShiftDenomCounts));
       shiftBlindRevealed = prevShiftBlind;
       shiftAktualCustom = prevShiftAkt;
       shiftFloatNext = prevShiftFloat;

@@ -320,7 +320,7 @@
   async function callApi(action, data, opts) {
     const o = opts || {};
     const actName = String(action || '').trim();
-    const _previewWriteActionRe = /^(pos\.(checkout|voidReturn|syncOfflineQueue)|kasir\.(openShift|closeShift|arusKas)|shift\.(open|close)|stok\.(addBatch|saveOpname|opnameSave|adjustStock|recallBatch)|obat\.(save|delete|bulkImport|updateBatch|updatePrices)|pengadaan\.(spSave|spDelete|spApprove|fakturSave|fakturCancel|returBar)|sp\.(save|cancel|delete)|pbf\.(save|delete)|finance\.(saveJurnal|payHutangPbf|transferKas|lockPeriod)|piutang\.pay|billing\.(gen|generate|submitProof|verify|cancel|ubahNominal|reminderRun)|discount\.(save|delete)|konsinyasi\.(settle|returnUnsold)|cabang\.(transferSend|transferReceive)|pemeriksaan\.(save|delete|markWaSent|waSent)|klinis\.(save|erxApprove)|resep\.copySave|member\.(save|delete)|dokter\.(save|delete)|users?\.(save|delete)|profil\.save|settings\.(save|saveSecret)|struk\.saveTemplate|coldchain\.log|doc\.(scanTemplate|createDraft|approve|signAndIssue|deleteDraft)|omni\.(save|updateStatus)|crm\.(save|sync|toggleOptOut|blastWa|optOut)|notif\.processQueue|audit\.saveChecklist|sync\.saveSharedState|db\.auditAndRepair|backup\.driveSnapshot|system\.(factoryReset|drainQueue|seedStarterCatalog|setupTriggers)|migrasi\.run)$/i;
+    const _previewWriteActionRe = /^(pos\.(checkout|voidReturn|syncOfflineQueue)|kasir\.(openShift|closeShift|arusKas)|shift\.(open|close)|stok\.(addBatch|saveOpname|opnameSave|adjustStock|recallBatch)|obat\.(save|delete|bulkImport|updateBatch|updatePrices)|pengadaan\.(spSave|spDelete|spApprove|fakturSave|fakturCancel|returBar)|sp\.(save|cancel|delete)|pbf\.(save|delete)|finance\.(saveJurnal|payHutangPbf|transferKas|lockPeriod)|piutang\.pay|billing\.(gen|genBatch|generate|submitProof|verify|cancel|ubahNominal|reminderRun)|discount\.(save|delete)|konsinyasi\.(settle|returnUnsold)|cabang\.(transferSend|transferReceive)|pemeriksaan\.(save|delete|markWaSent|waSent)|klinis\.(save|erxApprove)|resep\.copySave|member\.(save|delete)|dokter\.(save|delete)|users?\.(save|delete)|profil\.save|settings\.(save|saveSecret)|struk\.saveTemplate|coldchain\.log|doc\.(scanTemplate|createDraft|approve|signAndIssue|deleteDraft)|omni\.(save|updateStatus)|crm\.(save|sync|toggleOptOut|blastWa|optOut)|notif\.processQueue|audit\.saveChecklist|sync\.saveSharedState|db\.auditAndRepair|backup\.driveSnapshot|system\.(factoryReset|drainQueue|seedStarterCatalog|setupTriggers)|migrasi\.run)$/i;
     const _isPreviewSubCallWrite = (c) => {
       if (!c || typeof c !== 'object') return false;
       if (c.isWrite || (c.opts && c.opts.isWrite)) return true;
@@ -423,7 +423,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.171.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.172.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }

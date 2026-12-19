@@ -2879,4 +2879,45 @@
     computeAllDeltas,
     printSuratRujukanDokter: (idPeriksa) => (typeof global.printSuratRujukanDokter === 'function' ? global.printSuratRujukanDokter(idPeriksa) : null)
   };
+
+  function _resetPemModuleDrafts() {
+    if (_pemSearchTimer) {
+      clearTimeout(_pemSearchTimer);
+      _pemSearchTimer = null;
+    }
+    searchQ = '';
+    filterMode = 'SEMUA';
+    modalFocusOnly = false;
+    modalFocusParam = 'semua';
+    waModalMode = 'HASIL';
+    showClinicalMatrix = true;
+  }
+
+  function _snapshotPemModuleDrafts() {
+    const prevSearchQ = searchQ;
+    const prevFilterMode = filterMode;
+    const prevModalFocusOnly = modalFocusOnly;
+    const prevModalFocusParam = modalFocusParam;
+    const prevWaModalMode = waModalMode;
+    const prevShowClinicalMatrix = showClinicalMatrix;
+    return () => {
+      if (_pemSearchTimer) {
+        clearTimeout(_pemSearchTimer);
+        _pemSearchTimer = null;
+      }
+      searchQ = prevSearchQ;
+      filterMode = prevFilterMode;
+      modalFocusOnly = prevModalFocusOnly;
+      modalFocusParam = prevModalFocusParam;
+      waModalMode = prevWaModalMode;
+      showClinicalMatrix = prevShowClinicalMatrix;
+    };
+  }
+
+  if (typeof global._onsRegisterDraftReset === 'function') {
+    global._onsRegisterDraftReset(_resetPemModuleDrafts, _snapshotPemModuleDrafts);
+  } else {
+    global._onsPendingDraftResets = global._onsPendingDraftResets || [];
+    global._onsPendingDraftResets.push([_resetPemModuleDrafts, _snapshotPemModuleDrafts]);
+  }
 })(window);

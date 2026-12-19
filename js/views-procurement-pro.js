@@ -18,6 +18,31 @@
 
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
+  const _PREVIEW_READONLY_MSG_SP = 'Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.';
+  function _isPreviewReadOnlySp(toastOnBlock) {
+    const st = S() && S().AppState;
+    if (!st || !st._isLocalBackupPreview) return false;
+    if (toastOnBlock !== false && typeof global.toast === 'function') {
+      global.toast(_PREVIEW_READONLY_MSG_SP, 'warn');
+    }
+    return true;
+  }
+  function _readStorageOrPreviewSp(key) {
+    const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) {
+      const map = st._previewBackupStorage;
+      if (map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, key) && map[key] !== null && map[key] !== undefined) {
+        return String(map[key]);
+      }
+      return null;
+    }
+    try {
+      const storage = global.localStorage || (typeof localStorage !== 'undefined' ? localStorage : null);
+      return storage && typeof storage.getItem === 'function' ? storage.getItem(key) : null;
+    } catch (_) {
+      return null;
+    }
+  }
   const _proInflightLocks = Object.create(null);
   function _canSeeCostPro() {
     return Boolean(S() && typeof S().canSeeFinancialCost === 'function' && S().canSeeFinancialCost());
@@ -204,8 +229,7 @@
 
   function readLocalSpPreviewConfigRaw() {
     try {
-      if (!global.localStorage) return null;
-      const raw = global.localStorage.getItem(SP_PREVIEW_CONFIG_KEY);
+      const raw = _readStorageOrPreviewSp(SP_PREVIEW_CONFIG_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
@@ -213,11 +237,14 @@
   }
 
   function writeLocalSpPreviewConfigRaw(obj) {
+    if (_isPreviewReadOnlySp(false)) return false;
     try {
       if (global.localStorage) {
         global.localStorage.setItem(SP_PREVIEW_CONFIG_KEY, JSON.stringify(obj || {}));
+        return true;
       }
     } catch (_) {}
+    return false;
   }
 
   function getSavedSpGlobalPreviewConfig() {
@@ -262,19 +289,21 @@
 
   function readLocalSpPreviewPresets() {
     try {
-      if (!global.localStorage) return [];
-      const raw = global.localStorage.getItem(SP_PREVIEW_PRESETS_KEY);
+      const raw = _readStorageOrPreviewSp(SP_PREVIEW_PRESETS_KEY);
       if (!raw) return [];
       return sanitizeSpPreviewPresetList(JSON.parse(raw));
     } catch (_) { return []; }
   }
 
   function writeLocalSpPreviewPresets(list) {
+    if (_isPreviewReadOnlySp(false)) return false;
     try {
       if (global.localStorage) {
         global.localStorage.setItem(SP_PREVIEW_PRESETS_KEY, JSON.stringify(sanitizeSpPreviewPresetList(list)));
+        return true;
       }
     } catch (_) {}
+    return false;
   }
 
   function getSavedSpPresets() {
@@ -300,6 +329,13 @@
   }
 
   async function persistSpPreviewGlobalAndPresets(baseGlobalObj, presetList) {
+    if (_isPreviewReadOnlySp()) {
+      const prevErr = new Error(_PREVIEW_READONLY_MSG_SP);
+      prevErr.statusCode = 403;
+      prevErr.code = 403;
+      prevErr.isPreviewBlocked = true;
+      throw prevErr;
+    }
     const st = S() && S().AppState;
     const ls = global.localStorage;
     let prevPresetsRaw = null;
@@ -441,7 +477,7 @@
 
   function loadSpLocalDrafts() {
     try {
-      const raw = global.localStorage ? global.localStorage.getItem(SP_DRAFTS_KEY) : '[]';
+      const raw = _readStorageOrPreviewSp(SP_DRAFTS_KEY) || '[]';
       const parsed = JSON.parse(raw || '[]');
       const arr = Array.isArray(parsed) ? parsed : [];
       let touchedLegacy = false;
@@ -455,7 +491,8 @@
         }
         return it;
       });
-      if (touchedLegacy && global.localStorage) {
+      const isPreview = Boolean(S() && S().AppState && S().AppState._isLocalBackupPreview);
+      if (touchedLegacy && !isPreview && global.localStorage) {
         try { global.localStorage.setItem(SP_DRAFTS_KEY, JSON.stringify(tagged)); } catch (_) {}
       }
       const scope = _getSpDraftScope();
@@ -464,8 +501,9 @@
   }
 
   function saveSpLocalDrafts(list) {
+    if (_isPreviewReadOnlySp(false)) return false;
     try {
-      if (!global.localStorage) return;
+      if (!global.localStorage) return false;
       const scope = _getSpDraftScope();
       const raw = global.localStorage.getItem(SP_DRAFTS_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
@@ -482,7 +520,8 @@
         Object.assign({}, it, { cabang_id: scope.cabang_id, id_user: scope.id_user })
       );
       global.localStorage.setItem(SP_DRAFTS_KEY, JSON.stringify(stampedCurrent.concat(preservedOthers)));
-    } catch (e) {}
+      return true;
+    } catch (e) { return false; }
   }
 
   function _getSpItemUnitList(obRef, curSat, curFaktor) {
@@ -2268,6 +2307,7 @@
   };
 
   global.saveSpDraftToLocal = () => {
+    if (_isPreviewReadOnlySp()) return false;
     syncSpDraftDomInputs();
     const pbf = (S().AppState.supplierPbf || []).find((p) => p.id_pbf === spDraftPbfId || p.nama_pbf === spDraftPbfId) || {};
     const drafts = loadSpLocalDrafts();
@@ -2318,6 +2358,7 @@
   };
 
   global.deleteSpDraftFromLocal = (draftId) => {
+    if (_isPreviewReadOnlySp()) return false;
     window.onsConfirmDelete({
       title: 'Hapus Draf SP',
       itemName: 'Draf Surat Pesanan',
@@ -2676,6 +2717,7 @@
   };
 
   global.submitCreateSpManual = async (asNew) => {
+    if (_isPreviewReadOnlySp()) return false;
     try {
       syncSpDraftDomInputs();
       if (!spDraftItems.length) throw new Error('Tambahkan minimal 1 item obat ke Surat Pesanan.');
@@ -2789,6 +2831,7 @@
   };
 
   global.confirmCancelSp = (idSp) => withProLock('confirmCancelSp:' + idSp, async () => {
+    if (_isPreviewReadOnlySp()) return false;
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
@@ -2959,6 +3002,7 @@
   };
 
   global.saveSpPreviewAsGlobalLatest = async (idSp) => {
+    if (_isPreviewReadOnlySp()) return false;
     try {
       const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
       if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
@@ -3001,6 +3045,7 @@
   };
 
   global.saveSpPreviewForThisSp = async (idSp) => {
+    if (_isPreviewReadOnlySp()) return false;
     try {
       const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
       if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
@@ -3034,6 +3079,7 @@
   };
 
   global.resetSpPreviewConfig = async (idSp) => {
+    if (_isPreviewReadOnlySp()) return false;
     const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
     const hasSpOverride = Boolean(sp && parseSpPreviewOverride(sp));
     const ok = typeof window.onsConfirmDialog === 'function'
@@ -3075,6 +3121,7 @@
   };
 
   global.saveSpPreviewAsNamedPreset = async (idSp, explicitName) => {
+    if (_isPreviewReadOnlySp()) return false;
     try {
       const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
       if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
@@ -3141,6 +3188,7 @@
   };
 
   global.deleteSpPreviewPreset = async (idSp, presetId) => {
+    if (_isPreviewReadOnlySp()) return false;
     const pid = String(presetId || spSelectedPresetId || '').trim();
     if (!pid) return;
     const presets = getSavedSpPresets();
@@ -3169,6 +3217,7 @@
   };
 
   global.markSpClosed = async (idSp) => {
+    if (_isPreviewReadOnlySp()) return false;
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
@@ -3601,6 +3650,7 @@
   };
 
   global.deleteSp = (idSp) => withProLock('deleteSp:' + idSp, async () => {
+    if (_isPreviewReadOnlySp()) return false;
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
@@ -3632,6 +3682,7 @@
   });
 
   global.deleteBulkSelectedSp = () => withProLock('deleteBulkSelectedSp', async () => {
+    if (_isPreviewReadOnlySp()) return false;
     const baseList = _getFilteredSuratPesanan ? _getFilteredSuratPesanan() : (S().AppState.suratPesanan || []);
     _pruneSpSelectedIds(baseList);
     if (!spSelectedIds.size) return global.toast('Pilih minimal 1 Surat Pesanan untuk dihapus.', 'warn');
@@ -3811,6 +3862,7 @@
   };
 
   global.applySinglePriceAnalysis = (idObat) => withProLock('applySinglePriceAnalysis_' + idObat, async () => {
+    if (_isPreviewReadOnlySp()) return false;
     if (!_canUpdatePricePro()) {
       if (typeof global.toast === 'function') global.toast('Akses ditolak: Hanya Pemilik atau APJ yang berhak menyimpan perubahan harga jual.', 'warn');
       return;
@@ -3843,6 +3895,7 @@
   });
 
   global.applyBulkPriceAnalysis = () => withProLock('applyBulkPriceAnalysis', async () => {
+    if (_isPreviewReadOnlySp()) return false;
     if (!_canUpdatePricePro()) {
       if (typeof global.toast === 'function') global.toast('Akses ditolak: Hanya Pemilik atau APJ yang berhak memperbarui harga jual secara massal.', 'warn');
       return;
@@ -3883,6 +3936,7 @@
     resolveEffectiveSpPreviewConfig,
     parseSpPreviewOverride,
     getSavedSpPresets,
+    persistSpPreviewGlobalAndPresets,
     renderSuratPesananTab,
     renderAnalisaHargaTab,
     renderStockFlowSummary
@@ -3920,6 +3974,7 @@
     spPreviewDraftCfg = null;
     spPreviewDirty = false;
     spPreviewEditOpen = false;
+    spSelectedPresetId = '';
   }
   function _snapshotProModuleDrafts() {
     const snap = {
@@ -3941,7 +3996,8 @@
       spPreviewDraftSpId,
       spPreviewDraftCfg: spPreviewDraftCfg ? JSON.parse(JSON.stringify(spPreviewDraftCfg)) : null,
       spPreviewDirty,
-      spPreviewEditOpen
+      spPreviewEditOpen,
+      spSelectedPresetId
     };
     return () => {
       spEditingId = snap.spEditingId;
@@ -3964,6 +4020,7 @@
       spPreviewDraftCfg = snap.spPreviewDraftCfg;
       spPreviewDirty = snap.spPreviewDirty;
       spPreviewEditOpen = snap.spPreviewEditOpen;
+      spSelectedPresetId = snap.spSelectedPresetId;
     };
   }
   if (typeof global._onsRegisterDraftReset === 'function') {
