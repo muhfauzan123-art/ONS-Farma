@@ -1386,7 +1386,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.168.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.169.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1802,6 +1802,8 @@
       // v18.139: reset state keranjang & shift sebelum menerapkan pengguna baru agar sesi kasir lama tidak terbawa.
       const _stLogin = S().AppState;
       _stLogin._isLocalBackupPreview = false;
+      _stLogin._backupPreviewBranch = '';
+      _stLogin._previewBackupStorage = null;
       _stLogin.carts = [
         { id: 'K1', label: 'Pelanggan #1', channel: 'Toko Fisik', id_member: 'UMUM', tier_harga: 'UMUM', items: [], diskon_global: 0, held_note: '', held_at: '' }
       ];
@@ -3745,7 +3747,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.168.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.169.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -7792,7 +7794,9 @@
   global.posRestoreCarts = (opts) => {
     const key = _getPosCartScopeKey();
     const st = S() && S().AppState;
-    if (!key || !st || typeof localStorage === 'undefined') return false;
+    if (!key || !st) return false;
+    const isPreviewStorage = Boolean(st._isLocalBackupPreview && st._previewBackupStorage && typeof st._previewBackupStorage === 'object');
+    if (!isPreviewStorage && typeof localStorage === 'undefined') return false;
     const force = Boolean((opts && opts.force) || st._forcePosCartRestore);
     if (st._forcePosCartRestore) st._forcePosCartRestore = false;
     if (!force && !_isDefaultEmptyPosCartList(st.carts)) {
@@ -7800,7 +7804,11 @@
       return false;
     }
     try {
-      const raw = localStorage.getItem(key);
+      const raw = isPreviewStorage
+        ? ((Object.prototype.hasOwnProperty.call(st._previewBackupStorage, key) && st._previewBackupStorage[key] !== null && st._previewBackupStorage[key] !== undefined)
+            ? String(st._previewBackupStorage[key])
+            : null)
+        : localStorage.getItem(key);
       _posCartActiveScope = key;
       if (!raw) {
         if (force) {
@@ -10941,28 +10949,31 @@
 
   global.openOfflineQueueModal = () => {
     const q = API().getOfflineQueue();
+    const isPreview = _isPreviewReadOnlyPos(false);
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Antrean Transaksi Offline (${q.length})</h3>
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
+      ${isPreview ? '<div class="p-2.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:border-amber-700 dark:text-amber-200 font-semibold">Mode Pratinjau Backup Lokal (Read-Only): penghapusan dan sinkronisasi antrean offline dinonaktifkan.</div>' : ''}
       <p style="color:var(--ons-text-soft)">Nota di bawah belum tercatat di server. Nota bertanda merah <b>ditolak server</b> (mis. stok kurang) dan tidak otomatis dihapus. Periksa lalu coba sinkron ulang, atau hapus bila memang batal.</p>
       <div class="ons-table-wrap"><table class="ons-table is-compact"><thead><tr><th>ID Antrean</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>
         ${q.length ? q.map((it) => `<tr>
           <td class="font-mono-num">${S().esc(it.offline_sync_id)}</td>
           <td class="font-mono-num">${S().rp(it.grand_total || 0)}</td>
           <td>${it.sync_error ? `<span class="text-red-600 font-semibold">${S().esc(it.sync_error)}</span>` : '<span class="font-semibold">Menunggu sinkron</span>'}</td>
-          <td class="text-right"><button type="button" onclick="window.discardOfflineQueueRow('${S().escJs(it.offline_sync_id)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-red-600">Hapus</button></td>
+          <td class="text-right"><button type="button" onclick="window.discardOfflineQueueRow('${S().escJs(it.offline_sync_id)}')" ${isPreview ? 'disabled title="Nonaktif saat Pratinjau Backup Lokal"' : ''} class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 text-red-600 ${isPreview ? 'opacity-50 cursor-not-allowed' : ''}">Hapus</button></td>
         </tr>`).join('') : '<tr><td colspan="4" class="text-center py-6">Antrean kosong.</td></tr>'}
       </tbody></table></div>
       <div class="flex justify-end gap-2 pt-1">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
-        <button type="button" onclick="ONSStore.closeModal();window.syncPosOfflineNow()" class="ons-btn ons-btn-primary text-xs font-bold">Sinkron Ulang</button>
+        <button type="button" onclick="ONSStore.closeModal();window.syncPosOfflineNow()" ${isPreview ? 'disabled title="Nonaktif saat Pratinjau Backup Lokal"' : ''} class="ons-btn ons-btn-primary text-xs font-bold ${isPreview ? 'opacity-50 cursor-not-allowed' : ''}">Sinkron Ulang</button>
       </div>
     </div>`, '640px');
   };
 
   global.discardOfflineQueueRow = async (offlineSyncId) => {
+    if (_isPreviewReadOnlyPos()) return false;
     const qList = API().getOfflineQueue() || [];
     const qItem = qList.find((x) => x && String(x.offline_sync_id) === String(offlineSyncId));
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Hapus nota offline ' + offlineSyncId + ' dari antrean? Nota ini TIDAK akan tercatat di server dan stok/poin lokal akan dipulihkan.'))) return;
@@ -10987,6 +10998,7 @@
   };
 
   global.syncPosOfflineNow = async () => {
+    if (_isPreviewReadOnlyPos()) return false;
     const qNow = API().getOfflineQueue ? (API().getOfflineQueue(false) || []) : [];
     const needsPinReauth = qNow.some((it) => it && it.requires_supervisor_reauth);
     let ephemeralPin = '';
@@ -12017,7 +12029,7 @@
   function _resetPosModuleDrafts() {
     _posConfirmDraft = null;
     const stReset = S() && S().AppState;
-    if ((!stReset || !stReset.user) && _posCartActiveScope && typeof localStorage !== 'undefined') {
+    if ((!stReset || !stReset.user) && !(stReset && stReset._isLocalBackupPreview) && _posCartActiveScope && typeof localStorage !== 'undefined') {
       try { localStorage.removeItem(_posCartActiveScope); } catch (_) {}
     }
     _posCartActiveScope = '';

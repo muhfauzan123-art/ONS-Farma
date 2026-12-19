@@ -10,9 +10,42 @@
   const MULTI_BRANCH_KEY = 'ons_farma_v172_multi_cabang';
   const EXTRA_BRANCHES_KEY = 'ons_farma_v172_branches';
 
+  const _BACKUP_EXCLUDED_KEYS = new Set([
+    'ons_farma_v10_session',
+    'ons_farma_v10_mode_override',
+    'ons_v10_epoch',
+    'ons_last_session_uid',
+    'ons_farma_v10_offline_queue',
+    'ONS_EXTRA_MASTER_PENDING_V1',
+    'ons_v18_1_clean_reset_done'
+  ]);
+  function _isProtectedBackupStorageKey(k) {
+    if (!k) return true;
+    return _BACKUP_EXCLUDED_KEYS.has(k) || k.indexOf('ons_swr_') === 0 || k.indexOf('ons_pub_receipt_') === 0;
+  }
+
+  let _appStateInitialized = false;
+  function _isPreviewBackupStorageActive() {
+    return _appStateInitialized && Boolean(AppState && AppState._isLocalBackupPreview && AppState._previewBackupStorage && typeof AppState._previewBackupStorage === 'object');
+  }
+  function _readStoreLsOrPreview(k) {
+    if (_isPreviewBackupStorageActive() && k && !_isProtectedBackupStorageKey(k)) {
+      const map = AppState._previewBackupStorage;
+      if (Object.prototype.hasOwnProperty.call(map, k) && map[k] !== null && map[k] !== undefined) {
+        return String(map[k]);
+      }
+      return null;
+    }
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function loadBranchesList() {
     try {
-      const raw = JSON.parse(localStorage.getItem(EXTRA_BRANCHES_KEY) || 'null');
+      const raw = JSON.parse(_readStoreLsOrPreview(EXTRA_BRANCHES_KEY) || 'null');
       if (Array.isArray(raw) && raw.length) return raw;
     } catch (e) {}
     return ['ONS-01'];
@@ -91,9 +124,7 @@
     const br = String(cabangId || 'ONS-01').trim() || 'ONS-01';
     const def = defaultAuditSystem(br);
     try {
-      const raw = (typeof localStorage !== 'undefined')
-        ? (localStorage.getItem(AUDIT_SYS_KEY + '_' + br) || localStorage.getItem('ONS_AUDIT_SYS_V1_' + br) || localStorage.getItem(AUDIT_SYS_KEY))
-        : null;
+      const raw = _readStoreLsOrPreview(AUDIT_SYS_KEY + '_' + br) || _readStoreLsOrPreview('ONS_AUDIT_SYS_V1_' + br) || _readStoreLsOrPreview(AUDIT_SYS_KEY);
       if (!raw) return def;
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return def;
@@ -209,7 +240,7 @@
 
   function loadCachedProfile() {
     try {
-      const raw = localStorage.getItem(PROFILE_CACHE_KEY);
+      const raw = _readStoreLsOrPreview(PROFILE_CACHE_KEY);
       if (raw) return _normalizeProfileObject(JSON.parse(raw));
     } catch (e) {}
     return defaultStoreProfile();
@@ -240,6 +271,9 @@
     },
     booted: false,
     loading: false,
+    _isLocalBackupPreview: false,
+    _backupPreviewBranch: '',
+    _previewBackupStorage: null,
     darkMode: localStorage.getItem(DARK_KEY) === '1',
     user: null,
     cabangId: 'ONS-01',
@@ -289,6 +323,7 @@
     posFilterGol: '',
     deferredInstallPrompt: null
   };
+  _appStateInitialized = true;
 
   function toggleDarkMode(force) {
     AppState.darkMode = force !== undefined ? !!force : !AppState.darkMode;
@@ -987,7 +1022,7 @@
       const cfgSync = AppState && AppState.storeSettings;
       const customRoles = (cfgSync && Array.isArray(cfgSync.custom_roles))
         ? cfgSync.custom_roles
-        : JSON.parse(localStorage.getItem('ons_custom_roles') || 'null');
+        : JSON.parse(_readStoreLsOrPreview('ons_custom_roles') || 'null');
       const roleMatchName = String((u && u.custom_role) || (!['Pemilik', 'APJ', 'Kasir'].includes(role) ? role : '')).trim().toLowerCase();
       if (Array.isArray(customRoles) && roleMatchName) {
         const cr = customRoles.find((x) => x && String(x.name || x.nama || '').trim().toLowerCase() === roleMatchName);
@@ -998,7 +1033,7 @@
       }
       const ovr = (cfgSync && cfgSync.role_perms_overrides && typeof cfgSync.role_perms_overrides === 'object')
         ? cfgSync.role_perms_overrides
-        : JSON.parse(localStorage.getItem('ons_role_perms_overrides') || 'null');
+        : JSON.parse(_readStoreLsOrPreview('ons_role_perms_overrides') || 'null');
       const roleKey = String(role || '').toLowerCase() === 'pemilik' ? 'admin' : 'cashier';
       if (ovr && typeof ovr === 'object' && Array.isArray(ovr[roleKey])) {
         return ovr[roleKey].slice();
@@ -1102,7 +1137,7 @@
     if (cur && cur.cabang_id && String(cur.cabang_id) !== String(curBranch)) {
       cur = null;
       try {
-        const rawBr = localStorage.getItem(AUDIT_SYS_KEY + '_' + curBranch);
+        const rawBr = _readStoreLsOrPreview(AUDIT_SYS_KEY + '_' + curBranch);
         if (rawBr) {
           const parsedBr = JSON.parse(rawBr);
           if (parsedBr && typeof parsedBr === 'object') cur = parsedBr;
@@ -1134,6 +1169,16 @@
       : (AppState.auditSystem || {});
     const merged = Object.assign({}, defaultAuditSystem(nextBranch), base, nextObj || {}, { cabang_id: nextBranch });
     AppState.auditSystem = merged;
+    if (AppState && AppState._isLocalBackupPreview) {
+      if (AppState._previewBackupStorage && typeof AppState._previewBackupStorage === 'object') {
+        try {
+          const rawMerged = JSON.stringify(merged);
+          AppState._previewBackupStorage[AUDIT_SYS_KEY] = rawMerged;
+          AppState._previewBackupStorage[AUDIT_SYS_KEY + '_' + nextBranch] = rawMerged;
+        } catch (_) {}
+      }
+      return merged;
+    }
     try {
       localStorage.setItem(AUDIT_SYS_KEY, JSON.stringify(merged));
       localStorage.setItem(AUDIT_SYS_KEY + '_' + nextBranch, JSON.stringify(merged));
@@ -3977,7 +4022,7 @@
 
   function loadCachedSettings() {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SETTINGS_CACHE_KEY) : null;
+      const raw = _readStoreLsOrPreview(SETTINGS_CACHE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
@@ -3998,15 +4043,34 @@
     const base = getStoreSettings();
     const merged = Object.assign({}, defaultStoreSettings(), base || {}, s || {});
     AppState.storeSettings = merged;
+    if (AppState && AppState._isLocalBackupPreview) {
+      if (AppState._previewBackupStorage && typeof AppState._previewBackupStorage === 'object') {
+        try { AppState._previewBackupStorage[SETTINGS_CACHE_KEY] = JSON.stringify(merged); } catch (_) {}
+      }
+      return merged;
+    }
     try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(merged)); } catch (e) {}
     return merged;
   }
 
   function applySyncedConfigExtras(cfg, opts) {
     if (!cfg || typeof cfg !== 'object') return;
+    const isPreview = Boolean(AppState && AppState._isLocalBackupPreview);
+    const previewMap = (isPreview && AppState._previewBackupStorage && typeof AppState._previewBackupStorage === 'object')
+      ? AppState._previewBackupStorage
+      : null;
+    const writeExtra = (lsKey, val) => {
+      if (isPreview) {
+        if (previewMap) {
+          try { previewMap[lsKey] = JSON.stringify(val); } catch (_) {}
+        }
+        return;
+      }
+      try { localStorage.setItem(lsKey, JSON.stringify(val)); } catch (_) {}
+    };
     const syncLsList = (lsKey, stateKey, arr) => {
       if (!Array.isArray(arr)) return;
-      try { localStorage.setItem(lsKey, JSON.stringify(arr)); } catch (_) {}
+      writeExtra(lsKey, arr);
       if (stateKey && AppState) AppState[stateKey] = arr.slice();
     };
     syncLsList('ons_master_kategori_v1', 'masterKategori', cfg.master_kategori);
@@ -4018,13 +4082,13 @@
     syncLsList('ons_payment_channels_v1', null, cfg.payment_channels);
     syncLsList('ons_custom_roles', null, cfg.custom_roles);
     if (cfg.role_perms_overrides && typeof cfg.role_perms_overrides === 'object') {
-      try { localStorage.setItem('ons_role_perms_overrides', JSON.stringify(cfg.role_perms_overrides)); } catch (_) {}
+      writeExtra('ons_role_perms_overrides', cfg.role_perms_overrides);
     }
     if (Array.isArray(cfg.sales_staff)) {
-      try { localStorage.setItem('ONS_SALES_STAFF_V1', JSON.stringify(cfg.sales_staff)); } catch (_) {}
+      writeExtra('ONS_SALES_STAFF_V1', cfg.sales_staff);
     }
     if (cfg.anl_po_cfg && typeof cfg.anl_po_cfg === 'object') {
-      try { localStorage.setItem('ons_anl_po_cfg', JSON.stringify(cfg.anl_po_cfg)); } catch (_) {}
+      writeExtra('ons_anl_po_cfg', cfg.anl_po_cfg);
     }
     const skipPosRounding = Boolean(opts && opts.preservePosRounding);
     if (!skipPosRounding && (cfg.pembulatan_kasir !== undefined || cfg.arah_pembulatan !== undefined || (cfg.pos_rounding && typeof cfg.pos_rounding === 'object'))) {
@@ -4033,7 +4097,7 @@
       const nom = cfg.pembulatan_kasir !== undefined ? Number(cfg.pembulatan_kasir || 0) : (rObj.nominal !== undefined ? Number(rObj.nominal || 0) : prevR.nominal);
       const rawA = String(cfg.arah_pembulatan || rObj.arah || prevR.arah || 'terdekat').toLowerCase();
       const arah = (rawA === 'up' || rawA === 'atas' || rawA === 'keatas') ? 'keatas' : ((rawA === 'down' || rawA === 'bawah' || rawA === 'kebawah') ? 'kebawah' : 'terdekat');
-      try { localStorage.setItem('ons_farma_pos_rounding_v1', JSON.stringify({ nominal: nom, arah })); } catch (_) {}
+      writeExtra('ons_farma_pos_rounding_v1', { nominal: nom, arah });
     }
   }
 
@@ -4133,7 +4197,7 @@
     if (!cfg || typeof cfg !== 'object' || typeof cfg.pembukuan_pkp !== 'boolean') return false;
     if (cfg.pembukuan_pkp === true) return true;
     try {
-      if (typeof localStorage !== 'undefined' && localStorage.getItem(SETTINGS_CACHE_KEY) !== null) return true;
+      if (_readStoreLsOrPreview(SETTINGS_CACHE_KEY) !== null) return true;
     } catch (_) {}
     if (!Object.prototype.hasOwnProperty.call(cfg, 'pembulatan_kasir')) return true;
     return false;
@@ -4302,6 +4366,14 @@
       localCacheSaved: true
     };
     AppState.storeProfile = persisted;
+    if (AppState && AppState._isLocalBackupPreview) {
+      storageMeta.localCacheSaved = false;
+      if (AppState._previewBackupStorage && typeof AppState._previewBackupStorage === 'object') {
+        try { AppState._previewBackupStorage[PROFILE_CACHE_KEY] = JSON.stringify(persisted); } catch (_) {}
+      }
+      AppState._lastProfileStorageMeta = storageMeta;
+      return persisted;
+    }
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(persisted));
@@ -4615,7 +4687,7 @@
   const POS_ROUNDING_KEY = 'ons_farma_pos_rounding_v1';
   function getPosRoundingConfig() {
     try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(POS_ROUNDING_KEY) : null;
+      const raw = _readStoreLsOrPreview(POS_ROUNDING_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') return parsed;
@@ -4840,20 +4912,6 @@
     }
   }
 
-  const _BACKUP_EXCLUDED_KEYS = new Set([
-    'ons_farma_v10_session',
-    'ons_farma_v10_mode_override',
-    'ons_v10_epoch',
-    'ons_last_session_uid',
-    'ons_farma_v10_offline_queue',
-    'ONS_EXTRA_MASTER_PENDING_V1',
-    'ons_v18_1_clean_reset_done'
-  ]);
-  function _isProtectedBackupStorageKey(k) {
-    if (!k) return true;
-    return _BACKUP_EXCLUDED_KEYS.has(k) || k.indexOf('ons_swr_') === 0 || k.indexOf('ons_pub_receipt_') === 0;
-  }
-
   const _BACKUP_SNAPSHOT_ARRAY_KEYS = [
     'masterObat', 'stokBatch', 'penjualan', 'detailPenjualan', 'fakturPbf',
     'supplierPbf', 'members', 'shiftHistory', 'mutasiStok', 'jurnalKeuangan',
@@ -4899,11 +4957,31 @@
     if (!AppState.sharedSync || typeof AppState.sharedSync !== 'object' || Array.isArray(AppState.sharedSync)) {
       AppState.sharedSync = {};
     }
-    if (typeof localStorage === 'undefined') return;
+    const isPreview = Boolean(AppState && AppState._isLocalBackupPreview);
+    const previewMap = (isPreview && AppState._previewBackupStorage && typeof AppState._previewBackupStorage === 'object')
+      ? AppState._previewBackupStorage
+      : null;
+    if (!isPreview && typeof localStorage === 'undefined') return;
+    const readMir = (k) => {
+      if (isPreview) {
+        if (!previewMap) return null;
+        return (Object.prototype.hasOwnProperty.call(previewMap, k) && previewMap[k] !== null && previewMap[k] !== undefined)
+          ? String(previewMap[k])
+          : null;
+      }
+      return localStorage.getItem(k);
+    };
+    const writeMir = (k, rawJson) => {
+      if (isPreview) {
+        if (previewMap) previewMap[k] = rawJson;
+        return;
+      }
+      localStorage.setItem(k, rawJson);
+    };
     const cabStr = String(curCab || '').trim() || 'ONS-01';
     const isAllBr = cabStr.toUpperCase() === 'ALL';
 
-    // 1. Hydrate missing localStorage mirror keys from AppState.sharedSync
+    // 1. Hydrate missing localStorage (or preview storage) mirror keys from AppState.sharedSync
     Object.keys(AppState.sharedSync).forEach((kvKey) => {
       const val = AppState.sharedSync[kvKey];
       if (!val || typeof val !== 'object') return;
@@ -4912,15 +4990,15 @@
         try {
           Object.keys(_EXTRA_MASTER_LS_MAP).forEach((bucket) => {
             const targetLs = _EXTRA_MASTER_LS_MAP[bucket];
-            if (localStorage.getItem(targetLs) !== null) return;
+            if (readMir(targetLs) !== null) return;
             const bObj = (val[bucket] && typeof val[bucket] === 'object' && !Array.isArray(val[bucket])) ? val[bucket] : {};
             const lsObj = (val[targetLs] && typeof val[targetLs] === 'object' && !Array.isArray(val[targetLs])) ? val[targetLs] : {};
             if (Object.keys(bObj).length || Object.keys(lsObj).length) {
-              localStorage.setItem(targetLs, JSON.stringify(_pruneDeletedBackupMetaMap(Object.assign({}, bObj, lsObj))));
+              writeMir(targetLs, JSON.stringify(_pruneDeletedBackupMetaMap(Object.assign({}, bObj, lsObj))));
             }
           });
-          if (val.ONS_JADWAL_META_V1 && typeof val.ONS_JADWAL_META_V1 === 'object' && !Array.isArray(val.ONS_JADWAL_META_V1) && localStorage.getItem('ONS_JADWAL_META_V1') === null) {
-            localStorage.setItem('ONS_JADWAL_META_V1', JSON.stringify(_pruneDeletedBackupMetaMap(val.ONS_JADWAL_META_V1)));
+          if (val.ONS_JADWAL_META_V1 && typeof val.ONS_JADWAL_META_V1 === 'object' && !Array.isArray(val.ONS_JADWAL_META_V1) && readMir('ONS_JADWAL_META_V1') === null) {
+            writeMir('ONS_JADWAL_META_V1', JSON.stringify(_pruneDeletedBackupMetaMap(val.ONS_JADWAL_META_V1)));
           }
         } catch (_) {}
         return;
@@ -4933,32 +5011,32 @@
         if (kvKey === 'tele_refill') {
           if (isAllBr) return;
           const brKey = lsKey + '__' + cabStr;
-          if (localStorage.getItem(brKey) === null && localStorage.getItem(lsKey) === null) {
-            localStorage.setItem(brKey, JSON.stringify(val));
+          if (readMir(brKey) === null && readMir(lsKey) === null) {
+            writeMir(brKey, JSON.stringify(val));
           }
         } else {
-          if (localStorage.getItem(lsKey) === null) {
-            localStorage.setItem(lsKey, JSON.stringify(val));
+          if (readMir(lsKey) === null) {
+            writeMir(lsKey, JSON.stringify(val));
           }
-          if (kvKey === 'lost_sales' && Array.isArray(val) && localStorage.getItem('ons_dash_lost_sales_v1') === null) {
-            localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(val));
+          if (kvKey === 'lost_sales' && Array.isArray(val) && readMir('ons_dash_lost_sales_v1') === null) {
+            writeMir('ons_dash_lost_sales_v1', JSON.stringify(val));
           }
         }
       } catch (_) {}
     });
 
-    // 2. Hydrate missing AppState.sharedSync keys from restored localStorage mirrors
+    // 2. Hydrate missing AppState.sharedSync keys from restored mirror storage
     Object.keys(_SHARED_LS_MIRROR).forEach((kvKey) => {
       if (Object.prototype.hasOwnProperty.call(AppState.sharedSync, kvKey)) return;
       const lsKey = _SHARED_LS_MIRROR[kvKey];
       try {
         let raw = null;
         if (kvKey === 'tele_refill') {
-          raw = (!isAllBr ? localStorage.getItem(lsKey + '__' + cabStr) : null) || localStorage.getItem(lsKey);
+          raw = (!isAllBr ? readMir(lsKey + '__' + cabStr) : null) || readMir(lsKey);
         } else if (kvKey === 'lost_sales') {
-          raw = localStorage.getItem(lsKey) || localStorage.getItem('ons_dash_lost_sales_v1');
+          raw = readMir(lsKey) || readMir('ons_dash_lost_sales_v1');
         } else {
-          raw = localStorage.getItem(lsKey);
+          raw = readMir(lsKey);
         }
         if (!raw) return;
         const parsedVal = JSON.parse(raw);
@@ -4972,7 +5050,7 @@
         const extraMap = {};
         let hasExtra = false;
         Object.values(_EXTRA_MASTER_LS_MAP).concat(['ONS_JADWAL_META_V1']).forEach((lsKey) => {
-          const rawEx = localStorage.getItem(lsKey);
+          const rawEx = readMir(lsKey);
           if (!rawEx) return;
           const pEx = JSON.parse(rawEx);
           if (pEx && typeof pEx === 'object' && !Array.isArray(pEx)) {
@@ -5010,7 +5088,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.168.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.169.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5084,7 +5162,7 @@
     return { filename, counts: payload.counts, exported_at: payload.exported_at };
   }
 
-  function restoreFullBackupJson(rawText) {
+  function restoreFullBackupJson(rawText, opts) {
     let parsed;
     try {
       parsed = JSON.parse(String(rawText || ''));
@@ -5094,6 +5172,14 @@
     if (!parsed || parsed.app !== 'ONS_FARMA_DIGITAL' || !parsed.storage || typeof parsed.storage !== 'object') {
       throw new Error('File ini bukan file Backup resmi ONS Farma Digital.');
     }
+    const previewOnly = Boolean(opts && opts.previewOnly);
+    if (previewOnly) {
+      AppState._isLocalBackupPreview = true;
+      AppState._previewBackupStorage = Object.assign({}, parsed.storage);
+    } else {
+      AppState._isLocalBackupPreview = false;
+      AppState._previewBackupStorage = null;
+    }
     let keysRestored = 0;
     const snap = (parsed.snapshot && typeof parsed.snapshot === 'object') ? parsed.snapshot : null;
     const hasExplicitStoredRounding = Boolean(
@@ -5101,7 +5187,21 @@
       parsed.storage[POS_ROUNDING_KEY] !== null &&
       parsed.storage[POS_ROUNDING_KEY] !== undefined
     );
-    if (typeof localStorage !== 'undefined') {
+    if (previewOnly) {
+      Object.keys(parsed.storage).forEach((k) => {
+        if (/^(ons_|ONS_)/.test(k) && !_isProtectedBackupStorageKey(k)) {
+          if (parsed.storage[k] !== null && parsed.storage[k] !== undefined) {
+            keysRestored++;
+          }
+        }
+      });
+      if (Object.prototype.hasOwnProperty.call(parsed.storage, DARK_KEY) && parsed.storage[DARK_KEY] !== null && parsed.storage[DARK_KEY] !== undefined) {
+        AppState.darkMode = String(parsed.storage[DARK_KEY]) === '1';
+      } else if (typeof localStorage !== 'undefined') {
+        AppState.darkMode = localStorage.getItem(DARK_KEY) === '1';
+      }
+      AppState.multiCabangAktif = Object.prototype.hasOwnProperty.call(parsed.storage, MULTI_BRANCH_KEY) && String(parsed.storage[MULTI_BRANCH_KEY]) === '1';
+    } else if (typeof localStorage !== 'undefined') {
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -5153,7 +5253,7 @@
       AppState._backupPreviewBranch = snapBr;
       if (_sesRole === 'Pemilik') {
         AppState.cabangId = snapBr;
-        if (_sesRef && _apiRef && typeof _apiRef.setSession === 'function' && String(_sesRef.cabang_id || '') !== snapBr) {
+        if (!previewOnly && _sesRef && _apiRef && typeof _apiRef.setSession === 'function' && String(_sesRef.cabang_id || '') !== snapBr) {
           try { _apiRef.setSession(Object.assign({}, _sesRef, { cabang_id: snapBr })); } catch (_) {}
         }
       } else if (_sesRef && _sesCab) {
@@ -5169,7 +5269,7 @@
     }
 
     // Rehydrate storeProfile (from restored storage, else snapshot fallback, else clean default)
-    if (typeof localStorage !== 'undefined' && localStorage.getItem(PROFILE_CACHE_KEY)) {
+    if (_readStoreLsOrPreview(PROFILE_CACHE_KEY)) {
       AppState.storeProfile = loadCachedProfile();
     } else if (snap && snap.storeProfile && typeof snap.storeProfile === 'object') {
       AppState.storeProfile = null;
@@ -5190,12 +5290,10 @@
     _optionalMasterArrPairs.forEach(([stateKey, lsKey]) => {
       AppState[stateKey] = [];
       try {
-        if (typeof localStorage !== 'undefined') {
-          const rawList = localStorage.getItem(lsKey);
-          if (rawList) {
-            const parsedList = JSON.parse(rawList);
-            if (Array.isArray(parsedList)) AppState[stateKey] = parsedList;
-          }
+        const rawList = _readStoreLsOrPreview(lsKey);
+        if (rawList) {
+          const parsedList = JSON.parse(rawList);
+          if (Array.isArray(parsedList)) AppState[stateKey] = parsedList;
         }
       } catch (_) {}
     });
@@ -5203,10 +5301,11 @@
     // Rehydrate storeSettings without leaking stale keys from memory, then apply extras
     AppState.storeSettings = null;
     let rawCfgHasExplicitRounding = false;
-    const hasStoredCfg = typeof localStorage !== 'undefined' && localStorage.getItem(SETTINGS_CACHE_KEY) !== null;
+    const storedCfgRaw = _readStoreLsOrPreview(SETTINGS_CACHE_KEY);
+    const hasStoredCfg = storedCfgRaw !== null;
     if (hasStoredCfg) {
       try {
-        const rawCfgParsed = JSON.parse(localStorage.getItem(SETTINGS_CACHE_KEY) || '{}');
+        const rawCfgParsed = JSON.parse(storedCfgRaw || '{}');
         if (rawCfgParsed && typeof rawCfgParsed === 'object') {
           rawCfgHasExplicitRounding = rawCfgParsed.pembulatan_kasir !== undefined || rawCfgParsed.arah_pembulatan !== undefined || (rawCfgParsed.pos_rounding && typeof rawCfgParsed.pos_rounding === 'object');
         }
@@ -5215,9 +5314,15 @@
     } else if (snap && snap.storeSettings && typeof snap.storeSettings === 'object') {
       rawCfgHasExplicitRounding = snap.storeSettings.pembulatan_kasir !== undefined || snap.storeSettings.arah_pembulatan !== undefined || (snap.storeSettings.pos_rounding && typeof snap.storeSettings.pos_rounding === 'object');
       AppState.storeSettings = Object.assign({}, defaultStoreSettings(), snap.storeSettings);
-      try {
-        if (typeof localStorage !== 'undefined') localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(AppState.storeSettings));
-      } catch (_) {}
+      if (previewOnly) {
+        if (AppState._previewBackupStorage && typeof AppState._previewBackupStorage === 'object') {
+          try { AppState._previewBackupStorage[SETTINGS_CACHE_KEY] = JSON.stringify(AppState.storeSettings); } catch (_) {}
+        }
+      } else {
+        try {
+          if (typeof localStorage !== 'undefined') localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(AppState.storeSettings));
+        } catch (_) {}
+      }
     } else {
       AppState.storeSettings = defaultStoreSettings();
     }
@@ -5236,10 +5341,10 @@
     // Rehydrate auditSystem for active cabangId
     const curCab = AppState.cabangId || 'ONS-01';
     AppState.auditSystem = null;
-    const hasStoredAudit = typeof localStorage !== 'undefined' && Boolean(
-      localStorage.getItem(AUDIT_SYS_KEY + '_' + curCab) ||
-      localStorage.getItem('ONS_AUDIT_SYS_V1_' + curCab) ||
-      localStorage.getItem(AUDIT_SYS_KEY)
+    const hasStoredAudit = Boolean(
+      _readStoreLsOrPreview(AUDIT_SYS_KEY + '_' + curCab) ||
+      _readStoreLsOrPreview('ONS_AUDIT_SYS_V1_' + curCab) ||
+      _readStoreLsOrPreview(AUDIT_SYS_KEY)
     );
     if (hasStoredAudit) {
       AppState.auditSystem = loadCachedAuditSystem(curCab);
@@ -5304,13 +5409,16 @@
     }
 
     invalidateStockIndex();
-    try {
-      if (global.ONSApi && typeof global.ONSApi.clearCachedReads === 'function') {
-        global.ONSApi.clearCachedReads();
-      }
-    } catch (_) {}
+    if (!previewOnly) {
+      try {
+        if (global.ONSApi && typeof global.ONSApi.clearCachedReads === 'function') {
+          global.ONSApi.clearCachedReads();
+        }
+      } catch (_) {}
+    }
     return {
       keysRestored,
+      previewOnly,
       exportedAt: parsed.exported_at || '',
       apotek: parsed.apotek || 'Apotek ONS Farma',
       counts: parsed.counts || {},

@@ -2619,8 +2619,15 @@
   function _getMasterRefOrDefault(lsKey, fallbackList) {
     const st = S() && S().AppState;
     try {
-      const storage = typeof localStorage !== 'undefined' ? localStorage : (global && global.localStorage);
-      const rawLs = storage && typeof storage.getItem === 'function' ? storage.getItem(lsKey) : null;
+      let rawLs = null;
+      if (st && st._isLocalBackupPreview && st._previewBackupStorage && typeof st._previewBackupStorage === 'object') {
+        rawLs = (Object.prototype.hasOwnProperty.call(st._previewBackupStorage, lsKey) && st._previewBackupStorage[lsKey] !== null && st._previewBackupStorage[lsKey] !== undefined)
+          ? String(st._previewBackupStorage[lsKey])
+          : null;
+      } else {
+        const storage = typeof localStorage !== 'undefined' ? localStorage : (global && global.localStorage);
+        rawLs = storage && typeof storage.getItem === 'function' ? storage.getItem(lsKey) : null;
+      }
       if (rawLs !== null && rawLs !== undefined && rawLs !== '') {
         const parsed = JSON.parse(rawLs);
         if (Array.isArray(parsed)) return parsed;
@@ -4888,7 +4895,9 @@
   };
   global.setMasterPageSize = (sz) => {
     masterPageSize = (sz === 'ALL' || sz === 'Semua') ? 'ALL' : Math.max(10, parseInt(sz, 10) || 25);
-    if (typeof localStorage !== 'undefined') localStorage.setItem('ons_master_page_size', String(masterPageSize));
+    if (typeof localStorage !== 'undefined' && !(S() && S().AppState && S().AppState._isLocalBackupPreview)) {
+      localStorage.setItem('ons_master_page_size', String(masterPageSize));
+    }
     masterPage = 1;
     _patchMasterResults(() => {
       const { allMeta, filtered } = _getFilteredMasterObatMeta();
@@ -5142,6 +5151,7 @@
   };
 
   global.syncAutoDetectGolonganBpom = async () => {
+    if (_isPreviewReadOnlyInv()) return false;
     if (!(S().canSeeFinancialCost && S().canSeeFinancialCost())) {
       if (typeof global.toast === 'function') {
         global.toast('Akses dibatasi: Sinkronisasi golongan BPOM hanya untuk Pemilik atau APJ.', 'warn');
@@ -6650,7 +6660,8 @@
         global.toast(`✓ Harga jual 1 ${o.nama_dagang} berhasil diperbarui ke ${S().rp(newPrice)} / ${s1}. Kasir langsung tersinkron.`, 'ok');
       }
       if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
-      if (typeof global.openObatDetailModal === 'function') {
+      const drawerEl = typeof document !== 'undefined' ? document.getElementById('onsDrawerRoot') : null;
+      if (typeof global.openObatDetailModal === 'function' && drawerEl && drawerEl.innerHTML && drawerEl.innerHTML.trim()) {
         global.openObatDetailModal(idObat, 'riwayat-beli');
       } else if (typeof global.renderActiveView === 'function') {
         global.renderActiveView();
@@ -6660,7 +6671,7 @@
       if (typeof S().saveState === 'function') S().saveState();
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
       const drawerEl = typeof document !== 'undefined' ? document.getElementById('onsDrawerRoot') : null;
-      if (typeof global.openObatDetailModal === 'function' && drawerEl && drawerEl.innerHTML) {
+      if (typeof global.openObatDetailModal === 'function' && drawerEl && drawerEl.innerHTML && drawerEl.innerHTML.trim()) {
         global.openObatDetailModal(idObat, 'riwayat-beli');
       }
       if (global.toast) global.toast('Gagal menyimpan harga baru: ' + (e && e.message ? e.message : e), 'err');
@@ -20537,7 +20548,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.168.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.169.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

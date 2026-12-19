@@ -7,6 +7,15 @@
 
   const S = () => global.ONSStore;
   const API = () => global.ONSApi;
+  const _PREVIEW_READONLY_MSG_OMNI = 'Mode Pratinjau Backup Lokal hanya dapat dibaca (read-only). Klik "Keluar Pratinjau & Muat Data Live" untuk menyimpan data.';
+  function _isPreviewReadOnlyOmni(toastOnBlock) {
+    const st = S() && S().AppState;
+    if (!st || !st._isLocalBackupPreview) return false;
+    if (toastOnBlock !== false && typeof global.toast === 'function') {
+      global.toast(_PREVIEW_READONLY_MSG_OMNI, 'warning');
+    }
+    return true;
+  }
 
   const _omniLocks = Object.create(null);
   function withOmniLock(key, fn) {
@@ -1313,14 +1322,40 @@
     return TELE_REFILL_KEY + '__' + _getTeleRefillBranchId();
   }
 
+  function _readTeleRefillKey(k) {
+    const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview && st._previewBackupStorage && typeof st._previewBackupStorage === 'object') {
+      const map = st._previewBackupStorage;
+      return (Object.prototype.hasOwnProperty.call(map, k) && map[k] !== null && map[k] !== undefined)
+        ? String(map[k])
+        : null;
+    }
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage.getItem(k) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function _collectTeleRefillAllModeUnion() {
     const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
     const keys = [];
     const addKey = (k) => {
       if (k && keys.indexOf(k) === -1) keys.push(k);
     };
+    const st = S() && S().AppState;
+    const isPreviewStorage = Boolean(st && st._isLocalBackupPreview && st._previewBackupStorage && typeof st._previewBackupStorage === 'object');
     try {
-      if (typeof localStorage !== 'undefined') {
+      if (isPreviewStorage) {
+        Object.keys(st._previewBackupStorage).forEach((lk) => {
+          if (lk && lk.indexOf(TELE_REFILL_KEY + '__') === 0) addKey(lk);
+        });
+        const brList = (st && Array.isArray(st.branchesList) && st.branchesList.length) ? st.branchesList : [defBr, 'ONS-02'];
+        brList.forEach((b) => { if (b) addKey(TELE_REFILL_KEY + '__' + String(b).trim()); });
+        if (_readTeleRefillKey(TELE_REFILL_KEY + '__' + defBr) === null && _readTeleRefillKey(TELE_REFILL_KEY) !== null) {
+          addKey(TELE_REFILL_KEY);
+        }
+      } else if (typeof localStorage !== 'undefined') {
         if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
           for (let i = 0; i < localStorage.length; i++) {
             const lk = localStorage.key(i);
@@ -1332,7 +1367,6 @@
             if (lk && lk.indexOf(TELE_REFILL_KEY + '__') === 0) addKey(lk);
           });
         } catch (_) {}
-        const st = S() && S().AppState;
         const brList = (st && Array.isArray(st.branchesList) && st.branchesList.length) ? st.branchesList : [defBr, 'ONS-02'];
         brList.forEach((b) => { if (b) addKey(TELE_REFILL_KEY + '__' + String(b).trim()); });
         if (localStorage.getItem(TELE_REFILL_KEY + '__' + defBr) === null && localStorage.getItem(TELE_REFILL_KEY) !== null) {
@@ -1344,7 +1378,7 @@
     const union = [];
     keys.forEach((k) => {
       try {
-        const raw = localStorage.getItem(k);
+        const raw = _readTeleRefillKey(k);
         if (!raw) return;
         const arr = JSON.parse(raw);
         if (!Array.isArray(arr)) return;
@@ -1363,6 +1397,7 @@
 
   function _getTeleRefillList() {
     const st = S() && S().AppState;
+    const isPreview = Boolean(st && st._isLocalBackupPreview);
     const isDemo = (typeof API === 'function' && API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
     const isCleanReset = _isDemoCleanResetActiveCrm_(st);
     if (_isTeleRefillAllMode()) {
@@ -1378,25 +1413,29 @@
     const sharedArr = st && st.sharedSync && Array.isArray(st.sharedSync.tele_refill) ? st.sharedSync.tele_refill : null;
     if (sharedArr && _teleRefillLastSyncByBranch[br] !== sharedArr) {
       _teleRefillLastSyncByBranch[br] = sharedArr;
-      try {
-        localStorage.setItem(branchKey, JSON.stringify(sharedArr));
-        if (br === defBr) localStorage.removeItem(TELE_REFILL_KEY);
-      } catch (_) {}
+      if (!isPreview) {
+        try {
+          localStorage.setItem(branchKey, JSON.stringify(sharedArr));
+          if (br === defBr) localStorage.removeItem(TELE_REFILL_KEY);
+        } catch (_) {}
+      }
       return sharedArr.map((x) => Object.assign({}, x));
     }
     try {
-      const raw = localStorage.getItem(branchKey);
+      const raw = _readTeleRefillKey(branchKey);
       if (raw !== null) {
         const arr = JSON.parse(raw);
         if (Array.isArray(arr)) return arr;
       }
       if (br === defBr) {
-        const rawLegacy = localStorage.getItem(TELE_REFILL_KEY);
+        const rawLegacy = _readTeleRefillKey(TELE_REFILL_KEY);
         if (rawLegacy !== null) {
           const legArr = JSON.parse(rawLegacy);
           if (Array.isArray(legArr)) {
-            localStorage.setItem(branchKey, JSON.stringify(legArr));
-            try { localStorage.removeItem(TELE_REFILL_KEY); } catch (_) {}
+            if (!isPreview) {
+              localStorage.setItem(branchKey, JSON.stringify(legArr));
+              try { localStorage.removeItem(TELE_REFILL_KEY); } catch (_) {}
+            }
             return legArr;
           }
         }
@@ -1407,11 +1446,18 @@
     if (sharedArr) return sharedArr.map((x) => Object.assign({}, x));
     if (!isDemo || isCleanReset) return [];
     const seed = _getTeleRefillSeed();
-    _saveTeleRefillList(seed, true);
+    if (!isPreview) _saveTeleRefillList(seed, true);
     return seed;
   }
 
   function _saveTeleRefillList(list, skipSync) {
+    if (_isPreviewReadOnlyOmni(false)) {
+      const prevErr = new Error(_PREVIEW_READONLY_MSG_OMNI);
+      prevErr.statusCode = 403;
+      prevErr.code = 403;
+      prevErr.isPreviewBlocked = true;
+      return Promise.reject(prevErr);
+    }
     if (_isTeleRefillAllMode()) {
       return Promise.reject(new Error('Pilih cabang spesifik terlebih dahulu sebelum mengubah data Tele-Refill.'));
     }
@@ -1442,6 +1488,9 @@
   }
 
   async function _saveTeleRefillWithRollback(nextList, prevList) {
+    if (_isPreviewReadOnlyOmni(false)) {
+      return { ok: false, blockedPreview: true, error: _PREVIEW_READONLY_MSG_OMNI };
+    }
     const br = _getTeleRefillBranchId();
     const branchKey = _getTeleRefillStorageKey();
     try {
@@ -1451,17 +1500,19 @@
       }
       return { ok: true };
     } catch (e) {
-      const rollback = Array.isArray(prevList) ? prevList : [];
-      try {
-        localStorage.setItem(branchKey, JSON.stringify(rollback));
-        const st = S() && S().AppState;
-        if (st) {
-          if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
-          const copy = rollback.map((x) => Object.assign({}, x));
-          st.sharedSync.tele_refill = copy;
-          _teleRefillLastSyncByBranch[br] = copy;
-        }
-      } catch (_) {}
+      if (!_isPreviewReadOnlyOmni(false)) {
+        const rollback = Array.isArray(prevList) ? prevList : [];
+        try {
+          localStorage.setItem(branchKey, JSON.stringify(rollback));
+          const st = S() && S().AppState;
+          if (st) {
+            if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
+            const copy = rollback.map((x) => Object.assign({}, x));
+            st.sharedSync.tele_refill = copy;
+            _teleRefillLastSyncByBranch[br] = copy;
+          }
+        } catch (_) {}
+      }
       return { ok: false, error: (e && e.message) || String(e || 'Gagal menyinkronkan ke server.') };
     }
   }
@@ -1471,6 +1522,8 @@
 
   function _renderTeleRefillSubTab() {
     const isAllBranchMode = _isTeleRefillAllMode();
+    const isPreviewMode = _isPreviewReadOnlyOmni(false);
+    const isReadOnlyTrf = isAllBranchMode || isPreviewMode;
     const allList = _getTeleRefillList();
     const today = toWitaYmdCrm_(0);
     const todayMs = _parseWitaDateMsCrm(today);
@@ -1521,7 +1574,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">Tele-Refill Guardian Aktif</span>
-            <button type="button" onclick="ONSViewsOmniCrm.openAddTeleRefillModal()" ${isAllBranchMode ? 'disabled' : ''} class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="${isAllBranchMode ? 'Pilih cabang spesifik terlebih dahulu' : 'Daftarkan Pasien Terapi Rutin'}">
+            <button type="button" onclick="ONSViewsOmniCrm.openAddTeleRefillModal()" ${isReadOnlyTrf ? 'disabled' : ''} class="ons-btn ons-btn-primary text-xs shadow-sm flex items-center gap-1.5 font-bold ${isReadOnlyTrf ? 'opacity-50 cursor-not-allowed' : ''}" title="${isPreviewMode ? 'Nonaktif saat Pratinjau Backup Lokal' : (isAllBranchMode ? 'Pilih cabang spesifik terlebih dahulu' : 'Daftarkan Pasien Terapi Rutin')}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <span>Pasien Terapi Rutin</span>
             </button>
@@ -1576,7 +1629,9 @@
       <div class="ons-card p-4 space-y-4">
         ${isAllBranchMode ? `<div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
           <b>Mode Semua Cabang (ALL) — Hanya Baca:</b> Menampilkan gabungan pasien terapi rutin lintas cabang. Pilih cabang spesifik (mis. <code>ONS-01</code> / <code>ONS-02</code>) di bilah atas untuk menambah, memperbarui, atau menghapus jadwal refill.
-        </div>` : ''}
+        </div>` : (isPreviewMode ? `<div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
+          <b>Mode Pratinjau Backup Lokal — Hanya Baca:</b> Penambahan, pembaruan jadwal (+30 hari), dan penghapusan pasien Tele-Refill dinonaktifkan.
+        </div>` : '')}
         <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b" style="border-color:var(--ons-border)">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-xs font-bold mr-1" style="color:var(--ons-text-soft)">Filter Countdown:</span>
@@ -1672,8 +1727,8 @@
                           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                           <span>Kirim WA H-3</span>
                         </a>
-                        <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().escJs(p.id)}')" ${isAllBranchMode ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="Catat Penebusan Baru (+30 Hari)">+30 Hari</button>
-                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" ${isAllBranchMode ? 'disabled' : ''} aria-label="Hapus Pasien Terapi Rutin" class="ons-btn ons-btn-danger text-xs py-1 px-2 ${isAllBranchMode ? 'opacity-50 cursor-not-allowed' : ''}" title="Hapus">&times;</button>
+                        <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().escJs(p.id)}')" ${isReadOnlyTrf ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 ${isReadOnlyTrf ? 'opacity-50 cursor-not-allowed' : ''}" title="${isPreviewMode ? 'Nonaktif saat Pratinjau Backup Lokal' : 'Catat Penebusan Baru (+30 Hari)'}">+30 Hari</button>
+                        <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" ${isReadOnlyTrf ? 'disabled' : ''} aria-label="Hapus Pasien Terapi Rutin" class="ons-btn ons-btn-danger text-xs py-1 px-2 ${isReadOnlyTrf ? 'opacity-50 cursor-not-allowed' : ''}" title="${isPreviewMode ? 'Nonaktif saat Pratinjau Backup Lokal' : 'Hapus'}">&times;</button>
                       </div>
                     </td>
                   </tr>
@@ -1818,6 +1873,7 @@
     setTeleRefillSearch: (q) => { teleRefillSearchQ = q || ''; if (typeof global.renderActiveViewDebounced === 'function') global.renderActiveViewDebounced(90); else if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     setTeleRefillFilter: (st) => { teleRefillFilterStatus = st || 'SEMUA'; if (typeof global.renderActiveView === 'function') global.renderActiveView(); },
     renewTeleRefill: (id) => {
+      if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
       if (_isTeleRefillAllMode()) {
         global.toast('Mode Semua Cabang (ALL) bersifat baca-saja untuk Tele-Refill. Pilih cabang spesifik terlebih dahulu.', 'warning');
         return Promise.resolve();
@@ -1848,6 +1904,7 @@
       });
     },
     deleteTeleRefill: (id) => {
+      if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
       if (_isTeleRefillAllMode()) {
         global.toast('Mode Semua Cabang (ALL) bersifat baca-saja untuk Tele-Refill. Pilih cabang spesifik terlebih dahulu.', 'warning');
         return Promise.resolve();
@@ -1875,6 +1932,7 @@
       });
     },
     openAddTeleRefillModal: () => {
+      if (_isPreviewReadOnlyOmni()) return false;
       if (_isTeleRefillAllMode()) {
         global.toast('Mode Semua Cabang (ALL) bersifat baca-saja untuk Tele-Refill. Pilih cabang spesifik terlebih dahulu.', 'warning');
         return;
@@ -1943,6 +2001,7 @@
       </div>`, '540px');
     },
     submitAddTeleRefill: () => {
+      if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
       if (_isTeleRefillAllMode()) {
         global.toast('Mode Semua Cabang (ALL) bersifat baca-saja untuk Tele-Refill. Pilih cabang spesifik terlebih dahulu.', 'warning');
         return Promise.resolve();
