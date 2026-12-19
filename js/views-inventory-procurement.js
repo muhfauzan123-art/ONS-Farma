@@ -144,6 +144,143 @@
       return recCab === tgt;
     });
   }
+  function _getActiveNonAllBranchesInv(st) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const raw = (S() && typeof S().getActiveBranches === 'function')
+      ? (S().getActiveBranches() || [])
+      : ((st && Array.isArray(st.branchesList)) ? st.branchesList : []);
+    const list = [];
+    raw.forEach((b) => {
+      const code = String(b || '').trim();
+      if (code && code.toUpperCase() !== 'ALL' && !list.includes(code)) list.push(code);
+    });
+    return list.length ? list : [defBr];
+  }
+  function _syncBranchSharedListInv(kvKey, allRows, targetCab) {
+    if (typeof global.onsSyncSharedList !== 'function') return null;
+    const branchRows = _filterSharedBranchRowsInv(allRows, targetCab);
+    const ret = global.onsSyncSharedList(kvKey, branchRows, 'replace', { cabang_id: targetCab });
+    if (ret && typeof ret.then === 'function') {
+      return ret.catch((err) => {
+        console.warn('[Inv] Gagal sinkronisasi shared list ' + kvKey + ':', err && err.message ? err.message : err);
+        return false;
+      });
+    }
+    return ret;
+  }
+  function _renderAllBranchSelectHtmlInv(elId, selectedCab, onchangeAttr) {
+    const activeBranches = _getActiveNonAllBranchesInv(S().AppState);
+    const sel = String(selectedCab || '').trim();
+    const defSel = (sel && activeBranches.includes(sel))
+      ? sel
+      : (activeBranches.length === 1 ? activeBranches[0] : '');
+    const opts = (activeBranches.length > 1 ? '<option value="">-- Pilih Cabang Spesifik --</option>' : '')
+      + activeBranches.map((b) => `<option value="${S().esc(b)}" ${b === defSel ? 'selected' : ''}>${S().esc(b)}</option>`).join('');
+    return `<select id="${S().esc(elId)}" class="ons-select w-full text-xs"${onchangeAttr ? ` onchange="${S().esc(onchangeAttr)}"` : ''}>${opts}</select>`;
+  }
+  function _inferObatBranchInv(st, idObat) {
+    const batches = Array.isArray(st && st.stokBatch) ? st.stokBatch : [];
+    const targetId = String(idObat || '').trim();
+    const matching = batches.filter((b) => b && String(b.id_obat || '').trim() === targetId);
+    const sellable = matching.filter((b) => {
+      const q = Number(b.qty_sisa || 0);
+      const stB = String(b.status_batch || 'AKTIF').toUpperCase();
+      return q > 0 && stB !== 'RECALL' && stB !== 'KARANTINA' && stB !== 'EXPIRED';
+    });
+    const pool = sellable.length ? sellable : matching;
+    const branches = new Set();
+    let hasUnknown = false;
+    pool.forEach((b) => {
+      const c = String(b.cabang_id || '').trim();
+      if (c && c.toUpperCase() !== 'ALL') branches.add(c);
+      else hasUnknown = true;
+    });
+    return { branches, hasUnknown };
+  }
+  function _getScopedSellableStokInv(st, idObat, targetCab) {
+    const targetId = String(idObat || '').trim();
+    const hasBatchRows = Array.isArray(st && st.stokBatch) && st.stokBatch.some((b) => b && String(b.id_obat || '').trim() === targetId);
+    if (hasBatchRows && targetCab) return _getBranchSellableStokInv(st, targetId, targetCab);
+    if (S() && typeof S().getSellableStok === 'function') return Number(S().getSellableStok(targetId) || 0);
+    const ob = Array.isArray(st && st.masterObat) ? st.masterObat.find((o) => o && String(o.id_obat || '').trim() === targetId) : null;
+    return Number((ob && ob.total_stok) || 0);
+  }
+  function _resolveOpnameEntriesBranchInv(st, entries) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const stCab = String((st && st.cabangId) || '').trim();
+    const batches = Array.isArray(st && st.stokBatch) ? st.stokBatch : [];
+    const batchMap = new Map();
+    batches.forEach((b) => { if (b && b.id_batch) batchMap.set(String(b.id_batch), b); });
+    const entryBranches = new Set();
+    let hasUnknownBranchEntry = false;
+    (Array.isArray(entries) ? entries : []).forEach((e) => {
+      const b = batchMap.get(String((e && e.id_batch) || ''));
+      const rawCab = String((b && b.cabang_id) || (e && e.cabang_id) || '').trim();
+      if (rawCab && rawCab.toUpperCase() !== 'ALL') entryBranches.add(rawCab);
+      else hasUnknownBranchEntry = true;
+    });
+    if (entryBranches.size > 1) {
+      return {
+        ok: false,
+        error: 'Tidak dapat menyimpan stok opname campuran lintas cabang (' + Array.from(entryBranches).join(', ') + '). Pilih satu cabang terlebih dahulu.'
+      };
+    }
+    const inferredCab = entryBranches.size === 1 ? Array.from(entryBranches)[0] : '';
+    if (stCab && stCab.toUpperCase() !== 'ALL') {
+      if (inferredCab && inferredCab !== stCab) {
+        return {
+          ok: false,
+          error: 'Batch opname berasal dari cabang ' + inferredCab + ', bukan cabang aktif ' + stCab + '.'
+        };
+      }
+      return { ok: true, cabangId: _resolveNonAllBranchInv(st, inferredCab || stCab) };
+    }
+    const activeBranches = _getActiveNonAllBranchesInv(st);
+    if (inferredCab && (!hasUnknownBranchEntry || activeBranches.length <= 1)) {
+      return { ok: true, cabangId: _resolveNonAllBranchInv(st, inferredCab) };
+    }
+    if (!inferredCab && activeBranches.length <= 1) {
+      return { ok: true, cabangId: _resolveNonAllBranchInv(st, activeBranches[0] || defBr) };
+    }
+    return {
+      ok: false,
+      error: 'Mode Semua Cabang (ALL): pilih filter cabang spesifik atau pastikan semua batch opname berasal dari 1 cabang yang sama.'
+    };
+  }
+  function _getKonsinyasiItemKarantinaInv(it, st, batchOverride) {
+    if (it && it.qty_karantina !== undefined && it.qty_karantina !== null) {
+      return Math.max(0, Number(it.qty_karantina || 0));
+    }
+    let batchRow = batchOverride || null;
+    if (!batchRow && st && Array.isArray(st.stokBatch) && it && it.id_batch) {
+      batchRow = st.stokBatch.find((b) => b && _inInvBranchRec(b, st) && String(b.id_batch) === String(it.id_batch)) || null;
+    }
+    return Math.max(0, Number((batchRow && batchRow.qty_karantina) || 0));
+  }
+  function _enrichKonsinyasiKarantinaInv(st, items) {
+    const batches = Array.isArray(st && st.stokBatch) ? st.stokBatch : [];
+    const karByBatch = new Map();
+    batches.forEach((b) => {
+      if (!b || !b.id_batch || !_inInvBranchRec(b, st)) return;
+      karByBatch.set(String(b.id_batch), Math.max(0, Number(b.qty_karantina || 0)));
+    });
+    return (Array.isArray(items) ? items : []).map((it) => {
+      if (!it || typeof it !== 'object') return it;
+      if (it.qty_karantina !== undefined && it.qty_karantina !== null) return it;
+      const kar = karByBatch.has(String(it.id_batch || '')) ? karByBatch.get(String(it.id_batch || '')) : 0;
+      return Object.assign({}, it, { qty_karantina: kar });
+    });
+  }
+  function _getKonsinyasiBatchReturBoundsInv(it, batchRow, st) {
+    const availSisa = Math.max(0, Number((it && it.qty_sisa !== undefined && it.qty_sisa !== null ? it.qty_sisa : (batchRow && batchRow.qty_sisa)) || 0));
+    const rawKar = (batchRow && batchRow.qty_karantina !== undefined && batchRow.qty_karantina !== null)
+      ? batchRow.qty_karantina
+      : _getKonsinyasiItemKarantinaInv(it, st, batchRow);
+    const availKar = Math.max(0, Number(rawKar || 0));
+    const useKarantina = availSisa === 0 && availKar > 0;
+    const maxRet = availSisa > 0 ? availSisa : availKar;
+    return { availSisa, availKar, useKarantina, maxRet };
+  }
   function _getBranchSellableStokInv(st, idObat, branchId) {
     const curCab = String((st && st.cabangId) || '').trim();
     const tgtBr = String(branchId || '').trim();
@@ -243,6 +380,7 @@
     const ki = o.existingKi || null;
     const canSeeCost = o.canSeeCost !== undefined ? Boolean(o.canSeeCost) : Boolean(S().canSeeFinancialCost && S().canSeeFinancialCost());
     const qtySisa = Math.max(0, Number((b && b.qty_sisa) || 0));
+    const qtyKarantina = Math.max(0, Number((b && b.qty_karantina !== undefined && b.qty_karantina !== null ? b.qty_karantina : (ki && ki.qty_karantina)) || 0));
     const qtyReturSup = Math.max(Number(o.returSup || 0), Number((ki && ki.qty_retur_supplier) || 0));
     const soldFromDet = Math.max(0, Number(o.soldFromDet || 0));
     const qtyTerjual = ki ? Math.max(0, Number(ki.qty_terjual !== undefined ? ki.qty_terjual : soldFromDet)) : soldFromDet;
@@ -257,7 +395,7 @@
       ? Math.max(0, Number(ki.nilai_sudah_dibayar || 0))
       : (qtyDisettle * hpp);
     const qtyAwal = Math.max(
-      qtySisa + qtyTerjual + qtyReturSup,
+      qtySisa + qtyKarantina + qtyTerjual + qtyReturSup,
       Number((b && b.qty_awal) || 0),
       Number(o.masukQty || 0),
       Number((ki && ki.qty_awal) || 0)
@@ -278,6 +416,7 @@
       qty_terjual: qtyTerjual,
       qty_retur_supplier: qtyReturSup,
       qty_sisa: qtySisa,
+      qty_karantina: qtyKarantina,
       qty_disettle: qtyDisettle,
       qty_belum_bayar: qtyBelumBayar,
       hpp_beli: hpp,
@@ -398,7 +537,7 @@
       if (noF && cancelledFakSet.has(kiCab + '|' + noF)) return;
       out.push(ki);
     });
-    return out;
+    return _enrichKonsinyasiKarantinaInv(st, out);
   }
   function _resolveKonsinyasiItemsInv(st) {
     if (!st) return [];
@@ -406,7 +545,7 @@
       return _buildLocalKonsinyasiFallbackItems(st);
     }
     const sumItems = (st.konsinyasiSummary && Array.isArray(st.konsinyasiSummary.items)) ? st.konsinyasiSummary.items : [];
-    return sumItems.filter((it) => it && _inInvBranchRec(it, st));
+    return _enrichKonsinyasiKarantinaInv(st, sumItems.filter((it) => it && _inInvBranchRec(it, st)));
   }
   async function _ensureFreshKonsinyasiForInv(force, opts) {
     const st = S() && S().AppState;
@@ -12495,7 +12634,9 @@
       ? String(pf.tujuan).trim()
       : (finalBranches.find((b) => b !== defaultAsalCab) || finalBranches[0]);
     const obts = st.masterObat || [];
-    const initBranchStokScope = initialMode === 'CABANG' ? defaultAsalCab : '';
+    const isAllMode = stCab.toUpperCase() === 'ALL';
+    const initIntCab = isAllMode ? (finalBranches.length === 1 ? finalBranches[0] : (pf.cabang_id && finalBranches.includes(String(pf.cabang_id).trim()) ? String(pf.cabang_id).trim() : '')) : stCab;
+    const initBranchStokScope = initialMode === 'CABANG' ? defaultAsalCab : initIntCab;
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">+ Pindahkan Stok</h3>
@@ -12510,6 +12651,10 @@
           </select>
         </div>
         <div id="mvInternalFields" class="sm:col-span-2 grid grid-cols-2 gap-3 ${initialMode === 'CABANG' ? 'hidden' : ''}">
+          ${isAllMode ? `<div class="col-span-2">
+            <label class="font-semibold block mb-1">Cabang Outlet *</label>
+            ${_renderAllBranchSelectHtmlInv('mvIntCabInp', pf.cabang_id || '', 'window.onPindahStokAsalChange()')}
+          </div>` : ''}
           <div>
             <label class="font-semibold block mb-1">Lokasi Asal</label>
             <select id="mvAsalInt" class="ons-select w-full text-xs">
@@ -12563,7 +12708,11 @@
     const obatSel = document.getElementById('mvObatInp');
     if (!obatSel) return;
     const st = S().AppState;
-    const branchId = mode === 'CABANG' ? ((document.getElementById('mvAsalCab') || {}).value || '') : '';
+    const stCab = String((st && st.cabangId) || '').trim();
+    const intCabVal = String((document.getElementById('mvIntCabInp') || {}).value || '').trim();
+    const branchId = mode === 'CABANG'
+      ? ((document.getElementById('mvAsalCab') || {}).value || '')
+      : (intCabVal || (stCab.toUpperCase() !== 'ALL' ? stCab : ''));
     const prevVal = obatSel.value || '';
     obatSel.innerHTML = _formatMoveObatOptionsHtml(st, st.masterObat || [], prevVal, branchId);
     if (prevVal) obatSel.value = prevVal;
@@ -12592,11 +12741,21 @@
       const asal = mode === 'CABANG' ? (document.getElementById('mvAsalCab') || {}).value : (document.getElementById('mvAsalInt') || {}).value;
       const tujuan = mode === 'CABANG' ? (document.getElementById('mvTujuanCab') || {}).value : (document.getElementById('mvTujuanInt') || {}).value;
 
+      const st = S().AppState;
+      const stCab = String((st && st.cabangId) || '').trim();
+      const intCabEl = document.getElementById('mvIntCabInp');
+      const pickedIntCab = intCabEl ? String(intCabEl.value || '').trim() : '';
+
       if (asDraft) {
         if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Simpan draf perpindahan stok ' + qty + ' unit "' + (ob.nama_dagang || idObat) + '"?'))) return;
+        const obatInf = _inferObatBranchInv(st, idObat);
+        const draftPrefer = mode === 'CABANG'
+          ? asal
+          : (pickedIntCab && pickedIntCab.toUpperCase() !== 'ALL' ? pickedIntCab : (obatInf.branches.size === 1 ? Array.from(obatInf.branches)[0] : ''));
         const drafts = _readJsonLs('ONS_TRANSFER_DRAFTS_V1', []);
         drafts.unshift({
           id: 'DRF-' + Date.now().toString().slice(-6),
+          cabang_id: _resolveNonAllBranchInv(st, draftPrefer),
           created_at: new Date().toISOString(),
           mode, asal, tujuan, id_obat: idObat, nama_dagang: ob.nama_dagang || idObat, qty, catatan
         });
@@ -12617,10 +12776,25 @@
         return;
       }
 
-      const avStok = S().getSellableStok(idObat);
-      if (avStok < qty) throw new Error(`Stok tersedia hanya ${avStok} ${ob.satuan_dasar || 'unit'}.`);
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perpindahan Stok:\nPindahkan ' + qty + ' ' + (ob.satuan_1 || ob.satuan_dasar || 'unit') + ' "' + (ob.nama_dagang || idObat) + '" dari ' + asal + ' ke ' + tujuan + '?'))) return;
-      const targetCab = _resolveNonAllBranchInv(S().AppState);
+      let preferCab = '';
+      if (stCab.toUpperCase() === 'ALL') {
+        if (intCabEl) {
+          if (!pickedIntCab || pickedIntCab.toUpperCase() === 'ALL') {
+            global.toast('Mode Semua Cabang (ALL): pilih cabang spesifik terlebih dahulu sebelum memindahkan stok.', 'warn');
+            return false;
+          }
+          preferCab = pickedIntCab;
+        } else {
+          const obatInf = _inferObatBranchInv(st, idObat);
+          if (obatInf.branches.size === 1 && !obatInf.hasUnknown) {
+            preferCab = Array.from(obatInf.branches)[0];
+          }
+        }
+      }
+      const targetCab = _resolveNonAllBranchInv(st, preferCab);
+      const avStok = _getScopedSellableStokInv(st, idObat, targetCab);
+      if (avStok < qty) throw new Error(`Stok tersedia di ${targetCab} hanya ${avStok} ${ob.satuan_dasar || 'unit'}.`);
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perpindahan Stok:\nPindahkan ' + qty + ' ' + (ob.satuan_1 || ob.satuan_dasar || 'unit') + ' "' + (ob.nama_dagang || idObat) + '" (' + targetCab + ') dari ' + asal + ' ke ' + tujuan + '?'))) return;
       const hppUnit = Number(ob.hpp_avg || ob.hpp_terakhir || 0);
       const list = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []);
       const noTrx = 'TRF-INT/' + (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '/' + String(list.length + 1).padStart(3, '0');
@@ -12631,14 +12805,11 @@
         timestamp: new Date().toISOString(),
         asal, tujuan, id_obat: idObat, nama_dagang: ob.nama_dagang || idObat, qty,
         total_nilai: qty * hppUnit,
-        petugas: (S().AppState.user && S().AppState.user.nama_lengkap) || 'Pemilik',
+        petugas: (st.user && st.user.nama_lengkap) || 'Pemilik',
         catatan
       });
       _writeJsonLs('ONS_INTERNAL_TRANSFERS_V1', list);
-      if (typeof global.onsSyncSharedList === 'function') {
-        const branchList = _filterSharedBranchRowsInv(list, targetCab);
-        global.onsSyncSharedList('internal_transfers', branchList, 'replace', { cabang_id: targetCab });
-      }
+      await _syncBranchSharedListInv('internal_transfers', list, targetCab);
       S().closeModal();
       global.toast(`Perpindahan stok ${ob.nama_dagang || idObat} (${qty} unit) ke ${tujuan} tercatat!`, 'ok');
       global.renderActiveView();
@@ -12684,22 +12855,68 @@
     global.renderActiveView();
   };
   global.openImportTransferModal = () => {
+    const st = S().AppState;
+    const isAllMode = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Import Batch Perpindahan Stok (CSV)</h3>
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
+      ${isAllMode ? `<div>
+        <label class="font-semibold block mb-1">Cabang Outlet Target *</label>
+        ${_renderAllBranchSelectHtmlInv('impTrfCabangInp', '')}
+      </div>` : ''}
       <p style="color:var(--ons-text-soft)">Tempel baris CSV dengan format: <code>kode_kfa_atau_id,qty,asal,tujuan,catatan</code></p>
       <textarea id="impTrfCsv" rows="5" class="ons-input font-mono-num text-xs" placeholder="OBT-001,10,Gudang Utama,Etalase Depan,Isi rak harian"></textarea>
       <button type="button" onclick="window.submitImportTransferCsv()" class="ons-btn ons-btn-primary w-full py-2 text-xs font-bold">Proses Import Perpindahan Stok</button>
     </div>`, '520px');
   };
   global.submitImportTransferCsv = () => {
-    if (_isPreviewReadOnlyInv()) return;
+    if (_isPreviewReadOnlyInv()) return false;
     const txt = ((document.getElementById('impTrfCsv') || {}).value || '').trim();
-    if (!txt) return global.toast('Isi minimal 1 baris CSV.', 'warn');
+    if (!txt) { global.toast('Isi minimal 1 baris CSV.', 'warn'); return false; }
     const st = S().AppState;
-    const targetCab = _resolveNonAllBranchInv(st);
+    const stCab = String((st && st.cabangId) || '').trim();
+    const cabEl = document.getElementById('impTrfCabangInp');
+    const pickedCab = cabEl ? String(cabEl.value || '').trim() : '';
+    let preferCab = '';
+    if (stCab.toUpperCase() === 'ALL') {
+      if (cabEl) {
+        if (!pickedCab || pickedCab.toUpperCase() === 'ALL') {
+          global.toast('Mode Semua Cabang (ALL): pilih cabang spesifik terlebih dahulu sebelum import CSV.', 'warn');
+          return false;
+        }
+        preferCab = pickedCab;
+      } else {
+        const inferredCsvBranches = new Set();
+        txt.split(/\r?\n/).forEach((line) => {
+          const parts = line.split(',').map((s) => s.trim());
+          if (parts.length < 2 || !parts[0]) return;
+          const qCheck = Number(parts[1]);
+          if (!Number.isFinite(qCheck) || qCheck < 1 || !Number.isInteger(qCheck)) return;
+          const key = parts[0];
+          const keyLower = key.toLowerCase();
+          const ob = (st.masterObat || []).find((o) => o && (
+            String(o.id_obat || '') === key ||
+            (o.kode_kfa && String(o.kode_kfa) === key) ||
+            String(o.nama_dagang || '').toLowerCase() === keyLower
+          ));
+          if (!ob) return;
+          const inf = _inferObatBranchInv(st, ob.id_obat);
+          if (inf.branches.size === 1 && !inf.hasUnknown) {
+            inferredCsvBranches.add(Array.from(inf.branches)[0]);
+          }
+        });
+        if (inferredCsvBranches.size > 1) {
+          global.toast('CSV perpindahan mencampur produk dari beberapa cabang berbeda (' + Array.from(inferredCsvBranches).join(', ') + '). Pisahkan per cabang atau pilih cabang spesifik!', 'warn');
+          return false;
+        }
+        if (inferredCsvBranches.size === 1) {
+          preferCab = Array.from(inferredCsvBranches)[0];
+        }
+      }
+    }
+    const targetCab = _resolveNonAllBranchInv(st, preferCab);
     const list = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []);
     const ymdStamp = (S().witaYmd ? S().witaYmd(0) : (S().localYmd ? S().localYmd(0) : _witaYmdInvFallback(new Date()))).replace(/-/g, '');
     const impPrefix = 'TRF-IMP/' + ymdStamp + '/';
@@ -12733,7 +12950,7 @@
       const asal = parts[2] || 'Gudang Utama';
       const tujuan = parts[3] || 'Etalase Depan';
       if (!asal || !tujuan || asal.toLowerCase() === tujuan.toLowerCase()) { skipCount++; return; }
-      const sellable = S().getSellableStok ? Number(S().getSellableStok(ob.id_obat) || 0) : Number(ob.total_stok || 0);
+      const sellable = _getScopedSellableStokInv(st, ob.id_obat, targetCab);
       const alreadyPlanned = plannedQtyByObat[ob.id_obat] || 0;
       if (alreadyPlanned + qty > sellable) { skipCount++; return; }
       plannedQtyByObat[ob.id_obat] = alreadyPlanned + qty;
@@ -12754,16 +12971,18 @@
       });
       okCount++;
     });
+    let syncRet = null;
     if (okCount > 0) {
       _writeJsonLs('ONS_INTERNAL_TRANSFERS_V1', list);
-      if (typeof global.onsSyncSharedList === 'function') {
-        const branchList = _filterSharedBranchRowsInv(list, targetCab);
-        global.onsSyncSharedList('internal_transfers', branchList, 'replace', { cabang_id: targetCab });
-      }
+      syncRet = _syncBranchSharedListInv('internal_transfers', list, targetCab);
     }
     S().closeModal();
     global.toast(`${okCount} baris perpindahan stok berhasil diimport${skipCount ? ` (${skipCount} baris dilewati/tidak valid)` : ''}!`, okCount ? (skipCount ? 'warn' : 'ok') : 'warn');
     global.renderActiveView();
+    if (syncRet && typeof syncRet.then === 'function') {
+      return syncRet.then(() => okCount > 0);
+    }
+    return okCount > 0;
   };
   global.printInternalTransferNote = (idTrx) => {
     const list = _readJsonLs('ONS_INTERNAL_TRANSFERS_V1', []).filter((x) => x && _inInvBranchRec(x, S().AppState));
@@ -12926,10 +13145,15 @@
       entries.push({ id_batch: id, qty_fisik: q, penyebab: 'Stok Opname', catatan: reasonText, alasan: reasonText });
     }
     if (!entries.length) { global.toast('Isi minimal 1 hitungan fisik batch sebelum menyimpan!', 'warn'); return false; }
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?'))) return;
+    const branchCheck = _resolveOpnameEntriesBranchInv(S().AppState, entries);
+    if (!branchCheck.ok) {
+      global.toast(branchCheck.error, 'warn');
+      return false;
+    }
+    const targetCab = branchCheck.cabangId;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch (' + targetCab + ') dan sinkronkan ke Kartu Stok?'))) return false;
     try {
-      const res = await API().callApi('stok.opnameSave', { entries, penyebab: 'Stok Opname', catatan: reasonText }, { isWrite: true });
-      const targetCab = _resolveNonAllBranchInv(S().AppState);
+      const res = await API().callApi('stok.opnameSave', { cabang_id: targetCab, entries, penyebab: 'Stok Opname', catatan: reasonText }, { isWrite: true });
       const hist = _readJsonLs('ONS_OPNAME_HIST_V1', []);
       hist.unshift({
         id: res.ref_id || ('SO-' + (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '-' + Date.now().toString().slice(-3)),
@@ -12942,10 +13166,7 @@
         catatan: reasonText
       });
       _writeJsonLs('ONS_OPNAME_HIST_V1', hist);
-      if (typeof global.onsSyncSharedList === 'function') {
-        const branchHist = _filterSharedBranchRowsInv(hist, targetCab);
-        global.onsSyncSharedList('opname_hist', branchHist, 'replace', { cabang_id: targetCab });
-      }
+      await _syncBranchSharedListInv('opname_hist', hist, targetCab);
       opnameDraftQty = {};
       opnameSessionActive = false;
       global.toast('Stock Opname berhasil disimpan (' + (res.adjusted || entries.length) + ' batch diperbarui ke Kartu Stok).', 'ok');
@@ -13245,10 +13466,15 @@
       entries.push({ id_batch: idBatch, qty_fisik: q });
     }
     if (!entries.length) { global.toast('Isi minimal 1 batch fisik.', 'warn'); return false; }
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?'))) return false;
+    const branchCheck = _resolveOpnameEntriesBranchInv(S().AppState, entries);
+    if (!branchCheck.ok) {
+      global.toast(branchCheck.error, 'warn');
+      return false;
+    }
+    const targetCab = branchCheck.cabangId;
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch (' + targetCab + ') dan sinkronkan ke Kartu Stok?'))) return false;
     try {
-      const res = await API().callApi('stok.opnameSave', { entries }, { isWrite: true });
-      const targetCab = _resolveNonAllBranchInv(S().AppState);
+      const res = await API().callApi('stok.opnameSave', { cabang_id: targetCab, entries }, { isWrite: true });
       const hist = _readJsonLs('ONS_OPNAME_HIST_V1', []);
       hist.unshift({
         id: res.ref_id || ('BSO-' + (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '-' + Date.now().toString().slice(-3)),
@@ -13261,10 +13487,7 @@
         catatan: 'Blind Stock Opname'
       });
       _writeJsonLs('ONS_OPNAME_HIST_V1', hist);
-      if (typeof global.onsSyncSharedList === 'function') {
-        const branchHist = _filterSharedBranchRowsInv(hist, targetCab);
-        global.onsSyncSharedList('opname_hist', branchHist, 'replace', { cabang_id: targetCab });
-      }
+      await _syncBranchSharedListInv('opname_hist', hist, targetCab);
       _blindOpnameState = { q: '', page: 1, pageSize: 8, draftQty: {} };
       S().closeModal();
       global.toast('Stock Opname tersimpan untuk ' + res.adjusted + ' batch.', 'ok');
@@ -17967,12 +18190,12 @@
               ${filteredItems.length ? filteredItems.map((it) => `<tr>
                 <td class="text-xs"><div class="font-bold">${S().esc(it.nama_dagang)}</div><div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${S().esc(it.no_batch)} &bull; ED ${S().esc(S().formatEd(it.tgl_kadaluarsa))}</div></td>
                 <td class="text-xs"><div class="font-semibold">${S().esc(it.id_pbf)}</div><div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${S().esc(it.no_faktur_pbf || '-')}</div></td>
-                <td class="text-right font-mono-num text-xs">Awal <b>${it.qty_awal}</b> &bull; Laku <b class="text-blue-600">${it.qty_terjual}</b> &bull; Retur <b class="text-amber-600">${it.qty_retur_supplier}</b><br/>Sisa Titipan: <b>${it.qty_sisa} ${S().esc(it.satuan_dasar)}</b></td>
+                <td class="text-right font-mono-num text-xs">Awal <b>${it.qty_awal}</b> &bull; Laku <b class="text-blue-600">${it.qty_terjual}</b> &bull; Retur <b class="text-amber-600">${it.qty_retur_supplier}</b><br/>Sisa Titipan: <b>${it.qty_sisa} ${S().esc(it.satuan_dasar)}</b>${Number(it.qty_karantina || 0) > 0 ? ` &bull; Karantina: <b class="text-amber-600">${Number(it.qty_karantina || 0)}</b>` : ''}</td>
                 <td class="text-right font-mono-num text-xs"><div>HPP: ${seeCostKons ? S().rp(it.hpp_beli) : '*** Terbatas'}</div><div class="font-bold ${it.qty_belum_bayar > 0 ? 'text-red-600' : 'text-emerald-600'}">${it.qty_belum_bayar} unit (${seeCostKons ? S().rp(it.tagihan_belum_bayar) : '*** Terbatas'})</div></td>
                 <td>
                   <div class="flex flex-wrap gap-1.5">
                     ${(canSettleKons && it.qty_belum_bayar > 0) ? `<button type="button" onclick="window.openSettleKonsinyasiModal('${S().escJs(it.id_pbf)}', '${S().escJs(it.id_batch)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2">Settle</button>` : ''}
-                    ${it.qty_sisa > 0 ? `<button type="button" onclick="window.openReturnKonsinyasiModal('${S().escJs(it.id_batch)}', '${S().escJs(it.nama_dagang)}', ${Number(it.qty_sisa || 0)})" class="ons-btn ons-btn-amber text-[11px] py-1 px-2">Tarik Tak Laku</button>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Kosong</span>'}
+                    ${(() => { const rb = _getKonsinyasiBatchReturBoundsInv(it, null, st); return rb.maxRet > 0 ? `<button type="button" onclick="window.openReturnKonsinyasiModal('${S().escJs(it.id_batch)}', '${S().escJs(it.nama_dagang)}', ${rb.maxRet}, ${rb.useKarantina ? 'true' : 'false'})" class="ons-btn ons-btn-amber text-[11px] py-1 px-2">${rb.useKarantina ? 'Tarik Karantina' : 'Tarik Tak Laku'}</button>` : '<span class="text-[11px]" style="color:var(--ons-text-soft)">Kosong</span>'; })()}
                   </div>
                 </td>
               </tr>`).join('') : '<tr><td colspan="5" class="text-center py-6 text-xs">Belum ada batch titip jual (konsinyasi). Gunakan <b>+ Input Konsinyasi</b> di atas untuk menerima faktur titip jual dengan Rp 0 hutang awal.</td></tr>'}
@@ -19075,6 +19298,7 @@
   };
   let _knsSettleSubmitting = false;
   global.submitSettleKonsinyasi = async (idPbf, batchCsv) => {
+    if (_isPreviewReadOnlyInv()) return false;
     if (!_isSupervisorRoleInv()) {
       global.toast('Hanya Pemilik / APJ yang berwenang melakukan settlement konsinyasi.', 'warn');
       return false;
@@ -19158,39 +19382,56 @@
       _knsSettleSubmitting = false;
     }
   };
-  global.openReturnKonsinyasiModal = (idBatch, namaObat, maxQty) => {
+  global.openReturnKonsinyasiModal = (idBatch, namaObat, maxQty, isKarantina) => {
+    const stokLabel = isKarantina ? 'Sisa Stok Karantina' : 'Sisa Stok Titipan';
     S().openModal(`<div class="p-6 space-y-3.5 text-xs">
       <div class="flex justify-between items-center"><h3 class="font-bold text-base text-amber-600">Tarik / Retur Konsinyasi Tak Laku</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button></div>
       <div class="p-3 rounded-xl border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-        Obat: <b>${S().esc(namaObat)}</b> &bull; Sisa Stok Titipan: <b class="font-mono-num">${maxQty}</b>
+        Obat: <b>${S().esc(namaObat)}</b> &bull; ${stokLabel}: <b class="font-mono-num">${maxQty}</b>
       </div>
-      <div><label class="font-semibold block mb-1">Qty Ditarik Kembali Distributor *</label><input id="knsReturQty" type="number" min="1" max="${maxQty}" value="${maxQty}" class="ons-input font-mono-num"/></div>
+      <div><label class="font-semibold block mb-1">Qty Ditarik Kembali Distributor *</label><input id="knsReturQty" type="number" min="1" step="1" max="${maxQty}" value="${maxQty}" class="ons-input font-mono-num"/></div>
       <div><label class="font-semibold block mb-1">Alasan Penarikan</label><input id="knsReturAlasan" class="ons-input" value="Penarikan barang konsinyasi tak laku / selesai periode"/></div>
       <button type="button" onclick="window.submitReturnKonsinyasi('${S().escJs(idBatch)}')" class="ons-btn ons-btn-amber w-full py-2.5 font-bold">Proses Tarik Konsinyasi</button>
     </div>`, '440px');
   };
   global.submitReturnKonsinyasi = async (idBatch) => {
+    if (_isPreviewReadOnlyInv()) return false;
     try {
-      const qtyRet = Number((document.getElementById('knsReturQty') || {}).value || 0);
+      const rawQtyStr = String((document.getElementById('knsReturQty') || {}).value ?? '').trim();
+      const qtyRet = rawQtyStr === '' ? NaN : Number(rawQtyStr);
+      if (!Number.isFinite(qtyRet) || !Number.isInteger(qtyRet) || qtyRet < 1) {
+        global.toast('Kuantitas penarikan harus berupa bilangan bulat >= 1!', 'warn');
+        return false;
+      }
       const alasan = (document.getElementById('knsReturAlasan') || {}).value || '';
-      if (!qtyRet || qtyRet <= 0) return global.toast('Kuantitas penarikan harus lebih dari 0!', 'warn');
       const st = S().AppState || {};
       const knsList = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '');
       const knsItem = knsList.find((x) => String(x.id_batch) === String(idBatch));
       const batchRow = (st.stokBatch || []).find((x) => _inInvBranchRec(x, st) && String(x.id_batch) === String(idBatch));
       const refObj = knsItem || batchRow;
-      if (refObj && refObj.qty_sisa !== undefined && refObj.qty_sisa !== null) {
-        const availSisa = Math.max(0, Number(refObj.qty_sisa || 0));
-        if (qtyRet > availSisa) {
-          global.toast(`Kuantitas penarikan (${qtyRet}) melebihi sisa stok konsinyasi (${availSisa} unit)!`, 'warn');
+      let useKarantina = false;
+      if (refObj) {
+        const bounds = _getKonsinyasiBatchReturBoundsInv(knsItem, batchRow, st);
+        useKarantina = bounds.useKarantina;
+        if (qtyRet > bounds.maxRet) {
+          global.toast(
+            useKarantina
+              ? `Kuantitas penarikan (${qtyRet}) melebihi sisa stok karantina konsinyasi (${bounds.availKar} unit)!`
+              : `Kuantitas penarikan (${qtyRet}) melebihi sisa stok konsinyasi (${bounds.availSisa} unit)!`,
+            'warn'
+          );
           return false;
         }
       }
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Tarik Konsinyasi', plainText: 'Konfirmasi Tarik Konsinyasi:\nTarik ' + qtyRet + ' unit barang konsinyasi dari etalase/gudang?\nAlasan: ' + alasan, confirmText: 'Ya, Tarik Konsinyasi' }))) return;
+      const confirmTxt = useKarantina
+        ? 'Konfirmasi Tarik Konsinyasi:\nTarik ' + qtyRet + ' unit barang konsinyasi (stok karantina) ke distributor?\nAlasan: ' + alasan
+        : 'Konfirmasi Tarik Konsinyasi:\nTarik ' + qtyRet + ' unit barang konsinyasi dari etalase/gudang?\nAlasan: ' + alasan;
+      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Tarik Konsinyasi', plainText: confirmTxt, confirmText: 'Ya, Tarik Konsinyasi' }))) return false;
       const res = await API().callApi('konsinyasi.returnUnsold', {
         id_batch: idBatch,
         qty_retur: qtyRet,
-        alasan
+        alasan,
+        ...(useKarantina ? { dari_karantina: true } : {})
       }, { isWrite: true });
       S().closeModal();
       global.toast(`Berhasil tarik ${res.qty_retur} unit konsinyasi dari gudang.`, 'ok');
@@ -19715,9 +19956,11 @@
     const st = S().AppState;
     const sId = String(modalKartuStokState.idObat != null ? modalKartuStokState.idObat : '').trim();
     const ob = (st && st.masterObat || []).find((o) => String(o.id_obat).trim() === sId);
+    const hadDomModal = typeof document !== 'undefined' && typeof document.getElementById === 'function' && Boolean(document.getElementById('kartuStokModalContent'));
+    const isModalStillOpen = () => !hadDomModal || typeof S().isModalOpen !== 'function' || S().isModalOpen();
     if (!canFetchServer || !ob) {
       modalKartuStokState.loadingObatId = '';
-      renderObatKartuStokModalDialog();
+      if (isModalStillOpen()) _refreshObatKartuStokModalView();
       return Promise.resolve(false);
     }
     const curCab = _getKartuStokBranchKeyInv(st);
@@ -19726,7 +19969,7 @@
     modalKartuStokState.fetchGen = reqGen;
     modalKartuStokState.loadingObatId = ob.id_obat;
     modalKartuStokState.fetchError = '';
-    renderObatKartuStokModalDialog();
+    if (isModalStillOpen()) _refreshObatKartuStokModalView();
     const payload = {
       id_obat: ob.id_obat,
       cabang_id: st.cabangId,
@@ -19741,6 +19984,7 @@
       callProm = Promise.reject(syncErr);
     }
     return callProm.then((res) => {
+      if (hadDomModal && typeof S().isModalOpen === 'function' && !S().isModalOpen()) return false;
       const fetched = Array.isArray(res && res.items) ? res.items : (Array.isArray(res) ? res : []);
       const liveCab = _getKartuStokBranchKeyInv(S() && S().AppState);
       if (modalKartuStokState.fetchGen === reqGen && liveCab === curCab) {
@@ -19754,17 +19998,18 @@
         };
         modalKartuStokState.loadingObatId = '';
         modalKartuStokState.fetchError = '';
-        if (String(modalKartuStokState.idObat || '').trim() === String(ob.id_obat).trim()) {
+        if (String(modalKartuStokState.idObat || '').trim() === String(ob.id_obat).trim() && isModalStillOpen()) {
           _refreshObatKartuStokModalView();
         }
       }
       return true;
     }).catch((err) => {
+      if (hadDomModal && typeof S().isModalOpen === 'function' && !S().isModalOpen()) return false;
       const liveCabErr = _getKartuStokBranchKeyInv(S() && S().AppState);
       if (modalKartuStokState.fetchGen === reqGen && liveCabErr === curCab) {
         modalKartuStokState.loadingObatId = '';
         modalKartuStokState.fetchError = (err && err.message) ? String(err.message) : 'Gagal memuat riwayat lengkap';
-        _refreshObatKartuStokModalView();
+        if (isModalStillOpen()) _refreshObatKartuStokModalView();
       }
       return false;
     });
@@ -20228,6 +20473,7 @@
 
     const defaultObat = st.masterObat[0];
     const defaultEd = S().localYmd ? S().localYmd(365) : new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+    const isAllMode = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
 
     const modalHtml = `
       <div class="p-5 space-y-4 text-xs">
@@ -20241,6 +20487,10 @@
         </div>
 
         <div class="space-y-3">
+          ${isAllMode ? `<div>
+            <label class="font-bold block mb-1">Cabang Target *</label>
+            ${_renderAllBranchSelectHtmlInv('opnameNewBatchCabang', '')}
+          </div>` : ''}
           <div>
             <label class="font-bold block mb-1">Pilih Produk Obat *</label>
             <select id="opnameNewBatchIdObat" class="ons-select text-xs font-semibold w-full" onchange="window.onOpnameNewBatchObatChange(this.value)">
@@ -20311,9 +20561,37 @@
       global.toast('Hanya Pemilik / APJ yang berwenang menambah batch fisik baru.', 'warn');
       return false;
     }
+    const st = S().AppState || {};
+    const stCab = String(st.cabangId || '').trim();
+    const cabEl = document.getElementById('opnameNewBatchCabang');
+    const pickedCab = cabEl ? String(cabEl.value || '').trim() : '';
+    let resolvedCab = '';
+    if (stCab.toUpperCase() === 'ALL') {
+      if (cabEl) {
+        if (!pickedCab || pickedCab.toUpperCase() === 'ALL') {
+          global.toast('Mode Semua Cabang (ALL): pilih cabang spesifik terlebih dahulu sebelum menambah batch opname.', 'warn');
+          return false;
+        }
+        resolvedCab = _resolveNonAllBranchInv(st, pickedCab);
+      } else {
+        const draftEntries = Object.keys(opnameDraftQty || {}).filter((k) => {
+          const v = opnameDraftQty[k];
+          return v !== undefined && v !== null && String(v).trim() !== '';
+        }).map((id) => ({ id_batch: id }));
+        const draftInf = draftEntries.length ? _resolveOpnameEntriesBranchInv(st, draftEntries) : null;
+        if (draftInf && !draftInf.ok) {
+          global.toast(draftInf.error, 'warn');
+          return false;
+        }
+        resolvedCab = _resolveNonAllBranchInv(st, (draftInf && draftInf.cabangId) || '');
+      }
+    } else {
+      resolvedCab = _resolveNonAllBranchInv(st, pickedCab || stCab);
+    }
+
     const idObat = (document.getElementById('opnameNewBatchIdObat') || {}).value;
     const noBatch = String((document.getElementById('opnameNewBatchNo') || {}).value || '').trim().toUpperCase();
-    const tglEd = (document.getElementById('opnameNewBatchEd') || {}).value;
+    const rawEd = String((document.getElementById('opnameNewBatchEd') || {}).value || '').trim();
     const rawQtyStr = String((document.getElementById('opnameNewBatchQty') || {}).value ?? '').trim();
     const rawQty = rawQtyStr === '' ? NaN : Number(rawQtyStr);
     if (!Number.isFinite(rawQty) || rawQty < 1 || !Number.isInteger(rawQty)) {
@@ -20321,23 +20599,46 @@
       return false;
     }
     const qtyFisik = rawQty;
-    const hppBeli = Math.max(0, Number((document.getElementById('opnameNewBatchHpp') || {}).value || 0));
+    const hppEl = document.getElementById('opnameNewBatchHpp');
+    const rawHppStr = hppEl ? String(hppEl.value ?? '').trim() : '0';
+    const hppBeli = rawHppStr === '' ? 0 : Number(rawHppStr);
+    if (!Number.isFinite(hppBeli) || hppBeli < 0) {
+      global.toast('HPP Beli tidak valid (harus angka >= 0).', 'err');
+      return false;
+    }
     const rak = String((document.getElementById('opnameNewBatchRak') || {}).value || '').trim() || 'Gudang Utama';
 
-    if (!idObat || !noBatch || !tglEd) {
+    if (!idObat || !noBatch || !rawEd) {
       global.toast('Semua field bertanda * wajib diisi!', 'warn');
       return false;
     }
 
-    const st = S().AppState;
-    const ob = st.masterObat.find((o) => o.id_obat === idObat) || {};
+    const normEd = (typeof S().normalizeDateIso === 'function')
+      ? S().normalizeDateIso(rawEd)
+      : (/^\d{4}-\d{2}-\d{2}$/.test(rawEd) ? rawEd : '');
+    if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) {
+      global.toast('Tanggal Kadaluarsa (ED) tidak valid. Gunakan format YYYY-MM-DD.', 'err');
+      return false;
+    }
+    const edDays = typeof S().daysUntil === 'function' ? S().daysUntil(normEd) : 999;
+    if (edDays < 0 && typeof window.onsConfirmAction === 'function') {
+      const okExp = await window.onsConfirmAction({
+        tone: 'warning',
+        title: 'Peringatan Batch Kadaluarsa (ED)',
+        plainText: 'Tanggal Kadaluarsa (' + normEd + ') sudah melewati hari ini! Apakah Anda yakin tetap ingin menambahkan batch kadaluarsa ke stok opname?',
+        confirmText: 'Ya, Tetap Tambah'
+      });
+      if (!okExp) return false;
+    }
+
+    const ob = (st.masterObat || []).find((o) => o.id_obat === idObat) || {};
     const sat1 = String(ob.satuan_1 || ob.satuan_dasar || 'unit').trim();
-    const resolvedCab = _resolveNonAllBranchInv(st);
     try {
       const res = await API().callApi('stok.addBatch', {
+        cabang_id: resolvedCab,
         id_obat: idObat,
         no_batch: noBatch,
-        tgl_kadaluarsa: tglEd,
+        tgl_kadaluarsa: normEd,
         qty_sisa: qtyFisik,
         hpp_beli: hppBeli,
         rak_lokasi: rak,
@@ -20347,6 +20648,7 @@
       const savedBatch = (res && (res.item || res.batch)) || null;
       const savedId = (savedBatch && savedBatch.id_batch) || ('BTH-' + Date.now().toString().slice(-6));
       if (savedBatch) {
+        if (!savedBatch.cabang_id) savedBatch.cabang_id = resolvedCab;
         if (!savedBatch.rak_lokasi && rak) savedBatch.rak_lokasi = rak;
         if (Array.isArray(st.stokBatch)) {
           const existBatch = st.stokBatch.find((b) => b.id_batch === savedBatch.id_batch);
@@ -20360,7 +20662,7 @@
           cabang_id: resolvedCab,
           id_obat: idObat,
           no_batch: noBatch,
-          tgl_kadaluarsa: tglEd,
+          tgl_kadaluarsa: normEd,
           qty_awal: qtyFisik,
           qty_masuk: qtyFisik,
           qty_sisa: qtyFisik,
@@ -21596,18 +21898,24 @@
 
   global.openCreateReturKonsinyasiModal = () => {
     const st = S().AppState;
-    const allItems = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '').filter((it) => Number(it.qty_sisa || 0) > 0);
+    const allItems = _filterActiveKonsItemsInv(st, _resolveKonsinyasiItemsInv(st), '', '')
+      .filter((it) => _getKonsinyasiBatchReturBoundsInv(it, null, st).maxRet > 0);
     if (!allItems.length) {
       return global.toast('Tidak ada stok barang konsinyasi aktif yang dapat diretur.', 'info');
     }
-    const opts = allItems.map((it) => `<option value="${S().esc(it.id_batch || it.id_konsinyasi)}">${S().esc(it.nama_dagang)} (Batch: ${S().esc(it.no_batch || '-')}) - Sisa: ${it.qty_sisa}</option>`).join('');
+    const opts = allItems.map((it) => {
+      const bnd = _getKonsinyasiBatchReturBoundsInv(it, null, st);
+      const stockTxt = bnd.useKarantina ? `Karantina: ${bnd.availKar}` : `Sisa: ${bnd.availSisa}`;
+      return `<option value="${S().esc(it.id_batch || it.id_konsinyasi)}">${S().esc(it.nama_dagang)} (Batch: ${S().esc(it.no_batch || '-')}) - ${stockTxt}</option>`;
+    }).join('');
+    const initMax = _getKonsinyasiBatchReturBoundsInv(allItems[0], null, st).maxRet;
     S().openModal(`<div class="p-6 space-y-3.5 text-xs">
       <div class="flex justify-between items-center"><h3 class="font-bold text-base text-amber-600">+ Buat Retur Konsinyasi</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button></div>
       <div>
         <label class="font-semibold block mb-1">Pilih Produk Konsinyasi *</label>
         <select id="knsPickBatch" class="ons-select w-full" onchange="window._onPickReturKonsinyasiChange(this.value)">${opts}</select>
       </div>
-      <div><label class="font-semibold block mb-1">Qty Ditarik / Diretur *</label><input id="knsReturQty" type="number" min="1" value="${allItems[0].qty_sisa}" max="${allItems[0].qty_sisa}" class="ons-input font-mono-num"/></div>
+      <div><label class="font-semibold block mb-1">Qty Ditarik / Diretur *</label><input id="knsReturQty" type="number" min="1" step="1" value="${initMax}" max="${initMax}" class="ons-input font-mono-num"/></div>
       <div><label class="font-semibold block mb-1">Alasan Penarikan</label><input id="knsReturAlasan" class="ons-input" value="Penarikan barang konsinyasi tak laku / selesai periode"/></div>
       <button type="button" onclick="const el=document.getElementById('knsPickBatch');if(el)window.submitReturnKonsinyasi(el.value);" class="ons-btn ons-btn-amber w-full py-2.5 font-bold">Proses Retur Konsinyasi</button>
     </div>`, '460px');
@@ -21620,8 +21928,9 @@
     if (item) {
       const qInp = document.getElementById('knsReturQty');
       if (qInp) {
-        qInp.value = item.qty_sisa;
-        qInp.max = item.qty_sisa;
+        const bnd = _getKonsinyasiBatchReturBoundsInv(item, null, st);
+        qInp.value = bnd.maxRet;
+        qInp.max = bnd.maxRet;
       }
     }
   };
@@ -21878,7 +22187,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.181.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.182.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

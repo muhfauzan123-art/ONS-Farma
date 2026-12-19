@@ -743,15 +743,25 @@
       global.toast('Mode Semua Cabang (ALL): pilih cabang spesifik terlebih dahulu sebelum menambah kontak CRM.', 'warning');
       return Promise.resolve(false);
     }
+    const nama = ((document.getElementById('crmAddNama') || {}).value || '').trim();
+    const waRaw = ((document.getElementById('crmAddWa') || {}).value || '').trim();
+    if (!nama || !waRaw) {
+      global.toast('Nama & nomor WA wajib diisi.', 'warning');
+      return Promise.resolve(false);
+    }
+    const waDigits = waRaw.replace(/[^0-9]/g, '');
+    if (waDigits.length < 8 || waDigits.length > 16) {
+      global.toast('Nomor WhatsApp tidak valid (harus berisi 8–16 digit angka).', 'err');
+      return Promise.resolve(false);
+    }
     return withOmniLock('submitAddCrm', async () => {
       _setOmniBtnsBusy('submitAddCrm', true);
       try {
-        const nama = ((document.getElementById('crmAddNama') || {}).value || '').trim() || 'Kontak';
-        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan kontak CRM baru "' + nama + '"?'))) return;
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Daftarkan kontak CRM baru "' + nama + '"?'))) return false;
         await API().callApi('crm.save', {
           cabang_id: targetBranch,
-          nama: document.getElementById('crmAddNama')?.value || '',
-          no_wa: document.getElementById('crmAddWa')?.value || '',
+          nama,
+          no_wa: waRaw,
           segmen: document.getElementById('crmAddSeg')?.value || '',
           catatan_medis: document.getElementById('crmAddCat')?.value || ''
         }, { isWrite: true });

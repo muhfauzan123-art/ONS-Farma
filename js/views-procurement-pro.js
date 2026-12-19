@@ -801,6 +801,8 @@
       hargaJual1,
       hargaJual2,
       hargaJual3,
+      scaleTier2,
+      scaleTier3,
       hargaUmum,
       marginRp,
       marginPct,
@@ -4065,10 +4067,24 @@
     let h3 = d.harga_jual_3 !== undefined ? Number(d.harga_jual_3) : (d.harga_besar !== undefined ? Number(d.harga_besar) : (calc.hargaJual3 || calc.saranHarga3));
     if (h1Rose) {
       if (!hasManualH2 && calc.valid2) {
-        h2 = Math.max(Number(calc.hargaJual2 || 0), Number(calc.saranHarga2 || 0), h1);
+        const rawScale2 = Number(calc.scaleTier2);
+        const effScale2 = (Number.isFinite(rawScale2) && rawScale2 > 0 && rawScale2 < 0.99 && Number(calc.hargaJual2 || 0) >= Number(calc.hargaJual1 || 0))
+          ? rawScale2
+          : ((Number(calc.hargaJual1 || 0) > 0 && Number(calc.hargaJual2 || 0) >= Number(calc.hargaJual1 || 0))
+            ? Math.min(1, Number(calc.hargaJual2) / (Number(calc.hargaJual1) * calc.ras2))
+            : 1);
+        const scaledH2 = Math.round(h1 * calc.ras2 * effScale2);
+        h2 = Math.max(Number(calc.hargaJual2 || 0), Number(calc.saranHarga2 || 0), scaledH2, h1);
       }
       if (!hasManualH3 && calc.valid3) {
-        h3 = Math.max(Number(calc.hargaJual3 || 0), Number(calc.saranHarga3 || 0), h2, h1);
+        const rawScale3 = Number(calc.scaleTier3);
+        const effScale3 = (Number.isFinite(rawScale3) && rawScale3 > 0 && rawScale3 < 0.99 && Number(calc.hargaJual3 || 0) >= Number(calc.hargaJual1 || 0))
+          ? rawScale3
+          : ((Number(calc.hargaJual1 || 0) > 0 && Number(calc.hargaJual3 || 0) >= Number(calc.hargaJual1 || 0))
+            ? Math.min(1, Number(calc.hargaJual3) / (Number(calc.hargaJual1) * calc.ras3))
+            : 1);
+        const scaledH3 = Math.round(h1 * calc.ras3 * effScale3);
+        h3 = Math.max(Number(calc.hargaJual3 || 0), Number(calc.saranHarga3 || 0), scaledH3, h2, h1);
       }
     }
     if (!Number.isFinite(h1) || h1 <= 0 || !Number.isFinite(h2) || h2 < 0 || !Number.isFinite(h3) || h3 < 0) {

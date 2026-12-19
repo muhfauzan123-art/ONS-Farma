@@ -2238,6 +2238,7 @@
           S().AppState.jurnalKeuangan.unshift(res.jurnal_entry);
         }
       }
+      _syncMemberSkriningLocalPem(saved, res);
 
       let soapRes = null;
       if (alsoSoap) {
@@ -2286,6 +2287,57 @@
       _setPemBtnsBusy('submitPemeriksaanModal', false);
     }
   });
+
+  function _syncMemberSkriningLocalPem(savedRec, res) {
+    const membersArr = S() && S().AppState && S().AppState.members;
+    if (!Array.isArray(membersArr)) return;
+    const updatedMember = res && (res.updated_member || res.member);
+    if (updatedMember && updatedMember.id_member) {
+      _upsertPemArrByIds(membersArr, updatedMember, ['id_member'], false);
+      return;
+    }
+    if (!savedRec || !savedRec.id_member) return;
+    const targetMbrId = String(savedRec.id_member).trim();
+    const recCab = String(savedRec.cabang_id || '').trim().toUpperCase();
+    const matchedMembers = membersArr.filter((m) => {
+      if (!m || String(m.id_member || '').trim() !== targetMbrId) return false;
+      const mCab = String(m.cabang_id || '').trim().toUpperCase();
+      return !recCab || !mCab || recCab === 'ALL' || mCab === recCab;
+    });
+    if (!matchedMembers.length) return;
+    const rawTgl = String(savedRec.tanggal || '').trim();
+    const snapTgl = /^\d{4}-\d{2}-\d{2}T/.test(rawTgl)
+      ? ((S() && S().localYmd) ? S().localYmd(rawTgl) : rawTgl.slice(0, 10))
+      : (rawTgl ? rawTgl.slice(0, 10) : ((S() && S().localYmd) ? S().localYmd(0) : new Date().toISOString().slice(0, 10)));
+    const hasTd = Boolean(Number(savedRec.tensi_sistol || 0) > 0 && Number(savedRec.tensi_diastol || 0) > 0);
+    const snap = {
+      tgl: snapTgl,
+      td: hasTd ? (savedRec.tensi_sistol + '/' + savedRec.tensi_diastol) : '',
+      gds: savedRec.gula_darah || '',
+      kolesterol: savedRec.kolesterol_total || '',
+      asam_urat: savedRec.asam_urat || '',
+      bmi: savedRec.imt_bmi || '',
+      risiko: savedRec.tingkat_risiko || '',
+      tgl_kontrol: savedRec.tgl_kontrol || '',
+      id_periksa: savedRec.id_periksa || ''
+    };
+    matchedMembers.forEach((m) => {
+      let arr = [];
+      try {
+        const parsed = typeof m.riwayat_skrining_json === 'string'
+          ? JSON.parse(m.riwayat_skrining_json || '[]')
+          : m.riwayat_skrining_json;
+        if (Array.isArray(parsed)) arr = parsed.slice();
+      } catch (_) { arr = []; }
+      const existIdx = snap.id_periksa ? arr.findIndex((s) => s && s.id_periksa === snap.id_periksa) : -1;
+      if (existIdx >= 0) arr[existIdx] = snap;
+      else arr.push(snap);
+      m.riwayat_skrining_json = JSON.stringify(arr.slice(-20));
+      if (savedRec.tgl_kontrol && !m.tgl_reminder_berikut) {
+        m.tgl_reminder_berikut = savedRec.tgl_kontrol;
+      }
+    });
+  }
 
   function _upsertPemArrByIds(arr, item, keys, prepend) {
     if (!Array.isArray(arr) || !item) return;
@@ -2397,6 +2449,8 @@
         }
         const updRes = await API().callApi('pemeriksaan.save', Object.assign({}, rec, { id_member: mbr.id_member, cabang_id: recCab, skip_jurnal: true }), { isWrite: true, cabang_id: recCab });
         if (updRes && updRes.item) Object.assign(rec, updRes.item);
+        if (!rec.id_member) rec.id_member = mbr.id_member;
+        _syncMemberSkriningLocalPem(rec, updRes);
         global.toast(rec.nama_pasien + ' didaftarkan sebagai Member (' + mbr.id_member + ') & ditautkan!', 'ok');
         global.renderActiveView();
       }

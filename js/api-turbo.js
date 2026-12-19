@@ -87,15 +87,48 @@
     } catch (e) { return null; }
   }
 
-  function setSession(ses) {
+  let _sessionAuthEpoch = 1;
+  const _sessionTokens = new Set();
+
+  function _getSessionScopeSig(ses) {
+    if (!ses || typeof ses !== 'object') return 'anon';
+    const u = ses.user && typeof ses.user === 'object' ? ses.user : null;
+    const uid = u && (u.id_user || u.username) ? String(u.id_user || u.username).trim() : '';
+    const role = u && u.role ? String(u.role).trim() : '';
+    const br = String(ses.cabang_id || (u && u.cabang_id) || '').trim();
+    return uid ? (uid + '|' + role + '|' + br) : 'anon';
+  }
+
+  function _setSessionInternal(ses, opts) {
+    const o = opts || {};
+    const prevSes = getSession();
     if (!ses) {
+      _sessionAuthEpoch++;
+      _sessionTokens.clear();
       try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
       try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
       clearCachedReads();
-    } else {
-      try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(ses)); } catch (e) {}
-      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      return;
     }
+    const nextTok = ses.token ? String(ses.token) : '';
+    if (o._slidingRenewal) {
+      if (nextTok) _sessionTokens.add(nextTok);
+    } else {
+      const prevTok = (prevSes && prevSes.token) ? String(prevSes.token) : '';
+      const prevSig = _getSessionScopeSig(prevSes);
+      const nextSig = _getSessionScopeSig(ses);
+      if (!prevSes || !prevTok || prevSig !== nextSig || (nextTok && nextTok !== prevTok)) {
+        _sessionAuthEpoch++;
+        _sessionTokens.clear();
+      }
+      if (nextTok) _sessionTokens.add(nextTok);
+    }
+    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(ses)); } catch (e) {}
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+
+  function setSession(ses) {
+    return _setSessionInternal(ses, null);
   }
 
   let _lastWarmupTs = 0;
@@ -535,14 +568,46 @@
     }
 
     const callScopeTag = _getCacheScopeTag();
+    const callAuthEpoch = _sessionAuthEpoch;
     const callGen = _cacheGen;
     const callEpoch = _writeEpoch;
     const hadTokenAtStart = Boolean(token);
     const inflightScope = _hashStr(callScopeTag);
-    const reqKey = (!o.isWrite && !o._fresh && !o.sesudah) ? (inflightScope + ':e' + callEpoch + ':g' + callGen + ':' + action + ':' + JSON.stringify(data || {})) : null;
+    const reqKey = (!o.isWrite && !o._fresh && !o.sesudah)
+      ? (
+          inflightScope
+          + ':ae' + callAuthEpoch
+          + ':e' + callEpoch
+          + ':g' + callGen
+          + ':fr' + (o.fullResponse ? 1 : 0)
+          + ':bp' + (o.allowInBackupPreview ? 1 : 0)
+          + ':otk' + _hashStr(String(o.token || ''))
+          + ':tk' + _hashStr(String(token || ''))
+          + ':cb' + _hashStr(String(cabang || ''))
+          + ':' + action
+          + ':' + JSON.stringify(data || {})
+        )
+      : null;
     if (reqKey && _inflight.has(reqKey)) {
-      return _inflight.get(reqKey);
+      const existingEntry = _inflight.get(reqKey);
+      if (typeof o.onRenewedToken === 'function' && existingEntry && Array.isArray(existingEntry.subscribers)) {
+        existingEntry.subscribers.push(o.onRenewedToken);
+      }
+      return existingEntry.promise;
     }
+
+    const subscribers = [];
+    if (typeof o.onRenewedToken === 'function') {
+      subscribers.push(o.onRenewedToken);
+    }
+    const notifySubscribers = (newTok) => {
+      if (!newTok) return;
+      const list = subscribers.slice();
+      for (let i = 0; i < list.length; i++) {
+        try { list[i](newTok); } catch (_) {}
+      }
+    };
+    const inflightEntry = { promise: null, subscribers };
 
     const execFetch = async () => {
       const reqId = o.requestId || (o.isWrite ? ('REQ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)) : '');
@@ -580,13 +645,13 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.181.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.182.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
 
           if (!json.ok) {
-            if (json.code === 401 && action !== 'auth.login' && hadTokenAtStart) {
+            if (json.code === 401 && action !== 'auth.login' && hadTokenAtStart && _sessionAuthEpoch === callAuthEpoch) {
               const curSes401 = getSession();
               const lockedSes401 = (global._isScreenLocked && typeof global._getLockedOfflineScope === 'function')
                 ? global._getLockedOfflineScope()
@@ -600,21 +665,39 @@
             throw apiErr;
           }
 
+          if (reqKey && _inflight.get(reqKey) === inflightEntry) {
+            _inflight.delete(reqKey);
+          }
+
           const postSes = getSession();
           const postScopeTag = _getCacheScopeTag();
-          const sameAuthScope = !hadTokenAtStart || (Boolean(postSes && postSes.token) && postScopeTag === callScopeTag);
+          const sameAuthEpoch = _sessionAuthEpoch === callAuthEpoch;
+          const sameAuthScope = !hadTokenAtStart || (Boolean(postSes && postSes.token) && postScopeTag === callScopeTag && sameAuthEpoch);
           if (json.meta && json.meta.token_baru && hadTokenAtStart) {
             try {
-              if (sameAuthScope && !global._isScreenLocked && postSes && postSes.token === token) {
-                if (typeof o.onRenewedToken === 'function') {
-                  o.onRenewedToken(json.meta.token_baru);
-                }
-                const renewedSes = Object.assign({}, postSes, { token: json.meta.token_baru });
-                setSession(renewedSes);
-              } else if (o.token !== undefined && global._isScreenLocked && !postSes) {
-                const lockedSes = typeof global._getLockedOfflineScope === 'function' ? global._getLockedOfflineScope() : null;
-                if (lockedSes && lockedSes.token === token && typeof o.onRenewedToken === 'function') {
-                  o.onRenewedToken(json.meta.token_baru);
+              const newTok = String(json.meta.token_baru || '');
+              if (newTok) {
+                if (sameAuthScope && !global._isScreenLocked && postSes) {
+                  const tokenBelongsToEpoch = postSes.token === token || (sameAuthEpoch && _sessionTokens.has(String(token)));
+                  if (postSes.token === token) {
+                    _sessionTokens.add(String(token));
+                    _sessionTokens.add(newTok);
+                    const renewedSes = Object.assign({}, postSes, { token: newTok });
+                    _setSessionInternal(renewedSes, { _slidingRenewal: true });
+                    notifySubscribers(newTok);
+                  } else if (tokenBelongsToEpoch) {
+                    _sessionTokens.add(String(postSes.token));
+                    _sessionTokens.add(newTok);
+                    notifySubscribers(postSes.token);
+                  }
+                } else if (o.token !== undefined && global._isScreenLocked && !postSes) {
+                  const lockedSes = typeof global._getLockedOfflineScope === 'function' ? global._getLockedOfflineScope() : null;
+                  if (lockedSes && (lockedSes.token === token || (sameAuthEpoch && _sessionTokens.has(String(token))))) {
+                    const effLockedTok = lockedSes.token === token ? newTok : lockedSes.token;
+                    _sessionTokens.add(String(effLockedTok));
+                    _sessionTokens.add(newTok);
+                    notifySubscribers(effLockedTok);
+                  }
                 }
               }
             } catch (_) {}
@@ -659,9 +742,12 @@
     };
 
     const p = execFetch().finally(() => {
-      if (reqKey) _inflight.delete(reqKey);
+      if (reqKey && _inflight.get(reqKey) === inflightEntry) {
+        _inflight.delete(reqKey);
+      }
     });
-    if (reqKey) _inflight.set(reqKey, p);
+    inflightEntry.promise = p;
+    if (reqKey) _inflight.set(reqKey, inflightEntry);
     return p;
   }
 
@@ -1092,6 +1178,10 @@
   }
 
   _purgeStaleDemoStateIfDisabled();
+  try {
+    const initSes = getSession();
+    if (initSes && initSes.token) _sessionTokens.add(String(initSes.token));
+  } catch (_) {}
 
   global.ONSApi = {
     isDemoFeatureEnabled,
@@ -1099,6 +1189,8 @@
     setModeOverride,
     getSession,
     setSession,
+    getAuthEpoch: () => _sessionAuthEpoch,
+    hasAuthTokenInEpoch: (tok, epoch) => (epoch === undefined || epoch === _sessionAuthEpoch) && Boolean(tok) && _sessionTokens.has(String(tok)),
     clearCachedReads,
     logoutSession,
     callApi,

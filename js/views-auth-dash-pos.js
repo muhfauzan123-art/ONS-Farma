@@ -1451,7 +1451,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.181.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.182.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3883,7 +3883,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.181.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.182.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5278,8 +5278,8 @@
       0,
       Number(t.ppnAmt !== undefined ? t.ppnAmt : (t.pajakPpn !== undefined ? t.pajakPpn : (c.pajak_ppn || 0)))
     );
-    let ppnDeduct = explicitPpn > 0 ? Math.round(explicitPpn) : 0;
-    if (ppnDeduct === 0 && prodGross > 0 && _isPosEffectivePkpMode()) {
+    let ppnDeduct = 0;
+    if (explicitPpn === 0 && prodGross > 0 && _isPosEffectivePkpMode()) {
       ppnDeduct = Math.round((prodGross * 11) / 111);
     }
     return Math.max(0, prodGross - ppnDeduct);
@@ -12552,6 +12552,7 @@
     window._posShortcutsAttached = true;
     window.addEventListener('keydown', (e) => {
       if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
+      if (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('.ons-confirm-overlay:not([data-closing="1"])')) return;
       // Abaikan jika fokus di modal terbuka
       const activeModal = document.querySelector('.ons-modal-box, .ons-ws-modal');
       if (activeModal && e.key !== 'Escape') return;
