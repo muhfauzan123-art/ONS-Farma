@@ -634,7 +634,15 @@
 
       global._pubCatalogItems = [];
       const restoredCart = safeGetLs('ons_pub_cart_v1', []);
-      global._pubCart = Array.isArray(restoredCart) ? restoredCart.filter((x) => x && x.id_obat && Number(x.qty) > 0) : [];
+      global._pubCart = Array.isArray(restoredCart)
+        ? restoredCart.reduce((acc, x) => {
+            if (!x || typeof x !== 'object' || !x.id_obat || typeof x.qty === 'boolean') return acc;
+            const q = Number(x.qty);
+            if (!Number.isInteger(q) || q < 1) return acc;
+            acc.push(Object.assign({}, x, { qty: q }));
+            return acc;
+          }, [])
+        : [];
       global._pubKatFilter = 'SEMUA';
       global._pubKatCategory = 'SEMUA';
       global._pubKatSort = 'REKOMENDASI';
@@ -1388,7 +1396,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.179.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.180.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3820,7 +3828,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.179.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.180.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5169,7 +5177,8 @@
     const biayaLainnya = Math.max(0, Number(cart.biaya_lainnya || 0));
     const totalBiayaTambahan = biayaServis + biayaEmbalase + ongkosKirim + biayaLainnya;
     const pajakPpn = Math.max(0, Number(cart.pajak_ppn || 0));
-    const extraDisc = Math.max(0, Number(extraPoinDiscRp || 0));
+    const maxRedeemRp = Math.max(0, subAfterItemDisc - Number(cart.diskon_global || 0) + totalBiayaTambahan);
+    const extraDisc = Math.min(maxRedeemRp, Math.max(0, Number(extraPoinDiscRp || 0)));
     const rawTotal = Math.max(0, subAfterItemDisc - Number(cart.diskon_global || 0) - extraDisc + totalBiayaTambahan + pajakPpn);
     const roundCfg = typeof S().getPosRoundingConfig === 'function' ? S().getPosRoundingConfig() : { nominal: 100, arah: 'terdekat' };
     const pembulatan = typeof S().calculateRounding === 'function' ? S().calculateRounding(rawTotal, roundCfg) : 0;
@@ -5552,22 +5561,31 @@
     if (Array.isArray(st && st.detailPenjualan)) {
       let retSub = 0;
       let remSub = 0;
+      let remGross = 0;
       st.detailPenjualan
         .filter((d) => (idTrx && String(d.id_transaksi || '') === idTrx) || (noInv && String(d.no_invoice || '') === noInv))
         .forEach((d) => {
           const rq = Math.max(0, Number(d.qty_retur || 0));
           const q = Math.max(1, Number(d.qty || 1));
+          const grossLine = Math.max(0, q * Number(d.harga_jual || 0));
+          const itemDiscLine = Math.min(grossLine > 0 ? grossLine : Infinity, Math.max(0, Number(d.diskon_item || 0)));
           const sub = Number(d.subtotal_item !== undefined && d.subtotal_item !== null && d.subtotal_item !== ''
             ? d.subtotal_item
-            : Math.max(0, (q * Number(d.harga_jual || 0)) - Number(d.diskon_item || 0)));
-          const partRet = rq > 0 ? Math.round((sub * Math.min(q, rq)) / q) : 0;
+            : Math.max(0, grossLine - itemDiscLine));
+          const grossBase = grossLine > 0 ? grossLine : (sub + itemDiscLine);
+          const fracRet = rq > 0 ? (Math.min(q, rq) / q) : 0;
+          const partRet = rq > 0 ? Math.round(sub * fracRet) : 0;
+          const partGrossRet = rq > 0 ? Math.round(grossBase * fracRet) : 0;
           retSub += partRet;
           remSub += Math.max(0, sub - partRet);
+          remGross += Math.max(0, grossBase - partGrossRet);
         });
       if (retSub > 0) {
         const curGrand = Math.max(0, Number(p.grand_total || 0));
         const curSub = Math.max(0, Number(p.subtotal || 0));
-        if (stUp === 'RETUR_SEBAGIAN' && remSub > 0 && curGrand > 0 && curSub > 0 && Math.abs(curSub - remSub) <= 5) {
+        const matchesRemGross = remGross > 0 && Math.abs(curSub - remGross) <= 5;
+        const matchesRemSub = remSub > 0 && Math.abs(curSub - remSub) <= 5;
+        if (stUp === 'RETUR_SEBAGIAN' && remSub > 0 && curGrand > 0 && curSub > 0 && (matchesRemGross || matchesRemSub)) {
           return Math.round(curGrand * (retSub / remSub));
         }
         return retSub;
@@ -7138,6 +7156,36 @@
       return merged;
     } catch (e) { return []; }
   }
+  function _sortCashDrawerTxByTgl(arr) {
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .map((tx, idx) => {
+        const rawTgl = tx && (tx.tgl || tx.tanggal || tx.created_at || tx.timestamp);
+        const ms = rawTgl ? Date.parse(String(rawTgl)) : 0;
+        return { tx, idx, ts: Number.isFinite(ms) ? ms : 0 };
+      })
+      .sort((a, b) => (a.ts !== b.ts ? a.ts - b.ts : a.idx - b.idx))
+      .map((w) => w.tx);
+  }
+  function _groupAndTrimCashDrawerTxByBranch(arr, defaultBr) {
+    const defBr = String(defaultBr || 'ONS-01').trim() || 'ONS-01';
+    const byBr = new Map();
+    (Array.isArray(arr) ? arr : []).forEach((tx) => {
+      if (!tx || typeof tx !== 'object') return;
+      const b = String(tx.cabang_id || defBr).trim() || defBr;
+      const finalBr = b.toUpperCase() === 'ALL' ? defBr : b;
+      const normTx = tx.cabang_id === finalBr ? tx : Object.assign({}, tx, { cabang_id: finalBr });
+      if (!byBr.has(finalBr)) byBr.set(finalBr, []);
+      byBr.get(finalBr).push(normTx);
+    });
+    const combinedRaw = [];
+    byBr.forEach((arrBr, brKey) => {
+      const trimmedBr = _sortCashDrawerTxByTgl(arrBr).slice(-200);
+      byBr.set(brKey, trimmedBr);
+      trimmedBr.forEach((it) => combinedRaw.push(it));
+    });
+    return { byBr, combined: _sortCashDrawerTxByTgl(combinedRaw) };
+  }
   function _saveCashDrawerTx(list) {
     const st = S() && S().AppState;
     if (st && st._isLocalBackupPreview) return false;
@@ -7148,7 +7196,7 @@
       const role = String((st && st.user && st.user.role) || '').trim();
       const rawArr = Array.isArray(list) ? list : [];
       if (!isAll) {
-        const tagged = rawArr
+        const tagged = _sortCashDrawerTxByTgl(rawArr
           .filter((tx) => tx && typeof tx === 'object')
           .map((tx) => {
             const txCab = String(tx.cabang_id || scopeBr).trim() || scopeBr;
@@ -7156,7 +7204,7 @@
               ? tx
               : Object.assign({}, tx, { cabang_id: txCab.toUpperCase() === 'ALL' ? scopeBr : txCab });
           })
-          .filter((tx) => sameCabang_(tx, scopeBr))
+          .filter((tx) => sameCabang_(tx, scopeBr)))
           .slice(-200);
         localStorage.setItem(CASH_DRAWER_TX_KEY + '__' + scopeBr, JSON.stringify(tagged));
         if (role && role !== 'Pemilik') {
@@ -7170,7 +7218,8 @@
               existingOther = pEx.filter((x) => x && typeof x === 'object' && x.cabang_id && String(x.cabang_id).trim() !== scopeBr);
             }
           } catch (_) {}
-          localStorage.setItem(CASH_DRAWER_TX_KEY, JSON.stringify(existingOther.concat(tagged).slice(-200)));
+          const groupedSingle = _groupAndTrimCashDrawerTxByBranch(existingOther.concat(tagged), defBr);
+          localStorage.setItem(CASH_DRAWER_TX_KEY, JSON.stringify(groupedSingle.combined));
         }
         return true;
       }
@@ -7180,15 +7229,10 @@
           const c = String(tx.cabang_id || '').trim();
           if (c && c.toUpperCase() !== 'ALL') return tx;
           return Object.assign({}, tx, { cabang_id: defBr });
-        })
-        .slice(-200);
-      localStorage.setItem(CASH_DRAWER_TX_KEY, JSON.stringify(taggedAll));
-      const byBr = new Map();
-      taggedAll.forEach((tx) => {
-        const b = String(tx.cabang_id || defBr).trim() || defBr;
-        if (!byBr.has(b)) byBr.set(b, []);
-        byBr.get(b).push(tx);
-      });
+        });
+      const groupedAll = _groupAndTrimCashDrawerTxByBranch(taggedAll, defBr);
+      const byBr = groupedAll.byBr;
+      localStorage.setItem(CASH_DRAWER_TX_KEY, JSON.stringify(groupedAll.combined));
       if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
         const pfxSave = CASH_DRAWER_TX_KEY + '__';
         const staleBrKeys = [];
@@ -7203,7 +7247,7 @@
         });
       }
       byBr.forEach((arrBr, brKey) => {
-        localStorage.setItem(CASH_DRAWER_TX_KEY + '__' + brKey, JSON.stringify(arrBr.slice(-200)));
+        localStorage.setItem(CASH_DRAWER_TX_KEY + '__' + brKey, JSON.stringify(arrBr));
       });
       return true;
     } catch (e) {
@@ -8203,9 +8247,13 @@
         }
         return false;
       }
-      const cleanCarts = parsed.carts.map((c, idx) => Object.assign(_createDefaultPosCart(idx + 1), c || {}, {
-        items: Array.isArray(c && c.items) ? c.items : []
-      }));
+      const cleanCarts = parsed.carts.map((c, idx) => {
+        const normCart = Object.assign(_createDefaultPosCart(idx + 1), c || {}, {
+          items: Array.isArray(c && c.items) ? c.items : []
+        });
+        _syncPosCartDiscBounds(normCart);
+        return normCart;
+      });
       st.carts = cleanCarts;
       st.activeCartIdx = Math.max(0, Math.min(Number(parsed.activeCartIdx || 0), cleanCarts.length - 1));
       return true;
@@ -9013,6 +9061,8 @@
       cart.channel = 'Toko Fisik';
       cart.kode_eksternal = '';
       cart.catatan = '';
+      cart.held_note = '';
+      cart.held_at = '';
     }
     S().closeModal();
     _savePosCartsSafe();
@@ -9108,6 +9158,7 @@
     const prevDiscGlobal = Number(cart.diskon_global || 0);
     cart.items.splice(idx, 1);
     _syncPosCartDiscBounds(cart);
+    const postRemoveDiscInput = Number(cart.diskon_input || 0);
     _markPosCartMutated(cart);
     _savePosCartsSafe();
     const expectedCart = cart;
@@ -9128,7 +9179,7 @@
           }
           _markPosCartMutated(expectedCart);
           expectedCart.items.splice(Math.min(idx, expectedCart.items.length), 0, item);
-          if ((expectedCart.diskon_mode || 'RP') === prevDiscMode && Number(expectedCart.diskon_input || 0) === 0 && prevDiscInput > 0) {
+          if ((expectedCart.diskon_mode || 'RP') === prevDiscMode && Number(expectedCart.diskon_input || 0) === postRemoveDiscInput && prevDiscInput > postRemoveDiscInput) {
             expectedCart.diskon_input = prevDiscInput;
             expectedCart.diskon_global = prevDiscGlobal;
           }
@@ -10323,21 +10374,45 @@
         <div>NMID / QRIS Apotek belum diatur di <b>Pengaturan &rarr; Profil Bisnis</b>. Gunakan mesin QRIS/EDC kasir fisik atau lengkapi NMID terlebih dahulu.</div>
       </div>`;
     }
-    const profQr = (S().getStoreProfile ? S().getStoreProfile() : {}) || {};
-    const cfgQr = (S().getStoreSettings ? S().getStoreSettings() : {}) || {};
-    const rawNmid = String(profQr.qris_nmid || cfgQr.qris_nmid || '').trim();
+    const mc = S().getQrisMerchantConfig ? S().getQrisMerchantConfig() : null;
+    const rawNmid = mc ? String(mc.nmid || '').trim() : String(((S().getStoreProfile ? S().getStoreProfile() : {}) || {}).qris_nmid || '').trim();
     const isValidNmid = Boolean(rawNmid && rawNmid !== 'ID1020000000001' && !/^0+$/.test(rawNmid));
     const nmidBadge = isValidNmid ? `NMID: ${S().esc(rawNmid)}` : 'QRIS Terkonfigurasi';
+    let qrSvgHtml = '';
+    let qrErrMsg = '';
+    try {
+      qrSvgHtml = S().renderSvgQr ? S().renderSvgQr(qrisPayload, 175) : '';
+    } catch (qrErr) {
+      qrErrMsg = (qrErr && qrErr.message) ? String(qrErr.message) : 'Data QRIS melebihi kapasitas maksimum QR Code.';
+    }
+    if (!qrSvgHtml || qrErrMsg) {
+      return `<div class="p-3 rounded-xl border border-red-500/40 bg-red-500/10 text-xs text-red-700 dark:text-red-300 space-y-1 text-left">
+        <div class="font-bold">Gagal Membuat QR Code QRIS</div>
+        <div>${S().esc(qrErrMsg || 'Data QRIS melebihi kapasitas maksimum QR Code.')} Periksa <b>Payload QRIS Statis</b> di Pengaturan &rarr; Profil Bisnis atau gunakan mesin QRIS/EDC fisik.</div>
+      </div>`;
+    }
     const netAmt = Math.max(0, Math.round(Number(amount || 0)));
     const qrisLabel = netAmt >= 1
       ? `QRIS Dinamis EMVCo BI — Nominal Tepat <span id="posQrisAmtSpan" class="font-mono-num">${S().rp(netAmt)}</span>`
       : `QRIS Statis Merchant — Tagihan <span id="posQrisAmtSpan" class="font-mono-num">${S().rp(0)}</span>`;
     return `
-      <div class="flex justify-center">${S().renderSvgQr(qrisPayload, 175)}</div>
+      <div class="flex justify-center">${qrSvgHtml}</div>
       <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-mono-num font-bold">${nmidBadge}</div>
       <div class="text-xs font-bold text-emerald-600">${qrisLabel}</div>
       <div class="text-[11px]" style="color:var(--ons-text-soft)">Minta pasien scan QR di atas melalui m-Banking / e-Wallet, lalu konfirmasi pembayaran masuk.</div>
     `;
+  }
+
+  function _calcPosMaxRedeemInfo(cart, member) {
+    const tots = computePosCartTotals(cart, 0);
+    const maxRedeemRp = Math.max(
+      0,
+      Number(tots.subAfterItemDisc || 0) - Number(tots.diskonGlobal || 0) + Number(tots.totalBiayaTambahan || 0)
+    );
+    const cartMaxPoin = Math.floor(maxRedeemRp / 100);
+    const memberPoin = member ? Math.max(0, Math.floor(Number(member.poin_loyalitas || 0))) : 0;
+    const maxRedeemPoin = member ? Math.min(memberPoin, cartMaxPoin) : 0;
+    return { tots, maxRedeemRp, cartMaxPoin, memberPoin, maxRedeemPoin };
   }
 
   global.openPosCheckoutModal = (metode, total, forceSupervisorPin) => {
@@ -10399,7 +10474,8 @@
     });
     const requiresApjAuth = Boolean(cdss.needsApjPin || isBelowHpp || isOverKasirDisc || hasLowerCustomPrice || hasOverdueDebt || forceSupervisorPin);
     const member = S().AppState.members.find((m) => m.id_member === cart.id_member);
-    const maxRedeemPoin = member ? Math.min(Number(member.poin_loyalitas || 0), Math.floor(total / 100)) : 0;
+    const maxRedeemInfo = _calcPosMaxRedeemInfo(cart, member);
+    const maxRedeemPoin = maxRedeemInfo.maxRedeemPoin;
     const invPreview = 'INV-' + (S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date())).replace(/-/g, '') + '-POS';
     global._posModalInvPreview = invPreview;
     const totalQty = cart.items.reduce((s, it) => s + Number(it.qty || 0), 0);
@@ -10609,11 +10685,35 @@
     </div>`, '540px');
   };
 
+  function _getEffectiveModalRedeemCap(cart, inp) {
+    const attrMax = (inp && inp.max !== undefined && inp.max !== '')
+      ? Math.max(0, Math.floor(Number(inp.max) || 0))
+      : Infinity;
+    if (!cart || !Array.isArray(cart.items) || !cart.items.length) {
+      return attrMax;
+    }
+    const stNow = S() && S().AppState;
+    const member = (stNow && Array.isArray(stNow.members))
+      ? stNow.members.find((m) => m.id_member === cart.id_member)
+      : null;
+    const info = _calcPosMaxRedeemInfo(cart, member);
+    const cartCeiling = member ? info.maxRedeemPoin : info.cartMaxPoin;
+    return Math.min(cartCeiling, attrMax);
+  }
+
   function _getModalNetTotal(baseTotal) {
-    const pts = Math.max(0, Math.floor(Number((document.getElementById('posRedeemPoinInp') || {}).value || 0)));
+    const inp = document.getElementById('posRedeemPoinInp');
+    const rawPts = Math.max(0, Math.floor(Number((inp && inp.value) || 0)));
     const cart = typeof getPosActiveCart === 'function' ? getPosActiveCart() : null;
-    if (cart && pts > 0) return computePosCartTotals(cart, pts * 100).grandTotal;
-    return Math.max(0, Number(baseTotal || 0) - pts * 100);
+    const capPts = _getEffectiveModalRedeemCap(cart, inp);
+    const pts = Math.min(rawPts, capPts);
+    if (cart && Array.isArray(cart.items) && cart.items.length && pts > 0) {
+      return computePosCartTotals(cart, pts * 100).grandTotal;
+    }
+    if (baseTotal !== undefined && baseTotal !== null && Number.isFinite(Number(baseTotal))) {
+      return Math.max(0, Number(baseTotal) - pts * 100);
+    }
+    return cart ? computePosCartTotals(cart, 0).grandTotal : 0;
   }
 
   global.onPosModalRedeemChange = (baseTotal, normalizeEmpty) => {
@@ -10621,7 +10721,11 @@
     if (inp) {
       const rawStr = String(inp.value == null ? '' : inp.value);
       const trimmed = rawStr.trim();
-      const maxPts = Number(inp.max || 0);
+      const cart = typeof getPosActiveCart === 'function' ? getPosActiveCart() : null;
+      const capPts = _getEffectiveModalRedeemCap(cart, inp);
+      if (cart && Array.isArray(cart.items) && cart.items.length && Number.isFinite(capPts)) {
+        inp.max = String(capPts);
+      }
       let pts = 0;
       if (trimmed === '') {
         pts = 0;
@@ -10629,8 +10733,8 @@
       } else {
         const parsed = Number(trimmed);
         pts = Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
-        if (maxPts > 0 && pts > maxPts) { pts = maxPts; }
-        if (rawStr !== String(pts) && (normalizeEmpty === true || !Number.isFinite(parsed) || parsed < 0 || (maxPts > 0 && parsed > maxPts) || parsed !== pts)) {
+        if (Number.isFinite(capPts) && pts > capPts) { pts = capPts; }
+        if (rawStr !== String(pts) && (normalizeEmpty === true || !Number.isFinite(parsed) || parsed < 0 || (Number.isFinite(capPts) && parsed > capPts) || parsed !== pts)) {
           inp.value = String(pts);
         }
       }
@@ -10786,7 +10890,10 @@
       const cegahRugi = hppBox.getAttribute('data-cegah-rugi') !== '0';
       const seeCost = hppBox.getAttribute('data-see-cost') === '1';
       const cartModal = typeof getPosActiveCart === 'function' ? getPosActiveCart() : null;
-      const ptsModal = Math.max(0, Math.floor(Number((document.getElementById('posRedeemPoinInp') || {}).value || 0)));
+      const redeemInpModal = document.getElementById('posRedeemPoinInp');
+      const rawPtsModal = Math.max(0, Math.floor(Number((redeemInpModal || {}).value || 0)));
+      const capPtsModal = _getEffectiveModalRedeemCap(cartModal, redeemInpModal);
+      const ptsModal = Math.min(rawPtsModal, capPtsModal);
       let netRevModal;
       if (cartModal && Array.isArray(cartModal.items) && cartModal.items.length) {
         const modalTots = computePosCartTotals(cartModal, ptsModal * 100);
@@ -10863,12 +10970,21 @@
     let apjOverride = '';
     let verifiedSupervisorPin = '';
 
-    const rawCartTotals = computePosCartTotals(cart, 0);
-    const maxAllowedPoin = member ? Math.min(Math.max(0, Number(member.poin_loyalitas || 0)), Math.floor(rawCartTotals.grandTotal / 100)) : 0;
-    const redeemPoin = Math.min(maxAllowedPoin, Math.max(0, Math.floor(Number((document.getElementById('posRedeemPoinInp') || {}).value || 0))));
+    const maxRedeemInfoChk = _calcPosMaxRedeemInfo(cart, member);
+    const maxAllowedPoin = maxRedeemInfoChk.maxRedeemPoin;
+    const redeemInpEl = document.getElementById('posRedeemPoinInp');
+    const reqRedeemPoinRaw = Math.max(0, Math.floor(Number((redeemInpEl || {}).value || 0)));
+    const redeemPoin = Math.min(maxAllowedPoin, reqRedeemPoinRaw);
+    if (redeemInpEl && reqRedeemPoinRaw > maxAllowedPoin) {
+      redeemInpEl.value = String(redeemPoin);
+      const discInfoEl = document.getElementById('posRedeemDiscInfo');
+      if (discInfoEl) discInfoEl.textContent = 'Potongan poin: ' + S().rp(redeemPoin * 100);
+    }
     const poinDiskonRp = redeemPoin * 100;
     const tots = computePosCartTotals(cart, poinDiskonRp);
-    const grandTotal = poinDiskonRp > 0 ? tots.grandTotal : Number(baseGrandTotal || tots.grandTotal);
+    const grandTotal = poinDiskonRp > 0
+      ? tots.grandTotal
+      : Number((baseGrandTotal !== undefined && baseGrandTotal !== null && Number.isFinite(Number(baseGrandTotal))) ? baseGrandTotal : tots.grandTotal);
     const waTarget = ((document.getElementById('posWaStrukTarget') || {}).value || (member && member.no_hp) || '').trim();
 
     const seeCostChk = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
@@ -11774,6 +11890,7 @@
    * #2 Backup Data 1-Klik ke File JSON (dapat di-restore di Pengaturan -> Brankas)
    */
   global.runQuickBackupNow = () => {
+    if (_isPreviewReadOnlyPos()) return;
     try {
       if (!S().downloadFullBackupJson) return global.toast('Modul backup belum tersedia.', 'warn');
       const res = S().downloadFullBackupJson();

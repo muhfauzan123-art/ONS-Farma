@@ -440,6 +440,16 @@
     return nm ? ('NM:' + nm) : '';
   }
 
+  function _comparePemDesc(a, b) {
+    const ta = _parsePemTsMs((a && (a.tanggal || a.created_at)) || '');
+    const tb = _parsePemTsMs((b && (b.tanggal || b.created_at)) || '');
+    if (tb !== ta) return tb - ta;
+    const ca = _parsePemTsMs((a && a.created_at) || '');
+    const cb = _parsePemTsMs((b && b.created_at) || '');
+    if (cb !== ca) return cb - ca;
+    return 0;
+  }
+
   function getPatientHistory(recOrKey) {
     const all = (S().AppState && S().AppState.pemeriksaanPasien) || [];
     const targetKey = typeof recOrKey === 'string' && /^(MBR|WA|NM):/.test(recOrKey)
@@ -448,12 +458,7 @@
     if (!targetKey) return [];
     return all.filter((x) => getPatientKey(x) === targetKey)
       .slice()
-      .sort((a, b) => {
-        const tb = _parsePemTsMs(b.tanggal || b.created_at);
-        const ta = _parsePemTsMs(a.tanggal || a.created_at);
-        if (tb !== ta) return tb - ta;
-        return 0;
-      });
+      .sort(_comparePemDesc);
   }
 
   function getPreviousCheckup(rec) {
@@ -751,12 +756,7 @@
   };
 
   function getFilteredRecords(subTab) {
-    const all = (S().AppState.pemeriksaanPasien || []).slice().sort((a, b) => {
-      const tb = _parsePemTsMs(b.tanggal || b.created_at);
-      const ta = _parsePemTsMs(a.tanggal || a.created_at);
-      if (tb !== ta) return tb - ta;
-      return 0;
-    });
+    const all = (S().AppState.pemeriksaanPasien || []).slice().sort(_comparePemDesc);
     const q = searchQ.trim().toLowerCase();
     const todayIso = _todayIso();
 
@@ -2186,7 +2186,15 @@
       if (namaEl && namaEl.focus) namaEl.focus();
       return;
     }
-    const hasAny = (Number(draft.tensi_sistol || 0) > 0 && Number(draft.tensi_diastol || 0) > 0) ||
+    const sistolVal = Number(draft.tensi_sistol || 0);
+    const diastolVal = Number(draft.tensi_diastol || 0);
+    if ((sistolVal > 0) !== (diastolVal > 0)) {
+      global.toast('Tekanan darah tidak lengkap: isi kedua nilai Sistolik dan Diastolik (mmHg).', 'err');
+      const bpFocus = document.getElementById(sistolVal > 0 ? 'chkDiastol' : 'chkSistol');
+      if (bpFocus && bpFocus.focus) bpFocus.focus();
+      return;
+    }
+    const hasAny = (sistolVal > 0 && diastolVal > 0) ||
       Number(draft.nadi_bpm || 0) > 0 ||
       Number(draft.gula_darah || 0) > 0 || Number(draft.kolesterol_total || 0) > 0 || Number(draft.asam_urat || 0) > 0;
     if (!hasAny) {
@@ -2296,6 +2304,16 @@
     }
   }
 
+  function _resolveWriteBranchPem(rec) {
+    const st = (S() && S().AppState) || {};
+    const defBrPem = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const _cleanCabPem = (v) => {
+      const s = String(v || '').trim();
+      return (s && s.toUpperCase() !== 'ALL') ? s : '';
+    };
+    return _cleanCabPem(rec && rec.cabang_id) || _cleanCabPem(st.cabangId) || _cleanCabPem(st.user && st.user.cabang_id) || defBrPem;
+  }
+
   global.catatSoapDariPemeriksaan = async (idPeriksa, silentMode) => {
     const canSoap = S().canAccessView ? S().canAccessView('klinis') : ['Pemilik', 'APJ'].includes(S().getRole ? S().getRole() : '');
     if (!canSoap) {
@@ -2304,6 +2322,7 @@
     }
     const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
     if (!rec) return { ok: false, error: 'Data pemeriksaan tidak ditemukan.' };
+    const recCab = _resolveWriteBranchPem(rec);
     const ev = evalPemeriksaanStatus(rec);
     const objMetrics = [
       rec.tensi_sistol ? ('TD ' + rec.tensi_sistol + '/' + rec.tensi_diastol + ' mmHg') : '',
@@ -2315,6 +2334,7 @@
 
     try {
       const res = await API().callApi('klinis.save', {
+        cabang_id: recCab,
         pasien_id: rec.id_member || rec.id_periksa,
         nama_pasien: rec.nama_pasien,
         no_wa_pasien: rec.no_wa || '',
@@ -2322,7 +2342,7 @@
         layanan_jenis: 'KONSELING_POCT',
         cdss_warning: ev.tingkat_risiko === 'KRISIS_RUJUK' ? ev.red_flag_reasons.join('; ') : ('Risiko: ' + metaRiskBadge(ev.tingkat_risiko).label),
         soap_notes: 'S: ' + (rec.keluhan_catatan || 'Cek kesehatan rutin') + ' | O: ' + objMetrics + (rec.riwayat_terapi ? (' (Terapi: ' + rec.riwayat_terapi + ')') : '') + ' | A: ' + metaRiskBadge(ev.tingkat_risiko).label + ' | P: ' + (rec.saran_apoteker || '-') + (rec.tgl_kontrol ? (' | Kontrol: ' + rec.tgl_kontrol) : '')
-      }, { isWrite: true });
+      }, { isWrite: true, cabang_id: recCab });
       if (res && res.item && Array.isArray(S().AppState.rekamKlinis)) {
         _upsertPemArrByIds(S().AppState.rekamKlinis, res.item, ['id_klinis', 'id_rekam'], true);
       }
@@ -2355,13 +2375,7 @@
     if (rec.status_asam_urat && rec.status_asam_urat !== 'NORMAL') notes.push('Asam Urat');
 
     _setPemBtnsBusy("daftarkanMemberDariPemeriksaan('" + idPeriksa + "'", true);
-    const st = S().AppState || {};
-    const defBrPem = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
-    const _cleanCabPem = (v) => {
-      const s = String(v || '').trim();
-      return (s && s.toUpperCase() !== 'ALL') ? s : '';
-    };
-    const recCab = _cleanCabPem(rec && rec.cabang_id) || _cleanCabPem(st.cabangId) || _cleanCabPem(st.user && st.user.cabang_id) || defBrPem;
+    const recCab = _resolveWriteBranchPem(rec);
     try {
       const mRes = await API().callApi('member.save', {
         cabang_id: recCab,
@@ -2934,12 +2948,51 @@
       cancelText: 'Tidak'
     });
     if (!ok) return;
+    const targetRec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa) || null;
+    const recCab = targetRec ? _resolveWriteBranchPem(targetRec) : '';
     _setPemBtnsBusy("deletePemeriksaanRecord('" + idPeriksa + "'", true);
     try {
-      await API().callApi('pemeriksaan.delete', { id_periksa: idPeriksa }, { isWrite: true });
+      const res = await API().callApi(
+        'pemeriksaan.delete',
+        { id_periksa: idPeriksa },
+        recCab ? { isWrite: true, cabang_id: recCab } : { isWrite: true }
+      );
       S().AppState.pemeriksaanPasien = (S().AppState.pemeriksaanPasien || []).filter((x) => x.id_periksa !== idPeriksa);
+      const revRows = res && res.reversal_jurnal
+        ? (Array.isArray(res.reversal_jurnal) ? res.reversal_jurnal : [res.reversal_jurnal])
+        : [];
+      if (revRows.length && Array.isArray(S().AppState.jurnalKeuangan)) {
+        revRows.forEach((rj) => {
+          if (rj && typeof rj === 'object') {
+            _upsertPemArrByIds(S().AppState.jurnalKeuangan, rj, ['id_jurnal'], true);
+          }
+        });
+      }
+      const updatedMember = res && (res.member || res.updated_member);
+      if (updatedMember && updatedMember.id_member && Array.isArray(S().AppState.members)) {
+        _upsertPemArrByIds(S().AppState.members, updatedMember, ['id_member'], false);
+      } else if (Array.isArray(S().AppState.members)) {
+        S().AppState.members.forEach((m) => {
+          if (!m || !m.riwayat_skrining_json) return;
+          const matchesId = targetRec && targetRec.id_member && m.id_member === targetRec.id_member;
+          if (!matchesId && String(m.riwayat_skrining_json).indexOf(idPeriksa) === -1) return;
+          try {
+            const parsedHist = typeof m.riwayat_skrining_json === 'string'
+              ? JSON.parse(m.riwayat_skrining_json)
+              : m.riwayat_skrining_json;
+            if (Array.isArray(parsedHist)) {
+              const filtered = parsedHist.filter((entry) => !entry || entry.id_periksa !== idPeriksa);
+              m.riwayat_skrining_json = JSON.stringify(filtered);
+            }
+          } catch (_) {}
+        });
+      }
       global.toast('Data pemeriksaan dihapus.', 'ok');
-      global.renderActiveView();
+      if (!(S().AppState && S().AppState._isLocalBackupPreview) && typeof global.syncAfterWrite === 'function') {
+        await global.syncAfterWrite();
+      } else if (typeof global.renderActiveView === 'function') {
+        global.renderActiveView();
+      }
     } catch (e) {
       global.toast(e.message || 'Gagal menghapus data pemeriksaan.', 'err');
     } finally {

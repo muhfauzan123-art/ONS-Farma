@@ -123,6 +123,35 @@
     const recCab = String(rec.cabang_id || defBr).trim() || defBr;
     return recCab === curCab;
   }
+  function _resolveNonAllBranchInv(st, preferCab) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const activeBranches = (S() && typeof S().getActiveBranches === 'function')
+      ? (S().getActiveBranches() || []).map((b) => String(b || '').trim()).filter((b) => b && b.toUpperCase() !== 'ALL')
+      : [];
+    const pref = String(preferCab || '').trim();
+    if (pref && pref.toUpperCase() !== 'ALL') return pref;
+    const stCab = String((st && st.cabangId) || '').trim();
+    if (stCab && stCab.toUpperCase() !== 'ALL') return stCab;
+    return activeBranches[0] || defBr;
+  }
+  function _getBranchSellableStokInv(st, idObat, branchId) {
+    const curCab = String((st && st.cabangId) || '').trim();
+    const tgtBr = String(branchId || '').trim();
+    if (!tgtBr || tgtBr.toUpperCase() === 'ALL' || (curCab && curCab.toUpperCase() !== 'ALL' && tgtBr === curCab)) {
+      return S().getSellableStok ? Number(S().getSellableStok(idObat) || 0) : 0;
+    }
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const batches = (st && Array.isArray(st.stokBatch)) ? st.stokBatch : [];
+    const isExp = S() && typeof S().isBatchExpired === 'function' ? S().isBatchExpired : (() => false);
+    return batches.reduce((sum, b) => {
+      if (!b || String(b.id_obat || '') !== String(idObat || '')) return sum;
+      if (String(b.status_batch || 'AKTIF') !== 'AKTIF') return sum;
+      if (isExp(b.tgl_kadaluarsa)) return sum;
+      const bCab = String(b.cabang_id || defBr).trim() || defBr;
+      if (bCab !== tgtBr) return sum;
+      return sum + Math.max(0, Number(b.qty_sisa || 0));
+    }, 0);
+  }
   const _isCanceledBatchInv = (b) => ['DIBATALKAN', 'BATAL'].includes(String((b && b.status_batch) || '').trim().toUpperCase());
   const _isKonsinyasiFlagInv = (rec) => {
     if (!rec || typeof rec !== 'object') return false;
@@ -5266,8 +5295,12 @@
   };
 
   global.openObatKartuStok = (idObat) => {
+    mutasiPage = 1;
     if (global.setMutasiFilterObat) global.setMutasiFilterObat(idObat);
     if (global.navigateView) global.navigateView('gudang', 'kartu-stok');
+    if (typeof global.refreshMutasiStokServer === 'function') {
+      Promise.resolve(global.refreshMutasiStokServer({ silent: true, idObat: idObat })).catch(() => {});
+    }
   };
 
   global.toggleObatStatusJual = async (idObat) => {
@@ -6647,11 +6680,12 @@
     const o = (S().AppState.masterObat || []).find((x) => x.id_obat === idObat);
     if (!o) return false;
     const inpPrice = _getSimEl('simPriceInp_', idObat);
-    const newPrice = Number(inpPrice ? inpPrice.value : 0);
+    const rawPriceStr = String(inpPrice ? inpPrice.value : '').trim();
+    const newPrice = rawPriceStr === '' ? NaN : Number(rawPriceStr);
 
-    if (newPrice <= 0) {
+    if (!Number.isFinite(newPrice) || newPrice <= 0) {
       if (global.toast) global.toast('Masukkan nominal harga jual yang valid.', 'err');
-      return;
+      return false;
     }
 
     const oldPrice = o.harga_umum || 0;
@@ -7712,7 +7746,7 @@
                     </div>
                     <div>
                       <label class="font-bold block mb-1" for="wInitQty">Qty Masuk (Satuan Dasar) <span class="text-red-500">*</span></label>
-                      <input id="wInitQty" type="number" min="1" class="${inpCls} font-mono-num font-bold text-emerald-600" placeholder="Cth: 100"/>
+                      <input id="wInitQty" type="number" min="1" step="1" class="${inpCls} font-mono-num font-bold text-emerald-600" placeholder="Cth: 100"/>
                     </div>
                     <div>
                       <label class="font-semibold block mb-1" for="wInitFaktur">No. Faktur PBF <span class="text-[10.5px] font-normal text-slate-400">(opsional)</span></label>
@@ -8429,6 +8463,7 @@
           el.classList.add('ring-2', 'ring-red-500');
           setTimeout(() => el.classList.remove('ring-2', 'ring-red-500'), 2500);
         }
+        return false;
       };
 
       const nama = val('wNamaDagang');
@@ -8469,12 +8504,13 @@
         const noBatch = val('wInitNoBatch');
         const rawEd = val('wInitEd');
         const normEd = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso(rawEd) : rawEd.slice(0, 10);
-        const qtyIn = Number(val('wInitQty') || 0);
+        const rawInitQtyStr = val('wInitQty');
+        const qtyIn = rawInitQtyStr === '' ? NaN : Number(rawInitQtyStr);
         const pbfBatch = val('wBatchPbf');
         const fakturBatch = val('wInitFaktur') || 'STOK-AWAL';
         if (!noBatch) return hlErr('wInitNoBatch', 'Nomor Batch pertama wajib diisi.');
         if (!normEd || !/^\d{4}-\d{2}-\d{2}$/.test(normEd)) return hlErr('wInitEd', 'Format Tanggal Kadaluarsa (ED) tidak valid.');
-        if (!(qtyIn > 0)) return hlErr('wInitQty', 'Qty Masuk stok awal harus lebih dari 0.');
+        if (!Number.isFinite(qtyIn) || !Number.isInteger(qtyIn) || qtyIn < 1) return hlErr('wInitQty', 'Qty Masuk stok awal harus berupa bilangan bulat positif (>= 1).');
         const edDays = typeof S().daysUntil === 'function' ? S().daysUntil(normEd) : 999;
         if (edDays < 0 && typeof window.onsConfirmAction === 'function') {
           const okEd = await window.onsConfirmAction({
@@ -8711,13 +8747,23 @@
     return rows;
   }
 
-  function _parseImportNum(raw, fallback) {
-    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : (fallback || 0);
+  function _isExcelErrorCellStr(raw) {
+    const s = String(raw === null || raw === undefined ? '' : raw).trim();
+    return /^#(DIV\/0!|VALUE!|REF!|N\/A|NAME\?|NUM!|NULL!|ERROR!|SPILL!|CALC!|GETTING_DATA)$/i.test(s);
+  }
+
+  function _parseImportNumCore(raw) {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
     let s = String(raw === null || raw === undefined ? '' : raw).trim();
-    if (!s || s === '-') return fallback || 0;
+    if (!s || s === '-') return undefined;
     if (s.startsWith("'")) s = s.slice(1).trim();
-    s = s.replace(/rp\.?\s*/gi, '').replace(/[^\d.,-]/g, '');
-    if (!s || s === '-') return fallback || 0;
+    if (!s || s === '-') return undefined;
+    if (/^[=#]/.test(s)) return null;
+    s = s.replace(/^rp\.?\s*/i, '').trim();
+    if (!s || s === '-') return undefined;
+    if (/^[=#]/.test(s)) return null;
+    s = s.replace(/,-$/, '');
+    if (!/^-?\d+(?:[.,]\d+)*$/.test(s)) return null;
     if (s.includes('.') && s.includes(',')) {
       if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
       else s = s.replace(/,/g, '');
@@ -8729,19 +8775,21 @@
       s = s.replace(',', '.');
     }
     const n = Number(s);
-    return Number.isFinite(n) ? n : (fallback || 0);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function _parseImportNum(raw, fallback) {
+    const n = _parseImportNumCore(raw);
+    if (n === undefined || n === null) return fallback !== undefined ? fallback : null;
+    return n;
   }
 
   function _parseImportNumOptional(raw) {
-    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
-    let s = String(raw === null || raw === undefined ? '' : raw).trim();
-    if (!s || s === '-') return null;
-    if (s.startsWith("'")) s = s.slice(1).trim();
-    s = s.replace(/rp\.?\s*/gi, '').replace(/[^\d.,-]/g, '');
-    if (!s || s === '-' || !/\d/.test(s)) return null;
-    const n = _parseImportNum(raw, 0);
-    return Number.isFinite(n) ? n : null;
+    const n = _parseImportNumCore(raw);
+    return (n === undefined || n === null) ? null : n;
   }
+  global._parseImportNum = _parseImportNum;
+  global._parseImportNumOptional = _parseImportNumOptional;
 
   function _normalizeImportHeader(rawH) {
     const clean = String(rawH || '').toLowerCase().trim()
@@ -9061,6 +9109,15 @@
       const headers = rows[headerIdx].map(_normalizeImportHeader);
       const presentCols = new Set(headers.filter(Boolean));
       const VALID_GOL = new Set(['BEBAS', 'TERBATAS', 'KERAS', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA', 'HERBAL', 'ALKES']);
+      const _parseStrictImpNumCell = (rawVal, rowName, colLabel) => {
+        const sVal = String(rawVal === null || rawVal === undefined ? '' : rawVal).trim();
+        if (!sVal || sVal === '-') return null;
+        const parsed = _parseImportNumOptional(rawVal);
+        if (parsed === null) {
+          throw new Error(`Baris "${rowName}": kolom ${colLabel} (${sVal}) tidak valid (bukan angka valid / error Excel / formula / satuan teks).`);
+        }
+        return parsed;
+      };
       importObatBuffer = rows.slice(headerIdx + 1)
         .filter((r) => r.some((v) => String(v || '').trim() !== ''))
         .map((r) => {
@@ -9072,6 +9129,13 @@
           });
           const nama = obj.nama_dagang || '';
           if (!nama || /^total\b/i.test(nama)) return null;
+          for (const h of headers) {
+            if (!h) continue;
+            const cellV = String(obj[h] || '').trim();
+            if (cellV && (_isExcelErrorCellStr(cellV) || /^=/.test(cellV))) {
+              throw new Error(`Baris "${nama}": kolom ${h} (${cellV}) mengandung error Excel atau formula yang belum dihitung.`);
+            }
+          }
 
           const hasSat1Col = presentCols.has('satuan_dasar') || presentCols.has('satuan_1');
           const hasSat2Col = presentCols.has('satuan_sedang') || presentCols.has('satuan_2');
@@ -9092,18 +9156,18 @@
           const sat3 = (hasSat3Col && rawSat3 && rawSat3 !== '-') ? rawSat3 : '';
 
           const rawRas2Val = obj.rasio_2 !== undefined && obj.rasio_2 !== '' ? obj.rasio_2 : obj.rasio_sedang;
-          const parsedRas2 = hasRas2Col ? _parseImportNumOptional(rawRas2Val) : null;
+          const parsedRas2 = hasRas2Col ? _parseStrictImpNumCell(rawRas2Val, nama, 'rasio_2') : null;
           const rawRas3Val = obj.rasio_3 !== undefined && obj.rasio_3 !== '' ? obj.rasio_3 : obj.rasio_besar;
-          const parsedRas3 = hasRas3Col ? _parseImportNumOptional(rawRas3Val) : null;
+          const parsedRas3 = hasRas3Col ? _parseStrictImpNumCell(rawRas3Val, nama, 'rasio_3') : null;
 
-          const parsedHpp = hasHppCol ? _parseImportNumOptional(obj.hpp_avg) : null;
-          const parsedHppLast = hasHppLastCol ? _parseImportNumOptional(obj.hpp_terakhir) : null;
+          const parsedHpp = hasHppCol ? _parseStrictImpNumCell(obj.hpp_avg, nama, 'hpp_avg') : null;
+          const parsedHppLast = hasHppLastCol ? _parseStrictImpNumCell(obj.hpp_terakhir, nama, 'hpp_terakhir') : null;
           const rawH1Val = obj.harga_jual_1 !== undefined && obj.harga_jual_1 !== '' ? obj.harga_jual_1 : obj.harga_umum;
-          const parsedH1 = hasH1Col ? _parseImportNumOptional(rawH1Val) : null;
+          const parsedH1 = hasH1Col ? _parseStrictImpNumCell(rawH1Val, nama, 'harga_jual_1') : null;
           const rawH2Val = obj.harga_jual_2 !== undefined && obj.harga_jual_2 !== '' ? obj.harga_jual_2 : (obj.harga_sedang !== undefined && obj.harga_sedang !== '' ? obj.harga_sedang : obj.harga_strip);
-          const parsedH2 = hasH2Col ? _parseImportNumOptional(rawH2Val) : null;
+          const parsedH2 = hasH2Col ? _parseStrictImpNumCell(rawH2Val, nama, 'harga_jual_2') : null;
           const rawH3Val = obj.harga_jual_3 !== undefined && obj.harga_jual_3 !== '' ? obj.harga_jual_3 : (obj.harga_besar !== undefined && obj.harga_besar !== '' ? obj.harga_besar : obj.harga_box);
-          const parsedH3 = hasH3Col ? _parseImportNumOptional(rawH3Val) : null;
+          const parsedH3 = hasH3Col ? _parseStrictImpNumCell(rawH3Val, nama, 'harga_jual_3') : null;
 
           const out = { nama_dagang: nama };
           if (presentCols.has('zat_aktif') && obj.zat_aktif && obj.zat_aktif !== '-') out.zat_aktif = obj.zat_aktif;
@@ -9174,27 +9238,27 @@
             out.harga_box = hJual3;
           }
           if (presentCols.has('harga_member')) {
-            const v = _parseImportNumOptional(obj.harga_member);
+            const v = _parseStrictImpNumCell(obj.harga_member, nama, 'harga_member');
             if (v !== null) out.harga_member = Math.max(0, v);
           }
           if (presentCols.has('harga_grosir')) {
-            const v = _parseImportNumOptional(obj.harga_grosir);
+            const v = _parseStrictImpNumCell(obj.harga_grosir, nama, 'harga_grosir');
             if (v !== null) out.harga_grosir = Math.max(0, v);
           }
           if (presentCols.has('min_qty_grosir')) {
-            const v = _parseImportNumOptional(obj.min_qty_grosir);
+            const v = _parseStrictImpNumCell(obj.min_qty_grosir, nama, 'min_qty_grosir');
             if (v !== null) out.min_qty_grosir = Math.max(1, v);
           }
           if (presentCols.has('harga_faskes')) {
-            const v = _parseImportNumOptional(obj.harga_faskes);
+            const v = _parseStrictImpNumCell(obj.harga_faskes, nama, 'harga_faskes');
             if (v !== null) out.harga_faskes = Math.max(0, v);
           }
           if (presentCols.has('stok_min')) {
-            const parsedMin = _parseImportNumOptional(obj.stok_min);
+            const parsedMin = _parseStrictImpNumCell(obj.stok_min, nama, 'stok_min');
             if (parsedMin !== null) out.stok_min = parsedMin > 0 ? parsedMin : '';
           }
           if (presentCols.has('stok_max')) {
-            const parsedMax = _parseImportNumOptional(obj.stok_max);
+            const parsedMax = _parseStrictImpNumCell(obj.stok_max, nama, 'stok_max');
             if (parsedMax !== null) out.stok_max = parsedMax > 0 ? parsedMax : '';
           }
           if (presentCols.has('pbf_utama') && obj.pbf_utama && obj.pbf_utama !== '-') out.pbf_utama = obj.pbf_utama;
@@ -9220,10 +9284,32 @@
       const seeCostImpPrev = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
       const warnMargin = seeCostImpPrev ? importObatBuffer.filter((x) => x.hpp_avg > 0 && x.harga_jual_1 > 0 && x.harga_jual_1 < x.hpp_avg).length : 0;
       const withStock = importObatBuffer.filter((x) => x.stok_awal > 0).length;
+      const kfaCounts = Object.create(null);
+      const nameCounts = Object.create(null);
+      importObatBuffer.forEach((x) => {
+        const kk = String(x.kode_kfa || '').trim().toLowerCase();
+        const nk = String(x.nama_dagang || '').trim().toLowerCase();
+        if (kk) kfaCounts[kk] = (kfaCounts[kk] || 0) + 1;
+        if (nk) nameCounts[nk] = (nameCounts[nk] || 0) + 1;
+      });
+      const dupLabels = [];
+      const dupRowFlags = importObatBuffer.map((x) => {
+        const kk = String(x.kode_kfa || '').trim().toLowerCase();
+        const nk = String(x.nama_dagang || '').trim().toLowerCase();
+        const dupKfa = Boolean(kk && kfaCounts[kk] > 1);
+        const dupName = Boolean(nk && nameCounts[nk] > 1);
+        if (dupKfa || dupName) {
+          const lbl = x.nama_dagang + (x.kode_kfa ? ' [' + x.kode_kfa + ']' : '');
+          if (dupLabels.length < 4 && !dupLabels.includes(lbl)) dupLabels.push(lbl);
+        }
+        return dupKfa || dupName;
+      });
+      const dupCount = dupRowFlags.filter(Boolean).length;
       box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="flex flex-wrap items-center gap-2">
             <span class="font-bold text-emerald-700 dark:text-emerald-400">&#9989; Terdeteksi ${importObatBuffer.length} produk valid</span>
             ${withStock ? `<span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">&#128230; ${withStock} item berisi stok awal</span>` : ''}
+            ${dupCount ? `<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/40">&#9888; ${dupCount} baris duplikat kode_kfa/nama_dagang (${S().esc(dupLabels.join(', '))})</span>` : ''}
           </div>
           ${warnMargin ? `<span class="text-amber-700 font-semibold">&#9888; ${warnMargin} item Harga Jual 1 &lt; HPP</span>` : ''}
         </div>
@@ -9238,9 +9324,9 @@
             <th class="text-right py-1 pr-2 text-emerald-700">Stok Awal</th>
             <th class="text-left py-1">Batch / ED</th>
           </tr></thead>
-          <tbody>${importObatBuffer.slice(0, 8).map((x, idx) => `<tr class="border-b" style="border-color:var(--ons-border)">
+          <tbody>${importObatBuffer.slice(0, 8).map((x, idx) => `<tr class="border-b ${dupRowFlags[idx] ? 'bg-amber-50 dark:bg-amber-950/30' : ''}" style="border-color:var(--ons-border)">
             <td class="py-1 pr-2 font-mono-num">${idx + 1}</td>
-            <td class="py-1 pr-2 font-semibold">${S().esc(x.nama_dagang)}</td>
+            <td class="py-1 pr-2 font-semibold">${S().esc(x.nama_dagang)}${dupRowFlags[idx] ? ' <span class="px-1 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">DUPLIKAT</span>' : ''}</td>
             <td class="py-1 pr-2" style="color:var(--ons-text-soft)">${S().esc(x.pabrikan || '-')}</td>
             <td class="py-1 pr-2">${x.satuan_1 || x.satuan_2 || x.satuan_3 ? S().esc(formatKonversiRasio(x.satuan_1, x.satuan_2, x.rasio_2, x.satuan_3, x.rasio_3)) : '-'}</td>
             ${seeCostImpPrev ? `<td class="py-1 pr-2 text-right font-mono-num">${x.hpp_avg !== undefined ? S().rp(x.hpp_avg) : '-'}</td>` : ''}
@@ -9288,9 +9374,57 @@
     }
 
     const totalItems = importObatBuffer.length;
-    // Chunking 25 item per batch: ukuran optimal untuk Google Apps Script (1-2s per call, bebas lock timeout 15s dan execution timeout 30s)
+    // Chunking 25 item per batch, sambil menjaga baris dengan kode_kfa/nama_dagang sama tetap di 1 chunk yang sama
     const CHUNK_SIZE = 25;
-    const totalChunks = Math.ceil(totalItems / CHUNK_SIZE);
+    const chunks = (() => {
+      const n = importObatBuffer.length;
+      const parent = Array.from({ length: n }, (_, i) => i);
+      const find = (x) => {
+        while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+        return x;
+      };
+      const union = (a, b) => {
+        const ra = find(a), rb = find(b);
+        if (ra !== rb) parent[rb] = ra;
+      };
+      const kfaFirst = Object.create(null);
+      const nameFirst = Object.create(null);
+      for (let i = 0; i < n; i++) {
+        const it = importObatBuffer[i];
+        const kk = String((it && it.kode_kfa) || '').trim().toLowerCase();
+        const nk = String((it && it.nama_dagang) || '').trim().toLowerCase();
+        if (kk) {
+          if (kfaFirst[kk] !== undefined) union(kfaFirst[kk], i);
+          else kfaFirst[kk] = i;
+        }
+        if (nk) {
+          if (nameFirst[nk] !== undefined) union(nameFirst[nk], i);
+          else nameFirst[nk] = i;
+        }
+      }
+      const groupMap = new Map();
+      for (let i = 0; i < n; i++) {
+        const root = find(i);
+        if (!groupMap.has(root)) groupMap.set(root, []);
+        groupMap.get(root).push(importObatBuffer[i]);
+      }
+      const outChunks = [];
+      let cur = [];
+      for (const grp of groupMap.values()) {
+        if (cur.length > 0 && cur.length + grp.length > CHUNK_SIZE) {
+          outChunks.push(cur);
+          cur = [];
+        }
+        cur.push(...grp);
+        if (cur.length >= CHUNK_SIZE) {
+          outChunks.push(cur);
+          cur = [];
+        }
+      }
+      if (cur.length > 0) outChunks.push(cur);
+      return outChunks;
+    })();
+    const totalChunks = chunks.length;
 
     if (btnSubmit) {
       btnSubmit.disabled = true;
@@ -9363,17 +9497,18 @@
     let totalInserted = 0;
     let totalUpdated = 0;
     let totalStockBatches = 0;
+    let totalSkippedExistingStok = 0;
     let totalProcessed = 0;
 
     for (let c = 0; c < totalChunks; c++) {
-      const startIdx = c * CHUNK_SIZE;
-      const endIdx = Math.min(startIdx + CHUNK_SIZE, totalItems);
-      const chunkItems = importObatBuffer.slice(startIdx, endIdx);
+      const chunkItems = chunks[c];
+      const chunkStartNum = totalProcessed + 1;
+      const chunkEndNum = totalProcessed + chunkItems.length;
       const chunkNumber = c + 1;
 
       if (sBat) sBat.textContent = `${chunkNumber} / ${totalChunks}`;
       if (pTitle) pTitle.textContent = `Memproses Batch ${chunkNumber} dari ${totalChunks} (${chunkItems.length} produk)...`;
-      addLog(`Mengirim Batch ${chunkNumber}/${totalChunks} (Item ${startIdx + 1}–${endIdx})...`);
+      addLog(`Mengirim Batch ${chunkNumber}/${totalChunks} (Item ${chunkStartNum}–${chunkEndNum})...`);
 
       let chunkSuccess = false;
       let lastErr = null;
@@ -9385,10 +9520,14 @@
           const ins = res.inserted !== undefined ? res.inserted : 0;
           const upd = res.updated !== undefined ? res.updated : 0;
           const stk = res.stock_batches_created !== undefined ? res.stock_batches_created : 0;
+          const skippedStok = Array.isArray(res && res.stok_awal_skipped_existing)
+            ? res.stok_awal_skipped_existing.length
+            : Math.max(0, Number((res && res.stok_awal_skipped_existing) || 0));
 
           totalInserted += ins;
           totalUpdated += upd;
           totalStockBatches += stk;
+          totalSkippedExistingStok += skippedStok;
           totalProcessed += chunkItems.length;
 
           const pct = Math.round((totalProcessed / totalItems) * 100);
@@ -9397,7 +9536,10 @@
           if (sProc) sProc.textContent = `${totalProcessed} / ${totalItems}`;
           if (sStk) sStk.textContent = `${totalStockBatches} Batch`;
 
-          addLog(`Batch ${chunkNumber} selesai! (${ins} baru, ${upd} update, ${stk} batch stok)`);
+          addLog(`Batch ${chunkNumber} selesai! (${ins} baru, ${upd} update, ${stk} batch stok${skippedStok > 0 ? `, ${skippedStok} stok_awal dilewati` : ''})`);
+          if (skippedStok > 0) {
+            addLog(`<span class="text-amber-600 dark:text-amber-400 font-bold">&#9888; ${skippedStok} baris stok_awal dilewati karena produk sudah ada di Master Obat (anti-duplikasi saldo awal).</span>`, true);
+          }
           chunkSuccess = true;
           break;
         } catch (e) {
@@ -9434,23 +9576,41 @@
       }
     }
 
-    // Selesai 100%!
+    // Selesai (atau selesai dengan catatan stok_awal dilewati)!
     if (pBar) pBar.style.width = '100%';
     if (pPct) pPct.textContent = '100%';
-    if (pTitle) pTitle.innerHTML = '<span class="text-emerald-600 dark:text-emerald-400 font-black">Import Selesai 100%!</span>';
-    addLog(`<b>Semua ${totalItems} produk berhasil diproses! Memperbarui data lokal...</b>`, true);
+    const hasSkippedStokWarn = totalSkippedExistingStok > 0;
+    if (pTitle) {
+      pTitle.innerHTML = hasSkippedStokWarn
+        ? `<span class="text-amber-600 dark:text-amber-400 font-black">Import Selesai dengan Catatan (${totalSkippedExistingStok} Stok Awal Dilewati)</span>`
+        : '<span class="text-emerald-600 dark:text-emerald-400 font-black">Import Selesai 100%!</span>';
+    }
+    addLog(
+      hasSkippedStokWarn
+        ? `<b class="text-amber-700 dark:text-amber-300">&#9888; ${totalProcessed} produk diproses (${totalInserted} baru, ${totalUpdated} diperbarui), namun ${totalSkippedExistingStok} stok_awal dilewati karena produk sudah terdaftar di Master Obat.</b>`
+        : `<b>Semua ${totalItems} produk berhasil diproses! Memperbarui data lokal...</b>`,
+      true
+    );
 
     if (btnSubmit) {
       btnSubmit.disabled = false;
-      btnSubmit.className = 'ons-btn ons-btn-emerald w-full min-h-[42px] font-bold text-sm shadow';
-      btnSubmit.innerHTML = `✓ Selesai (${totalProcessed} Produk Berhasil Diimport) - Tutup`;
+      btnSubmit.className = hasSkippedStokWarn
+        ? 'ons-btn ons-btn-amber w-full min-h-[42px] font-bold text-sm shadow'
+        : 'ons-btn ons-btn-emerald w-full min-h-[42px] font-bold text-sm shadow';
+      btnSubmit.innerHTML = hasSkippedStokWarn
+        ? `&#9888; Selesai dengan Catatan (${totalSkippedExistingStok} Stok Awal Dilewati) - Tutup`
+        : `✓ Selesai (${totalProcessed} Produk Berhasil Diimport) - Tutup`;
       btnSubmit.onclick = () => {
         S().closeModal();
       };
     }
 
     const stockMsg = totalStockBatches > 0 ? ` & ${totalStockBatches} batch stok awal masuk gudang` : '';
-    global.toast(`Import sukses! ${totalProcessed} produk berhasil diimport (${totalInserted} baru, ${totalUpdated} diperbarui)${stockMsg}.`, 'ok');
+    if (hasSkippedStokWarn) {
+      global.toast(`Import selesai dengan peringatan: ${totalProcessed} produk diproses (${totalInserted} baru, ${totalUpdated} diperbarui)${stockMsg}, namun ${totalSkippedExistingStok} stok_awal dilewati karena produk sudah ada di Master Obat.`, 'warn');
+    } else {
+      global.toast(`Import sukses! ${totalProcessed} produk berhasil diimport (${totalInserted} baru, ${totalUpdated} diperbarui)${stockMsg}.`, 'ok');
+    }
 
     try {
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -9459,24 +9619,26 @@
       }
     } catch (_) {}
 
-    // Auto-close modal setelah 2.2 detik agar pengguna melihat konfirmasi visual (hanya jika modal import yang sama masih aktif)
+    // Auto-close modal setelah 2.2 detik agar pengguna melihat konfirmasi visual (hanya jika tidak ada peringatan stok awal terlewati & modal import yang sama masih aktif)
     const hadImpPreviewInRoot = Boolean(importModalRoot && typeof importModalRoot.innerHTML === 'string' && importModalRoot.innerHTML.includes('impObatPreview'));
-    setTimeout(() => {
-      try {
-        const curRoot = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
-          ? document.getElementById('onsModalRoot')
-          : null;
-        if (importModalRoot) {
-          if (!curRoot || curRoot !== importModalRoot) return;
-          if (curRoot._onsImportModalToken !== importModalToken) return;
-          if (hadImpPreviewInRoot && (typeof curRoot.innerHTML !== 'string' || !curRoot.innerHTML.includes('impObatPreview'))) return;
-        }
-        if (previewBox && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
-          if (document.getElementById('impObatPreview') !== previewBox) return;
-        }
-        S().closeModal();
-      } catch (_) {}
-    }, 2200);
+    if (!hasSkippedStokWarn) {
+      setTimeout(() => {
+        try {
+          const curRoot = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+            ? document.getElementById('onsModalRoot')
+            : null;
+          if (importModalRoot) {
+            if (!curRoot || curRoot !== importModalRoot) return;
+            if (curRoot._onsImportModalToken !== importModalToken) return;
+            if (hadImpPreviewInRoot && (typeof curRoot.innerHTML !== 'string' || !curRoot.innerHTML.includes('impObatPreview'))) return;
+          }
+          if (previewBox && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+            if (document.getElementById('impObatPreview') !== previewBox) return;
+          }
+          S().closeModal();
+        } catch (_) {}
+      }, 2200);
+    }
   };
   global._getImportObatBuffer = () => importObatBuffer;
 
@@ -9487,6 +9649,9 @@
   let gudangBatchFilter = 'SEMUA';
   let mutasiFilterArah = 'SEMUA';
   let mutasiSearchQ = '';
+  let mutasiPage = 1;
+  const MUTASI_PAGE_SIZE = 150;
+  let _blindOpnameState = { q: '', page: 1, pageSize: 8, draftQty: {} };
   let opnameDraftQty = {};
   let opnameDraftReason = '';
 
@@ -9748,7 +9913,7 @@
           <table class="ons-table ons-table-sticky-col is-compact">
             <thead>
               <tr>
-                <th>Pilih</th>
+                <th class="w-10">Pilih</th>
                 <th>No.</th>
                 <th>Nama Produk</th>
                 <th>Rak</th>
@@ -10475,6 +10640,7 @@
       const rawMutasi = st.mutasiStok || [];
       for (let i = 0; i < rawMutasi.length; i++) {
         const m = rawMutasi[i];
+        if (!_inInvBranchRec(m, st)) continue;
         const okOb = !mutasiFilterObat || String(m.id_obat) === mutasiFilterObat;
         const okJn = matchMutasiJenis(m.jenis_mutasi, mutasiFilterJenis);
         const qU = Number(m.qty_ubah || 0);
@@ -10488,7 +10654,14 @@
         if (qU > 0) mutasiMasukUnit += qU;
         else if (qU < 0) mutasiKeluarUnit += Math.abs(qU);
       }
+      mutasiRows.sort((a, b) => _parseMutasiTsMsInv(b && b.timestamp) - _parseMutasiTsMsInv(a && a.timestamp));
     }
+    const mutasiTotalCount = mutasiRows.length;
+    const mutasiTotalPages = Math.max(1, Math.ceil(mutasiTotalCount / MUTASI_PAGE_SIZE));
+    if (mutasiPage > mutasiTotalPages) mutasiPage = mutasiTotalPages;
+    if (mutasiPage < 1) mutasiPage = 1;
+    const mutasiStartIdx = (mutasiPage - 1) * MUTASI_PAGE_SIZE;
+    const mutasiVisibleRows = mutasiRows.slice(mutasiStartIdx, mutasiStartIdx + MUTASI_PAGE_SIZE);
 
     let rakList = [];
     let activeForOpname = [];
@@ -10680,12 +10853,12 @@
             <table class="ons-table ons-table-sticky-col">
               <thead><tr><th class="w-8">No.</th><th>Tanggal &amp; Jam</th><th>Dokumen &amp; Transaksi</th><th>Produk Obat</th><th>Gudang / Lokasi</th><th>No. Batch</th><th>Expired Date</th>${seeCost ? '<th class="text-right">HPP</th>' : ''}<th class="text-right text-emerald-600">Masuk (+)</th><th class="text-right text-red-600">Keluar (-)</th><th class="text-right font-extrabold">Sisa Saldo</th></tr></thead>
               <tbody>
-                ${mutasiRows.length === 0 ? `<tr><td colspan="${seeCost ? 11 : 10}" class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Belum ada histori mutasi pada filter ini.</td></tr>` : mutasiRows.slice(0, 150).map((m, idx) => {
+                ${mutasiVisibleRows.length === 0 ? `<tr><td colspan="${seeCost ? 11 : 10}" class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Belum ada histori mutasi pada filter ini.</td></tr>` : mutasiVisibleRows.map((m, idx) => {
                   const q = Number(m.qty_ubah || 0);
                   const ob = _getOb(m.id_obat);
                   const hppVal = seeCost ? Number(m.hpp_beli || (ob && ob.hpp_avg) || 0) : 0;
                   return `<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td class="text-xs font-mono-num text-slate-400">${idx + 1}</td>
+                    <td class="text-xs font-mono-num text-slate-400">${mutasiStartIdx + idx + 1}</td>
                     <td class="text-xs whitespace-nowrap font-mono-num font-medium">${S().formatTgl(m.timestamp, true)}</td>
                     <td class="text-xs">
                       <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(m.referensi_id || '-')}</div>
@@ -10701,12 +10874,19 @@
                     ${seeCost ? `<td class="font-mono-num text-xs text-right">${hppVal > 0 ? S().rp(hppVal) : '-'}</td>` : ''}
                     <td class="font-mono-num font-extrabold text-xs text-right text-emerald-600">${q > 0 ? ('+' + q) : '-'}</td>
                     <td class="font-mono-num font-extrabold text-xs text-right text-red-600">${q < 0 ? Math.abs(q) : '-'}</td>
-                    <td class="font-mono-num font-extrabold text-xs text-right text-blue-600 bg-blue-50/50 dark:bg-blue-900/20">${m.stok_akhir !== undefined ? m.stok_akhir : (m.sisa_stok !== undefined ? m.sisa_stok : (m.stok_sisa !== undefined ? m.stok_sisa : '-'))}</td>
+                    <td class="font-mono-num font-extrabold text-xs text-right text-blue-600 bg-blue-50/50 dark:bg-blue-900/20">${S().esc(String(_resolveMutasiSisaStokInv(m, '-')))}</td>
                   </tr>`;
                 }).join('')}
               </tbody>
             </table>
           </div>
+          ${mutasiTotalCount > MUTASI_PAGE_SIZE ? `<div id="kartuStokPaginationBar" class="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-xs">
+            <span class="font-semibold text-amber-800 dark:text-amber-200">Menampilkan ${mutasiStartIdx + 1}&ndash;${Math.min(mutasiStartIdx + mutasiVisibleRows.length, mutasiTotalCount)} dari ${mutasiTotalCount} mutasi (Halaman ${mutasiPage}/${mutasiTotalPages}, maks. ${MUTASI_PAGE_SIZE}/halaman).</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="window.setMutasiPage(${Math.max(1, mutasiPage - 1)})" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5" ${mutasiPage <= 1 ? 'disabled' : ''}>&larr; Sebelumnya</button>
+              <button type="button" onclick="window.setMutasiPage(${Math.min(mutasiTotalPages, mutasiPage + 1)})" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5" ${mutasiPage >= mutasiTotalPages ? 'disabled' : ''}>Berikutnya &rarr;</button>
+            </div>
+          </div>` : ''}
         </div>
         </div>
       ` : _renderGudangKadaluarsaTab(st, sorted, expiredCount, kritisCount, totalNilaiGudang, seeCost, { karantinaCount, amanCount, karantinaUnits })))))}
@@ -11765,20 +11945,29 @@
   };
   global.clearEdBatchSelection = () => { edSelectedIds.clear(); global.renderActiveView(); };
   global.batchRecallSelected = async () => {
+    if (_isPreviewReadOnlyInv()) return false;
     if (!_isSupervisorRoleInv()) {
       global.toast('Hanya Pemilik / APJ yang berwenang mengkarantina/recall batch.', 'warn');
       return false;
     }
     const ids = Array.from(edSelectedIds);
-    if (!ids.length) return global.toast('Pilih minimal 1 batch terlebih dahulu.', 'warn');
+    if (!ids.length) {
+      global.toast('Pilih minimal 1 batch terlebih dahulu.', 'warn');
+      return false;
+    }
+    const st = S().AppState;
     try {
       let okCount = 0;
       for (let i = 0; i < ids.length; i++) {
-        const b = (S().AppState.stokBatch || []).find((x) => x.id_batch === ids[i]);
+        const b = (st.stokBatch || []).find((x) => x.id_batch === ids[i] && _inInvBranchRec(x, st));
         if (b && b.status_batch === 'AKTIF') {
           await API().callApi('stok.recallBatch', { id_batch: ids[i], alasan: 'Karantina Batch Kadaluarsa / FEFO' }, { isWrite: true });
           okCount++;
         }
+      }
+      if (okCount === 0) {
+        global.toast('Tidak ada batch berstatus AKTIF yang dapat dikarantina.', 'warn');
+        return false;
       }
       edSelectedIds.clear();
       global.toast(`${okCount} batch terpilih masuk Karantina BPOM!`, 'ok');
@@ -11864,14 +12053,16 @@
   };
   global.openRiwayatOpnameModal = () => {
     const st = S().AppState;
-    const savedSess = _readJsonLs('ONS_OPNAME_HIST_V1', []);
+    const savedSess = _readJsonLs('ONS_OPNAME_HIST_V1', []).filter((x) => x && _inInvBranchRec(x, st));
     const derivedMap = {};
     (st.mutasiStok || []).forEach((m) => {
+      if (!_inInvBranchRec(m, st)) return;
       if (String(m.jenis_mutasi || '') !== 'OPNAME') return;
       const key = m.referensi_id || (m.timestamp ? _localYmdInv(m.timestamp) : '');
       if (!derivedMap[key]) {
         derivedMap[key] = {
           id: key,
+          cabang_id: m.cabang_id || _resolveNonAllBranchInv(st),
           tanggal: m.timestamp,
           gudang: m.gudang || 'Gudang Utama',
           petugas: m.petugas || m.user_id || 'Pemilik / APJ',
@@ -11950,7 +12141,7 @@
   global.setAdjDateRange = (f, t) => { adjDateFrom = f || ''; adjDateTo = t || ''; global.renderActiveView(); };
   global.openQuickAdjustmentModal = () => {
     const st = S().AppState;
-    const batches = (st.stokBatch || []).filter((b) => String(b.status_batch || 'AKTIF') === 'AKTIF' || String(b.status_batch || '') === 'HABIS');
+    const batches = (st.stokBatch || []).filter((b) => _inInvBranchRec(b, st) && (String(b.status_batch || 'AKTIF') === 'AKTIF' || String(b.status_batch || '') === 'HABIS'));
     if (!batches.length) return global.toast('Belum ada batch produk untuk disesuaikan.', 'warn');
     const firstB = batches[0];
     const firstOb = (st.masterObat || []).find((o) => o.id_obat === firstB.id_obat) || {};
@@ -11985,7 +12176,7 @@
         <div>
           <label class="font-semibold block mb-1">Stok Fisik Baru (Satuan 1) *</label>
           <div class="flex items-center gap-1.5">
-            <input id="adjNewQtyInp" type="number" min="0" class="ons-input font-mono-num font-bold text-blue-600 flex-1" value="${Number(firstB.qty_sisa || 0)}" oninput="window.onQuickAdjQtyPreview()"/>
+            <input id="adjNewQtyInp" type="number" min="0" step="1" class="ons-input font-mono-num font-bold text-blue-600 flex-1" value="${Number(firstB.qty_sisa || 0)}" oninput="window.onQuickAdjQtyPreview()"/>
             <span id="adjNewSatSpan" class="text-xs font-semibold px-2 py-1 rounded border" style="background:var(--ons-bg-subtle);border-color:var(--ons-border);color:var(--ons-text-soft)">${S().esc(firstSat)}</span>
           </div>
           <div id="adjSelisihPreview" class="text-[11px] font-mono-num mt-1" style="color:var(--ons-text-soft)">Selisih: 0 ${S().esc(firstSat)}</div>
@@ -12040,7 +12231,13 @@
     if (_isPreviewReadOnlyInv()) return false;
     try {
       const idBatch = (document.getElementById('adjBatchInp') || {}).value;
-      const qtyFisik = Math.max(0, Number((document.getElementById('adjNewQtyInp') || {}).value || 0));
+      const rawAdjStr = String((document.getElementById('adjNewQtyInp') || {}).value ?? '').trim();
+      const parsedAdj = rawAdjStr === '' ? NaN : Number(rawAdjStr);
+      if (!Number.isFinite(parsedAdj) || parsedAdj < 0 || !Number.isInteger(parsedAdj)) {
+        global.toast('Stok fisik baru harus berupa bilangan bulat >= 0.', 'warn');
+        return false;
+      }
+      const qtyFisik = parsedAdj;
       const penyebab = (document.getElementById('adjPenyebabInp') || {}).value || 'Penyesuaian Manual';
       const note = ((document.getElementById('adjNoteInp') || {}).value || '').trim() || penyebab;
       const bObj = (S().AppState.stokBatch || []).find((b) => b.id_batch === idBatch);
@@ -12123,12 +12320,31 @@
   global.setTrfSearchQ = (v) => { trfSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
   global.setTrfFilterMode = (v) => { trfFilterMode = v || 'SEMUA'; global.renderActiveView(); };
   global.setTrfDateRange = (f, t) => { trfDateFrom = f || ''; trfDateTo = t || ''; global.renderActiveView(); };
+  function _formatMoveObatOptionsHtml(st, obts, selectedObatId, branchIdForStok) {
+    return (obts || []).map((o) => {
+      const av = branchIdForStok
+        ? _getBranchSellableStokInv(st, o.id_obat, branchIdForStok)
+        : (S().getSellableStok ? Number(S().getSellableStok(o.id_obat) || 0) : 0);
+      return `<option value="${S().esc(o.id_obat)}" ${selectedObatId === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)} (Stok ${av})</option>`;
+    }).join('');
+  }
   global.openPindahkanStokModal = (draftPrefill) => {
     const st = S().AppState;
     const multiOn = S().isMultiBranchEnabled ? S().isMultiBranchEnabled() : false;
-    const branchIds = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
-    const obts = st.masterObat || [];
+    const rawBranchIds = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
+    const branchIds = rawBranchIds.map((b) => String(b || '').trim()).filter((b) => b && b.toUpperCase() !== 'ALL');
+    const finalBranches = branchIds.length ? branchIds : ['ONS-01'];
+    const stCab = String((st && st.cabangId) || '').trim();
     const pf = draftPrefill || {};
+    const initialMode = (pf.mode === 'CABANG' && multiOn) ? 'CABANG' : 'INTERNAL';
+    const defaultAsalCab = (pf.asal && finalBranches.includes(String(pf.asal).trim()))
+      ? String(pf.asal).trim()
+      : ((stCab && stCab.toUpperCase() !== 'ALL' && finalBranches.includes(stCab)) ? stCab : finalBranches[0]);
+    const defaultTujuanCab = (pf.tujuan && finalBranches.includes(String(pf.tujuan).trim()) && String(pf.tujuan).trim() !== defaultAsalCab)
+      ? String(pf.tujuan).trim()
+      : (finalBranches.find((b) => b !== defaultAsalCab) || finalBranches[0]);
+    const obts = st.masterObat || [];
+    const initBranchStokScope = initialMode === 'CABANG' ? defaultAsalCab : '';
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">+ Pindahkan Stok</h3>
@@ -12138,11 +12354,11 @@
         <div class="sm:col-span-2">
           <label class="font-semibold block mb-1">Mode Perpindahan</label>
           <select id="mvModeInp" class="ons-select w-full text-xs" onchange="window.togglePindahStokMode(this.value)">
-            <option value="INTERNAL" ${(pf.mode || 'INTERNAL') === 'INTERNAL' ? 'selected' : ''}>Perpindahan Gudang / Rak Internal (1 Outlet)</option>
-            ${multiOn ? `<option value="CABANG" ${pf.mode === 'CABANG' ? 'selected' : ''}>Mutasi Antar-Cabang (Surat Jalan FEFO)</option>` : ''}
+            <option value="INTERNAL" ${initialMode === 'INTERNAL' ? 'selected' : ''}>Perpindahan Gudang / Rak Internal (1 Outlet)</option>
+            ${multiOn ? `<option value="CABANG" ${initialMode === 'CABANG' ? 'selected' : ''}>Mutasi Antar-Cabang (Surat Jalan FEFO)</option>` : ''}
           </select>
         </div>
-        <div id="mvInternalFields" class="sm:col-span-2 grid grid-cols-2 gap-3 ${(pf.mode === 'CABANG' && multiOn) ? 'hidden' : ''}">
+        <div id="mvInternalFields" class="sm:col-span-2 grid grid-cols-2 gap-3 ${initialMode === 'CABANG' ? 'hidden' : ''}">
           <div>
             <label class="font-semibold block mb-1">Lokasi Asal</label>
             <select id="mvAsalInt" class="ons-select w-full text-xs">
@@ -12162,23 +12378,23 @@
             </select>
           </div>
         </div>
-        <div id="mvCabangFields" class="sm:col-span-2 grid grid-cols-2 gap-3 ${(pf.mode === 'CABANG' && multiOn) ? '' : 'hidden'}">
+        <div id="mvCabangFields" class="sm:col-span-2 grid grid-cols-2 gap-3 ${initialMode === 'CABANG' ? '' : 'hidden'}">
           <div>
             <label class="font-semibold block mb-1">Cabang Asal</label>
-            <select id="mvAsalCab" class="ons-select w-full text-xs">${branchIds.map((b) => `<option value="${S().esc(b)}">${S().esc(b)}</option>`).join('')}</select>
+            <select id="mvAsalCab" class="ons-select w-full text-xs" onchange="window.onPindahStokAsalChange()">${finalBranches.map((b) => `<option value="${S().esc(b)}" ${b === defaultAsalCab ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}</select>
           </div>
           <div>
             <label class="font-semibold block mb-1">Cabang Tujuan</label>
-            <select id="mvTujuanCab" class="ons-select w-full text-xs">${branchIds.map((b, i) => `<option value="${S().esc(b)}" ${i === 1 ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}</select>
+            <select id="mvTujuanCab" class="ons-select w-full text-xs">${finalBranches.map((b) => `<option value="${S().esc(b)}" ${b === defaultTujuanCab ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}</select>
           </div>
         </div>
         <div>
           <label class="font-semibold block mb-1">Produk Obat *</label>
-          <select id="mvObatInp" class="ons-select w-full text-xs">${obts.map((o) => `<option value="${S().esc(o.id_obat)}" ${pf.id_obat === o.id_obat ? 'selected' : ''}>${S().esc(o.nama_dagang)} (Stok ${S().getSellableStok(o.id_obat)})</option>`).join('')}</select>
+          <select id="mvObatInp" class="ons-select w-full text-xs">${_formatMoveObatOptionsHtml(st, obts, pf.id_obat, initBranchStokScope)}</select>
         </div>
         <div>
           <label class="font-semibold block mb-1">Kuantitas *</label>
-          <input id="mvQtyInp" type="number" min="1" value="${Number(pf.qty || 10)}" class="ons-input font-mono-num text-right text-xs"/>
+          <input id="mvQtyInp" type="number" min="1" step="1" value="${Number(pf.qty || 10)}" class="ons-input font-mono-num text-right text-xs"/>
         </div>
         <div class="sm:col-span-2">
           <label class="font-semibold block mb-1">Catatan</label>
@@ -12191,18 +12407,35 @@
       </div>
     </div>`, '540px');
   };
+  global.onPindahStokAsalChange = () => {
+    const mode = (document.getElementById('mvModeInp') || {}).value || 'INTERNAL';
+    const obatSel = document.getElementById('mvObatInp');
+    if (!obatSel) return;
+    const st = S().AppState;
+    const branchId = mode === 'CABANG' ? ((document.getElementById('mvAsalCab') || {}).value || '') : '';
+    const prevVal = obatSel.value || '';
+    obatSel.innerHTML = _formatMoveObatOptionsHtml(st, st.masterObat || [], prevVal, branchId);
+    if (prevVal) obatSel.value = prevVal;
+  };
   global.togglePindahStokMode = (modeVal) => {
     const intBox = document.getElementById('mvInternalFields');
     const cabBox = document.getElementById('mvCabangFields');
     if (intBox) intBox.classList.toggle('hidden', modeVal === 'CABANG');
     if (cabBox) cabBox.classList.toggle('hidden', modeVal !== 'CABANG');
+    if (typeof global.onPindahStokAsalChange === 'function') global.onPindahStokAsalChange();
   };
   global.submitPindahkanStokModal = async (asDraft) => {
     if (_isPreviewReadOnlyInv()) return false;
     try {
       const mode = (document.getElementById('mvModeInp') || {}).value || 'INTERNAL';
       const idObat = (document.getElementById('mvObatInp') || {}).value || '';
-      const qty = Math.max(1, Number((document.getElementById('mvQtyInp') || {}).value || 1));
+      const rawQtyStr = String((document.getElementById('mvQtyInp') || {}).value ?? '').trim();
+      const rawQty = rawQtyStr === '' ? NaN : Number(rawQtyStr);
+      if (!Number.isFinite(rawQty) || rawQty < 1 || !Number.isInteger(rawQty)) {
+        global.toast('Kuantitas perpindahan harus berupa bilangan bulat >= 1.', 'warn');
+        return false;
+      }
+      const qty = rawQty;
       const catatan = ((document.getElementById('mvNoteInp') || {}).value || '').trim() || '-';
       const ob = (S().AppState.masterObat || []).find((o) => o.id_obat === idObat) || {};
       const asal = mode === 'CABANG' ? (document.getElementById('mvAsalCab') || {}).value : (document.getElementById('mvAsalInt') || {}).value;
@@ -12331,8 +12564,8 @@
       const key = parts[0];
       if (!key) { skipCount++; return; }
       const rawQty = Number(parts[1]);
-      if (!Number.isFinite(rawQty) || rawQty <= 0) { skipCount++; return; }
-      const qty = Math.floor(rawQty) || rawQty;
+      if (!Number.isFinite(rawQty) || rawQty < 1 || !Number.isInteger(rawQty)) { skipCount++; return; }
+      const qty = rawQty;
       const keyLower = key.toLowerCase();
       const ob = (st.masterObat || []).find((o) => o && (
         String(o.id_obat || '') === key ||
@@ -12512,8 +12745,8 @@
       const trimmed = String(rawVal).trim();
       if (trimmed === '') continue;
       const q = Number(trimmed);
-      if (!Number.isFinite(q) || q < 0) {
-        global.toast('Nilai stok fisik tidak valid (harus angka >= 0).', 'warn');
+      if (!Number.isFinite(q) || q < 0 || !Number.isInteger(q)) {
+        global.toast('Nilai stok fisik tidak valid (harus angka >= 0). Gunakan bilangan bulat.', 'warn');
         return false;
       }
       entries.push({ id_batch: id, qty_fisik: q, penyebab: 'Stok Opname', catatan: reasonText, alasan: reasonText });
@@ -12525,6 +12758,7 @@
       const hist = _readJsonLs('ONS_OPNAME_HIST_V1', []);
       hist.unshift({
         id: res.ref_id || ('SO-' + (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '-' + Date.now().toString().slice(-3)),
+        cabang_id: _resolveNonAllBranchInv(S().AppState),
         tanggal: new Date().toISOString(),
         gudang: 'Gudang Utama',
         petugas: (S().AppState.user && S().AppState.user.nama_lengkap) || 'Pemilik',
@@ -12544,18 +12778,27 @@
       return false;
     }
   };
-  global.setMutasiFilterObat = (v) => { mutasiFilterObat = v; global.renderActiveView(); };
-  global.setMutasiFilterJenis = (v) => { mutasiFilterJenis = v; global.renderActiveView(); };
-  global.setMutasiFilterArah = (v) => { mutasiFilterArah = v || 'SEMUA'; global.renderActiveView(); };
-  global.setMutasiSearchQ = (v) => { mutasiSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
-  global.refreshMutasiStokServer = async () => {
+  global.setMutasiFilterObat = (v) => { mutasiFilterObat = v; mutasiPage = 1; global.renderActiveView(); };
+  global.setMutasiFilterJenis = (v) => { mutasiFilterJenis = v; mutasiPage = 1; global.renderActiveView(); };
+  global.setMutasiFilterArah = (v) => { mutasiFilterArah = v || 'SEMUA'; mutasiPage = 1; global.renderActiveView(); };
+  global.setMutasiSearchQ = (v) => { mutasiSearchQ = v || ''; mutasiPage = 1; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
+  global.setMutasiPage = (p) => { mutasiPage = Math.max(1, parseInt(p, 10) || 1); global.renderActiveView(); };
+  global.refreshMutasiStokServer = async (opts) => {
+    const o = opts || {};
+    const targetObat = o.idObat !== undefined ? String(o.idObat || '') : mutasiFilterObat;
+    const targetJenis = o.idObat !== undefined && targetObat !== mutasiFilterObat ? '' : mutasiFilterJenis;
+    const st = S().AppState;
+    const reqCab = String((st && st.cabangId) || '').trim();
     try {
-      const res = await API().callApi('stok.mutasiList', { id_obat: mutasiFilterObat, jenis_mutasi: mutasiFilterJenis });
+      const res = await API().callApi('stok.mutasiList', { id_obat: targetObat, jenis_mutasi: targetJenis, cabang_id: reqCab, limit: 250 });
       const fetched = Array.isArray(res && res.items) ? res.items : [];
-      if (!mutasiFilterObat && !mutasiFilterJenis) {
-        S().AppState.mutasiStok = fetched;
+      const liveSt = S().AppState;
+      const liveCab = String((liveSt && liveSt.cabangId) || '').trim();
+      if (liveCab !== reqCab) return false;
+      if (!targetObat && !targetJenis) {
+        liveSt.mutasiStok = fetched;
       } else {
-        const existing = Array.isArray(S().AppState.mutasiStok) ? S().AppState.mutasiStok : [];
+        const existing = Array.isArray(liveSt.mutasiStok) ? liveSt.mutasiStok : [];
         const merged = [];
         const seenIds = new Set();
         fetched.forEach((m) => {
@@ -12582,17 +12825,24 @@
             merged.push(m);
           }
         });
-        S().AppState.mutasiStok = merged;
+        liveSt.mutasiStok = merged;
       }
-      global.toast('Kartu Stok disegarkan (' + fetched.length + ' baris).', 'ok');
+      if (!o.silent) {
+        global.toast('Kartu Stok disegarkan (' + fetched.length + ' baris).', 'ok');
+      }
       global.renderActiveView();
-    } catch (e) { global.toast(e.message, 'err'); }
+      return true;
+    } catch (e) {
+      if (!o.silent) global.toast(e.message, 'err');
+      return false;
+    }
   };
   global.exportKartuStok = (fmt, overrideObatId) => {
     const st = S().AppState;
     const mq = overrideObatId ? '' : mutasiSearchQ.trim().toLowerCase();
     const filtOb = overrideObatId !== undefined ? String(overrideObatId || '') : mutasiFilterObat;
     const filtered = (st.mutasiStok || []).filter((m) => {
+      if (!_inInvBranchRec(m, st)) return false;
       const okOb = !filtOb || String(m.id_obat) === filtOb;
       const okJn = overrideObatId ? true : matchMutasiJenis(m.jenis_mutasi, mutasiFilterJenis);
       const qU = Number(m.qty_ubah || 0);
@@ -12603,7 +12853,7 @@
         if (!hay.includes(mq)) return false;
       }
       return true;
-    });
+    }).sort((a, b) => _parseMutasiTsMsInv(b && b.timestamp) - _parseMutasiTsMsInv(a && a.timestamp));
     const rows = filtered.map((m, idx) => {
       const q = Number(m.qty_ubah || 0);
       const ob = _getOb(m.id_obat);
@@ -12615,7 +12865,7 @@
         arah: q >= 0 ? 'MASUK' : 'KELUAR',
         jenis_mutasi: m.jenis_mutasi || '-',
         qty_ubah: q,
-        stok_akhir: Number(m.stok_akhir ?? m.sisa_stok ?? m.stok_sisa ?? 0),
+        stok_akhir: _resolveMutasiSisaStokInv(m, '-'),
         referensi_id: m.referensi_id || '-',
         catatan: m.catatan || '-'
       };
@@ -12694,38 +12944,101 @@
     } catch (e) { global.toast(e.message, 'err'); }
   };
 
+  function _syncBlindOpnameDomDrafts() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    document.querySelectorAll('[data-opname-batch]').forEach((inp) => {
+      const idB = inp.getAttribute('data-opname-batch');
+      if (!idB) return;
+      const val = String(inp.value ?? '');
+      if (val === '') delete _blindOpnameState.draftQty[idB];
+      else _blindOpnameState.draftQty[idB] = val;
+    });
+  }
+  function _getBlindOpnameFilteredBatches(st) {
+    const qLower = String(_blindOpnameState.q || '').trim().toLowerCase();
+    return (st.stokBatch || []).filter((b) => {
+      if (!b || String(b.status_batch || '') !== 'AKTIF') return false;
+      if (!_inInvBranchRec(b, st)) return false;
+      if (!qLower) return true;
+      const o = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
+      const hay = `${o ? o.nama_dagang : ''} ${b.no_batch || ''} ${b.id_obat || ''} ${b.id_batch || ''}`.toLowerCase();
+      return hay.includes(qLower);
+    });
+  }
+  function _renderBlindOpnameBodyHtml(st) {
+    const allFiltered = _getBlindOpnameFilteredBatches(st);
+    const total = allFiltered.length;
+    const pSize = _blindOpnameState.pageSize || 8;
+    const totalPages = Math.max(1, Math.ceil(total / pSize));
+    if (_blindOpnameState.page > totalPages) _blindOpnameState.page = totalPages;
+    if (_blindOpnameState.page < 1) _blindOpnameState.page = 1;
+    const start = (_blindOpnameState.page - 1) * pSize;
+    const pageRows = allFiltered.slice(start, start + pSize);
+    const listHtml = pageRows.length ? pageRows.map((b) => {
+      const o = (st.masterObat || []).find((m) => m.id_obat === b.id_obat);
+      const sat1 = String(o ? (o.satuan_1 || o.satuan_dasar || 'Unit') : 'Unit').trim();
+      const draftVal = _blindOpnameState.draftQty[b.id_batch] !== undefined ? String(_blindOpnameState.draftQty[b.id_batch]) : '';
+      return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg border">
+        <div>
+          <b>${S().esc(o ? o.nama_dagang : b.id_obat)}</b>
+          <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">Batch: ${S().esc(b.no_batch)} | ED: ${S().esc(S().formatEd(b.tgl_kadaluarsa))} | Satuan 1: <b>${S().esc(sat1)}</b></div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input type="number" min="0" step="1" data-opname-batch="${S().esc(b.id_batch)}" value="${S().esc(draftVal)}" oninput="window.onBlindOpnameQtyInput('${S().escJs(b.id_batch)}', this.value)" class="ons-input font-mono-num w-24 text-right font-bold" placeholder="Qty Fisik"/>
+          <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${S().esc(sat1)}</span>
+        </div>
+      </div>`;
+    }).join('') : '<div class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Tidak ada batch aktif yang cocok dengan pencarian.</div>';
+    const pagerHtml = totalPages > 1 ? `<div class="flex items-center justify-between pt-2 text-[11px]" style="color:var(--ons-text-soft)">
+      <span>Menampilkan ${start + 1}&ndash;${Math.min(start + pageRows.length, total)} dari ${total} batch (${Object.keys(_blindOpnameState.draftQty).length} terisi)</span>
+      <div class="flex items-center gap-1.5">
+        <button type="button" onclick="window.setBlindOpnamePage(${Math.max(1, _blindOpnameState.page - 1)})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" ${_blindOpnameState.page <= 1 ? 'disabled' : ''}>&larr; Prev</button>
+        <span class="font-mono-num font-bold">${_blindOpnameState.page}/${totalPages}</span>
+        <button type="button" onclick="window.setBlindOpnamePage(${Math.min(totalPages, _blindOpnameState.page + 1)})" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" ${_blindOpnameState.page >= totalPages ? 'disabled' : ''}>Next &rarr;</button>
+      </div>
+    </div>` : `<div class="text-[11px]" style="color:var(--ons-text-soft)">Total ${total} batch aktif (${Object.keys(_blindOpnameState.draftQty).length} terisi)</div>`;
+    return { listHtml, pagerHtml };
+  }
+  global.onBlindOpnameQtyInput = (idBatch, val) => {
+    if (!idBatch) return;
+    if (val === undefined || val === null || String(val) === '') delete _blindOpnameState.draftQty[idBatch];
+    else _blindOpnameState.draftQty[idBatch] = String(val);
+  };
+  global.setBlindOpnameSearch = (q) => {
+    _syncBlindOpnameDomDrafts();
+    _blindOpnameState.q = String(q || '');
+    _blindOpnameState.page = 1;
+    const st = S().AppState;
+    const parts = _renderBlindOpnameBodyHtml(st);
+    const listEl = document.getElementById('blindOpnameListWrap');
+    const pagerEl = document.getElementById('blindOpnamePagerWrap');
+    if (listEl) listEl.innerHTML = parts.listHtml;
+    if (pagerEl) pagerEl.innerHTML = parts.pagerHtml;
+  };
+  global.setBlindOpnamePage = (p) => {
+    _syncBlindOpnameDomDrafts();
+    _blindOpnameState.page = Math.max(1, parseInt(p, 10) || 1);
+    const st = S().AppState;
+    const parts = _renderBlindOpnameBodyHtml(st);
+    const listEl = document.getElementById('blindOpnameListWrap');
+    const pagerEl = document.getElementById('blindOpnamePagerWrap');
+    if (listEl) listEl.innerHTML = parts.listHtml;
+    if (pagerEl) pagerEl.innerHTML = parts.pagerHtml;
+  };
   global.openBlindOpnameModal = () => {
     if (!_isSupervisorRoleInv()) {
       global.toast('Hanya Pemilik / APJ yang berwenang melakukan Blind Stock Opname.', 'warn');
       return false;
     }
     const st = S().AppState;
-    const br = String((st && st.cabangId) || (global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
-    const isAllBr = br.toUpperCase() === 'ALL';
-    const activeBatches = (st.stokBatch || []).filter((b) => {
-      if (!b || String(b.status_batch || '') !== 'AKTIF') return false;
-      if (!isAllBr && b.cabang_id && String(b.cabang_id).trim() !== br) return false;
-      return true;
-    }).slice(0, 8);
+    _blindOpnameState = { q: '', page: 1, pageSize: 8, draftQty: {} };
+    const parts = _renderBlindOpnameBodyHtml(st);
     S().openModal(`<div class="p-6 space-y-4">
       <div class="flex justify-between items-center"><h3 class="font-bold text-base">Cycle Count Blind Stock Opname</h3><button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button></div>
       <p class="text-xs" style="color:var(--ons-text-soft)">Stok sistem sengaja disembunyikan (Blind Count). Masukkan jumlah fisik riil di rak:</p>
-      <div class="space-y-2 max-h-72 overflow-y-auto text-xs">
-        ${activeBatches.map((b) => {
-          const o = S().AppState.masterObat.find((m) => m.id_obat === b.id_obat);
-          const sat1 = String(o ? (o.satuan_1 || o.satuan_dasar || 'Unit') : 'Unit').trim();
-          return `<div class="flex items-center justify-between gap-2 p-2 rounded-lg border">
-            <div>
-              <b>${S().esc(o ? o.nama_dagang : b.id_obat)}</b>
-              <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">Batch: ${S().esc(b.no_batch)} | ED: ${S().esc(S().formatEd(b.tgl_kadaluarsa))} | Satuan 1: <b>${S().esc(sat1)}</b></div>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <input type="number" min="0" data-opname-batch="${S().esc(b.id_batch)}" class="ons-input font-mono-num w-24 text-right font-bold" placeholder="Qty Fisik"/>
-              <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${S().esc(sat1)}</span>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
+      <input id="blindOpnameSearchInp" type="search" class="ons-input text-xs" placeholder="Cari nama produk atau nomor batch..." oninput="window.setBlindOpnameSearch(this.value)"/>
+      <div id="blindOpnameListWrap" class="space-y-2 max-h-72 overflow-y-auto text-xs">${parts.listHtml}</div>
+      <div id="blindOpnamePagerWrap">${parts.pagerHtml}</div>
       <button onclick="window.submitBlindOpname()" class="ons-btn ons-btn-emerald w-full text-xs">Simpan Hasil Opname ke Kartu Stok</button>
     </div>`, '600px');
   };
@@ -12736,14 +13049,41 @@
       global.toast('Hanya Pemilik / APJ yang berwenang menyimpan hasil Blind Stock Opname.', 'warn');
       return false;
     }
+    _syncBlindOpnameDomDrafts();
     const entries = [];
-    document.querySelectorAll('[data-opname-batch]').forEach((inp) => {
-      if (inp.value !== '') entries.push({ id_batch: inp.getAttribute('data-opname-batch'), qty_fisik: Number(inp.value) });
-    });
-    if (!entries.length) { global.toast('Isi minimal 1 batch fisik.', 'warn'); return; }
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?'))) return;
+    const seen = new Set();
+    const allIds = Object.keys(_blindOpnameState.draftQty || {});
+    for (let i = 0; i < allIds.length; i++) {
+      const idBatch = allIds[i];
+      if (!idBatch || seen.has(idBatch)) continue;
+      seen.add(idBatch);
+      const rawVal = String(_blindOpnameState.draftQty[idBatch] ?? '').trim();
+      if (rawVal === '') continue;
+      const q = Number(rawVal);
+      if (!Number.isFinite(q) || q < 0 || !Number.isInteger(q)) {
+        global.toast('Qty fisik Blind Opname harus berupa bilangan bulat >= 0.', 'warn');
+        return false;
+      }
+      entries.push({ id_batch: idBatch, qty_fisik: q });
+    }
+    if (!entries.length) { global.toast('Isi minimal 1 batch fisik.', 'warn'); return false; }
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?'))) return false;
     try {
       const res = await API().callApi('stok.opnameSave', { entries }, { isWrite: true });
+      const hist = _readJsonLs('ONS_OPNAME_HIST_V1', []);
+      hist.unshift({
+        id: res.ref_id || ('BSO-' + (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)).replace(/-/g, '') + '-' + Date.now().toString().slice(-3)),
+        cabang_id: _resolveNonAllBranchInv(S().AppState),
+        tanggal: new Date().toISOString(),
+        gudang: 'Gudang Utama',
+        petugas: (S().AppState.user && S().AppState.user.nama_lengkap) || 'Pemilik',
+        status: 'SELESAI',
+        jumlah_batch: entries.length,
+        catatan: 'Blind Stock Opname'
+      });
+      _writeJsonLs('ONS_OPNAME_HIST_V1', hist);
+      if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('opname_hist', hist, 'replace');
+      _blindOpnameState = { q: '', page: 1, pageSize: 8, draftQty: {} };
       S().closeModal();
       global.toast('Stock Opname tersimpan untuk ' + res.adjusted + ' batch.', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -13806,35 +14146,13 @@
   let returDateFrom = '';
   let returDateTo = '';
   let grnActiveDraftId = '';
-  let grnHeader = {
-    id_sp: '',
-    sp_status: '',
-    no_faktur_pbf: '',
-    no_sp: '',
-    id_pbf: '',
-    tgl_faktur: (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
-    tgl_terima: (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
-    tgl_jatuh_tempo: S().localYmd ? S().localYmd(30) : new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
-    tempo_hari: 30,
-    jenis_faktur: 'BELUM_PAJAK',
-    gudang: 'Gudang Utama',
-    metode_pembayaran: 'KREDIT',
-    diskon_mode: 'RP',
-    diskon_pct: 0,
-    diskon_pbf: 0,
-    ppn_masukan: 0,
-    cashback: 0,
-    biaya_lainnya: 0,
-    jenis_penerimaan: 'BELI_PUTUS',
-    status_bayar: 'BELUM_LUNAS',
-    catatan: ''
-  };
-  let grnItems = [];
-
-  function _resetGrnHeader(overrides) {
+  let _activeGrnDraftScope = 'FAKTUR';
+  let _fakturDraftBuffer = null;
+  let _konsDraftBuffer = null;
+  function _createFreshGrnHeaderDefaults(overrides) {
     const today = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
     const due30 = S().localYmd ? S().localYmd(30) : new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-    grnHeader = Object.assign({
+    return Object.assign({
       id_sp: '',
       sp_status: '',
       no_faktur_pbf: '',
@@ -13857,6 +14175,43 @@
       status_bayar: 'BELUM_LUNAS',
       catatan: ''
     }, overrides || {});
+  }
+  let grnHeader = _createFreshGrnHeaderDefaults();
+  let grnItems = [];
+
+  function _cloneGrnBufferSlot() {
+    return {
+      activeDraftId: String(grnActiveDraftId || ''),
+      header: Object.assign({}, grnHeader || {}),
+      items: Array.isArray(grnItems) ? grnItems.map((it) => Object.assign({}, it)) : []
+    };
+  }
+
+  function _switchGrnBufferScope(targetScope) {
+    const target = targetScope === 'KONSINYASI' ? 'KONSINYASI' : 'FAKTUR';
+    if (_activeGrnDraftScope === target) return;
+    const curSnap = _cloneGrnBufferSlot();
+    if (_activeGrnDraftScope === 'KONSINYASI') _konsDraftBuffer = curSnap;
+    else _fakturDraftBuffer = curSnap;
+    const nextSlot = target === 'KONSINYASI' ? _konsDraftBuffer : _fakturDraftBuffer;
+    if (nextSlot) {
+      grnActiveDraftId = String(nextSlot.activeDraftId || '');
+      grnHeader = Object.assign(_createFreshGrnHeaderDefaults(), nextSlot.header || {});
+      grnItems = Array.isArray(nextSlot.items) ? nextSlot.items.map((it) => Object.assign({}, it)) : [];
+    } else {
+      grnActiveDraftId = '';
+      grnHeader = _createFreshGrnHeaderDefaults(
+        target === 'KONSINYASI'
+          ? { jenis_penerimaan: 'KONSINYASI', status_bayar: 'KONSINYASI' }
+          : undefined
+      );
+      grnItems = [];
+    }
+    _activeGrnDraftScope = target;
+  }
+
+  function _resetGrnHeader(overrides) {
+    grnHeader = _createFreshGrnHeaderDefaults(overrides);
   }
 
   const _SCOPED_PROC_DRAFT_KEYS = new Set([FAKTUR_DRAFTS_KEY, KONSINYASI_DRAFTS_KEY, RETUR_DRAFTS_KEY]);
@@ -13935,6 +14290,7 @@
     if (spStUp === 'DIBATALKAN' || spStUp === 'BATAL') {
       return global.toast('Surat Pesanan ' + (sp.no_sp || idSp) + ' sudah DIBATALKAN dan tidak dapat diterima ke GRN.', 'warn');
     }
+    _switchGrnBufferScope('FAKTUR');
 
     let spItems = [];
     try { spItems = JSON.parse(sp.items_json || '[]'); } catch (e) {}
@@ -14375,6 +14731,7 @@
 
   function renderFakturView() {
     const st = S().AppState;
+    if (st && st.activeView === 'faktur') _switchGrnBufferScope('FAKTUR');
     const seeCostReturTab = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     fakturTab = (st.subTabs && st.subTabs.faktur) || fakturTab || 'rencana';
     if (fakturTab === 'order' || fakturTab === 'defecta') {
@@ -14396,10 +14753,11 @@
     const returDrafts = _readLocalList(RETUR_DRAFTS_KEY);
     const allFaktur = st.fakturPbf || [];
     const nearEdBatches = (st.stokBatch || []).filter((b) => {
+      if (!_inInvBranchRec(b, st)) return false;
       const info = _getReturBatchQtyInfo(b);
       return info.ok && (info.isKarantina || S().daysUntil(b.tgl_kadaluarsa) <= 180);
     });
-    const allActiveBatches = (st.stokBatch || []).filter((b) => _getReturBatchQtyInfo(b).ok);
+    const allActiveBatches = (st.stokBatch || []).filter((b) => _inInvBranchRec(b, st) && _getReturBatchQtyInfo(b).ok);
     const rSearch = returSearchQ.trim().toLowerCase();
     const returPool = returFilterMode === 'ALL' ? allActiveBatches : nearEdBatches;
     const returCandidates = returPool.filter((b) => {
@@ -15537,6 +15895,7 @@
         global.toast('Akses Analisa Margin & HPP dibatasi untuk Pemilik/APJ.', 'warn');
       }
     }
+    _switchGrnBufferScope('FAKTUR');
     fakturTab = t || 'rencana';
     const st = S().AppState;
     if (st) {
@@ -16448,6 +16807,7 @@
   global.loadGrnDraftFromLocal = (idDraft) => {
     const d = _readLocalList(FAKTUR_DRAFTS_KEY).find((x) => x.id_draft === idDraft);
     if (!d) return global.toast('Draft faktur tidak ditemukan.', 'warn');
+    _switchGrnBufferScope('FAKTUR');
     grnActiveDraftId = d.id_draft;
     grnHeader = Object.assign({}, grnHeader, d.header || {});
     grnItems = Array.isArray(d.items) && d.items.length ? d.items.slice() : [];
@@ -17643,7 +18003,11 @@
           window.setFakturTab('daftar');
         }
       }
-      await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      try {
+        await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      } catch (syncErr) {
+        global.toast('Data tersimpan di server, namun sinkronisasi tampilan gagal: ' + (syncErr && syncErr.message ? syncErr.message : syncErr), 'warn');
+      }
       return true;
     } catch (e) {
       global.toast(e.message, 'err');
@@ -17652,6 +18016,7 @@
   };
 
   global.openInputFakturModal = () => {
+    _switchGrnBufferScope('FAKTUR');
     if (S().AppState.activeView === 'faktur') {
       window.setFakturTab('input');
     } else {
@@ -17786,12 +18151,17 @@
     if (_isPreviewReadOnlyInv()) return false;
     const qtyEl = document.getElementById('returModalQtyInp');
     const reasonEl = document.getElementById('returModalReasonSel');
-    const qty = Number(qtyEl ? qtyEl.value : 0);
+    const rawQtyStr = String(qtyEl ? qtyEl.value : '').trim();
+    const qty = rawQtyStr === '' ? NaN : Number(rawQtyStr);
     const alasan = reasonEl ? reasonEl.value : 'Retur Batch ED Dekat';
-    if (!qty || qty <= 0) return global.toast('Qty retur harus lebih dari 0.', 'warn');
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Barang', plainText: 'Konfirmasi Retur Barang:\nKeluarkan ' + qty + ' unit batch ' + (dariKarantina ? 'karantina ' : '') + 'ini untuk retur ke PBF?\nAlasan: ' + alasan, confirmText: 'Ya, Keluarkan Retur' }))) return;
+    if (!Number.isFinite(qty) || qty < 1 || !Number.isInteger(qty)) {
+      global.toast('Qty retur harus berupa bilangan bulat >= 1.', 'warn');
+      return false;
+    }
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Barang', plainText: 'Konfirmasi Retur Barang:\nKeluarkan ' + qty + ' unit batch ' + (dariKarantina ? 'karantina ' : '') + 'ini untuk retur ke PBF?\nAlasan: ' + alasan, confirmText: 'Ya, Keluarkan Retur' }))) return false;
     const okReturBar = await window.prosesReturBar(idBatch, qty, alasan, dariKarantina);
     if (okReturBar) S().closeModal();
+    return Boolean(okReturBar);
   };
 
   global.prosesReturBar = async (idBatch, qtyMax, alasan, dariKarantina) => {
@@ -17839,7 +18209,7 @@
     const prof = S().getStoreProfile();
     const pbfs = st.supplierPbf || [];
     if (!returFormState.supplier && pbfs[0]) returFormState.supplier = pbfs[0].nama_pbf;
-    const activeBatches = (st.stokBatch || []).filter((b) => _getReturBatchQtyInfo(b).ok);
+    const activeBatches = (st.stokBatch || []).filter((b) => _inInvBranchRec(b, st) && _getReturBatchQtyInfo(b).ok);
     const matchingBatches = activeBatches.filter((b) => !returFormState.supplier || !b.id_pbf || b.id_pbf === returFormState.supplier);
     const poolBatches = matchingBatches.length ? matchingBatches : activeBatches;
     const totalReturRp = seeCostRetur ? (returFormState.items || []).reduce((s, it) => s + (Number(it.qty_retur || 0) * Number(it.harga_retur || 0)), 0) : 0;
@@ -17954,7 +18324,7 @@
                   <td class="text-xs font-bold">${S().esc(it.nama_dagang)}${it.dari_karantina ? ` <span class="inline-block ml-1 px-1 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[9.5px]">[KARANTINA: ${Number(it.stok_gudang || 0)} unit]</span>` : ''}<div class="text-[10px] font-mono-num" style="color:var(--ons-text-soft)">Faktur Asal: ${S().esc(it.no_faktur_pbf || '-')}</div></td>
                   <td class="font-mono-num text-xs">${S().esc(S().formatEd(it.tgl_kadaluarsa))}</td>
                   <td class="font-mono-num text-xs">${S().esc(it.no_batch)}</td>
-                  <td><input type="number" min="1" max="${it.stok_gudang}" class="ons-input text-xs font-mono-num text-right w-20 py-1 min-h-0" value="${it.qty_retur}" onchange="window.updateReturFormItem(${idx}, 'qty_retur', Number(this.value||1))"/></td>
+                  <td><input type="number" min="1" step="1" max="${it.stok_gudang}" class="ons-input text-xs font-mono-num text-right w-20 py-1 min-h-0" value="${it.qty_retur}" onchange="window.updateReturFormItem(${idx}, 'qty_retur', Number(this.value === '' ? 0 : this.value))"/></td>
                   <td class="text-xs">${S().esc(it.satuan || 'Unit')}</td>
                   <td class="text-right font-mono-num text-xs">${seeCostRetur ? S().rp(it.hpp) : '*** Terbatas'}</td>
                   <td>${seeCostRetur ? `<input type="number" min="0" class="ons-input text-xs font-mono-num text-right w-24 py-1 min-h-0" value="${it.harga_retur}" onchange="window.updateReturFormItem(${idx}, 'harga_retur', Number(this.value||0))"/>` : `<span class="text-xs font-mono-num" style="color:var(--ons-text-soft)">*** Terbatas</span>`}</td>
@@ -18073,8 +18443,16 @@
     const it = returFormState.items[idx];
     if (!it) return;
     const seeCostRetur = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
-    if (field === 'qty_retur') it.qty_retur = Math.min(it.stok_gudang, Math.max(1, Number(val || 1)));
-    else if (field === 'harga_retur') {
+    if (field === 'qty_retur') {
+      const parsedQty = Number(val);
+      if (!Number.isFinite(parsedQty) || parsedQty < 1 || !Number.isInteger(parsedQty)) {
+        global.toast('Qty retur harus berupa bilangan bulat >= 1.', 'warn');
+        it.qty_retur = Math.max(1, Math.min(Number(it.stok_gudang || 1), Math.floor(Number(it.qty_retur || 1)) || 1));
+        S().openModal(_renderCreateReturModalHtml(), 'full');
+        return;
+      }
+      it.qty_retur = Math.min(it.stok_gudang, parsedQty);
+    } else if (field === 'harga_retur') {
       if (!seeCostRetur) return;
       it.harga_retur = Math.max(0, Number(val || 0));
     }
@@ -18178,6 +18556,11 @@
       if (repBatchEl) returFormState.no_batch_pengganti = String(repBatchEl.value || '').trim();
       if (repEdEl) returFormState.ed_pengganti = String(repEdEl.value || '').trim();
       if (!returFormState.items.length) throw new Error('Tambahkan minimal 1 batch produk untuk diretur.');
+      const invalidReturItem = returFormState.items.find((it) => {
+        const qn = Number(it && it.qty_retur);
+        return !Number.isFinite(qn) || qn < 1 || !Number.isInteger(qn);
+      });
+      if (invalidReturItem) throw new Error('Qty retur setiap batch wajib berupa bilangan bulat >= 1.');
       const curRoleRetur = S().getRole ? S().getRole() : ((S().AppState && S().AppState.user && S().AppState.user.role) || 'Kasir');
       const seeCostRetur = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
       const isSupRetur = curRoleRetur === 'Pemilik' || curRoleRetur === 'APJ';
@@ -18639,6 +19022,7 @@
 
   global.openInputKonsinyasi = () => {
     const st = S().AppState;
+    _switchGrnBufferScope('KONSINYASI');
     if (grnHeader.jenis_penerimaan !== 'KONSINYASI') {
       grnActiveDraftId = '';
       grnItems = [];
@@ -18662,6 +19046,7 @@
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
   };
   global.setKonsSubTab = (tab) => {
+    _switchGrnBufferScope('KONSINYASI');
     konsSubTab = ['status', 'masuk', 'retur', 'stok', 'input'].includes(tab) ? tab : 'masuk';
     const st = S().AppState;
     if (st) {
@@ -18749,6 +19134,7 @@
   global.loadKonsinyasiDraftFromLocal = (idDraft) => {
     const d = _readLocalList(KONSINYASI_DRAFTS_KEY).find((x) => x.id_draft === idDraft);
     if (!d) return global.toast('Draft konsinyasi tidak ditemukan.', 'warn');
+    _switchGrnBufferScope('KONSINYASI');
     grnActiveDraftId = d.id_draft;
     grnHeader = Object.assign({}, grnHeader, d.header || {}, { jenis_penerimaan: 'KONSINYASI', status_bayar: 'KONSINYASI' });
     grnItems = Array.isArray(d.items) && d.items.length ? d.items.slice() : [];
@@ -18954,6 +19340,7 @@
     branchFilter: '',
     lastCabangId: '',
     serverRowsByObat: {},
+    serverMetaByObat: {},
     loadingObatId: '',
     fetchGen: 0,
     fetchError: ''
@@ -19025,7 +19412,7 @@
     const seen = new Set();
     const addRow = (m) => {
       if (!m) return;
-      if (!isAllMode && curCab && m.cabang_id && String(m.cabang_id).trim() !== curCab) return;
+      if (!_inInvBranchRec(m, st)) return;
       const mid = m.id_mutasi ? String(m.id_mutasi).trim() : '';
       const fallbackKey = `${m.timestamp || ''}|${m.id_batch || m.no_batch || ''}|${m.jenis_mutasi || m.tipe || ''}|${m.qty_ubah || 0}|${m.referensi_id || ''}`;
       const key = mid || fallbackKey;
@@ -19061,6 +19448,7 @@
     const curCab = _getKartuStokBranchKeyInv(st);
     if (modalKartuStokState.lastCabangId && modalKartuStokState.lastCabangId !== curCab) {
       modalKartuStokState.serverRowsByObat = {};
+      modalKartuStokState.serverMetaByObat = {};
     }
     modalKartuStokState.lastCabangId = curCab;
     modalKartuStokState.branchFilter = '';
@@ -19070,6 +19458,9 @@
     const cacheKey = curCab + '::' + resolvedId;
     if (prevId && prevId !== resolvedId) {
       modalKartuStokState.batchFilter = '';
+      modalKartuStokState.tipeFilter = 'SEMUA';
+      modalKartuStokState.startDate = S().localYmd ? S().localYmd(-30) : _localYmdInv(new Date(Date.now() - 30 * 86400000));
+      modalKartuStokState.endDate = (S().localYmd ? S().localYmd(0) : _localYmdInv(new Date()));
     }
     modalKartuStokState.idObat = ob.id_obat;
     if (!modalKartuStokState.tipeFilter) modalKartuStokState.tipeFilter = 'SEMUA';
@@ -19104,7 +19495,15 @@
         if (!modalKartuStokState.serverRowsByObat || typeof modalKartuStokState.serverRowsByObat !== 'object') {
           modalKartuStokState.serverRowsByObat = {};
         }
+        if (!modalKartuStokState.serverMetaByObat || typeof modalKartuStokState.serverMetaByObat !== 'object') {
+          modalKartuStokState.serverMetaByObat = {};
+        }
+        const srvTotal = Number(res && res.total);
         modalKartuStokState.serverRowsByObat[cacheKey] = fetched;
+        modalKartuStokState.serverMetaByObat[cacheKey] = {
+          total: Number.isFinite(srvTotal) && srvTotal >= fetched.length ? srvTotal : fetched.length,
+          fetched: fetched.length
+        };
         modalKartuStokState.loadingObatId = '';
         modalKartuStokState.fetchError = '';
       }
@@ -19121,6 +19520,63 @@
       }
       const stillOpen = !hadDomModal || (typeof S().isModalOpen !== 'function' || S().isModalOpen());
       if (stillOpen && modalKartuStokState.fetchGen === reqGen && liveCabErr === curCab && String(modalKartuStokState.idObat || '').trim() === resolvedId) {
+        _refreshObatKartuStokModalView();
+      }
+      return false;
+    });
+  };
+
+  global._onKartuStokModalDateChange = (which, val) => {
+    if (which === 'start') modalKartuStokState.startDate = String(val || '');
+    else if (which === 'end') modalKartuStokState.endDate = String(val || '');
+    renderObatKartuStokModalDialog();
+    const canFetchServer = typeof API === 'function' && API() && typeof API().callApi === 'function';
+    if (!canFetchServer) return Promise.resolve(false);
+    const st = S().AppState;
+    const sId = String(modalKartuStokState.idObat != null ? modalKartuStokState.idObat : '').trim();
+    const ob = (st && st.masterObat || []).find((o) => String(o.id_obat).trim() === sId);
+    if (!ob) return Promise.resolve(false);
+    const curCab = _getKartuStokBranchKeyInv(st);
+    const cacheKey = curCab + '::' + String(ob.id_obat).trim();
+    const reqGen = (modalKartuStokState.fetchGen || 0) + 1;
+    modalKartuStokState.fetchGen = reqGen;
+    modalKartuStokState.loadingObatId = ob.id_obat;
+    const payload = {
+      id_obat: ob.id_obat,
+      cabang_id: st.cabangId,
+      limit: 250,
+      ...(modalKartuStokState.startDate ? { tgl_dari: modalKartuStokState.startDate } : {}),
+      ...(modalKartuStokState.endDate ? { tgl_sampai: modalKartuStokState.endDate } : {})
+    };
+    let callProm;
+    try {
+      callProm = Promise.resolve(API().callApi('stok.mutasiList', payload));
+    } catch (syncErr) {
+      callProm = Promise.reject(syncErr);
+    }
+    return callProm.then((res) => {
+      const fetched = Array.isArray(res && res.items) ? res.items : (Array.isArray(res) ? res : []);
+      const liveCab = _getKartuStokBranchKeyInv(S() && S().AppState);
+      if (modalKartuStokState.fetchGen === reqGen && liveCab === curCab) {
+        if (!modalKartuStokState.serverRowsByObat || typeof modalKartuStokState.serverRowsByObat !== 'object') modalKartuStokState.serverRowsByObat = {};
+        if (!modalKartuStokState.serverMetaByObat || typeof modalKartuStokState.serverMetaByObat !== 'object') modalKartuStokState.serverMetaByObat = {};
+        const srvTotal = Number(res && res.total);
+        modalKartuStokState.serverRowsByObat[cacheKey] = fetched;
+        modalKartuStokState.serverMetaByObat[cacheKey] = {
+          total: Number.isFinite(srvTotal) && srvTotal >= fetched.length ? srvTotal : fetched.length,
+          fetched: fetched.length
+        };
+        modalKartuStokState.loadingObatId = '';
+        modalKartuStokState.fetchError = '';
+        if (String(modalKartuStokState.idObat || '').trim() === String(ob.id_obat).trim()) {
+          _refreshObatKartuStokModalView();
+        }
+      }
+      return true;
+    }).catch(() => {
+      const liveCabErr = _getKartuStokBranchKeyInv(S() && S().AppState);
+      if (modalKartuStokState.fetchGen === reqGen && liveCabErr === curCab) {
+        modalKartuStokState.loadingObatId = '';
         _refreshObatKartuStokModalView();
       }
       return false;
@@ -19155,7 +19611,7 @@
     // Kumpulkan seluruh batch & cabang yang ada untuk obat ini
     const availableBatches = Array.from(new Set(
       allMutasi.map((m) => m.no_batch || m.id_batch).concat(
-        (st.stokBatch || []).filter((b) => String(b.id_obat).trim() === sId).map((b) => b.no_batch)
+        (st.stokBatch || []).filter((b) => String(b.id_obat).trim() === sId && _inInvBranchRec(b, st)).map((b) => b.no_batch)
       ).filter(Boolean)
     ));
     const availableBranches = isAllBranchMode
@@ -19174,13 +19630,17 @@
 
     const isLoading = Boolean(s.loadingObatId && String(s.loadingObatId).trim() === sId);
     const serverCached = Array.isArray(s.serverRowsByObat && s.serverRowsByObat[cacheKey]) ? s.serverRowsByObat[cacheKey] : null;
+    const serverMeta = (s.serverMetaByObat && s.serverMetaByObat[cacheKey]) || null;
+    const isTruncated = Boolean(serverMeta && serverMeta.total > serverMeta.fetched);
     const fetchStatusBadgeHtml = isLoading
       ? `<span id="kartuStokFetchStatus" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"><span class="ons-spinner-sm inline-block w-3 h-3 border-2 border-blue-200 rounded-full animate-spin" style="border-top-color:#2563EB"></span>Memuat riwayat server (maks. 250)...</span>`
       : (s.fetchError
         ? `<span id="kartuStokFetchStatus" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800" title="${S().esc(s.fetchError)}">Mode cache lokal (${allMutasi.length} mutasi)</span>`
-        : (serverCached
-          ? `<span id="kartuStokFetchStatus" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">Riwayat server sinkron (${serverCached.length} mutasi)</span>`
-          : ''));
+        : (isTruncated
+          ? `<span id="kartuStokFetchStatus" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800">Menampilkan ${serverMeta.fetched} dari ${serverMeta.total} mutasi (terbatas — persempit filter tanggal)</span>`
+          : (serverCached
+            ? `<span id="kartuStokFetchStatus" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">Riwayat server sinkron (${serverCached.length} mutasi)</span>`
+            : '')));
 
     const kpiHtml = `
       <div class="p-3 rounded-xl border bg-blue-50/60 dark:bg-slate-800/60 border-blue-200 dark:border-blue-800">
@@ -19257,7 +19717,9 @@
       </table>
     `;
 
-    const footerMetaHtml = `Total tercatat: <b>${filteredMutasi.length} mutasi</b> &bull; Standar Pelaporan Resmi BPOM &amp; Dinkes`;
+    const footerMetaHtml = isTruncated
+      ? `Total tercatat: <b>${filteredMutasi.length} mutasi</b> (<span class="text-amber-700 dark:text-amber-300 font-semibold">${serverMeta.fetched} dari ${serverMeta.total} baris server dimuat</span>) &bull; Standar Pelaporan Resmi BPOM &amp; Dinkes`
+      : `Total tercatat: <b>${filteredMutasi.length} mutasi</b> &bull; Standar Pelaporan Resmi BPOM &amp; Dinkes`;
     const batchOptionsHtml = `<option value="">-- Semua Batch (${availableBatches.length}) --</option>` +
       availableBatches.map((b) => `<option value="${S().esc(b)}" ${s.batchFilter === b ? 'selected' : ''}>${S().esc(b)}</option>`).join('');
     const branchOptionsHtml = `<option value="">-- Semua Cabang (${availableBranches.length}) --</option>` +
@@ -19349,11 +19811,11 @@
         <div class="p-3 rounded-xl border grid grid-cols-1 ${isAllBranchMode ? 'sm:grid-cols-5' : 'sm:grid-cols-4'} gap-2 items-center" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
           <div>
             <label class="font-bold text-[10px] text-slate-500 block mb-0.5">Tanggal Dari</label>
-            <input type="date" class="ons-input text-xs font-mono py-1" value="${S().esc(s.startDate)}" onchange="modalKartuStokState.startDate=this.value;renderObatKartuStokModalDialog();"/>
+            <input id="kartuStokStartDateInp" type="date" class="ons-input text-xs font-mono py-1" value="${S().esc(s.startDate)}" onchange="window._onKartuStokModalDateChange('start', this.value)"/>
           </div>
           <div>
             <label class="font-bold text-[10px] text-slate-500 block mb-0.5">Sampai Tanggal</label>
-            <input type="date" class="ons-input text-xs font-mono py-1" value="${S().esc(s.endDate)}" onchange="modalKartuStokState.endDate=this.value;renderObatKartuStokModalDialog();"/>
+            <input id="kartuStokEndDateInp" type="date" class="ons-input text-xs font-mono py-1" value="${S().esc(s.endDate)}" onchange="window._onKartuStokModalDateChange('end', this.value)"/>
           </div>
           <div>
             <label class="font-bold text-[10px] text-slate-500 block mb-0.5">Filter Batch</label>
@@ -19657,6 +20119,7 @@
   };
 
   global.submitAddOpnameNewBatch = async () => {
+    if (_isPreviewReadOnlyInv()) return false;
     if (!_isSupervisorRoleInv()) {
       global.toast('Hanya Pemilik / APJ yang berwenang menambah batch fisik baru.', 'warn');
       return false;
@@ -19676,12 +20139,13 @@
 
     if (!idObat || !noBatch || !tglEd) {
       global.toast('Semua field bertanda * wajib diisi!', 'warn');
-      return;
+      return false;
     }
 
     const st = S().AppState;
     const ob = st.masterObat.find((o) => o.id_obat === idObat) || {};
     const sat1 = String(ob.satuan_1 || ob.satuan_dasar || 'unit').trim();
+    const resolvedCab = _resolveNonAllBranchInv(st);
     try {
       const res = await API().callApi('stok.addBatch', {
         id_obat: idObat,
@@ -19706,10 +20170,11 @@
         if (!Array.isArray(st.stokBatch)) st.stokBatch = [];
         st.stokBatch.unshift({
           id_batch: savedId,
-          cabang_id: st.cabangId || 'ONS-01',
+          cabang_id: resolvedCab,
           id_obat: idObat,
           no_batch: noBatch,
           tgl_kadaluarsa: tglEd,
+          qty_awal: qtyFisik,
           qty_masuk: qtyFisik,
           qty_sisa: qtyFisik,
           hpp_beli: hppBeli,
@@ -19724,9 +20189,15 @@
       if (typeof S().invalidateStockIndex === 'function') S().invalidateStockIndex();
       ONSStore.closeModal();
       global.toast('Batch ' + noBatch + ' (' + qtyFisik + ' ' + sat1 + ') tersimpan ke stok & siap di-opname!', 'ok');
-      await (global.syncAfterWrite ? global.syncAfterWrite() : Promise.resolve(global.renderActiveView()));
+      try {
+        await (global.syncAfterWrite ? global.syncAfterWrite() : Promise.resolve(global.renderActiveView()));
+      } catch (syncErr) {
+        global.toast('Batch ' + noBatch + ' sudah tersimpan di server, namun sinkronisasi tampilan gagal: ' + (syncErr && syncErr.message ? syncErr.message : syncErr), 'warn');
+      }
+      return true;
     } catch (e) {
       global.toast('Gagal menambahkan batch baru: ' + (e && e.message ? e.message : e), 'err');
+      return false;
     }
   };
 
@@ -20066,6 +20537,7 @@
 
   function renderKonsinyasiView(subTab) {
     const st = S().AppState;
+    if (st && st.activeView === 'konsinyasi') _switchGrnBufferScope('KONSINYASI');
     const seeCostKonsView = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     if (subTab && ['masuk', 'status', 'retur', 'stok', 'input'].includes(subTab)) {
       konsSubTab = subTab;
@@ -21044,6 +21516,7 @@
     const st = S().AppState;
     const f = (st.fakturPbf || []).find((x) => x.id_beli === idBeliOrNoFaktur || x.no_faktur_pbf === idBeliOrNoFaktur || x.id_faktur === idBeliOrNoFaktur);
     if (!f) return global.toast('Faktur tidak ditemukan.', 'warn');
+    _switchGrnBufferScope('FAKTUR');
     grnActiveDraftId = '';
     grnItems = [];
     const isKons = String(f.jenis_penerimaan || '').toUpperCase() === 'KONSINYASI' || String(f.status_bayar || '').toUpperCase() === 'KONSINYASI';
@@ -21218,7 +21691,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.179.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.180.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -21318,6 +21791,7 @@ ${el.outerHTML}
     submitFullOpnameWorkspace: () => 'submitFullOpnameWorkspace',
     submitBlindOpname: () => 'submitBlindOpname',
     submitCreateReturPembelian: () => 'submitCreateReturPembelian',
+    submitReturBarModal: (idBatch) => 'submitReturBarModal:' + (idBatch || ''),
     prosesReturBar: (idBatch) => 'prosesReturBar:' + (idBatch || ''),
     receiveMutasiCabang: (idTransfer) => 'receiveMutasiCabang:' + (idTransfer || ''),
     saveObatFromWizard: () => 'saveObatFromWizard',
@@ -21369,6 +21843,9 @@ ${el.outerHTML}
     if (stResetKonsInv && stResetKonsInv.konsinyasiSummary && typeof stResetKonsInv.konsinyasiSummary === 'object') {
       stResetKonsInv._konsinyasiSummaryStale = true;
     }
+    _activeGrnDraftScope = 'FAKTUR';
+    _fakturDraftBuffer = null;
+    _konsDraftBuffer = null;
     grnActiveDraftId = '';
     _resetGrnHeader();
     grnItems = [];
@@ -21389,12 +21866,24 @@ ${el.outerHTML}
       summary: null,
       error: ''
     });
+    mutasiFilterObat = '';
+    mutasiFilterJenis = '';
+    mutasiFilterArah = 'SEMUA';
+    mutasiSearchQ = '';
+    mutasiPage = 1;
+    _blindOpnameState = { q: '', page: 1, pageSize: 8, draftQty: {} };
     opnameSessionActive = false;
     opnameRevealSystem = false;
     opnameDraftQty = {};
     opnameDraftReason = '';
     if (modalKartuStokState && typeof modalKartuStokState === 'object') {
+      modalKartuStokState.idObat = '';
+      modalKartuStokState.startDate = '';
+      modalKartuStokState.endDate = '';
+      modalKartuStokState.batchFilter = '';
+      modalKartuStokState.tipeFilter = 'SEMUA';
       modalKartuStokState.serverRowsByObat = {};
+      modalKartuStokState.serverMetaByObat = {};
       modalKartuStokState.loadingObatId = '';
       modalKartuStokState.fetchError = '';
       modalKartuStokState.lastCabangId = '';
@@ -21427,6 +21916,9 @@ ${el.outerHTML}
     const prevInvKonsRef = stSnapKonsInv ? stSnapKonsInv.konsinyasiSummary : undefined;
     const prevInvKonsStale = stSnapKonsInv ? stSnapKonsInv._konsinyasiSummaryStale : undefined;
     const snap = {
+      _activeGrnDraftScope,
+      _fakturDraftBuffer: _fakturDraftBuffer ? JSON.parse(JSON.stringify(_fakturDraftBuffer)) : null,
+      _konsDraftBuffer: _konsDraftBuffer ? JSON.parse(JSON.stringify(_konsDraftBuffer)) : null,
       grnActiveDraftId,
       grnHeader: JSON.parse(JSON.stringify(grnHeader || {})),
       grnItems: JSON.parse(JSON.stringify(grnItems || [])),
@@ -21446,6 +21938,9 @@ ${el.outerHTML}
       if (stRestoreKonsInv && prevInvKonsStale !== undefined && stRestoreKonsInv.konsinyasiSummary === prevInvKonsRef) {
         stRestoreKonsInv._konsinyasiSummaryStale = prevInvKonsStale;
       }
+      _activeGrnDraftScope = snap._activeGrnDraftScope;
+      _fakturDraftBuffer = snap._fakturDraftBuffer;
+      _konsDraftBuffer = snap._konsDraftBuffer;
       grnActiveDraftId = snap.grnActiveDraftId;
       grnHeader = snap.grnHeader;
       grnItems = snap.grnItems;

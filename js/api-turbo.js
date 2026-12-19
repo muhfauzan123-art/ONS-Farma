@@ -15,7 +15,12 @@
   const MODE_KEY = 'ons_farma_v10_mode_override';
 
   const _inflight = new Map();
-  let _writeEpoch = Number(localStorage.getItem('ons_v10_epoch') || '1');
+  let _writeEpoch = (() => {
+    try {
+      const v = Number(localStorage.getItem('ons_v10_epoch') || '1');
+      return (Number.isFinite(v) && v >= 1) ? v : 1;
+    } catch (_) { return 1; }
+  })();
   let _cacheGen = 0;
   let _lastLatencyMs = 0;
   let _batchQueue = [];
@@ -221,11 +226,119 @@
     return entry ? entry.data : null;
   }
 
+  function _bootLiteKey(data, scopeTagOverride) {
+    const raw = JSON.stringify(data || {});
+    const scopePart = _hashStr(scopeTagOverride !== undefined ? scopeTagOverride : _getCacheScopeTag());
+    return 'ons_swr_boot_lite_u' + scopePart + '_e' + _writeEpoch + '_' + _hashStr(raw);
+  }
+
+  function _stripBootProfileMediaForLite(prof) {
+    if (!prof || typeof prof !== 'object') return prof;
+    const out = Object.assign({}, prof);
+    Object.keys(out).forEach((k) => {
+      if (typeof out[k] === 'string' && out[k].length > 2048 && /^data:/i.test(out[k])) {
+        out[k] = '';
+      }
+    });
+    if (Array.isArray(out.apoteker_pendamping)) {
+      out.apoteker_pendamping = out.apoteker_pendamping.map((ap) => {
+        if (!ap || typeof ap !== 'object') return ap;
+        if (typeof ap.file_sipa === 'string' && ap.file_sipa.length > 2048 && /^data:/i.test(ap.file_sipa)) {
+          return Object.assign({}, ap, { file_sipa: '' });
+        }
+        return Object.assign({}, ap);
+      });
+    }
+    return out;
+  }
+
+  function _buildBootLiteEntry(val, ts) {
+    if (!val || typeof val !== 'object' || Array.isArray(val)) return null;
+    const stage1 = Object.assign({}, val, { _isBootLite: true });
+    if (stage1.store_profile && typeof stage1.store_profile === 'object') {
+      stage1.store_profile = _stripBootProfileMediaForLite(stage1.store_profile);
+    }
+    if (Array.isArray(stage1.master_obat)) {
+      stage1.master_obat = stage1.master_obat.map((o) => {
+        if (!o || typeof o !== 'object') return o;
+        const c = Object.assign({}, o);
+        delete c._searchHay;
+        delete c._posHay;
+        delete c._cmdkHay;
+        delete c._defectaHay;
+        return c;
+      });
+    }
+    const maxBytes = 275000;
+    let candidate = { ts, data: stage1 };
+    let serialized = JSON.stringify(candidate);
+    if (serialized.length <= maxBytes) return serialized;
+
+    const stage2 = Object.assign({}, stage1, {
+      mutasi_stok: [],
+      detail_penjualan: [],
+      cold_chain: [],
+      de_dokumen: [],
+      rekam_klinis: [],
+      pemeriksaan_pasien: [],
+      copy_resep: [],
+      omnichannel_orders: [],
+      surat_pesanan: [],
+      branch_stock_compare: null,
+      konsinyasi_summary: null,
+      penjualan: Array.isArray(stage1.penjualan) ? stage1.penjualan.slice(0, 40) : [],
+      jurnal_keuangan: Array.isArray(stage1.jurnal_keuangan) ? stage1.jurnal_keuangan.slice(0, 40) : [],
+      faktur_pbf: Array.isArray(stage1.faktur_pbf) ? stage1.faktur_pbf.slice(0, 40) : [],
+      piutang_pelanggan: Array.isArray(stage1.piutang_pelanggan) ? stage1.piutang_pelanggan.slice(0, 40) : []
+    });
+    candidate = { ts, data: stage2 };
+    serialized = JSON.stringify(candidate);
+    if (serialized.length <= maxBytes) return serialized;
+
+    const stage3 = Object.assign({}, stage2, {
+      penjualan: [],
+      jurnal_keuangan: [],
+      faktur_pbf: [],
+      piutang_pelanggan: [],
+      shift_history: [],
+      audit_system: null,
+      vault_links: null,
+      schema_sync: null,
+      shared_sync: {}
+    });
+    const trimLevels = [600, 300, 120, 40, 0];
+    for (let ti = 0; ti < trimLevels.length; ti++) {
+      const lim = trimLevels[ti];
+      const trimmed = Object.assign({}, stage3, {
+        master_obat: Array.isArray(stage3.master_obat) ? stage3.master_obat.slice(0, lim) : [],
+        stok_batch: Array.isArray(stage3.stok_batch) ? stage3.stok_batch.slice(0, lim) : [],
+        members: Array.isArray(stage3.members) ? stage3.members.slice(0, Math.min(lim, 150)) : []
+      });
+      const s = JSON.stringify({ ts, data: trimmed });
+      if (s.length <= maxBytes) return s;
+    }
+    return null;
+  }
+
+  function getCachedReadBootLiteEntry(data) {
+    try {
+      const raw = localStorage.getItem(_bootLiteKey(data));
+      if (!raw) return null;
+      return _wrapEntry(JSON.parse(raw));
+    } catch (e) { return null; }
+  }
+
+  function getCachedReadBootLite(data) {
+    const entry = getCachedReadBootLiteEntry(data);
+    return entry ? entry.data : null;
+  }
+
   function setCachedRead(action, data, val, scopeTagOverride) {
     const genAtCall = _cacheGen;
     const epochAtCall = _writeEpoch;
     const key = _cacheKey(action, data, scopeTagOverride);
-    const entry = { ts: Date.now(), data: val };
+    const tsNow = Date.now();
+    const entry = { ts: tsNow, data: val };
     const scheduleIdb = () => {
       if (typeof setTimeout === 'function') {
         setTimeout(() => {
@@ -236,6 +349,15 @@
         _idbPut(key, entry);
       }
     };
+    const writeBootLite = () => {
+      if (action !== 'boot.getState') return;
+      try {
+        const liteStr = _buildBootLiteEntry(val, tsNow);
+        if (liteStr && liteStr.length <= 280000) {
+          localStorage.setItem(_bootLiteKey(data, scopeTagOverride), liteStr);
+        }
+      } catch (_) {}
+    };
     if (action === 'boot.getState') {
       scheduleIdb();
     }
@@ -243,12 +365,17 @@
       const str = JSON.stringify(entry);
       if (str.length <= 280000) {
         localStorage.setItem(key, str);
+        if (action === 'boot.getState') {
+          try { localStorage.removeItem(_bootLiteKey(data, scopeTagOverride)); } catch (_) {}
+        }
       } else {
         try { localStorage.removeItem(key); } catch (_) {}
         if (action !== 'boot.getState') scheduleIdb();
+        writeBootLite();
       }
     } catch (e) {
-      scheduleIdb();
+      if (action !== 'boot.getState') scheduleIdb();
+      writeBootLite();
     }
   }
 
@@ -293,13 +420,38 @@
   }
 
   function bumpClientEpoch() {
-    _writeEpoch++;
+    let lsEpoch = 1;
+    try {
+      const raw = Number(localStorage.getItem('ons_v10_epoch') || '1');
+      if (Number.isFinite(raw) && raw >= 1) lsEpoch = raw;
+    } catch (_) {}
+    _writeEpoch = Math.max(Number.isFinite(_writeEpoch) && _writeEpoch >= 1 ? _writeEpoch : 1, lsEpoch) + 1;
     try { localStorage.setItem('ons_v10_epoch', String(_writeEpoch)); } catch (e) {}
     _pruneOldEpochCache();
     _idbPrune('_e' + _writeEpoch + '_');
     if (global.ONSStore && typeof global.ONSStore.invalidateStockIndex === 'function') {
       global.ONSStore.invalidateStockIndex();
     }
+  }
+
+  function _syncEpochFromStorageEvent(ev) {
+    try {
+      if (!ev || ev.key !== 'ons_v10_epoch') return;
+      const nextEp = Number(ev.newValue || '1');
+      if (!Number.isFinite(nextEp) || nextEp < 1) return;
+      const synced = Math.max(Number.isFinite(_writeEpoch) && _writeEpoch >= 1 ? _writeEpoch : 1, nextEp);
+      if (synced > _writeEpoch) {
+        _writeEpoch = synced;
+        _pruneOldEpochCache();
+        _idbPrune('_e' + _writeEpoch + '_');
+        if (global.ONSStore && typeof global.ONSStore.invalidateStockIndex === 'function') {
+          global.ONSStore.invalidateStockIndex();
+        }
+      }
+    } catch (_) {}
+  }
+  if (typeof global !== 'undefined' && typeof global.addEventListener === 'function') {
+    global.addEventListener('storage', _syncEpochFromStorageEvent);
   }
 
   function _pruneOldEpochCache() {
@@ -425,7 +577,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.179.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.180.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -643,8 +795,13 @@
               jobs.forEach((j, idx) => {
                 const r = list[idx];
                 if (r && r.ok) {
-                  if (!batchHasWrite && sameAuthScope && !global._isScreenLocked && _cacheGen === batchGen && _isReadOnlyBatchAction(j.action, j.opts)) {
-                    try { setCachedRead(j.action, j.data, r.data, batchScopeTag); } catch (_) {}
+                  const isReadOnlySub = _isReadOnlyBatchAction(j.action, j.opts);
+                  if (isReadOnlySub) {
+                    if (!batchHasWrite && sameAuthScope && !global._isScreenLocked && _cacheGen === batchGen) {
+                      try { setCachedRead(j.action, j.data, r.data, batchScopeTag); } catch (_) {}
+                    }
+                  } else if (sameAuthScope && !global._isScreenLocked && typeof global._onApiWriteSuccess === 'function') {
+                    try { global._onApiWriteSuccess(j.action, j.data || {}, r.data); } catch (_) {}
                   }
                   j.resolve(r.data);
                 } else {
@@ -869,7 +1026,13 @@
           .map((a) => String(a || '').trim())
           .filter(Boolean)
       : null;
-    const swrPrefixes = filterList && filterList.length ? filterList.map((a) => 'ons_swr_' + a + '_') : null;
+    const swrPrefixes = filterList && filterList.length
+      ? filterList.reduce((acc, a) => {
+          acc.push('ons_swr_' + a + '_');
+          if (a === 'boot.getState') acc.push('ons_swr_boot_lite_');
+          return acc;
+        }, [])
+      : null;
     try {
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
@@ -930,9 +1093,12 @@
     getCachedRead,
     getCachedReadEntry,
     getCachedReadEntryAsync,
+    getCachedReadBootLite,
+    getCachedReadBootLiteEntry,
     setCachedRead,
     warmUpBackend,
     bumpClientEpoch,
+    getWriteEpoch: () => _writeEpoch,
     getOfflineQueue,
     pushOfflineQueue,
     flushOfflineQueue,

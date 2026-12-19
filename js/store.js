@@ -3033,10 +3033,95 @@
   /**
    * Generator SVG QR Code Deterministik + CRC16 EMVCo QRIS Standar Bank Indonesia
    */
+  const _QRIS_CONFIG_KEYS = ['qris_static_payload', 'qris_nmid', 'qris_acquirer', 'qris_mid'];
+  let _qrisFieldWriteSeq = 0;
+  let _qrisProfExplicitSeq = Object.create(null);
+  let _qrisCfgExplicitSeq = Object.create(null);
+
+  function _resetQrisFieldPrecedenceSeq() {
+    _qrisProfExplicitSeq = Object.create(null);
+    _qrisCfgExplicitSeq = Object.create(null);
+  }
+
+  function _trackExplicitQrisKeys(obj, seqMap) {
+    if (!obj || typeof obj !== 'object') return;
+    _QRIS_CONFIG_KEYS.forEach((k) => {
+      if (Object.prototype.hasOwnProperty.call(obj, k)) {
+        seqMap[k] = ++_qrisFieldWriteSeq;
+      }
+    });
+  }
+
+  function _utf8BytesFromString(str) {
+    const s = String(str == null ? '' : str);
+    if (typeof TextEncoder !== 'undefined') {
+      return new TextEncoder().encode(s);
+    }
+    const bin = unescape(encodeURIComponent(s));
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  function _decodeUtf8BytesStrict(bytes) {
+    if (!bytes || !bytes.length) return '';
+    if (typeof TextDecoder !== 'undefined') {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    }
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return decodeURIComponent(escape(bin));
+  }
+
+  function _truncateUtf8ToMaxBytes(str, maxBytes) {
+    const s = String(str == null ? '' : str);
+    const limit = Math.max(0, Math.floor(Number(maxBytes) || 0));
+    if (limit === 0 || !s) return '';
+    if (_utf8BytesFromString(s).length <= limit) return s;
+    let out = '';
+    let used = 0;
+    for (const ch of s) {
+      const chLen = _utf8BytesFromString(ch).length;
+      if (used + chLen > limit) break;
+      out += ch;
+      used += chLen;
+    }
+    return out;
+  }
+
+  function _parseProfileConfigJsonObj(profObj) {
+    if (!profObj || !profObj.config_json) return {};
+    if (typeof profObj.config_json === 'object' && !Array.isArray(profObj.config_json)) {
+      return profObj.config_json;
+    }
+    try {
+      const parsed = JSON.parse(String(profObj.config_json));
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function _pickQrisConfigField(profObj, storeCfgObj, key) {
+    const top = String((profObj && profObj[key]) || '').trim();
+    if (top) return top;
+    const pCfg = _parseProfileConfigJsonObj(profObj);
+    if (Object.prototype.hasOwnProperty.call(pCfg, key)) {
+      return String(pCfg[key] || '').trim();
+    }
+    const profSeq = Number(_qrisProfExplicitSeq[key] || 0);
+    const cfgSeq = Number(_qrisCfgExplicitSeq[key] || 0);
+    if (profSeq > cfgSeq) {
+      return '';
+    }
+    return String((storeCfgObj && storeCfgObj[key]) || '').trim();
+  }
+
   function crc16Ccitt(data) {
+    const bytes = (data instanceof Uint8Array) ? data : _utf8BytesFromString(data);
     let crc = 0xFFFF;
-    for (let i = 0; i < data.length; i++) {
-      crc ^= data.charCodeAt(i) << 8;
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i] << 8;
       for (let j = 0; j < 8; j++) {
         crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
       }
@@ -3044,38 +3129,97 @@
     return crc.toString(16).toUpperCase().padStart(4, '0');
   }
 
-  function _parseEmvcoTlvNodes(raw, requireHeader01) {
+  function _parseEmvcoTlvBytesNodes(raw) {
     const str = String(raw == null ? '' : raw).trim();
-    if (!str || str.length < 4) return null;
-    if (requireHeader01 && !/^000201/.test(str)) return null;
+    const bytes = _utf8BytesFromString(str);
+    if (!str || bytes.length < 4) return null;
     const nodes = [];
     let pos = 0;
-    while (pos < str.length) {
-      if (pos + 4 > str.length) return null;
-      const tag = str.slice(pos, pos + 2);
-      const lenStr = str.slice(pos + 2, pos + 4);
-      if (!/^\d{2}$/.test(tag) || !/^\d{2}$/.test(lenStr)) return null;
+    while (pos < bytes.length) {
+      if (pos + 4 > bytes.length) return null;
+      const b0 = bytes[pos], b1 = bytes[pos + 1], b2 = bytes[pos + 2], b3 = bytes[pos + 3];
+      if (b0 < 48 || b0 > 57 || b1 < 48 || b1 > 57 || b2 < 48 || b2 > 57 || b3 < 48 || b3 > 57) return null;
+      const tag = String.fromCharCode(b0, b1);
+      const lenStr = String.fromCharCode(b2, b3);
       const len = parseInt(lenStr, 10);
       pos += 4;
-      if (pos + len > str.length) return null;
-      const val = str.slice(pos, pos + len);
+      if (pos + len > bytes.length) return null;
+      let val = '';
+      try {
+        val = _decodeUtf8BytesStrict(bytes.subarray(pos, pos + len));
+      } catch (_) {
+        return null;
+      }
       pos += len;
       nodes.push({ tag, val });
     }
-    if (requireHeader01) {
-      if (!nodes.length || nodes[0].tag !== '00' || nodes[0].val !== '01') return null;
-      const crcNode = nodes.find((n) => n.tag === '63');
-      if (crcNode && crcNode.val.length !== 4) return null;
-    }
     return nodes;
+  }
+
+  function validateQrisStaticPayload(raw) {
+    const str = String(raw == null ? '' : raw).trim();
+    if (!str) {
+      return { valid: false, error: 'Payload QRIS statis kosong.', nodes: null };
+    }
+    if (!/^000201/.test(str)) {
+      return { valid: false, error: 'Payload QRIS harus diawali header EMVCo "000201".', nodes: null };
+    }
+    const nodes = _parseEmvcoTlvBytesNodes(str);
+    if (!nodes || !nodes.length) {
+      return { valid: false, error: 'Struktur TLV EMVCo QRIS tidak valid atau panjang tag tidak sesuai byte UTF-8.', nodes: null };
+    }
+    if (nodes[0].tag !== '00' || nodes[0].val !== '01') {
+      return { valid: false, error: 'Tag 00 (Payload Format Indicator) harus bernilai "01".', nodes: null };
+    }
+    const crcNodes = nodes.filter((n) => n.tag === '63');
+    const lastNode = nodes[nodes.length - 1];
+    if (crcNodes.length !== 1 || lastNode.tag !== '63' || !/^[0-9A-Fa-f]{4}$/.test(lastNode.val)) {
+      return { valid: false, error: 'Tag 63 (CRC-16) wajib berada di akhir payload dengan 4 karakter heksadesimal.', nodes: null };
+    }
+    const bytes = _utf8BytesFromString(str);
+    const expectedCrc = crc16Ccitt(bytes.subarray(0, bytes.length - 4));
+    if (lastNode.val.toUpperCase() !== expectedCrc) {
+      return {
+        valid: false,
+        error: `Checksum CRC-16 Tag 63 tidak cocok (terbaca ${lastNode.val.toUpperCase()}, seharusnya ${expectedCrc}).`,
+        nodes: null
+      };
+    }
+    const hasMai = nodes.some((n) => {
+      const tNum = parseInt(n.tag, 10);
+      return tNum >= 26 && tNum <= 51 && String(n.val || '').length > 0;
+    });
+    if (!hasMai) {
+      return { valid: false, error: 'Tag Merchant Account Information (Tag 26-51) tidak ditemukan.', nodes: null };
+    }
+    const missingTags = ['52', '53', '58', '59', '60'].filter((reqTag) => {
+      const found = nodes.find((n) => n.tag === reqTag);
+      return !found || !String(found.val || '').length;
+    });
+    if (missingTags.length) {
+      return {
+        valid: false,
+        error: `Tag wajib EMVCo (${missingTags.join(', ')}) tidak lengkap pada payload QRIS.`,
+        nodes: null
+      };
+    }
+    return { valid: true, error: '', nodes };
+  }
+
+  function _parseEmvcoTlvNodes(raw, requireHeader01) {
+    if (requireHeader01) {
+      const vRes = validateQrisStaticPayload(raw);
+      return vRes.valid ? vRes.nodes : null;
+    }
+    return _parseEmvcoTlvBytesNodes(raw);
   }
 
   function _getQrisMerchantConfig() {
     const prof = (typeof getStoreProfile === 'function' ? getStoreProfile() : {}) || {};
     const cfg = (typeof getStoreSettings === 'function' ? getStoreSettings() : (AppState && AppState.storeSettings)) || {};
-    const rawStatic = String(prof.qris_static_payload || cfg.qris_static_payload || '').trim();
+    const rawStatic = _pickQrisConfigField(prof, cfg, 'qris_static_payload');
     const staticNodes = _parseEmvcoTlvNodes(rawStatic, true);
-    const rawNmid = String(prof.qris_nmid || cfg.qris_nmid || '')
+    const rawNmid = _pickQrisConfigField(prof, cfg, 'qris_nmid')
       .replace(/[\x00-\x1F\x7F]/g, '')
       .replace(/[^\x20-\x7E]/g, '')
       .trim()
@@ -3098,9 +3242,15 @@
     const mc = _getQrisMerchantConfig();
     if (!mc.staticNodes && !mc.nmid) return '';
 
+    const utf8ByteLen = (val) => _utf8BytesFromString(String(val == null ? '' : val)).length;
     const tlv = (tag, val) => {
-      const s = String(val == null ? '' : val);
-      return tag + String(s.length).padStart(2, '0') + s;
+      let s = String(val == null ? '' : val);
+      let blen = utf8ByteLen(s);
+      if (blen > 99) {
+        s = _truncateUtf8ToMaxBytes(s, 99);
+        blen = utf8ByteLen(s);
+      }
+      return tag + String(blen).padStart(2, '0') + s;
     };
     const cleanAscii = (val, maxLen, fallback) => {
       const cleaned = String(val == null ? '' : val)
@@ -3163,7 +3313,7 @@
             if (exBill) exBill.val = invClean;
             else subNodes.unshift({ tag: '01', val: invClean });
             const rebuilt62 = subNodes.map((sn) => tlv(sn.tag, sn.val)).join('');
-            if (rebuilt62.length <= 99) next62Val = rebuilt62;
+            if (utf8ByteLen(rebuilt62) <= 99) next62Val = rebuilt62;
           }
         }
         upsertNode('62', next62Val, ['61', '60', '59', '58'], null);
@@ -3175,11 +3325,23 @@
     const prof = mc.prof;
     const mName = cleanAscii(prof.nama_usaha, 25, 'APOTEK ONS FARMA');
     const mCity = cleanAscii(prof.kota || 'MAKASSAR', 15, 'MAKASSAR');
-    const acq = cleanAscii(prof.qris_acquirer || mc.cfg.qris_acquirer, 32, 'ID.CO.QRIS.WWW');
-    const mid = cleanAscii(prof.qris_mid || mc.cfg.qris_mid, 32, '') || mc.nmid;
-    const mai = tlv('00', acq)
-      + tlv('01', mid)
-      + tlv('02', mc.nmid)
+    const rawAcq = cleanAscii(_pickQrisConfigField(prof, mc.cfg, 'qris_acquirer'), 32, 'ID.CO.QRIS.WWW');
+    const rawMid = cleanAscii(_pickQrisConfigField(prof, mc.cfg, 'qris_mid'), 32, '') || mc.nmid;
+    // Budget Tag 26 MAI strictly <= 99 UTF-8 bytes: (4+acq) + (4+mid) + (4+nmid) + (4+3) <= 99 -> variable <= 80
+    const maiVarBudget = 99 - 19;
+    const nmidSafe = _truncateUtf8ToMaxBytes(mc.nmid, Math.min(32, maiVarBudget));
+    const remAcqMid = Math.max(0, maiVarBudget - utf8ByteLen(nmidSafe));
+    let acqSafe = _truncateUtf8ToMaxBytes(rawAcq, Math.min(32, remAcqMid));
+    let midSafe = rawMid;
+    if (utf8ByteLen(acqSafe) + utf8ByteLen(midSafe) > remAcqMid) {
+      const targetMidMin = Math.min(utf8ByteLen(midSafe), 15);
+      const maxAcqBudget = Math.max(Math.min(utf8ByteLen(acqSafe), 14), remAcqMid - targetMidMin);
+      acqSafe = _truncateUtf8ToMaxBytes(acqSafe, Math.min(utf8ByteLen(acqSafe), remAcqMid, maxAcqBudget));
+      midSafe = _truncateUtf8ToMaxBytes(midSafe, Math.max(0, remAcqMid - utf8ByteLen(acqSafe)));
+    }
+    const mai = tlv('00', acqSafe)
+      + tlv('01', midSafe)
+      + tlv('02', nmidSafe)
       + tlv('03', 'UMI');
 
     let raw = tlv('00', '01')
@@ -3200,7 +3362,7 @@
     return raw + crc16Ccitt(raw);
   }
 
-  // Minimal self-contained ISO/IEC 18004 QR Code Matrix Encoder (Byte Mode, ECC-L, V1..V14)
+  // Minimal self-contained ISO/IEC 18004 QR Code Matrix Encoder (Byte Mode, ECC-L, V1..V25)
   const _QR_VERSIONS_L = [
     null,
     [26, 7, 1, 19, 0, 0, []],
@@ -3216,7 +3378,18 @@
     [404, 20, 4, 81, 0, 0, [6, 30, 54]],
     [466, 24, 2, 92, 2, 93, [6, 32, 58]],
     [532, 26, 4, 107, 0, 0, [6, 34, 62]],
-    [581, 30, 3, 115, 1, 116, [6, 26, 46, 66]]
+    [581, 30, 3, 115, 1, 116, [6, 26, 46, 66]],
+    [655, 22, 5, 87, 1, 88, [6, 26, 48, 70]],
+    [733, 24, 5, 98, 1, 99, [6, 26, 50, 74]],
+    [815, 28, 1, 107, 5, 108, [6, 30, 54, 78]],
+    [901, 30, 5, 120, 1, 121, [6, 30, 56, 82]],
+    [991, 28, 3, 113, 4, 114, [6, 30, 58, 86]],
+    [1085, 28, 3, 107, 5, 108, [6, 34, 62, 90]],
+    [1156, 28, 4, 116, 4, 117, [6, 28, 50, 72, 94]],
+    [1258, 28, 2, 111, 7, 112, [6, 26, 50, 74, 98]],
+    [1364, 30, 4, 121, 5, 122, [6, 30, 54, 78, 102]],
+    [1474, 30, 6, 117, 4, 118, [6, 28, 54, 80, 106]],
+    [1588, 26, 8, 106, 4, 107, [6, 32, 58, 84, 110]]
   ];
   const _QR_GF_EXP = new Uint8Array(512);
   const _QR_GF_LOG = new Uint8Array(256);
@@ -3354,10 +3527,11 @@
       }
     }
     if (!spec) {
-      ver = _QR_VERSIONS_L.length - 1;
-      spec = _QR_VERSIONS_L[ver];
-      const maxCap = Math.floor(((spec[2] * spec[3] + spec[4] * spec[5]) * 8 - 20) / 8);
-      bytes = bytes.slice(0, maxCap);
+      const topSp = _QR_VERSIONS_L[_QR_VERSIONS_L.length - 1];
+      const topCap = Math.floor(((topSp[2] * topSp[3] + topSp[4] * topSp[5]) * 8 - 20) / 8);
+      const err = new Error(`Payload QR (${bytes.length} byte) melebihi kapasitas maksimum QR Code (${topCap} byte).`);
+      err.code = 'QR_CAPACITY_EXCEEDED';
+      throw err;
     }
     const [, ecPerBlk, g1Blks, g1Data, g2Blks, g2Data, alignCenters] = spec;
     const totalDataCw = g1Blks * g1Data + g2Blks * g2Data;
@@ -4210,6 +4384,7 @@
   }
 
   function setStoreSettings(s) {
+    _trackExplicitQrisKeys(s, _qrisCfgExplicitSeq);
     const base = getStoreSettings();
     const merged = Object.assign({}, defaultStoreSettings(), base || {}, s || {});
     AppState.storeSettings = merged;
@@ -4523,6 +4698,7 @@
   }
 
   function setStoreProfile(prof) {
+    _trackExplicitQrisKeys(prof, _qrisProfExplicitSeq);
     const cur = (AppState.storeProfile && typeof AppState.storeProfile === 'object') ? AppState.storeProfile : loadCachedProfile();
     const merged = _normalizeProfileObject(Object.assign({}, cur, prof || {}));
     if (merged.foto_pemilik_url) merged.foto_pemilik_url = normalizeMediaUrl(merged.foto_pemilik_url);
@@ -5243,7 +5419,16 @@
   function buildFullBackupPayload() {
     const storageDump = {};
     try {
-      if (typeof localStorage !== 'undefined') {
+      if (_isPreviewModeActiveStore()) {
+        const prevMap = AppState._previewBackupStorage;
+        if (prevMap && typeof prevMap === 'object') {
+          Object.keys(prevMap).forEach((k) => {
+            if (k && /^(ons_|ONS_)/.test(k) && !_isProtectedBackupStorageKey(k) && prevMap[k] !== null && prevMap[k] !== undefined) {
+              storageDump[k] = String(prevMap[k]);
+            }
+          });
+        }
+      } else if (typeof localStorage !== 'undefined') {
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
           if (k && /^(ons_|ONS_)/.test(k) && !_isProtectedBackupStorageKey(k)) {
@@ -5261,7 +5446,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.179.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.180.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5327,11 +5512,13 @@
     const jsonStr = JSON.stringify(payload, null, 2);
     const blob = typeof Blob === 'function' ? new Blob([jsonStr], { type: 'application/json;charset=utf-8;' }) : jsonStr;
     _triggerDownload(blob, filename);
-    try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(LAST_BACKUP_KEY, JSON.stringify({ timestamp: payload.exported_at, filename }));
-      }
-    } catch (e) {}
+    if (!_isPreviewModeActiveStore()) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(LAST_BACKUP_KEY, JSON.stringify({ timestamp: payload.exported_at, filename }));
+        }
+      } catch (e) {}
+    }
     return { filename, counts: payload.counts, exported_at: payload.exported_at };
   }
 
@@ -5346,6 +5533,7 @@
       throw new Error('File ini bukan file Backup resmi ONS Farma Digital.');
     }
     const previewOnly = Boolean(opts && opts.previewOnly);
+    _resetQrisFieldPrecedenceSeq();
     if (previewOnly) {
       AppState._isLocalBackupPreview = true;
       AppState._previewBackupStorage = Object.assign({}, parsed.storage);
@@ -5912,6 +6100,8 @@
     openDrawer,
     closeDrawer,
     hasConfiguredQrisMerchant,
+    validateQrisStaticPayload,
+    getQrisMerchantConfig: _getQrisMerchantConfig,
     buildQrisEmvcoPayload,
     encodeQrMatrix,
     renderSvgQr,

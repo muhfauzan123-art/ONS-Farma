@@ -578,7 +578,8 @@
     const matchedOpt = uOpts.find((u) => u.satuan.toLowerCase() === curSatRaw.toLowerCase()) || uOpts[0];
     const chosenSat = matchedOpt ? matchedOpt.satuan : curSatRaw;
     const faktor = Math.max(1, Number((matchedOpt && matchedOpt.faktor) || (rawFaktorHint > 0 ? rawFaktorHint : 1)));
-    const qty = Math.max(1, Number((rawIt && (rawIt.qty !== undefined ? rawIt.qty : (rawIt.qty_pesan !== undefined ? rawIt.qty_pesan : (rawIt.kuantitas !== undefined ? rawIt.kuantitas : rawIt.qty_order)))) || 1));
+    const rawQty = Number((rawIt && (rawIt.qty !== undefined ? rawIt.qty : (rawIt.qty_pesan !== undefined ? rawIt.qty_pesan : (rawIt.kuantitas !== undefined ? rawIt.kuantitas : rawIt.qty_order)))));
+    const qty = (Number.isFinite(rawQty) && rawQty >= 1) ? Math.max(1, Math.round(rawQty)) : 1;
     const catalogBaseHpp = obRef ? Math.max(0, Number(obRef.hpp_terakhir || obRef.hpp_avg || 0)) : 0;
     const explicitUnitHpp = (rawIt && (rawIt.hpp_terakhir !== undefined ? rawIt.hpp_terakhir : (rawIt.hpp_unit !== undefined ? rawIt.hpp_unit : (rawIt.harga_beli !== undefined ? rawIt.harga_beli : rawIt.hpp))));
     const rawBaseHint = (rawIt && rawIt.hpp_dasar !== undefined) ? Math.max(0, Number(rawIt.hpp_dasar || 0)) : 0;
@@ -1918,7 +1919,6 @@
     const st = S().AppState;
     const prof = S().getStoreProfile();
     const pbfs = st.supplierPbf || [];
-    if (!spDraftPbfId && pbfs[0]) spDraftPbfId = pbfs[0].id_pbf;
     if (!spDraftTanggal) spDraftTanggal = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     if (!spDraftDueDate && spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
     if (!spDraftPemesan) spDraftPemesan = prof.nama_pemilik || prof.nama_apj || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
@@ -1952,6 +1952,7 @@
             <label class="text-xs font-bold block mb-1">Supplier *</label>
             <div class="flex gap-1.5">
               <select class="ons-select text-xs flex-1" onchange="window.setSpDraftField('pbf', this.value)">
+                ${!pbfs.length ? '<option value="">-- Belum ada Supplier PBF (klik +) --</option>' : (!spDraftPbfId ? '<option value="">-- Pilih Supplier PBF --</option>' : '')}
                 ${pbfs.map((p) => `<option value="${S().esc(p.id_pbf)}" ${spDraftPbfId === p.id_pbf ? 'selected' : ''}>${S().esc(p.nama_pbf)} (${S().esc(p.kode_cdob || 'CDOB')})</option>`).join('')}
               </select>
               <button type="button" onclick="window.openSupplierFromCreateSp()" title="Tambah Supplier Baru" class="ons-btn ons-btn-primary text-xs px-2.5 shrink-0">+</button>
@@ -2051,7 +2052,7 @@
                       <td class="text-right font-mono-num text-xs font-semibold">${stokSys}${obRef && baseSat ? ` <span class="text-[10px] font-normal" style="color:var(--ons-text-soft)">${S().esc(baseSat)}</span>` : ''}</td>
                       <td class="text-right font-mono-num text-xs">${sedangSys > 0 ? `<span class="badge-bpom bpom-terbatas">${sedangSys}${baseSat ? ` ${S().esc(baseSat)}` : ''}</span>` : '0'}</td>
                       <td>
-                        <input type="number" min="1" data-sp-row="${idx}" data-sp-field="qty" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0 text-right" value="${qtyOrder}" onchange="window.updateSpDraftQty(${idx}, this.value)"/>
+                        <input type="number" min="1" step="1" data-sp-row="${idx}" data-sp-field="qty" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0 text-right" value="${qtyOrder}" onchange="window.updateSpDraftQty(${idx}, this.value)"/>
                         <div id="spDraftBaseQty_${idx}" class="text-[10px] font-mono-num text-blue-600 dark:text-blue-400 font-bold text-right mt-0.5 whitespace-nowrap ${showConv ? '' : 'hidden'}">= ${qtyBaseTotal} ${S().esc(baseSat)}</div>
                       </td>
                       <td>
@@ -2302,8 +2303,16 @@
           it.hpp_unit = unitHpp;
           it.hpp_dasar = f > 0 ? Math.round(unitHpp / f) : unitHpp;
         } else if (field === 'qty') {
-          it.qty = Math.max(1, Number(inp.value || 1));
-          it.qty_dasar = it.qty * f;
+          const rawQStr = String(inp.value !== undefined && inp.value !== null ? inp.value : '').trim();
+          const qParsed = rawQStr === '' ? NaN : Number(rawQStr);
+          if (!Number.isFinite(qParsed) || !Number.isInteger(qParsed) || qParsed < 1) {
+            it._invalidQtyRaw = rawQStr || String(inp.value);
+            it.qty = qParsed;
+          } else {
+            delete it._invalidQtyRaw;
+            it.qty = qParsed;
+            it.qty_dasar = qParsed * f;
+          }
         } else {
           it[field] = String(inp.value || '');
         }
@@ -2699,6 +2708,30 @@
     if (ftrTotal) ftrTotal.textContent = 'TOTAL PESANAN: ' + (seeCostDom ? S().rp(grand) : '*** Terbatas');
   }
 
+  function _applySpDraftQtyVal(idx, val) {
+    const it = spDraftItems[idx];
+    if (!it) return false;
+    const rawStr = String(val !== undefined && val !== null ? val : '').trim();
+    const q = rawStr === '' ? NaN : Number(rawStr);
+    if (!Number.isFinite(q) || !Number.isInteger(q) || q < 1) {
+      if (typeof global.toast === 'function') global.toast('Kuantitas SP harus berupa bilangan bulat positif (>= 1).', 'err');
+      const safePrev = (Number.isFinite(Number(it.qty)) && Number.isInteger(Number(it.qty)) && Number(it.qty) >= 1) ? Number(it.qty) : 1;
+      it.qty = safePrev;
+      it.qty_dasar = safePrev * _resolveSpItemFaktor(it);
+      delete it._invalidQtyRaw;
+      if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const inp = document.querySelector(`[data-sp-row="${idx}"][data-sp-field="qty"]`);
+        if (inp) inp.value = String(safePrev);
+      }
+      _refreshSpDraftRowTotalsDom(idx);
+      return false;
+    }
+    delete it._invalidQtyRaw;
+    it.qty = q;
+    it.qty_dasar = q * _resolveSpItemFaktor(it);
+    return true;
+  }
+
   global.updateSpDraftField = (idx, field, val) => {
     const it = spDraftItems[idx];
     if (!it) return;
@@ -2710,8 +2743,7 @@
       it.hpp_unit = unitHpp;
       it.hpp_dasar = f > 0 ? Math.round(unitHpp / f) : unitHpp;
     } else if (field === 'qty') {
-      it.qty = Math.max(1, Number(val || 1));
-      it.qty_dasar = it.qty * f;
+      if (!_applySpDraftQtyVal(idx, val)) return false;
     } else {
       it[field] = String(val || '');
       if (field === 'satuan_dasar' || field === 'satuan') {
@@ -2730,9 +2762,7 @@
 
   global.updateSpDraftQty = (idx, val) => {
     if (spDraftItems[idx]) {
-      const f = _resolveSpItemFaktor(spDraftItems[idx]);
-      spDraftItems[idx].qty = Math.max(1, Number(val || 1));
-      spDraftItems[idx].qty_dasar = spDraftItems[idx].qty * f;
+      if (!_applySpDraftQtyVal(idx, val)) return false;
     }
     _refreshSpDraftRowTotalsDom(idx);
   };
@@ -2749,10 +2779,17 @@
       syncSpDraftDomInputs();
       if (!spDraftItems.length) throw new Error('Tambahkan minimal 1 item obat ke Surat Pesanan.');
       const saveAsNew = asNew === true;
-      const pbf = (S().AppState.supplierPbf || []).find((p) => p.id_pbf === spDraftPbfId) || {};
+      const pbf = (S().AppState.supplierPbf || []).find((p) => p.id_pbf === spDraftPbfId || p.nama_pbf === spDraftPbfId) || null;
+      if (!pbf || !pbf.id_pbf || !pbf.nama_pbf) {
+        throw new Error('Pilih Supplier / Distributor PBF resmi yang valid sebelum menerbitkan Surat Pesanan.');
+      }
 
-      // BPOM CDOB Segregation check: All items must match spDraftGol
+      // BPOM CDOB Segregation check + strict integer qty check
       for (const it of spDraftItems) {
+        const q = Number(it && it.qty);
+        if ((it && it._invalidQtyRaw !== undefined) || !Number.isFinite(q) || !Number.isInteger(q) || q < 1) {
+          throw new Error(`Kuantitas pesanan "${(it && it.nama_dagang) || 'Produk'}" harus berupa bilangan bulat positif (>= 1).`);
+        }
         const o = (S().AppState.masterObat || []).find((m) => m.id_obat === it.id_obat);
         const itemGol = o && typeof global.resolveObatJenisSp === 'function'
           ? global.resolveObatJenisSp(o)
@@ -2773,8 +2810,8 @@
       }
 
       const payload = {
-        id_pbf: pbf.id_pbf || '',
-        nama_pbf: pbf.nama_pbf || 'PBF Reguler',
+        id_pbf: pbf.id_pbf,
+        nama_pbf: pbf.nama_pbf,
         golongan_sp: spDraftGol || 'REGULER',
         metode_pembayaran: spDraftPayMethod || 'KREDIT',
         tgl_jatuh_tempo: spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate,
@@ -3330,7 +3367,7 @@
           <div><span class="text-slate-500 block text-[10.5px]">No. Surat Pesanan</span><b class="font-mono-num text-sm text-blue-600">${S().esc(sp.no_sp)}</b></div>
           <div><span class="text-slate-500 block text-[10.5px]">Supplier PBF</span><b>${S().esc(sp.nama_pbf || pbf.nama_pbf || '-')}</b></div>
           <div><span class="text-slate-500 block text-[10.5px]">Tanggal SP</span><b class="font-mono-num">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')}</b></div>
-          <div><span class="text-slate-500 block text-[10.5px]">Jenis SP BPOM</span><span class="badge-bpom bpom-keras">${S().esc(sp.golongan_sp || 'REGULER')}</span></div>
+          <div><span class="text-slate-500 block text-[10.5px]">Jenis SP BPOM</span>${spGolBadge(sp.golongan_sp)}</div>
           <div><span class="text-slate-500 block text-[10.5px]">Metode Bayar</span><b>${S().esc(sp.metode_pembayaran || 'KREDIT')}</b></div>
           <div><span class="text-slate-500 block text-[10.5px]">Jatuh Tempo</span><b class="font-mono-num">${S().esc(sp.tgl_jatuh_tempo || '-')}</b></div>
           <div><span class="text-slate-500 block text-[10.5px]">Status Dokumen</span>${spStatusBadge(sp.status_sp)}${parseSpPreviewOverride(sp) ? ' <span class="badge-bpom bpom-terbatas">Preview Kustom</span>' : ''}</div>
@@ -3803,10 +3840,57 @@
     if (url) window.open(url, '_blank', 'noopener');
   };
 
+  function _parseMutasiTsMsPro(raw) {
+    if (raw instanceof Date) {
+      const t = raw.getTime();
+      return Number.isFinite(t) ? t : 0;
+    }
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+    const s = String(raw || '').trim();
+    if (!s) return 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      const ms = Date.parse(s + 'T00:00:00+08:00');
+      return Number.isFinite(ms) ? ms : 0;
+    }
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(s)) {
+      const ms = Date.parse(s.replace(' ', 'T') + '+08:00');
+      return Number.isFinite(ms) ? ms : 0;
+    }
+    const ms = Date.parse(s);
+    return Number.isFinite(ms) ? ms : 0;
+  }
+
+  function _resolveMutasiSisaStokPro(m, emptyVal) {
+    if (!m) return emptyVal;
+    const cand = m.stok_akhir !== undefined && m.stok_akhir !== null && m.stok_akhir !== ''
+      ? m.stok_akhir
+      : (m.sisa_stok !== undefined && m.sisa_stok !== null && m.sisa_stok !== ''
+        ? m.sisa_stok
+        : (m.stok_sisa !== undefined && m.stok_sisa !== null && m.stok_sisa !== '' ? m.stok_sisa : undefined));
+    if (cand === undefined) return emptyVal;
+    const n = Number(cand);
+    return Number.isFinite(n) ? n : String(cand);
+  }
+
+  function _inProBranchRec(rec, st) {
+    if (!rec || typeof rec !== 'object') return false;
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCab = String((st && st.cabangId) || '').trim();
+    if (!curCab || curCab.toUpperCase() === 'ALL') return true;
+    const recCab = String(rec.cabang_id || defBr).trim() || defBr;
+    return recCab === curCab;
+  }
+
   global.printAlurObatA4 = () => {
     const st = S().AppState;
     const prof = S().getStoreProfile();
-    const mutasi = st.mutasiStok || [];
+    const mutasi = (Array.isArray(st && st.mutasiStok) ? st.mutasiStok : [])
+      .filter((m) => _inProBranchRec(m, st))
+      .slice()
+      .sort((a, b) => _parseMutasiTsMsPro(b && b.timestamp) - _parseMutasiTsMsPro(a && a.timestamp));
+    const A4_PRINT_LIMIT = 150;
+    const shownMutasi = mutasi.slice(0, A4_PRINT_LIMIT);
+    const isTruncated = mutasi.length > A4_PRINT_LIMIT;
     const masuk = mutasi.filter((m) => Number(m.qty_ubah || 0) > 0).reduce((s, m) => s + Number(m.qty_ubah || 0), 0);
     const keluar = mutasi.filter((m) => Number(m.qty_ubah || 0) < 0).reduce((s, m) => s + Math.abs(Number(m.qty_ubah || 0)), 0);
     const html = `<style>@page{size:A4 portrait;margin:12mm;}</style>
@@ -3815,17 +3899,18 @@
           <div style="font-size:16px;font-weight:800">${S().esc(prof.nama_usaha || prof.nama_apotek || 'APOTEK ONS FARMA')}</div>
           <div>Laporan Kartu Stok &amp; Alur Obat Masuk / Keluar &bull; Dicetak: ${S().formatTgl(new Date().toISOString(), true)}</div>
         </div>
-        <div style="margin-bottom:10px;font-weight:700">Ringkasan Arus: Total Masuk +${masuk} Unit | Total Keluar -${keluar} Unit | Net ${masuk - keluar} Unit</div>
+        <div style="margin-bottom:10px;font-weight:700">Ringkasan Arus: Total Masuk +${masuk} Unit | Total Keluar -${keluar} Unit | Net ${masuk - keluar} Unit | Total ${mutasi.length} log${isTruncated ? ` (Ditampilkan ${shownMutasi.length} terbaru)` : ''}</div>
+        ${isTruncated ? `<div style="margin-bottom:8px;padding:6px 8px;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;font-size:10px;font-weight:700;">Catatan: Cetak A4 dibatasi ${A4_PRINT_LIMIT} mutasi terbaru dari total ${mutasi.length} log tercatat. Gunakan Export Excel untuk laporan lengkap.</div>` : ''}
         <table style="width:100%;border-collapse:collapse;font-size:10.5px">
           <thead><tr style="background:#e2e8f0"><th style="border:1px solid #64748b;padding:5px">Waktu</th><th style="border:1px solid #64748b;padding:5px">Produk</th><th style="border:1px solid #64748b;padding:5px">Batch</th><th style="border:1px solid #64748b;padding:5px">Jenis Mutasi</th><th style="border:1px solid #64748b;padding:5px">Masuk / Keluar</th><th style="border:1px solid #64748b;padding:5px">Stok Akhir</th><th style="border:1px solid #64748b;padding:5px">Referensi</th></tr></thead>
           <tbody>
-            ${mutasi.slice(0, 150).map((m) => `<tr>
+            ${shownMutasi.map((m) => `<tr>
               <td style="border:1px solid #94a3b8;padding:4px">${S().formatTgl(m.timestamp, true)}</td>
               <td style="border:1px solid #94a3b8;padding:4px"><b>${S().esc(m.nama_dagang || m.id_obat)}</b></td>
               <td style="border:1px solid #94a3b8;padding:4px">${S().esc(m.no_batch || m.id_batch || '-')}</td>
-              <td style="border:1px solid #94a3b8;padding:4px">${S().esc(m.jenis_mutasi)}</td>
-              <td style="border:1px solid #94a3b8;padding:4px;text-align:right;font-weight:700">${Number(m.qty_ubah) > 0 ? '+' : ''}${m.qty_ubah}</td>
-              <td style="border:1px solid #94a3b8;padding:4px;text-align:right">${m.stok_akhir}</td>
+              <td style="border:1px solid #94a3b8;padding:4px">${S().esc(m.jenis_mutasi || '-')}</td>
+              <td style="border:1px solid #94a3b8;padding:4px;text-align:right;font-weight:700">${Number(m.qty_ubah) > 0 ? '+' : ''}${Number(m.qty_ubah || 0)}</td>
+              <td style="border:1px solid #94a3b8;padding:4px;text-align:right">${S().esc(String(_resolveMutasiSisaStokPro(m, '-')))}</td>
               <td style="border:1px solid #94a3b8;padding:4px">${S().esc(m.referensi_id || '-')}</td>
             </tr>`).join('')}
           </tbody>
@@ -3833,6 +3918,16 @@
       </div>`;
     S().printHtmlZone(html);
   };
+
+  function _parseValidPricePro(val) {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : NaN;
+    const raw = String(val === undefined || val === null ? '' : val).trim();
+    if (!raw) return NaN;
+    const stripped = raw.replace(/^rp\.?\s*/i, '').trim().replace(/,-$/, '');
+    if (!/^-?\d+(?:[.,]\d+)*$/.test(stripped)) return NaN;
+    const n = window.parseNumber ? window.parseNumber(stripped) : Number(stripped);
+    return Number.isFinite(n) ? n : NaN;
+  }
 
   // Price Decision Handlers
   global.setPriceTargetMargin = (v) => { priceTargetMargin = Math.min(85, Math.max(1, Number(v || 25))); global.renderActiveView(); };
@@ -3844,10 +3939,15 @@
   global.setPriceDraftField = (idObat, field, val) => {
     if (!_canUpdatePricePro()) {
       if (typeof global.toast === 'function') global.toast('Akses ditolak: Hanya Pemilik atau APJ yang berhak mengubah harga jual.', 'warn');
-      return;
+      return false;
+    }
+    const parsedPrice = _parseValidPricePro(val);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0 || (['harga_jual_1', 'harga_umum'].includes(field) && parsedPrice <= 0)) {
+      if (typeof global.toast === 'function') global.toast('Nominal harga harus berupa angka valid (> 0 untuk Harga 1).', 'err');
+      return false;
     }
     if (!priceDraftEdits[idObat]) priceDraftEdits[idObat] = {};
-    priceDraftEdits[idObat][field] = Math.max(0, window.parseNumber ? window.parseNumber(val || 0) : Number(val || 0));
+    priceDraftEdits[idObat][field] = parsedPrice;
     const marginCell = document.getElementById('paMarginCell_' + idObat);
     if (marginCell) {
       if (!_canSeeCostPro()) {
@@ -3912,6 +4012,10 @@
       if (!hasManualH3 && calc.valid3) {
         h3 = Math.max(Number(calc.hargaJual3 || 0), Number(calc.saranHarga3 || 0), h2, h1);
       }
+    }
+    if (!Number.isFinite(h1) || h1 <= 0 || !Number.isFinite(h2) || h2 < 0 || !Number.isFinite(h3) || h3 < 0) {
+      if (typeof global.toast === 'function') global.toast('Nominal harga jual harus berupa angka valid (> 0 untuk Harga 1).', 'err');
+      return false;
     }
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perubahan Harga:\nPerbarui harga jual obat "' + o.nama_dagang + '" (' + calc.sat1 + ') menjadi ' + S().rp(h1) + '?'))) return;
     const payload = {

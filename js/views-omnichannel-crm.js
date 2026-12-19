@@ -850,7 +850,6 @@
       </div>
 
       <!-- COCKPIT STRIP: 4 KPI CARDS -->
-      ${_renderBlastContinuationBanner()}
       <div class="ons-cockpit-strip mb-4">
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
@@ -1248,7 +1247,6 @@
       </div>
 
       <!-- WORKSTATION CARD: ANTREAN NOTIFIKASI -->
-      ${_renderBlastContinuationBanner()}
       <div class="ons-card p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color:var(--ons-border)">
           <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1319,7 +1317,7 @@
                       ${S().esc((q.pesan || q.catatan_error || '-').slice(0, 65))}
                     </td>
                     <td class="text-right">
-                      <a href="${waHref(q.tujuan, q.pesan)}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1" title="Buka WhatsApp jika pengiriman otomatis terkendala">
+                      <a href="${S().esc(waHref(q.tujuan, q.pesan))}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1" title="Buka WhatsApp jika pengiriman otomatis terkendala">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                         <span>Buka WA</span>
                       </a>
@@ -1718,7 +1716,6 @@
       </div>
 
       <!-- COCKPIT STRIP: 4 KPI CARDS -->
-      ${_renderBlastContinuationBanner()}
       <div class="ons-cockpit-strip mb-4">
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
@@ -2222,7 +2219,16 @@
     setCrmSeg: (s) => {
       const draftEl = document.getElementById('blastPesanTxt');
       const savedDraft = draftEl ? draftEl.value : null;
+      const prevSeg = crmFilterSeg;
       crmFilterSeg = s;
+      if (_blastContinuationState && String(_blastContinuationState.segmen || '') !== String(s || '')) {
+        const staleRem = Number(_blastContinuationState.truncated_remaining || 0);
+        const staleSeg = _blastContinuationState.segmen || prevSeg;
+        _blastContinuationState = null;
+        if (staleRem > 0 && typeof global.toast === 'function') {
+          global.toast(`Batch lanjutan siaran segmen "${staleSeg}" (${staleRem} sisa) dibersihkan karena filter segmen berubah ke "${s}".`, 'info');
+        }
+      }
       if (typeof global.renderActiveView === 'function') global.renderActiveView();
       if (savedDraft !== null) {
         const nextEl = document.getElementById('blastPesanTxt');

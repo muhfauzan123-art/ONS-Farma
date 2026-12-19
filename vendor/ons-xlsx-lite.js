@@ -38,8 +38,13 @@
       for(const cm of rowBody.matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?c>)/gi)){
         const attrs=cm[1]||'',body=cm[2]||'',ref=attr(attrs,'r'),type=attr(attrs,'t');let value='';
         const vm=body.match(/<(?:\w+:)?v\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?v>)/i),inline=extractText(body);
+        const fm=body.match(/<(?:\w+:)?f\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?f>)/i);
         const raw=(vm&&vm[1]!==undefined)?decodeXml(vm[1]):inline;
-        if(type==='s')value=raw!==''?(shared[Number(raw)]??''):'';else if(type==='b')value=raw==='1'?'TRUE':'FALSE';else value=raw;
+        if(type==='e'){value=raw&&raw.trim()?raw.trim():'#ERROR!';}
+        else if(type==='s'){value=raw!==''?(shared[Number(raw)]??''):'';}
+        else if(type==='b'){value=raw==='1'?'TRUE':'FALSE';}
+        else if(fm&&raw===''){const fTxt=fm[1]!==undefined?decodeXml(fm[1]).trim():'';value=fTxt?(fTxt.startsWith('=')?fTxt:'='+fTxt):'=FORMULA';}
+        else{value=raw;}
         const idx=ref?colIndex(ref):nextCol;
         row[idx]=value;nextCol=idx+1;
       }

@@ -3174,7 +3174,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.179.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.180.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12658,8 +12658,9 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.179.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.180.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
+.items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
   .sm\:w-36 { width: 9rem; }
   .sm\:w-44 { width: 11rem; }
@@ -12696,7 +12697,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.179.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.180.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13047,6 +13048,32 @@ html.dark #mainViewSlot .ons-table tbody tr:hover {
   html.dark #mainViewSlot .ons-table-sticky-col tbody tr:hover td:first-child,
   html.dark .ons-table-sticky-col tbody tr:hover td:first-child {
     background: #1E293B !important;
+  }
+  /* Unstick narrow checkbox / index-only first columns so data columns stay readable */
+  #mainViewSlot .ons-table-sticky-col:has(tbody td:first-child > input[type="checkbox"]:only-child) thead th:first-child,
+  #mainViewSlot .ons-table-sticky-col:has(tbody td:first-child > input[type="checkbox"]:only-child) tbody td:first-child,
+  .ons-table-sticky-col:has(tbody td:first-child > input[type="checkbox"]:only-child) thead th:first-child,
+  .ons-table-sticky-col:has(tbody td:first-child > input[type="checkbox"]:only-child) tbody td:first-child,
+  #mainViewSlot .ons-table-sticky-col thead th:first-child:has(> input[type="checkbox"]:only-child),
+  #mainViewSlot .ons-table-sticky-col tbody td:first-child:has(> input[type="checkbox"]:only-child),
+  .ons-table-sticky-col thead th:first-child:has(> input[type="checkbox"]:only-child),
+  .ons-table-sticky-col tbody td:first-child:has(> input[type="checkbox"]:only-child),
+  #mainViewSlot .ons-table-sticky-col thead th:is(.w-8, .w-10, .w-12):first-child,
+  #mainViewSlot .ons-table-sticky-col:has(thead th:is(.w-8, .w-10, .w-12):first-child) tbody td:first-child,
+  .ons-table-sticky-col thead th:is(.w-8, .w-10, .w-12):first-child,
+  .ons-table-sticky-col:has(thead th:is(.w-8, .w-10, .w-12):first-child) tbody td:first-child {
+    position: static !important;
+    left: auto !important;
+    z-index: auto !important;
+    box-shadow: none !important;
+  }
+  #mainViewSlot .ons-table-sticky-col:has(tbody td:first-child > input[type="checkbox"]:only-child) tbody td:first-child,
+  .ons-table-sticky-col:has(tbody td:first-child > input[type="checkbox"]:only-child) tbody td:first-child,
+  #mainViewSlot .ons-table-sticky-col tbody td:first-child:has(> input[type="checkbox"]:only-child),
+  .ons-table-sticky-col tbody td:first-child:has(> input[type="checkbox"]:only-child),
+  #mainViewSlot .ons-table-sticky-col:has(thead th:is(.w-8, .w-10, .w-12):first-child) tbody td:first-child,
+  .ons-table-sticky-col:has(thead th:is(.w-8, .w-10, .w-12):first-child) tbody td:first-child {
+    background: transparent !important;
   }
 }
 @media screen and (max-width: 639.98px) {
