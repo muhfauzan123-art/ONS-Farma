@@ -142,6 +142,9 @@
       jam_operasional: '08:00 - 22:00 WITA',
       zona_waktu: 'Asia/Makassar (WITA)',
       logo_usaha_url: './icons/ons-farma-app-icon.png',
+      qris_nmid: '',
+      qris_acquirer: '',
+      qris_static_payload: '',
       terkonfirmasi: 'YA',
       dikonfirmasi_oleh: 'Apoteker Penanggung Jawab',
       dikonfirmasi_pada: seedWitaToday,
@@ -312,7 +315,30 @@
       { id_mutasi: 'MTS-DEMO-02', timestamp: yesterdayStr + 'T10:15:00Z', cabang_id: 'ONS-01', id_obat: 'OBT-005', id_batch: 'BTH-105', jenis_mutasi: 'KELUAR_POS', qty_ubah: -10, stok_akhir: 140, referensi_id: 'INV-DEMO-001', user_id: 'USR-003', catatan: 'Penjualan POS' }
     ];
     db.pemeriksaan_pasien = [
-      { id_periksa: 'POCT-DEMO-01', tanggal: todayStr + 'T08:40:00Z', id_member: 'MBR-001', nama_pasien: 'Tn. Bambang Suryono', tekanan_darah: '130/80', gula_darah: 118, kolesterol: 192, asam_urat: 6.2, berat_badan: 68.5, petugas_nama: 'Apoteker Penanggung Jawab', catatan_apoteker: 'Stabil, edukasi kepatuhan minum obat.' }
+      {
+        id_periksa: 'POCT-DEMO-01',
+        tanggal: todayStr + 'T08:40:00Z',
+        cabang_id: 'ONS-01',
+        id_member: 'MBR-001',
+        nama_pasien: 'Tn. Bambang Suryono',
+        tensi_sistol: 130,
+        tensi_diastol: 80,
+        nadi_bpm: 78,
+        gula_jenis: 'GDS',
+        gula_darah: 118,
+        kolesterol_total: 192,
+        asam_urat: 6.2,
+        berat_badan: 68.5,
+        status_tensi: 'HIPERTENSI_1',
+        status_nadi: 'NORMAL',
+        status_gula: 'NORMAL',
+        status_kolesterol: 'NORMAL',
+        status_asam_urat: 'NORMAL',
+        tingkat_risiko: 'PANTAU',
+        petugas: 'Apoteker Penanggung Jawab',
+        saran_apoteker: 'Stabil, edukasi kepatuhan minum obat.',
+        wa_terkirim: 'BELUM'
+      }
     ];
     return db;
   }
@@ -551,6 +577,43 @@
         });
       }
     }
+    if (Array.isArray(db.pemeriksaan_pasien)) {
+      db.pemeriksaan_pasien.forEach((p) => {
+        if (!p || typeof p !== 'object') return;
+        if (p.tekanan_darah !== undefined) {
+          if (!p.tensi_sistol || !p.tensi_diastol) {
+            const bpParts = String(p.tekanan_darah || '').split('/');
+            const sys = Number(bpParts[0] || 0);
+            const dia = Number(bpParts[1] || 0);
+            if (sys > 0 && dia > 0) {
+              if (!p.tensi_sistol) p.tensi_sistol = sys;
+              if (!p.tensi_diastol) p.tensi_diastol = dia;
+            }
+          }
+          delete p.tekanan_darah;
+          changed = true;
+        }
+        if (p.kolesterol !== undefined) {
+          if (p.kolesterol_total === undefined || p.kolesterol_total === '') p.kolesterol_total = p.kolesterol;
+          delete p.kolesterol;
+          changed = true;
+        }
+        if (p.petugas_nama !== undefined) {
+          if (!p.petugas) p.petugas = p.petugas_nama;
+          delete p.petugas_nama;
+          changed = true;
+        }
+        if (p.catatan_apoteker !== undefined) {
+          if (!p.saran_apoteker) p.saran_apoteker = p.catatan_apoteker;
+          delete p.catatan_apoteker;
+          changed = true;
+        }
+        if (p.id_periksa === 'POCT-DEMO-01' && (p.nadi_bpm === undefined || p.nadi_bpm === '')) {
+          p.nadi_bpm = 78;
+          changed = true;
+        }
+      });
+    }
     if (changed) saveDb(db);
     return db;
   }
@@ -718,8 +781,16 @@
   function _maskDemoDocForRole(docObj, role) {
     if (!docObj || typeof docObj !== 'object') return docObj;
     const r = String(role || '').trim();
-    if (r === 'Pemilik' || r === 'APJ') return docObj;
+    if (r === 'Pemilik' || r === 'APJ') {
+      if (Object.prototype.hasOwnProperty.call(docObj, 'NomorSurat') && typeof docObj.NomorSurat !== 'string') {
+        return Object.assign({}, docObj, { NomorSurat: String(docObj.NomorSurat != null ? docObj.NomorSurat : '') });
+      }
+      return docObj;
+    }
     const clone = Object.assign({}, docObj);
+    if (Object.prototype.hasOwnProperty.call(clone, 'NomorSurat')) {
+      clone.NomorSurat = String(clone.NomorSurat != null ? clone.NomorSurat : '');
+    }
     if (clone.DataJson !== undefined && clone.DataJson !== null && clone.DataJson !== '') {
       try {
         const parsed = (typeof clone.DataJson === 'string')
@@ -958,7 +1029,7 @@
     if (val === '' || val === null || val === undefined || typeof val === 'boolean') return false;
     if (typeof val === 'string' && val.trim() === '') return false;
     const n = Number(val);
-    return Number.isFinite(n);
+    return Number.isFinite(n) && n >= 0;
   }
 
   function _firstDemoPresentNum(vals, fallback) {
@@ -1382,6 +1453,9 @@
 
   function _sanitizeDemoStoreProfileForRole(prof, role) {
     const out = Object.assign({}, defaultProfilUsaha(), prof || {});
+    out.qris_nmid = String(out.qris_nmid || '').trim();
+    out.qris_acquirer = String(out.qris_acquirer || '').trim();
+    out.qris_static_payload = String(out.qris_static_payload || '').trim();
     if (role === 'Pemilik') return out;
     [
       'ktp_pemilik', 'npwp_pemilik', 'wa_pemilik', 'email_pemilik',
@@ -1857,25 +1931,33 @@
     const defBr = _demoDefBranch();
     const scopeStr = String(branchScope || defBr).trim();
     const isAllScope = scopeStr.toUpperCase() === 'ALL';
-    const buckets = isAllScope
-      ? [(_getDemoSharedBucket(db, defBr, false))].concat(
+    const bucketEntries = isAllScope
+      ? [{ br: defBr, src: _getDemoSharedBucket(db, defBr, false) }].concat(
         (db.shared_sync_branches && typeof db.shared_sync_branches === 'object')
-          ? Object.keys(db.shared_sync_branches).filter((b) => b !== defBr).map((b) => db.shared_sync_branches[b])
+          ? Object.keys(db.shared_sync_branches).filter((b) => b !== defBr).map((b) => ({ br: String(b || defBr).trim() || defBr, src: db.shared_sync_branches[b] }))
           : []
       )
-      : [_getDemoSharedBucket(db, scopeStr, false)];
+      : [{ br: scopeStr || defBr, src: _getDemoSharedBucket(db, scopeStr, false) }];
     const out = {};
     const seenArrIds = {};
-    buckets.forEach((src) => {
+    bucketEntries.forEach((entry) => {
+      const entryBr = entry.br;
+      const src = entry.src;
       if (!src || typeof src !== 'object') return;
       Object.keys(src).forEach((k) => {
         const pol = _DEMO_SHARED_KV_POLICY[k];
         if (!pol) return;
         const canRead = pol.read.includes(role) || _hasDemoSharedKvDelegatedPerm(db, k, role, userId, tokenPayload);
         if (!canRead) return;
+        const tagDemoBranchItem = (it) => {
+          if (it && typeof it === 'object' && !Array.isArray(it) && !String(it.cabang_id || '').trim()) {
+            return Object.assign({}, it, { cabang_id: entryBr });
+          }
+          return it;
+        };
         if (Array.isArray(src[k])) {
           if (!isAllScope) {
-            out[k] = src[k].slice();
+            out[k] = src[k].map(tagDemoBranchItem);
           } else {
             if (!Array.isArray(out[k])) out[k] = [];
             if (!seenArrIds[k]) seenArrIds[k] = new Set();
@@ -1889,7 +1971,7 @@
                 : JSON.stringify(item);
               if (!seenArrIds[k].has(dedupKey)) {
                 seenArrIds[k].add(dedupKey);
-                out[k].push(item);
+                out[k].push(tagDemoBranchItem(item));
               }
             });
           }
@@ -2574,7 +2656,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.179.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -3212,12 +3294,21 @@
           bootKonsSummary = rawKons;
         }
       }
+      const bootProfSafe = _sanitizeDemoStoreProfileForRole(bootProf, role);
+      const rawSecretNmid = (db._secrets_raw && typeof db._secrets_raw.QRIS_MERCHANT_NMID === 'string')
+        ? db._secrets_raw.QRIS_MERCHANT_NMID.trim()
+        : ((db.secrets && db.secrets.QRIS_MERCHANT_NMID && String(db.secrets.QRIS_MERCHANT_NMID).indexOf('•') === -1)
+          ? String(db.secrets.QRIS_MERCHANT_NMID).trim()
+          : '');
+      if (rawSecretNmid && !bootProfSafe.qris_nmid) {
+        bootProfSafe.qris_nmid = rawSecretNmid;
+      }
       return {
         user: bootUser,
         epoch: db.epoch,
         cabang_id: activeBr,
         factory_reset_clean: Boolean(db._factory_reset_clean),
-        store_profile: _sanitizeDemoStoreProfileForRole(bootProf, role),
+        store_profile: bootProfSafe,
         rbac_permissions: (role === 'Pemilik' || role === 'APJ') ? permsMap : {},
         staff_directory: (role === 'Pemilik' || role === 'APJ') ? (db.users || []).map((u) => ({
           id_user: u.id_user,
@@ -3254,7 +3345,13 @@
         penjualan: (db.penjualan || []).filter(matchBr).map((p) => Object.assign(maskRow(p, role), { struk_sig: p.no_invoice ? ('DEMOSIG_' + String(p.no_invoice).slice(-6)) : '' })),
         erx_signed_token: (role === 'Pemilik' || role === 'APJ') ? _encodeDemoErxToken(activeBr, '', 30) : '',
         detail_penjualan: enrichedDetails.filter(matchBr),
-        mutasi_stok: (db.mutasi_stok || []).filter(matchBr).map((m) => maskRow(m, role)),
+        mutasi_stok: (db.mutasi_stok || []).filter(matchBr).map((m) => maskRow(m, role)).sort((a, b) => {
+          const tb = Date.parse(String(b.timestamp || ''));
+          const ta = Date.parse(String(a.timestamp || ''));
+          if (Number.isFinite(tb) && Number.isFinite(ta) && tb !== ta) return tb - ta;
+          if (Number.isFinite(tb) !== Number.isFinite(ta)) return Number.isFinite(tb) ? 1 : -1;
+          return 0;
+        }),
         omnichannel_orders: (db.omnichannel_orders || []).filter(matchBr),
         struk_templates: (db.st_template || []).filter((t) => String((t && t.aktif) || 'YA').toUpperCase() === 'YA'),
         faktur_pbf: hasAnyBootPerm(['faktur', 'faktur:daftar', 'faktur:faktur', 'faktur:input', 'faktur:retur']) ? (db.faktur_pbf || []).filter(matchBr).map((f) => maskRow(f, role, 'PEMBELIAN_PBF')) : [],
@@ -3277,7 +3374,7 @@
         branch_stock_compare: hasBootPerm('gudang:transfer') ? _computeBranchCompareDemo(db, '') : null,
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.179.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -5908,7 +6005,7 @@
           qty_sisa: cut,
           qty_awal: cut,
           qty_karantina: 0,
-          hpp_beli: unitReturPrice || Number(b.hpp_beli || 0),
+          hpp_beli: Math.max(0, _firstDemoPresentNum([unitReturPrice, b.hpp_beli], 0)),
           no_faktur_pbf: noBar + '-PENGGANTI',
           status_batch: 'AKTIF',
           no_sp: b.no_sp || '-',
@@ -7661,29 +7758,55 @@
       saveDb(db);
       return { faktur: f, jurnal_entry: jrnPbf };
     }
+    const _normDemoTagihanPeriode = (v) => {
+      if (v === undefined || v === null || v === '') return '';
+      if (v instanceof Date) return isNaN(v.getTime()) ? '' : _witaMonthDemo(v);
+      const s = String(v).trim();
+      if (!s) return '';
+      const m = s.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?$/);
+      if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}`;
+      if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+        const mIso = _witaMonthDemo(s);
+        if (mIso) return mIso;
+      }
+      const dtAny = new Date(s);
+      if (!isNaN(dtAny.getTime()) && /[a-zA-Z]{3}/.test(s)) {
+        return _witaMonthDemo(dtAny);
+      }
+      return s;
+    };
     if (action === 'billing.list') {
       const brF = _resolveBillBrFilterDemo();
       const f = d || {};
+      const targetPerList = f.periode ? _normDemoTagihanPeriode(f.periode) : '';
       const items = (db.tagihan || []).filter((r) => {
         if (!_matchBillBrDemo(r, brF)) return false;
-        if (f.periode && String(r.Periode) !== String(f.periode)) return false;
+        if (targetPerList && _normDemoTagihanPeriode(r.Periode) !== targetPerList) return false;
         if (f.status && String(r.Status) !== String(f.status)) return false;
         if (f.id_pasien && String(r.ID_Pasien) !== String(f.id_pasien)) return false;
         return true;
+      }).map((r) => {
+        const normP = _normDemoTagihanPeriode(r.Periode);
+        return (normP && normP !== r.Periode) ? Object.assign({}, r, { Periode: normP }) : r;
       });
       return { items };
     }
     if (action === 'billing.mine') {
       const brF = _resolveBillBrFilterDemo();
       const idPas = String((d && d.id_pasien) || '');
-      const rows = (db.tagihan || []).filter((r) => _matchBillBrDemo(r, brF) && (!idPas || String(r.ID_Pasien) === idPas));
+      const rows = (db.tagihan || []).filter((r) => _matchBillBrDemo(r, brF) && (!idPas || String(r.ID_Pasien) === idPas))
+        .map((r) => {
+          const normP = _normDemoTagihanPeriode(r.Periode);
+          return (normP && normP !== r.Periode) ? Object.assign({}, r, { Periode: normP }) : r;
+        });
       return { items: rows.slice(-100), viewer: userNama };
     }
     if (action === 'billing.eligible') {
       const brF = _resolveBillBrFilterDemo();
-      const perEl = String((d && d.periode) || witaMonthNow);
+      const rawPerEl = (d && d.periode) || witaMonthNow;
+      const perEl = _normDemoTagihanPeriode(rawPerEl) || String(rawPerEl);
       const hasBillSet = new Set(
-        (db.tagihan || []).filter((t) => _matchBillBrDemo(t, brF) && String(t.Periode) === perEl && String(t.Status) !== 'BATAL').map((t) => String(t.ID_Pasien))
+        (db.tagihan || []).filter((t) => _matchBillBrDemo(t, brF) && _normDemoTagihanPeriode(t.Periode) === perEl && String(t.Status) !== 'BATAL').map((t) => String(t.ID_Pasien))
       );
       const eligible = (db.members || [])
         .filter((m) => _matchBillBrDemo(m, brF) && !hasBillSet.has(String(m.id_member)))
@@ -7868,8 +7991,9 @@
       let created = 0;
       const createdBatchRows = [];
       perList.forEach((per) => {
+        const normPer = _normDemoTagihanPeriode(per) || String(per);
         db.members.filter((m) => _matchBillBrDemo(m, writeBrBatch)).forEach((m) => {
-          const dup = db.tagihan.some((t) => t.ID_Pasien === m.id_member && t.Periode === per && t.Status !== 'BATAL');
+          const dup = db.tagihan.some((t) => t.ID_Pasien === m.id_member && _normDemoTagihanPeriode(t.Periode) === normPer && t.Status !== 'BATAL');
           if (dup) return;
           const rowCab = (m.cabang_id && String(m.cabang_id).trim()) ? String(m.cabang_id).trim() : (writeBrBatch !== 'ALL' ? writeBrBatch : 'ONS-01');
           const cut = calcCutBatch(m.id_member, katBatch, nomBatch, per, rowCab);
@@ -8491,10 +8615,20 @@
         eTplOff.statusCode = 403;
         throw eTplOff;
       }
-      db.doc_counter++;
-      const no = kodeTemplat.slice(0, 3) + '/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + witaToday.slice(5, 7) + '/' + witaToday.slice(0, 4);
+      const hasTopNomorDoc = d && d.nomor_surat !== undefined && d.nomor_surat !== null && String(d.nomor_surat).trim() !== '';
+      const hasDataNomorDoc = Boolean(d && d.data && typeof d.data === 'object' && d.data.NOMOR_SURAT !== undefined && d.data.NOMOR_SURAT !== null && String(d.data.NOMOR_SURAT).trim() !== '');
+      let no;
+      if (hasTopNomorDoc) {
+        no = String(d.nomor_surat).trim();
+      } else if (hasDataNomorDoc) {
+        no = String(d.data.NOMOR_SURAT).trim();
+      } else {
+        db.doc_counter++;
+        no = kodeTemplat.slice(0, 3) + '/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + witaToday.slice(5, 7) + '/' + witaToday.slice(0, 4);
+      }
       const needsSignDoc = String(tplDoc.ButuhTtdPejabat || 'YA').toUpperCase() === 'YA';
       const autoVerifCode = needsSignDoc ? '' : ('ONS' + Math.random().toString(36).slice(2) + 'AUTO').slice(0, 20).toUpperCase();
+      const dataObjDoc = Object.assign({ TANGGAL: isoToday }, (d && d.data && typeof d.data === 'object' ? d.data : {}), { NOMOR_SURAT: no });
       const docObj = {
         ID: 'DOC-' + Date.now().toString().slice(-5),
         cabang_id: cabang,
@@ -8502,7 +8636,7 @@
         KodeTemplat: tplDoc.Kode || kodeTemplat,
         NomorSurat: no,
         Judul: d.judul || (tplDoc.Nama + ' - ' + no),
-        DataJson: JSON.stringify(Object.assign({ NOMOR_SURAT: no, TANGGAL: isoToday }, d.data || {})),
+        DataJson: JSON.stringify(dataObjDoc),
         Status: needsSignDoc ? 'MENUNGGU_TTD' : 'TERBIT',
         KodeVerifikasi: autoVerifCode,
         Pembuat: userNama,
@@ -8552,6 +8686,7 @@
         throw eTerbit;
       }
       docObj.Status = 'TERBIT';
+      docObj.NomorSurat = String(docObj.NomorSurat != null ? docObj.NomorSurat : '');
       docObj.KodeVerifikasi = ('ONS' + Math.random().toString(36).slice(2) + '98A7F').slice(0, 20).toUpperCase();
       docObj.PenandaTangan = (spvDoc.nama_lengkap || userNama) + ' (' + (spvDoc.no_sipa || spvDoc.role || tokenPayload.sipa || role) + ')';
       docObj.TglTerbit = nowIso;
@@ -8561,14 +8696,16 @@
     if (action === 'doc.verify') {
       const found = db.de_dokumen.find((x) => String(x.KodeVerifikasi || '').toUpperCase() === String(d.kode || '').toUpperCase() && x.Status === 'TERBIT');
       if (!found) return { valid: false, kode: d.kode, alasan: 'Kode verifikasi surat tidak ditemukan di arsip TERBIT.' };
-      return { valid: true, kode: found.KodeVerifikasi, nomor_surat: found.NomorSurat, judul: found.Judul, penanda_tangan: found.PenandaTangan, tgl_terbit: found.TglTerbit };
+      return { valid: true, kode: found.KodeVerifikasi, nomor_surat: String(found.NomorSurat != null ? found.NomorSurat : ''), judul: found.Judul, penanda_tangan: found.PenandaTangan, tgl_terbit: found.TglTerbit };
     }
 
     // --- SETTINGS, AUDIT & MIGRASI ---
     if (action === 'settings.getSecretsMasked') return { secrets: db.secrets };
     if (action === 'settings.saveSecret') {
-      const s = String(d.value || '');
-      db.secrets[d.key] = s.length <= 8 ? '••••••' : (s.slice(0, 4) + '••••••' + s.slice(-3));
+      const s = String(d.value == null ? '' : d.value).trim();
+      if (!db._secrets_raw || typeof db._secrets_raw !== 'object') db._secrets_raw = {};
+      db._secrets_raw[d.key] = s;
+      db.secrets[d.key] = !s ? '' : (s.length <= 8 ? '••••••' : (s.slice(0, 4) + '••••••' + s.slice(-3)));
       saveDb(db);
       return { ok: true, key: d.key, masked: db.secrets[d.key] };
     }
@@ -9481,7 +9618,13 @@
         }
         return true;
       }).map((m) => maskRow(m, role));
-      filteredMut.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
+      filteredMut.sort((a, b) => {
+        const tb = Date.parse(String(b.timestamp || ''));
+        const ta = Date.parse(String(a.timestamp || ''));
+        if (Number.isFinite(tb) && Number.isFinite(ta) && tb !== ta) return tb - ta;
+        if (Number.isFinite(tb) !== Number.isFinite(ta)) return Number.isFinite(tb) ? 1 : -1;
+        return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
+      });
       return { items: filteredMut.slice(0, limit), total: filteredMut.length };
     }
     if (action === 'klinis.erxApprove') {
@@ -9868,8 +10011,15 @@
         eLim.statusCode = 400;
         throw eLim;
       }
+      const rawOff = (d && d.offset !== undefined && d.offset !== null && d.offset !== '') ? Number(d.offset) : 0;
+      if (!Number.isFinite(rawOff) || rawOff < 0) {
+        const eOff = new Error('Parameter offset broadcast wajib berupa angka valid >= 0.');
+        eOff.statusCode = 400;
+        throw eOff;
+      }
+      const offsetBlast = Math.max(0, Math.floor(rawOff));
       const maxPerBlast = Math.min(250, Math.max(1, Math.floor(rawLim)));
-      const selected = contacts.slice(0, maxPerBlast);
+      const selected = contacts.slice(offsetBlast, offsetBlast + maxPerBlast);
       const blastId = 'BLW-' + Date.now().toString(36).toUpperCase();
       selected.forEach((c, idx) => {
         const safeNama = String(c.nama || 'Pelanggan');
@@ -9894,11 +10044,16 @@
           dikirim_pada: ''
         });
       });
-      saveDb(db);
+      if (selected.length) saveDb(db);
+      const truncatedRemDemo = Math.max(0, contacts.length - (offsetBlast + selected.length));
+      const nextOffDemo = truncatedRemDemo > 0 ? (offsetBlast + selected.length) : 0;
       return {
         queued: selected.length,
+        offset: offsetBlast,
+        next_offset: nextOffDemo,
         total_matched: contacts.length,
-        truncated_remaining: Math.max(0, contacts.length - selected.length),
+        total_matching: contacts.length,
+        truncated_remaining: truncatedRemDemo,
         queue_cap: maxPerBlast,
         blast_id: blastId,
         segmen: segReq
@@ -10003,6 +10158,9 @@
       Object.keys(d || {}).forEach((k) => {
         if (d[k] !== undefined) safePayload[k] = d[k];
       });
+      if (safePayload.qris_nmid !== undefined) safePayload.qris_nmid = String(safePayload.qris_nmid === null ? '' : safePayload.qris_nmid).trim();
+      if (safePayload.qris_acquirer !== undefined) safePayload.qris_acquirer = String(safePayload.qris_acquirer === null ? '' : safePayload.qris_acquirer).trim();
+      if (safePayload.qris_static_payload !== undefined) safePayload.qris_static_payload = String(safePayload.qris_static_payload === null ? '' : safePayload.qris_static_payload).trim();
       // Merge per-item apoteker_pendamping dengan existingProf agar field file_sipa yang omitted_local tidak terhapus
       (function () {
         const existingApList = Array.isArray(existingProf.apoteker_pendamping)
@@ -10339,7 +10497,7 @@
           const take = Math.min(rem, free);
           cutMap[b.id_batch] = used + take;
           rem -= take;
-          const hppUnit = (b.hpp_beli !== undefined && b.hpp_beli !== '' && b.hpp_beli !== null) ? Number(b.hpp_beli) : Number(obat.hpp_avg || 0);
+          const hppUnit = Math.max(0, _firstDemoPresentNum([b.hpp_beli, b.hpp_batch, obat ? obat.hpp_avg : undefined], 0));
           totalQty += take;
           totalHppVal += take * hppUnit;
           shippedLines.push({
@@ -10405,37 +10563,62 @@
 
     if (action === 'cabang.transferReceive') {
       const idTrf = String(d.id_transfer || '').trim();
-      if (!idTrf) throw new Error('ID transfer antar-cabang wajib diisi.');
+      if (!idTrf) {
+        const eTrfId = new Error('ID transfer antar-cabang wajib diisi.');
+        eTrfId.statusCode = 400;
+        throw eTrfId;
+      }
       const trfRow = (db.mutasi_cabang || []).find((r) => r.id_transfer === idTrf);
-      if (!trfRow) throw new Error('Data mutasi antar-cabang tidak ditemukan.');
+      if (!trfRow) {
+        const eTrfNf = new Error('Data mutasi antar-cabang tidak ditemukan.');
+        eTrfNf.statusCode = 404;
+        throw eTrfNf;
+      }
       if (role !== 'Pemilik' && trfRow.cabang_tujuan && String(trfRow.cabang_tujuan) !== cabang) {
-        throw new Error('AKSES DITOLAK: Transfer antar-cabang ini ditujukan untuk cabang ' + trfRow.cabang_tujuan + '.');
+        const eTrfBrAkses = new Error('AKSES DITOLAK: Transfer antar-cabang ini ditujukan untuk cabang ' + trfRow.cabang_tujuan + '.');
+        eTrfBrAkses.statusCode = 403;
+        throw eTrfBrAkses;
       }
       if (String(trfRow.status_transfer || '') === 'DITERIMA') {
-        throw new Error('Mutasi cabang ini sudah berstatus DITERIMA sebelumnya.');
+        const eTrfDone = new Error('Mutasi cabang ini sudah berstatus DITERIMA sebelumnya.');
+        eTrfDone.statusCode = 409;
+        throw eTrfDone;
       }
-      trfRow.status_transfer = 'DITERIMA';
-      trfRow.tanggal_terima = nowIso;
-      trfRow.diterima_oleh = userNama;
-      if (d.catatan) trfRow.catatan = (trfRow.catatan ? trfRow.catatan + ' | ' : '') + d.catatan;
 
       let lines = [];
       try { lines = JSON.parse(trfRow.items_json || '[]'); } catch (e) {}
-      let batchesAdded = 0;
+      if (!Array.isArray(lines)) lines = [];
+      const srcBatchEdMap = {};
+      const needLookupEd = lines.some((ln) => ln && !String(ln.tgl_kadaluarsa || '').trim() && ln.id_batch_asal);
+      if (needLookupEd) {
+        (db.stok_batch || []).forEach((b) => {
+          if (b && b.id_batch && b.tgl_kadaluarsa) srcBatchEdMap[String(b.id_batch)] = String(b.tgl_kadaluarsa).trim();
+        });
+      }
+      const newBatches = [];
+      const mutasiIn = [];
       lines.forEach((ln, idx) => {
-        const qty = Number(ln.qty || 0);
+        if (!ln || typeof ln !== 'object') return;
+        const rawQty = Number(ln.qty || 0);
+        if (!Number.isFinite(rawQty) || rawQty < 0 || (rawQty > 0 && Math.abs(rawQty - Math.round(rawQty)) > 1e-6)) {
+          const eQtyRec = new Error('Qty terima mutasi antar-cabang wajib bilangan bulat >= 0.');
+          eQtyRec.statusCode = 400;
+          throw eQtyRec;
+        }
+        const qty = Math.round(rawQty);
         if (qty <= 0) return;
+        const edVal = String(ln.tgl_kadaluarsa || '').trim() || (ln.id_batch_asal ? (srcBatchEdMap[String(ln.id_batch_asal)] || '') : '');
         const bId = 'BTH-TRF-' + Date.now().toString().slice(-5) + idx;
-        db.stok_batch.push({
+        newBatches.push({
           id_batch: bId,
           cabang_id: trfRow.cabang_tujuan,
           id_obat: ln.id_obat,
           no_batch: ln.no_batch || 'TRF-BATCH',
-          tgl_kadaluarsa: ln.tgl_kadaluarsa || '2028-12-31',
+          tgl_kadaluarsa: edVal,
           qty_sisa: qty,
           qty_awal: qty,
           qty_karantina: 0,
-          hpp_beli: Number(ln.hpp_beli || 0),
+          hpp_beli: Math.max(0, _firstDemoPresentNum([ln.hpp_beli], 0)),
           no_faktur_pbf: trfRow.no_surat_jalan,
           status_batch: 'AKTIF',
           no_sp: trfRow.id_transfer,
@@ -10443,17 +10626,27 @@
           id_pbf: ln.id_pbf || '',
           updated_at: nowIso
         });
-        db.mutasi_stok.unshift({
+        mutasiIn.push({
           id_mutasi: 'MSK-' + Date.now() + idx,
           timestamp: nowIso, cabang_id: trfRow.cabang_tujuan, id_obat: ln.id_obat, nama_dagang: ln.nama_dagang || ln.id_obat,
-          id_batch: bId, no_batch: ln.no_batch || 'TRF-BATCH', tgl_kadaluarsa: ln.tgl_kadaluarsa || '2028-12-31',
+          id_batch: bId, no_batch: ln.no_batch || 'TRF-BATCH', tgl_kadaluarsa: edVal,
           jenis_mutasi: 'TRANSFER_MASUK_CABANG', qty_ubah: qty, stok_akhir: qty,
           referensi_id: trfRow.no_surat_jalan, user_id: userId,
           catatan: 'Terima mutasi dari cabang ' + trfRow.cabang_asal
         });
-        batchesAdded++;
       });
+
+      newBatches.forEach((nb) => { db.stok_batch.push(nb); });
+      for (let mi = mutasiIn.length - 1; mi >= 0; mi--) {
+        db.mutasi_stok.unshift(mutasiIn[mi]);
+      }
+      const batchesAdded = newBatches.length;
       if (lines.length) _syncDemoMasterStockAndEd(db, lines.map((ln) => ln.id_obat), trfRow.cabang_tujuan);
+
+      trfRow.status_transfer = 'DITERIMA';
+      trfRow.tanggal_terima = nowIso;
+      trfRow.diterima_oleh = userNama;
+      if (d.catatan) trfRow.catatan = (trfRow.catatan ? trfRow.catatan + ' | ' : '') + d.catatan;
       db.audit_log.unshift({
         id_audit: 'AUD-' + Date.now(), timestamp: nowIso, user_id: userId, role, cabang_id: trfRow.cabang_tujuan,
         aksi: 'TRANSFER_CABANG_TERIMA', entitas: 'MUTASI_ANTAR_CABANG', entitas_id: idTrf,

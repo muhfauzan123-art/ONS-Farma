@@ -197,6 +197,10 @@
       bank_cabang: '',
       bank_akun_nama: '',
       bank_nomor_rekening: '',
+      qris_nmid: '',
+      qris_mid: '',
+      qris_acquirer: '',
+      qris_static_payload: '',
       file_buku_rekening_url: '',
       file_buku_rekening_name: '',
       public_access: true,
@@ -359,7 +363,7 @@
     const dotCount = (rawNumeric.match(/\./g) || []).length;
     const hasComma = rawNumeric.indexOf(',') !== -1;
     let cleaned;
-    if (!hasComma && dotCount === 1 && !/^-?\d{1,3}\.\d{3}$/.test(rawNumeric)) {
+    if (!hasComma && dotCount === 1 && (/^-?0\.\d+$/.test(rawNumeric) || !/^-?\d{1,3}\.\d{3}$/.test(rawNumeric))) {
       cleaned = rawNumeric;
     } else {
       cleaned = rawNumeric.replace(/\./g, '').replace(/,/g, '.');
@@ -3040,7 +3044,60 @@
     return crc.toString(16).toUpperCase().padStart(4, '0');
   }
 
+  function _parseEmvcoTlvNodes(raw, requireHeader01) {
+    const str = String(raw == null ? '' : raw).trim();
+    if (!str || str.length < 4) return null;
+    if (requireHeader01 && !/^000201/.test(str)) return null;
+    const nodes = [];
+    let pos = 0;
+    while (pos < str.length) {
+      if (pos + 4 > str.length) return null;
+      const tag = str.slice(pos, pos + 2);
+      const lenStr = str.slice(pos + 2, pos + 4);
+      if (!/^\d{2}$/.test(tag) || !/^\d{2}$/.test(lenStr)) return null;
+      const len = parseInt(lenStr, 10);
+      pos += 4;
+      if (pos + len > str.length) return null;
+      const val = str.slice(pos, pos + len);
+      pos += len;
+      nodes.push({ tag, val });
+    }
+    if (requireHeader01) {
+      if (!nodes.length || nodes[0].tag !== '00' || nodes[0].val !== '01') return null;
+      const crcNode = nodes.find((n) => n.tag === '63');
+      if (crcNode && crcNode.val.length !== 4) return null;
+    }
+    return nodes;
+  }
+
+  function _getQrisMerchantConfig() {
+    const prof = (typeof getStoreProfile === 'function' ? getStoreProfile() : {}) || {};
+    const cfg = (typeof getStoreSettings === 'function' ? getStoreSettings() : (AppState && AppState.storeSettings)) || {};
+    const rawStatic = String(prof.qris_static_payload || cfg.qris_static_payload || '').trim();
+    const staticNodes = _parseEmvcoTlvNodes(rawStatic, true);
+    const rawNmid = String(prof.qris_nmid || cfg.qris_nmid || '')
+      .replace(/[\x00-\x1F\x7F]/g, '')
+      .replace(/[^\x20-\x7E]/g, '')
+      .trim()
+      .toUpperCase();
+    const isDummyNmid = !rawNmid || rawNmid === 'ID1020000000001' || /^0+$/.test(rawNmid);
+    return {
+      prof,
+      cfg,
+      staticNodes,
+      nmid: isDummyNmid ? '' : rawNmid.slice(0, 32)
+    };
+  }
+
+  function hasConfiguredQrisMerchant() {
+    const mc = _getQrisMerchantConfig();
+    return Boolean(mc.staticNodes || mc.nmid);
+  }
+
   function buildQrisEmvcoPayload(amount, invoice) {
+    const mc = _getQrisMerchantConfig();
+    if (!mc.staticNodes && !mc.nmid) return '';
+
     const tlv = (tag, val) => {
       const s = String(val == null ? '' : val);
       return tag + String(s.length).padStart(2, '0') + s;
@@ -3056,26 +3113,82 @@
         .trim();
       return cleaned || fallback;
     };
-    const prof = (typeof getStoreProfile === 'function' ? getStoreProfile() : {}) || {};
-    const mName = cleanAscii(prof.nama_usaha, 25, 'APOTEK ONS FARMA');
-    const mCity = cleanAscii(prof.kota || 'MAKASSAR', 15, 'MAKASSAR');
-    const mai = tlv('00', 'ID.LINKAJA.WWW')
-      + tlv('01', 'ID1020000000001')
-      + tlv('02', '000000000000000')
-      + tlv('03', 'UMI');
+
     const amtNum = Number(amount || 0);
+    const amtInt = (Number.isFinite(amtNum) && amtNum >= 0.5) ? Math.round(amtNum) : 0;
+    const aStr = amtInt >= 1 ? String(amtInt) : '';
+    const hasTag54 = Boolean(aStr && aStr.length <= 13);
+    const poiCode = hasTag54 ? '12' : '11';
     const invClean = invoice
-      ? String(invoice).replace(/[\x00-\x1F\x7F]/g, '').replace(/[^\x20-\x7E]/g, '').trim().slice(0, 50)
+      ? String(invoice).replace(/[\x00-\x1F\x7F]/g, '').replace(/[^\x20-\x7E]/g, '').trim().slice(0, 25).trim()
       : '';
 
+    if (mc.staticNodes) {
+      let nodes = mc.staticNodes.filter((n) => n.tag !== '63').map((n) => ({ tag: n.tag, val: n.val }));
+      const upsertNode = (tagId, valStr, afterTags, beforeTags) => {
+        const ex = nodes.find((n) => n.tag === tagId);
+        if (ex) {
+          ex.val = valStr;
+          return;
+        }
+        let idx = nodes.length;
+        if (Array.isArray(afterTags)) {
+          for (let i = 0; i < afterTags.length; i++) {
+            const posAfter = nodes.findIndex((n) => n.tag === afterTags[i]);
+            if (posAfter !== -1) { idx = posAfter + 1; break; }
+          }
+        }
+        if (idx === nodes.length && Array.isArray(beforeTags)) {
+          for (let i = 0; i < beforeTags.length; i++) {
+            const posBefore = nodes.findIndex((n) => n.tag === beforeTags[i]);
+            if (posBefore !== -1) { idx = posBefore; break; }
+          }
+        }
+        nodes.splice(idx, 0, { tag: tagId, val: valStr });
+      };
+
+      upsertNode('01', poiCode, ['00'], null);
+      if (hasTag54) {
+        upsertNode('54', aStr, ['53', '52'], ['58', '59', '60', '62']);
+      } else {
+        nodes = nodes.filter((n) => n.tag !== '54');
+      }
+      if (invClean) {
+        const ex62 = nodes.find((n) => n.tag === '62');
+        let next62Val = tlv('01', invClean);
+        if (ex62 && ex62.val) {
+          const subNodes = _parseEmvcoTlvNodes(ex62.val, false);
+          if (subNodes) {
+            const exBill = subNodes.find((sn) => sn.tag === '01');
+            if (exBill) exBill.val = invClean;
+            else subNodes.unshift({ tag: '01', val: invClean });
+            const rebuilt62 = subNodes.map((sn) => tlv(sn.tag, sn.val)).join('');
+            if (rebuilt62.length <= 99) next62Val = rebuilt62;
+          }
+        }
+        upsertNode('62', next62Val, ['61', '60', '59', '58'], null);
+      }
+      const rawStaticOut = nodes.map((n) => tlv(n.tag, n.val)).join('') + '6304';
+      return rawStaticOut + crc16Ccitt(rawStaticOut);
+    }
+
+    const prof = mc.prof;
+    const mName = cleanAscii(prof.nama_usaha, 25, 'APOTEK ONS FARMA');
+    const mCity = cleanAscii(prof.kota || 'MAKASSAR', 15, 'MAKASSAR');
+    const acq = cleanAscii(prof.qris_acquirer || mc.cfg.qris_acquirer, 32, 'ID.CO.QRIS.WWW');
+    const mid = cleanAscii(prof.qris_mid || mc.cfg.qris_mid, 32, '') || mc.nmid;
+    const mai = tlv('00', acq)
+      + tlv('01', mid)
+      + tlv('02', mc.nmid)
+      + tlv('03', 'UMI');
+
     let raw = tlv('00', '01')
-      + tlv('01', '12')
+      + tlv('01', poiCode)
       + tlv('26', mai)
       + tlv('52', '5912')
       + tlv('53', '360');
-    if (Number.isFinite(amtNum) && amtNum > 0) {
-      const aStr = String(Math.round(amtNum));
-      if (aStr.length <= 13) raw += tlv('54', aStr);
+    if (hasTag54) {
+      raw += tlv('54', aStr);
     }
     raw += tlv('58', 'ID')
       + tlv('59', mName)
@@ -5148,7 +5261,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.179.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5798,6 +5911,7 @@
     onModalClose,
     openDrawer,
     closeDrawer,
+    hasConfiguredQrisMerchant,
     buildQrisEmvcoPayload,
     encodeQrMatrix,
     renderSvgQr,

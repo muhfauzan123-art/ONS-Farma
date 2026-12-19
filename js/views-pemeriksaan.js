@@ -225,6 +225,33 @@
     return Math.round((t2 - t1) / 86400000);
   }
 
+  function _parsePemTsMs(val) {
+    if (val instanceof Date) {
+      const t = val.getTime();
+      return Number.isFinite(t) ? t : 0;
+    }
+    if (typeof val === 'number') {
+      return (Number.isFinite(val) && val > 0) ? val : 0;
+    }
+    const v = String(val || '').trim();
+    if (!v || v === '-') return 0;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+      const ms = Date.parse(v + 'T00:00:00+08:00');
+      return Number.isFinite(ms) ? ms : 0;
+    }
+    let iso = v.replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2');
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(iso)) iso += ':00+08:00';
+    else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(iso)) iso += '+08:00';
+    const ms = Date.parse(iso);
+    if (Number.isFinite(ms)) return ms;
+    const ymd = _toLocalYmd(v);
+    if (ymd && /^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
+      const yMs = Date.parse(ymd + 'T00:00:00+08:00');
+      if (Number.isFinite(yMs)) return yMs;
+    }
+    return 0;
+  }
+
   function _normGenderPem(raw) {
     const jkRaw = String(raw || '').trim().toUpperCase();
     if (jkRaw === 'P' || jkRaw === 'PEREMPUAN' || jkRaw === 'F' || jkRaw === 'FEMALE' || jkRaw === 'WANITA') return 'P';
@@ -421,7 +448,12 @@
     if (!targetKey) return [];
     return all.filter((x) => getPatientKey(x) === targetKey)
       .slice()
-      .sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
+      .sort((a, b) => {
+        const tb = _parsePemTsMs(b.tanggal || b.created_at);
+        const ta = _parsePemTsMs(a.tanggal || a.created_at);
+        if (tb !== ta) return tb - ta;
+        return 0;
+      });
   }
 
   function getPreviousCheckup(rec) {
@@ -432,8 +464,8 @@
       const idx = hist.findIndex((x) => x.id_periksa === rec.id_periksa);
       if (idx >= 0) return hist[idx + 1] || null;
     }
-    const curDt = String(rec.tanggal || '');
-    return hist.find((x) => String(x.tanggal || '') < curDt) || hist[0] || null;
+    const curMs = _parsePemTsMs(rec.tanggal || rec.created_at);
+    return hist.find((x) => _parsePemTsMs(x.tanggal || x.created_at) < curMs) || hist[0] || null;
   }
 
   function _deltaItem(curVal, prevVal, precision, ceilingForImprovement) {
@@ -719,7 +751,12 @@
   };
 
   function getFilteredRecords(subTab) {
-    const all = (S().AppState.pemeriksaanPasien || []).slice().sort((a, b) => String(b.tanggal || '').localeCompare(String(a.tanggal || '')));
+    const all = (S().AppState.pemeriksaanPasien || []).slice().sort((a, b) => {
+      const tb = _parsePemTsMs(b.tanggal || b.created_at);
+      const ta = _parsePemTsMs(a.tanggal || a.created_at);
+      if (tb !== ta) return tb - ta;
+      return 0;
+    });
     const q = searchQ.trim().toLowerCase();
     const todayIso = _todayIso();
 
@@ -2318,21 +2355,29 @@
     if (rec.status_asam_urat && rec.status_asam_urat !== 'NORMAL') notes.push('Asam Urat');
 
     _setPemBtnsBusy("daftarkanMemberDariPemeriksaan('" + idPeriksa + "'", true);
+    const st = S().AppState || {};
+    const defBrPem = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const _cleanCabPem = (v) => {
+      const s = String(v || '').trim();
+      return (s && s.toUpperCase() !== 'ALL') ? s : '';
+    };
+    const recCab = _cleanCabPem(rec && rec.cabang_id) || _cleanCabPem(st.cabangId) || _cleanCabPem(st.user && st.user.cabang_id) || defBrPem;
     try {
       const mRes = await API().callApi('member.save', {
+        cabang_id: recCab,
         nama_pasien: rec.nama_pasien,
         no_hp: rec.no_wa || '',
         penyakit_kronis: notes.join(', ') || '-',
         program_prb: notes.length ? 'MEMBER_RUTIN' : 'UMUM',
         tgl_reminder_berikut: rec.tgl_kontrol || '',
         poin_loyalitas: 0
-      }, { isWrite: true });
+      }, { isWrite: true, cabang_id: recCab });
       const mbr = mRes && (mRes.item || mRes.member);
       if (mbr && mbr.id_member) {
         if (Array.isArray(S().AppState.members)) {
           _upsertPemArrByIds(S().AppState.members, mbr, ['id_member'], true);
         }
-        const updRes = await API().callApi('pemeriksaan.save', Object.assign({}, rec, { id_member: mbr.id_member, skip_jurnal: true }), { isWrite: true });
+        const updRes = await API().callApi('pemeriksaan.save', Object.assign({}, rec, { id_member: mbr.id_member, cabang_id: recCab, skip_jurnal: true }), { isWrite: true, cabang_id: recCab });
         if (updRes && updRes.item) Object.assign(rec, updRes.item);
         global.toast(rec.nama_pasien + ' didaftarkan sebagai Member (' + mbr.id_member + ') & ditautkan!', 'ok');
         global.renderActiveView();
@@ -2918,6 +2963,8 @@
     buildAutoAdvice,
     getPatientHistory,
     getPreviousCheckup,
+    getFilteredRecords,
+    _parsePemTsMs,
     computeAllDeltas,
     printSuratRujukanDokter: (idPeriksa) => (typeof global.printSuratRujukanDokter === 'function' ? global.printSuratRujukanDokter(idPeriksa) : null)
   };

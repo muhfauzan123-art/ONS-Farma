@@ -70,6 +70,7 @@
   let crmTab = 'kontak';
   let crmFilterSeg = 'SEMUA';
   let crmSearchQ = '';
+  let _blastContinuationState = null;
 
   function _isPickupKurir(k) {
     const s = String(k || '').trim();
@@ -159,6 +160,14 @@
       }, 0);
     };
     const availByObat = Object.create(null);
+    for (const it of parsedItems) {
+      if (!it || typeof it !== 'object') continue;
+      const rawItQty = (it.qty === undefined || it.qty === null || it.qty === '') ? 1 : Number(it.qty);
+      if (!Number.isFinite(rawItQty) || rawItQty < 1 || !Number.isInteger(rawItQty)) {
+        global.toast('Qty produk harus bilangan bulat (>= 1).', 'err');
+        return false;
+      }
+    }
     const cartItems = parsedItems.map((it) => {
       const obat = st.masterObat.find((o) => o.id_obat === it.id_obat) || {};
       const resolvedId = it.id_obat || obat.id_obat || '';
@@ -166,7 +175,7 @@
         skippedItems.push(it);
         return null;
       }
-      let itemQty = Math.max(1, Number(it.qty || 1));
+      let itemQty = (it.qty === undefined || it.qty === null || it.qty === '') ? 1 : Number(it.qty);
       const faktor = Math.max(1, Number(it.faktor_konversi || 1));
       if (!allowNeg && typeof S().getSellableStok === 'function') {
         const reservedOther = _getReservedOtherCartsQtyOmni(resolvedId, targetCartIdx);
@@ -307,7 +316,7 @@
         <div class="text-xs font-bold">Item Obat Utama</div>
         <div class="flex gap-2">
           <select id="omObatPick" class="ons-select flex-1 text-xs">${obatOpts}</select>
-          <input id="omQtyPick" type="number" class="ons-input w-20 font-mono-num" value="1" min="1"/>
+          <input id="omQtyPick" type="number" class="ons-input w-20 font-mono-num" value="1" min="1" step="1"/>
         </div>
       </div>
       <div><label class="text-xs font-bold block mb-1">Catatan Resep / Instruksi Pengambilan</label><input id="omCatatan" class="ons-input" placeholder="Cth: Ambil sore hari / bawa resep fisik"/></div>
@@ -326,7 +335,13 @@
     const wa = (document.getElementById('omWa')?.value || '').trim();
     if (!nama || !wa) { global.toast('Nama & nomor WA wajib diisi.', 'warning'); return; }
     const idObat = document.getElementById('omObatPick')?.value || '';
-    const qty = Math.max(1, Number(document.getElementById('omQtyPick')?.value || 1));
+    const qtyEl = document.getElementById('omQtyPick');
+    const rawQtyStr = qtyEl ? String(qtyEl.value ?? '').trim() : '1';
+    const qty = rawQtyStr === '' ? NaN : Number(rawQtyStr);
+    if (!Number.isFinite(qty) || qty < 1 || !Number.isInteger(qty)) {
+      global.toast('Qty produk harus bilangan bulat (>= 1).', 'err');
+      return false;
+    }
     const obat = S().AppState.masterObat.find((o) => o.id_obat === idObat);
     const h1 = obat ? Number(obat.harga_jual_1 !== undefined && obat.harga_jual_1 !== '' ? obat.harga_jual_1 : (obat.harga_umum || 0)) : 0;
     const s1 = obat ? String(obat.satuan_1 || obat.satuan_dasar || 'Unit').trim() : 'Unit';
@@ -588,14 +603,14 @@
     renderCrmWaView._autoFetched = false;
     renderOmnichannelView._autoFetched = false;
   };
-  async function loadCrmAndQueue(force) {
+  async function loadCrmAndQueue(forceManual) {
     if (S().AppState && S().AppState._isLocalBackupPreview) {
-      if (force && global.toast) {
+      if (forceManual && global.toast) {
         global.toast('Mode pratinjau backup lokal aktif. Keluar dari pratinjau untuk menyegarkan data CRM live.', 'info');
       }
       return;
     }
-    if (!force && _crmLastLoadedTs && (Date.now() - _crmLastLoadedTs) < 45000) return;
+    if (!forceManual && _crmLastLoadedTs && (Date.now() - _crmLastLoadedTs) < 45000) return;
     const call = (API() && (API().callBatched || API().callApi)).bind(API());
     try {
       const [cRes, qRes] = await Promise.all([
@@ -608,6 +623,9 @@
       if (S().AppState.activeView === 'crm-wa' && typeof global.renderActiveView === 'function') global.renderActiveView();
     } catch (e) {
       renderCrmWaView._autoFetched = false;
+      if (forceManual && typeof global.toast === 'function') {
+        global.toast('Gagal menyegarkan data CRM & antrean: ' + ((e && e.message) || 'Kesalahan jaringan'), 'err');
+      }
     }
   }
 
@@ -675,11 +693,13 @@
     });
   }
 
-  function sendBlastNow() {
+  function sendBlastNow(opts) {
     if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
     return withOmniLock('sendBlastNow', async () => {
-      const pesan = (document.getElementById('blastPesanTxt')?.value || '').trim();
-      const seg = document.getElementById('blastSegmen')?.value || 'SEMUA';
+      const isContinuation = Boolean(opts && typeof opts === 'object' && opts.continueBatch);
+      const reqOffset = isContinuation ? Math.max(0, Math.floor(Number(opts.offset || 0))) : 0;
+      const pesan = isContinuation ? String(opts.pesan || '').trim() : (document.getElementById('blastPesanTxt')?.value || '').trim();
+      const seg = isContinuation ? (opts.segmen || 'SEMUA') : (document.getElementById('blastSegmen')?.value || 'SEMUA');
       if (!pesan) { global.toast('Tulis isi pesan broadcast terlebih dahulu.', 'warning'); return; }
       const _normSegBlast = (s) => {
         const u = String(s || '').toUpperCase();
@@ -694,24 +714,89 @@
       const batchWarnPlain = targetCount > 100
         ? `\nPeringatan: Terdapat ${targetCount} kontak aktif, namun batas 100 pesan per batch akan memproses 100 penerima pertama (sisa ${targetCount - 100} butuh batch lanjutan).`
         : '';
-      if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Broadcast WhatsApp', message: 'Kirim pesan siaran massal ke seluruh kontak segmen <b>' + S().esc(seg) + '</b>?' + batchWarnHtml, plainText: 'Konfirmasi Broadcast WhatsApp:\nKirim pesan siaran massal ke seluruh kontak segmen "' + seg + '"?' + batchWarnPlain, confirmText: 'Ya, Antrikan Broadcast' }))) return;
+      if (isContinuation) {
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Lanjutkan Batch Broadcast WhatsApp', message: 'Kirim batch lanjutan ke segmen <b>' + S().esc(seg) + '</b> (mulai penerima ke-' + (reqOffset + 1) + ')?', plainText: 'Lanjutkan Broadcast WhatsApp segmen "' + seg + '" mulai penerima ke-' + (reqOffset + 1) + '?', confirmText: 'Ya, Lanjutkan Batch' }))) return;
+      } else {
+        if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'warning', title: 'Konfirmasi Broadcast WhatsApp', message: 'Kirim pesan siaran massal ke seluruh kontak segmen <b>' + S().esc(seg) + '</b>?' + batchWarnHtml, plainText: 'Konfirmasi Broadcast WhatsApp:\nKirim pesan siaran massal ke seluruh kontak segmen "' + seg + '"?' + batchWarnPlain, confirmText: 'Ya, Antrikan Broadcast' }))) return;
+      }
       _setOmniBtnsBusy('sendBlastNow', true);
+      _setOmniBtnsBusy('sendBlastNextBatch', true);
       try {
-        const res = await API().callApi('crm.blastWa', { segmen: seg, pesan }, { isWrite: true });
+        const blastPayload = reqOffset > 0 ? { segmen: seg, pesan, offset: reqOffset } : { segmen: seg, pesan };
+        const res = await API().callApi('crm.blastWa', blastPayload, { isWrite: true });
         crmTab = 'antrean';
         if (S().AppState && S().AppState.subTabs) S().AppState.subTabs['crm-wa'] = 'antrean';
         if (S().AppState) S().AppState.activeSubTab = 'antrean';
-        const remTrunc = Number((res && res.truncated_remaining) || 0);
-        const queuedCnt = Number((res && res.queued) || 0);
+        const remTrunc = Math.max(0, Number((res && res.truncated_remaining) || 0));
+        const queuedCnt = Math.max(0, Number((res && res.queued) || 0));
+        const cap = Math.max(1, Number((res && res.queue_cap) || 100));
         if (remTrunc > 0) {
-          global.toast(`Berhasil mengantrikan ${queuedCnt} pesan WhatsApp ke ANTRIAN_NOTIF (Batas 100/batch: masih ada ${remTrunc} penerima tersisa, jalankan siaran batch lanjutan).`, 'warning');
+          const hasNextOffset = res && res.next_offset !== undefined && res.next_offset !== null && Number.isFinite(Number(res.next_offset));
+          const nextOffset = hasNextOffset ? Math.max(0, Math.floor(Number(res.next_offset))) : (reqOffset + (queuedCnt || cap));
+          const prevQueuedTotal = (isContinuation && _blastContinuationState) ? Number(_blastContinuationState.queued_total || 0) : 0;
+          _blastContinuationState = {
+            segmen: seg,
+            pesan: pesan,
+            offset: nextOffset,
+            next_offset: nextOffset,
+            truncated_remaining: remTrunc,
+            total_matched: Number((res && res.total_matched) || (nextOffset + remTrunc)),
+            queued_total: prevQueuedTotal + queuedCnt,
+            blast_id: (res && res.blast_id) || ''
+          };
+          global.toast(`Berhasil mengantrikan ${queuedCnt} pesan WhatsApp ke ANTRIAN_NOTIF (masih ada ${remTrunc} penerima tersisa, klik "Lanjutkan Batch Berikutnya" untuk offset ${nextOffset}).`, 'warning');
         } else {
+          _blastContinuationState = null;
           global.toast(`Berhasil mengantrikan ${queuedCnt} pesan WhatsApp ke ANTRIAN_NOTIF!`, 'ok');
         }
         await loadCrmAndQueue(true);
+        if (S().AppState && S().AppState.activeView === 'crm-wa' && typeof global.renderActiveView === 'function') {
+          global.renderActiveView();
+        }
       } catch (e) { global.toast(e.message, 'err'); }
-      finally { _setOmniBtnsBusy('sendBlastNow', false); }
+      finally {
+        _setOmniBtnsBusy('sendBlastNow', false);
+        _setOmniBtnsBusy('sendBlastNextBatch', false);
+      }
     });
+  }
+
+  function sendBlastNextBatch() {
+    if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
+    if (!_blastContinuationState || !(_blastContinuationState.truncated_remaining > 0)) {
+      global.toast('Tidak ada batch siaran lanjutan yang tertunda.', 'info');
+      return Promise.resolve(false);
+    }
+    return sendBlastNow({
+      continueBatch: true,
+      segmen: _blastContinuationState.segmen,
+      pesan: _blastContinuationState.pesan,
+      offset: _blastContinuationState.next_offset
+    });
+  }
+
+  function dismissBlastContinuation() {
+    _blastContinuationState = null;
+    if (S().AppState && S().AppState.activeView === 'crm-wa' && typeof global.renderActiveView === 'function') {
+      global.renderActiveView();
+    }
+  }
+
+  function _renderBlastContinuationBanner() {
+    if (!_blastContinuationState || !(_blastContinuationState.truncated_remaining > 0)) return '';
+    const stB = _blastContinuationState;
+    return `
+      <div id="blastContinuationBanner" class="ons-card p-3.5 border border-amber-500/30 bg-amber-500/10 flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="text-xs text-amber-700 dark:text-amber-300 space-y-0.5">
+          <div class="font-bold">Siaran WhatsApp Terpotong Batas Batch (Segmen: ${S().esc(stB.segmen)})</div>
+          <div>Sudah masuk antrean: <b class="font-mono-num">${stB.queued_total}</b> &bull; Sisa belum terantri: <b class="font-mono-num">${stB.truncated_remaining}</b> (offset berikutnya: <span class="font-mono-num">${stB.next_offset}</span>)</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btnContinueBlastBatch" onclick="ONSViewsOmniCrm.sendBlastNextBatch()" class="ons-btn ons-btn-primary text-xs font-bold py-1.5 px-3">Lanjutkan Batch Berikutnya (${stB.truncated_remaining} Sisa)</button>
+          <button type="button" onclick="ONSViewsOmniCrm.dismissBlastContinuation()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5">Tutup</button>
+        </div>
+      </div>
+    `;
   }
 
   function processQueueNow() {
@@ -765,6 +850,7 @@
       </div>
 
       <!-- COCKPIT STRIP: 4 KPI CARDS -->
+      ${_renderBlastContinuationBanner()}
       <div class="ons-cockpit-strip mb-4">
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
@@ -951,6 +1037,7 @@
       </div>
 
       <!-- COCKPIT STRIP: 4 KPI CARDS -->
+      ${_renderBlastContinuationBanner()}
       <div class="ons-cockpit-strip mb-4">
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
@@ -1124,6 +1211,7 @@
       </div>
 
       <!-- COCKPIT STRIP: 4 KPI CARDS -->
+      ${_renderBlastContinuationBanner()}
       <div class="ons-cockpit-strip mb-4">
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
@@ -1160,6 +1248,7 @@
       </div>
 
       <!-- WORKSTATION CARD: ANTREAN NOTIFIKASI -->
+      ${_renderBlastContinuationBanner()}
       <div class="ons-card p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style="border-color:var(--ons-border)">
           <div class="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -1629,6 +1718,7 @@
       </div>
 
       <!-- COCKPIT STRIP: 4 KPI CARDS -->
+      ${_renderBlastContinuationBanner()}
       <div class="ons-cockpit-strip mb-4">
         <div class="ons-cockpit-card">
           <div class="ons-cockpit-label">
@@ -2166,6 +2256,9 @@
     submitAddCrm,
     toggleOptOut,
     sendBlastNow,
+    sendBlastNextBatch,
+    dismissBlastContinuation,
+    _getBlastContinuationState: () => (_blastContinuationState ? Object.assign({}, _blastContinuationState) : null),
     processQueueNow
   };
 
@@ -2176,6 +2269,7 @@
     Object.keys(_teleRefillLastSyncByBranch).forEach((k) => { delete _teleRefillLastSyncByBranch[k]; });
     omniSearchQ = '';
     crmSearchQ = '';
+    _blastContinuationState = null;
     teleRefillSearchQ = '';
     teleRefillFilterStatus = 'SEMUA';
     const st = S() && S().AppState;
@@ -2195,6 +2289,7 @@
     const prevSyncMap = Object.assign({}, _teleRefillLastSyncByBranch);
     const prevOmniQ = omniSearchQ;
     const prevCrmQ = crmSearchQ;
+    const prevBlastCont = _blastContinuationState ? Object.assign({}, _blastContinuationState) : null;
     const prevTrfQ = teleRefillSearchQ;
     const prevTrfF = teleRefillFilterStatus;
     const st = S() && S().AppState;
@@ -2210,6 +2305,7 @@
       Object.assign(_teleRefillLastSyncByBranch, prevSyncMap);
       omniSearchQ = prevOmniQ;
       crmSearchQ = prevCrmQ;
+      _blastContinuationState = prevBlastCont;
       teleRefillSearchQ = prevTrfQ;
       teleRefillFilterStatus = prevTrfF;
       const curSt = S() && S().AppState;

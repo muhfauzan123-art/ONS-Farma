@@ -1388,7 +1388,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.179.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3820,7 +3820,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.178.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.179.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -7026,6 +7026,7 @@
   };
 
   const CASH_DRAWER_TX_KEY = 'ons_cash_drawer_tx_v1';
+  let _cdtIdSeq = 0;
   function _resolveCashDrawerBranchScope() {
     const st = S() && S().AppState;
     const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
@@ -7059,31 +7060,43 @@
         }
         return [];
       }
-      // Pemilik mode 'ALL': merge legacy + any per-branch LS keys cleanly while preserving every item's cabang_id
+      // Pemilik mode 'ALL': merge per-branch LS keys + legacy/all key cleanly while preferring explicit/branch-scoped cabang_id
       const merged = [];
       const seen = new Map();
       const pushTx = (tx, brHint) => {
         if (!tx || typeof tx !== 'object') return;
-        const itemCab = String(tx.cabang_id || brHint || defBr).trim() || defBr;
-        const normalized = (tx.cabang_id === itemCab || (tx.cabang_id && String(tx.cabang_id).toUpperCase() !== 'ALL'))
+        const explicitCab = (tx.cabang_id && String(tx.cabang_id).toUpperCase() !== 'ALL')
+          ? String(tx.cabang_id).trim()
+          : '';
+        const hintCab = (brHint && String(brHint).toUpperCase() !== 'ALL')
+          ? String(brHint).trim()
+          : '';
+        const resolvedCab = explicitCab || hintCab || defBr;
+        const isStrong = Boolean(explicitCab || hintCab);
+        const normalized = (tx.cabang_id === resolvedCab)
           ? tx
-          : Object.assign({}, tx, { cabang_id: itemCab === 'ALL' ? defBr : itemCab });
+          : Object.assign({}, tx, { cabang_id: resolvedCab });
         const key = normalized.id ? String(normalized.id) : JSON.stringify(normalized);
         if (seen.has(key)) {
-          const idx = seen.get(key);
-          if ((!merged[idx].cabang_id || String(merged[idx].cabang_id).toUpperCase() === 'ALL') && normalized.cabang_id) {
-            merged[idx] = normalized;
+          const prevMeta = seen.get(key);
+          if (!prevMeta.isStrong && isStrong) {
+            merged[prevMeta.idx] = normalized;
+            prevMeta.isStrong = true;
+            prevMeta.cab = resolvedCab;
+            return;
           }
+          if (!isStrong || prevMeta.cab === resolvedCab) {
+            return;
+          }
+          const branchKey = resolvedCab + '::' + key;
+          if (seen.has(branchKey)) return;
+          seen.set(branchKey, { idx: merged.length, isStrong, cab: resolvedCab });
+          merged.push(normalized);
           return;
         }
-        seen.set(key, merged.length);
+        seen.set(key, { idx: merged.length, isStrong, cab: resolvedCab });
         merged.push(normalized);
       };
-      const rawAll = _readPosLsOrPreview(CASH_DRAWER_TX_KEY);
-      if (rawAll !== null) {
-        const parsedAll = JSON.parse(rawAll);
-        if (Array.isArray(parsedAll)) parsedAll.forEach((tx) => pushTx(tx, ''));
-      }
       if (st && st._isLocalBackupPreview) {
         const prevMap = st._previewBackupStorage;
         if (prevMap && typeof prevMap === 'object') {
@@ -7098,21 +7111,29 @@
             }
           });
         }
-        if (!merged.length && st.sharedSync && Array.isArray(st.sharedSync.cash_drawer_tx)) {
-          st.sharedSync.cash_drawer_tx.forEach((tx) => pushTx(tx, ''));
-        }
       } else if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
         const pfx = CASH_DRAWER_TX_KEY + '__';
+        const brKeys = [];
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
-          if (!k || String(k).indexOf(pfx) !== 0) continue;
+          if (k && String(k).indexOf(pfx) === 0) brKeys.push(String(k));
+        }
+        brKeys.forEach((k) => {
           try {
             const rawK = localStorage.getItem(k);
             const arrK = rawK ? JSON.parse(rawK) : [];
-            const brName = String(k).slice(pfx.length);
+            const brName = k.slice(pfx.length);
             if (Array.isArray(arrK)) arrK.forEach((tx) => pushTx(tx, brName));
           } catch (_) {}
-        }
+        });
+      }
+      const rawAll = _readPosLsOrPreview(CASH_DRAWER_TX_KEY);
+      if (rawAll !== null) {
+        const parsedAll = JSON.parse(rawAll);
+        if (Array.isArray(parsedAll)) parsedAll.forEach((tx) => pushTx(tx, ''));
+      }
+      if (st && st._isLocalBackupPreview && !merged.length && st.sharedSync && Array.isArray(st.sharedSync.cash_drawer_tx)) {
+        st.sharedSync.cash_drawer_tx.forEach((tx) => pushTx(tx, ''));
       }
       return merged;
     } catch (e) { return []; }
@@ -7168,6 +7189,19 @@
         if (!byBr.has(b)) byBr.set(b, []);
         byBr.get(b).push(tx);
       });
+      if (typeof localStorage !== 'undefined' && typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+        const pfxSave = CASH_DRAWER_TX_KEY + '__';
+        const staleBrKeys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && String(k).indexOf(pfxSave) === 0 && !byBr.has(String(k).slice(pfxSave.length))) {
+            staleBrKeys.push(String(k));
+          }
+        }
+        staleBrKeys.forEach((sk) => {
+          try { localStorage.removeItem(sk); } catch (_) {}
+        });
+      }
       byBr.forEach((arrBr, brKey) => {
         localStorage.setItem(CASH_DRAWER_TX_KEY + '__' + brKey, JSON.stringify(arrBr.slice(-200)));
       });
@@ -7300,7 +7334,7 @@
     const actShiftTx = _getActiveBranchShift(st);
     const txList = _getCashDrawerTx();
     const newTx = {
-      id: 'CDT-' + Date.now().toString(36),
+      id: 'CDT-' + Date.now().toString(36) + '-' + (++_cdtIdSeq).toString(36) + Math.random().toString(36).slice(2, 5),
       tgl: new Date().toISOString(),
       tipe: isOut ? 'OUT' : 'IN',
       nominal: nominal,
@@ -7396,6 +7430,26 @@
     return { clamped: Math.min(maxRp, nonNeg), maxVal: maxRp, wasClamped: !Number.isFinite(rawNum) || rawNum < 0 || rawNum > maxRp };
   }
 
+  function _syncPosCartDiscBounds(cart) {
+    if (!cart) return;
+    if (!Array.isArray(cart.items) || cart.items.length === 0) {
+      cart.diskon_input = 0;
+      cart.diskon_global = 0;
+      return;
+    }
+    const tots = computePosCartTotals(cart, 0);
+    if (cart.diskon_mode === 'PCT') {
+      const pct = Number(cart.diskon_input || 0);
+      cart.diskon_input = Number.isFinite(pct) ? Math.min(100, Math.max(0, pct)) : 0;
+      cart.diskon_global = Math.round(tots.subAfterItemDisc * (cart.diskon_input / 100));
+    } else {
+      const rawRp = Number(cart.diskon_input || 0);
+      const clampedRp = Number.isFinite(rawRp) ? Math.min(tots.subAfterItemDisc, Math.max(0, rawRp)) : 0;
+      cart.diskon_input = clampedRp;
+      cart.diskon_global = clampedRp;
+    }
+  }
+
   global.onPosFeeChange = (field, rawVal) => {
     const cart = getPosActiveCart();
     if (!cart) return;
@@ -7462,6 +7516,7 @@
     delete it.harga_override;
     const ob = (S().AppState.masterObat || []).find((o) => o.id_obat === it.id_obat);
     _repriceCartItem(ob, it, String(tierMode || 'UMUM').toUpperCase());
+    _syncPosCartDiscBounds(cart);
     _savePosCartsSafe();
     global.renderActiveView();
     return true;
@@ -7501,6 +7556,7 @@
     it.harga_jual = nextPrice;
     const maxLineGross = Math.max(0, nextPrice * Number(it.qty || 0));
     if (Number(it.diskon_item || 0) > maxLineGross) it.diskon_item = maxLineGross;
+    _syncPosCartDiscBounds(cart);
     _savePosCartsSafe();
     global.toast('Harga ' + it.nama_dagang + ' diubah ke ' + S().rp(nextPrice), 'ok');
     global.renderActiveView();
@@ -8315,6 +8371,7 @@
       const ob = S().AppState.masterObat.find((o) => o.id_obat === it.id_obat);
       _repriceCartItem(ob, it, mode);
     });
+    _syncPosCartDiscBounds(cart);
     _savePosCartsSafe();
     global.renderActiveView();
   };
@@ -8335,6 +8392,7 @@
       const ob = S().AppState.masterObat.find((o) => o.id_obat === it.id_obat);
       _repriceCartItem(ob, it, cart.tier_harga);
     });
+    _syncPosCartDiscBounds(cart);
     _savePosCartsSafe();
     global.toast('Tier harga keranjang diubah ke: ' + cart.tier_harga, 'info');
     global.renderActiveView();
@@ -8350,6 +8408,7 @@
     const pct = info.suggestedDiscPct || 10;
     const gross = Number(it.harga_jual || 0) * Number(it.qty || 1);
     it.diskon_item = Math.round((gross * pct) / 100);
+    _syncPosCartDiscBounds(cart);
     _savePosCartsSafe();
     global.toast('Promo Near-ED ' + pct + '% diterapkan untuk ' + it.nama_dagang + ' (-' + S().rp(it.diskon_item) + ')', 'ok');
     global.renderActiveView();
@@ -8789,6 +8848,7 @@
         if (d.aturanPakai !== undefined) it.aturan_pakai = String(d.aturanPakai || '').trim();
         const tierMode = cart.tier_harga || (cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
         _repriceCartItem(d.obat, it, tierMode);
+        _syncPosCartDiscBounds(cart);
       }
       _posConfirmDraft = null;
       S().closeModal();
@@ -8897,6 +8957,7 @@
       itemObj.diskon_item = Math.min(maxLineGross, Math.max(0, Number(itemObj.diskon_item || 0)));
       cart.items.push(itemObj);
     }
+    _syncPosCartDiscBounds(cart);
     playPosBeep('add');
     if (typeof global.posSaveCarts === 'function') global.posSaveCarts();
     global.renderActiveView();
@@ -8992,6 +9053,7 @@
       delete it.harga_manual_satuan;
       const tierMode = cart.tier_harga || (cart.id_member !== 'UMUM' ? 'MEMBER' : 'UMUM');
       _repriceCartItem(ob, it, tierMode);
+      _syncPosCartDiscBounds(cart);
       _savePosCartsSafe();
       global.toast('Satuan ' + it.nama_dagang + ' diubah: ' + opt.label + (nextFaktor > 1 ? ' (isi ' + nextFaktor + ' ' + baseSat + ')' : '') + ' • ' + S().rp(it.harga_jual), 'info');
       global.renderActiveView();
@@ -9030,6 +9092,7 @@
     _repriceCartItem(ob, it, tierMode);
     const maxLineGross = Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 0));
     if (Number(it.diskon_item || 0) > maxLineGross) it.diskon_item = maxLineGross;
+    _syncPosCartDiscBounds(cart);
     _savePosCartsSafe();
     global.renderActiveView();
   };
@@ -9040,7 +9103,11 @@
     if (!cart || !cart.items || !cart.items[idx]) return;
     const item = cart.items[idx];
     const nama = item.nama_dagang || item.id_obat || 'item';
+    const prevDiscMode = cart.diskon_mode || 'RP';
+    const prevDiscInput = Number(cart.diskon_input || 0);
+    const prevDiscGlobal = Number(cart.diskon_global || 0);
     cart.items.splice(idx, 1);
+    _syncPosCartDiscBounds(cart);
     _markPosCartMutated(cart);
     _savePosCartsSafe();
     const expectedCart = cart;
@@ -9061,6 +9128,11 @@
           }
           _markPosCartMutated(expectedCart);
           expectedCart.items.splice(Math.min(idx, expectedCart.items.length), 0, item);
+          if ((expectedCart.diskon_mode || 'RP') === prevDiscMode && Number(expectedCart.diskon_input || 0) === 0 && prevDiscInput > 0) {
+            expectedCart.diskon_input = prevDiscInput;
+            expectedCart.diskon_global = prevDiscGlobal;
+          }
+          _syncPosCartDiscBounds(expectedCart);
           _savePosCartsSafe();
           global.renderActiveView();
         }
@@ -10243,6 +10315,31 @@
   // Fitur pengantaran/delivery dinonaktifkan sesuai kebijakan apotek
   global.openPosDeliveryModal = () => {};
 
+  function _renderPosQrisModalBodyHtml(amount, inv) {
+    const qrisPayload = (S().buildQrisEmvcoPayload ? S().buildQrisEmvcoPayload(amount, inv || 'INV-POS') : '') || '';
+    if (!qrisPayload) {
+      return `<div class="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300 space-y-1 text-left">
+        <div class="font-bold">NMID / QRIS Apotek Belum Diatur</div>
+        <div>NMID / QRIS Apotek belum diatur di <b>Pengaturan &rarr; Profil Bisnis</b>. Gunakan mesin QRIS/EDC kasir fisik atau lengkapi NMID terlebih dahulu.</div>
+      </div>`;
+    }
+    const profQr = (S().getStoreProfile ? S().getStoreProfile() : {}) || {};
+    const cfgQr = (S().getStoreSettings ? S().getStoreSettings() : {}) || {};
+    const rawNmid = String(profQr.qris_nmid || cfgQr.qris_nmid || '').trim();
+    const isValidNmid = Boolean(rawNmid && rawNmid !== 'ID1020000000001' && !/^0+$/.test(rawNmid));
+    const nmidBadge = isValidNmid ? `NMID: ${S().esc(rawNmid)}` : 'QRIS Terkonfigurasi';
+    const netAmt = Math.max(0, Math.round(Number(amount || 0)));
+    const qrisLabel = netAmt >= 1
+      ? `QRIS Dinamis EMVCo BI — Nominal Tepat <span id="posQrisAmtSpan" class="font-mono-num">${S().rp(netAmt)}</span>`
+      : `QRIS Statis Merchant — Tagihan <span id="posQrisAmtSpan" class="font-mono-num">${S().rp(0)}</span>`;
+    return `
+      <div class="flex justify-center">${S().renderSvgQr(qrisPayload, 175)}</div>
+      <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-mono-num font-bold">${nmidBadge}</div>
+      <div class="text-xs font-bold text-emerald-600">${qrisLabel}</div>
+      <div class="text-[11px]" style="color:var(--ons-text-soft)">Minta pasien scan QR di atas melalui m-Banking / e-Wallet, lalu konfirmasi pembayaran masuk.</div>
+    `;
+  }
+
   global.openPosCheckoutModal = (metode, total, forceSupervisorPin) => {
     const stOpen = S().AppState;
     if (!stOpen.cabangId || String(stOpen.cabangId).toUpperCase() === 'ALL') {
@@ -10305,7 +10402,6 @@
     const maxRedeemPoin = member ? Math.min(Number(member.poin_loyalitas || 0), Math.floor(total / 100)) : 0;
     const invPreview = 'INV-' + (S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date())).replace(/-/g, '') + '-POS';
     global._posModalInvPreview = invPreview;
-    const qrisStr = S().buildQrisEmvcoPayload(total, invPreview);
     const totalQty = cart.items.reduce((s, it) => s + Number(it.qty || 0), 0);
     function _computeSmartCashDenominations(tot) {
       const t = Math.max(0, Number(tot || 0));
@@ -10362,17 +10458,13 @@
           <span class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">Saldo: <b>${Number(member.poin_loyalitas || 0)}</b> pts (Maks ${maxRedeemPoin})</span>
         </div>
         <div class="flex items-center gap-2">
-          <input id="posRedeemPoinInp" type="number" min="0" max="${maxRedeemPoin}" value="0" oninput="window.onPosModalRedeemChange(${total})" class="ons-input font-mono-num text-xs flex-1 py-1.5"/>
+          <input id="posRedeemPoinInp" type="number" min="0" max="${maxRedeemPoin}" value="0" oninput="window.onPosModalRedeemChange(${total})" onblur="window.onPosModalRedeemChange(${total}, true)" class="ons-input font-mono-num text-xs flex-1 py-1.5"/>
           <button type="button" onclick="const el=document.getElementById('posRedeemPoinInp');if(el){el.value=${maxRedeemPoin};window.onPosModalRedeemChange(${total});}" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">Pakai Maks</button>
         </div>
         <div id="posRedeemDiscInfo" class="text-[11px] font-mono-num text-emerald-600">Potongan poin: Rp 0</div>
       </div>` : ''}
 
-      ${metode === 'QRIS' ? `<div class="text-center space-y-2 p-3 rounded-xl border" style="border-color:var(--ons-border)">
-        <div id="posQrisSvgBox" class="flex justify-center">${S().renderSvgQr(qrisStr, 175)}</div>
-        <div class="text-xs font-bold text-emerald-600">QRIS Dinamis EMVCo BI — Nominal Tepat <span id="posQrisAmtSpan" class="font-mono-num">${S().rp(total)}</span></div>
-        <div class="text-[11px]" style="color:var(--ons-text-soft)">Minta pasien scan QR di atas melalui m-Banking / e-Wallet, lalu konfirmasi pembayaran masuk.</div>
-      </div>` : ''}
+      ${metode === 'QRIS' ? `<div id="posQrisSvgBox" class="text-center space-y-2 p-3 rounded-xl border" style="border-color:var(--ons-border)">${_renderPosQrisModalBodyHtml(total, invPreview)}</div>` : ''}
 
       ${metode === 'TRANSFER' ? `<div class="p-3.5 rounded-xl border space-y-2.5 text-xs" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
         <div class="font-bold">Detail Transfer Bank / Mesin EDC</div>
@@ -10524,13 +10616,24 @@
     return Math.max(0, Number(baseTotal || 0) - pts * 100);
   }
 
-  global.onPosModalRedeemChange = (baseTotal) => {
+  global.onPosModalRedeemChange = (baseTotal, normalizeEmpty) => {
     const inp = document.getElementById('posRedeemPoinInp');
     if (inp) {
+      const rawStr = String(inp.value == null ? '' : inp.value);
+      const trimmed = rawStr.trim();
       const maxPts = Number(inp.max || 0);
-      let pts = Math.max(0, Math.floor(Number(inp.value || 0)));
-      if (maxPts > 0 && pts > maxPts) { pts = maxPts; }
-      if (String(inp.value || '') !== String(pts)) inp.value = String(pts);
+      let pts = 0;
+      if (trimmed === '') {
+        pts = 0;
+        if (normalizeEmpty === true) inp.value = '0';
+      } else {
+        const parsed = Number(trimmed);
+        pts = Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0;
+        if (maxPts > 0 && pts > maxPts) { pts = maxPts; }
+        if (rawStr !== String(pts) && (normalizeEmpty === true || !Number.isFinite(parsed) || parsed < 0 || (maxPts > 0 && parsed > maxPts) || parsed !== pts)) {
+          inp.value = String(pts);
+        }
+      }
       const info = document.getElementById('posRedeemDiscInfo');
       if (info) info.textContent = 'Potongan poin: ' + S().rp(pts * 100);
     }
@@ -10673,7 +10776,7 @@
     if (qrisSpan) qrisSpan.textContent = S().rp(net);
     const qrisBox = document.getElementById('posQrisSvgBox');
     if (qrisBox && S().buildQrisEmvcoPayload && S().renderSvgQr) {
-      qrisBox.innerHTML = S().renderSvgQr(S().buildQrisEmvcoPayload(net, invPreview || 'INV-POS'), 175);
+      qrisBox.innerHTML = _renderPosQrisModalBodyHtml(net, invPreview || 'INV-POS');
     }
     const hppBox = document.getElementById('posBelowHppAlertBox');
     const authSec = document.getElementById('posApjAuthSection');
@@ -11573,6 +11676,7 @@
         cart.items = nextItems;
         cart.pelanggan_nama = namaPasien;
         if (dokter) cart.dokter_nama = dokter;
+        _syncPosCartDiscBounds(cart);
         _savePosCartsSafe();
       }
 
