@@ -9819,15 +9819,15 @@
         </div>
         <div class="ons-glance-tile">
           <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Sudah Dihitung</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${opnameCounted} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">diisi</span></div>
+          <div id="opnameKpiCounted" class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${opnameCounted} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">diisi</span></div>
         </div>
         <div class="ons-glance-tile">
           <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Net Selisih Fisik</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${isBlindMode ? 'text-slate-400' : (opnameSelisihUnit === 0 ? 'text-emerald-600' : 'text-amber-600')}">${isBlindMode ? 'Tersembunyi' : `${opnameSelisihUnit > 0 ? '+' : ''}${opnameSelisihUnit} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span>`}</div>
+          <div id="opnameKpiDiffUnit" class="text-2xl font-black font-mono-num mt-2 tracking-tight ${isBlindMode ? 'text-slate-400' : (opnameSelisihUnit === 0 ? 'text-emerald-600' : 'text-amber-600')}">${isBlindMode ? 'Tersembunyi' : `${opnameSelisihUnit > 0 ? '+' : ''}${opnameSelisihUnit} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span>`}</div>
         </div>
         <div class="ons-glance-tile">
           <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Valuasi Selisih</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${hideFinancialOpname ? 'text-slate-400' : (opnameSelisihRp < 0 ? 'text-red-600' : 'text-emerald-600')}">${isBlindMode ? 'Mode Blind' : (!seeCostOpname ? '*** Terbatas' : S().rp(opnameSelisihRp))}</div>
+          <div id="opnameKpiDiffRp" class="text-2xl font-black font-mono-num mt-2 tracking-tight ${hideFinancialOpname ? 'text-slate-400' : (opnameSelisihRp < 0 ? 'text-red-600' : 'text-emerald-600')}">${isBlindMode ? 'Mode Blind' : (!seeCostOpname ? '*** Terbatas' : S().rp(opnameSelisihRp))}</div>
         </div>
       </div>
       <div class="ons-card p-4 space-y-3">
@@ -9850,7 +9850,7 @@
             <button type="button" onclick="window.openRiwayatOpnameModal()" class="ons-btn ons-btn-ghost text-xs">Riwayat Opname</button>
             <button type="button" onclick="window.closeOpnameSession()" class="ons-btn ons-btn-ghost text-xs">Tutup Sesi</button>
             <input id="opnameWorkspaceReason" class="ons-input text-xs w-48" placeholder="Catatan/Alasan SO..." value="${S().esc(opnameDraftReason || 'Stock Opname Rutin Gudang')}" oninput="window.setOpnameDraftReason(this.value)"/>
-            <button onclick="window.submitFullOpnameWorkspace()" class="ons-btn ons-btn-emerald text-xs">Simpan Hasil Opname (${opnameCounted} Batch)</button>
+            <button id="opnameSubmitBtn" onclick="window.submitFullOpnameWorkspace()" class="ons-btn ons-btn-emerald text-xs">Simpan Hasil Opname (${opnameCounted} Batch)</button>
           </div>
         </div>
         ${opnameViewMode === 'CARD' ? `
@@ -9867,8 +9867,12 @@
               const valid3 = !!(sat3 && sat3.toLowerCase() !== sat1.toLowerCase() && sat3.toLowerCase() !== sat2.toLowerCase() && ras3 > 1);
 
               const val = opnameDraftQty[b.id_batch] !== undefined ? opnameDraftQty[b.id_batch] : '';
-              const diff = val !== '' ? (Number(val) - sysQty) : null;
+              const valTrim = val !== undefined && val !== null ? String(val).trim() : '';
+              const numVal = valTrim !== '' ? Number(valTrim) : NaN;
+              const isValidVal = valTrim !== '' && Number.isFinite(numVal) && numVal >= 0;
+              const diff = isValidVal ? (numVal - sysQty) : null;
               const hpp = !hideFinancialOpname ? Number(b.hpp_beli || (o && o.hpp_avg) || 0) : 0;
+              const safeBid = _domSafeId(b.id_batch);
               return `<div class="p-3.5 rounded-xl border space-y-2.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
                 <div class="flex items-start justify-between gap-2">
                   <div>
@@ -9891,14 +9895,14 @@
                 <div class="flex flex-wrap items-center gap-1.5">
                   <button type="button" onclick="window.stepOpnameDraftQty('${S().escJs(b.id_batch)}', ${isBlindMode ? 0 : sysQty}, -1)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">-1</button>
                   <div class="inline-flex items-center gap-1">
-                    <input type="number" min="0" value="${S().esc(val)}" placeholder="${isBlindMode ? 'Isi...' : sysQty}" oninput="window.setOpnameDraftQty('${S().escJs(b.id_batch)}', this.value)" class="ons-input font-mono-num text-sm font-bold w-24 text-center py-1 min-h-0 h-8"/>
+                    <input id="opnameInpCard_${safeBid}" type="number" min="0" value="${S().esc(val)}" placeholder="${isBlindMode ? 'Isi...' : sysQty}" oninput="window.setOpnameDraftQty('${S().escJs(b.id_batch)}', this.value)" class="ons-input font-mono-num text-sm font-bold w-24 text-center py-1 min-h-0 h-8"/>
                     <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${S().esc(sat1)}</span>
                   </div>
                   <button type="button" onclick="window.stepOpnameDraftQty('${S().escJs(b.id_batch)}', ${isBlindMode ? 0 : sysQty}, 1)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">+1</button>
                   ${valid2 ? `<button type="button" onclick="window.stepOpnameDraftQty('${S().escJs(b.id_batch)}', ${isBlindMode ? 0 : sysQty}, ${ras2})" class="ons-btn ons-btn-ghost text-xs px-2 py-1">+1 ${S().esc(sat2)}</button>` : `<button type="button" onclick="window.stepOpnameDraftQty('${S().escJs(b.id_batch)}', ${isBlindMode ? 0 : sysQty}, 10)" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1">+10</button>`}
                   ${isBlindMode ? '' : `<button type="button" onclick="window.setOpnameDraftQty('${S().escJs(b.id_batch)}', ${sysQty})" class="ons-btn ons-btn-emerald text-xs px-2.5 py-1 ml-auto">= Sistem</button>`}
                 </div>
-                ${(!isBlindMode && diff !== null) ? `<div class="text-xs font-mono-num font-bold ${diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600')}">Selisih: ${diff > 0 ? '+' : ''}${diff} ${S().esc(sat1)} (${hideFinancialOpname ? '*** Terbatas' : S().rp(diff * hpp)})</div>` : ''}
+                <div id="opnameCardDiff_${safeBid}" data-opname-diff="${S().esc(b.id_batch)}" class="text-xs font-mono-num font-bold ${(!isBlindMode && valTrim !== '' && !isValidVal) ? 'text-red-600' : ((!isBlindMode && diff !== null) ? (diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600')) : 'hidden')}">${(!isBlindMode && valTrim !== '' && !isValidVal) ? 'Nilai tidak valid (harus angka &gt;= 0)' : ((!isBlindMode && diff !== null) ? `Selisih: ${diff > 0 ? '+' : ''}${diff} ${S().esc(sat1)} (${hideFinancialOpname ? '*** Terbatas' : S().rp(diff * hpp)})` : '')}</div>
               </div>`;
             }).join('')}
           </div>
@@ -9929,9 +9933,13 @@
                 const valid3 = !!(sat3 && sat3.toLowerCase() !== sat1.toLowerCase() && sat3.toLowerCase() !== sat2.toLowerCase() && ras3 > 1);
 
                 const val = opnameDraftQty[b.id_batch] !== undefined ? opnameDraftQty[b.id_batch] : '';
-                const diff = val !== '' ? (Number(val) - sysQty) : null;
+                const valTrim = val !== undefined && val !== null ? String(val).trim() : '';
+                const numVal = valTrim !== '' ? Number(valTrim) : NaN;
+                const isValidVal = valTrim !== '' && Number.isFinite(numVal) && numVal >= 0;
+                const diff = isValidVal ? (numVal - sysQty) : null;
                 const hpp = !hideFinancialOpname ? Number(b.hpp_beli || (o && o.hpp_avg) || 0) : 0;
                 const diffRp = (!hideFinancialOpname && diff !== null) ? diff * hpp : 0;
+                const safeBid = _domSafeId(b.id_batch);
                 return `<tr>
                   <td class="font-semibold text-xs">
                     <div>${S().esc(o ? o.nama_dagang : b.id_obat)}</div>
@@ -9957,14 +9965,14 @@
                   </td>
                   <td>
                     <div class="flex items-center gap-1.5">
-                      <input type="number" min="0" value="${S().esc(val)}" placeholder="${isBlindMode ? 'Isi...' : sysQty}" oninput="window.setOpnameDraftQty('${S().escJs(b.id_batch)}', this.value)" class="ons-input font-mono-num text-xs w-24 py-1 text-right font-bold"/>
+                      <input id="opnameInpTbl_${safeBid}" type="number" min="0" value="${S().esc(val)}" placeholder="${isBlindMode ? 'Isi...' : sysQty}" oninput="window.setOpnameDraftQty('${S().escJs(b.id_batch)}', this.value)" class="ons-input font-mono-num text-xs w-24 py-1 text-right font-bold"/>
                       <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">${S().esc(sat1)}</span>
                     </div>
                   </td>
-                  <td class="font-mono-num font-bold text-xs ${isBlindMode || diff === null ? '' : (diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600'))}">
-                    ${isBlindMode ? 'Blind' : (diff === null ? '-' : ((diff > 0 ? '+' : '') + diff + ' ' + S().esc(sat1)))}
+                  <td id="opnameTblDiff_${safeBid}" data-opname-diff="${S().esc(b.id_batch)}" class="font-mono-num font-bold text-xs ${isBlindMode ? '' : (valTrim !== '' && !isValidVal ? 'text-red-600' : (diff === null ? '' : (diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600'))))}">
+                    ${isBlindMode ? 'Blind' : (valTrim !== '' && !isValidVal ? 'Tidak valid' : (diff === null ? '-' : ((diff > 0 ? '+' : '') + diff + ' ' + S().esc(sat1))))}
                   </td>
-                  <td class="font-mono-num text-xs ${hideFinancialOpname ? 'text-slate-400' : (diffRp < 0 ? 'text-red-600' : 'text-emerald-600')}">
+                  <td id="opnameTblDiffRp_${safeBid}" data-opname-diff-rp="${S().esc(b.id_batch)}" class="font-mono-num text-xs ${hideFinancialOpname ? 'text-slate-400' : (diffRp < 0 ? 'text-red-600' : 'text-emerald-600')}">
                     ${isBlindMode ? 'Blind' : (!seeCostOpname ? '*** Terbatas' : (diff === null ? '-' : S().rp(diffRp)))}
                   </td>
                 </tr>`;
@@ -10248,6 +10256,121 @@
     return sorted;
   }
 
+  function _computeOpnameActiveAndSummary(st, sortedOpt) {
+    const sorted = sortedOpt || _getSortedStokBatches(st);
+    const seeCost = S().canSeeFinancialCost();
+    const gq = gudangBatchQ.trim().toLowerCase();
+    const rakSet = new Set();
+    const obatList = st.masterObat || [];
+    for (let i = 0; i < obatList.length; i++) {
+      if (obatList[i].rak_lokasi) rakSet.add(String(obatList[i].rak_lokasi).trim());
+    }
+    const rakList = Array.from(rakSet).sort();
+    const activeForOpname = sorted.filter((b) => {
+      if (String(b.status_batch || 'AKTIF') !== 'AKTIF') return false;
+      const ob = _getOb(b.id_obat) || {};
+      if (opnameRakFilter && String(ob.rak_lokasi || '').trim() !== opnameRakFilter) return false;
+      if (gq) {
+        const hay = `${b.no_batch} ${ob.nama_dagang || b.id_obat} ${ob.kode_kfa || ''} ${ob.rak_lokasi || ''}`.toLowerCase();
+        if (!hay.includes(gq)) return false;
+      }
+      return true;
+    });
+    let opnameCounted = 0;
+    let opnameSelisihUnit = 0;
+    let opnameSelisihRp = 0;
+    activeForOpname.forEach((b) => {
+      const raw = opnameDraftQty[b.id_batch];
+      const trimmed = raw !== undefined && raw !== null ? String(raw).trim() : '';
+      if (trimmed !== '') {
+        const q = Number(trimmed);
+        if (Number.isFinite(q) && q >= 0) {
+          opnameCounted++;
+          const diff = q - Number(b.qty_sisa || 0);
+          opnameSelisihUnit += diff;
+          if (seeCost) {
+            const ob = _getOb(b.id_obat);
+            opnameSelisihRp += diff * Number(b.hpp_beli || (ob && ob.hpp_avg) || 0);
+          }
+        }
+      }
+    });
+    return { activeForOpname, rakList, opnameCounted, opnameSelisihUnit, opnameSelisihRp };
+  }
+
+  function _updateOpnameDraftDom(idBatch) {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const st = S() && S().AppState;
+    if (!st) return;
+    const { opnameCounted, opnameSelisihUnit, opnameSelisihRp } = _computeOpnameActiveAndSummary(st);
+    const isBlindMode = _isOpnameBlindActive();
+    const seeCostOpname = Boolean(S().canSeeFinancialCost && S().canSeeFinancialCost());
+    const hideFinancialOpname = isBlindMode || !seeCostOpname;
+
+    const kpiCountEl = document.getElementById('opnameKpiCounted');
+    if (kpiCountEl) {
+      kpiCountEl.innerHTML = `${opnameCounted} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">diisi</span>`;
+    }
+    const kpiUnitEl = document.getElementById('opnameKpiDiffUnit');
+    if (kpiUnitEl) {
+      kpiUnitEl.className = `text-2xl font-black font-mono-num mt-2 tracking-tight ${isBlindMode ? 'text-slate-400' : (opnameSelisihUnit === 0 ? 'text-emerald-600' : 'text-amber-600')}`;
+      kpiUnitEl.innerHTML = isBlindMode ? 'Tersembunyi' : `${opnameSelisihUnit > 0 ? '+' : ''}${opnameSelisihUnit} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">unit</span>`;
+    }
+    const kpiRpEl = document.getElementById('opnameKpiDiffRp');
+    if (kpiRpEl) {
+      kpiRpEl.className = `text-2xl font-black font-mono-num mt-2 tracking-tight ${hideFinancialOpname ? 'text-slate-400' : (opnameSelisihRp < 0 ? 'text-red-600' : 'text-emerald-600')}`;
+      kpiRpEl.textContent = isBlindMode ? 'Mode Blind' : (!seeCostOpname ? '*** Terbatas' : S().rp(opnameSelisihRp));
+    }
+    const submitBtnEl = document.getElementById('opnameSubmitBtn');
+    if (submitBtnEl) {
+      submitBtnEl.textContent = `Simpan Hasil Opname (${opnameCounted} Batch)`;
+    }
+
+    const safeBid = _domSafeId(idBatch);
+    const raw = opnameDraftQty[idBatch] !== undefined ? opnameDraftQty[idBatch] : '';
+    const rawStr = raw !== undefined && raw !== null ? String(raw) : '';
+    const inpCard = document.getElementById('opnameInpCard_' + safeBid);
+    if (inpCard && document.activeElement !== inpCard) inpCard.value = rawStr;
+    const inpTbl = document.getElementById('opnameInpTbl_' + safeBid);
+    if (inpTbl && document.activeElement !== inpTbl) inpTbl.value = rawStr;
+
+    const b = (st.stokBatch || []).find((x) => x.id_batch === idBatch);
+    if (!b) return;
+    const o = _getOb(b.id_obat);
+    const sysQty = Number(b.qty_sisa || 0);
+    const sat1 = String(o ? (o.satuan_1 || o.satuan_dasar || 'Unit') : 'Unit').trim();
+    const valTrim = rawStr.trim();
+    const numVal = valTrim !== '' ? Number(valTrim) : NaN;
+    const isValidVal = valTrim !== '' && Number.isFinite(numVal) && numVal >= 0;
+    const diff = isValidVal ? (numVal - sysQty) : null;
+    const hpp = !hideFinancialOpname ? Number(b.hpp_beli || (o && o.hpp_avg) || 0) : 0;
+    const diffRp = (!hideFinancialOpname && diff !== null) ? diff * hpp : 0;
+
+    const cardDiffEl = document.getElementById('opnameCardDiff_' + safeBid);
+    if (cardDiffEl) {
+      if (isBlindMode || valTrim === '') {
+        cardDiffEl.className = 'text-xs font-mono-num font-bold hidden';
+        cardDiffEl.textContent = '';
+      } else if (!isValidVal) {
+        cardDiffEl.className = 'text-xs font-mono-num font-bold text-red-600';
+        cardDiffEl.textContent = 'Nilai tidak valid (harus angka >= 0)';
+      } else {
+        cardDiffEl.className = `text-xs font-mono-num font-bold ${diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600')}`;
+        cardDiffEl.textContent = `Selisih: ${diff > 0 ? '+' : ''}${diff} ${sat1} (${hideFinancialOpname ? '*** Terbatas' : S().rp(diff * hpp)})`;
+      }
+    }
+    const tblDiffEl = document.getElementById('opnameTblDiff_' + safeBid);
+    if (tblDiffEl) {
+      tblDiffEl.className = `font-mono-num font-bold text-xs ${isBlindMode ? '' : (valTrim !== '' && !isValidVal ? 'text-red-600' : (diff === null ? '' : (diff === 0 ? 'text-emerald-600' : (diff < 0 ? 'text-red-600' : 'text-blue-600'))))}`;
+      tblDiffEl.textContent = isBlindMode ? 'Blind' : (valTrim !== '' && !isValidVal ? 'Tidak valid' : (diff === null ? '-' : ((diff > 0 ? '+' : '') + diff + ' ' + sat1)));
+    }
+    const tblDiffRpEl = document.getElementById('opnameTblDiffRp_' + safeBid);
+    if (tblDiffRpEl) {
+      tblDiffRpEl.className = `font-mono-num text-xs ${hideFinancialOpname ? 'text-slate-400' : (diffRp < 0 ? 'text-red-600' : 'text-emerald-600')}`;
+      tblDiffRpEl.textContent = isBlindMode ? 'Blind' : (!seeCostOpname ? '*** Terbatas' : (diff === null ? '-' : S().rp(diffRp)));
+    }
+  }
+
   function renderGudangView() {
     const st = S().AppState;
     gudangTab = (st.subTabs && st.subTabs.gudang) || gudangTab || 'batch';
@@ -10309,35 +10432,12 @@
     let opnameSelisihUnit = 0;
     let opnameSelisihRp = 0;
     if (gudangTab === 'opname' && canOpname) {
-      const gq = gudangBatchQ.trim().toLowerCase();
-      const rakSet = new Set();
-      const obatList = st.masterObat || [];
-      for (let i = 0; i < obatList.length; i++) {
-        if (obatList[i].rak_lokasi) rakSet.add(String(obatList[i].rak_lokasi).trim());
-      }
-      rakList = Array.from(rakSet).sort();
-      activeForOpname = sorted.filter((b) => {
-        if (String(b.status_batch || 'AKTIF') !== 'AKTIF') return false;
-        const ob = _getOb(b.id_obat) || {};
-        if (opnameRakFilter && String(ob.rak_lokasi || '').trim() !== opnameRakFilter) return false;
-        if (gq) {
-          const hay = `${b.no_batch} ${ob.nama_dagang || b.id_obat} ${ob.kode_kfa || ''} ${ob.rak_lokasi || ''}`.toLowerCase();
-          if (!hay.includes(gq)) return false;
-        }
-        return true;
-      });
-      activeForOpname.forEach((b) => {
-        const raw = opnameDraftQty[b.id_batch];
-        if (raw !== undefined && raw !== '') {
-          opnameCounted++;
-          const diff = Number(raw) - Number(b.qty_sisa || 0);
-          opnameSelisihUnit += diff;
-          if (seeCost) {
-            const ob = _getOb(b.id_obat);
-            opnameSelisihRp += diff * Number(b.hpp_beli || (ob && ob.hpp_avg) || 0);
-          }
-        }
-      });
+      const opSum = _computeOpnameActiveAndSummary(st, sorted);
+      rakList = opSum.rakList;
+      activeForOpname = opSum.activeForOpname;
+      opnameCounted = opSum.opnameCounted;
+      opnameSelisihUnit = opSum.opnameSelisihUnit;
+      opnameSelisihRp = opSum.opnameSelisihRp;
     }
 
     const rawCold = st.coldChain || [];
@@ -10830,7 +10930,9 @@
     // Presets for unit input
     const kulkasUnits = Array.from(new Set(['CHILLER-VAKSIN-01', 'CHILLER-INSULIN-01', 'KULKAS-SUPPO-01'].concat(kulkasLogs.map((l) => l.id_kulkas).filter(Boolean))));
     const ruanganUnits = Array.from(new Set(['RUANG-APOTEK-01', 'GUDANG-OBAT-01', 'AREA-RACIKAN-LAB'].concat(ruanganLogs.map((l) => l.id_kulkas).filter(Boolean))));
-    const currentUnits = suhuActiveKategori === 'ruangan' ? ruanganUnits : kulkasUnits;
+    const currentUnits = suhuActiveKategori === 'ruangan'
+      ? ruanganUnits
+      : (suhuActiveKategori === 'grafik' ? Array.from(new Set(kulkasUnits.concat(ruanganUnits))) : kulkasUnits);
 
     // Cold-chain drug products: cek suhu_simpan dan rak_lokasi saja agar nama dagang seperti PROCOLD/STOPCOLD tidak salah masuk
     const coldItems = (st.masterObat || []).filter((o) => /2\s*[-–]\s*8|cold\s*chain|chiller|kulkas|insulin|vaksin/i.test(`${o.suhu_simpan || ''} ${o.rak_lokasi || ''}`));
@@ -12331,14 +12433,25 @@
       return false;
     }
   };
-  global.setOpnameDraftQty = (idBatch, v) => { opnameDraftQty[idBatch] = v; global.renderActiveView(); };
+  global.setOpnameDraftQty = (idBatch, v) => { opnameDraftQty[idBatch] = v; _updateOpnameDraftDom(idBatch); };
   global.setOpnameDraftReason = (v) => { opnameDraftReason = v || ''; };
   global.submitFullOpnameWorkspace = async () => {
+    if (_isPreviewReadOnlyInv()) return false;
     const reasonText = opnameDraftReason || 'Stock Opname Rutin';
-    const entries = Object.keys(opnameDraftQty)
-      .filter((id) => opnameDraftQty[id] !== '' && opnameDraftQty[id] !== undefined)
-      .map((id) => ({ id_batch: id, qty_fisik: Number(opnameDraftQty[id]), penyebab: 'Stok Opname', catatan: reasonText, alasan: reasonText }));
-    if (!entries.length) { global.toast('Isi minimal 1 hitungan fisik batch sebelum menyimpan!', 'warn'); return; }
+    const entries = [];
+    for (const id of Object.keys(opnameDraftQty)) {
+      const rawVal = opnameDraftQty[id];
+      if (rawVal === undefined || rawVal === null) continue;
+      const trimmed = String(rawVal).trim();
+      if (trimmed === '') continue;
+      const q = Number(trimmed);
+      if (!Number.isFinite(q) || q < 0) {
+        global.toast('Nilai stok fisik tidak valid (harus angka >= 0).', 'warn');
+        return false;
+      }
+      entries.push({ id_batch: id, qty_fisik: q, penyebab: 'Stok Opname', catatan: reasonText, alasan: reasonText });
+    }
+    if (!entries.length) { global.toast('Isi minimal 1 hitungan fisik batch sebelum menyimpan!', 'warn'); return false; }
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Stok Opname:\nSimpan ' + entries.length + ' hitungan fisik batch dan sinkronkan ke Kartu Stok?'))) return;
     try {
       const res = await API().callApi('stok.opnameSave', { entries, penyebab: 'Stok Opname', catatan: reasonText }, { isWrite: true });
@@ -20604,7 +20717,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.172.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.173.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

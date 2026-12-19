@@ -1227,10 +1227,15 @@ html.dark .ons-wiz-chip:hover {
 
   /* Public Digital Receipt (window.print) crisp light/white paper override */
   html:has(.ons-public-receipt-wrap),
+  html.dark:has(.ons-public-receipt-wrap),
   body:has(.ons-public-receipt-wrap),
   #appRoot:has(.ons-public-receipt-wrap),
+  html.dark body,
+  html.dark #appRoot,
+  html.dark #mainViewSlot,
   .ons-public-receipt-wrap {
     background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
     background-image: none !important;
     color: #0F172A !important;
   }
@@ -11524,19 +11529,21 @@ html.dark {
   --ons-text-muted: #94A3B8;
 }
 
-html:not(.dark) body,
-html:not(.dark) #appRoot,
-html:not(.dark) #mainViewSlot {
-  background-color: #F8FAFC !important;
-  background-image: none !important;
-  color: #0F172A;
-}
+@media screen {
+  html:not(.dark) body,
+  html:not(.dark) #appRoot,
+  html:not(.dark) #mainViewSlot {
+    background-color: #F8FAFC !important;
+    background-image: none !important;
+    color: #0F172A;
+  }
 
-html.dark body,
-html.dark #appRoot,
-html.dark #mainViewSlot {
-  background-color: #0B1120 !important;
-  background-image: none !important;
+  html.dark body,
+  html.dark #appRoot,
+  html.dark #mainViewSlot {
+    background-color: #0B1120 !important;
+    background-image: none !important;
+  }
 }
 
 /* Deep Navy Executive Surfaces */

@@ -247,20 +247,34 @@
     return false;
   }
 
-  function getSavedSpGlobalPreviewConfig() {
+  function _resolveWinnerSpGlobalConfigRaw() {
     const st = S() && S().AppState;
     const cloudObj = (st && st.sharedSync && st.sharedSync.sp_preview_config && typeof st.sharedSync.sp_preview_config === 'object')
       ? st.sharedSync.sp_preview_config : null;
     const localObj = readLocalSpPreviewConfigRaw();
-    let chosen = null;
     if (cloudObj && localObj) {
       const cTime = String(cloudObj.updated_at || '');
       const lTime = String(localObj.updated_at || '');
-      chosen = lTime > cTime ? localObj : cloudObj;
-    } else {
-      chosen = cloudObj || localObj;
+      return lTime > cTime ? localObj : cloudObj;
     }
+    return cloudObj || localObj || null;
+  }
+
+  function getSavedSpGlobalPreviewConfig() {
+    const chosen = _resolveWinnerSpGlobalConfigRaw();
     if (!chosen || chosen.is_reset === true) return null;
+    return sanitizeSpPreviewDraftObj(chosen);
+  }
+
+  function _getCurrentGlobalBaseForPresetWrite(fallbackIso) {
+    const chosen = _resolveWinnerSpGlobalConfigRaw();
+    if (!chosen) return { is_reset: true, updated_at: fallbackIso || new Date().toISOString() };
+    if (chosen.is_reset === true) {
+      return {
+        is_reset: true,
+        updated_at: String(chosen.updated_at || fallbackIso || new Date().toISOString()).slice(0, 60)
+      };
+    }
     return sanitizeSpPreviewDraftObj(chosen);
   }
 
@@ -311,19 +325,21 @@
     const cloudCfg = (st && st.sharedSync && st.sharedSync.sp_preview_config && typeof st.sharedSync.sp_preview_config === 'object')
       ? st.sharedSync.sp_preview_config : null;
     const localCfg = readLocalSpPreviewConfigRaw();
-    const localDedicated = readLocalSpPreviewPresets();
-    const cloudList = sanitizeSpPreviewPresetList(cloudCfg && cloudCfg.saved_presets);
-    const localEmbedded = sanitizeSpPreviewPresetList(localCfg && localCfg.saved_presets);
-    const mergedMap = new Map();
-    [cloudList, localEmbedded, localDedicated].forEach((arr) => {
-      arr.forEach((p) => {
-        const prev = mergedMap.get(p.id_preset);
-        if (!prev || String(p.updated_at || '') >= String(prev.updated_at || '')) {
-          mergedMap.set(p.id_preset, p);
-        }
-      });
-    });
-    return Array.from(mergedMap.values())
+    const hasCloudList = Boolean(cloudCfg && Array.isArray(cloudCfg.saved_presets));
+    const hasLocalEmbedded = Boolean(localCfg && Array.isArray(localCfg.saved_presets));
+    const cloudTime = String((cloudCfg && cloudCfg.updated_at) || '');
+    const localTime = String((localCfg && localCfg.updated_at) || '');
+    let chosenList = null;
+    if (hasCloudList && hasLocalEmbedded) {
+      chosenList = localTime > cloudTime ? localCfg.saved_presets : cloudCfg.saved_presets;
+    } else if (hasCloudList) {
+      chosenList = cloudCfg.saved_presets;
+    } else if (hasLocalEmbedded) {
+      chosenList = localCfg.saved_presets;
+    } else {
+      chosenList = readLocalSpPreviewPresets();
+    }
+    return sanitizeSpPreviewPresetList(chosenList)
       .sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')))
       .slice(0, 15);
   }
@@ -3156,7 +3172,7 @@
         config: curCfg
       };
       const nextList = [entry].concat(existing.filter((p) => p.id_preset !== entry.id_preset)).slice(0, 15);
-      const currentGlobal = getSavedSpGlobalPreviewConfig() || readLocalSpPreviewConfigRaw() || { is_reset: true, updated_at: nowIso };
+      const currentGlobal = _getCurrentGlobalBaseForPresetWrite(nowIso);
       await persistSpPreviewGlobalAndPresets(currentGlobal, nextList);
       spSelectedPresetId = entry.id_preset;
       global.toast(`Template "${cleanName}" berhasil disimpan & siap dipakai ulang kapan saja!`, 'ok');
@@ -3206,7 +3222,7 @@
     if (!ok) return;
     try {
       const nextList = presets.filter((p) => p.id_preset !== pid);
-      const currentGlobal = getSavedSpGlobalPreviewConfig() || readLocalSpPreviewConfigRaw() || { is_reset: true, updated_at: new Date().toISOString() };
+      const currentGlobal = _getCurrentGlobalBaseForPresetWrite(new Date().toISOString());
       await persistSpPreviewGlobalAndPresets(currentGlobal, nextList);
       if (spSelectedPresetId === pid) spSelectedPresetId = '';
       global.toast(`Template "${target.name}" dihapus.`, 'info');

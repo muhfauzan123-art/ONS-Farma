@@ -3907,6 +3907,8 @@
   const ThermalPrinter = {
     characteristic: null,
     deviceName: '',
+    _device: null,
+    _onDisconnected: null,
     async connect() {
       if (!navigator.bluetooth) {
         showToast('Browser/perangkat tidak mendukung Web Bluetooth. Gunakan dialog Cetak Struk 58/80mm.', 'warn');
@@ -3919,6 +3921,26 @@
         const chars = await svc.getCharacteristics();
         this.characteristic = chars.find((c) => c.properties.write || c.properties.writeWithoutResponse) || chars[0];
         this.deviceName = dev.name || 'Thermal 58mm';
+        if (this._device && this._device !== dev && this._onDisconnected && typeof this._device.removeEventListener === 'function') {
+          try { this._device.removeEventListener('gattserverdisconnected', this._onDisconnected); } catch (_) {}
+        }
+        if (!this._onDisconnected) {
+          this._onDisconnected = () => {
+            this.characteristic = null;
+            this.deviceName = '';
+            this._device = null;
+            if (typeof global.renderActiveView === 'function') {
+              try { global.renderActiveView(); } catch (_) {}
+            }
+          };
+        }
+        if (dev && typeof dev.addEventListener === 'function') {
+          if (typeof dev.removeEventListener === 'function') {
+            try { dev.removeEventListener('gattserverdisconnected', this._onDisconnected); } catch (_) {}
+          }
+          dev.addEventListener('gattserverdisconnected', this._onDisconnected);
+        }
+        this._device = dev || null;
         showToast('Printer Bluetooth terhubung: ' + this.deviceName, 'ok');
       } catch (e) {
         showToast('Koneksi printer dibatalkan atau gagal: ' + e.message, 'warn');
@@ -3938,6 +3960,7 @@
         }
       } catch (err) {
         this.characteristic = null;
+        this.deviceName = '';
         throw err;
       }
     },
@@ -5025,6 +5048,9 @@
           if (kvKey === 'lost_sales' && Array.isArray(val) && readMir('ons_dash_lost_sales_v1') === null) {
             writeMir('ons_dash_lost_sales_v1', JSON.stringify(val));
           }
+          if (kvKey === 'sp_preview_config' && Array.isArray(val.saved_presets) && readMir('ONS_SP_PREVIEW_PRESETS_V1') === null) {
+            writeMir('ONS_SP_PREVIEW_PRESETS_V1', JSON.stringify(val.saved_presets));
+          }
         }
       } catch (_) {}
     });
@@ -5092,7 +5118,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.172.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.173.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

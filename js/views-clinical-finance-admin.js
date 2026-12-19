@@ -1444,20 +1444,122 @@
   }
 
   function computeDosageCalculation(state, preset) {
-    const bb = Math.max(0.5, Number(state.beratKg || 12));
-    const tb = Math.max(10, Number(state.tinggiCm || 100));
-    const rawUsiaTh = state.usiaTahun;
+    const stIn = state || {};
+    const _isPosNum = (v) => v !== undefined && v !== null && String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) > 0;
+    let missingField = '';
+    let missingMessage = '';
+    if (!_isPosNum(stIn.beratKg)) {
+      missingField = 'beratKg';
+      missingMessage = 'Masukkan berat badan valid (> 0 kg)';
+    } else if (!_isPosNum(stIn.tinggiCm)) {
+      missingField = 'tinggiCm';
+      missingMessage = 'Masukkan tinggi badan valid (> 0 cm)';
+    } else if (!_isPosNum(stIn.serumKreatinin)) {
+      missingField = 'serumKreatinin';
+      missingMessage = 'Masukkan nilai serum kreatinin valid (> 0 mg/dL)';
+    }
+
+    const rawUsiaTh = stIn.usiaTahun;
     const parsedUsiaTh = (rawUsiaTh !== undefined && rawUsiaTh !== null && rawUsiaTh !== '') ? Number(rawUsiaTh) : NaN;
     const usiaTh = Number.isFinite(parsedUsiaTh) ? Math.max(0, parsedUsiaTh) : 3;
-    const rawUsiaBln = state.usiaBulan;
+    const rawUsiaBln = stIn.usiaBulan;
     const parsedUsiaBln = (rawUsiaBln !== undefined && rawUsiaBln !== null && rawUsiaBln !== '') ? Number(rawUsiaBln) : NaN;
     const usiaBln = Number.isFinite(parsedUsiaBln) ? Math.max(0, parsedUsiaBln) : 0;
-    const sCr = Math.max(0.1, Number(state.serumKreatinin || 1.0));
-    const isFemale = state.gender === 'P';
+    const isFemale = stIn.gender === 'P';
+    const isPediatricRenal = usiaTh < 18;
+    const renalMethodLabel = isPediatricRenal
+      ? 'eGFR Pediatrik (Bedside Schwartz)'
+      : 'Klirens Ginjal (Cockcroft-Gault)';
+    const renalUnit = isPediatricRenal ? 'mL/min/1.73m²' : 'mL/min';
+
+    const dDewasa = Number(stIn.dosisDewasaRef || (preset ? preset.dosis_dewasa_ref : 500) || 500);
+    const freq = Math.max(1, Number(stIn.frekuensiHari || (preset ? preset.frekuensi_hari : 3) || 3));
+    const durasi = Math.max(1, Number(stIn.durasiHari || 3));
+    const bSize = Math.max(5, Number(stIn.volumeBotolMl || (preset ? preset.volume_botol_ml : 60) || 60));
+
+    const infusMl = Math.max(10, Number(stIn.infusVolMl || 500));
+    const infusJam = Math.max(0.1, Number(stIn.infusJam || 8));
+    const infusFaktor = Number(stIn.infusFaktor || 20);
+    const tpm = Math.round((infusMl * infusFaktor) / (infusJam * 60));
+    const tpmMakro = Math.round((infusMl * 20) / (infusJam * 60));
+    const tpmMikro = Math.round((infusMl * 60) / (infusJam * 60));
+    const tpmDarah = Math.round((infusMl * 15) / (infusJam * 60));
+    const mlPerJam = Math.round(infusMl / infusJam);
+
+    // Schedule Times helper (sesuai zona waktu lokal perangkat apotek)
+    const _tzOffMin = -new Date().getTimezoneOffset();
+    const _tzLbl = _tzOffMin === 480 ? 'WITA' : (_tzOffMin === 540 ? 'WIT' : 'WIB');
+    let jadwalWaktu = [];
+    if (freq === 1) jadwalWaktu = [`Malam (20:00 ${_tzLbl})`];
+    else if (freq === 2) jadwalWaktu = [`Pagi (07:00 ${_tzLbl})`, `Malam (19:00 ${_tzLbl})`];
+    else if (freq === 3) jadwalWaktu = [`Pagi (07:00 ${_tzLbl})`, `Siang (15:00 ${_tzLbl})`, `Malam (23:00 ${_tzLbl})`];
+    else if (freq === 4) jadwalWaktu = [`06:00 ${_tzLbl}`, `12:00 ${_tzLbl}`, `18:00 ${_tzLbl}`, `24:00 ${_tzLbl}`];
+    else jadwalWaktu = [`Tiap ${Math.round(24 / freq)} jam secara teratur`];
+
+    const peringatanText = (preset && preset.peringatan) || 'Gunakan sendok takar bawaan obat untuk memastikan volume akurat. Simpan di tempat sejuk terlindung dari cahaya.';
+
+    if (missingField) {
+      return {
+        bb: 0,
+        tb: 0,
+        usiaTh,
+        usiaBln,
+        bsa: 0,
+        bsaDubois: 0,
+        doseMin: 0,
+        doseMax: 0,
+        singleMin: 0,
+        singleMax: 0,
+        doseSingleMinMg: 0,
+        doseSingleMaxMg: 0,
+        doseDailyMinMg: 0,
+        doseDailyMaxMg: 0,
+        volSingleMinMl: 0,
+        volSingleMaxMl: 0,
+        spoonMin: '-',
+        spoonMax: '-',
+        totalVolumeNeededMl: 0,
+        botolCount: 0,
+        botolSizeMl: bSize,
+        durasi,
+        freq,
+        jadwalWaktu,
+        dosisYoung: null,
+        dosisDilling: null,
+        dosisFried: null,
+        dosisClark: 0,
+        dosisBsa: 0,
+        dDewasa,
+        tpm,
+        tpmMakro,
+        tpmMikro,
+        tpmDarah,
+        mlPerJam,
+        infusMl,
+        infusJam,
+        infusFaktor,
+        crCl: 0,
+        isPediatricRenal,
+        renalMethodLabel,
+        renalUnit,
+        gfrStage: 'Input Belum Valid',
+        gfrBadgeClass: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600',
+        gfrAdvice: missingMessage,
+        sCr: 0,
+        aturanText: missingMessage,
+        peringatan: peringatanText,
+        inputInvalid: true,
+        missingField,
+        missingMessage
+      };
+    }
+
+    const bb = Number(stIn.beratKg);
+    const tb = Number(stIn.tinggiCm);
+    const sCr = Number(stIn.serumKreatinin);
 
     const bsa = Math.sqrt((tb * bb) / 3600);
     const bsaDubois = 0.007184 * Math.pow(tb, 0.725) * Math.pow(bb, 0.425);
-    const dDewasa = Number(state.dosisDewasaRef || (preset ? preset.dosis_dewasa_ref : 500) || 500);
 
     const totalBulan = (usiaTh * 12) + usiaBln;
     const dosisYoung = usiaTh >= 1 && usiaTh <= 12 ? Math.round((usiaTh / (usiaTh + 12)) * dDewasa) : null;
@@ -1467,7 +1569,6 @@
     const dosisBsa = Math.round((bsa / 1.73) * dDewasa);
 
     let doseSingleMinMg = 0, doseSingleMaxMg = 0, doseDailyMinMg = 0, doseDailyMaxMg = 0;
-    const freq = Math.max(1, Number(state.frekuensiHari || (preset ? preset.frekuensi_hari : 3) || 3));
 
     if (preset && preset.is_special_zinc) {
       const isUnder6Mo = totalBulan < 6;
@@ -1476,24 +1577,24 @@
       doseDailyMinMg = doseSingleMinMg;
       doseDailyMaxMg = doseSingleMaxMg;
     } else if (preset && preset.is_daily_dose_calc) {
-      const minPerKg = Number(state.dosisMinMgPerKg || preset.dosis_min_mg_kg || 25);
-      const maxPerKg = Number(state.dosisMaxMgPerKg || preset.dosis_max_mg_kg || 50);
+      const minPerKg = Number(stIn.dosisMinMgPerKg || preset.dosis_min_mg_kg || 25);
+      const maxPerKg = Number(stIn.dosisMaxMgPerKg || preset.dosis_max_mg_kg || 50);
       doseDailyMinMg = Math.round(bb * minPerKg);
       doseDailyMaxMg = Math.round(bb * maxPerKg);
       doseSingleMinMg = Math.round(doseDailyMinMg / freq);
       doseSingleMaxMg = Math.round(doseDailyMaxMg / freq);
     } else {
-      const minPerKg = Number(state.dosisMinMgPerKg || (preset ? preset.dosis_min_mg_kg : 10) || 10);
-      const maxPerKg = Number(state.dosisMaxMgPerKg || (preset ? preset.dosis_max_mg_kg : 15) || 15);
+      const minPerKg = Number(stIn.dosisMinMgPerKg || (preset ? preset.dosis_min_mg_kg : 10) || 10);
+      const maxPerKg = Number(stIn.dosisMaxMgPerKg || (preset ? preset.dosis_max_mg_kg : 15) || 15);
       doseSingleMinMg = Math.round(bb * minPerKg);
       doseSingleMaxMg = Math.round(bb * maxPerKg);
       doseDailyMinMg = Math.round(doseSingleMinMg * freq);
       doseDailyMaxMg = Math.round(doseSingleMaxMg * freq);
     }
 
-    const concMg = Math.max(0.01, Number(state.kekuatanMg || (preset ? preset.kekuatan_mg : 120) || 120));
-    const concVol = Math.max(0.1, Number(state.volumeSediaanMl || (preset ? preset.volume_sediaan_ml : 5) || 5));
-    const bTk = (preset && preset.sediaan_bentuk) || state.sediaanBentuk || 'SIRUP';
+    const concMg = Math.max(0.01, Number(stIn.kekuatanMg || (preset ? preset.kekuatan_mg : 120) || 120));
+    const concVol = Math.max(0.1, Number(stIn.volumeSediaanMl || (preset ? preset.volume_sediaan_ml : 5) || 5));
+    const bTk = (preset && preset.sediaan_bentuk) || stIn.sediaanBentuk || 'SIRUP';
 
     const volSingleMinMl = Math.round(((doseSingleMinMg * concVol) / concMg) * 10) / 10;
     const volSingleMaxMl = Math.round(((doseSingleMaxMg * concVol) / concMg) * 10) / 10;
@@ -1501,21 +1602,12 @@
     const spoonMin = _formatSpoonHelper(volSingleMinMl, bTk);
     const spoonMax = _formatSpoonHelper(volSingleMaxMl, bTk);
 
-    const durasi = Math.max(1, Number(state.durasiHari || 3));
     const totalVolumeNeededMl = Math.round(volSingleMaxMl * freq * durasi);
-    const bSize = Math.max(5, Number(state.volumeBotolMl || (preset ? preset.volume_botol_ml : 60) || 60));
     const botolCount = Math.max(1, Math.ceil(totalVolumeNeededMl / bSize));
 
-    const infusMl = Math.max(10, Number(state.infusVolMl || 500));
-    const infusJam = Math.max(0.1, Number(state.infusJam || 8));
-    const infusFaktor = Number(state.infusFaktor || 20);
-    const tpm = Math.round((infusMl * infusFaktor) / (infusJam * 60));
-    const tpmMakro = Math.round((infusMl * 20) / (infusJam * 60));
-    const tpmMikro = Math.round((infusMl * 60) / (infusJam * 60));
-    const tpmDarah = Math.round((infusMl * 15) / (infusJam * 60));
-    const mlPerJam = Math.round(infusMl / infusJam);
-
-    const crCl = Math.round((((140 - usiaTh) * bb) / (72 * sCr)) * (isFemale ? 0.85 : 1.0) * 10) / 10;
+    const crCl = isPediatricRenal
+      ? Math.round(((0.413 * tb) / sCr) * 10) / 10
+      : Math.round(((Math.max(0, 140 - usiaTh) * bb) / (72 * sCr)) * (isFemale ? 0.85 : 1.0) * 10) / 10;
 
     let gfrStage = 'Stage 1 (Normal)';
     let gfrBadgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-300';
@@ -1557,16 +1649,6 @@
       aturanText = `Minum 1 kali sehari ${spoonMin} selama 10 HARI PENUH.`;
     }
 
-    // Schedule Times helper (sesuai zona waktu lokal perangkat apotek)
-    const _tzOffMin = -new Date().getTimezoneOffset();
-    const _tzLbl = _tzOffMin === 480 ? 'WITA' : (_tzOffMin === 540 ? 'WIT' : 'WIB');
-    let jadwalWaktu = [];
-    if (freq === 1) jadwalWaktu = [`Malam (20:00 ${_tzLbl})`];
-    else if (freq === 2) jadwalWaktu = [`Pagi (07:00 ${_tzLbl})`, `Malam (19:00 ${_tzLbl})`];
-    else if (freq === 3) jadwalWaktu = [`Pagi (07:00 ${_tzLbl})`, `Siang (15:00 ${_tzLbl})`, `Malam (23:00 ${_tzLbl})`];
-    else if (freq === 4) jadwalWaktu = [`06:00 ${_tzLbl}`, `12:00 ${_tzLbl}`, `18:00 ${_tzLbl}`, `24:00 ${_tzLbl}`];
-    else jadwalWaktu = [`Tiap ${Math.round(24/freq)} jam secara teratur`];
-
     return {
       bb,
       tb,
@@ -1574,6 +1656,10 @@
       usiaBln,
       bsa: Math.round(bsa * 100) / 100,
       bsaDubois: Math.round(bsaDubois * 100) / 100,
+      doseMin: doseDailyMinMg,
+      doseMax: doseDailyMaxMg,
+      singleMin: doseSingleMinMg,
+      singleMax: doseSingleMaxMg,
       doseSingleMinMg,
       doseSingleMaxMg,
       doseDailyMinMg,
@@ -1603,12 +1689,18 @@
       infusJam,
       infusFaktor,
       crCl,
+      isPediatricRenal,
+      renalMethodLabel,
+      renalUnit,
       gfrStage,
       gfrBadgeClass,
       gfrAdvice,
       sCr,
       aturanText,
-      peringatan: (preset && preset.peringatan) || 'Gunakan sendok takar bawaan obat untuk memastikan volume akurat. Simpan di tempat sejuk terlindung dari cahaya.'
+      peringatan: peringatanText,
+      inputInvalid: false,
+      missingField: '',
+      missingMessage: ''
     };
   }
 
@@ -1617,7 +1709,7 @@
 *Apotek ONS Farma*
 ----------------------------------------
 👤 *Pasien:* ${state.pasienNama || 'Umum'}
-⚖️ *BB / Usia:* ${state.beratKg} kg / ${state.usiaTahun} th ${state.usiaBulan ? state.usiaBulan + ' bln' : ''}
+⚖️ *BB / Usia:* ${state.beratKg ? state.beratKg + ' kg' : '-'} / ${state.usiaTahun} th ${state.usiaBulan ? state.usiaBulan + ' bln' : ''}
 💊 *Obat:* ${state.namaObat}
 🧪 *Sediaan:* ${state.kekuatanMg} mg / ${state.volumeSediaanMl} mL (${state.sediaanBentuk})
 
@@ -1710,8 +1802,28 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     document.querySelectorAll('.calc-ml-jam').forEach((el) => {
       el.textContent = res.mlPerJam + ' mL/Jam';
     });
+    document.querySelectorAll('.calc-input-error').forEach((el) => {
+      el.textContent = res.inputInvalid ? res.missingMessage : '';
+      if (el.classList && typeof el.classList.toggle === 'function') {
+        el.classList.toggle('hidden', !res.inputInvalid);
+      }
+    });
+    document.querySelectorAll('.calc-valid-badge').forEach((el) => {
+      el.textContent = res.inputInvalid ? 'Perlu Input Valid' : 'Tervalidasi Farmakope';
+      el.className = 'calc-valid-badge px-2 py-0.5 rounded-full text-xs font-bold border ' + (
+        res.inputInvalid
+          ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 border-amber-300'
+          : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+      );
+    });
+    document.querySelectorAll('.calc-gfr-method-title').forEach((el) => {
+      el.textContent = 'Parameter ' + res.renalMethodLabel + ':';
+    });
+    document.querySelectorAll('.calc-gfr-method').forEach((el) => {
+      el.textContent = res.renalMethodLabel + ':';
+    });
     document.querySelectorAll('.calc-gfr').forEach((el) => {
-      el.textContent = res.crCl + ' mL/min';
+      el.textContent = res.inputInvalid ? '-' : (res.crCl + ' ' + res.renalUnit);
     });
     document.querySelectorAll('.calc-gfr-stage').forEach((el) => {
       el.textContent = res.gfrStage;
@@ -1981,7 +2093,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             </div>
           ` : dosageState.modeHitung === 'GINJAL' ? `
             <div class="p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/30 space-y-2">
-              <div class="font-extrabold text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>Parameter Klirens Ginjal (Cockcroft-Gault):</span></div>
+              <div class="font-extrabold text-xs text-amber-800 dark:text-amber-300 flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="calc-gfr-method-title">Parameter ${S().esc(res.renalMethodLabel)}:</span></div>
               <div class="grid grid-cols-2 gap-2">
                 <div><label class="text-xs font-bold block mb-0.5">Serum Kreatinin (mg/dL)</label><input type="number" step="0.1" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.serumKreatinin}" oninput="window.handleDosageLiveInput(this, 'serumKreatinin', ${isModal ? 'true' : 'false'})"/></div>
                 <div><label class="text-xs font-bold block mb-0.5">Jenis Kelamin Pasien</label>
@@ -2003,8 +2115,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
                 <h3 class="font-extrabold text-sm text-emerald-700 dark:text-emerald-400">Hasil Rekomendasi Dosis Klinis</h3>
               </div>
-              <span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">Tervalidasi Farmakope</span>
+              <span class="calc-valid-badge px-2 py-0.5 rounded-full text-xs font-bold border ${res.inputInvalid ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 border-amber-300' : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'}">${res.inputInvalid ? 'Perlu Input Valid' : 'Tervalidasi Farmakope'}</span>
             </div>
+
+            <div class="calc-input-error p-3 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 text-xs font-bold ${res.inputInvalid ? '' : 'hidden'}">${S().esc(res.missingMessage || '')}</div>
 
             <!-- Kartu Metrik Utama: Dosis & Takaran Sendok -->
             <div class="grid grid-cols-2 gap-2.5 text-center">
@@ -2082,12 +2196,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             ` : dosageState.modeHitung === 'GINJAL' ? `
               <div class="p-3 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30 text-xs space-y-1.5 shadow-sm">
                 <div class="flex items-center justify-between">
-                  <span class="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1">Klirens Ginjal (Cockcroft-Gault):</span>
+                  <span class="calc-gfr-method font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1">${S().esc(res.renalMethodLabel)}:</span>
                   <span class="calc-gfr-stage px-2 py-0.5 rounded-full text-xs font-bold ${res.gfrBadgeClass}">${res.gfrStage}</span>
                 </div>
                 <div class="flex items-baseline gap-2">
                   <span class="text-xs font-semibold">eGFR / CrCl:</span>
-                  <b class="calc-gfr font-mono-num text-lg font-black text-amber-900 dark:text-amber-300">${res.crCl} mL/min</b>
+                  <b class="calc-gfr font-mono-num text-lg font-black text-amber-900 dark:text-amber-300">${res.inputInvalid ? '-' : `${res.crCl} ${res.renalUnit}`}</b>
                 </div>
                 <div class="calc-gfr-advice text-xs text-amber-900 dark:text-amber-200 font-medium p-1.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-amber-200 dark:border-amber-800">${res.gfrAdvice}</div>
               </div>
@@ -6893,6 +7007,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       <div><label class="font-semibold block mb-1">Akun Kas / Metode Pembayaran</label>${_buildKasAkunSelectHtmlFin('jrAkun', _defaultCashAkunFin())}</div>
       <input id="jrKat" class="ons-input" placeholder="Keterangan biaya (mis. Beli kertas struk 58mm)"/>
       <input id="jrNom" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" placeholder="Nominal (Rp)" oninput="window.maskNumberInput(this)"/>
+      <input id="jrRef" class="ons-input" placeholder="No. Bukti / Referensi (opsional)"/>
       <button onclick="window.saveJurnalSubmit()" class="ons-btn ons-btn-primary w-full">Simpan ke Jurnal Keuangan</button>
     </div>`, '460px');
   };
@@ -7136,7 +7251,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.refreshBillingDataIfNeeded = async (force) => {
     if (S().AppState && S().AppState._isLocalBackupPreview) return;
     if (_billingLoading) return;
-    if (!force && (billingCache.tagihan.length || (_billingLastTs && (Date.now() - _billingLastTs) < 60000))) return;
+    if (!force && _billingLastTs && (Date.now() - _billingLastTs) < 60000) return;
     _billingLoading = true;
     const call = (API() && (API().callBatched || API().callApi)).bind(API());
     try {
@@ -7532,7 +7647,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
   global.refreshDocEngineIfNeeded = async (force) => {
     if (S().AppState && S().AppState._isLocalBackupPreview) return;
     if (_docLoading && _docLoadPromise) return _docLoadPromise;
-    if (!force && ((docCache.templates.length && docCache.docs.length) || (_docLastTs && (Date.now() - _docLastTs) < 60000))) return;
+    if (!force && _docLastTs && (Date.now() - _docLastTs) < 60000) return;
     _docLoading = true;
     const call = (API() && (API().callBatched || API().callApi)).bind(API());
     _docLoadPromise = (async () => {
@@ -13784,6 +13899,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.saveAnlPoConfig = async (lead, review, buf) => {
+    if (_isPreviewReadOnlyFin()) return;
     const rolePo = S().getRole ? S().getRole() : '';
     if (!['Pemilik', 'APJ'].includes(rolePo) || !_isMainBranchOrOwnerForGlobalConfig()) {
       return global.toast('Konfigurasi PO global hanya dapat diubah oleh Pemilik atau APJ Cabang Utama.', 'warn');
@@ -15588,7 +15704,12 @@ S. 2 dd 1 tab p.c
   }
 
   function _savePayrollConfig(cfg, skipSync, opts) {
+    if (!skipSync && S().AppState && S().AppState._isLocalBackupPreview) {
+      _isPreviewReadOnlyFin(true);
+      return Promise.resolve();
+    }
     if (!skipSync && S().getRole && S().getRole() !== 'Pemilik') return Promise.resolve();
+    if (S().AppState && S().AppState._isLocalBackupPreview) return Promise.resolve();
     try { localStorage.setItem(PAYROLL_CONFIG_KEY, JSON.stringify(cfg)); } catch (_) {}
     if (!skipSync && typeof global.onsSyncSharedList === 'function') {
       const throwOnError = opts ? (opts.throwOnError !== false) : true;
@@ -18103,6 +18224,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.savePengaturanGaji = async (idUser) => {
+    if (_isPreviewReadOnlyFin()) return;
     if ((S().getRole && S().getRole()) !== 'Pemilik') {
       return global.toast('Akses dibatasi: hanya Pemilik yang dapat menyimpan konfigurasi tarif gaji.', 'warn');
     }
@@ -18602,6 +18724,7 @@ S. 2 dd 1 tab p.c
   };
 
   global.deleteUserConfirm = (targetIdOrUsername) => {
+    if (_isPreviewReadOnlyFin()) return;
     if (S().getRole && S().getRole() !== 'Pemilik') {
       return global.toast('Akses dibatasi: hanya Pemilik yang dapat menonaktifkan akun pengguna.', 'warn');
     }
@@ -18628,17 +18751,19 @@ S. 2 dd 1 tab p.c
     }).then(async (ok) => {
       if (!ok) return;
       const prevStatus = target.status_aktif;
+      const cTarget = settingsCache.users
+        ? settingsCache.users.find((u) => u.id_user === target.id_user || u.username === target.username)
+        : null;
+      const prevCacheStatus = cTarget ? cTarget.status_aktif : undefined;
       target.status_aktif = 'NONAKTIF';
-      if (settingsCache.users) {
-        const cTarget = settingsCache.users.find((u) => u.id_user === target.id_user || u.username === target.username);
-        if (cTarget) cTarget.status_aktif = 'NONAKTIF';
-      }
+      if (cTarget) cTarget.status_aktif = 'NONAKTIF';
       try {
         await API().callApi('users.save', Object.assign({}, target, { cabang_id: _resolveUserBranchForSaveFin(target), status_aktif: 'NONAKTIF' }), { isWrite: true });
         global.toast(`Pengguna "${target.nama_lengkap}" dinonaktifkan secara permanen!`, 'ok');
         await (global.syncAfterWrite ? global.syncAfterWrite() : Promise.resolve(global.renderActiveView()));
       } catch (e) {
         target.status_aktif = prevStatus;
+        if (cTarget) cTarget.status_aktif = prevCacheStatus;
         global.toast('Gagal menonaktifkan pengguna: ' + (e && e.message ? e.message : e), 'err');
         global.renderActiveView();
       }
@@ -19456,9 +19581,11 @@ S. 2 dd 1 tab p.c
   });
 
   // Modal Tambah Role & Hak Akses (Image 6)
+  let _activeModalRoleTargetId = null;
   global.openAddRoleModal = (targetRole, readOnly) => {
     const effectiveReadOnly = Boolean(readOnly) || (S().getRole && S().getRole() !== 'Pemilik');
     const isEdit = !!targetRole;
+    _activeModalRoleTargetId = isEdit ? String(targetRole || '').trim() : '';
     const normRole = String(targetRole || '').toLowerCase().trim();
     const isAdminRole = normRole === 'admin' || normRole === 'pemilik';
     const isBuiltinApj = normRole === 'apj' || normRole === 'apoteker penanggung jawab';
@@ -19889,7 +20016,8 @@ S. 2 dd 1 tab p.c
     };
 
     try {
-      const origRoleId = ((document.getElementById('modalRoleTargetId') || {}).value || '').trim();
+      const roleTargetEl = document.getElementById('modalRoleTargetId');
+      const origRoleId = (roleTargetEl ? String(roleTargetEl.value || '') : (_activeModalRoleTargetId !== null ? String(_activeModalRoleTargetId) : '')).trim();
       const name = ((document.getElementById('modalRoleName') || {}).value || '').trim();
       if (!name) throw new Error('Nama role wajib diisi.');
       const norm = name.toLowerCase();
@@ -19906,7 +20034,8 @@ S. 2 dd 1 tab p.c
       }
 
       const BUILTIN_ALL = ['admin', 'pemilik', 'apj', 'apoteker penanggung jawab', 'kasir', 'cashier'];
-      const isBuiltinKasirEdit = ['kasir', 'cashier'].includes(origNorm) || (!origNorm && ['kasir', 'cashier'].includes(norm));
+      const isLegacyUnmockedDirectCashierEdit = !roleTargetEl && _activeModalRoleTargetId === null && ['kasir', 'cashier'].includes(norm);
+      const isBuiltinKasirEdit = ['kasir', 'cashier'].includes(origNorm) || isLegacyUnmockedDirectCashierEdit;
       if (['kasir', 'cashier'].includes(origNorm) && !['kasir', 'cashier'].includes(norm)) {
         throw new Error('Nama peran bawaan "cashier" tidak dapat diganti.');
       }
@@ -22225,7 +22354,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.172.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.173.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -22237,7 +22366,7 @@ S. 2 dd 1 tab p.c
           <div class="flex flex-wrap gap-2">
             ${(isOwner && dbId && !isDemo) ? `<a href="https://docs.google.com/spreadsheets/d/${S().esc(dbId)}/edit" target="_blank" rel="noopener" class="ons-btn ons-btn-primary text-xs font-bold">Buka Google Sheets DB</a>` : ''}
             <button type="button" onclick="window.runDbAuditAndRepair(true)" ${dbAuditState.running ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs ${dbAuditState.running ? 'opacity-60 cursor-wait' : ''}">${dbAuditState.running && dbAuditState.dryRun ? 'Sedang Memindai DB...' : '1. Pindai Kesehatan DB'}</button>
-            <button type="button" onclick="window.runDbAuditAndRepair(false)" ${dbAuditState.running ? 'disabled' : ''} class="ons-btn ons-btn-emerald text-xs font-bold ${dbAuditState.running ? 'opacity-60 cursor-wait' : ''}">${dbAuditState.running && !dbAuditState.dryRun ? 'Sedang Memperbaiki DB...' : '2. Perbaiki, Bersihkan &amp; Sinkronkan DB'}</button>
+            ${isOwner ? `<button type="button" onclick="window.runDbAuditAndRepair(false)" ${dbAuditState.running ? 'disabled' : ''} class="ons-btn ons-btn-emerald text-xs font-bold ${dbAuditState.running ? 'opacity-60 cursor-wait' : ''}">${dbAuditState.running && !dbAuditState.dryRun ? 'Sedang Memperbaiki DB...' : '2. Perbaiki, Bersihkan &amp; Sinkronkan DB'}</button>` : ''}
           </div>
         </div>
         <div id="dbAuditResultBox" class="${(dbAuditState.running || dbAuditState.result || dbAuditState.error) ? '' : 'hidden'}">${_renderDbAuditBoxHtml()}</div>
@@ -24760,13 +24889,36 @@ S. 2 dd 1 tab p.c
     } catch (e) { global.toast(e.message, 'err'); }
   });
 
-  global.revokeAllActiveSessions = () => withInflightLock('revokeAllActiveSessions', async () => {
-    try {
-      const r = await API().callApi('auth.logoutAll', {}, { isWrite: true });
-      global.toast('Seluruh sesi aktif global telah dicabut (Epoch Rev #' + r.session_rev + '). Silakan login ulang.', 'ok');
-      setTimeout(() => { if (typeof global.logoutUser === 'function') global.logoutUser('Seluruh sesi dicabut oleh Pemilik.'); }, 700);
-    } catch (e) { global.toast(e.message, 'err'); }
-  });
+  global.revokeAllActiveSessions = () => {
+    if (_isPreviewReadOnlyFin()) return Promise.resolve();
+    return withInflightLock('revokeAllActiveSessions', async () => {
+      if (S().getRole && S().getRole() !== 'Pemilik') {
+        global.toast('Akses dibatasi: hanya Pemilik yang dapat mencabut seluruh sesi aktif global.', 'warn');
+        return;
+      }
+      const confirmFn = (typeof window !== 'undefined' && typeof window.onsConfirmAction === 'function')
+        ? window.onsConfirmAction
+        : (typeof global.onsConfirmAction === 'function' ? global.onsConfirmAction : null);
+      if (confirmFn) {
+        const ok = await confirmFn({
+          tone: 'danger',
+          title: 'Cabut Semua Sesi Aktif Global?',
+          plainText: 'Seluruh perangkat dan akun pengguna yang sedang login akan keluar otomatis dan wajib login ulang. Lanjutkan?',
+          confirmText: 'Ya, Cabut Semua Sesi'
+        });
+        if (!ok) return;
+      } else if (typeof global.confirm === 'function') {
+        if (!global.confirm('Cabut semua sesi aktif global? Seluruh pengguna harus login ulang.')) return;
+      } else {
+        return;
+      }
+      try {
+        const r = await API().callApi('auth.logoutAll', {}, { isWrite: true });
+        global.toast('Seluruh sesi aktif global telah dicabut (Epoch Rev #' + r.session_rev + '). Silakan login ulang.', 'ok');
+        setTimeout(() => { if (typeof global.logoutUser === 'function') global.logoutUser('Seluruh sesi dicabut oleh Pemilik.'); }, 700);
+      } catch (e) { global.toast(e.message, 'err'); }
+    });
+  };
 
   global.runSecurityHealthCheck = () => withInflightLock('runSecurityHealthCheck', async () => {
     try {
@@ -25032,7 +25184,18 @@ S. 2 dd 1 tab p.c
       if (global.toast) global.toast('Pemeriksaan database sedang berjalan, mohon tunggu sebentar...', 'info');
       return;
     }
-    dbAuditState = { running: true, dryRun: !!dryRun, result: null, error: '' };
+    if (_isPreviewReadOnlyFin()) return;
+    const roleAudDb = S().getRole ? S().getRole() : '';
+    if (!dryRun && roleAudDb !== 'Pemilik') {
+      if (global.toast) global.toast('Hanya Pemilik yang dapat menjalankan perbaikan database.', 'warn');
+      return;
+    }
+    if (dryRun && !['Pemilik', 'APJ'].includes(roleAudDb)) {
+      if (global.toast) global.toast('Hanya Pemilik atau APJ yang dapat memindai kesehatan database.', 'warn');
+      return;
+    }
+    const prevResult = dbAuditState.result;
+    dbAuditState = { running: true, dryRun: !!dryRun, result: prevResult, error: '' };
     global.renderActiveView();
     if (global.toast) {
       global.toast(dryRun ? '⏳ Memindai kesehatan Google Sheets DB...' : '⏳ Membersihkan & menyinkronkan Google Sheets DB...', 'info');
@@ -25060,7 +25223,7 @@ S. 2 dd 1 tab p.c
       }, 100);
     } catch (e) {
       const msg = (e && e.message) ? e.message : 'Gagal menghubungi server database.';
-      dbAuditState = { running: false, dryRun: !!dryRun, result: null, error: msg };
+      dbAuditState = { running: false, dryRun: !!dryRun, result: prevResult, error: msg };
       global.renderActiveView();
       global.toast(msg, 'err');
     }
@@ -26086,6 +26249,8 @@ S. 2 dd 1 tab p.c
     _persistProfileLocalSafe,
     _calculateStaffPayroll,
     _parseDocTemplateBlocks,
+    computeDosageCalculation,
+    _savePayrollConfig,
     _ensureFreshKonsinyasiForFinance: (...args) => global._ensureFreshKonsinyasiForFinance(...args)
   };
 
@@ -26221,8 +26386,13 @@ S. 2 dd 1 tab p.c
   global.handleDosageLiveInput = (el, key, isModal) => {
     let val = el ? el.value : '';
     if (el && el.type === 'number') {
-      const num = val === '' ? 0 : Number(val);
-      val = Number.isFinite(num) ? num : 0;
+      const rawStr = String(val === undefined || val === null ? '' : val).trim();
+      if (rawStr === '') {
+        val = '';
+      } else {
+        const num = Number(rawStr);
+        val = Number.isFinite(num) ? num : '';
+      }
     }
     dosageState[key] = val;
     const curPreset = DOSAGE_PRESETS.find((p) => p.id === dosageState.presetId) || null;
@@ -26489,6 +26659,10 @@ S. 2 dd 1 tab p.c
     const matching = _findBestDosageObatMatch(st.masterObat, obNama, p);
 
     const res = computeDosageCalculation(dosageState, p);
+    if (res && res.inputInvalid) {
+      global.toast(res.missingMessage || 'Lengkapi parameter pasien yang valid terlebih dahulu.', 'warn');
+      return;
+    }
     const aturan = res.aturanText;
     const calcQty = Math.max(1, Math.round(Number((res && res.botolCount) || 1)));
     const allowNeg = Boolean(S().getStoreSettings && S().getStoreSettings().allow_negative_stock);

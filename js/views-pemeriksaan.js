@@ -242,10 +242,10 @@
     const diastol = Number(rec.tensi_diastol || 0);
     let statusTensi = '';
     if (sistol > 0 && diastol > 0) {
-      if (sistol < 90 || diastol < 60) statusTensi = 'HIPOTENSI';
-      else if (sistol >= 180 || diastol >= 120) statusTensi = 'KRISIS_HIPERTENSI';
+      if (sistol >= 180 || diastol >= 120) statusTensi = 'KRISIS_HIPERTENSI';
       else if (sistol >= 140 || diastol >= 90) statusTensi = 'HIPERTENSI_2';
       else if (sistol >= 130 || diastol >= 80) statusTensi = 'HIPERTENSI_1';
+      else if (sistol < 90 || diastol < 60) statusTensi = 'HIPOTENSI';
       else if (sistol >= 120 && diastol < 80) statusTensi = 'MENINGKAT';
       else statusTensi = 'NORMAL';
     }
@@ -305,10 +305,10 @@
     }
 
     const redFlagReasons = [];
-    if (statusTensi === 'KRISIS_HIPERTENSI') {
+    if (statusTensi === 'KRISIS_HIPERTENSI' || sistol >= 180 || diastol >= 120) {
       redFlagReasons.push('Tekanan darah >=180/120 mmHg (Krisis Hipertensi) — Rujuk segera ke dokter/IGD.');
     }
-    if ((sistol > 0 && sistol < 80) || (diastol > 0 && diastol < 50)) {
+    if (((sistol > 0 && sistol < 80) || (diastol > 0 && diastol < 50)) && !(sistol >= 130 || diastol >= 80)) {
       redFlagReasons.push('Hipotensi berat (<80/50 mmHg) — Evaluasi kondisi klinis/IGD segera.');
     }
     if (nadi > 0 && nadi < 45) {
@@ -624,12 +624,17 @@
     if (ev.tingkat_risiko === 'KRISIS_RUJUK') {
       tips.push('[PRIORITAS RUJUK DOKTER] ' + ev.red_flag_reasons.join(' '));
     }
+    const sistolNum = Number(rec.tensi_sistol || 0);
+    const diastolNum = Number(rec.tensi_diastol || 0);
     if (ev.status_tensi && ev.status_tensi !== 'NORMAL') {
       if (ev.status_tensi === 'HIPOTENSI') {
         tips.push('Tensi rendah: cukupi cairan/air putih, istirahat cukup, hindari berdiri mendadak.');
       } else if (ev.status_tensi !== 'KRISIS_HIPERTENSI') {
         tips.push('Tensi di atas normal: kurangi garam (<1 sdt/hari) & gorengan, kelola stres, ukur ulang rutin & patuhi obat antihipertensi.');
       }
+    }
+    if (sistolNum >= 130 && diastolNum > 0 && diastolNum < 60) {
+      tips.push('Tekanan nadi lebar (sistolik tinggi dengan diastolik <60 mmHg): hindari menurunkan tekanan darah secara mandiri tanpa evaluasi perfusi oleh dokter.');
     }
     if (ev.status_nadi && ev.status_nadi !== 'NORMAL') {
       if (ev.status_nadi === 'BRADIKARDIA' && Number(rec.nadi_bpm || 0) >= 45) {
@@ -1389,11 +1394,11 @@
       const el = document.getElementById(id);
       return el ? String(el.value || '').trim() : '';
     };
-    const numOrBlank = (id) => {
+    const numOrBlank = (id, allowZero) => {
       const raw = val(id);
       if (!raw) return '';
       const n = Number(raw.replace(',', '.'));
-      return Number.isFinite(n) && n > 0 ? n : '';
+      return Number.isFinite(n) && (allowZero ? n >= 0 : n > 0) ? n : '';
     };
     const editId = val('chkIdPeriksa');
     const existingRec = editId && S().AppState && Array.isArray(S().AppState.pemeriksaanPasien)
@@ -1405,7 +1410,7 @@
       nama_pasien: val('chkNamaPasien'),
       no_wa: val('chkNoWa'),
       jenis_kelamin: _normGenderPem(val('chkJk')) || 'L',
-      usia_tahun: numOrBlank('chkUsia'),
+      usia_tahun: numOrBlank('chkUsia', true),
       berat_badan: numOrBlank('chkBb'),
       tinggi_badan: numOrBlank('chkTb'),
       tensi_sistol: numOrBlank('chkSistol'),
@@ -1701,6 +1706,7 @@
     setV('chkNoWa', obj.no_wa || obj.no_hp || '');
     setV('chkJk', _normGenderPem(obj.jenis_kelamin) || 'L');
     setV('chkUsia', obj.usia_tahun ? String(obj.usia_tahun) : '');
+    if (obj.usia_tahun === 0 || obj.usia_tahun === '0') setV('chkUsia', '0');
     setV('chkBb', obj.berat_badan ? String(obj.berat_badan) : '');
     setV('chkTb', obj.tinggi_badan ? String(obj.tinggi_badan) : '');
     setV('chkTerapi', obj.riwayat_terapi || '');
@@ -1734,11 +1740,20 @@
       riwayat_terapi: mbr.penyakit_kronis && mbr.penyakit_kronis !== '-' ? ('Terapi Rutin: ' + mbr.penyakit_kronis) : '',
       keluhan: mbr.penyakit_kronis && mbr.penyakit_kronis !== '-' ? ('Kontrol rutin: ' + mbr.penyakit_kronis) : ''
     });
-    if (mbr.tgl_lahir && /^\d{4}-\d{2}-\d{2}/.test(mbr.tgl_lahir)) {
-      const wYear = Number(_todayIso().slice(0, 4)) || new Date().getFullYear();
-      const age = Math.max(1, wYear - Number(mbr.tgl_lahir.slice(0, 4)));
+    if (mbr.tgl_lahir) {
+      let age = (S() && typeof S().yearsOld === 'function') ? S().yearsOld(mbr.tgl_lahir) : null;
+      if (age === null && /^\d{4}-\d{2}-\d{2}/.test(String(mbr.tgl_lahir))) {
+        const todayYmd = _todayIso();
+        const [ty, tm, td] = todayYmd.split('-').map(Number);
+        const [by, bm, bd] = String(mbr.tgl_lahir).slice(0, 10).split('-').map(Number);
+        if (ty && by) {
+          age = ty - by;
+          if (tm < bm || (tm === bm && td < bd)) age--;
+          age = Math.max(0, age);
+        }
+      }
       const uEl = document.getElementById('chkUsia');
-      if (uEl && age < 120) uEl.value = String(age);
+      if (uEl && age !== null && Number.isFinite(age) && age >= 0 && age < 120) uEl.value = String(age);
     }
     const past = getPatientHistory('MBR:' + mbr.id_member)[0];
     if (past) {
@@ -1971,7 +1986,7 @@
               </div>
               <div class="md:col-span-2">
                 <label class="font-semibold block mb-1">Usia (Th)</label>
-                <input id="chkUsia" type="number" min="1" max="120" oninput="window.updatePemeriksaanPreview()" class="ons-input font-mono-num" value="${S().esc((seedIdentity && seedIdentity.usia_tahun) || '')}" placeholder="cth. 45"/>
+                <input id="chkUsia" type="number" min="0" max="120" oninput="window.updatePemeriksaanPreview()" class="ons-input font-mono-num" value="${S().esc((seedIdentity && seedIdentity.usia_tahun !== undefined && seedIdentity.usia_tahun !== null && seedIdentity.usia_tahun !== '') ? seedIdentity.usia_tahun : '')}" placeholder="cth. 45"/>
               </div>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-12 gap-2.5 pt-0.5">

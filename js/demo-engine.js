@@ -528,7 +528,7 @@
           }
         });
         db.penjualan.forEach((p) => {
-          if (!p || String(p.status_trx || '').toUpperCase() === 'RETUR') return;
+          if (!p || _isDemoInactiveSaleStatus(p.status_trx)) return;
           if (Number(p.total_hpp || 0) <= 0 && Number(p.grand_total || 0) > 0) {
             const dets = db.detail_penjualan.filter((dt) =>
               (p.id_transaksi && dt.id_transaksi === p.id_transaksi) ||
@@ -1488,7 +1488,7 @@
     const soldByB = {};
     (db.detail_penjualan || []).forEach((dt) => {
       if (!Object.prototype.hasOwnProperty.call(trxSt, String(dt.id_transaksi))) return;
-      if (trxSt[String(dt.id_transaksi)] === 'RETUR' || trxSt[String(dt.id_transaksi)] === 'VOID') return;
+      if (trxSt[String(dt.id_transaksi)] === 'RETUR' || trxSt[String(dt.id_transaksi)] === 'VOID' || trxSt[String(dt.id_transaksi)] === 'BATAL_RETUR') return;
       const nq = Math.max(0, Number(dt.qty || 0) - Number(dt.qty_retur || 0));
       if (nq > 0 && dt.id_batch) soldByB[String(dt.id_batch)] = (soldByB[String(dt.id_batch)] || 0) + nq;
     });
@@ -1650,7 +1650,10 @@
       const priced = _resolveDemoCheckoutItemPricing(obat, it, tierHarga || 'UMUM');
       if (priced.customBelowMaster) hasCustomBelowMaster = true;
       const faktor = priced.faktor;
-      let rem = Number(it.qty || 1) * faktor;
+      const qtyNeededBase = Math.round(Number((Number(it.qty || 1) * faktor).toFixed(4)));
+      let rem = qtyNeededBase;
+      const expectedItemBruto = Math.round(qtyNeededBase * priced.unitSell);
+      let allocBruto = 0;
       let hasAnyBatchHere = false;
       const todayWitaEst = _todayWitaDemo();
       const avail = (db.stok_batch || [])
@@ -1670,7 +1673,9 @@
         cutTmp[b.id_batch] = Number(cutTmp[b.id_batch] || 0) + cut;
         rem -= cut;
         estHpp += cut * Number(b.hpp_beli || b.hpp_batch || obat.hpp_avg || obat.hpp_terakhir || 0);
-        estBruto += Math.round(cut * unitSell);
+        const rowBr = (rem === 0) ? Math.max(0, expectedItemBruto - allocBruto) : Math.round(cut * unitSell);
+        allocBruto += rowBr;
+        estBruto += rowBr;
       });
       const mStokEst = Number(obat.stok !== undefined ? obat.stok : (obat.stok_akhir !== undefined ? obat.stok_akhir : (obat.stok_total || 0)));
       if (rem > 0 && !hasAnyBatchHere && targetBrEst === defBrEst && mStokEst > 0) {
@@ -1680,12 +1685,14 @@
           virtUsedTmp[it.id_obat] = Number(virtUsedTmp[it.id_obat] || 0) + cutVirt;
           rem -= cutVirt;
           estHpp += cutVirt * Number(obat.hpp_avg || obat.hpp_terakhir || 0);
-          estBruto += Math.round(cutVirt * unitSell);
+          const rowBrVirt = (rem === 0) ? Math.max(0, expectedItemBruto - allocBruto) : Math.round(cutVirt * unitSell);
+          allocBruto += rowBrVirt;
+          estBruto += rowBrVirt;
         }
       }
       if (rem > 0 && allowNegativeStock) {
         estHpp += rem * Number(obat.hpp_avg || obat.hpp_terakhir || 0);
-        estBruto += Math.round(rem * unitSell);
+        estBruto += Math.max(0, expectedItemBruto - allocBruto);
       }
     });
     return { estHpp, estBruto, hasCustomBelowMaster };
@@ -1902,15 +1909,100 @@
     return out;
   }
 
+  function _isDemoInactiveSaleStatus(st) {
+    return ['RETUR', 'VOID', 'BATAL_RETUR'].indexOf(String(st || '').toUpperCase().trim()) !== -1;
+  }
+
   function _resolveDemoCashAccountTag(metodeStr) {
     const m = String(metodeStr || 'TUNAI').toUpperCase();
-    if (/BRANKAS|KAS_UTAMA|KAS-02/.test(m)) return 'KAS-02';
-    if (/QRIS|WALLET|GOPAY|OVO|DANA|SHOPEE|WALLET-01/.test(m)) return 'WALLET-01';
-    if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT|NON_TUNAI|NON-TUNAI|NON\s+TUNAI|BANK-01/.test(m)) return 'BANK-01';
+    if (/BRANKAS|KAS[\s_-]*UTAMA|KAS[\s_-]*02|VAULT/.test(m)) return 'KAS-02';
+    if (/QRIS|E-?WALLET|WALLET|GOPAY|OVO|DANA|SHOPEE/.test(m)) return 'WALLET-01';
+    if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT|NON[\s_-]*TUNAI|CEK|VIRTUAL/.test(m)) return 'BANK-01';
     return 'KAS-01';
   }
 
-  const _DEMO_NON_CASH_OR_VAULT_RE = /TRANSFER|QRIS|BANK|EDC|WALLET|E-?WALLET|GOPAY|OVO|DANA|SHOPEE|GIRO|DEBIT|KREDIT|CEK|VIRTUAL|NON_TUNAI|NON-TUNAI|BRANKAS|VAULT|KAS_UTAMA|KAS-02|BANK-01|WALLET-01/;
+  const _DEMO_NON_CASH_OR_VAULT_RE = /TRANSFER|QRIS|BANK|EDC|WALLET|E-?WALLET|GOPAY|OVO|DANA|SHOPEE|GIRO|DEBIT|KREDIT|CEK|VIRTUAL|NON[\s_-]*TUNAI|BRANKAS|VAULT|KAS[\s_-]*UTAMA|KAS[\s_-]*02|BANK[\s_-]*01|WALLET[\s_-]*01/;
+
+  function _normDemoPiutangRefundChannel(rawMet) {
+    const m = String(rawMet || '').trim().toUpperCase();
+    if (!m) return '';
+    if (_isDemoCashDrawerMethodName(m) || m === 'KAS-01') return 'TUNAI';
+    const tag = _resolveDemoCashAccountTag(m);
+    if (tag === 'WALLET-01') return 'QRIS';
+    if (tag === 'BANK-01') return 'TRANSFER';
+    if (tag === 'KAS-02') return 'BRANKAS';
+    return '';
+  }
+
+  function _allocateDemoPiutangRefundParts(db, trx, retBranch, nominalReversal, reqMetodeRefund, piutangIdSet, paidBeforeSum) {
+    const explicitCh = _normDemoPiutangRefundChannel(reqMetodeRefund);
+    if (explicitCh === 'TUNAI' || explicitCh === 'QRIS' || explicitCh === 'TRANSFER') {
+      return [{ metode: explicitCh, nominal: nominalReversal }];
+    }
+    const collected = { TUNAI: 0, QRIS: 0, TRANSFER: 0, BRANKAS: 0 };
+    const priorRefunds = { TUNAI: 0, QRIS: 0, TRANSFER: 0, BRANKAS: 0 };
+    let recordedMasuk = 0;
+    let hasDpJrn = false;
+    const noInvStr = String((trx && trx.no_invoice) || '').trim();
+    const idSet = piutangIdSet || {};
+    (db.jurnal_keuangan || []).forEach((j) => {
+      if ((String((j && j.cabang_id) || 'ONS-01').trim() || 'ONS-01') !== retBranch) return;
+      const rawRef = String((j && j.referensi_id) || '');
+      const baseRef = rawRef.replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
+      if (!baseRef || ((noInvStr && baseRef !== noInvStr) && !idSet[baseRef])) return;
+      const nom = Math.max(0, Number((j && j.nominal) || 0));
+      if (nom <= 0) return;
+      const jt = String((j && j.jenis_trx) || '').toUpperCase();
+      if (jt !== 'MASUK_PIUTANG' && jt !== 'KELUAR_RETUR_POS') return;
+      const akM = rawRef.toUpperCase().match(/\[AKUN:([^\]]+)\]/);
+      const akTag = akM ? String(akM[1] || '').trim() : '';
+      const metTrim = String((j && j.metode) || '').trim();
+      const tagFromMet = metTrim ? _resolveDemoCashAccountTag(metTrim) : '';
+      const tagEff = (tagFromMet && tagFromMet !== 'KAS-01') ? tagFromMet : (akTag || tagFromMet || 'KAS-01');
+      const ch = tagEff === 'WALLET-01' ? 'QRIS' : (tagEff === 'BANK-01' ? 'TRANSFER' : (tagEff === 'KAS-02' ? 'BRANKAS' : 'TUNAI'));
+      if (jt === 'MASUK_PIUTANG') {
+        collected[ch] += nom;
+        recordedMasuk += nom;
+        if (String((j && j.kategori) || '').indexOf('DP Piutang POS') === 0) hasDpJrn = true;
+      } else {
+        priorRefunds[ch] += nom;
+      }
+    });
+    const rawTrxPaid = Math.max(0, Number((trx && trx.tunai_diterima) || 0));
+    if (!hasDpJrn && rawTrxPaid > 0) {
+      const dpCheckCap = Math.max(0, Number(paidBeforeSum || 0) - recordedMasuk);
+      const unaccountedDp = Math.min(rawTrxPaid, dpCheckCap);
+      if (unaccountedDp > 0) {
+        const dpCh = _normDemoPiutangRefundChannel(trx && trx.metode_dp) || 'TUNAI';
+        collected[dpCh] += unaccountedDp;
+      }
+    }
+    const channels = ['TUNAI', 'QRIS', 'TRANSFER', 'BRANKAS'];
+    const netMap = {};
+    let netTotal = 0;
+    let grossTotal = 0;
+    channels.forEach((c) => {
+      const netV = Math.max(0, collected[c] - priorRefunds[c]);
+      netMap[c] = netV;
+      netTotal += netV;
+      grossTotal += collected[c];
+    });
+    const weights = netTotal > 0 ? netMap : collected;
+    const totalW = netTotal > 0 ? netTotal : grossTotal;
+    const active = channels.filter((c) => weights[c] > 0);
+    if (!active.length || totalW <= 0) return [{ metode: 'TUNAI', nominal: nominalReversal }];
+    const parts = [];
+    let rem = nominalReversal;
+    active.forEach((c, idx) => {
+      if (rem <= 0) return;
+      const share = (idx === active.length - 1) ? rem : Math.min(rem, Math.round(nominalReversal * (weights[c] / totalW)));
+      if (share > 0) {
+        parts.push({ metode: c, nominal: share });
+        rem -= share;
+      }
+    });
+    return parts.length ? parts : [{ metode: 'TUNAI', nominal: nominalReversal }];
+  }
 
   function _isDemoCashDrawerMethodName(metodeStr) {
     const norm = String(metodeStr || '').trim().toUpperCase().replace(/[\s_-]+/g, ' ').trim();
@@ -2469,7 +2561,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.172.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.173.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -3072,7 +3164,14 @@
         if (role === 'Pemilik' || role === 'APJ') return true;
         return bootPerms.some((p) => {
           const s = String(p || '');
-          return s === '*' || s === mod || s.indexOf(mod + ':') === 0 || ((mod === 'defecta' || mod === 'faktur') && (s === 'defecta' || s === 'faktur' || s.indexOf('defecta:') === 0 || s.indexOf('faktur:') === 0));
+          return s === '*' || s === mod || s.indexOf(mod + ':') === 0;
+        });
+      };
+      const hasAnyBootPerm = (allowedList) => {
+        if (role === 'Pemilik' || role === 'APJ') return true;
+        return bootPerms.some((p) => {
+          const s = String(p || '').trim();
+          return s === '*' || allowedList.indexOf(s) !== -1;
         });
       };
       const canSeeDelegatedStaffDir = role !== 'Pemilik' && role !== 'APJ' && bootPerms.some((p) => {
@@ -3144,10 +3243,10 @@
         mutasi_stok: (db.mutasi_stok || []).filter(matchBr).map((m) => maskRow(m, role)),
         omnichannel_orders: (db.omnichannel_orders || []).filter(matchBr),
         struk_templates: (db.st_template || []).filter((t) => String((t && t.aktif) || 'YA').toUpperCase() === 'YA'),
-        faktur_pbf: hasBootPerm('faktur') ? (db.faktur_pbf || []).filter(matchBr).map((f) => maskRow(f, role, 'PEMBELIAN_PBF')) : [],
+        faktur_pbf: hasAnyBootPerm(['faktur', 'faktur:daftar', 'faktur:faktur', 'faktur:input', 'faktur:retur']) ? (db.faktur_pbf || []).filter(matchBr).map((f) => maskRow(f, role, 'PEMBELIAN_PBF')) : [],
         konsinyasi_summary: bootKonsSummary,
         jurnal_keuangan: hasBootPerm('finance') ? (db.jurnal_keuangan || []).filter(matchBr).map((j) => maskRow(j, role, 'KEUANGAN_KAS_PAJAK')) : [],
-        surat_pesanan: hasBootPerm('defecta') ? (db.surat_pesanan || []).filter(matchBr).map((sp) => maskRow(sp, role, 'SURAT_PESANAN')) : [],
+        surat_pesanan: hasAnyBootPerm(['defecta', 'defecta:sp', 'faktur', 'faktur:sp']) ? (db.surat_pesanan || []).filter(matchBr).map((sp) => maskRow(sp, role, 'SURAT_PESANAN')) : [],
         de_dokumen: hasBootPerm('doc-engine') ? (db.de_dokumen || []).filter(matchBr).map((doc) => _maskDemoDocForRole(doc, role)) : [],
         shift_history: (db.shift_history || []).filter(matchBr).map((s) => maskRow(s, role, 'TUKAR_SHIFT_CLOSE', { blindCash: blindCashBoot })),
         active_shift: rawActShift ? maskRow(rawActShift, role, 'TUKAR_SHIFT_CLOSE', { blindCash: blindCashBoot }) : null,
@@ -3164,7 +3263,7 @@
         branch_stock_compare: hasBootPerm('gudang:transfer') ? _computeBranchCompareDemo(db, '') : null,
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.172.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.173.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -3992,8 +4091,10 @@
           .filter((b) => (String(b.cabang_id || 'ONS-01').trim() || 'ONS-01') === cabang && b.id_obat === it.id_obat && String(b.status_batch || 'AKTIF') === 'AKTIF' && Number(b.qty_sisa || 0) > 0 && (_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31') >= isoToday)
           .sort((a, b) => (_normalizeDateIsoDemo(a.tgl_kadaluarsa) || '9999-12-31').localeCompare(_normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31'));
         const unitSell = pricedDemo.unitSell;
-        const itemDiscTotal = Number(it.diskon_item || 0);
+        const expectedItemBrutoDemo = Math.round(qtyNeededBase * unitSell);
+        const itemDiscTotal = Math.max(0, Math.min(expectedItemBrutoDemo, Number(it.diskon_item || 0)));
         let allocatedItemDiscDemo = 0;
+        let allocatedItemBrutoDemo = 0;
         batches.forEach((b) => {
           if (rem <= 0) return;
           const cut = Math.min(rem, Number(b.qty_sisa || 0));
@@ -4008,9 +4109,15 @@
           rem -= cut;
           const unitHpp = Number(b.hpp_beli || b.hpp_batch || obat.hpp_avg || obat.hpp_terakhir || 0);
           totalHpp += cut * unitHpp;
-          const propDisc = Math.round(itemDiscTotal * (cut / qtyNeededBase));
+          const isLastSplitDemo = rem === 0;
+          const brutoCut = isLastSplitDemo
+            ? Math.max(0, expectedItemBrutoDemo - allocatedItemBrutoDemo)
+            : Math.round(cut * unitSell);
+          const propDisc = isLastSplitDemo
+            ? Math.max(0, itemDiscTotal - allocatedItemDiscDemo)
+            : (qtyNeededBase > 0 ? Math.round(itemDiscTotal * (cut / qtyNeededBase)) : 0);
+          allocatedItemBrutoDemo += brutoCut;
           allocatedItemDiscDemo += propDisc;
-          const brutoCut = Math.round(cut * unitSell);
           const netSub = Math.max(0, brutoCut - propDisc);
           totalBrutoItems += brutoCut;
           const detObj = {
@@ -4091,7 +4198,7 @@
           const unitHppNeg = Number(obat.hpp_avg || obat.hpp_terakhir || 0);
           totalHpp += rem * unitHppNeg;
           const propDiscNeg = Math.max(0, itemDiscTotal - allocatedItemDiscDemo);
-          const brutoNeg = Math.round(rem * unitSell);
+          const brutoNeg = Math.max(0, expectedItemBrutoDemo - allocatedItemBrutoDemo);
           const netSubNeg = Math.max(0, brutoNeg - propDiscNeg);
           totalBrutoItems += brutoNeg;
           const detNegObj = {
@@ -4813,14 +4920,6 @@
       const namaPbf = (pbf && pbf.nama_pbf) || reqPbfName || reqPbfId;
       const golSp = String(d.golongan_sp || (existing && existing.golongan_sp) || 'REGULER').toUpperCase();
       _assertDemoSpSupvForRegulated(golSp);
-      let estTotal = spItems.reduce((s, it) => {
-        const q = Number(it.qty || it.qty_pesan || it.qty_order || 0);
-        const h = Number(it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp || 0)));
-        return s + (q * h);
-      }, 0);
-      if (!hasExplicitItems && existing && Number(existing.estimasi_total || 0) > 0 && estTotal <= 0) {
-        estTotal = Number(existing.estimasi_total || 0);
-      }
 
       // Validasi Pemisahan Regulasi BPOM CDOB:
       // Obat Bebas/Reguler, Prekursor, OOT, Psikotropika, dan Narkotika WAJIB SP terpisah!
@@ -4843,7 +4942,18 @@
             else if (s2 && ordSat.toLowerCase() === s2.toLowerCase()) f = r2;
             else if (s3 && ordSat.toLowerCase() === s3.toLowerCase()) f = r3;
           }
-          const q = Math.max(1, Number(clone.qty || clone.qty_pesan || clone.qty_order || 1));
+          const rawQtyValD = clone.qty !== undefined ? clone.qty : (clone.qty_pesan !== undefined ? clone.qty_pesan : (clone.qty_order !== undefined ? clone.qty_order : 1));
+          const rawQtySpD = Number(rawQtyValD);
+          const rawHppSpD = Number(clone.hpp_unit !== undefined ? clone.hpp_unit : (clone.hpp_terakhir !== undefined ? clone.hpp_terakhir : (clone.hpp || 0)));
+          if (rawQtyValD === '' || rawQtyValD === null || typeof rawQtyValD === 'boolean' || !Number.isFinite(rawQtySpD) || rawQtySpD <= 0 || !Number.isInteger(rawQtySpD) || !Number.isFinite(rawHppSpD) || rawHppSpD < 0) {
+            const eSpQtyD = new Error('Qty pesan (bilangan bulat >= 1) dan HPP (>= 0) setiap item Surat Pesanan harus berupa angka valid.');
+            eSpQtyD.statusCode = 400;
+            throw eSpQtyD;
+          }
+          const q = rawQtySpD;
+          if (clone.qty === undefined && clone.qty_pesan === undefined && clone.qty_order === undefined) {
+            clone.qty = q;
+          }
           clone.satuan = ordSat;
           clone.satuan_pesan = ordSat;
           clone.satuan_dasar = ordSat;
@@ -4852,6 +4962,15 @@
           clone.qty_dasar = q * f;
           return clone;
         });
+      }
+      let estTotal = spItems.reduce((s, it) => {
+        const qVal = it.qty !== undefined ? it.qty : (it.qty_pesan !== undefined ? it.qty_pesan : (it.qty_order !== undefined ? it.qty_order : (hasExplicitItems ? 1 : 0)));
+        const q = Number(qVal || 0);
+        const h = Number(it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp || 0)));
+        return s + (q * h);
+      }, 0);
+      if (!hasExplicitItems && existing && Number(existing.estimasi_total || 0) > 0 && estTotal <= 0) {
+        estTotal = Number(existing.estimasi_total || 0);
       }
       if (hasExplicitItems || (d.golongan_sp && existing && String(existing.golongan_sp || '').toUpperCase() !== golSp)) {
         const masterByIdSp = {};
@@ -6220,7 +6339,7 @@
             calcQris += sp.nonCashPart;
           }
         } else if (/QRIS|WALLET|GOPAY|OVO|DANA|SHOPEE/.test(m)) calcQris += g;
-        else if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT|NON_TUNAI|NON-TUNAI/.test(m)) calcTransfer += g;
+        else if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT|NON[\s_-]*TUNAI|CEK|VIRTUAL/.test(m)) calcTransfer += g;
       });
 
       shiftCashJrns.forEach((j) => {
@@ -8073,14 +8192,20 @@
     if (action === 'doc.templates') return { items: (db.de_templat || []).filter((t) => String(t.Aktif || 'YA').toUpperCase() === 'YA') };
     if (action === 'doc.scanTemplate') {
       const scanFid = String((d && d.file_id) || '').trim();
+      if (!scanFid) {
+        const eFidReq = new Error('File ID Google Docs/Sheets/Slides templat wajib diisi.');
+        eFidReq.statusCode = 400;
+        throw eFidReq;
+      }
       if (d && d.save_template && role !== 'Pemilik') {
         const eSaveDeny = new Error('AKSES DITOLAK: Menyimpan atau mengubah templat DocEngine hanya diizinkan untuk Pemilik.');
         eSaveDeny.statusCode = 403;
         throw eSaveDeny;
       }
-      const matchingTpls = scanFid ? (db.de_templat || []).filter((t) => String(t.FileIdTemplate || '').trim() === scanFid) : [];
+      const matchingTpls = (db.de_templat || []).filter((t) => String(t.FileIdTemplate || '').trim() === scanFid);
       const activeRegTpl = matchingTpls.some((t) => String(t.Aktif || 'YA').toUpperCase() === 'YA');
-      if (matchingTpls.length && !activeRegTpl) {
+      const isOwnerReactivateDemo = Boolean(role === 'Pemilik' && d && d.save_template);
+      if (matchingTpls.length && !activeRegTpl && !isOwnerReactivateDemo) {
         const eTplInact = new Error('Templat Drive (' + scanFid + ') berstatus non-aktif.');
         eTplInact.statusCode = 403;
         throw eTplInact;
@@ -8105,14 +8230,15 @@
         let tplObj = null;
         if (byFid) {
           const targetKodeUp = String(byFid.Kode || '').trim().toUpperCase();
-          if (suppliedKode && suppliedKode !== targetKodeUp) {
+          const nextKode = suppliedKode || (!byFid.Kode ? kodeTpl : '');
+          if (nextKode && nextKode !== targetKodeUp) {
             const clash = db.de_templat.some((t) => {
               const sameId = byFid.ID && t.ID && String(t.ID) === String(byFid.ID);
               const sameFile = String(t.FileIdTemplate || '').trim() === scanFid;
-              return !sameId && !sameFile && String(t.Kode || '').trim().toUpperCase() === suppliedKode;
+              return !sameId && !sameFile && String(t.Kode || '').trim().toUpperCase() === nextKode;
             });
             if (clash) {
-              const eCol = new Error('Kode templat "' + suppliedKode + '" sudah digunakan oleh templat lain.');
+              const eCol = new Error('Kode templat "' + nextKode + '" sudah digunakan oleh templat lain.');
               eCol.statusCode = 409;
               throw eCol;
             }
@@ -8125,11 +8251,20 @@
           tplObj.BlocksJson = blkJsonDemo;
           tplObj.Aktif = 'YA';
           tplObj.Diperbarui = nowIso;
-          if (!tplObj.Kode) tplObj.Kode = kodeTpl;
+          if (nextKode) tplObj.Kode = nextKode;
         } else {
-          const byKode = db.de_templat.find((t) => String(t.Kode || '').trim().toUpperCase() === kodeTpl);
-          if (byKode) {
-            tplObj = byKode;
+          const byKodes = db.de_templat.filter((t) => String(t.Kode || '').trim().toUpperCase() === kodeTpl);
+          if (byKodes.length) {
+            const boundOther = byKodes.find((t) => {
+              const existFid = String(t.FileIdTemplate || '').trim();
+              return Boolean(existFid && existFid !== scanFid);
+            });
+            if (boundOther) {
+              const eHijack = new Error('Kode templat "' + kodeTpl + '" sudah terikat ke file Drive lain (' + String(boundOther.FileIdTemplate).trim() + ').');
+              eHijack.statusCode = 409;
+              throw eHijack;
+            }
+            tplObj = byKodes[0];
             tplObj.Nama = d.nama || tplObj.Nama;
             tplObj.JenisFile = jenisFile;
             tplObj.FileIdTemplate = scanFid;
@@ -8839,13 +8974,17 @@
 
       let nominalReversal = refundGross;
       let demoPiutangReduced = 0;
+      let demoPiutangPaidBeforeSum = 0;
+      const demoPiutangIdSet = {};
       const metTrxVoidUp = String(trx.metode_bayar || '').toUpperCase();
       const isPiutangTrx = metTrxVoidUp === 'PIUTANG' || metTrxVoidUp === 'TEMPO';
       if (isPiutangTrx && trx.no_invoice && Array.isArray(db.piutang_pelanggan)) {
         let pCash = 0;
         db.piutang_pelanggan.forEach((p) => {
           if (String(p.no_invoice || '') === String(trx.no_invoice) && (String(p.cabang_id || 'ONS-01').trim() || 'ONS-01') === trxCabVoid) {
+            if (p.id_piutang) demoPiutangIdSet[String(p.id_piutang)] = true;
             const paidBefore = Math.max(0, Number(p.total_dibayar || 0));
+            demoPiutangPaidBeforeSum += paidBefore;
             if (isFull) {
               pCash += paidBefore;
               demoPiutangReduced += Math.max(0, Number(p.sisa_piutang || 0));
@@ -8898,8 +9037,12 @@
               refundParts.push({ metode: spRet.nonCashLabel === 'TRANSFER' ? 'TRANSFER' : 'QRIS', nominal: nonCashRefund });
             }
           }
+        } else if (isPiutangTrx) {
+          _allocateDemoPiutangRefundParts(db, trx, trxCabVoid, nominalReversal, d && d.metode_refund, demoPiutangIdSet, demoPiutangPaidBeforeSum).forEach((part) => {
+            refundParts.push(part);
+          });
         } else {
-          refundParts.push({ metode: isPiutangTrx ? 'TUNAI' : (trx.metode_bayar || 'TUNAI'), nominal: nominalReversal });
+          refundParts.push({ metode: trx.metode_bayar || 'TUNAI', nominal: nominalReversal });
         }
         refundParts.forEach((part, pIdx) => {
           const akRetTag = _resolveDemoCashAccountTag(part.metode);
@@ -10195,10 +10338,10 @@
 
       let statusTensi = '';
       if (sistol > 0 && diastol > 0) {
-        if (sistol < 90 || diastol < 60) statusTensi = 'HIPOTENSI';
-        else if (sistol >= 180 || diastol >= 120) statusTensi = 'KRISIS_HIPERTENSI';
+        if (sistol >= 180 || diastol >= 120) statusTensi = 'KRISIS_HIPERTENSI';
         else if (sistol >= 140 || diastol >= 90) statusTensi = 'HIPERTENSI_2';
         else if (sistol >= 130 || diastol >= 80) statusTensi = 'HIPERTENSI_1';
+        else if (sistol < 90 || diastol < 60) statusTensi = 'HIPOTENSI';
         else if (sistol >= 120 && diastol < 80) statusTensi = 'MENINGKAT';
         else statusTensi = 'NORMAL';
       }
@@ -10243,6 +10386,8 @@
       let tingkatRisiko = 'NORMAL';
       if (
         statusTensi === 'KRISIS_HIPERTENSI' ||
+        sistol >= 180 ||
+        diastol >= 120 ||
         (sistol > 0 && sistol < 80) ||
         (diastol > 0 && diastol < 50) ||
         (nadiVal > 0 && nadiVal < 45) ||
@@ -10501,7 +10646,7 @@
       (db.piutang_pelanggan || []).forEach((p) => {
         const pCab = String(p.cabang_id || '').trim() || defaultBranchAuditDemo;
         const trx = p.no_invoice ? trxByNo[pCab + '|' + String(p.no_invoice)] : null;
-        if (trx && String(trx.status_trx || '').toUpperCase() === 'RETUR') {
+        if (trx && (_isDemoInactiveSaleStatus(trx.status_trx) || (String(trx.status_trx || '').toUpperCase() === 'RETUR_SEBAGIAN' && Number(p.total_tagihan || 0) <= 0 && Number(p.total_dibayar || 0) <= 0))) {
           if (String(p.status_piutang || '').toUpperCase() !== 'BATAL_RETUR' || Number(p.sisa_piutang || 0) > 0) {
             issues.push('Piutang ' + p.id_piutang + ' nota RETUR masih aktif');
             if (!dryRun) { p.sisa_piutang = 0; p.status_piutang = 'BATAL_RETUR'; piutangSynced++; }
@@ -10513,7 +10658,7 @@
             issues.push('Piutang ' + p.id_piutang + ' sisa/status tidak sinkron');
             if (!dryRun) { p.sisa_piutang = calcSisa; p.status_piutang = expSt; piutangSynced++; }
           }
-          if (expSt === 'LUNAS' && trx && trx.status_trx !== 'LUNAS' && trx.status_trx !== 'RETUR' && trx.status_trx !== 'RETUR_SEBAGIAN' && !dryRun) trx.status_trx = 'LUNAS';
+          if (expSt === 'LUNAS' && trx && !_isDemoInactiveSaleStatus(trx.status_trx) && trx.status_trx !== 'LUNAS' && trx.status_trx !== 'RETUR_SEBAGIAN' && !dryRun) trx.status_trx = 'LUNAS';
         }
       });
       const fakturBySp = {};
@@ -10564,7 +10709,7 @@
         const tMetUp = String(t.metode_bayar || '').toUpperCase();
         const grand = Number(t.grand_total || 0);
         const tCab = String(t.cabang_id || '').trim() || defaultBranchAuditDemo;
-        if (t.status_trx !== 'RETUR' && tMetUp !== 'PIUTANG' && tMetUp !== 'TEMPO' && grand > 0 && t.no_invoice) {
+        if (!_isDemoInactiveSaleStatus(t.status_trx) && tMetUp !== 'PIUTANG' && tMetUp !== 'TEMPO' && grand > 0 && t.no_invoice) {
           if (!jSet.has(tCab + '|MASUK_PENJUALAN|' + t.no_invoice) && !jSet.has(tCab + '|PENJUALAN_POS|' + t.no_invoice)) {
             issues.push('Nota POS ' + t.no_invoice + ' belum memiliki jurnal MASUK_PENJUALAN');
             if (!dryRun) {

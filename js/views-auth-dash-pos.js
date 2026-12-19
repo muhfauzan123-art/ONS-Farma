@@ -1386,7 +1386,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.172.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.173.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3769,7 +3769,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.172.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.173.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5109,8 +5109,11 @@
     } else {
       cart.diskon_global = Math.min(subAfterItemDisc, Math.max(0, Number(cart.diskon_input || 0)));
     }
-    const biayaServis = Math.max(0, Number(cart.biaya_servis || 0));
-    const biayaEmbalase = Math.max(0, Number(cart.biaya_embalase || 0));
+    const posCfgTotals = (typeof S().getStoreSettings === 'function' ? S().getStoreSettings() : {}) || {};
+    const showTuslahTotals = posCfgTotals.pos_show_tuslah !== false;
+    const showEmbalaseTotals = posCfgTotals.pos_show_embalase !== false;
+    const biayaServis = showTuslahTotals ? Math.max(0, Number(cart.biaya_servis || 0)) : 0;
+    const biayaEmbalase = showEmbalaseTotals ? Math.max(0, Number(cart.biaya_embalase || 0)) : 0;
     const ongkosKirim = Math.max(0, Number(cart.ongkos_kirim || 0));
     const biayaLainnya = Math.max(0, Number(cart.biaya_lainnya || 0));
     const totalBiayaTambahan = biayaServis + biayaEmbalase + ongkosKirim + biayaLainnya;
@@ -6955,29 +6958,36 @@
   global.handlePosPrinterBtClick = async () => {
     const tp = S().ThermalPrinter;
     if (!tp) return;
-    if (tp.characteristic) {
-      const devName = tp.deviceName || 'Thermal Printer';
-      const ans = typeof window.onsConfirmAction === 'function'
-        ? await window.onsConfirmAction({
-          tone: 'primary',
-          title: `Printer Bluetooth Terhubung (${devName})`,
-          message: `Perangkat <b>${S().esc(devName)}</b> sudah aktif.<br/>Pilih <b>Cetak Tes Struk</b> untuk menguji cetak, atau <b>Hubungkan Ulang</b> untuk mengganti printer.`,
-          plainText: `Printer Bluetooth (${devName}) sudah aktif & terhubung. Klik Ya untuk cetak tes struk.`,
-          confirmText: 'Cetak Tes Struk',
-          cancelText: 'Hubungkan Ulang'
-        })
-        : false;
-      if (ans) {
-        const dummyTpl = `[C][B]${(S().getStoreProfile && S().getStoreProfile().nama_usaha) || 'APOTEK ONS FARMA'}[/B]\n[C]Tes Koneksi Bluetooth Printer OK!\n[C]Status: TERHUBUNG & SIAP POS\n[LR]Tanggal||${_witaFormatDateId(new Date())}\n[C]================================\n[C]Terima kasih\n[CUT]`;
-        const bytes = global.StrukEngine ? global.StrukEngine.buildEscPosBytes(dummyTpl, {}, 58) : new TextEncoder().encode('TEST BT PRINTER OK\n\n\n');
-        await tp.printRawBytes(bytes);
+    try {
+      if (tp.characteristic) {
+        const devName = tp.deviceName || 'Thermal Printer';
+        const ans = typeof window.onsConfirmAction === 'function'
+          ? await window.onsConfirmAction({
+            tone: 'primary',
+            title: `Printer Bluetooth Terhubung (${devName})`,
+            message: `Perangkat <b>${S().esc(devName)}</b> sudah aktif.<br/>Pilih <b>Cetak Tes Struk</b> untuk menguji cetak, atau <b>Hubungkan Ulang</b> untuk mengganti printer.`,
+            plainText: `Printer Bluetooth (${devName}) sudah aktif & terhubung. Klik Ya untuk cetak tes struk.`,
+            confirmText: 'Cetak Tes Struk',
+            cancelText: 'Hubungkan Ulang'
+          })
+          : false;
+        if (ans) {
+          const dummyTpl = `[C][B]${(S().getStoreProfile && S().getStoreProfile().nama_usaha) || 'APOTEK ONS FARMA'}[/B]\n[C]Tes Koneksi Bluetooth Printer OK!\n[C]Status: TERHUBUNG & SIAP POS\n[LR]Tanggal||${_witaFormatDateId(new Date())}\n[C]================================\n[C]Terima kasih\n[CUT]`;
+          const bytes = global.StrukEngine ? global.StrukEngine.buildEscPosBytes(dummyTpl, {}, 58) : new TextEncoder().encode('TEST BT PRINTER OK\n\n\n');
+          await tp.printRawBytes(bytes);
+        } else {
+          await tp.connect();
+        }
       } else {
         await tp.connect();
       }
-    } else {
-      await tp.connect();
+    } catch (e) {
+      if (typeof global.toast === 'function') {
+        global.toast('Gagal terhubung atau mencetak ke printer Bluetooth: ' + ((e && e.message) || e || 'Perangkat terputus'), 'err');
+      }
+    } finally {
+      if (typeof global.renderActiveView === 'function') global.renderActiveView();
     }
-    if (typeof global.renderActiveView === 'function') global.renderActiveView();
   };
 
   global.openKasMasukModal = () => {
@@ -11546,10 +11556,16 @@
     const member = st.members.find((m) => m.id_member === cart.id_member);
 
     const cfgRac = (S().getStoreSettings ? S().getStoreSettings() : {}) || {};
-    const defJasaRacik = cfgRac.default_jasa_racik !== undefined ? Math.max(0, Number(cfgRac.default_jasa_racik || 0))
-      : (cfgRac.jasa_racik_default !== undefined ? Math.max(0, Number(cfgRac.jasa_racik_default || 0)) : 5000);
-    const defEmbalase = cfgRac.default_embalase !== undefined ? Math.max(0, Number(cfgRac.default_embalase || 0))
-      : (cfgRac.embalase_default !== undefined ? Math.max(0, Number(cfgRac.embalase_default || 0)) : 2500);
+    const showTuslah = cfgRac.pos_show_tuslah !== false;
+    const showEmbalase = cfgRac.pos_show_embalase !== false;
+    const defJasaRacik = showTuslah
+      ? (cfgRac.default_jasa_racik !== undefined ? Math.max(0, Number(cfgRac.default_jasa_racik || 0))
+        : (cfgRac.jasa_racik_default !== undefined ? Math.max(0, Number(cfgRac.jasa_racik_default || 0)) : 5000))
+      : 0;
+    const defEmbalase = showEmbalase
+      ? (cfgRac.default_embalase !== undefined ? Math.max(0, Number(cfgRac.default_embalase || 0))
+        : (cfgRac.embalase_default !== undefined ? Math.max(0, Number(cfgRac.embalase_default || 0)) : 2500))
+      : 0;
 
     if (!posModalRacikanState.ingredients.length) {
       const todayNum = toLocalYmd_(new Date()).slice(2).replace(/-/g, '');
@@ -11560,6 +11576,8 @@
       const todayNum = toLocalYmd_(new Date()).slice(2).replace(/-/g, '');
       posModalRacikanState.noResep = 'R/' + todayNum + '-' + String(Math.floor(100 + Math.random() * 900));
     }
+    if (!showTuslah) posModalRacikanState.jasaRacik = 0;
+    if (!showEmbalase) posModalRacikanState.embalase = 0;
     posModalRacikanState.tglResep = toLocalYmd_(new Date());
     posModalRacikanState.pasienNama = cart.pelanggan_nama || (member ? member.nama_pasien : '') || 'Pasien Umum';
     posModalRacikanState.dokterNama = cart.dokter_nama || '';
@@ -11609,7 +11627,10 @@
         stokAda: S().getSellableStok(ing.id_obat)
       };
     });
-    const totalJasaEmbalase = Number(s.jasaRacik || 0) + Number(s.embalase || 0);
+    const cfgRacM = (S().getStoreSettings ? S().getStoreSettings() : {}) || {};
+    const effTuslah = cfgRacM.pos_show_tuslah !== false ? Math.max(0, Number(s.jasaRacik || 0)) : 0;
+    const effEmbalase = cfgRacM.pos_show_embalase !== false ? Math.max(0, Number(s.embalase || 0)) : 0;
+    const totalJasaEmbalase = effTuslah + effEmbalase;
     const totalGrandRacikan = totalBahanRp + totalJasaEmbalase;
     const estPerBungkus = Math.round(totalGrandRacikan / Math.max(1, Number(s.jumlahBungkus || 1)));
     return { tierMode, calculatedIngs, totalBahanRp, totalGrandRacikan, estPerBungkus };
@@ -11635,6 +11656,9 @@
   function renderPosModalRacikanDialog() {
     const st = S().AppState;
     const s = posModalRacikanState;
+    const cfgRacDlg = (S().getStoreSettings ? S().getStoreSettings() : {}) || {};
+    const showTuslah = cfgRacDlg.pos_show_tuslah !== false;
+    const showEmbalase = cfgRacDlg.pos_show_embalase !== false;
     const { tierMode, calculatedIngs, totalGrandRacikan, estPerBungkus } = _calcRacikanModalMetrics();
 
     const bodyHtml = `
@@ -11754,17 +11778,17 @@
         </div>
 
         <!-- Biaya Layanan Farmasi (Tuslah & Embalase) -->
-        <div class="p-3.5 rounded-xl border grid grid-cols-1 sm:grid-cols-3 gap-3" style="border-color:var(--ons-border)">
-          <div>
+        <div class="p-3.5 rounded-xl border grid grid-cols-1 ${showTuslah && showEmbalase ? 'sm:grid-cols-3' : ((showTuslah || showEmbalase) ? 'sm:grid-cols-2' : '')} gap-3" style="border-color:var(--ons-border)">
+          ${showTuslah ? `<div>
             <label class="font-bold block mb-1">Jasa Racik / Tuslah (Rp)</label>
-            <input type="number" min="0" step="500" class="ons-input font-mono-num text-xs" value="${s.jasaRacik}" oninput="posModalRacikanState.jasaRacik=Math.max(0, Number(this.value||0));window._updateRacikanSummaryDom && window._updateRacikanSummaryDom();"/>
+            <input id="posRacikanJasaInp" type="number" min="0" step="500" class="ons-input font-mono-num text-xs" value="${s.jasaRacik}" oninput="posModalRacikanState.jasaRacik=Math.max(0, Number(this.value||0));window._updateRacikanSummaryDom && window._updateRacikanSummaryDom();"/>
             <div class="text-[10px] text-slate-500 mt-0.5">Jasa keahlian peracikan farmasi</div>
-          </div>
-          <div>
+          </div>` : ''}
+          ${showEmbalase ? `<div>
             <label class="font-bold block mb-1">Embalase / Kemasan (Rp)</label>
-            <input type="number" min="0" step="500" class="ons-input font-mono-num text-xs" value="${s.embalase}" oninput="posModalRacikanState.embalase=Math.max(0, Number(this.value||0));window._updateRacikanSummaryDom && window._updateRacikanSummaryDom();"/>
+            <input id="posRacikanEmbalaseInp" type="number" min="0" step="500" class="ons-input font-mono-num text-xs" value="${s.embalase}" oninput="posModalRacikanState.embalase=Math.max(0, Number(this.value||0));window._updateRacikanSummaryDom && window._updateRacikanSummaryDom();"/>
             <div id="posRacikanEmbalaseNote" class="text-[10px] text-slate-500 mt-0.5">Bahan kemasan (${S().esc(s.bentukSediaan)}, kapsul/kertas)</div>
-          </div>
+          </div>` : ''}
           <div class="bg-blue-50/60 dark:bg-slate-800/60 p-2.5 rounded-lg border border-blue-200 dark:border-blue-800 flex flex-col justify-center">
             <div class="text-[11px] text-slate-600 dark:text-slate-300">Estimasi Total Resep Racikan:</div>
             <div id="posRacikanTotalRp" class="text-lg font-extrabold font-mono-num text-emerald-600 mt-0.5">${S().rp(totalGrandRacikan)}</div>
@@ -11906,9 +11930,14 @@
     });
 
     // Pasang Tuslah, Embalase, Dokter & Identitas ke Keranjang (reset state racikan setelah submit agar tidak terduplikasi)
+    const cfgRacSubmit = (S().getStoreSettings ? S().getStoreSettings() : {}) || {};
+    const showTuslah = cfgRacSubmit.pos_show_tuslah !== false;
+    const showEmbalase = cfgRacSubmit.pos_show_embalase !== false;
+    const addTuslah = showTuslah ? Math.max(0, Number(s.jasaRacik || 0)) : 0;
+    const addEmbalase = showEmbalase ? Math.max(0, Number(s.embalase || 0)) : 0;
     _markPosCartMutated(cart);
-    cart.biaya_servis = (Number(cart.biaya_servis || 0)) + Number(s.jasaRacik || 0);
-    cart.biaya_embalase = (Number(cart.biaya_embalase || 0)) + Number(s.embalase || 0);
+    cart.biaya_servis = showTuslah ? (Math.max(0, Number(cart.biaya_servis || 0)) + addTuslah) : 0;
+    cart.biaya_embalase = showEmbalase ? (Math.max(0, Number(cart.biaya_embalase || 0)) + addEmbalase) : 0;
     if (s.dokterNama) cart.dokter_nama = s.dokterNama;
     if (s.pasienNama && (!cart.pelanggan_nama || cart.pelanggan_nama === 'Pasien Umum')) cart.pelanggan_nama = s.pasienNama;
     if (s.noResep) cart.kode_eksternal = s.noResep;
@@ -11921,7 +11950,11 @@
 
     _savePosCartsSafe();
     ONSStore.closeModal();
-    global.toast('Racikan ' + racikanLabel + ' berhasil dimasukkan ke Keranjang Kasir (+ ' + addedCount + ' bahan FEFO, Tuslah & Embalase)!', 'ok');
+    const feeLabelParts = [];
+    if (showTuslah && addTuslah > 0) feeLabelParts.push('Tuslah');
+    if (showEmbalase && addEmbalase > 0) feeLabelParts.push('Embalase');
+    const feeSuffix = feeLabelParts.length ? (', ' + feeLabelParts.join(' & ')) : '';
+    global.toast('Racikan ' + racikanLabel + ' berhasil dimasukkan ke Keranjang Kasir (+ ' + addedCount + ' bahan FEFO' + feeSuffix + ')!', 'ok');
     global.renderActiveView();
   };
 
@@ -12053,6 +12086,7 @@
 
   // Expose racikan dialog and active cart helper to window
   global.getPosActiveCart = getPosActiveCart;
+  global.computePosCartTotals = computePosCartTotals;
   global._calcPosCartProductNetRev = _calcPosCartProductNetRev;
   global.posModalRacikanState = posModalRacikanState;
   global.renderPosModalRacikanDialog = renderPosModalRacikanDialog;
