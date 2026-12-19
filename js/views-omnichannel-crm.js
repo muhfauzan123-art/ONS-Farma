@@ -715,7 +715,52 @@
       _crmLastLoadedTs = Date.now();
       stAfter.crmKontak = cRes.items || [];
       stAfter.antrianNotif = qRes.items || [];
-      if (stAfter.activeView === 'crm-wa' && typeof global.renderActiveView === 'function') global.renderActiveView();
+      if (stAfter.activeView === 'crm-wa' && typeof global.renderActiveView === 'function') {
+        let savedBlastSnap = null;
+        if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+          const blastElBefore = document.getElementById('blastPesanTxt');
+          if (blastElBefore) {
+            const curVal = String(blastElBefore.value || '');
+            const defaultVal = String(blastElBefore.defaultValue || '');
+            const isFocused = Boolean(document.activeElement && document.activeElement === blastElBefore);
+            if (isFocused || curVal !== defaultVal) {
+              savedBlastSnap = {
+                value: curVal,
+                isFocused,
+                selectionStart: typeof blastElBefore.selectionStart === 'number' ? blastElBefore.selectionStart : null,
+                selectionEnd: typeof blastElBefore.selectionEnd === 'number' ? blastElBefore.selectionEnd : null,
+                selectionDirection: blastElBefore.selectionDirection || undefined,
+                scrollTop: typeof blastElBefore.scrollTop === 'number' ? blastElBefore.scrollTop : 0,
+                scrollLeft: typeof blastElBefore.scrollLeft === 'number' ? blastElBefore.scrollLeft : 0
+              };
+            }
+          }
+        }
+        global.renderActiveView();
+        if (savedBlastSnap && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+          const blastElAfter = document.getElementById('blastPesanTxt');
+          if (blastElAfter) {
+            blastElAfter.value = savedBlastSnap.value;
+            if (typeof blastElAfter.scrollTop === 'number') blastElAfter.scrollTop = savedBlastSnap.scrollTop;
+            if (typeof blastElAfter.scrollLeft === 'number') blastElAfter.scrollLeft = savedBlastSnap.scrollLeft;
+            if (savedBlastSnap.isFocused && typeof blastElAfter.focus === 'function') {
+              try { blastElAfter.focus(); } catch (_) {}
+            }
+            if (savedBlastSnap.selectionStart !== null && savedBlastSnap.selectionEnd !== null && typeof blastElAfter.setSelectionRange === 'function') {
+              try {
+                if (savedBlastSnap.selectionDirection) {
+                  blastElAfter.setSelectionRange(savedBlastSnap.selectionStart, savedBlastSnap.selectionEnd, savedBlastSnap.selectionDirection);
+                } else {
+                  blastElAfter.setSelectionRange(savedBlastSnap.selectionStart, savedBlastSnap.selectionEnd);
+                }
+              } catch (_) {}
+            }
+            if (global.ONSViewsOmniCrm && typeof global.ONSViewsOmniCrm.refreshBlastManualList === 'function') {
+              global.ONSViewsOmniCrm.refreshBlastManualList();
+            }
+          }
+        }
+      }
     } catch (e) {
       renderCrmWaView._autoFetched = false;
       const stErr = S() && S().AppState;

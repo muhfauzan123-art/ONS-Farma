@@ -750,9 +750,9 @@
   let wizardStep = 1;
   let importObatBuffer = [];
   let _importObatResumeState = null;
-  function _computeImportObatSig(items, createStok) {
+  function _computeImportObatSig(items, createStok, targetCab) {
     const st = S() && S().AppState;
-    const br = String((st && st.cabangId) || '').trim();
+    const br = String(targetCab || (st && st.cabangId) || '').trim();
     const list = Array.isArray(items) ? items : [];
     return `${br}|${createStok ? 1 : 0}|${list.length}|${JSON.stringify(list)}`;
   }
@@ -1271,24 +1271,147 @@
     const localMeta = _readJsonLs('ONS_ADJ_META_V1', {});
     const st = S() && S().AppState;
     const cloudMeta = (st && st.sharedSync && st.sharedSync.adj_meta) || {};
+    const curCab = String((st && st.cabangId) || '').trim();
+    const isAll = curCab.toUpperCase() === 'ALL';
+    const byBr = (st && st.sharedSync && st.sharedSync.adj_meta_by_branch && typeof st.sharedSync.adj_meta_by_branch === 'object' && !Array.isArray(st.sharedSync.adj_meta_by_branch))
+      ? st.sharedSync.adj_meta_by_branch
+      : null;
+    const mergedByBr = {};
+    if (byBr) {
+      if (isAll) {
+        Object.keys(byBr).forEach((bk) => {
+          const bMap = byBr[bk];
+          if (bMap && typeof bMap === 'object' && !Array.isArray(bMap)) {
+            Object.keys(bMap).forEach((mk) => {
+              const mv = bMap[mk];
+              mergedByBr[mk] = (mv && typeof mv === 'object' && !Array.isArray(mv) && !mv.cabang_id)
+                ? Object.assign({}, mv, { cabang_id: bk })
+                : mv;
+            });
+          }
+        });
+      } else if (curCab && byBr[curCab] && typeof byBr[curCab] === 'object' && !Array.isArray(byBr[curCab])) {
+        Object.assign(mergedByBr, byBr[curCab]);
+      }
+    }
     return Object.assign(
       {},
+      mergedByBr,
       (cloudMeta && typeof cloudMeta === 'object' && !Array.isArray(cloudMeta)) ? cloudMeta : {},
       (localMeta && typeof localMeta === 'object' && !Array.isArray(localMeta)) ? localMeta : {}
     );
   }
-  function _saveAdjMetaMap(metaMap) {
+  function _buildAdjMetaBranchSlice(safeMap, targetCab, st) {
+    const curCab = String((st && st.cabangId) || '').trim();
+    const isAll = curCab.toUpperCase() === 'ALL';
+    const batchCabById = new Map();
+    (Array.isArray(st && st.stokBatch) ? st.stokBatch : []).forEach((b) => {
+      if (b && b.id_batch && b.cabang_id && String(b.cabang_id).trim().toUpperCase() !== 'ALL') {
+        batchCabById.set(String(b.id_batch), String(b.cabang_id).trim());
+      }
+    });
+    const mutasiCabById = new Map();
+    (Array.isArray(st && st.mutasiStok) ? st.mutasiStok : []).forEach((m) => {
+      if (!m || !m.id_mutasi) return;
+      const rawMc = String(m.cabang_id || (m.id_batch ? batchCabById.get(String(m.id_batch)) : '') || '').trim();
+      if (rawMc && rawMc.toUpperCase() !== 'ALL') {
+        mutasiCabById.set(String(m.id_mutasi), rawMc);
+      }
+    });
+    const byBr = (st && st.sharedSync && st.sharedSync.adj_meta_by_branch && typeof st.sharedSync.adj_meta_by_branch === 'object' && !Array.isArray(st.sharedSync.adj_meta_by_branch))
+      ? st.sharedSync.adj_meta_by_branch
+      : null;
+    const sharedBranchByKey = new Map();
+    if (byBr) {
+      Object.keys(byBr).forEach((bk) => {
+        const bObj = byBr[bk];
+        if (!bObj || typeof bObj !== 'object' || Array.isArray(bObj)) return;
+        Object.keys(bObj).forEach((mk) => {
+          sharedBranchByKey.set(mk, bk);
+        });
+      });
+    }
+    const slice = {};
+    Object.keys(safeMap || {}).forEach((k) => {
+      const val = safeMap[k];
+      const valCab = (val && typeof val === 'object' && !Array.isArray(val) && val.cabang_id && String(val.cabang_id).trim().toUpperCase() !== 'ALL')
+        ? String(val.cabang_id).trim()
+        : '';
+      const kCab = valCab || mutasiCabById.get(k) || sharedBranchByKey.get(k) || '';
+      if (kCab) {
+        if (kCab === targetCab) slice[k] = val;
+      } else if (!isAll) {
+        slice[k] = val;
+      }
+    });
+    return slice;
+  }
+  async function _saveAdjMetaMap(metaMap, targetCab) {
     if (_isPreviewReadOnlyInv(false)) return false;
-    const safeMap = (metaMap && typeof metaMap === 'object' && !Array.isArray(metaMap)) ? Object.assign({}, metaMap) : {};
-    _writeJsonLs('ONS_ADJ_META_V1', safeMap);
     const st = S() && S().AppState;
+    const stCab = String((st && st.cabangId) || '').trim();
+    const rawTgt = String(targetCab || '').trim();
+    const resolvedCab = (rawTgt && rawTgt.toUpperCase() !== 'ALL')
+      ? rawTgt
+      : ((stCab && stCab.toUpperCase() !== 'ALL') ? _resolveNonAllBranchInv(st, stCab) : '');
+    if (!resolvedCab || resolvedCab.toUpperCase() === 'ALL') {
+      throw new Error('Mode Semua Cabang (ALL): pilih cabang spesifik sebelum menyinkronkan catatan penyesuaian stok.');
+    }
+    const safeMap = (metaMap && typeof metaMap === 'object' && !Array.isArray(metaMap)) ? Object.assign({}, metaMap) : {};
+    const ls = global.localStorage;
+    const prevLsRaw = ls ? ls.getItem('ONS_ADJ_META_V1') : null;
+    const hadShared = Boolean(st && st.sharedSync && typeof st.sharedSync === 'object');
+    const prevSharedObj = st ? st.sharedSync : undefined;
+    const hadAdjKey = hadShared && Object.prototype.hasOwnProperty.call(st.sharedSync, 'adj_meta');
+    let prevAdjVal;
+    if (hadAdjKey) {
+      try { prevAdjVal = JSON.parse(JSON.stringify(st.sharedSync.adj_meta)); } catch (_) { prevAdjVal = st.sharedSync.adj_meta; }
+    }
+    const hadAdjByBrKey = hadShared && Object.prototype.hasOwnProperty.call(st.sharedSync, 'adj_meta_by_branch');
+    let prevAdjByBrVal;
+    if (hadAdjByBrKey) {
+      try { prevAdjByBrVal = JSON.parse(JSON.stringify(st.sharedSync.adj_meta_by_branch)); } catch (_) { prevAdjByBrVal = st.sharedSync.adj_meta_by_branch; }
+    }
+    const rollbackAdjMeta = () => {
+      try {
+        if (ls) {
+          if (prevLsRaw === null) ls.removeItem('ONS_ADJ_META_V1');
+          else ls.setItem('ONS_ADJ_META_V1', prevLsRaw);
+        }
+      } catch (_) {}
+      if (st) {
+        if (!hadShared) {
+          st.sharedSync = prevSharedObj;
+        } else {
+          if (hadAdjKey) st.sharedSync.adj_meta = prevAdjVal;
+          else delete st.sharedSync.adj_meta;
+          if (hadAdjByBrKey) st.sharedSync.adj_meta_by_branch = prevAdjByBrVal;
+          else delete st.sharedSync.adj_meta_by_branch;
+        }
+      }
+    };
+    const branchSlice = _buildAdjMetaBranchSlice(safeMap, resolvedCab, st);
+    _writeJsonLs('ONS_ADJ_META_V1', safeMap);
     if (st) {
       if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
       st.sharedSync.adj_meta = safeMap;
+      if (!st.sharedSync.adj_meta_by_branch || typeof st.sharedSync.adj_meta_by_branch !== 'object' || Array.isArray(st.sharedSync.adj_meta_by_branch)) {
+        st.sharedSync.adj_meta_by_branch = {};
+      }
+      st.sharedSync.adj_meta_by_branch[resolvedCab] = branchSlice;
     }
     if (typeof global.onsSyncSharedList === 'function') {
-      global.onsSyncSharedList('adj_meta', safeMap, 'replace');
+      try {
+        const res = await global.onsSyncSharedList('adj_meta', branchSlice, 'replace', { cabang_id: resolvedCab, throwOnError: true });
+        if (res && res.ok === false) {
+          throw new Error(res.error || res.message || 'Gagal menyinkronkan catatan penyesuaian stok.');
+        }
+      } catch (err) {
+        rollbackAdjMeta();
+        throw err;
+      }
     }
+    return true;
   }
   function _renderInvRekapFooter(keyId, titleText, items) {
     const isCollapsed = Boolean(invRekapCollapsed[keyId]);
@@ -3636,6 +3759,8 @@
                 ? _renderMasterPajakSubTab()
                 : _renderMasterObatSubTab(seeCost, allMeta, filtered))))));
 
+    const isAllModeSuhu = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+
     return `<div class="space-y-4 ons-view-enter">
       ${subTabHeader}
       ${subHeroBanner}
@@ -3806,6 +3931,8 @@
         : (kontakTab === 'dokter'
           ? _renderMasterDokterSubTab()
           : _renderMasterSalesSubTab()));
+
+    const isAllModeSuhu = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
 
     return `<div class="space-y-4 ons-view-enter">
       ${subTabHeader}
@@ -4454,12 +4581,13 @@
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button type="button" onclick="window.submitMasterSales('${S().escJs(idSales || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan</button>
+        <button type="button" id="btnSaveMasterSales" onclick="window.submitMasterSales('${S().escJs(idSales || '')}')" class="ons-btn ons-btn-emerald text-xs">Simpan</button>
       </div>
     </div>`, '460px');
   };
 
   global.submitMasterSales = async (idSales) => {
+    if (_isPreviewReadOnlyInv()) return false;
     if (!_canWriteSalesInv()) {
       global.toast('Anda tidak memiliki izin menyimpan data Sales/Pelayan.', 'warn');
       return false;
@@ -4488,6 +4616,14 @@
         created_at: new Date().toISOString()
       });
     }
+    const saveBtn = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById('btnSaveMasterSales')
+      : null;
+    const prevBtnTxt = saveBtn ? saveBtn.textContent : '';
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan...';
+    }
     try {
       await _saveSalesStaffList(list, { throwOnError: true });
       S().closeModal();
@@ -4498,6 +4634,11 @@
       const msg = (e && e.message) ? String(e.message) : 'Koneksi terganggu';
       global.toast('Gagal menyimpan daftar sales ke server (perubahan dibatalkan): ' + msg, 'err');
       return false;
+    } finally {
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = prevBtnTxt || 'Simpan';
+      }
     }
   };
 
@@ -5255,51 +5396,59 @@
     }
   };
   global.addSelectedObatToDefecta = () => {
-    if (_isPreviewReadOnlyInv()) return;
+    if (_isPreviewReadOnlyInv()) return false;
     if (!masterSelectedIds.size) return global.toast('Pilih minimal 1 produk terlebih dahulu.', 'warn');
     const st = S().AppState;
     const obts = (st.masterObat || []).filter((o) => masterSelectedIds.has(String(o.id_obat || '').trim()));
     if (!obts.length) return global.toast('Produk terpilih tidak ditemukan.', 'warn');
-    const plans = _readLocalList(PLANS_KEY);
-    let addedCount = 0;
-    obts.forEach((o) => {
-      const sId = String(o.id_obat || '').trim();
-      const s = S().getSellableStok(o.id_obat);
-      const baseQty = S().calcSuggestedOrderQty ? Math.max(1, Number(S().calcSuggestedOrderQty(o, s) || 1)) : 1;
-      const baseSat = String(o.satuan_1 || o.satuan_dasar || 'PCS').trim() || 'PCS';
-      const baseHpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
-      const exist = plans.find((p) => String(p.id_obat || '').trim() === sId && String(p.satuan || baseSat).trim().toLowerCase() === baseSat.toLowerCase());
-      if (exist) {
-        const existFaktor = Math.max(1, Number(exist.faktor_konversi || 1));
-        const addQty = existFaktor > 1 ? Math.max(1, Math.ceil(baseQty / existFaktor)) : baseQty;
-        exist.kuantitas = Number(exist.kuantitas || 0) + addQty;
-        if (!exist.satuan) exist.satuan = baseSat;
-        if (!exist.satuan_dasar_obat) exist.satuan_dasar_obat = baseSat;
-        if (!exist.faktor_konversi) exist.faktor_konversi = existFaktor;
-        exist.selected = true;
-      } else {
-        plans.unshift({
-          id_plan: 'PLN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
-          id_obat: o.id_obat,
-          nama_produk: o.nama_dagang,
-          jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
-          nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
-          kuantitas: baseQty,
-          satuan: baseSat,
-          satuan_dasar_obat: baseSat,
-          faktor_konversi: 1,
-          hpp_dasar: baseHpp,
-          harga_beli: baseHpp,
-          keterangan: 'Pilihan Massal Master Obat',
-          selected: true
-        });
-      }
-      addedCount++;
+    const isAllMode = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+    return _runWithResolvedPlanBranch(st, { preferScope: 'defecta', title: 'Pilih Cabang Tujuan Rencana Pembelian' }, (targetCab) => {
+      const plans = _readLocalList(PLANS_KEY);
+      let addedCount = 0;
+      obts.forEach((o) => {
+        const sId = String(o.id_obat || '').trim();
+        const s = _getScopedSellableStokInv(st, o.id_obat, targetCab);
+        const baseQty = S().calcSuggestedOrderQty ? Math.max(1, Number(S().calcSuggestedOrderQty(o, s) || 1)) : 1;
+        const baseSat = String(o.satuan_1 || o.satuan_dasar || 'PCS').trim() || 'PCS';
+        const baseHpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
+        const exist = plans.find((p) => String(p.id_obat || '').trim() === sId && String(p.satuan || baseSat).trim().toLowerCase() === baseSat.toLowerCase() && (!isAllMode || String(p.cabang_id || '').trim() === targetCab));
+        if (exist) {
+          const existFaktor = Math.max(1, Number(exist.faktor_konversi || 1));
+          const addQty = existFaktor > 1 ? Math.max(1, Math.ceil(baseQty / existFaktor)) : baseQty;
+          exist.kuantitas = Number(exist.kuantitas || 0) + addQty;
+          if (!exist.satuan) exist.satuan = baseSat;
+          if (!exist.satuan_dasar_obat) exist.satuan_dasar_obat = baseSat;
+          if (!exist.faktor_konversi) exist.faktor_konversi = existFaktor;
+          exist.cabang_id = targetCab;
+          exist.selected = true;
+        } else {
+          plans.unshift({
+            id_plan: 'PLN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+            cabang_id: targetCab,
+            id_obat: o.id_obat,
+            nama_produk: o.nama_dagang,
+            jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
+            nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
+            kuantitas: baseQty,
+            satuan: baseSat,
+            satuan_dasar_obat: baseSat,
+            faktor_konversi: 1,
+            hpp_dasar: baseHpp,
+            harga_beli: baseHpp,
+            keterangan: 'Pilihan Massal Master Obat',
+            selected: true
+          });
+        }
+        addedCount++;
+      });
+      return _writeLocalList(PLANS_KEY, plans, {
+        onSuccess: () => {
+          masterSelectedIds.clear();
+          if (global.toast) global.toast(`${addedCount} produk dimasukkan ke Rencana Pembelian (Defecta / SP).`, 'ok');
+          global.renderActiveView();
+        }
+      });
     });
-    _writeLocalList(PLANS_KEY, plans);
-    masterSelectedIds.clear();
-    if (global.toast) global.toast(`${addedCount} produk dimasukkan ke Rencana Pembelian (Defecta / SP).`, 'ok');
-    global.renderActiveView();
   };
   function _snapshotMasterObatFields(items, keys) {
     return (items || []).map((item) => {
@@ -7994,6 +8143,10 @@
 
                 <div id="wInitBatchBox" class="hidden p-4">
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    ${String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL' ? `<div>
+                      <label class="font-bold block mb-1" for="wInitBatchCabang">Cabang Tujuan Stok <span class="text-red-500">*</span></label>
+                      ${_renderAllBranchExplicitSelectHtmlInv('wInitBatchCabang', '', '-- Pilih Cabang --')}
+                    </div>` : ''}
                     <div>
                       <label class="font-semibold block mb-1" for="wBatchPbf">Distributor / PBF</label>
                       <input id="wBatchPbf" list="wPbfDatalist" class="${inpCls}" value="${S().esc(o.pbf_utama || '')}" placeholder="Pilih / ketik nama PBF"/>
@@ -8759,10 +8912,22 @@
       const hBes = satBes ? (rawHBes > 0 ? rawHBes : (rasioBesar > 1 ? hUmum * rasioBesar : 0)) : 0;
 
       // Cek optional initial Batch + PBF (hanya untuk Pemilik / APJ)
+      const stWiz = S().AppState || {};
+      const stCabWiz = String(stWiz.cabangId || '').trim();
+      const isAllModeWiz = stCabWiz.toUpperCase() === 'ALL';
       const initBatchChk = document.getElementById('wInitBatchChk');
       const withInitBatch = seeCostSave && Boolean(initBatchChk && initBatchChk.checked);
       let initBatchData = null;
       if (withInitBatch) {
+        let initBatchCab = '';
+        if (isAllModeWiz) {
+          initBatchCab = val('wInitBatchCabang');
+          if (!initBatchCab || initBatchCab.toUpperCase() === 'ALL') {
+            return hlErr('wInitBatchCabang', 'Mode Semua Cabang (ALL): pilih cabang tujuan stok batch awal terlebih dahulu.');
+          }
+        } else {
+          initBatchCab = _resolveNonAllBranchInv(stWiz, stCabWiz);
+        }
         const noBatch = val('wInitNoBatch');
         const rawEd = val('wInitEd');
         const normEd = typeof S().normalizeDateIso === 'function' ? S().normalizeDateIso(rawEd) : rawEd.slice(0, 10);
@@ -8783,7 +8948,7 @@
           });
           if (!okEd) return;
         }
-        initBatchData = { no_batch: noBatch, tgl_kadaluarsa: normEd, qty_sisa: qtyIn, pbf_name: pbfBatch, no_faktur_pbf: fakturBatch };
+        initBatchData = { cabang_id: initBatchCab, no_batch: noBatch, tgl_kadaluarsa: normEd, qty_sisa: qtyIn, pbf_name: pbfBatch, no_faktur_pbf: fakturBatch };
       }
 
       if (hppVal > 0 && hUmum < hppVal) {
@@ -8880,6 +9045,7 @@
           String(s.nama_pbf || s.nama_supplier || '').trim().toLowerCase() === pbfName.toLowerCase()
         ) : null;
         await API().callApi('stok.addBatch', {
+          cabang_id: initBatchData.cabang_id,
           id_obat: savedId,
           no_batch: initBatchData.no_batch,
           tgl_kadaluarsa: initBatchData.tgl_kadaluarsa,
@@ -9098,6 +9264,8 @@
     if (!_canWriteObatInv()) {
       return global.toast('Hanya Pemilik / APJ atau staf dengan izin Master Obat yang berhak melakukan import data obat.', 'warn');
     }
+    const stImpOpen = S().AppState || {};
+    const isAllModeImpOpen = String(stImpOpen.cabangId || '').trim().toUpperCase() === 'ALL';
     importObatBuffer = [];
     _importObatResumeState = null;
     S().openModal(`<div class="p-6 space-y-4 text-xs">
@@ -9222,7 +9390,7 @@
         <input id="impObatFile" type="file" accept=".xlsx,.csv" class="ons-input w-full cursor-pointer" onchange="window.parseImportObatFile(this.files[0])"/>
         
         <label class="flex items-start gap-2.5 p-2.5 rounded-lg border cursor-pointer select-none" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-          <input type="checkbox" id="chkCreateStokAwal" checked class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"/>
+          <input type="checkbox" id="chkCreateStokAwal" checked onchange="const sel=document.getElementById('impObatCabangSel');if(sel)sel.disabled=!this.checked;" class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4"/>
           <div class="space-y-0.5">
             <div class="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
               <span>&#128230; Otomatis Buat Stok Awal di Gudang (Batch &amp; Kartu Stok FEFO)</span>
@@ -9232,6 +9400,10 @@
             </div>
           </div>
         </label>
+        ${isAllModeImpOpen ? `<div id="impObatCabangWrap" class="p-2.5 rounded-lg border space-y-1" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+          <label class="font-bold block text-xs" for="impObatCabangSel">Cabang Tujuan Stok Awal (wajib bila ada stok_awal &gt; 0) *</label>
+          ${_renderAllBranchExplicitSelectHtmlInv('impObatCabangSel', '', '-- Pilih Cabang --')}
+        </div>` : ''}
       </div>
 
       <!-- Preview Box -->
@@ -9649,7 +9821,29 @@
       }
     }
     const chkStok = document.getElementById('chkCreateStokAwal');
-    const createStok = chkStok ? chkStok.checked : true;
+    const createStok = chkStok ? Boolean(chkStok.checked) : true;
+    const hasPositiveStokAwal = importObatBuffer.some((it) => it && Number(it.stok_awal || 0) > 0);
+    const stImp = S().AppState || {};
+    const stCabImp = String(stImp.cabangId || '').trim();
+    const isAllModeImp = stCabImp.toUpperCase() === 'ALL';
+    const impCabEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById('impObatCabangSel')
+      : null;
+    let targetCabImp = '';
+    if (isAllModeImp) {
+      const pickedImpCab = impCabEl ? String(impCabEl.value || '').trim() : '';
+      if (createStok && hasPositiveStokAwal) {
+        if (!pickedImpCab || pickedImpCab.toUpperCase() === 'ALL') {
+          global.toast('Mode Semua Cabang (ALL): pilih cabang tujuan stok awal terlebih dahulu sebelum mengimport produk dengan stok awal > 0.', 'warn');
+          return false;
+        }
+        targetCabImp = pickedImpCab;
+      } else {
+        targetCabImp = (pickedImpCab && pickedImpCab.toUpperCase() !== 'ALL') ? pickedImpCab : '';
+      }
+    } else {
+      targetCabImp = _resolveNonAllBranchInv(stImp, stCabImp);
+    }
     const btnSubmit = document.getElementById('btnSubmitImportObat');
     const previewBox = document.getElementById('impObatPreview');
     const fileInput = document.getElementById('impObatFile');
@@ -9714,7 +9908,7 @@
       return outChunks;
     })();
     const totalChunks = chunks.length;
-    const sig = _computeImportObatSig(importObatBuffer, createStok);
+    const sig = _computeImportObatSig(importObatBuffer, createStok, targetCabImp);
     const canResume = Boolean(
       _importObatResumeState
       && _importObatResumeState.sig === sig
@@ -9748,6 +9942,7 @@
     }
     if (fileInput) fileInput.disabled = true;
     if (chkStok) chkStok.disabled = true;
+    if (impCabEl) impCabEl.disabled = true;
 
     // Tampilkan Kontainer Progres Live
     if (previewBox) {
@@ -9823,7 +10018,9 @@
       // Smart Retry: otomatis coba ulang hingga 3x jika server sedang sibuk (503 / lock timeout)
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {
-          const res = await API().callApi('obat.bulkImport', { items: chunkItems, create_stok_awal: createStok }, { isWrite: true });
+          const bulkPayload = { items: chunkItems, create_stok_awal: createStok };
+          if (targetCabImp) bulkPayload.cabang_id = targetCabImp;
+          const res = await API().callApi('obat.bulkImport', bulkPayload, { isWrite: true });
           const ins = res.inserted !== undefined ? res.inserted : 0;
           const upd = res.updated !== undefined ? res.updated : 0;
           const stk = res.stock_batches_created !== undefined ? res.stock_batches_created : 0;
@@ -9887,6 +10084,7 @@
         }
         if (fileInput) fileInput.disabled = false;
         if (chkStok) chkStok.disabled = false;
+        if (impCabEl && (!chkStok || chkStok.checked)) impCabEl.disabled = false;
         const partialMsg = totalProcessed > 0
           ? `Sebagian data (${totalProcessed} item) sudah berhasil masuk.`
           : 'Belum ada batch yang selesai penuh.';
@@ -11147,6 +11345,8 @@
         </div>
       </div>`;
 
+    const isAllModeSuhu = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+
     return `<div class="space-y-4 ons-view-enter">
       ${subTabHeader}
       ${subHeroBanner}
@@ -11554,6 +11754,8 @@
     const hasKulkasAlarm = latestKulkas && (Number(latestKulkas.suhu_celcius || 0) < 2 || Number(latestKulkas.suhu_celcius || 0) > 8);
     const hasRuanganAlarm = latestRuangan && (Number(latestRuangan.suhu_celcius || 0) > 30 || Number(latestRuangan.suhu_celcius || 0) < 15);
 
+    const isAllModeSuhu = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+
     return `<div class="space-y-4 ons-view-enter">
       <!-- Sub-Tab Navigation Bar & Filter Bulan -->
       <div class="ons-card p-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -11695,6 +11897,10 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end pt-1">
+          ${isAllModeSuhu ? `<div class="sm:col-span-6 lg:col-span-2">
+            <label for="suhuCabangInp" class="font-semibold block mb-1">Cabang *</label>
+            ${_renderAllBranchExplicitSelectHtmlInv('suhuCabangInp', '', '-- Pilih Cabang --')}
+          </div>` : ''}
           <div class="sm:col-span-6 lg:col-span-2">
             <label for="suhuKategoriInp" class="font-semibold block mb-1">Kategori *</label>
             <select id="suhuKategoriInp" class="ons-select font-bold w-full" onchange="window.handleSuhuKategoriChange(this.value)">
@@ -11731,7 +11937,7 @@
             <input id="suhuHumInp" type="number" min="0" max="100" step="1" value="${suhuActiveKategori === 'ruangan' ? '60' : (latestKulkas ? Number(latestKulkas.kelembapan || 55) : '55')}" class="ons-input font-mono-num text-sm w-full"/>
           </div>
 
-          <div class="sm:col-span-12 lg:col-span-2">
+          <div class="sm:col-span-12 ${isAllModeSuhu ? 'lg:col-span-12' : 'lg:col-span-2'}">
             <label for="suhuKorektifInp" class="font-semibold block mb-1">Tindakan Korektif</label>
             <input id="suhuKorektifInp" class="ons-input w-full" placeholder="Opsional (wajib bila deviasi)"/>
           </div>
@@ -11882,6 +12088,20 @@
   global.submitTemperatureLog = async () => {
     if (_isPreviewReadOnlyInv()) return false;
     try {
+      const st = S().AppState || {};
+      const stCab = String(st.cabangId || '').trim();
+      let targetCab = '';
+      if (stCab.toUpperCase() === 'ALL') {
+        const cabEl = document.getElementById('suhuCabangInp');
+        const pickedCab = cabEl ? String(cabEl.value || '').trim() : '';
+        if (!pickedCab || pickedCab.toUpperCase() === 'ALL') {
+          throw new Error('Mode Semua Cabang (ALL): pilih cabang terlebih dahulu sebelum mencatat log suhu.');
+        }
+        targetCab = pickedCab;
+      } else {
+        targetCab = _resolveNonAllBranchInv(st, stCab);
+      }
+
       const katEl = document.getElementById('suhuKategoriInp');
       const unitEl = document.getElementById('suhuUnitInp');
       const shiftEl = document.getElementById('suhuShiftInp');
@@ -11901,6 +12121,7 @@
       const tindakan = (korEl && korEl.value ? korEl.value : '').trim();
 
       const res = await API().callApi('coldchain.log', {
+        cabang_id: targetCab,
         kategori,
         id_kulkas: unit,
         waktu_shift: shift,
@@ -11918,8 +12139,10 @@
         isAlarm ? 'warn' : 'ok'
       );
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
+      return true;
     } catch (e) {
       global.toast(e.message, 'err');
+      return false;
     }
   };
 
@@ -12604,27 +12827,45 @@
       const penyebab = (document.getElementById('adjPenyebabInp') || {}).value || 'Penyesuaian Manual';
       const note = ((document.getElementById('adjNoteInp') || {}).value || '').trim() || penyebab;
       const bObj = (S().AppState.stokBatch || []).find((b) => b.id_batch === idBatch);
+      const branchCheck = _resolveOpnameEntriesBranchInv(S().AppState, [{ id_batch: idBatch }]);
+      if (!branchCheck.ok) {
+        global.toast(branchCheck.error, 'warn');
+        return false;
+      }
+      let targetCab = branchCheck.cabangId;
       const oObj = bObj ? (S().AppState.masterObat || []).find((o) => o.id_obat === bObj.id_obat) : null;
       const namaObat = oObj ? oObj.nama_dagang : (bObj ? bObj.no_batch : 'Batch');
       const sat = oObj ? (oObj.satuan_1 || oObj.satuan_dasar || 'unit') : 'unit';
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penyesuaian Stok:\nUbah stok fisik "' + namaObat + '" (Batch: ' + (bObj ? bObj.no_batch : '-') + ') menjadi ' + qtyFisik + ' ' + sat + '?\nPenyebab: ' + penyebab))) return;
       const res = await API().callApi('stok.opnameSave', {
+        cabang_id: targetCab,
         is_adjustment: true,
         penyebab,
         catatan: note,
         entries: [{ id_batch: idBatch, qty_fisik: qtyFisik, penyebab, catatan: note, alasan: note }]
       }, { isWrite: true });
+      if (res && Array.isArray(res.mutasi) && res.mutasi[0] && res.mutasi[0].cabang_id && String(res.mutasi[0].cabang_id).trim().toUpperCase() !== 'ALL') {
+        targetCab = String(res.mutasi[0].cabang_id).trim();
+      }
       const userObj = S().AppState.user || {};
-      const metaEntry = { penyebab, catatan: note, petugas: userObj.nama_lengkap || 'Pemilik' };
+      const metaEntry = { penyebab, catatan: note, petugas: userObj.nama_lengkap || 'Pemilik', cabang_id: targetCab };
       const metaMap = _getAdjMetaMerged();
       if (Array.isArray(res && res.mutasi)) {
         res.mutasi.forEach((m) => {
           if (m && m.id_mutasi && (!m.id_batch || m.id_batch === idBatch)) metaMap[m.id_mutasi] = metaEntry;
         });
       }
-      _saveAdjMetaMap(metaMap);
+      let adjMetaOk = true;
+      try {
+        await _saveAdjMetaMap(metaMap, targetCab);
+      } catch (metaErr) {
+        adjMetaOk = false;
+        global.toast('Stok batch tersimpan, namun gagal menyinkronkan catatan penyesuaian: ' + ((metaErr && metaErr.message) || metaErr), 'err');
+      }
       S().closeModal();
-      global.toast('Penyesuaian stok berhasil disimpan (' + (res.adjusted || 1) + ' batch)!', 'ok');
+      if (adjMetaOk) {
+        global.toast('Penyesuaian stok berhasil disimpan (' + (res.adjusted || 1) + ' batch)!', 'ok');
+      }
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       const refreshedMeta = _getAdjMetaMerged();
       let changedPostSync = false;
@@ -12633,8 +12874,14 @@
           if (res && res.ref_id) { refreshedMeta[m.id_mutasi] = metaEntry; changedPostSync = true; }
         }
       });
-      if (changedPostSync) _saveAdjMetaMap(refreshedMeta);
-      return true;
+      if (changedPostSync) {
+        try {
+          await _saveAdjMetaMap(refreshedMeta, targetCab);
+        } catch (metaErr2) {
+          global.toast('Gagal menyinkronkan catatan penyesuaian lanjutan: ' + ((metaErr2 && metaErr2.message) || metaErr2), 'err');
+        }
+      }
+      return adjMetaOk;
     } catch (e) {
       global.toast(e.message, 'err');
       return false;
@@ -14002,7 +14249,7 @@
               <span class="font-bold text-slate-800 dark:text-slate-100">${S().esc(ls.nama_obat)}</span>
               <span class="text-[10px] text-amber-600 dark:text-amber-400 font-bold font-mono-num">${ls.qty || 1}x dicari</span>
               <span class="text-[10px] text-slate-400 font-mono-num">${S().esc(ls.tanggal || '')}</span>
-              <button type="button" onclick="window.addLostSaleToPurchasePlan('${S().escJs(ls.nama_obat)}', ${Number(ls.qty || 1)})" class="ons-btn ons-btn-emerald text-[10px] py-0.5 px-1.5 font-bold shadow-sm" title="Tambahkan langsung ke Rencana Pembelian SP">+ Rencana SP</button>
+              <button type="button" onclick="window.addLostSaleToPurchasePlan('${S().escJs(ls.nama_obat)}', ${Number(ls.qty || 1)}, '${S().escJs((ls.cabang_id && String(ls.cabang_id).trim().toUpperCase() !== 'ALL') ? String(ls.cabang_id).trim() : '')}')" class="ons-btn ons-btn-emerald text-[10px] py-0.5 px-1.5 font-bold shadow-sm" title="Tambahkan langsung ke Rencana Pembelian SP">+ Rencana SP</button>
             </span>
           `).join('')}
         </div>
@@ -14124,7 +14371,7 @@
                 const fc = forecastMap[o.id_obat] || { avg_harian: 0, lead_time_hari: 3, reorder_point: sMinVal || 0, rekomendasi_order: 1, dos: 0 };
                 const qtyOrder = getOrderQty(o);
                 const sedangDipesan = Number(pendingOrderMap[o.id_obat] || 0);
-                const inPlan = (_readLocalList(PLANS_KEY) || []).find((p) => p.id_obat === o.id_obat);
+                const inPlan = (_readLocalList(PLANS_KEY) || []).find((p) => p.id_obat === o.id_obat && (String((st && st.cabangId) || '').trim().toUpperCase() !== 'ALL' || !defectaTargetCabang || String(p.cabang_id || '').trim() === defectaTargetCabang));
                 const jenisSp = _resolveDefectaJenisSp(o);
                 const sMin = sMinVal !== null ? sMinVal : '-';
                 const sMax = sMaxVal !== null ? sMaxVal : '-';
@@ -14798,7 +15045,81 @@
     return [];
   }
 
-  function _writeLocalList(key, arr) {
+  function _resolvePlanTargetBranchSyncInv(st, opts) {
+    const o = opts || {};
+    const expCab = String(o.explicitCab || '').trim();
+    if (expCab && expCab.toUpperCase() !== 'ALL') return expCab;
+    const activeBranches = _getActiveNonAllBranchesInv(st);
+    if (activeBranches.length === 1) return activeBranches[0];
+    const readDomVal = (id) => {
+      if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return '';
+      const el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    };
+    const domOrder = o.preferScope === 'plan'
+      ? [readDomVal('planTargetCabangSel'), planTargetCabang, readDomVal('defectaTargetCabangSel'), defectaTargetCabang]
+      : [readDomVal('defectaTargetCabangSel'), defectaTargetCabang, readDomVal('planTargetCabangSel'), planTargetCabang];
+    for (let i = 0; i < domOrder.length; i++) {
+      const c = String(domOrder[i] || '').trim();
+      if (c && c.toUpperCase() !== 'ALL') return c;
+    }
+    if (o.idObat) {
+      const inf = _inferObatBranchInv(st, o.idObat);
+      if (!inf.hasUnknown && inf.branches.size === 1) {
+        return Array.from(inf.branches)[0];
+      }
+    }
+    return '';
+  }
+
+  async function _promptPlanBranchThenRunInv(title, runWithCabFn) {
+    let pickedCab = '';
+    const dlgOk = await window.onsConfirmDialog({
+      tone: 'primary',
+      title: title || 'Pilih Cabang Tujuan Rencana Pembelian',
+      message: `<div class="text-left space-y-2"><div class="text-xs">Mode Semua Cabang (ALL) aktif. Pilih cabang spesifik untuk mencatat item Rencana Pembelian ini:</div><div><label class="text-xs font-bold block mb-1" for="planPickCabangSel">Cabang Tujuan *</label>${_renderAllBranchExplicitSelectHtmlInv('planPickCabangSel', '', '-- Pilih Cabang --')}</div></div>`,
+      confirmText: 'Lanjutkan',
+      cancelText: 'Batal',
+      onConfirm: () => {
+        if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+          const sel = document.getElementById('planPickCabangSel');
+          if (sel) pickedCab = String(sel.value || '').trim();
+        }
+      }
+    });
+    if (!dlgOk) return false;
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      const selPost = document.getElementById('planPickCabangSel');
+      if (selPost) pickedCab = String(selPost.value || '').trim();
+    }
+    if (!pickedCab || pickedCab.toUpperCase() === 'ALL') {
+      if (typeof global.toast === 'function') {
+        global.toast('Mode Semua Cabang (ALL): pilih cabang tujuan terlebih dahulu.', 'warn');
+      }
+      return false;
+    }
+    return runWithCabFn(pickedCab);
+  }
+
+  function _runWithResolvedPlanBranch(st, opts, runWithCabFn) {
+    const stCab = String((st && st.cabangId) || '').trim();
+    if (stCab.toUpperCase() !== 'ALL') {
+      return runWithCabFn(_resolveNonAllBranchInv(st, stCab));
+    }
+    const picked = _resolvePlanTargetBranchSyncInv(st, opts);
+    if (picked) {
+      return runWithCabFn(picked);
+    }
+    if (!(opts && opts.requireSelectorOnly) && typeof window.onsConfirmDialog === 'function') {
+      return _promptPlanBranchThenRunInv(opts && opts.title, runWithCabFn);
+    }
+    if (typeof global.toast === 'function') {
+      global.toast((opts && opts.missingMsg) || 'Mode Semua Cabang (ALL): pilih cabang tujuan rencana pembelian terlebih dahulu.', 'warn');
+    }
+    return false;
+  }
+
+  function _writeLocalList(key, arr, syncOpts) {
     if (key === PLANS_KEY && _isPreviewReadOnlyInv()) {
       return false;
     }
@@ -14810,11 +15131,139 @@
     }
     try {
       const cleanArr = Array.isArray(arr) ? arr : [];
-      if (global.localStorage) global.localStorage.setItem(key, JSON.stringify(cleanArr));
-      if (key === PLANS_KEY && typeof global.onsSyncSharedList === 'function') {
-        global.onsSyncSharedList('purchase_plans', cleanArr, 'replace');
+      if (key !== PLANS_KEY) {
+        if (global.localStorage) global.localStorage.setItem(key, JSON.stringify(cleanArr));
+        if (syncOpts && typeof syncOpts.onSuccess === 'function') syncOpts.onSuccess();
+        return true;
       }
-      return true;
+      const st = S() && S().AppState;
+      const curCab = String((st && st.cabangId) || '').trim();
+      const isAllMode = curCab.toUpperCase() === 'ALL';
+      const ls = global.localStorage;
+      const prevRaw = ls ? ls.getItem(PLANS_KEY) : null;
+      let prevArr = [];
+      try {
+        const parsedPrev = prevRaw ? JSON.parse(prevRaw) : [];
+        if (Array.isArray(parsedPrev)) prevArr = parsedPrev;
+      } catch (_) {}
+      const hadPrevShared = Boolean(st && st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, 'purchase_plans'));
+      let prevSharedVal;
+      if (hadPrevShared) {
+        try { prevSharedVal = JSON.parse(JSON.stringify(st.sharedSync.purchase_plans)); } catch (_) { prevSharedVal = st.sharedSync.purchase_plans; }
+      }
+      const rollbackPlans = () => {
+        try {
+          if (ls) {
+            if (prevRaw === null) ls.removeItem(PLANS_KEY);
+            else ls.setItem(PLANS_KEY, prevRaw);
+          }
+        } catch (_) {}
+        if (st) {
+          if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
+          if (hadPrevShared) st.sharedSync.purchase_plans = prevSharedVal;
+          else delete st.sharedSync.purchase_plans;
+        }
+        if (typeof global.renderActiveView === 'function') global.renderActiveView();
+      };
+
+      let normalizedArr = cleanArr;
+      const nextByBr = new Map();
+      let singleTargetCab = '';
+      if (isAllMode) {
+        for (let i = 0; i < cleanArr.length; i++) {
+          const it = cleanArr[i];
+          const brK = String((it && it.cabang_id) || '').trim();
+          if (!brK || brK.toUpperCase() === 'ALL') {
+            if (typeof global.toast === 'function') {
+              global.toast('Mode Semua Cabang (ALL): setiap item Rencana Pembelian harus memiliki cabang target spesifik.', 'err');
+            }
+            if (syncOpts && typeof syncOpts.onError === 'function') syncOpts.onError(new Error('Item rencana tanpa cabang_id'));
+            return false;
+          }
+          if (!nextByBr.has(brK)) nextByBr.set(brK, []);
+          nextByBr.get(brK).push(Object.assign({}, it, { cabang_id: brK }));
+        }
+      } else {
+        singleTargetCab = _resolveNonAllBranchInv(st, curCab);
+        normalizedArr = cleanArr.map((it) => (
+          it && typeof it === 'object' && (!it.cabang_id || String(it.cabang_id).trim().toUpperCase() === 'ALL')
+            ? Object.assign({}, it, { cabang_id: singleTargetCab })
+            : it
+        ));
+      }
+
+      if (ls) ls.setItem(PLANS_KEY, JSON.stringify(normalizedArr));
+      if (typeof global.onsSyncSharedList !== 'function') {
+        if (syncOpts && typeof syncOpts.onSuccess === 'function') syncOpts.onSuccess();
+        return true;
+      }
+
+      if (st) {
+        if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
+        if (!Array.isArray(st.sharedSync.purchase_plans) && prevArr.length) {
+          st.sharedSync.purchase_plans = prevArr.slice();
+        }
+      }
+
+      const syncTasks = [];
+      if (isAllMode) {
+        const affectedBranches = new Set(nextByBr.keys());
+        prevArr.forEach((it) => {
+          const pBr = String((it && it.cabang_id) || '').trim();
+          if (pBr && pBr.toUpperCase() !== 'ALL') affectedBranches.add(pBr);
+        });
+        if (Array.isArray(prevSharedVal)) {
+          prevSharedVal.forEach((it) => {
+            const sBr = String((it && it.cabang_id) || '').trim();
+            if (sBr && sBr.toUpperCase() !== 'ALL') affectedBranches.add(sBr);
+          });
+        }
+        affectedBranches.forEach((brK) => {
+          const branchArr = nextByBr.get(brK) || [];
+          syncTasks.push(
+            Promise.resolve()
+              .then(() => global.onsSyncSharedList('purchase_plans', branchArr, 'replace', { cabang_id: brK, throwOnError: true }))
+              .then((res) => {
+                if (res && res.ok === false) {
+                  throw new Error(res.error || res.message || ('Sinkronisasi purchase_plans ditolak untuk cabang ' + brK));
+                }
+                return res;
+              })
+          );
+        });
+      } else {
+        syncTasks.push(
+          Promise.resolve()
+            .then(() => global.onsSyncSharedList('purchase_plans', normalizedArr, 'replace', { cabang_id: singleTargetCab, throwOnError: true }))
+            .then((res) => {
+              if (res && res.ok === false) {
+                throw new Error(res.error || res.message || 'Sinkronisasi purchase_plans ditolak.');
+              }
+              return res;
+            })
+        );
+      }
+
+      if (!syncTasks.length) {
+        if (syncOpts && typeof syncOpts.onSuccess === 'function') syncOpts.onSuccess();
+        return true;
+      }
+
+      return Promise.allSettled(syncTasks).then((results) => {
+        const rejected = results.find((r) => r.status === 'rejected');
+        if (rejected) {
+          const err = rejected.reason;
+          rollbackPlans();
+          const msg = (err && err.message) ? String(err.message) : 'Koneksi terganggu';
+          if (typeof global.toast === 'function') {
+            global.toast('Gagal menyinkronkan Rencana Pembelian ke server (perubahan dibatalkan): ' + msg, 'err');
+          }
+          if (syncOpts && typeof syncOpts.onError === 'function') syncOpts.onError(err);
+          return false;
+        }
+        if (syncOpts && typeof syncOpts.onSuccess === 'function') syncOpts.onSuccess();
+        return true;
+      });
     } catch (e) {
       return false;
     }
@@ -15544,6 +15993,8 @@
         </div>
       </div>`;
 
+    const isAllModeSuhu = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+
     return `<div class="space-y-4 ons-view-enter">
       ${subTabHeader}
       ${subHeroBanner}
@@ -15612,7 +16063,9 @@
                 </thead>
                 <tbody>
                   ${filteredPlans.length ? filteredPlans.map((p) => {
-                    const sisaStok = p.id_obat ? S().getSellableStok(p.id_obat) : 0;
+                    const isAllPlanRow = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+                    const pCab = (p.cabang_id && String(p.cabang_id).trim().toUpperCase() !== 'ALL') ? String(p.cabang_id).trim() : '';
+                    const sisaStok = p.id_obat ? _getScopedSellableStokInv(st, p.id_obat, pCab) : 0;
                     const pbfs = st.supplierPbf || [];
                     const obPlan = (p.id_obat && Array.isArray(st.masterObat)) ? st.masterObat.find((m) => m.id_obat === p.id_obat) : null;
                     const curPlanSat = String(p.satuan || (obPlan && (obPlan.satuan_1 || obPlan.satuan_dasar)) || 'Unit').trim();
@@ -15624,7 +16077,7 @@
                     return `<tr>
                       <td><input type="checkbox" aria-label="Pilih ${S().esc(p.nama_produk)}" ${p.selected ? 'checked' : ''} onchange="window.togglePlanSelected('${S().escJs(p.id_plan)}', this.checked)"/></td>
                       <td>
-                        <div class="font-bold text-xs">${S().esc(p.nama_produk)}</div>
+                        <div class="font-bold text-xs">${S().esc(p.nama_produk)}${isAllPlanRow && pCab ? ` <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono-num text-[10px]">${S().esc(pCab)}</span>` : ''}</div>
                         <div class="text-[10px]" style="color:var(--ons-text-soft)">${S().esc(curPlanSat)}${planFaktor > 1 ? ` (= ${Number(p.kuantitas || 1) * planFaktor} ${S().esc(planBaseSat)})` : ''} &bull; Subtotal: <b class="font-mono-num">${seeCostReturTab ? S().rp(Number(p.kuantitas || 0) * Number(p.harga_beli || 0)) : '*** Terbatas'}</b></div>
                       </td>
                       <td>
@@ -16526,58 +16979,65 @@
     global.renderActiveView();
   };
 
-  global.addObatToPurchasePlan = (idObat, qtyCustom, keterangan, goToPlan) => {
-    if (_isPreviewReadOnlyInv()) return;
+  global.addObatToPurchasePlan = (idObat, qtyCustom, keterangan, goToPlan, explicitCab) => {
+    if (_isPreviewReadOnlyInv()) return false;
     const st = S().AppState;
     const sId = String(idObat != null ? idObat : '').trim();
     const o = (st.masterObat || []).find((m) => String(m.id_obat).trim() === sId);
     if (!o) return global.toast('Produk tidak ditemukan di katalog.', 'warn');
-    const plans = _readLocalList(PLANS_KEY);
-    const s = S().getSellableStok(o.id_obat);
-    const du = _resolveDefectaUnitMeta(o);
-    const duFaktor = Math.max(1, Number(du.faktor || 1));
-    const baseSug = S().calcSuggestedOrderQty ? Math.max(1, Number(S().calcSuggestedOrderQty(o, s) || 1)) : 1;
-    const defaultQty = qtyCustom !== undefined
-      ? Math.max(1, Number(qtyCustom))
-      : Math.max(1, Math.ceil(baseSug / duFaktor));
-    const exist = plans.find((p) => String(p.id_obat).trim() === sId && String(p.satuan || '').trim().toLowerCase() === String(du.sat || '').trim().toLowerCase());
-    if (exist) {
-      const existFaktor = Math.max(1, Number(exist.faktor_konversi || duFaktor || 1));
-      const addQty = existFaktor !== duFaktor
-        ? Math.max(1, Math.ceil((defaultQty * duFaktor) / existFaktor))
-        : defaultQty;
-      exist.kuantitas = Number(exist.kuantitas || 0) + addQty;
-      if (!exist.faktor_konversi) exist.faktor_konversi = existFaktor;
-      if (!exist.satuan_dasar_obat) exist.satuan_dasar_obat = du.baseSat;
-      exist.selected = true;
-      if (keterangan) exist.keterangan = keterangan;
-    } else {
-      plans.unshift({
-        id_plan: 'PLN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
-        id_obat: o.id_obat,
-        nama_produk: o.nama_dagang,
-        jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
-        nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
-        kuantitas: defaultQty,
-        satuan: du.sat,
-        satuan_dasar_obat: du.baseSat,
-        faktor_konversi: du.faktor,
-        hpp_dasar: du.baseHpp,
-        harga_beli: du.hppUnit,
-        keterangan: keterangan || 'Rencana dari Defecta',
-        selected: true
+    const isAllMode = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+    return _runWithResolvedPlanBranch(st, { explicitCab, idObat: sId, preferScope: 'defecta', title: 'Pilih Cabang Tujuan Rencana Pembelian' }, (targetCab) => {
+      const plans = _readLocalList(PLANS_KEY);
+      const s = _getScopedSellableStokInv(st, o.id_obat, targetCab);
+      const du = _resolveDefectaUnitMeta(o);
+      const duFaktor = Math.max(1, Number(du.faktor || 1));
+      const baseSug = S().calcSuggestedOrderQty ? Math.max(1, Number(S().calcSuggestedOrderQty(o, s) || 1)) : 1;
+      const defaultQty = qtyCustom !== undefined
+        ? Math.max(1, Number(qtyCustom))
+        : Math.max(1, Math.ceil(baseSug / duFaktor));
+      const exist = plans.find((p) => String(p.id_obat).trim() === sId && String(p.satuan || '').trim().toLowerCase() === String(du.sat || '').trim().toLowerCase() && (!isAllMode || String(p.cabang_id || '').trim() === targetCab));
+      if (exist) {
+        const existFaktor = Math.max(1, Number(exist.faktor_konversi || duFaktor || 1));
+        const addQty = existFaktor !== duFaktor
+          ? Math.max(1, Math.ceil((defaultQty * duFaktor) / existFaktor))
+          : defaultQty;
+        exist.kuantitas = Number(exist.kuantitas || 0) + addQty;
+        if (!exist.faktor_konversi) exist.faktor_konversi = existFaktor;
+        if (!exist.satuan_dasar_obat) exist.satuan_dasar_obat = du.baseSat;
+        exist.cabang_id = targetCab;
+        exist.selected = true;
+        if (keterangan) exist.keterangan = keterangan;
+      } else {
+        plans.unshift({
+          id_plan: 'PLN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
+          cabang_id: targetCab,
+          id_obat: o.id_obat,
+          nama_produk: o.nama_dagang,
+          jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
+          nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
+          kuantitas: defaultQty,
+          satuan: du.sat,
+          satuan_dasar_obat: du.baseSat,
+          faktor_konversi: du.faktor,
+          hpp_dasar: du.baseHpp,
+          harga_beli: du.hppUnit,
+          keterangan: keterangan || 'Rencana dari Defecta',
+          selected: true
+        });
+      }
+      return _writeLocalList(PLANS_KEY, plans, {
+        onSuccess: () => {
+          global.toast(o.nama_dagang + ' dimasukkan ke Rencana Pembelian.', 'ok');
+          if (goToPlan) global.navigateView('faktur', 'rencana');
+          else global.renderActiveView();
+        }
       });
-    }
-    _writeLocalList(PLANS_KEY, plans);
-    global.toast(o.nama_dagang + ' dimasukkan ke Rencana Pembelian.', 'ok');
-    if (goToPlan) global.navigateView('faktur', 'rencana');
-    else global.renderActiveView();
+    });
   };
 
   global.pullLowStockToPlans = () => {
-    if (_isPreviewReadOnlyInv()) return;
+    if (_isPreviewReadOnlyInv()) return false;
     const st = S().AppState;
-    const plans = _readLocalList(PLANS_KEY);
     const { forecastMap } = _computeDefectaForecastMeta(st);
     const candidates = (st.masterObat || []).filter((o) => {
       const fc = forecastMap[o.id_obat];
@@ -16585,82 +17045,99 @@
     });
     if (!candidates.length) {
       global.toast('Semua produk masih berstok aman (tidak ada item kritis/defecta).', 'info');
-      return;
+      return false;
     }
-    let added = 0;
-    candidates.forEach((o) => {
-      if (!plans.some((p) => p.id_obat === o.id_obat)) {
-        const du = _resolveDefectaUnitMeta(o);
-        const qtyOrd = _getDefectaOrderQty(st, o, forecastMap);
-        const hppBase = Number(o.hpp_terakhir || o.hpp_avg || 0);
-        plans.push({
-          id_plan: 'PLN-' + Date.now() + '-' + added + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
-          id_obat: o.id_obat,
-          nama_produk: o.nama_dagang,
-          jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
-          nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
-          kuantitas: qtyOrd,
-          satuan: du.sat,
-          satuan_dasar_obat: du.baseSat,
-          faktor_konversi: du.faktor,
-          hpp_dasar: hppBase,
-          harga_beli: Math.round(hppBase * du.faktor),
-          keterangan: 'Rekomendasi Defecta',
-          selected: true
-        });
-        added++;
-      }
+    const isAllMode = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+    return _runWithResolvedPlanBranch(st, { preferScope: 'plan', title: 'Pilih Cabang Tujuan Penarikan Defecta' }, (targetCab) => {
+      const plans = _readLocalList(PLANS_KEY);
+      let added = 0;
+      candidates.forEach((o) => {
+        if (!plans.some((p) => p.id_obat === o.id_obat && (!isAllMode || String(p.cabang_id || '').trim() === targetCab))) {
+          const du = _resolveDefectaUnitMeta(o);
+          const qtyOrd = _getDefectaOrderQty(st, o, forecastMap);
+          const hppBase = Number(o.hpp_terakhir || o.hpp_avg || 0);
+          plans.push({
+            id_plan: 'PLN-' + Date.now() + '-' + added + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
+            cabang_id: targetCab,
+            id_obat: o.id_obat,
+            nama_produk: o.nama_dagang,
+            jenis_sp: _resolvePlanJenisSp(o.golongan_bpom),
+            nama_supplier: o.pbf_utama || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Reguler'),
+            kuantitas: qtyOrd,
+            satuan: du.sat,
+            satuan_dasar_obat: du.baseSat,
+            faktor_konversi: du.faktor,
+            hpp_dasar: hppBase,
+            harga_beli: Math.round(hppBase * du.faktor),
+            keterangan: 'Rekomendasi Defecta',
+            selected: true
+          });
+          added++;
+        }
+      });
+      return _writeLocalList(PLANS_KEY, plans, {
+        onSuccess: () => {
+          global.toast(added ? `${added} item rekomendasi Defecta ditambahkan ke Rencana Pembelian.` : 'Semua item Defecta sudah ada di Rencana Pembelian.', added ? 'ok' : 'info');
+          global.renderActiveView();
+        }
+      });
     });
-    _writeLocalList(PLANS_KEY, plans);
-    global.toast(added ? `${added} item rekomendasi Defecta ditambahkan ke Rencana Pembelian.` : 'Semua item Defecta sudah ada di Rencana Pembelian.', added ? 'ok' : 'info');
-    global.renderActiveView();
   };
 
-  global.addLostSaleToPurchasePlan = (namaObat, qty) => {
-    if (_isPreviewReadOnlyInv()) return;
+  global.addLostSaleToPurchasePlan = (namaObat, qty, explicitCab) => {
+    if (_isPreviewReadOnlyInv()) return false;
     const st = S().AppState;
-    const plans = _readLocalList(PLANS_KEY);
     const cleanName = String(namaObat || '').trim();
-    if (!cleanName) return;
-    const ob = (st.masterObat || []).find((m) => (m.nama_dagang || '').toLowerCase() === cleanName.toLowerCase()) ||
-               (st.masterObat || []).find((m) => (m.nama_dagang || '').toLowerCase().includes(cleanName.toLowerCase()));
-    const pbfName = (ob && ob.pbf_utama) || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Rekanan');
-    const q = Math.max(1, Number(qty || 1));
-    const hpp = Number((ob && (ob.hpp_terakhir || ob.hpp_avg)) || 10000);
-    const jenisSp = ob ? _resolvePlanJenisSp(ob.golongan_bpom) : 'REGULER';
+    if (!cleanName) return false;
+    const isAllMode = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+    return _runWithResolvedPlanBranch(st, { explicitCab, preferScope: 'defecta', title: 'Pilih Cabang Tujuan Rencana Lost Sales' }, (targetCab) => {
+      const plans = _readLocalList(PLANS_KEY);
+      const ob = (st.masterObat || []).find((m) => (m.nama_dagang || '').toLowerCase() === cleanName.toLowerCase()) ||
+                 (st.masterObat || []).find((m) => (m.nama_dagang || '').toLowerCase().includes(cleanName.toLowerCase()));
+      const pbfName = (ob && ob.pbf_utama) || ((st.supplierPbf && st.supplierPbf[0] && st.supplierPbf[0].nama_pbf) || 'PBF Rekanan');
+      const q = Math.max(1, Number(qty || 1));
+      const hpp = Number((ob && (ob.hpp_terakhir || ob.hpp_avg)) || 10000);
+      const jenisSp = ob ? _resolvePlanJenisSp(ob.golongan_bpom) : 'REGULER';
 
-    const existing = plans.find((p) => (p.nama_produk || '').toLowerCase() === cleanName.toLowerCase());
-    if (existing) {
-      existing.kuantitas = Number(existing.kuantitas || 0) + (q * 5);
-      existing.selected = true;
-    } else {
-      plans.push({
-        id_plan: 'PLN-LOST-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
-        id_obat: ob ? ob.id_obat : ('CUSTOM-' + Math.random().toString(36).slice(2, 6).toUpperCase()),
-        nama_produk: ob ? ob.nama_dagang : cleanName,
-        jenis_sp: jenisSp,
-        nama_supplier: pbfName,
-        kuantitas: Math.max(5, q * 5),
-        satuan: (ob && ob.satuan_dasar) || 'Unit',
-        harga_beli: hpp,
-        keterangan: 'Kebutuhan Pasien dari Penjualan Tertolak (Lost Sales)',
-        selected: true
+      const existing = plans.find((p) => (p.nama_produk || '').toLowerCase() === cleanName.toLowerCase() && (!isAllMode || String(p.cabang_id || '').trim() === targetCab));
+      if (existing) {
+        existing.kuantitas = Number(existing.kuantitas || 0) + (q * 5);
+        existing.cabang_id = targetCab;
+        existing.selected = true;
+      } else {
+        plans.push({
+          id_plan: 'PLN-LOST-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
+          cabang_id: targetCab,
+          id_obat: ob ? ob.id_obat : ('CUSTOM-' + Math.random().toString(36).slice(2, 6).toUpperCase()),
+          nama_produk: ob ? ob.nama_dagang : cleanName,
+          jenis_sp: jenisSp,
+          nama_supplier: pbfName,
+          kuantitas: Math.max(5, q * 5),
+          satuan: (ob && ob.satuan_dasar) || 'Unit',
+          harga_beli: hpp,
+          keterangan: 'Kebutuhan Pasien dari Penjualan Tertolak (Lost Sales)',
+          selected: true
+        });
+      }
+      return _writeLocalList(PLANS_KEY, plans, {
+        onSuccess: () => {
+          global.toast('"' + cleanName + '" berhasil ditambahkan ke Rencana Pembelian SP!', 'ok');
+          fakturTab = 'rencana';
+          rencanaSubMode = 'RENCANA';
+          global.renderActiveView();
+        }
       });
-    }
-    _writeLocalList(PLANS_KEY, plans);
-    global.toast('"' + cleanName + '" berhasil ditambahkan ke Rencana Pembelian SP!', 'ok');
-    fakturTab = 'rencana';
-    rencanaSubMode = 'RENCANA';
-    global.renderActiveView();
+    });
   };
 
   global.togglePlanSelected = (idPlan, checked) => {
-    if (_isPreviewReadOnlyInv()) return;
+    if (_isPreviewReadOnlyInv()) return false;
     const plans = _readLocalList(PLANS_KEY);
     const target = plans.find((p) => p.id_plan === idPlan);
     if (target) target.selected = Boolean(checked);
-    _writeLocalList(PLANS_KEY, plans);
-    global.renderActiveView();
+    return _writeLocalList(PLANS_KEY, plans, {
+      onSuccess: () => global.renderActiveView()
+    });
   };
 
   function _filterPurchasePlansList(plans) {
@@ -16677,43 +17154,45 @@
   }
 
   global.toggleAllPlansSelected = (checked) => {
-    if (_isPreviewReadOnlyInv()) return;
+    if (_isPreviewReadOnlyInv()) return false;
     const plans = _readLocalList(PLANS_KEY);
     const visibleIds = new Set(_filterPurchasePlansList(plans).map((p) => p.id_plan));
     plans.forEach((p) => {
       if (visibleIds.has(p.id_plan)) p.selected = Boolean(checked);
     });
-    _writeLocalList(PLANS_KEY, plans);
-    global.renderActiveView();
+    return _writeLocalList(PLANS_KEY, plans, {
+      onSuccess: () => global.renderActiveView()
+    });
   };
 
   global.updatePurchasePlanField = (idPlan, field, val) => {
-    if (_isPreviewReadOnlyInv()) return;
+    if (_isPreviewReadOnlyInv()) return false;
     const plans = _readLocalList(PLANS_KEY);
     const target = plans.find((p) => p.id_plan === idPlan);
-    if (!target) return;
+    if (!target) return false;
     target[field] = (field === 'harga_beli' || field === 'kuantitas') ? (window.parseNumber ? window.parseNumber(val) : Number(val || 0)) : val;
     if (field === 'harga_beli') {
       const f = Math.max(1, Number(target.faktor_konversi || 1));
       target.hpp_dasar = f > 0 ? Math.round(Number(target.harga_beli || 0) / f) : Number(target.harga_beli || 0);
     }
-    _writeLocalList(PLANS_KEY, plans);
-    global.renderActiveView();
+    return _writeLocalList(PLANS_KEY, plans, {
+      onSuccess: () => global.renderActiveView()
+    });
   };
 
   global.changePurchasePlanUnit = (idPlan, satVal) => {
-    if (_isPreviewReadOnlyInv()) return;
+    if (_isPreviewReadOnlyInv()) return false;
     const st = S().AppState;
     const plans = _readLocalList(PLANS_KEY);
     const target = plans.find((p) => p.id_plan === idPlan);
-    if (!target) return;
+    if (!target) return false;
     const obRef = (target.id_obat && Array.isArray(st.masterObat)) ? st.masterObat.find((m) => m.id_obat === target.id_obat) : null;
     const sat = String(satVal || '').trim();
     const uOpts = (typeof S().getObatUnitOptions === 'function')
       ? S().getObatUnitOptions(obRef, sat, 1)
       : [{ satuan: sat || 'Unit', faktor: 1, baseSatuan: sat || 'Unit' }];
     const chosen = uOpts.find((u) => u.satuan.toLowerCase() === sat.toLowerCase()) || uOpts[0];
-    if (!chosen) return;
+    if (!chosen) return false;
     const oldF = Math.max(1, Number(target.faktor_konversi || 1));
     const oldHpp = Number(target.harga_beli || 0);
     const catBase = obRef ? Math.max(0, Number(obRef.hpp_terakhir || obRef.hpp_avg || 0)) : 0;
@@ -16726,53 +17205,62 @@
     target.faktor_konversi = newF;
     target.hpp_dasar = baseHpp;
     target.harga_beli = Math.round(baseHpp * newF);
-    _writeLocalList(PLANS_KEY, plans);
-    global.renderActiveView();
+    return _writeLocalList(PLANS_KEY, plans, {
+      onSuccess: () => global.renderActiveView()
+    });
   };
 
   global.removePurchasePlan = (idPlan) => {
-    if (_isPreviewReadOnlyInv()) return;
+    if (_isPreviewReadOnlyInv()) return false;
     const list = _readLocalList(PLANS_KEY);
     const target = list.find((p) => p.id_plan === idPlan);
-    _writeLocalList(PLANS_KEY, list.filter((p) => p.id_plan !== idPlan));
-    global.renderActiveView();
-    if (target && typeof global.toast === 'function') {
-      global.toast('"' + (target.nama_produk || target.nama_dagang || 'Obat') + '" dihapus dari rencana', 'info', 5000, {
-        undoLabel: 'Urungkan',
-        onUndo: () => {
-          if (_isPreviewReadOnlyInv()) return;
-          const cur = _readLocalList(PLANS_KEY);
-          cur.push(target);
-          _writeLocalList(PLANS_KEY, cur);
-          global.renderActiveView();
+    return _writeLocalList(PLANS_KEY, list.filter((p) => p.id_plan !== idPlan), {
+      onSuccess: () => {
+        global.renderActiveView();
+        if (target && typeof global.toast === 'function') {
+          global.toast('"' + (target.nama_produk || target.nama_dagang || 'Obat') + '" dihapus dari rencana', 'info', 5000, {
+            undoLabel: 'Urungkan',
+            onUndo: () => {
+              if (_isPreviewReadOnlyInv()) return false;
+              const cur = _readLocalList(PLANS_KEY);
+              cur.push(target);
+              return _writeLocalList(PLANS_KEY, cur, {
+                onSuccess: () => global.renderActiveView()
+              });
+            }
+          });
         }
-      });
-    }
+      }
+    });
   };
 
-  global.clearAllPurchasePlans = () => {
-    if (_isPreviewReadOnlyInv()) return;
+  global.clearAllPurchasePlans = async () => {
+    if (_isPreviewReadOnlyInv()) return false;
     const list = _readLocalList(PLANS_KEY);
     if (!list.length) {
       if (typeof global.toast === 'function') global.toast('Daftar Rencana Pembelian sudah kosong.', 'info');
-      return;
+      return false;
     }
-    window.onsConfirmDelete({
+    const confirmed = await window.onsConfirmDelete({
       title: 'Kosongkan Rencana Pengadaan',
       itemName: `${list.length} item usulan`,
       message: `Apakah Anda yakin ingin mengosongkan seluruh daftar Rencana Pembelian (<b>${list.length} item</b>)? Semua draf usulan pengadaan akan dibersihkan.`,
       confirmText: 'Ya, Kosongkan',
       cancelText: 'Tidak'
-    }, () => {
-      _writeLocalList(PLANS_KEY, []);
-      if (typeof global.toast === 'function') global.toast('Daftar Rencana Pembelian berhasil dikosongkan.', 'ok');
-      global.renderActiveView();
+    });
+    if (!confirmed) return false;
+    return _writeLocalList(PLANS_KEY, [], {
+      onSuccess: () => {
+        if (typeof global.toast === 'function') global.toast('Daftar Rencana Pembelian berhasil dikosongkan.', 'ok');
+        global.renderActiveView();
+      }
     });
   };
 
   global.openPenawaranSalesModal = () => {
     const st = S().AppState;
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const isAllMode = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
     const pbfs = st.supplierPbf || [];
     const obats = st.masterObat || [];
     S().openModal(`<div class="p-5 sm:p-6 space-y-3.5 text-xs">
@@ -16780,6 +17268,10 @@
         <h3 class="font-extrabold text-base">Tambah dari Penawaran Sales PBF</h3>
         <button type="button" onclick="window.ONSStore.closeModal()" aria-label="Tutup dialog" class="text-white/90 text-lg px-2">&times;</button>
       </div>
+      ${isAllMode ? `<div>
+        <label class="font-semibold block mb-1" for="psCabangSel">Cabang Tujuan Rencana *</label>
+        ${_renderAllBranchExplicitSelectHtmlInv('psCabangSel', planTargetCabang || '', '-- Pilih Cabang --')}
+      </div>` : ''}
       <div>
         <label class="font-semibold block mb-1">Pilih Produk Katalog (atau kosongkan untuk input bebas)</label>
         <select id="psObatSel" class="ons-select w-full text-xs" onchange="const opt=this.options[this.selectedIndex];if(opt&&opt.dataset.nama){document.getElementById('psNamaInp').value=opt.dataset.nama;const hEl=document.getElementById('psHargaInp');if(hEl)hEl.value=opt.dataset.hpp||'0';document.getElementById('psSatuanInp').value=opt.dataset.satuan||'Unit';if(opt.dataset.pbf)document.getElementById('psPbfSel').value=opt.dataset.pbf;}">
@@ -16812,7 +17304,7 @@
   };
 
   global.submitPenawaranSales = () => {
-    if (_isPreviewReadOnlyInv()) return;
+    if (_isPreviewReadOnlyInv()) return false;
     const idObat = (document.getElementById('psObatSel') || {}).value || '';
     const nama = String((document.getElementById('psNamaInp') || {}).value || '').trim();
     const pbf = (document.getElementById('psPbfSel') || {}).value || 'PBF Reguler';
@@ -16821,10 +17313,38 @@
     const qty = Math.max(1, Number((document.getElementById('psQtyInp') || {}).value || 1));
     const harga = Math.max(0, window.parseNumber ? window.parseNumber((document.getElementById('psHargaInp') || {}).value || 0) : Number((document.getElementById('psHargaInp') || {}).value || 0));
     const ket = (document.getElementById('psKetInp') || {}).value || 'Penawaran Sales';
-    if (!nama) return global.toast('Nama produk penawaran sales wajib diisi.', 'warn');
+    if (!nama) {
+      global.toast('Nama produk penawaran sales wajib diisi.', 'warn');
+      return false;
+    }
+    const st = S().AppState || {};
+    const stCab = String(st.cabangId || '').trim();
+    const isAllMode = stCab.toUpperCase() === 'ALL';
+    let targetCab = '';
+    if (isAllMode) {
+      const psCabEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+        ? document.getElementById('psCabangSel')
+        : null;
+      const planCabEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+        ? document.getElementById('planTargetCabangSel')
+        : null;
+      const rawPsCab = psCabEl
+        ? String(psCabEl.value || '').trim()
+        : String((planCabEl ? planCabEl.value : '') || planTargetCabang || '').trim();
+      const activeBrs = _getActiveNonAllBranchesInv(st);
+      if (rawPsCab && rawPsCab.toUpperCase() !== 'ALL') targetCab = rawPsCab;
+      else if (!psCabEl && activeBrs.length === 1) targetCab = activeBrs[0];
+      else {
+        global.toast('Mode Semua Cabang (ALL): pilih cabang tujuan rencana pembelian terlebih dahulu.', 'warn');
+        return false;
+      }
+    } else {
+      targetCab = _resolveNonAllBranchInv(st, stCab);
+    }
     const plans = _readLocalList(PLANS_KEY);
     plans.unshift({
       id_plan: 'PLN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
+      cabang_id: targetCab,
       id_obat: idObat || ('CUSTOM-' + Date.now().toString().slice(-4)),
       nama_produk: nama,
       jenis_sp: jenis,
@@ -16835,17 +17355,20 @@
       keterangan: ket,
       selected: true
     });
-    _writeLocalList(PLANS_KEY, plans);
-    S().closeModal();
-    global.toast(`${nama} masuk ke Rencana Pembelian.`, 'ok');
-    global.renderActiveView();
+    return _writeLocalList(PLANS_KEY, plans, {
+      onSuccess: () => {
+        S().closeModal();
+        global.toast(`${nama} masuk ke Rencana Pembelian.`, 'ok');
+        global.renderActiveView();
+      }
+    });
   };
 
   global.removeConvertedPlans = (planIds) => {
     const idSet = new Set((Array.isArray(planIds) ? planIds : []).map(String).filter(Boolean));
-    if (!idSet.size) return;
+    if (!idSet.size) return false;
     const plans = _readLocalList(PLANS_KEY);
-    _writeLocalList(PLANS_KEY, plans.filter((x) => !idSet.has(String(x.id_plan))));
+    return _writeLocalList(PLANS_KEY, plans.filter((x) => !idSet.has(String(x.id_plan))));
   };
 
   global.convertSinglePlanToSp = (idPlan) => {
@@ -16984,7 +17507,7 @@
     }
 
     if (convertedPlanIds.size > 0) {
-      _writeLocalList(PLANS_KEY, plans.filter((p) => !convertedPlanIds.has(String(p.id_plan))));
+      await _writeLocalList(PLANS_KEY, plans.filter((p) => !convertedPlanIds.has(String(p.id_plan))));
     }
     if (createdCount === groups.length) {
       global.toast(`Berhasil menerbitkan ${createdCount} Surat Pesanan resmi terpisah sesuai regulasi BPOM!`, 'ok');
@@ -17079,6 +17602,10 @@
       <div class="p-3.5 rounded-xl border space-y-2.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">
+            ${String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL' ? `<div>
+              <label class="font-bold block mb-1" for="ropCabangSel">Cabang Tujuan *</label>
+              ${_renderAllBranchExplicitSelectHtmlInv('ropCabangSel', planTargetCabang || '', '-- Pilih Cabang --')}
+            </div>` : ''}
             <div>
               <label class="font-bold block mb-1">Target Proteksi Stok</label>
               <select id="ropTargetDaysSel" class="ons-select w-auto text-xs py-1" onchange="window.openRopCalculatorModal(this.value, document.getElementById('ropBufferDaysSel')?.value)">
@@ -17188,9 +17715,32 @@
   };
 
   global.applyRopSuggestionsToPlans = (sugList) => {
-    if (_isPreviewReadOnlyInv()) return;
-    if (!Array.isArray(sugList) || !sugList.length) return;
+    if (_isPreviewReadOnlyInv()) return false;
+    if (!Array.isArray(sugList) || !sugList.length) return false;
     const st = S().AppState;
+    const stCab = String((st && st.cabangId) || '').trim();
+    const isAllMode = stCab.toUpperCase() === 'ALL';
+    let targetCab = '';
+    if (isAllMode) {
+      const ropCabEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+        ? document.getElementById('ropCabangSel')
+        : null;
+      const planCabEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+        ? document.getElementById('planTargetCabangSel')
+        : null;
+      const rawRopCab = ropCabEl
+        ? String(ropCabEl.value || '').trim()
+        : String((planCabEl ? planCabEl.value : '') || planTargetCabang || '').trim();
+      const activeBrs = _getActiveNonAllBranchesInv(st);
+      if (rawRopCab && rawRopCab.toUpperCase() !== 'ALL') targetCab = rawRopCab;
+      else if (!ropCabEl && activeBrs.length === 1) targetCab = activeBrs[0];
+      else {
+        global.toast('Mode Semua Cabang (ALL): pilih cabang tujuan terlebih dahulu sebelum menerapkan usulan ROP.', 'warn');
+        return false;
+      }
+    } else {
+      targetCab = _resolveNonAllBranchInv(st, stCab);
+    }
     const masterList = Array.isArray(st.masterObat) ? st.masterObat : [];
     const plans = _readLocalList(PLANS_KEY);
     const checks = document.querySelectorAll('.rop-row-check');
@@ -17206,7 +17756,7 @@
       const ob = masterList.find((m) => String(m.id_obat != null ? m.id_obat : '').trim() === sId) || null;
       const baseSat = String((ob && (ob.satuan_1 || ob.satuan_dasar)) || sug.satuan || 'Unit').trim() || 'Unit';
       const baseHpp = Number((sug.hpp !== undefined ? sug.hpp : (ob && (ob.hpp_terakhir || ob.hpp_avg))) || 0);
-      const ex = plans.find((p) => String(p.id_obat != null ? p.id_obat : '').trim() === sId);
+      const ex = plans.find((p) => String(p.id_obat != null ? p.id_obat : '').trim() === sId && (!isAllMode || String(p.cabang_id || '').trim() === targetCab));
 
       if (ex) {
         let exFaktor = Math.max(1, Number(ex.faktor_konversi || 1));
@@ -17219,10 +17769,12 @@
         if (!ex.faktor_konversi) ex.faktor_konversi = exFaktor;
         if (!ex.satuan_dasar_obat) ex.satuan_dasar_obat = baseSat;
         if (!ex.satuan) ex.satuan = baseSat;
+        ex.cabang_id = targetCab;
         ex.selected = true;
       } else {
         plans.unshift({
           id_plan: 'PLN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase(),
+          cabang_id: targetCab,
           id_obat: sug.id_obat,
           nama_produk: sug.nama || (ob && ob.nama_dagang) || '',
           jenis_sp: sug.jenisSp || (ob ? _resolvePlanJenisSp(ob.golongan_bpom) : 'REGULER'),
@@ -17242,14 +17794,17 @@
 
     if (!addedCount) {
       global.toast('Pilih minimal 1 item usulan ROP.', 'warn');
-      return;
+      return false;
     }
 
-    _writeLocalList(PLANS_KEY, plans);
-    S().closeModal();
-    global.toast(`${addedCount} usulan restok ROP berhasil ditambahkan ke Rencana Pembelian!`, 'ok');
-    global.setFakturTab('rencana');
-    global.renderActiveView();
+    return _writeLocalList(PLANS_KEY, plans, {
+      onSuccess: () => {
+        S().closeModal();
+        global.toast(`${addedCount} usulan restok ROP berhasil ditambahkan ke Rencana Pembelian!`, 'ok');
+        global.setFakturTab('rencana');
+        global.renderActiveView();
+      }
+    });
   };
 
   global.exportPurchasePlans = (fmt) => {
@@ -22490,7 +23045,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.183.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.184.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -22610,6 +23165,16 @@ ${el.outerHTML}
     applyNewObatPrice: (idObat) => 'applyNewObatPrice:' + (idObat || ''),
     deleteMasterObat: (idObat) => 'deleteMasterObat:' + (idObat || ''),
     submitSupplierPbf: (idPbf) => 'submitSupplierPbf:' + (idPbf || ''),
+    confirmDeleteMasterSupplier: (idPbf) => 'confirmDeleteMasterSupplier:' + (idPbf || ''),
+    submitMasterSales: (idSales) => 'submitMasterSales:' + (idSales || ''),
+    confirmDeleteMasterSales: (idSales) => 'confirmDeleteMasterSales:' + (idSales || ''),
+    submitMasterPelanggan: (idMember) => 'submitMasterPelanggan:' + (idMember || ''),
+    confirmDeleteMasterPelanggan: (idMember) => 'confirmDeleteMasterPelanggan:' + (idMember || ''),
+    submitMasterDokter: (idDokter) => 'submitMasterDokter:' + (idDokter || ''),
+    confirmDeleteMasterDokter: (idDokter) => 'confirmDeleteMasterDokter:' + (idDokter || ''),
+    quickAdjustHargaFromGrn: (idObat) => 'quickAdjustHargaFromGrn:' + (idObat || ''),
+    submitKontakImport: (kind) => 'submitKontakImport:' + (kind || ''),
+    syncAutoDetectGolonganBpom: () => 'syncAutoDetectGolonganBpom',
     submitTemperatureLog: () => 'submitTemperatureLog',
     submitColdChainLog: () => 'submitTemperatureLog'
   };

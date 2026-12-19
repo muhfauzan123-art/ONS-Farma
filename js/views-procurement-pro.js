@@ -247,10 +247,83 @@
     return false;
   }
 
+  function _getActiveNonAllBranchesProPreview(st) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const raw = (S() && typeof S().getActiveBranches === 'function')
+      ? (S().getActiveBranches() || [])
+      : ((st && Array.isArray(st.branchesList)) ? st.branchesList : []);
+    const out = [];
+    (Array.isArray(raw) ? raw : []).forEach((b) => {
+      const c = String(b || '').trim();
+      if (c && c.toUpperCase() !== 'ALL' && !out.includes(c)) out.push(c);
+    });
+    return out.length ? out : [defBr];
+  }
+
+  function _resolveSpPreviewSyncBranches(st) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const curCab = String((st && st.cabangId) || '').trim();
+    const isAll = !curCab || curCab.toUpperCase() === 'ALL';
+    const sess = API() && typeof API().getSession === 'function' ? API().getSession() : null;
+    const role = String(((st && st.user && st.user.role) || (sess && sess.user && sess.user.role) || '')).trim();
+    const isOwner = role === 'Pemilik';
+    const authCab = isAll ? defBr : curCab;
+    const targets = [authCab];
+    if (isOwner) {
+      if (!targets.includes(defBr)) targets.push(defBr);
+      _getActiveNonAllBranchesProPreview(st).forEach((b) => {
+        if (!targets.includes(b)) targets.push(b);
+      });
+      const byBr = st && st.sharedSync && st.sharedSync.sp_preview_config_by_branch;
+      if (byBr && typeof byBr === 'object' && !Array.isArray(byBr)) {
+        Object.keys(byBr).forEach((b) => {
+          const cleanB = String(b || '').trim();
+          if (cleanB && cleanB.toUpperCase() !== 'ALL' && !targets.includes(cleanB)) targets.push(cleanB);
+        });
+      }
+    }
+    return targets;
+  }
+
+  function _resolveCloudSpPreviewConfigObj(st) {
+    const shared = st && st.sharedSync;
+    if (!shared || typeof shared !== 'object') return null;
+    const curCab = String((st && st.cabangId) || '').trim();
+    const isAll = curCab.toUpperCase() === 'ALL';
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const primary = (shared.sp_preview_config && typeof shared.sp_preview_config === 'object' && !Array.isArray(shared.sp_preview_config) && Object.keys(shared.sp_preview_config).length)
+      ? shared.sp_preview_config
+      : null;
+    const byBr = (shared.sp_preview_config_by_branch && typeof shared.sp_preview_config_by_branch === 'object' && !Array.isArray(shared.sp_preview_config_by_branch))
+      ? shared.sp_preview_config_by_branch
+      : null;
+    if (!byBr) return primary;
+    if (!isAll) {
+      const brObj = (curCab && byBr[curCab] && typeof byBr[curCab] === 'object' && !Array.isArray(byBr[curCab]) && Object.keys(byBr[curCab]).length)
+        ? byBr[curCab]
+        : null;
+      if (primary && brObj) {
+        return String(brObj.updated_at || '') > String(primary.updated_at || '') ? brObj : primary;
+      }
+      return primary || brObj || null;
+    }
+    let winner = primary;
+    let winnerTime = String((primary && primary.updated_at) || '');
+    Object.keys(byBr).forEach((bk) => {
+      const cand = byBr[bk];
+      if (!cand || typeof cand !== 'object' || Array.isArray(cand) || !Object.keys(cand).length) return;
+      const candTime = String(cand.updated_at || '');
+      if (!winner || candTime > winnerTime || (candTime === winnerTime && bk === defBr)) {
+        winner = cand;
+        winnerTime = candTime;
+      }
+    });
+    return winner;
+  }
+
   function _resolveWinnerSpGlobalConfigRaw() {
     const st = S() && S().AppState;
-    const cloudObj = (st && st.sharedSync && st.sharedSync.sp_preview_config && typeof st.sharedSync.sp_preview_config === 'object')
-      ? st.sharedSync.sp_preview_config : null;
+    const cloudObj = _resolveCloudSpPreviewConfigObj(st);
     const localObj = readLocalSpPreviewConfigRaw();
     if (cloudObj && localObj) {
       const cTime = String(cloudObj.updated_at || '');
@@ -322,8 +395,7 @@
 
   function getSavedSpPresets() {
     const st = S() && S().AppState;
-    const cloudCfg = (st && st.sharedSync && st.sharedSync.sp_preview_config && typeof st.sharedSync.sp_preview_config === 'object')
-      ? st.sharedSync.sp_preview_config : null;
+    const cloudCfg = _resolveCloudSpPreviewConfigObj(st);
     const localCfg = readLocalSpPreviewConfigRaw();
     const hasCloudList = Boolean(cloudCfg && Array.isArray(cloudCfg.saved_presets));
     const hasLocalEmbedded = Boolean(localCfg && Array.isArray(localCfg.saved_presets));
@@ -369,6 +441,11 @@
     if (hadSharedConfigKey) {
       try { prevSharedConfigVal = JSON.parse(JSON.stringify(st.sharedSync.sp_preview_config)); } catch (_) { prevSharedConfigVal = st.sharedSync.sp_preview_config; }
     }
+    const hadSharedByBrKey = hadSharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, 'sp_preview_config_by_branch');
+    let prevSharedByBrVal;
+    if (hadSharedByBrKey) {
+      try { prevSharedByBrVal = JSON.parse(JSON.stringify(st.sharedSync.sp_preview_config_by_branch)); } catch (_) { prevSharedByBrVal = st.sharedSync.sp_preview_config_by_branch; }
+    }
 
     const rollbackPreviewPersist = () => {
       try {
@@ -382,14 +459,16 @@
       if (st) {
         if (!hadSharedSync) {
           st.sharedSync = prevSharedSyncObj;
-        } else if (hadSharedConfigKey) {
-          st.sharedSync.sp_preview_config = prevSharedConfigVal;
         } else {
-          delete st.sharedSync.sp_preview_config;
+          if (hadSharedConfigKey) st.sharedSync.sp_preview_config = prevSharedConfigVal;
+          else delete st.sharedSync.sp_preview_config;
+          if (hadSharedByBrKey) st.sharedSync.sp_preview_config_by_branch = prevSharedByBrVal;
+          else delete st.sharedSync.sp_preview_config_by_branch;
         }
       }
     };
 
+    const syncTargets = _resolveSpPreviewSyncBranches(st);
     const cleanPresets = sanitizeSpPreviewPresetList(presetList);
     writeLocalSpPreviewPresets(cleanPresets);
     const baseObj = (baseGlobalObj && typeof baseGlobalObj === 'object')
@@ -400,16 +479,30 @@
     if (st) {
       if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
       st.sharedSync.sp_preview_config = payload;
+      if (hadSharedByBrKey || (st.cabangId && String(st.cabangId).trim().toUpperCase() === 'ALL')) {
+        if (!st.sharedSync.sp_preview_config_by_branch || typeof st.sharedSync.sp_preview_config_by_branch !== 'object' || Array.isArray(st.sharedSync.sp_preview_config_by_branch)) {
+          st.sharedSync.sp_preview_config_by_branch = {};
+        }
+        syncTargets.forEach((tgtCab) => {
+          st.sharedSync.sp_preview_config_by_branch[tgtCab] = payload;
+        });
+      }
     }
     const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
     if (hasSession && API() && typeof API().callApi === 'function') {
       try {
-        await API().callApi('sync.saveSharedState', {
-          kv_key: 'sp_preview_config',
-          mode: 'replace',
-          items: payload,
-          cabang_id: (st && st.cabangId) || 'ONS-01'
-        }, { isWrite: true });
+        for (let i = 0; i < syncTargets.length; i++) {
+          const tgtCab = syncTargets[i];
+          const res = await API().callApi('sync.saveSharedState', {
+            kv_key: 'sp_preview_config',
+            mode: 'replace',
+            items: payload,
+            cabang_id: tgtCab
+          }, { isWrite: true });
+          if (res && res.ok === false) {
+            throw new Error(res.error || res.message || 'Gagal menyinkronkan konfigurasi preview SP.');
+          }
+        }
       } catch (err) {
         rollbackPreviewPersist();
         throw err;
@@ -1011,17 +1104,17 @@
                     <div class="flex flex-col gap-1 min-w-[210px]">
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
                         <span class="font-bold text-blue-600">Harga 1 (${S().esc(calc.sat1)}):</span>
-                        <input type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num font-bold py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH1)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_1',this.value)"/>
+                        <input id="paPriceInp_${S().esc(o.id_obat)}_harga_jual_1" data-pa-obat="${S().esc(o.id_obat)}" data-pa-field="harga_jual_1" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num font-bold py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH1)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_1',this.value,this)"/>
                       </label>
                       ${calc.valid2 ? `
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
                         <span class="font-bold text-emerald-600">Harga 2 (${S().esc(calc.sat2)}):</span>
-                        <input type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH2)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_2',this.value)"/>
+                        <input id="paPriceInp_${S().esc(o.id_obat)}_harga_jual_2" data-pa-obat="${S().esc(o.id_obat)}" data-pa-field="harga_jual_2" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH2)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_2',this.value,this)"/>
                       </label>` : ''}
                       ${calc.valid3 ? `
                       <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
                         <span class="font-bold text-indigo-600 dark:text-indigo-400">Harga 3 (${S().esc(calc.sat3)}):</span>
-                        <input type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_3',this.value)"/>
+                        <input id="paPriceInp_${S().esc(o.id_obat)}_harga_jual_3" data-pa-obat="${S().esc(o.id_obat)}" data-pa-field="harga_jual_3" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_3',this.value,this)"/>
                       </label>` : ''}
                       ${!calc.valid2 && !calc.valid3 ? `<div class="text-[9.5px] text-slate-400 italic">Satuan 1 Tunggal (${S().esc(calc.sat1)})</div>` : ''}
                     </div>
@@ -3185,7 +3278,7 @@
     }
   };
 
-  global.saveSpPreviewAsGlobalLatest = async (idSp) => {
+  global.saveSpPreviewAsGlobalLatest = Object.assign((idSp) => withProLock('spPreviewConfig', async () => {
     if (_isPreviewReadOnlySp()) return false;
     try {
       const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
@@ -3226,9 +3319,9 @@
     } catch (e) {
       global.toast('Gagal menyimpan preview terbaru: ' + e.message, 'err');
     }
-  };
+  }), { __onsProLocked: true });
 
-  global.saveSpPreviewForThisSp = async (idSp) => {
+  global.saveSpPreviewForThisSp = Object.assign((idSp) => withProLock('saveSpPreviewForThisSp:' + (idSp || ''), async () => {
     if (_isPreviewReadOnlySp()) return false;
     try {
       const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
@@ -3260,9 +3353,9 @@
     } catch (e) {
       global.toast('Gagal menyimpan preview khusus SP: ' + e.message, 'err');
     }
-  };
+  }), { __onsProLocked: true });
 
-  global.resetSpPreviewConfig = async (idSp) => {
+  global.resetSpPreviewConfig = Object.assign((idSp) => withProLock('spPreviewConfig', async () => {
     if (_isPreviewReadOnlySp()) return false;
     const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
     const hasSpOverride = Boolean(sp && parseSpPreviewOverride(sp));
@@ -3302,9 +3395,9 @@
     } catch (e) {
       global.toast('Gagal reset preview: ' + e.message, 'err');
     }
-  };
+  }), { __onsProLocked: true });
 
-  global.saveSpPreviewAsNamedPreset = async (idSp, explicitName) => {
+  global.saveSpPreviewAsNamedPreset = Object.assign((idSp, explicitName) => withProLock('spPreviewConfig', async () => {
     if (_isPreviewReadOnlySp()) return false;
     try {
       const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
@@ -3348,7 +3441,7 @@
     } catch (e) {
       global.toast('Gagal menyimpan template preview: ' + e.message, 'err');
     }
-  };
+  }), { __onsProLocked: true });
 
   global.applySpPreviewPreset = (idSp, presetId) => {
     const pid = String(presetId || spSelectedPresetId || '').trim();
@@ -3371,7 +3464,7 @@
     global.openSpA4PreviewModal(idSp);
   };
 
-  global.deleteSpPreviewPreset = async (idSp, presetId) => {
+  global.deleteSpPreviewPreset = Object.assign((idSp, presetId) => withProLock('spPreviewConfig', async () => {
     if (_isPreviewReadOnlySp()) return false;
     const pid = String(presetId || spSelectedPresetId || '').trim();
     if (!pid) return;
@@ -3398,7 +3491,7 @@
     } catch (e) {
       global.toast('Gagal menghapus template: ' + e.message, 'err');
     }
-  };
+  }), { __onsProLocked: true });
 
   global.markSpClosed = Object.assign((idSp) => withProLock('markSpClosed:' + (idSp || ''), async () => {
     if (_isPreviewReadOnlySp()) return false;
@@ -4056,13 +4149,62 @@
   global.setPriceFilterStatus = (v) => { priceFilterStatus = v || 'ACTION'; global.renderActiveView(); };
   global.setPriceSearchQ = (v) => { priceSearchQ = v || ''; (global.renderActiveViewDebounced || global.renderActiveView)(90); };
 
-  global.setPriceDraftField = (idObat, field, val) => {
+  function _resolveLastValidPricePro(idObat, field) {
+    const draft = priceDraftEdits[idObat];
+    const aliasMap = {
+      harga_jual_1: 'harga_umum',
+      harga_umum: 'harga_jual_1',
+      harga_jual_2: 'harga_sedang',
+      harga_sedang: 'harga_jual_2',
+      harga_jual_3: 'harga_besar',
+      harga_besar: 'harga_jual_3'
+    };
+    const altField = aliasMap[field];
+    if (draft && typeof draft === 'object') {
+      if (draft[field] !== undefined && Number.isFinite(Number(draft[field]))) return Number(draft[field]);
+      if (altField && draft[altField] !== undefined && Number.isFinite(Number(draft[altField]))) return Number(draft[altField]);
+    }
+    const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
+    if (o) {
+      const calc = computePriceDecision(o);
+      if (field === 'harga_jual_1' || field === 'harga_umum') return Number(calc.hargaJual1 || 0);
+      if (field === 'harga_jual_2' || field === 'harga_sedang') return Number(calc.hargaJual2 || 0);
+      if (field === 'harga_jual_3' || field === 'harga_besar') return Number(calc.hargaJual3 || 0);
+      if (o[field] !== undefined) return Number(o[field] || 0);
+    }
+    return 0;
+  }
+
+  function _restorePriceDraftInputDom(idObat, field, inputEl) {
+    if (typeof document === 'undefined' && !inputEl) return;
+    let targetEl = (inputEl && typeof inputEl === 'object' && 'value' in inputEl) ? inputEl : null;
+    if (!targetEl && typeof document !== 'undefined') {
+      if (typeof document.getElementById === 'function') {
+        targetEl = document.getElementById('paPriceInp_' + idObat + '_' + field);
+        if (!targetEl && field === 'harga_umum') targetEl = document.getElementById('paPriceInp_' + idObat + '_harga_jual_1');
+        if (!targetEl && field === 'harga_sedang') targetEl = document.getElementById('paPriceInp_' + idObat + '_harga_jual_2');
+        if (!targetEl && field === 'harga_besar') targetEl = document.getElementById('paPriceInp_' + idObat + '_harga_jual_3');
+      }
+      if (!targetEl && typeof document.querySelector === 'function') {
+        const safeOb = String(idObat || '').replace(/"/g, '\\"');
+        const safeFld = String(field || '').replace(/"/g, '\\"');
+        targetEl = document.querySelector(`[data-pa-obat="${safeOb}"][data-pa-field="${safeFld}"]`);
+      }
+    }
+    if (!targetEl) return;
+    const validVal = _resolveLastValidPricePro(idObat, field);
+    targetEl.value = (S() && typeof S().formatDots === 'function') ? S().formatDots(validVal) : String(validVal);
+  }
+
+  global.setPriceDraftField = (idObat, field, val, inputEl) => {
     if (!_canUpdatePricePro()) {
+      _restorePriceDraftInputDom(idObat, field, inputEl);
       if (typeof global.toast === 'function') global.toast('Akses ditolak: Hanya Pemilik atau APJ yang berhak mengubah harga jual.', 'warn');
       return false;
     }
     const parsedPrice = _parseValidPricePro(val);
     if (!Number.isFinite(parsedPrice) || parsedPrice < 0 || (['harga_jual_1', 'harga_umum'].includes(field) && parsedPrice <= 0)) {
+      _restorePriceDraftInputDom(idObat, field, inputEl);
       if (typeof global.toast === 'function') global.toast('Nominal harga harus berupa angka valid (> 0 untuk Harga 1).', 'err');
       return false;
     }

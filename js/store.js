@@ -356,7 +356,9 @@
   function parseNumber(val) {
     if (typeof val === 'number') return isNaN(val) ? 0 : val;
     if (val === null || val === undefined || val === '') return 0;
-    const str = String(val).trim();
+    const str = String(val).trim()
+      .replace(/^([+-]?)\s*(?:rp|idr)\s*\.?\s*:?\s*/i, '$1')
+      .replace(/\s*(?:rp|idr)\s*\.?$/i, '');
     const rawNumeric = str.replace(/[^\d.,-]/g, '');
     // Preserve standard HTML5 <input type="number"> decimal dots (e.g. "480.5", "1.5", "0.25")
     // while treating strict 3-digit grouped dots without commas (e.g. "1.000", "1.250.000") as thousands.
@@ -4530,14 +4532,19 @@
     const merged = setStoreSettings(patchObj || {});
     applySyncedConfigExtras(merged);
     try {
-      if (api && typeof api.isDemoMode === 'function' && !api.isDemoMode() && ses) {
+      if (api && typeof api.callApi === 'function' && ses) {
         if (role === 'Pemilik' || role === 'APJ') {
           const callPromise = api.callApi(
             'profil.save',
             { cabang_id: targetCab, config_json: JSON.stringify(merged) },
             { isWrite: true, cabang_id: targetCab }
           );
-          return Promise.resolve(callPromise).catch((syncErr) => {
+          return Promise.resolve(callPromise).then((res) => {
+            if (res && res.ok === false) {
+              throw new Error(res.error || res.message || 'Gagal menyinkronkan konfigurasi ke server.');
+            }
+            return res;
+          }).catch((syncErr) => {
             restoreSnapshot();
             throw syncErr;
           });
@@ -5547,7 +5554,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.183.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.184.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

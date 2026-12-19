@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.183.0"/>
+  <meta name="application-version" content="v18.184.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.183.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.184.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.183.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.183.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.184.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.184.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.183.0"></script>
-  <script src="./js/config.js?v=18.183.0"></script>
-  <script src="./js/struk-engine.js?v=18.183.0"></script>
-  <script src="./js/api-turbo.js?v=18.183.0"></script>
-  <script src="./js/store.js?v=18.183.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.183.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.184.0"></script>
+  <script src="./js/config.js?v=18.184.0"></script>
+  <script src="./js/struk-engine.js?v=18.184.0"></script>
+  <script src="./js/api-turbo.js?v=18.184.0"></script>
+  <script src="./js/store.js?v=18.184.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.184.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1725,6 +1725,111 @@
       }
       window._applySharedKvToLocal = _applySharedKvToLocal;
 
+      const _OBJECT_SHARED_KVS = new Set([
+        'extra_master_meta', 'adj_meta', 'payroll_config',
+        'jadwal_period_meta', 'custom_units_meta', 'sp_preview_config'
+      ]);
+      function _isValidSpecificSharedBranch(br) {
+        const s = String(br || '').trim();
+        if (!s) return false;
+        const up = s.toUpperCase();
+        if (up === 'ALL' || up === 'SEMUA' || up === 'NULL' || up === 'UNDEFINED') return false;
+        return /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/.test(s);
+      }
+      function _seedSharedObjFromMirror(kvKey) {
+        const lsKey = _SHARED_LS_MIRROR[kvKey];
+        if (!lsKey || typeof localStorage === 'undefined') return null;
+        try {
+          const raw = localStorage.getItem(lsKey);
+          const parsed = raw ? JSON.parse(raw) : null;
+          return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : null;
+        } catch (_) {
+          return null;
+        }
+      }
+      function _mergeExtraMetaBuckets(baseObj, incObj) {
+        const merged = Object.assign({}, (baseObj && typeof baseObj === 'object' && !Array.isArray(baseObj)) ? baseObj : {});
+        Object.keys(incObj || {}).forEach((bk) => {
+          const incB = incObj[bk];
+          if (incB && typeof incB === 'object' && !Array.isArray(incB) && merged[bk] && typeof merged[bk] === 'object' && !Array.isArray(merged[bk])) {
+            merged[bk] = Object.assign({}, merged[bk], incB);
+          } else {
+            merged[bk] = incB;
+          }
+        });
+        return merged;
+      }
+      function _mergeObjectSharedKv(st, kvKey, incomingObj, syncCab, defBr, isAllMode, mode) {
+        if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
+        const cleanInc = (incomingObj && typeof incomingObj === 'object' && !Array.isArray(incomingObj)) ? Object.assign({}, incomingObj) : {};
+        if (kvKey === 'sp_preview_config') {
+          if (mode === 'append') {
+            const prevSp = (st.sharedSync.sp_preview_config && typeof st.sharedSync.sp_preview_config === 'object' && !Array.isArray(st.sharedSync.sp_preview_config))
+              ? st.sharedSync.sp_preview_config
+              : {};
+            st.sharedSync.sp_preview_config = Object.assign({}, prevSp, cleanInc);
+          } else {
+            st.sharedSync.sp_preview_config = cleanInc;
+          }
+          return st.sharedSync.sp_preview_config;
+        }
+        if (isAllMode && String(syncCab || '').toUpperCase() !== 'ALL') {
+          const prevObj = (st.sharedSync[kvKey] && typeof st.sharedSync[kvKey] === 'object' && !Array.isArray(st.sharedSync[kvKey]))
+            ? st.sharedSync[kvKey]
+            : (_seedSharedObjFromMirror(kvKey) || {});
+          if (kvKey === 'extra_master_meta') {
+            const mergedExtra = _mergeExtraMetaBuckets(prevObj, cleanInc);
+            st.sharedSync.extra_master_meta = mergedExtra;
+            return mergedExtra;
+          }
+          const byBrKey = kvKey + '_by_branch';
+          const nextByBr = {};
+          const existingByBr = st.sharedSync[byBrKey];
+          if (existingByBr && typeof existingByBr === 'object' && !Array.isArray(existingByBr)) {
+            Object.keys(existingByBr).forEach((b) => {
+              const v = existingByBr[b];
+              if (v && typeof v === 'object' && !Array.isArray(v)) nextByBr[b] = Object.assign({}, v);
+            });
+          } else {
+            Object.keys(prevObj).forEach((pk) => {
+              const pv = prevObj[pk];
+              const itemBr = (pv && typeof pv === 'object' && !Array.isArray(pv) && _isValidSpecificSharedBranch(pv.cabang_id))
+                ? String(pv.cabang_id).trim()
+                : defBr;
+              if (!nextByBr[itemBr]) nextByBr[itemBr] = {};
+              nextByBr[itemBr][pk] = pv;
+            });
+          }
+          if (mode === 'append') {
+            nextByBr[syncCab] = Object.assign({}, nextByBr[syncCab] || {}, cleanInc);
+          } else {
+            nextByBr[syncCab] = cleanInc;
+          }
+          st.sharedSync[byBrKey] = nextByBr;
+          const rebuilt = {};
+          Object.keys(nextByBr).forEach((b) => {
+            if (b === defBr) return;
+            Object.assign(rebuilt, nextByBr[b]);
+          });
+          if (nextByBr[defBr]) {
+            Object.assign(rebuilt, nextByBr[defBr]);
+          }
+          st.sharedSync[kvKey] = rebuilt;
+          return rebuilt;
+        }
+        if (mode === 'append') {
+          const prevSingle = (st.sharedSync[kvKey] && typeof st.sharedSync[kvKey] === 'object' && !Array.isArray(st.sharedSync[kvKey]))
+            ? st.sharedSync[kvKey]
+            : {};
+          st.sharedSync[kvKey] = (kvKey === 'extra_master_meta')
+            ? _mergeExtraMetaBuckets(prevSingle, cleanInc)
+            : Object.assign({}, prevSingle, cleanInc);
+        } else {
+          st.sharedSync[kvKey] = cleanInc;
+        }
+        return st.sharedSync[kvKey];
+      }
+
       const _sharedInFlight = Object.create(null);
       const _sharedInFlightBranches = Object.create(null);
       window.onsSyncSharedList = function (kvKey, payloadOrItems, modeOrOpts, maybeOpts) {
@@ -1748,7 +1853,8 @@
           }
           return Promise.resolve({ ok: false, blockedPreview: true, error: previewErr.message });
         }
-        const isPlainObj = payloadOrItems && typeof payloadOrItems === 'object' && !Array.isArray(payloadOrItems);
+        const isPlainObj = Boolean(payloadOrItems && typeof payloadOrItems === 'object' && !Array.isArray(payloadOrItems));
+        const byBrKeySync = kvKey + '_by_branch';
         const hadPrevShared = Boolean(st && st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, kvKey));
         const prevSharedVal = hadPrevShared
           ? (() => {
@@ -1759,31 +1865,47 @@
                 : (raw && typeof raw === 'object' ? Object.assign({}, raw) : raw);
             })()
           : undefined;
+        const hadPrevByBr = Boolean(st && st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, byBrKeySync));
+        const prevByBrVal = hadPrevByBr
+          ? (() => {
+              const raw = st.sharedSync[byBrKeySync];
+              try { return JSON.parse(JSON.stringify(raw)); } catch (_) {}
+              return raw && typeof raw === 'object' ? Object.assign({}, raw) : raw;
+            })()
+          : undefined;
         const defBrSync = String((window.ONS_CONFIG && window.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
         const isGlobalSharedKv = kvKey === 'sp_preview_config';
-        const isAutoDefaultFallbackKv = kvKey === 'cash_drawer_tx' || kvKey === 'extra_master_meta';
-        const itemCabHint = (!isGlobalSharedKv && (mode === 'append' || kvKey === 'cash_drawer_tx') && isPlainObj && payloadOrItems.cabang_id && String(payloadOrItems.cabang_id).trim().toUpperCase() !== 'ALL')
+        const isObjKv = _OBJECT_SHARED_KVS.has(kvKey);
+        const itemCabHint = (!isGlobalSharedKv && !isObjKv && (mode === 'append' || kvKey === 'cash_drawer_tx') && isPlainObj && payloadOrItems.cabang_id && _isValidSpecificSharedBranch(payloadOrItems.cabang_id))
           ? String(payloadOrItems.cabang_id).trim()
           : '';
-        const optCab = (opts.cabang_id && String(opts.cabang_id).trim()) ? String(opts.cabang_id).trim() : '';
-        const stUserCab = (st && st.user && st.user.cabang_id && String(st.user.cabang_id).trim().toUpperCase() !== 'ALL')
+        const optCabRaw = (opts.cabang_id !== undefined && opts.cabang_id !== null) ? String(opts.cabang_id).trim() : '';
+        const optCabValid = _isValidSpecificSharedBranch(optCabRaw) ? optCabRaw : '';
+        const optCabAllExplicit = Boolean(optCabRaw && !optCabValid && (optCabRaw.toUpperCase() === 'ALL' || optCabRaw.toUpperCase() === 'SEMUA'));
+        const stUserCab = (st && st.user && st.user.cabang_id && _isValidSpecificSharedBranch(st.user.cabang_id))
           ? String(st.user.cabang_id).trim()
           : '';
         const isNonOwnerUser = Boolean(st && st.user && st.user.role && st.user.role !== 'Pemilik');
-        let rawReqCab = String((optCab && optCab.toUpperCase() !== 'ALL' ? optCab : '') || itemCabHint || optCab || (st && st.cabangId) || 'ONS-01').trim() || 'ONS-01';
+        let rawReqCab = String(optCabValid || itemCabHint || (optCabAllExplicit ? 'ALL' : optCabRaw) || (st && st.cabangId) || defBrSync).trim() || defBrSync;
         if (rawReqCab.toUpperCase() === 'ALL' && isNonOwnerUser && stUserCab) {
           rawReqCab = stUserCab;
         }
-        const reqCab = (isAutoDefaultFallbackKv && rawReqCab.toUpperCase() === 'ALL')
+        const isEmptyArrayInAll = Array.isArray(payloadOrItems) && payloadOrItems.length === 0 && rawReqCab.toUpperCase() === 'ALL';
+        const isInvalidOptBranch = Boolean(optCabRaw && !optCabValid && !optCabAllExplicit);
+        const reqCab = (isGlobalSharedKv && isPlainObj && !isInvalidOptBranch && rawReqCab.toUpperCase() === 'ALL')
           ? (stUserCab || defBrSync)
           : rawReqCab;
-        const isAllBranchReq = !isGlobalSharedKv && reqCab.toUpperCase() === 'ALL';
+        const isAllBranchReq = isInvalidOptBranch || isEmptyArrayInAll || !_isValidSpecificSharedBranch(reqCab);
         const canPartitionMultiBranch = Boolean(
-          isAllBranchReq
+          !isInvalidOptBranch
+          && !isEmptyArrayInAll
+          && !isGlobalSharedKv
+          && !isObjKv
+          && reqCab.toUpperCase() === 'ALL'
           && mode !== 'append'
           && Array.isArray(payloadOrItems)
           && payloadOrItems.length > 0
-          && payloadOrItems.every((it) => it && typeof it === 'object' && it.cabang_id && String(it.cabang_id).trim().toUpperCase() !== 'ALL')
+          && payloadOrItems.every((it) => it && typeof it === 'object' && _isValidSpecificSharedBranch(it.cabang_id))
         );
         if (isAllBranchReq && !canPartitionMultiBranch) {
           const branchErr = new Error('Mode Semua Cabang (ALL): pilih cabang spesifik sebelum menyinkronkan ' + kvKey + '.');
@@ -1803,6 +1925,7 @@
         }
         const isStAllSync = Boolean(st && String(st.cabangId || '').toUpperCase() === 'ALL');
         const isTargetedBranchSync = Boolean(isStAllSync && reqCab.toUpperCase() !== 'ALL');
+        const isSameOrAllView = Boolean(isStAllSync || isGlobalSharedKv || !st || !st.cabangId || reqCab === String(st.cabangId).trim());
         const partitionByBranch = canPartitionMultiBranch ? new Map() : null;
         if (partitionByBranch) {
           payloadOrItems.forEach((it) => {
@@ -1835,6 +1958,8 @@
           if (!st || !st.sharedSync) return;
           if (hadPrevShared) st.sharedSync[kvKey] = prevSharedVal;
           else delete st.sharedSync[kvKey];
+          if (hadPrevByBr) st.sharedSync[byBrKeySync] = prevByBrVal;
+          else delete st.sharedSync[byBrKeySync];
           if (mode === 'append') return;
           try {
             if (typeof localStorage !== 'undefined') {
@@ -1846,15 +1971,37 @@
             }
           } catch (_) {}
         };
-        const reqItemForAppend = (mode === 'append' && !isGlobalSharedKv && kvKey !== 'extra_master_meta' && isPlainObj && (!payloadOrItems.cabang_id || String(payloadOrItems.cabang_id).trim().toUpperCase() === 'ALL'))
+        const reqItemForAppend = (mode === 'append' && !isGlobalSharedKv && !isObjKv && isPlainObj && (!payloadOrItems.cabang_id || String(payloadOrItems.cabang_id).trim().toUpperCase() === 'ALL'))
           ? Object.assign({}, payloadOrItems, { cabang_id: reqCab })
           : payloadOrItems;
-        if (st) {
+        const _seedTeleRefillFromLs = () => {
+          if (typeof localStorage === 'undefined') return null;
+          try {
+            const trAll = [];
+            _getTeleRefillLsKeys().forEach((tk) => {
+              const rawTr = localStorage.getItem(tk);
+              const pTr = rawTr ? JSON.parse(rawTr) : null;
+              if (Array.isArray(pTr)) {
+                const brSuffix = tk.indexOf('__') >= 0 ? tk.split('__').slice(1).join('__') : defBrSync;
+                pTr.forEach((it) => {
+                  if (it && typeof it === 'object') {
+                    trAll.push((it.cabang_id && String(it.cabang_id).toUpperCase() !== 'ALL') ? it : Object.assign({}, it, { cabang_id: brSuffix }));
+                  }
+                });
+              }
+            });
+            return trAll.length ? trAll : null;
+          } catch (_) {
+            return null;
+          }
+        };
+        if (st && isSameOrAllView) {
           if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
           if (mode !== 'append') {
             if (Array.isArray(payloadOrItems)) {
               if (partitionByBranch) {
                 let prevAllPart = Array.isArray(st.sharedSync[kvKey]) ? st.sharedSync[kvKey].slice() : null;
+                if (!prevAllPart && kvKey === 'tele_refill') prevAllPart = _seedTeleRefillFromLs();
                 if (!prevAllPart && kvKey !== 'tele_refill' && _SHARED_LS_MIRROR[kvKey] && typeof localStorage !== 'undefined') {
                   try {
                     const rawSeedPart = localStorage.getItem(_SHARED_LS_MIRROR[kvKey]);
@@ -1887,6 +2034,7 @@
                   ? Object.assign({}, it, { cabang_id: reqCab })
                   : (it && typeof it === 'object' ? Object.assign({}, it) : it));
                 let prevAll = Array.isArray(st.sharedSync[kvKey]) ? st.sharedSync[kvKey].slice() : null;
+                if (!prevAll && kvKey === 'tele_refill') prevAll = _seedTeleRefillFromLs();
                 if (!prevAll && kvKey !== 'tele_refill' && _SHARED_LS_MIRROR[kvKey] && typeof localStorage !== 'undefined') {
                   try {
                     const rawSeed = localStorage.getItem(_SHARED_LS_MIRROR[kvKey]);
@@ -1926,28 +2074,9 @@
                 st.sharedSync[kvKey] = payloadOrItems.slice();
               }
             } else if (isPlainObj) {
+              const mergedObj = _mergeObjectSharedKv(st, kvKey, payloadOrItems, reqCab, defBrSync, isStAllSync, 'replace');
               if (isTargetedBranchSync) {
-                const prevObj = (st.sharedSync[kvKey] && typeof st.sharedSync[kvKey] === 'object' && !Array.isArray(st.sharedSync[kvKey]))
-                  ? st.sharedSync[kvKey]
-                  : {};
-                let mergedObj;
-                if (kvKey === 'extra_master_meta') {
-                  mergedObj = Object.assign({}, prevObj);
-                  Object.keys(payloadOrItems).forEach((bk) => {
-                    const incB = payloadOrItems[bk];
-                    if (incB && typeof incB === 'object' && !Array.isArray(incB) && mergedObj[bk] && typeof mergedObj[bk] === 'object' && !Array.isArray(mergedObj[bk])) {
-                      mergedObj[bk] = Object.assign({}, mergedObj[bk], incB);
-                    } else {
-                      mergedObj[bk] = incB;
-                    }
-                  });
-                } else {
-                  mergedObj = Object.assign({}, prevObj, payloadOrItems);
-                }
-                st.sharedSync[kvKey] = mergedObj;
                 _applySharedKvToLocal(kvKey, mergedObj, reqCab);
-              } else {
-                st.sharedSync[kvKey] = Object.assign({}, payloadOrItems);
               }
             }
           } else if (kvKey === 'cash_drawer_tx' && isPlainObj) {
@@ -3157,29 +3286,9 @@
                   _applySharedKvToLocal(kvK, taggedRes, syncCab);
                 }
               } else {
-                if (isStAll && syncCab.toUpperCase() !== 'ALL') {
-                  const prevObj = (st.sharedSync[kvK] && typeof st.sharedSync[kvK] === 'object' && !Array.isArray(st.sharedSync[kvK]))
-                    ? st.sharedSync[kvK]
-                    : {};
-                  let mergedObj;
-                  if (kvK === 'extra_master_meta') {
-                    mergedObj = Object.assign({}, prevObj);
-                    Object.keys(resData.items).forEach((bk) => {
-                      const incB = resData.items[bk];
-                      if (incB && typeof incB === 'object' && !Array.isArray(incB) && mergedObj[bk] && typeof mergedObj[bk] === 'object' && !Array.isArray(mergedObj[bk])) {
-                        mergedObj[bk] = Object.assign({}, mergedObj[bk], incB);
-                      } else {
-                        mergedObj[bk] = incB;
-                      }
-                    });
-                  } else {
-                    mergedObj = Object.assign({}, prevObj, resData.items);
-                  }
-                  st.sharedSync[kvK] = mergedObj;
+                if (isStAll || kvK === 'sp_preview_config' || !st.cabangId || syncCab === 'ALL' || syncCab === String(st.cabangId).trim()) {
+                  const mergedObj = _mergeObjectSharedKv(st, kvK, resData.items, syncCab, defBrKv, isStAll, 'replace');
                   _applySharedKvToLocal(kvK, mergedObj, syncCab);
-                } else {
-                  st.sharedSync[kvK] = resData.items;
-                  _applySharedKvToLocal(kvK, resData.items, syncCab);
                 }
               }
             }
@@ -5112,10 +5221,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.183.0):
+       * Lazy Module Loader ERP (v18.184.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.183.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.184.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -6304,7 +6413,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.183.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.184.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

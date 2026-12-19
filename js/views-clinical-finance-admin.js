@@ -1526,6 +1526,11 @@
       if (!Number.isFinite(n)) return 0;
       return Math.abs(n) >= 10 ? Math.round(n) : (Math.round(n * 100) / 100);
     };
+    const _floorDoseMg = (v) => {
+      const n = Number(v || 0);
+      if (!Number.isFinite(n) || n <= 0) return 0;
+      return n >= 10 ? Math.floor(n + 1e-9) : (Math.floor(n * 100 + 1e-9) / 100);
+    };
 
     const mode = String(stIn.modeHitung || 'BB').trim().toUpperCase() || 'BB';
     const isSpecialZinc = Boolean((preset && preset.is_special_zinc) || (!preset && stIn.isSpecialZinc));
@@ -1762,7 +1767,7 @@
     const _roundAgeOrBsa = (val) => {
       const n = Number(val || 0);
       if (!Number.isFinite(n)) return 0;
-      return (n >= 5 || (dDewasa >= 20 && n >= 0.5)) ? Math.round(n) : _roundDoseMg(n);
+      return (n >= 5 || (isSpecialZinc && n >= 0.5)) ? Math.round(n) : _roundDoseMg(n);
     };
     const youngAgeYears = effectiveAgeYears >= 1 ? effectiveAgeYears : 0;
     const dosisYoung = (dDewasa > 0 && youngAgeYears >= 1 && youngAgeYears <= 12) ? _roundAgeOrBsa((youngAgeYears / (youngAgeYears + 12)) * dDewasa) : null;
@@ -1863,11 +1868,11 @@
         const rawHarianMax = _hasProp(stIn, 'dosisHarianMaxMgPerKg')
           ? Number(stIn.dosisHarianMaxMgPerKg || 0)
           : Number((preset && preset.dosis_harian_max_mg_kg) || 0);
-        const dailyCapMg = rawHarianMax > 0 ? _roundDoseMg(bb * rawHarianMax) : Infinity;
+        const dailyCapMg = rawHarianMax > 0 ? _floorDoseMg(bb * rawHarianMax) : Infinity;
         if (doseDailyMaxMg > dailyCapMg) {
           doseDailyMaxMg = dailyCapMg;
           doseDailyMinMg = Math.min(doseDailyMinMg, doseDailyMaxMg);
-          doseSingleMaxMg = _roundDoseMg(doseDailyMaxMg / freq);
+          doseSingleMaxMg = _floorDoseMg(doseDailyMaxMg / freq);
           doseSingleMinMg = Math.min(doseSingleMinMg, doseSingleMaxMg);
           cappedReasons.push(`Dibatasi dosis harian maks (${rawHarianMax} mg/kg/hari = ${dailyCapMg} mg/hari)`);
         }
@@ -1876,9 +1881,13 @@
           const adultCapSingle = _roundDoseMg(dDewasa);
           doseSingleMaxMg = adultCapSingle;
           doseDailyMaxMg = _roundDoseMg(doseSingleMaxMg * freq);
-          if (doseSingleMinMg > adultCapSingle) {
-            doseSingleMinMg = adultCapSingle;
-            doseDailyMinMg = _roundDoseMg(doseSingleMinMg * freq);
+          if (Number.isFinite(dailyCapMg) && doseDailyMaxMg > dailyCapMg) {
+            doseDailyMaxMg = dailyCapMg;
+            doseSingleMaxMg = _floorDoseMg(doseDailyMaxMg / freq);
+          }
+          if (doseSingleMinMg > doseSingleMaxMg) {
+            doseSingleMinMg = doseSingleMaxMg;
+            doseDailyMinMg = Math.min(doseDailyMaxMg, _roundDoseMg(doseSingleMinMg * freq));
           } else {
             doseDailyMinMg = Math.min(doseDailyMinMg, doseDailyMaxMg);
           }
@@ -2013,6 +2022,15 @@
     };
   }
 
+  function _formatDosageSpoonRange(res) {
+    if (!res) return '-';
+    const sMin = String(res.spoonMin || '-');
+    const sMax = String(res.spoonMax || '-');
+    if (sMin === '-' || sMin === sMax) return sMax;
+    if (sMax === '-') return sMin;
+    return `${sMin} - ${sMax}`;
+  }
+
   function _buildDosageWaUrl(state, res, preset) {
     if (!res || res.inputInvalid) return '';
     const st = state || {};
@@ -2026,7 +2044,7 @@
 
 📋 *HASIL DOSIS TERHITUNG:*
 • *Dosis Sekali Minum:* ${res.doseSingleMinMg} - ${res.doseSingleMaxMg} mg
-• *Takaran Minum:* ${res.spoonMax} (${res.volSingleMinMl} - ${res.volSingleMaxMl} mL)
+• *Takaran Minum:* ${_formatDosageSpoonRange(res)} (${res.volSingleMinMl} - ${res.volSingleMaxMl} mL)
 • *Frekuensi:* ${res.freq} kali sehari (tiap ${freqInterval} jam)
 • *Dosis Harian:* ${res.doseDailyMinMg} - ${res.doseDailyMaxMg} mg/hari
 • *Kebutuhan:* ${res.botolCount} botol untuk ${res.durasi} hari terapi`;
@@ -2086,7 +2104,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       el.textContent = `${res.volSingleMinMl} - ${res.volSingleMaxMl} mL`;
     });
     document.querySelectorAll('.calc-spoon').forEach((el) => {
-      el.textContent = res.spoonMax;
+      el.textContent = _formatDosageSpoonRange(res);
     });
     document.querySelectorAll('.calc-freq-desc').forEach((el) => {
       el.textContent = res.freq > 0 ? `${res.freq}x sehari (tiap ${Math.round(24 / res.freq)} jam)` : '-';
@@ -2521,7 +2539,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <div class="p-3.5 rounded-2xl border border-blue-200 dark:border-blue-800 bg-gradient-to-br from-blue-50/90 to-indigo-50/60 dark:from-blue-950/40 dark:to-indigo-950/30 shadow-sm">
                 <div class="text-xs font-extrabold text-blue-800 dark:text-blue-300 tracking-wider uppercase">TAKARAN SENDOK RESMI</div>
                 <div class="calc-spoon text-sm font-black text-blue-700 dark:text-blue-300 leading-tight py-1 flex items-center justify-center gap-1">
-                  <span>${res.spoonMax}</span>
+                  <span>${_formatDosageSpoonRange(res)}</span>
                 </div>
                 <div class="calc-freq-desc text-xs font-extrabold text-blue-900 dark:text-blue-200 font-mono-num">
                   ${res.freq > 0 ? `${res.freq}x sehari (tiap ${Math.round(24 / res.freq)} jam)` : '-'}
@@ -4225,6 +4243,132 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const cur = String((st && st.cabangId) || '').trim();
     if (cur && cur.toUpperCase() !== 'ALL') return cur;
     return _activeBranchForWriteFin(st) || defBr;
+  }
+
+  function _normalizeNonAllBranchHr(rawCab) {
+    const code = String(rawCab || '').trim();
+    return (code && code.toUpperCase() !== 'ALL') ? code : '';
+  }
+
+  function _resolveStaffBranchHr(idUser, staffList) {
+    const uid = String(idUser || '').trim();
+    if (!uid) return '';
+    const list = Array.isArray(staffList) ? staffList : _getStaffList();
+    const match = list.find((u) => u && String(u.id_user || '').trim() === uid);
+    return match ? _normalizeNonAllBranchHr(match.cabang_id) : '';
+  }
+
+  function _isMultiBranchAllModeHr(st) {
+    const cur = String((st && st.cabangId) || '').trim().toUpperCase();
+    return cur === 'ALL' && _getActiveNonAllBranchesFin(st).length > 1;
+  }
+
+  function _renderHrBranchSelectHtml(idAttr, preselectedCab, st, extraAttr) {
+    const branches = _getActiveNonAllBranchesFin(st);
+    const pre = _normalizeNonAllBranchHr(preselectedCab);
+    const curSel = pre || (branches.length === 1 ? branches[0] : '');
+    const needPlaceholder = branches.length > 1 && !curSel;
+    return `<select id="${idAttr}" class="ons-select text-xs w-full" ${extraAttr || ''}>
+      ${needPlaceholder ? '<option value="">-- Pilih Cabang --</option>' : ''}
+      ${branches.map((b) => `<option value="${S().esc(b)}" ${b === curSel ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}
+    </select>`;
+  }
+
+  function _readPrevHrListBeforeSaveFin(lsKey, kvKey, memFallback) {
+    const st = S() && S().AppState;
+    let prev = null;
+    if (st && st.sharedSync && Array.isArray(st.sharedSync[kvKey])) {
+      prev = st.sharedSync[kvKey];
+    } else if (Array.isArray(memFallback)) {
+      prev = memFallback;
+    } else {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const raw = localStorage.getItem(lsKey);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) prev = parsed;
+          }
+        }
+      } catch (_) {}
+    }
+    return Array.isArray(prev) ? prev : [];
+  }
+
+  async function _syncPartitionedHrListByBranchFin(kvKey, rows, prevRows, st, opts) {
+    const o = opts || {};
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const explicitCab = _normalizeNonAllBranchHr(o.cabang_id);
+    const staffList = _getStaffList();
+    const resolveBranch = (item) => {
+      const own = _normalizeNonAllBranchHr(item && item.cabang_id);
+      if (own) return own;
+      const fromStaff = _resolveStaffBranchHr(item && item.id_user, staffList);
+      if (fromStaff) return fromStaff;
+      return explicitCab || _resolveSharedKvTargetBranchFin(st) || defBr;
+    };
+    const byBranch = {};
+    const branchOrder = [];
+    const ensureBranch = (brK) => {
+      if (!byBranch[brK]) {
+        byBranch[brK] = [];
+        branchOrder.push(brK);
+      }
+    };
+    (Array.isArray(rows) ? rows : []).forEach((item) => {
+      const brK = resolveBranch(item);
+      ensureBranch(brK);
+      if (item && typeof item === 'object') {
+        const cloned = typeof o.cloneFn === 'function' ? o.cloneFn(item) : Object.assign({}, item);
+        if (!_normalizeNonAllBranchHr(cloned.cabang_id)) cloned.cabang_id = brK;
+        byBranch[brK].push(cloned);
+      } else {
+        byBranch[brK].push(item);
+      }
+    });
+    (Array.isArray(prevRows) ? prevRows : []).forEach((item) => {
+      ensureBranch(resolveBranch(item));
+    });
+    if (explicitCab) ensureBranch(explicitCab);
+    if (!branchOrder.length) {
+      ensureBranch(explicitCab || _resolveSharedKvTargetBranchFin(st) || defBr);
+    }
+
+    const mergedItems = [];
+    let lastRes = { ok: true, items: mergedItems };
+    for (let bi = 0; bi < branchOrder.length; bi += 1) {
+      const brK = branchOrder[bi];
+      const brPayload = byBranch[brK] || [];
+      const res = await Promise.resolve(global.onsSyncSharedList(kvKey, brPayload, 'replace', {
+        throwOnError: Boolean(o.throwOnError),
+        cabang_id: brK
+      }));
+      if (res && res.ok === false) return res;
+      lastRes = res || { ok: true };
+      let ret = Array.isArray(res && res.items)
+        ? res.items
+        : brPayload;
+      const hasForeign = ret.some((x) => {
+        const xc = _normalizeNonAllBranchHr(x && x.cabang_id);
+        return xc && xc !== brK;
+      });
+      if (hasForeign) {
+        ret = ret.filter((x) => {
+          const xc = _normalizeNonAllBranchHr(x && x.cabang_id);
+          return !xc || xc === brK;
+        });
+      }
+      ret.forEach((x) => {
+        if (x && typeof x === 'object') {
+          const cloned = typeof o.cloneFn === 'function' ? o.cloneFn(x) : Object.assign({}, x);
+          if (!_normalizeNonAllBranchHr(cloned.cabang_id)) cloned.cabang_id = brK;
+          mergedItems.push(cloned);
+        } else {
+          mergedItems.push(x);
+        }
+      });
+    }
+    return Object.assign({}, lastRes, { ok: true, items: mergedItems, branchesSynced: branchOrder });
   }
   function _writeFinLocalList(key, arr, skipCloud, syncOpts) {
     const st = S() && S().AppState;
@@ -15921,7 +16065,7 @@ S. 2 dd 1 tab p.c
     return { weekIdx, periode };
   }
 
-  function _syncJadwalWeekMeta(weekIdx, nextPeriode, nowIso) {
+  function _syncJadwalWeekMeta(weekIdx, nextPeriode, nowIso, opts) {
     if (_isPreviewReadOnlyFin()) {
       return Promise.resolve({ ok: false, error: _PREVIEW_READONLY_MSG_FIN, blocked: true });
     }
@@ -15930,6 +16074,36 @@ S. 2 dd 1 tab p.c
       periode: String(nextPeriode || _getDefaultJadwalPeriodeLabel(weekIdx)),
       updated_at: nowIso || new Date().toISOString()
     };
+    const st = S() && S().AppState;
+    const prevWeekIdx = _jadwalMemWeekIdx;
+    const prevPeriode = _jadwalMemPeriode;
+    let prevLsIdx = null;
+    let prevLsPer = null;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        prevLsIdx = localStorage.getItem('ONS_JADWAL_WEEK_IDX_V1');
+        prevLsPer = localStorage.getItem(JADWAL_PERIOD_KEY);
+      }
+    } catch (_) {}
+    const hadSharedMeta = Boolean(st && st.sharedSync && st.sharedSync.extra_master_meta && Object.prototype.hasOwnProperty.call(st.sharedSync.extra_master_meta, 'ONS_JADWAL_META_V1'));
+    const prevSharedMeta = hadSharedMeta ? Object.assign({}, st.sharedSync.extra_master_meta.ONS_JADWAL_META_V1) : null;
+    const rollbackMeta = () => {
+      _jadwalMemWeekIdx = prevWeekIdx;
+      _jadwalMemPeriode = prevPeriode;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          if (prevLsIdx === null) localStorage.removeItem('ONS_JADWAL_WEEK_IDX_V1');
+          else localStorage.setItem('ONS_JADWAL_WEEK_IDX_V1', prevLsIdx);
+          if (prevLsPer === null) localStorage.removeItem(JADWAL_PERIOD_KEY);
+          else localStorage.setItem(JADWAL_PERIOD_KEY, prevLsPer);
+        }
+      } catch (_) {}
+      if (st && st.sharedSync && st.sharedSync.extra_master_meta) {
+        if (hadSharedMeta) st.sharedSync.extra_master_meta.ONS_JADWAL_META_V1 = prevSharedMeta;
+        else delete st.sharedSync.extra_master_meta.ONS_JADWAL_META_V1;
+      }
+    };
+
     _jadwalMemWeekIdx = metaObj.week_idx;
     _jadwalMemPeriode = metaObj.periode;
     try {
@@ -15938,7 +16112,6 @@ S. 2 dd 1 tab p.c
         localStorage.setItem(JADWAL_PERIOD_KEY, metaObj.periode);
       }
     } catch (_) {}
-    const st = S() && S().AppState;
     if (st && st.sharedSync && typeof st.sharedSync === 'object') {
       if (!st.sharedSync.extra_master_meta || typeof st.sharedSync.extra_master_meta !== 'object') {
         st.sharedSync.extra_master_meta = {};
@@ -15946,10 +16119,56 @@ S. 2 dd 1 tab p.c
       st.sharedSync.extra_master_meta.ONS_JADWAL_META_V1 = metaObj;
     }
     if (_canEditJadwalRoster() && typeof global.onsSyncSharedList === 'function') {
-      const targetCabMeta = _resolveSharedKvTargetBranchFin(st);
-      return Promise.resolve(global.onsSyncSharedList('extra_master_meta', { ONS_JADWAL_META_V1: metaObj }, 'append', { silent: true, cabang_id: targetCabMeta }))
-        .then((res) => (res && res.ok === false) ? res : (res || { ok: true }))
-        .catch((err) => ({ ok: false, error: (err && err.message) || String(err || 'Gagal menyinkronkan metadata jadwal') }));
+      const isAllMode = Boolean(st && String(st.cabangId || '').trim().toUpperCase() === 'ALL');
+      const optCab = _normalizeNonAllBranchHr(opts && opts.cabang_id);
+      let targetBranches = [];
+      if (optCab) {
+        targetBranches = [optCab];
+      } else if (opts && Array.isArray(opts.branches) && opts.branches.length) {
+        opts.branches.forEach((b) => {
+          const nb = _normalizeNonAllBranchHr(b);
+          if (nb && !targetBranches.includes(nb)) targetBranches.push(nb);
+        });
+      }
+      if (!targetBranches.length) {
+        if (isAllMode) {
+          const activeBr = _getActiveNonAllBranchesFin(st);
+          const jdwArr = _readPrevHrListBeforeSaveFin(JADWAL_KEY, 'jadwal_kerja');
+          jdwArr.forEach((row) => {
+            const rc = _normalizeNonAllBranchHr(row && row.cabang_id);
+            if (rc && !targetBranches.includes(rc)) targetBranches.push(rc);
+          });
+          activeBr.forEach((ab) => {
+            if (!targetBranches.includes(ab)) targetBranches.push(ab);
+          });
+          if (!targetBranches.length) targetBranches = activeBr;
+        } else {
+          targetBranches = [_resolveSharedKvTargetBranchFin(st)];
+        }
+      }
+      return (async () => {
+        try {
+          let lastRes = { ok: true };
+          for (let i = 0; i < targetBranches.length; i += 1) {
+            const brK = targetBranches[i];
+            const res = await Promise.resolve(global.onsSyncSharedList(
+              'extra_master_meta',
+              { ONS_JADWAL_META_V1: Object.assign({}, metaObj, { cabang_id: brK }) },
+              'append',
+              { silent: true, cabang_id: brK }
+            ));
+            if (res && res.ok === false) {
+              rollbackMeta();
+              return res;
+            }
+            if (res) lastRes = res;
+          }
+          return lastRes;
+        } catch (err) {
+          rollbackMeta();
+          return { ok: false, error: (err && err.message) || String(err || 'Gagal menyinkronkan metadata jadwal') };
+        }
+      })();
     }
     return Promise.resolve({ ok: true, localOnly: true });
   }
@@ -16007,6 +16226,7 @@ S. 2 dd 1 tab p.c
 
     const staff = isSupervisor ? _getStaffList() : [];
     const curPeriode = _getJadwalPeriodMeta().periode;
+    const defBrJdw = _resolveSharedKvTargetBranchFin(st);
 
     if (parsed) {
       const normalized = parsed.map((item, idx) => {
@@ -16015,6 +16235,13 @@ S. 2 dd 1 tab p.c
         if (ref) {
           if (copy.nama_staf !== ref.nama_lengkap) copy.nama_staf = ref.nama_lengkap;
           if (copy.role !== ref.role) copy.role = ref.role;
+          if (!_normalizeNonAllBranchHr(copy.cabang_id)) {
+            const refCab = _normalizeNonAllBranchHr(ref.cabang_id);
+            if (refCab) copy.cabang_id = refCab;
+          }
+        }
+        if (!_normalizeNonAllBranchHr(copy.cabang_id)) {
+          copy.cabang_id = _resolveStaffBranchHr(copy.id_user, staff) || defBrJdw;
         }
         if (copy.roster_active === undefined) copy.roster_active = true;
         if (!copy.periode) copy.periode = curPeriode;
@@ -16040,6 +16267,7 @@ S. 2 dd 1 tab p.c
             normalized.push({
               id_jadwal: 'JDW-' + (u.id_user || ('USR-' + (si + 1))),
               id_user: u.id_user,
+              cabang_id: _normalizeNonAllBranchHr(u.cabang_id) || defBrJdw,
               nama_staf: u.nama_lengkap,
               role: u.role,
               periode: curPeriode,
@@ -16072,6 +16300,7 @@ S. 2 dd 1 tab p.c
       return {
         id_jadwal: 'JDW-' + (u.id_user || ('USR-' + (i + 1))),
         id_user: u.id_user,
+        cabang_id: _normalizeNonAllBranchHr(u.cabang_id) || defBrJdw,
         nama_staf: u.nama_lengkap,
         role: u.role,
         periode: curPeriode,
@@ -16090,26 +16319,49 @@ S. 2 dd 1 tab p.c
     }
     const opts = (skipSyncOrOpts && typeof skipSyncOrOpts === 'object') ? skipSyncOrOpts : { skipSync: Boolean(skipSyncOrOpts) };
     const skipSync = Boolean(opts.skipSync);
+    const stJdw = S() && S().AppState;
+    const isAllJdw = Boolean(stJdw && String(stJdw.cabangId || '').trim().toUpperCase() === 'ALL');
+    const prevJadwalRows = !skipSync ? _readPrevHrListBeforeSaveFin(JADWAL_KEY, 'jadwal_kerja') : [];
     const rollbackSnapshot = !skipSync ? _snapshotSharedLsState(JADWAL_KEY, 'jadwal_kerja', opts.extraLsKeys) : null;
-    try { localStorage.setItem(JADWAL_KEY, JSON.stringify(list)); } catch (_) {}
-    if (S().AppState && S().AppState.sharedSync && typeof S().AppState.sharedSync === 'object') {
-      S().AppState.sharedSync.jadwal_kerja = Array.isArray(list) ? list.map(_cloneJadwalRow) : list;
-      _jadwalLastSyncedRef = S().AppState.sharedSync.jadwal_kerja;
+    const staffJdw = _getStaffList();
+    const defBrJdw = _resolveSharedKvTargetBranchFin(stJdw, opts.cabang_id);
+    const stampedList = Array.isArray(list)
+      ? list.map((row) => {
+          const copy = _cloneJadwalRow(row);
+          if (copy && typeof copy === 'object' && !_normalizeNonAllBranchHr(copy.cabang_id)) {
+            copy.cabang_id = _resolveStaffBranchHr(copy.id_user, staffJdw) || defBrJdw;
+          }
+          return copy;
+        })
+      : list;
+    try { localStorage.setItem(JADWAL_KEY, JSON.stringify(stampedList)); } catch (_) {}
+    if (stJdw && stJdw.sharedSync && typeof stJdw.sharedSync === 'object') {
+      stJdw.sharedSync.jadwal_kerja = Array.isArray(stampedList) ? stampedList.map(_cloneJadwalRow) : stampedList;
+      _jadwalLastSyncedRef = stJdw.sharedSync.jadwal_kerja;
     }
     if (!skipSync && typeof global.onsSyncSharedList === 'function') {
-      const targetCabJdw = _resolveSharedKvTargetBranchFin(S() && S().AppState);
-      return Promise.resolve().then(() => global.onsSyncSharedList('jadwal_kerja', list, 'replace', { throwOnError: true, cabang_id: targetCabJdw })).then((res) => {
+      const syncPromise = isAllJdw
+        ? _syncPartitionedHrListByBranchFin('jadwal_kerja', stampedList, prevJadwalRows, stJdw, {
+            throwOnError: true,
+            cabang_id: opts.cabang_id,
+            cloneFn: _cloneJadwalRow
+          })
+        : Promise.resolve().then(() => global.onsSyncSharedList('jadwal_kerja', stampedList, 'replace', {
+            throwOnError: true,
+            cabang_id: defBrJdw
+          }));
+      return syncPromise.then((res) => {
         if (res && res.ok === false) {
           const err = new Error(res.message || 'Gagal menyinkronkan jadwal kerja ke server.');
           if (rollbackSnapshot) rollbackSnapshot();
           global.toast(err.message, 'err');
           return { ok: false, error: err };
         }
-        if (res && Array.isArray(res.items) && res.items.length > 0) {
+        if (res && Array.isArray(res.items) && (res.items.length > 0 || (isAllJdw && Array.isArray(stampedList) && stampedList.length === 0))) {
           try { localStorage.setItem(JADWAL_KEY, JSON.stringify(res.items)); } catch (_) {}
-          if (S().AppState && S().AppState.sharedSync) {
-            S().AppState.sharedSync.jadwal_kerja = res.items.map(_cloneJadwalRow);
-            _jadwalLastSyncedRef = S().AppState.sharedSync.jadwal_kerja;
+          if (stJdw && stJdw.sharedSync) {
+            stJdw.sharedSync.jadwal_kerja = res.items.map(_cloneJadwalRow);
+            _jadwalLastSyncedRef = stJdw.sharedSync.jadwal_kerja;
           }
         }
         return res || { ok: true };
@@ -16302,6 +16554,7 @@ S. 2 dd 1 tab p.c
         seeded.push({
           id_presensi: `PRS-${d.replace(/-/g, '')}-${u.id_user}`,
           id_user: u.id_user,
+          cabang_id: _normalizeNonAllBranchHr(u.cabang_id) || _resolveSharedKvTargetBranchFin(st),
           nama: u.nama_lengkap,
           role: u.role,
           tgl: d,
@@ -16445,6 +16698,23 @@ S. 2 dd 1 tab p.c
     } catch (_) {
       try { raw = JSON.stringify(out); } catch (_e2) { raw = '[]'; }
     }
+    const staffPrsSave = _getStaffList();
+    const defBrPrs = _resolveSharedKvTargetBranchFin(stPresSave, opts && opts.cabang_id);
+    const isAllPrs = Boolean(stPresSave && String(stPresSave.cabangId || '').trim().toUpperCase() === 'ALL');
+    const prevPresRows = !skipSync ? _readPrevHrListBeforeSaveFin(PRESENSI_KEY, 'presensi_logs', _presensiMemCache) : [];
+    const internalPrsSnap = !skipSync ? _snapshotSharedLsState(PRESENSI_KEY, 'presensi_logs') : null;
+    if (Array.isArray(out)) {
+      out = out.map((row) => {
+        if (!row || typeof row !== 'object') return row;
+        if (!_normalizeNonAllBranchHr(row.cabang_id)) {
+          return Object.assign({}, row, {
+            cabang_id: _resolveStaffBranchHr(row.id_user, staffPrsSave) || defBrPrs
+          });
+        }
+        return row;
+      });
+      try { raw = JSON.stringify(out); } catch (_) {}
+    }
     _presensiMemCache = out.map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
     // Simpan lokal dalam try/catch terpisah agar QuotaExceededError TIDAK pernah membatalkan mode 'append' pada sinkronisasi server.
     try {
@@ -16460,19 +16730,45 @@ S. 2 dd 1 tab p.c
         ? (out.find((x) => x && String(x.id_presensi || x.id || '') === activeLogId) || null)
         : null;
       const syncMode = targetAppendRow ? 'append' : 'replace';
-      const syncPayload = targetAppendRow || out;
       const targetCabPrs = _resolveSharedKvTargetBranchFin(
-        S() && S().AppState,
+        stPresSave,
         (opts && opts.cabang_id) || (targetAppendRow && targetAppendRow.cabang_id)
       );
-      return Promise.resolve(global.onsSyncSharedList('presensi_logs', syncPayload, syncMode, {
-        throwOnError: Boolean(opts && opts.throwOnError),
-        cabang_id: targetCabPrs
-      })).then((res) => {
+      const syncPromise = (!targetAppendRow && isAllPrs)
+        ? _syncPartitionedHrListByBranchFin('presensi_logs', out, prevPresRows, stPresSave, {
+            throwOnError: Boolean(opts && opts.throwOnError),
+            cabang_id: opts && opts.cabang_id
+          })
+        : Promise.resolve(global.onsSyncSharedList('presensi_logs', targetAppendRow || out, syncMode, {
+            throwOnError: Boolean(opts && opts.throwOnError),
+            cabang_id: targetCabPrs
+          }));
+      return syncPromise.then((res) => {
         if (res && res.ok !== false) {
-          const finalItems = (Array.isArray(res.items) && (res.items.length > 0 || out.length === 0))
-            ? res.items
-            : out;
+          let finalItems;
+          if (isAllPrs && targetAppendRow) {
+            const retBr = Array.isArray(res.items)
+              ? res.items
+                  .filter((x) => {
+                    const xc = _normalizeNonAllBranchHr(x && x.cabang_id);
+                    return !xc || xc === targetCabPrs;
+                  })
+                  .map((x) => (x && typeof x === 'object' && !_normalizeNonAllBranchHr(x.cabang_id) ? Object.assign({}, x, { cabang_id: targetCabPrs }) : x))
+              : null;
+            if (retBr && (retBr.length > 0 || out.length === 0)) {
+              const otherBrOut = out.filter((x) => {
+                const xc = _normalizeNonAllBranchHr(x && x.cabang_id) || _resolveStaffBranchHr(x && x.id_user, staffPrsSave) || defBrPrs;
+                return xc !== targetCabPrs;
+              });
+              finalItems = retBr.concat(otherBrOut);
+            } else {
+              finalItems = out;
+            }
+          } else {
+            finalItems = (Array.isArray(res.items) && (res.items.length > 0 || out.length === 0))
+              ? res.items
+              : out;
+          }
           const cloned = finalItems.map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
           _presensiMemCache = cloned;
           try {
@@ -16483,12 +16779,17 @@ S. 2 dd 1 tab p.c
           } catch (_) {
             _presensiLsWriteFailed = true;
           }
-          if (S().AppState && S().AppState.sharedSync) {
-            S().AppState.sharedSync.presensi_logs = cloned.slice();
-            _presensiLastSyncedRef = S().AppState.sharedSync.presensi_logs;
+          if (stPresSave && stPresSave.sharedSync) {
+            stPresSave.sharedSync.presensi_logs = cloned.slice();
+            _presensiLastSyncedRef = stPresSave.sharedSync.presensi_logs;
           }
+        } else if (res && res.ok === false && internalPrsSnap) {
+          internalPrsSnap();
         }
         return res;
+      }).catch((err) => {
+        if (internalPrsSnap) internalPrsSnap();
+        throw err;
       });
     }
     return Promise.resolve();
@@ -16548,23 +16849,109 @@ S. 2 dd 1 tab p.c
   }
 
   function _savePayrollConfig(cfg, skipSync, opts) {
-    if (!skipSync && S().AppState && S().AppState._isLocalBackupPreview) {
+    const stPay = S() && S().AppState;
+    if (!skipSync && stPay && stPay._isLocalBackupPreview) {
       _isPreviewReadOnlyFin(true);
       return Promise.resolve();
     }
     if (!skipSync && S().getRole && S().getRole() !== 'Pemilik') return Promise.resolve();
-    if (S().AppState && S().AppState._isLocalBackupPreview) return Promise.resolve();
+    if (stPay && stPay._isLocalBackupPreview) return Promise.resolve();
+    const restorePaySnap = !skipSync ? _snapshotSharedLsState(PAYROLL_CONFIG_KEY, 'payroll_config') : null;
+    const hadSharedByBr = Boolean(stPay && stPay.sharedSync && Object.prototype.hasOwnProperty.call(stPay.sharedSync, 'payroll_config_by_branch'));
+    const prevSharedByBr = hadSharedByBr && stPay.sharedSync.payroll_config_by_branch
+      ? (() => { try { return JSON.parse(JSON.stringify(stPay.sharedSync.payroll_config_by_branch)); } catch (_) { return Object.assign({}, stPay.sharedSync.payroll_config_by_branch); } })()
+      : null;
+    const restoreAllPaySnap = () => {
+      if (restorePaySnap) restorePaySnap();
+      if (stPay && stPay.sharedSync) {
+        if (hadSharedByBr) stPay.sharedSync.payroll_config_by_branch = prevSharedByBr;
+        else delete stPay.sharedSync.payroll_config_by_branch;
+      }
+    };
+
     try { localStorage.setItem(PAYROLL_CONFIG_KEY, JSON.stringify(cfg)); } catch (_) {}
+    if (stPay && stPay.sharedSync && typeof stPay.sharedSync === 'object' && cfg && typeof cfg === 'object') {
+      try { stPay.sharedSync.payroll_config = JSON.parse(JSON.stringify(cfg)); } catch (_) { stPay.sharedSync.payroll_config = Object.assign({}, cfg); }
+    }
     if (!skipSync && typeof global.onsSyncSharedList === 'function') {
       const throwOnError = opts ? (opts.throwOnError !== false) : true;
-      const targetCabPay = _resolveSharedKvTargetBranchFin(S() && S().AppState, opts && opts.cabang_id);
-      return Promise.resolve(global.onsSyncSharedList('payroll_config', cfg, 'replace', { throwOnError, cabang_id: targetCabPay }))
-        .then((res) => {
-          if (throwOnError && res && res.ok === false) {
-            throw new Error(res.error || res.message || 'Gagal menyinkronkan konfigurasi gaji ke server');
+      const isAllPay = Boolean(stPay && String(stPay.cabangId || '').trim().toUpperCase() === 'ALL');
+      const explicitCab = _normalizeNonAllBranchHr(opts && opts.cabang_id);
+      const staffPay = _getStaffList();
+      const defBrPay = _resolveSharedKvTargetBranchFin(stPay);
+      const byBrMap = (stPay && stPay.sharedSync && stPay.sharedSync.payroll_config_by_branch && typeof stPay.sharedSync.payroll_config_by_branch === 'object')
+        ? stPay.sharedSync.payroll_config_by_branch
+        : {};
+      const findExistingOwnerBranch = (uid) => {
+        const brKeys = Object.keys(byBrMap);
+        for (let bi = 0; bi < brKeys.length; bi += 1) {
+          const bk = _normalizeNonAllBranchHr(brKeys[bi]);
+          if (bk && byBrMap[brKeys[bi]] && Object.prototype.hasOwnProperty.call(byBrMap[brKeys[bi]], uid)) {
+            return bk;
           }
-          return res;
+        }
+        return '';
+      };
+
+      const branchPayloads = [];
+      if (isAllPay && !explicitCab && cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
+        const buckets = {};
+        const order = [];
+        Object.keys(cfg).forEach((uid) => {
+          const brK = _resolveStaffBranchHr(uid, staffPay) || findExistingOwnerBranch(uid) || defBrPay;
+          if (!buckets[brK]) {
+            buckets[brK] = {};
+            order.push(brK);
+          }
+          buckets[brK][uid] = cfg[uid];
         });
+        if (!order.length) {
+          branchPayloads.push({ cabang_id: defBrPay, data: cfg });
+        } else {
+          order.forEach((brK) => branchPayloads.push({ cabang_id: brK, data: buckets[brK] }));
+        }
+      } else {
+        const targetCabPay = explicitCab || defBrPay;
+        let payloadToSync = cfg;
+        if (isAllPay && explicitCab && cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
+          const targetUid = (opts && opts.targetUserId) ? String(opts.targetUserId).trim() : '';
+          const existingBrObj = (byBrMap[explicitCab] && typeof byBrMap[explicitCab] === 'object') ? byBrMap[explicitCab] : {};
+          const scoped = {};
+          Object.keys(cfg).forEach((uid) => {
+            const uCab = _resolveStaffBranchHr(uid, staffPay);
+            if ((targetUid && uid === targetUid) || uCab === explicitCab || (!uCab && Object.prototype.hasOwnProperty.call(existingBrObj, uid))) {
+              scoped[uid] = cfg[uid];
+            }
+          });
+          if (Object.keys(scoped).length > 0) payloadToSync = scoped;
+        }
+        branchPayloads.push({ cabang_id: targetCabPay, data: payloadToSync });
+      }
+
+      return (async () => {
+        try {
+          let lastRes = { ok: true };
+          for (let i = 0; i < branchPayloads.length; i += 1) {
+            const entry = branchPayloads[i];
+            const res = await Promise.resolve(global.onsSyncSharedList('payroll_config', entry.data, 'replace', { throwOnError, cabang_id: entry.cabang_id }));
+            if (res && res.ok === false) {
+              restoreAllPaySnap();
+              if (throwOnError) {
+                throw new Error(res.error || res.message || 'Gagal menyinkronkan konfigurasi gaji ke server');
+              }
+              return res;
+            }
+            if (stPay && stPay.sharedSync && stPay.sharedSync.payroll_config_by_branch && typeof stPay.sharedSync.payroll_config_by_branch === 'object') {
+              stPay.sharedSync.payroll_config_by_branch[entry.cabang_id] = entry.data;
+            }
+            if (res) lastRes = res;
+          }
+          return lastRes;
+        } catch (err) {
+          restoreAllPaySnap();
+          throw err;
+        }
+      })();
     }
     return Promise.resolve();
   }
@@ -17688,6 +18075,8 @@ S. 2 dd 1 tab p.c
     if (!_canEditJadwalRoster()) {
       return global.toast('Akses dibatasi: Anda tidak memiliki izin mengelola roster Jadwal Kerja.', 'warn');
     }
+    const stRoster = S() && S().AppState;
+    const isAllRoster = Boolean(stRoster && String(stRoster.cabangId || '').trim().toUpperCase() === 'ALL');
     S().openModal(`
       <div class="rounded-xl overflow-hidden text-xs">
         <div class="p-4 flex items-center justify-between text-white" style="background:linear-gradient(135deg,#1D4ED8 0%,#0284C7 100%)">
@@ -17702,6 +18091,10 @@ S. 2 dd 1 tab p.c
             <label class="block font-semibold mb-1">Nama Kasir / TTK *</label>
             <input id="rosterNewNama" type="text" class="ons-input text-xs w-full" placeholder="Misal: Siti Rahmawati (TTK Shift Sore)"/>
           </div>
+          ${isAllRoster ? `<div>
+            <label class="block font-semibold mb-1">Cabang Penugasan *</label>
+            ${_renderHrBranchSelectHtml('rosterNewCabang', '', stRoster)}
+          </div>` : ''}
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block font-semibold mb-1">Peran di Jadwal</label>
@@ -17735,6 +18128,15 @@ S. 2 dd 1 tab p.c
     const role = ((document.getElementById('rosterNewRole') || {}).value || 'Kasir').trim();
     const offDay = (document.getElementById('rosterNewOff') || {}).value || 'Rabu';
     if (!nama) return global.toast('Nama petugas wajib diisi.', 'err');
+    const stAdd = S() && S().AppState;
+    const explicitCab = _normalizeNonAllBranchHr((document.getElementById('rosterNewCabang') || {}).value);
+    let targetCabRoster = explicitCab;
+    if (!targetCabRoster) {
+      if (_isMultiBranchAllModeHr(stAdd)) {
+        return global.toast('Pilih cabang penugasan terlebih dahulu sebelum menambah petugas roster di mode Semua Cabang (ALL).', 'err');
+      }
+      targetCabRoster = _resolveSharedKvTargetBranchFin(stAdd);
+    }
     const list = _getJadwalKerjaList();
     const meta = _getJadwalPeriodMeta();
     const newId = 'TTK-' + String(Date.now()).slice(-4);
@@ -17747,6 +18149,7 @@ S. 2 dd 1 tab p.c
     list.push({
       id_jadwal: 'JDW-' + newId,
       id_user: newId,
+      cabang_id: targetCabRoster,
       nama_staf: nama,
       role,
       periode: curPeriode,
@@ -17757,7 +18160,7 @@ S. 2 dd 1 tab p.c
       total_jam: _calcJadwalRowHours(harian),
       updated_at: new Date().toISOString()
     });
-    const syncRes = await _saveJadwalKerjaList(list);
+    const syncRes = await _saveJadwalKerjaList(list, { cabang_id: targetCabRoster });
     if (syncRes && syncRes.ok === false) return;
     S().closeModal();
     global.toast(nama + ' berhasil dimasukkan ke Jadwal Kerja.', 'ok');
@@ -18231,11 +18634,23 @@ S. 2 dd 1 tab p.c
     const list = _getJadwalKerjaList();
     const meta = _getJadwalPeriodMeta();
     let item = list.find((x) => x.id_user === idUser);
+    const staffList = _getStaffList();
     if (!item) {
-      const staffList = _getStaffList();
       const user = staffList.find((u) => u.id_user === idUser) || { id_user: idUser, nama_lengkap: 'Petugas', role: 'Kasir' };
-      item = { id_jadwal: 'JDW-' + idUser, id_user: idUser, nama_staf: user.nama_lengkap, role: user.role, periode: meta.periode, week_idx: meta.weekIdx, roster_active: true, jadwal: {} };
+      item = {
+        id_jadwal: 'JDW-' + idUser,
+        id_user: idUser,
+        cabang_id: _normalizeNonAllBranchHr(user && user.cabang_id) || _resolveSharedKvTargetBranchFin(S() && S().AppState),
+        nama_staf: user.nama_lengkap,
+        role: user.role,
+        periode: meta.periode,
+        week_idx: meta.weekIdx,
+        roster_active: true,
+        jadwal: {}
+      };
       list.push(item);
+    } else if (!_normalizeNonAllBranchHr(item.cabang_id)) {
+      item.cabang_id = _resolveStaffBranchHr(idUser, staffList) || _resolveSharedKvTargetBranchFin(S() && S().AppState);
     }
     const harian = {};
     DAYS_OF_WEEK.forEach((d) => {
@@ -18366,7 +18781,12 @@ S. 2 dd 1 tab p.c
     });
     const syncRes = await _saveJadwalKerjaList(list, { extraLsKeys: [JADWAL_WEEK_IDX_KEY, JADWAL_PERIOD_KEY] });
     if (syncRes && syncRes.ok === false) return;
-    const metaRes = await _syncJadwalWeekMeta(curWeekIdx, nextPeriode, rotNowIso);
+    const jdwBranches = [];
+    list.forEach((row) => {
+      const rc = _normalizeNonAllBranchHr(row && row.cabang_id);
+      if (rc && !jdwBranches.includes(rc)) jdwBranches.push(rc);
+    });
+    const metaRes = await _syncJadwalWeekMeta(curWeekIdx, nextPeriode, rotNowIso, { branches: jdwBranches });
     if (metaRes && metaRes.ok === false) {
       global.toast(`Jadwal pekan berikutnya (${nextPeriode}) tersimpan, namun sinkronisasi metadata periode gagal: ${metaRes.error || 'gangguan server'}.`, 'warn');
       global.renderActiveView();
@@ -18478,6 +18898,11 @@ S. 2 dd 1 tab p.c
     const defMasuk = autoShift === 'SORE' ? '14:55' : '07:55';
     const defPulang = autoShift === 'SORE' ? '22:00' : '15:00';
     const defaultClockInOnly = !isSupPrs;
+    const stPrsModal = S() && S().AppState;
+    const isAllPrsModal = Boolean(stPrsModal && String(stPrsModal.cabangId || '').trim().toUpperCase() === 'ALL');
+    const preselectedPrsCab = !isSupPrs
+      ? _normalizeNonAllBranchHr((curUserPrs && curUserPrs.cabang_id) || (selectableStaff[0] && selectableStaff[0].cabang_id))
+      : '';
 
     S().openModal(`
       <div class="p-6 space-y-4 text-xs">
@@ -18497,6 +18922,10 @@ S. 2 dd 1 tab p.c
             </select>
             ${!isSupPrs && curUidPrs ? '<div class="text-xs mt-1 text-amber-700 dark:text-amber-300">Presensi mandiri hanya untuk akun Anda sendiri (pemilihan staf lain hanya untuk Pemilik / APJ).</div>' : ''}
           </div>
+          ${isAllPrsModal ? `<div class="col-span-2">
+            <label class="font-semibold block mb-1">Cabang Presensi (Mode Semua Cabang) *</label>
+            ${_renderHrBranchSelectHtml('inpPrsCabang', preselectedPrsCab, stPrsModal)}
+          </div>` : ''}
           <div>
             <label class="font-semibold block mb-1">Tanggal Presensi</label>
             <input type="date" id="inpPrsTgl" class="ons-input font-mono-num ${!isSupPrs ? 'opacity-80 cursor-not-allowed' : ''}" value="${todayStr}" ${!isSupPrs ? 'readonly disabled' : ''}/>
@@ -18672,8 +19101,17 @@ S. 2 dd 1 tab p.c
     }
 
     const user = (!isSupPrs && curUidPrs)
-      ? (staffList.find((u) => String(u.id_user || '') === curUidPrs) || { id_user: curUidPrs, nama_lengkap: (curUserPrs && (curUserPrs.nama_lengkap || curUserPrs.username)) || curUidPrs, role: (curUserPrs && curUserPrs.role) || curRolePrs || 'Kasir' })
+      ? (staffList.find((u) => String(u.id_user || '') === curUidPrs) || { id_user: curUidPrs, nama_lengkap: (curUserPrs && (curUserPrs.nama_lengkap || curUserPrs.username)) || curUidPrs, role: (curUserPrs && curUserPrs.role) || curRolePrs || 'Kasir', cabang_id: curUserPrs && curUserPrs.cabang_id })
       : (staffList.find((u) => u.id_user === idUser) || staffList[0]);
+    const stPrsSave = S() && S().AppState;
+    const pickedPrsCab = _normalizeNonAllBranchHr((document.getElementById('inpPrsCabang') || {}).value);
+    let targetCabPrs = pickedPrsCab;
+    if (!targetCabPrs) {
+      if (_isMultiBranchAllModeHr(stPrsSave)) {
+        return global.toast('Pilih cabang presensi terlebih dahulu sebelum menyimpan di mode Semua Cabang (ALL).', 'err');
+      }
+      targetCabPrs = _normalizeNonAllBranchHr(user && user.cabang_id) || _resolveSharedKvTargetBranchFin(stPrsSave);
+    }
     const m = _computePresensiMetrics(shift, masuk, pulang);
 
     const restoreInputPrsSnap = _snapshotSharedLsState(PRESENSI_KEY, 'presensi_logs');
@@ -18682,6 +19120,7 @@ S. 2 dd 1 tab p.c
     const newLog = {
       id_presensi: 'PRS-' + Date.now().toString(36).toUpperCase(),
       id_user: user.id_user,
+      cabang_id: targetCabPrs,
       nama: user.nama_lengkap,
       role: user.role,
       tgl: tgl,
@@ -18702,7 +19141,7 @@ S. 2 dd 1 tab p.c
     };
     logs.unshift(newLog);
     try {
-      const syncRes = await _savePresensiLogs(logs, false, { newLogId: newLog.id_presensi, throwOnError: true });
+      const syncRes = await _savePresensiLogs(logs, false, { newLogId: newLog.id_presensi, throwOnError: true, cabang_id: targetCabPrs });
       if (syncRes && syncRes.ok === false && syncRes.error) {
         throw new Error(syncRes.error);
       }
@@ -18984,6 +19423,8 @@ S. 2 dd 1 tab p.c
     const staffList = _getStaffList();
     const selUser = staffList.find((u) => u.id_user === idUser) || staffList[2] || staffList[0];
     const allCfg = _getPayrollConfig();
+    const stPayModal = S() && S().AppState;
+    const isAllPayModal = Boolean(stPayModal && String(stPayModal.cabangId || '').trim().toUpperCase() === 'ALL');
     const cfg = allCfg[selUser.id_user] || {
       metode_gaji: 'PER_JAM',
       tarif_per_jam: 18000,
@@ -19015,6 +19456,10 @@ S. 2 dd 1 tab p.c
             ${staffList.map((u) => `<option value="${u.id_user}" ${u.id_user === selUser.id_user ? 'selected' : ''}>${S().esc(u.nama_lengkap)} (${S().esc(u.role)})</option>`).join('')}
           </select>
         </div>
+        ${isAllPayModal ? `<div>
+          <label class="font-semibold block mb-1">Cabang Pengaturan Gaji (Mode Semua Cabang)</label>
+          ${_renderHrBranchSelectHtml('cfgCabangInp', selUser && selUser.cabang_id, stPayModal, isOwnerPayroll ? '' : 'disabled')}
+        </div>` : ''}
 
         <div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 space-y-1" style="border-color:var(--ons-border)">
           <div class="font-bold text-xs">Mode Penggajian Berdasarkan Jam Kerja Masuk:</div>
@@ -19073,6 +19518,16 @@ S. 2 dd 1 tab p.c
     if ((S().getRole && S().getRole()) !== 'Pemilik') {
       return global.toast('Akses dibatasi: hanya Pemilik yang dapat menyimpan konfigurasi tarif gaji.', 'warn');
     }
+    const stPaySave = S() && S().AppState;
+    const pickedCfgCab = _normalizeNonAllBranchHr((document.getElementById('cfgCabangInp') || {}).value);
+    const staffCfgCab = _resolveStaffBranchHr(idUser);
+    let targetCabPayCfg = pickedCfgCab || staffCfgCab;
+    if (!targetCabPayCfg) {
+      if (_isMultiBranchAllModeHr(stPaySave)) {
+        return global.toast('Pilih cabang pengaturan gaji terlebih dahulu di mode Semua Cabang (ALL).', 'err');
+      }
+      targetCabPayCfg = _resolveSharedKvTargetBranchFin(stPaySave);
+    }
     const restorePayrollSnap = _snapshotSharedLsState(PAYROLL_CONFIG_KEY, 'payroll_config');
     const allCfg = _getPayrollConfig();
     const parseN = (id, def) => {
@@ -19096,7 +19551,7 @@ S. 2 dd 1 tab p.c
     };
 
     try {
-      await _savePayrollConfig(allCfg, false, { throwOnError: true });
+      await _savePayrollConfig(allCfg, false, { throwOnError: true, cabang_id: targetCabPayCfg, targetUserId: idUser });
       S().closeModal();
       global.toast('Konfigurasi tarif gaji staf berhasil disimpan!', 'ok');
       global.renderActiveView();
@@ -19128,6 +19583,8 @@ S. 2 dd 1 tab p.c
     const p = _calculateStaffPayroll(selUser.id_user, targetPeriod);
     const activeKasAccs = _getKasAccountsList().filter((a) => String(a.status || 'Aktif').toLowerCase() !== 'nonaktif');
     const defPayrollAkun = _getDefaultPayrollKasAkun(activeKasAccs);
+    const stPrlModal = S() && S().AppState;
+    const isAllPrlModal = Boolean(stPrlModal && String(stPrlModal.cabangId || '').trim().toUpperCase() === 'ALL');
 
     S().openModal(`
       <div class="p-6 space-y-4 text-xs">
@@ -19159,6 +19616,10 @@ S. 2 dd 1 tab p.c
               ${activeKasAccs.map((a) => `<option value="${S().esc(a.id_akun)}" ${String(a.id_akun) === String(defPayrollAkun) ? 'selected' : ''}>${S().esc(a.nama)}</option>`).join('') || '<option value="KAS-01">Kas Utama (Laci POS)</option>'}
             </select>
           </div>
+          ${isAllPrlModal ? `<div class="sm:col-span-3">
+            <label class="font-semibold block mb-1">Cabang Pembebanan Gaji (Mode Semua Cabang)</label>
+            ${_renderHrBranchSelectHtml('prlCabangInp', selUser && selUser.cabang_id, stPrlModal)}
+          </div>` : ''}
         </div>
 
         <!-- Kartu Ringkasan Kehadiran & Jam Kerja -->
@@ -19443,6 +19904,18 @@ S. 2 dd 1 tab p.c
       const nominal = Math.round(Number(p.take_home_pay || 0));
       if (nominal <= 0) return global.toast('Nominal gaji tidak valid untuk diposting.', 'err');
 
+      const stPayJrn = S() && S().AppState;
+      const isAllPayJrn = Boolean(stPayJrn && String(stPayJrn.cabangId || '').trim().toUpperCase() === 'ALL');
+      const pickedCabPay = _normalizeNonAllBranchHr((document.getElementById('prlCabangInp') || {}).value);
+      const staffCabPay = _resolveStaffBranchHr(idUser);
+      const activeBrPay = _getActiveNonAllBranchesFin(stPayJrn);
+      const targetCabPayroll = isAllPayJrn
+        ? (pickedCabPay || staffCabPay || (activeBrPay.length === 1 ? activeBrPay[0] : ''))
+        : _resolveSharedKvTargetBranchFin(stPayJrn);
+      if (isAllPayJrn && !targetCabPayroll) {
+        return global.toast('Pilih cabang pembebanan gaji terlebih dahulu di mode Semua Cabang (ALL).', 'warn');
+      }
+
       const targetPer = /^\d{4}-\d{2}$/.test(String(periodeBulan || p.periode || '')) ? String(periodeBulan || p.periode) : _witaYmNowFin();
       const akunEl = document.getElementById('prlAkunKas');
       const accounts = _getKasAccountsList();
@@ -19484,6 +19957,7 @@ S. 2 dd 1 tab p.c
       const refId = `${refPrefix}-${Date.now().toString(36).toUpperCase().slice(-4)} [AKUN:${akunId}]`;
       const desc = `Beban Gaji: ${p.nama} (${p.total_jam_kerja} Jam Kerja, Periode ${targetPer})`;
       await API().callApi('finance.saveJurnal', {
+        cabang_id: targetCabPayroll,
         tanggal: _witaIsoNowFin(),
         jenis_trx: 'KELUAR_OPERASIONAL',
         kategori: desc,
@@ -23252,7 +23726,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.183.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.184.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">

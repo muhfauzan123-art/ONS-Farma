@@ -1645,8 +1645,9 @@
 
     const hdrRiskPill = document.getElementById('chkHeaderRiskPill');
     if (hdrRiskPill) {
-      hdrRiskPill.className = 'px-2.5 py-0.5 rounded-full border text-[11px] font-bold ' + (filledCount ? riskMeta.cls : 'bg-slate-500/10 text-slate-500 border-slate-500/20');
-      hdrRiskPill.textContent = filledCount ? riskMeta.label : 'Menunggu Input';
+      const hasAnyRiskEval = Boolean(filledCount || ev.status_nadi);
+      hdrRiskPill.className = 'px-2.5 py-0.5 rounded-full border text-[11px] font-bold ' + (hasAnyRiskEval ? riskMeta.cls : 'bg-slate-500/10 text-slate-500 border-slate-500/20');
+      hdrRiskPill.textContent = hasAnyRiskEval ? riskMeta.label : 'Menunggu Input';
     }
 
     const summaryBox = document.getElementById('chkClinicalSummaryBox');
