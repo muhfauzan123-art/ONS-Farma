@@ -7315,10 +7315,10 @@ html, body {
     margin: 0.5rem 0 0 0 !important;
   }
   .ons-scanner-fab-host {
-    bottom: 1.25rem !important;
+    bottom: calc(4.65rem + env(safe-area-inset-bottom, 0px)) !important;
   }
   body.ons-has-pos-cart .ons-scanner-fab-host {
-    bottom: 5.5rem !important;
+    bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
 @media (min-width: 1024px) {
@@ -11820,13 +11820,13 @@ html.dark .ons-info-tip:focus-visible {
 #appRoot [class*="text-[10.5px]"],
 #appRoot [class*="text-[11px]"],
 #appRoot [class*="text-[11.5px]"],
-.ons-modal-box [class*="text-[8px]"],
-.ons-modal-box [class*="text-[9px]"],
-.ons-modal-box [class*="text-[9.5px]"],
-.ons-modal-box [class*="text-[10px]"],
-.ons-modal-box [class*="text-[10.5px]"],
-.ons-modal-box [class*="text-[11px]"],
-.ons-modal-box [class*="text-[11.5px]"],
+.ons-modal-box [class*="text-[8px]"]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box [class*="text-[9px]"]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box [class*="text-[9.5px]"]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box [class*="text-[10px]"]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box [class*="text-[10.5px]"]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box [class*="text-[11px]"]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+.ons-modal-box [class*="text-[11.5px]"]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
 #onsDrawerRoot [class*="text-[8px]"],
 #onsDrawerRoot [class*="text-[9px]"],
 #onsDrawerRoot [class*="text-[9.5px]"],
@@ -11864,7 +11864,7 @@ html.dark .ons-info-tip:focus-visible {
 }
 
 #appRoot .text-xs,
-.ons-modal-box .text-xs,
+.ons-modal-box .text-xs:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
 #onsDrawerRoot .text-xs,
 #onsPinLockOverlay .text-xs,
 #appRoot .ons-form-sublabel,

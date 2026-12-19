@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.173.0"/>
+  <meta name="application-version" content="v18.174.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.173.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.174.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.173.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.173.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.174.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.174.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.173.0"></script>
-  <script src="./js/config.js?v=18.173.0"></script>
-  <script src="./js/struk-engine.js?v=18.173.0"></script>
-  <script src="./js/api-turbo.js?v=18.173.0"></script>
-  <script src="./js/store.js?v=18.173.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.173.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.174.0"></script>
+  <script src="./js/config.js?v=18.174.0"></script>
+  <script src="./js/struk-engine.js?v=18.174.0"></script>
+  <script src="./js/api-turbo.js?v=18.174.0"></script>
+  <script src="./js/store.js?v=18.174.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.174.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -386,15 +386,20 @@
 
       function getMenuBadges() {
         const st = ONSStore.AppState;
-        const nearEd = (st.stokBatch || []).filter((b) => b.status_batch === 'AKTIF' && b.qty_sisa > 0 && ONSStore.daysUntil(b.tgl_kadaluarsa) <= 90).length;
+        const defBrBadge = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+        const curCabBadge = String(st.cabangId || defBrBadge).trim() || defBrBadge;
+        const isAllCabBadge = curCabBadge.toUpperCase() === 'ALL';
+        const nearEd = (st.stokBatch || []).filter((b) => {
+          if (!b || b.status_batch !== 'AKTIF' || !(Number(b.qty_sisa || 0) > 0)) return false;
+          if (!isAllCabBadge && (String(b.cabang_id || 'ONS-01').trim() || 'ONS-01') !== curCabBadge) return false;
+          return ONSStore.daysUntil(b.tgl_kadaluarsa) <= 90;
+        }).length;
         const lowStock = ONSStore.canSeeFinancialCost()
           ? (st.masterObat || []).filter(_isGlobalLowStockObat).length
           : 0;
         const erxPending = (ONSStore.canSeeFinancialCost() || ONSStore.canAccessView('klinis'))
           ? (st.rekamKlinis || []).filter((r) => r.status_klinis === 'ANTRIAN_VALIDASI_APJ').length
           : 0;
-        const defBrBadge = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
-        const curCabBadge = String(st.cabangId || defBrBadge).trim() || defBrBadge;
         const sumCabBadge = (st.konsinyasiSummary && st.konsinyasiSummary._cabang_id) ? String(st.konsinyasiSummary._cabang_id).trim() : '';
         const sumMatchesBranch = !sumCabBadge || curCabBadge.toUpperCase() === 'ALL' || sumCabBadge === curCabBadge;
         const konsinyasiUnsettled = (ONSStore.canSeeFinancialCost() && sumMatchesBranch)
@@ -2894,7 +2899,8 @@
           const st = ONSStore.AppState;
           if (st && st._isLocalBackupPreview) return false;
           st.user = ses.user;
-          st.cabangId = ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
+          const _syncSesUserCab = (ses.user && ses.user.role !== 'Pemilik' && ses.user.cabang_id) ? String(ses.user.cabang_id).trim() : '';
+          st.cabangId = _syncSesUserCab || ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
           const cached = ONSApi.getCachedRead('boot.getState', { cabang_id: st.cabangId });
           if (cached) {
             applyBootPayload(cached);
@@ -2933,7 +2939,8 @@
           return;
         }
         const _bootSeq = (window._onsBootSeq = (Number(window._onsBootSeq) || 0) + 1);
-        const _targetBootCab = ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
+        const _sesBootUserCab = (ses.user && ses.user.role !== 'Pemilik' && ses.user.cabang_id) ? String(ses.user.cabang_id).trim() : '';
+        const _targetBootCab = _sesBootUserCab || ses.cabang_id || (ses.user && ses.user.cabang_id) || 'ONS-01';
         if (!_wasLocalBackupPreview) {
           st.user = ses.user;
           st.cabangId = _targetBootCab;
@@ -2997,7 +3004,7 @@
         try {
           const bootApiOpts = Object.assign(
             forceRefresh ? { _fresh: true } : {},
-            { onRenewedToken: (nt) => { _renewedBootToken = String(nt || ''); } }
+            { cabang_id: _targetBootCab, onRenewedToken: (nt) => { _renewedBootToken = String(nt || ''); } }
           );
           const live = await ONSApi.callApi('boot.getState', { cabang_id: _targetBootCab }, bootApiOpts);
           if (_bootIsStale()) return { aborted: true };
@@ -3127,6 +3134,24 @@
           st.user = sesNow.user;
         } else if (data && data.user && data.user.role) {
           st.user = data.user;
+        }
+        if (!st._isLocalBackupPreview && data && data.user && data.user.role !== 'Pemilik' && data.user.cabang_id) {
+          const _authUserCab = String(data.user.cabang_id).trim();
+          if (_authUserCab) {
+            st.cabangId = _authUserCab;
+            if (sesNow && ONSApi && typeof ONSApi.setSession === 'function') {
+              const _curSesCab = String(sesNow.cabang_id || '').trim();
+              const _curSesUserCab = String((sesNow.user && sesNow.user.cabang_id) || '').trim();
+              if (_curSesCab !== _authUserCab || _curSesUserCab !== _authUserCab) {
+                try {
+                  ONSApi.setSession(Object.assign({}, sesNow, {
+                    cabang_id: _authUserCab,
+                    user: Object.assign({}, sesNow.user || {}, data.user, { cabang_id: _authUserCab })
+                  }));
+                } catch (_) {}
+              }
+            }
+          }
         }
         if (typeof ONSStore.invalidateStockIndex === 'function') ONSStore.invalidateStockIndex();
         let _syncedCfgFromBoot = null;
@@ -4172,10 +4197,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.173.0):
+       * Lazy Module Loader ERP (v18.174.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.173.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.174.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -4677,7 +4702,14 @@
       function buildOperationalAlerts() {
         const st = ONSStore.AppState;
         const alerts = [];
-        const nearEdCount = (st.stokBatch || []).filter((b) => b.status_batch === 'AKTIF' && b.qty_sisa > 0 && ONSStore.daysUntil(b.tgl_kadaluarsa) <= 90).length;
+        const defBrAlert = String((typeof ONS_CONFIG !== 'undefined' && ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+        const curCabAlert = String(st.cabangId || defBrAlert).trim() || defBrAlert;
+        const isAllCabAlert = curCabAlert.toUpperCase() === 'ALL';
+        const nearEdCount = (st.stokBatch || []).filter((b) => {
+          if (!b || b.status_batch !== 'AKTIF' || !(Number(b.qty_sisa || 0) > 0)) return false;
+          if (!isAllCabAlert && (String(b.cabang_id || 'ONS-01').trim() || 'ONS-01') !== curCabAlert) return false;
+          return ONSStore.daysUntil(b.tgl_kadaluarsa) <= 90;
+        }).length;
         if (nearEdCount > 0) alerts.push({ view: 'gudang', sub: 'batch', tone: 'text-red-600', title: `${nearEdCount} Batch Kritis Near-ED (<=90 hari)`, desc: 'Prioritaskan FEFO atau Retur BAR-PBF.' });
         const lowCount = (st.masterObat || []).filter(_isGlobalLowStockObat).length;
         if (lowCount > 0 && ONSStore.canSeeFinancialCost()) alerts.push({ view: 'faktur', sub: 'defecta', tone: 'text-amber-600', title: `${lowCount} Obat di Bawah Stok Minimum`, desc: 'Buat SP BPOM otomatis dari menu Defecta.' });
@@ -5357,7 +5389,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.173.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.174.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

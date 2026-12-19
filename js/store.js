@@ -341,6 +341,7 @@
     AppState.darkMode = force !== undefined ? !!force : !AppState.darkMode;
     localStorage.setItem(DARK_KEY, AppState.darkMode ? '1' : '0');
     _syncDarkModeDom(AppState.darkMode);
+    return AppState.darkMode;
   }
   _syncDarkModeDom(AppState.darkMode);
 
@@ -5118,7 +5119,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.173.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.174.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5283,9 +5284,11 @@
     if (snap && snap.cabangId) {
       const snapBr = String(snap.cabangId).trim() || 'ONS-01';
       AppState._backupPreviewBranch = snapBr;
-      if (_sesRole === 'Pemilik') {
+      if (previewOnly) {
         AppState.cabangId = snapBr;
-        if (!previewOnly && _sesRef && _apiRef && typeof _apiRef.setSession === 'function' && String(_sesRef.cabang_id || '') !== snapBr) {
+      } else if (_sesRole === 'Pemilik') {
+        AppState.cabangId = snapBr;
+        if (_sesRef && _apiRef && typeof _apiRef.setSession === 'function' && String(_sesRef.cabang_id || '') !== snapBr) {
           try { _apiRef.setSession(Object.assign({}, _sesRef, { cabang_id: snapBr })); } catch (_) {}
         }
       } else if (_sesRef && _sesCab) {
@@ -5295,7 +5298,7 @@
       }
     } else {
       AppState._backupPreviewBranch = '';
-      if (_sesRef && _sesCab && _sesRole !== 'Pemilik') {
+      if (!previewOnly && _sesRef && _sesCab && _sesRole !== 'Pemilik') {
         AppState.cabangId = _sesCab;
       }
     }

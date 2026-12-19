@@ -79,7 +79,7 @@
           <a href="./index.html" class="ons-btn ons-btn-primary w-full">Kembali ke Aplikasi Utama</a>
         </div>
       </div>`;
-      API().callApi(isKw ? 'kwitansi.verify' : 'doc.verify', isKw ? { id, sig } : { kode: id })
+      API().callApi(isKw ? 'kwitansi.verify' : 'doc.verify', isKw ? { id, sig } : { kode: id }, { token: '' })
         .then((res) => {
           const box = document.getElementById('publicVerifyResult');
           if (!box) return;
@@ -640,6 +640,7 @@
       global._pubKatSort = 'REKOMENDASI';
       global._pubDeliveryMode = 'AMBIL';
       global._pubApotekMeta = {
+        cabang: pubCabang,
         nama: usahaNama,
         alamat: prof.alamat_usaha || '',
         wa_admin: waInitNum || '628110000990',
@@ -1028,8 +1029,9 @@
         }
         box.innerHTML = `<div class="p-3 rounded-xl border text-center" style="border-color:var(--ons-border)">Memeriksa status pesanan <b>${S().esc(noOrd)}</b>...</div>`;
         const ap = global._pubApotekMeta || {};
+        const pubTrackCab = ap.cabang || pubCabang || 'ONS-01';
         try {
-          const res = await API().callApi('public.trackOrder', { no_order: noOrd, no_wa: wa, track_token: trackTok, cabang_id: ap.cabang || 'ONS-01' }, { token: '' });
+          const res = await API().callApi('public.trackOrder', { no_order: noOrd, no_wa: wa, track_token: trackTok, cabang_id: pubTrackCab }, { token: '', cabang_id: pubTrackCab });
           const o = res && res.order;
           if (!o) throw new Error('Data pesanan tidak tersedia.');
           const { stOrder, meta: stMeta, steps, curIdx } = _getOmniTrackProgress(o);
@@ -1386,7 +1388,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.173.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.174.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1767,27 +1769,60 @@
       // 1. Hanya gunakan SWR boot cache bila pemilik cache sama persis dengan akun login (anti-keracunan cache lintas user di PC bersama)
       const prevSes = (API() && typeof API().getSession === 'function') ? API().getSession() : null;
       const canReuseBootCache = Boolean(prevSes && prevSes.user && String(prevSes.user.username || '').toLowerCase() === username.toLowerCase());
+      const preCacheBranch = String(
+        (prevSes && prevSes.user && prevSes.user.role !== 'Pemilik' && prevSes.user.cabang_id)
+          ? prevSes.user.cabang_id
+          : (branch || (prevSes && (prevSes.cabang_id || (prevSes.user && prevSes.user.cabang_id))) || 'ONS-01')
+      ).trim() || 'ONS-01';
       let cachedBoot = (canReuseBootCache && API() && typeof API().getCachedRead === 'function')
-        ? API().getCachedRead('boot.getState', { cabang_id: branch })
+        ? API().getCachedRead('boot.getState', { cabang_id: preCacheBranch })
         : null;
       if (!cachedBoot && canReuseBootCache && API() && typeof API().getCachedReadEntryAsync === 'function') {
-        const idbEntry = await API().getCachedReadEntryAsync('boot.getState', { cabang_id: branch });
+        const idbEntry = await API().getCachedReadEntryAsync('boot.getState', { cabang_id: preCacheBranch });
         cachedBoot = idbEntry ? idbEntry.data : null;
       }
       if (cachedBoot && cachedBoot.user && String(cachedBoot.user.username || '').toLowerCase() !== username.toLowerCase()) {
         cachedBoot = null;
       }
-      const hasLocalBoot = Boolean(cachedBoot && typeof global.applyBootPayload === 'function');
+      const hadPreCachedBoot = Boolean(cachedBoot && typeof global.applyBootPayload === 'function');
 
       const res = await API().callApi('auth.login', {
         username,
         password: password || (API().isDemoMode() ? 'demo-sandbox' : ''),
         cabang_id: branch,
-        include_boot: !hasLocalBoot
+        include_boot: !hadPreCachedBoot
       }, { isWrite: true, token: '' });
 
       const passEl = document.getElementById('loginPass');
       if (passEl) passEl.value = '';
+
+      const resRole = String((res.user && res.user.role) || '').trim();
+      const resUserCab = String((res.user && res.user.cabang_id) || '').trim();
+      const resBootCab = String((res.boot && res.boot.cabang_id) || '').trim();
+      const formBranch = String(branch || '').trim();
+      const authBranch = (resRole === 'Pemilik' && formBranch)
+        ? formBranch
+        : String(resUserCab || resBootCab || formBranch || 'ONS-01').trim();
+
+      if (authBranch !== preCacheBranch) {
+        cachedBoot = (canReuseBootCache && API() && typeof API().getCachedRead === 'function')
+          ? API().getCachedRead('boot.getState', { cabang_id: authBranch })
+          : null;
+        if (!cachedBoot && canReuseBootCache && API() && typeof API().getCachedReadEntryAsync === 'function') {
+          const idbEntryAuth = await API().getCachedReadEntryAsync('boot.getState', { cabang_id: authBranch });
+          cachedBoot = idbEntryAuth ? idbEntryAuth.data : null;
+        }
+        if (cachedBoot && cachedBoot.user && String(cachedBoot.user.username || '').toLowerCase() !== username.toLowerCase()) {
+          cachedBoot = null;
+        }
+      }
+      if (cachedBoot && cachedBoot.cabang_id && String(cachedBoot.cabang_id).trim() !== authBranch) {
+        cachedBoot = null;
+      }
+      if (cachedBoot && cachedBoot.user && cachedBoot.user.role !== 'Pemilik' && cachedBoot.user.cabang_id && String(cachedBoot.user.cabang_id).trim() !== authBranch) {
+        cachedBoot = null;
+      }
+      const hasLocalBoot = Boolean(cachedBoot && typeof global.applyBootPayload === 'function');
 
       // 2. Bersihkan cache SWR sisa akun lain sebelum menyimpan sesi user baru
       try {
@@ -1798,7 +1833,7 @@
         }
         if (nextUid) localStorage.setItem('ons_last_session_uid', nextUid);
       } catch (_) {}
-      API().setSession({ token: res.token, user: res.user, cabang_id: branch, shift });
+      API().setSession({ token: res.token, user: res.user, cabang_id: authBranch, shift });
       // v18.139: reset state keranjang & shift sebelum menerapkan pengguna baru agar sesi kasir lama tidak terbawa.
       const _stLogin = S().AppState;
       _stLogin._isLocalBackupPreview = false;
@@ -1814,7 +1849,7 @@
       _stLogin.posFilterGol = '';
       _posCartMutationEpoch++;
       _stLogin.user = res.user;
-      _stLogin.cabangId = branch;
+      _stLogin.cabangId = authBranch;
       _posCartActiveScope = '';
       if (typeof global.posRestoreCarts === 'function') global.posRestoreCarts();
       _stLogin.needsPasswordUpgrade = !!(res.security_notice && res.security_notice.needs_password_upgrade);
@@ -1835,7 +1870,7 @@
       } else if (res.boot && typeof global.applyBootPayload === 'function') {
         // Cold Login 1-Roundtrip Hit: payload boot sudah menempel dari auth.login!
         if (API() && typeof API().setCachedRead === 'function') {
-          try { API().setCachedRead('boot.getState', { cabang_id: branch }, res.boot); } catch (_) {}
+          try { API().setCachedRead('boot.getState', { cabang_id: authBranch }, res.boot); } catch (_) {}
         }
         global.applyBootPayload(res.boot);
         S().AppState.booted = true;
@@ -1959,7 +1994,9 @@
 
   function sameCabang_(row, cabId) {
     if (!cabId || String(cabId).toUpperCase() === 'ALL') return true;
-    return !row || !row.cabang_id || String(row.cabang_id) === String(cabId);
+    if (!row) return false;
+    const rowCab = String(row.cabang_id || 'ONS-01').trim() || 'ONS-01';
+    return rowCab === String(cabId).trim();
   }
 
   function _isValidActiveFaktur(f) {
@@ -3769,7 +3806,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.173.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.174.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5528,9 +5565,10 @@
   function buildPosDailySummaryStats(penjualan, seeCost) {
     const stNow = S().AppState;
     const todayKey = toLocalYmd_(new Date());
-    const activeRows = (penjualan || []).filter((p) => !_isCancelledPosTrxStatus(p && p.status_trx));
+    const branchSales = (penjualan || []).filter((p) => p && sameCabang_(p, stNow && stNow.cabangId));
+    const activeRows = branchSales.filter((p) => !_isCancelledPosTrxStatus(p && p.status_trx));
     const todayRows = activeRows.filter((p) => toLocalYmd_(p.tanggal || p.created_at) === todayKey);
-    const todayReturRows = (penjualan || []).filter((p) => {
+    const todayReturRows = branchSales.filter((p) => {
       const up = String(p.status_trx || '').toUpperCase();
       return (up.includes('RETUR') || up === 'VOID' || up === 'DIBATALKAN') && toLocalYmd_(p.tgl_retur || p.tanggal || p.created_at) === todayKey;
     });
@@ -5631,7 +5669,8 @@
 
   function _getFilteredPosHistoryRows(st) {
     const hq = posHistQ.trim().toLowerCase();
-    const periodRows = _filterPosSalesByPeriod(st.penjualan);
+    const branchRows = (st.penjualan || []).filter((p) => p && sameCabang_(p, st.cabangId));
+    const periodRows = _filterPosSalesByPeriod(branchRows);
     const filtered = periodRows.filter((p) => {
       const statusUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
       const metUp = String(p.metode_bayar || '').trim().toUpperCase();
@@ -5811,7 +5850,7 @@
     const filteredMarginPct = activeNetNominal > 0 ? Math.round((activeLaba / activeNetNominal) * 1000) / 10 : 0;
     const avgBasketToday = ds.countToday > 0 ? Math.round(ds.omzetToday / ds.countToday) : 0;
 
-    const allReturRows = (st.penjualan || []).filter((p) => _isCancelledPosTrxStatus(p && p.status_trx));
+    const allReturRows = (st.penjualan || []).filter((p) => p && sameCabang_(p, st.cabangId) && _isCancelledPosTrxStatus(p && p.status_trx));
     const allReturNominal = allReturRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const draftCount = (st.carts || []).filter((c) => (c.items && c.items.length > 0) || c.held_at).length;
     const rekapRangeTxt = _formatIndoRangeCaption(filteredSales, posHistStart, posHistEnd, posHistPeriod);
@@ -6007,6 +6046,7 @@
     const sevenStart = _shiftLocalYmd(todayIso, -6);
     const thirtyStart = _shiftLocalYmd(todayIso, -29);
     const returRowsAll = (st.penjualan || []).filter((p) => {
+      if (!p || !sameCabang_(p, st.cabangId)) return false;
       const ret = _extractPosReturInfo(p, st.mutasiStok);
       return ret.hasReturHistory;
     });
@@ -6139,6 +6179,12 @@
 
   function renderPosTertolakView(st, subTabHeader) {
     const allLost = _getDashLostSales();
+    const roleNow = (S() && typeof S().getRole === 'function') ? S().getRole() : ((st && st.user && st.user.role) || '');
+    const canDeleteLost = Boolean(
+      (S() && typeof S().canSeeFinancialCost === 'function')
+        ? S().canSeeFinancialCost()
+        : ['Pemilik', 'APJ'].includes(roleNow)
+    );
     const q = posTertolakQ.trim().toLowerCase();
     const filtered = allLost.filter((ls) => {
       if (!q) return true;
@@ -6233,7 +6279,7 @@
                   <td class="text-xs">
                     <div class="flex gap-1.5">
                       ${S().canAccessView('faktur') ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5 rounded-lg border">Ajukan Defecta</button>` : ''}
-                      <button type="button" onclick="window.deletePosLostSale(${origIdx})" class="ons-btn ons-btn-danger text-[11px] py-1 px-2.5 rounded-lg">Hapus</button>
+                      ${canDeleteLost ? `<button type="button" onclick="window.deletePosLostSale(${origIdx})" class="ons-btn ons-btn-danger text-[11px] py-1 px-2.5 rounded-lg">Hapus</button>` : ''}
                     </div>
                   </td>
                 </tr>`;
@@ -6450,7 +6496,8 @@
     const branchLabel = (S().getBranchLabel && S().getBranchLabel(st.cabangId || 'ONS-01')) || (st.cabangId || 'Gudang Utama');
     const todayYmd = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
 
-    const returCountPos = (st.penjualan || []).filter((p) => _extractPosReturInfo(p, st.mutasiStok).hasReturHistory).length;
+    const branchSalesPos = (st.penjualan || []).filter((p) => p && sameCabang_(p, st.cabangId));
+    const returCountPos = branchSalesPos.filter((p) => _extractPosReturInfo(p, st.mutasiStok).hasReturHistory).length;
     const lostCountPos = _getDashLostSales().length;
     const subTabHeader = `
       <div class="ons-dash-tab-nav ons-view-enter" role="tablist" aria-label="Sub-Menu Penjualan">
@@ -6465,7 +6512,7 @@
           <button type="button" onclick="window.setPosSubTab('riwayat')" class="ons-dash-tab-btn ${posSubTab === 'riwayat' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             <span>Daftar Penjualan</span>
-            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${posSubTab === 'riwayat' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${(st.penjualan || []).length}</span>
+            <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${posSubTab === 'riwayat' ? 'bg-white/25 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'} font-mono-num">${branchSalesPos.length}</span>
           </button>` : ''}
           ${canPosTab('retur') ? `
           <button type="button" onclick="window.setPosSubTab('retur')" class="ons-dash-tab-btn ${posSubTab === 'retur' ? 'is-active' : ''}">
@@ -6899,15 +6946,45 @@
     global.renderActiveView();
   };
 
-  global.deletePosLostSale = (idx) => {
-    if (_isPreviewReadOnlyPos()) return;
+  global.deletePosLostSale = async (idx) => {
+    if (_isPreviewReadOnlyPos()) return false;
+    const st = S() && S().AppState;
+    const role = (S() && typeof S().getRole === 'function') ? S().getRole() : ((st && st.user && st.user.role) || '');
+    const canDelete = Boolean(
+      (S() && typeof S().canSeeFinancialCost === 'function')
+        ? S().canSeeFinancialCost()
+        : ['Pemilik', 'APJ'].includes(role)
+    );
+    if (!canDelete) {
+      if (typeof global.toast === 'function') {
+        global.toast('Hanya Pemilik atau APJ yang dapat menghapus catatan penjualan tertolak.', 'warn');
+      }
+      return false;
+    }
     const arr = _getDashLostSales();
-    if (idx < 0 || idx >= arr.length) return;
-    arr.splice(idx, 1);
-    _saveDashLostSales(arr, 0);
-    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', arr, 'replace');
+    if (idx < 0 || idx >= arr.length) return false;
+    const prevSnapshot = arr.slice();
+    const nextArr = arr.slice();
+    nextArr.splice(idx, 1);
+    const hadPrevShared = Boolean(st && st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, 'lost_sales'));
+    const prevSharedVal = hadPrevShared && Array.isArray(st.sharedSync.lost_sales) ? st.sharedSync.lost_sales.slice() : undefined;
+    _saveDashLostSales(nextArr, 0);
+    if (typeof global.renderActiveView === 'function') global.renderActiveView();
+    if (typeof global.onsSyncSharedList === 'function') {
+      try {
+        await global.onsSyncSharedList('lost_sales', nextArr, 'replace', { throwOnError: true, toastOnError: true });
+      } catch (err) {
+        _saveDashLostSales(prevSnapshot, 0);
+        if (st && st.sharedSync && typeof st.sharedSync === 'object') {
+          if (hadPrevShared && prevSharedVal !== undefined) st.sharedSync.lost_sales = prevSharedVal;
+          else if (!hadPrevShared) delete st.sharedSync.lost_sales;
+        }
+        if (typeof global.renderActiveView === 'function') global.renderActiveView();
+        return false;
+      }
+    }
     global.toast('Catatan penjualan tertolak dihapus.', 'info');
-    global.renderActiveView();
+    return true;
   };
 
   global.quickRecordLostSale = (drugName) => {
@@ -7114,7 +7191,7 @@
 
   global.openPosPickInvoiceForReturnModal = () => {
     const st = S().AppState;
-    const candidates = (st.penjualan || []).filter((p) => p && !_isCancelledPosTrxStatus(p.status_trx || p.status)).slice(0, 25);
+    const candidates = (st.penjualan || []).filter((p) => p && sameCabang_(p, st.cabangId) && !_isCancelledPosTrxStatus(p.status_trx || p.status)).slice(0, 25);
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center">
         <h3 class="font-bold text-base">Pilih Nota Penjualan untuk Diretur</h3>
@@ -7508,7 +7585,7 @@
               <h3 class="font-bold text-base">Rincian Transaksi ${S().esc(noInvoice)}</h3>
               ${statusBadge}
             </div>
-            <div class="mt-0.5" style="color:var(--ons-text-soft)">${S().formatTgl(trx.tanggal, true)} &bull; Pasien: <b>${S().esc(mem ? mem.nama_pasien : 'Pasien Umum')}</b> &bull; Kasir: ${S().esc(trx.kasir_id || '-')} &bull; ${S().esc(trx.metode_bayar || '-')}</div>
+            <div class="mt-0.5" style="color:var(--ons-text-soft)">${S().formatTgl(trx.tanggal, true)} &bull; Pasien: <b>${S().esc(mem ? mem.nama_pasien : (trx.pelanggan_nama || (trx.id_member && trx.id_member !== 'UMUM' ? trx.id_member : 'Pasien Umum')))}</b> &bull; Kasir: ${S().esc(trx.kasir_id || '-')} &bull; ${S().esc(trx.metode_bayar || '-')}</div>
           </div>
           <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl px-1">&times;</button>
         </div>

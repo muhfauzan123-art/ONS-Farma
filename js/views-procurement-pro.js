@@ -928,7 +928,7 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2 flex-1">
-            <input class="ons-input text-xs w-64" placeholder="Cari nama obat, zat aktif, atau PBF..." value="${S().esc(priceSearchQ)}" oninput="window.setPriceSearchQ(this.value)"/>
+            <input id="priceAnalysisSearchInput" class="ons-input text-xs w-64" placeholder="Cari nama obat, zat aktif, atau PBF..." value="${S().esc(priceSearchQ)}" oninput="window.setPriceSearchQ(this.value)"/>
             <select class="ons-select text-xs w-48" onchange="window.setPriceFilterStatus(this.value)">
               <option value="ACTION" ${priceFilterStatus === 'ACTION' ? 'selected' : ''}>Tampilkan: Perlu Naik / Pantau</option>
               <option value="WAJIB_NAIK" ${priceFilterStatus === 'WAJIB_NAIK' ? 'selected' : ''}>Hanya Wajib Naik (Rugi)</option>
@@ -1073,7 +1073,7 @@
     const baseApotekAddr = [prof.alamat_usaha || prof.alamat || '', prof.kota || '', prof.kode_pos || ''].filter(Boolean).join(', ') || 'Jl. Perintis Kemerdekaan No. 10, Makassar';
     const apotekTelp = prof.wa_usaha || prof.telepon_usaha || prof.telp_wa || '0812-3456-7890';
     const apotekEmail = prof.email_usaha || 'admin@onsfarma.id';
-    const apotekLogo = prof.logo_usaha_url || '';
+    const apotekLogo = typeof S().safeUrl === 'function' ? S().safeUrl(prof.logo_usaha_url || '') : (prof.logo_usaha_url || '');
     const apotekSia = prof.no_sia || '503/001/SIA/DPMPTSP/2025';
     const baseApjName = prof.nama_pemilik || prof.nama_apj || sp.dibuat_oleh || 'Apoteker Penanggung Jawab';
     const baseApjSipa = prof.sipa_pemilik || prof.no_sipa || '-';
@@ -1381,6 +1381,9 @@
     }
 
     const totalNilaiPesanan = rows.reduce((sum, sp) => sum + Number(sp.estimasi_total || 0), 0);
+    const selectedNilaiPesanan = spSelectedIds.size > 0
+      ? rows.reduce((sum, sp) => sum + (spSelectedIds.has(sp.id_sp) ? Number(sp.estimasi_total || 0) : 0), 0)
+      : 0;
     const allVisibleSelected = rows.length > 0 && rows.every((sp) => spSelectedIds.has(sp.id_sp));
 
     // Compute flat items count and suppliers count for badges
@@ -1446,11 +1449,19 @@
           <div class="flex items-center gap-2">
             ${spSelectedIds.size ? `<button type="button" onclick="window.deleteBulkSelectedSp()" class="ons-btn text-xs py-1.5 px-3 text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 font-bold rounded-xl shadow-sm hover:bg-rose-100 transition" title="Hapus seluruh SP yang dicentang"><svg class="w-3.5 h-3.5 mr-1 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Hapus ${spSelectedIds.size} SP Terpilih</button>` : ''}
             <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-xs shadow-xs">
-              <span class="text-slate-400">Terpilih:</span>
-              <b class="font-mono-num text-slate-800 dark:text-slate-200">${spSelectedIds.size} SP</b>
-              <span class="text-slate-300 dark:text-slate-600">•</span>
-              <span class="text-slate-400">Total Nilai:</span>
-              <b class="font-mono-num text-blue-600 dark:text-blue-400 font-extrabold">${seeCost ? S().rp(totalNilaiPesanan) : '*** Terbatas'}</b>
+              ${spSelectedIds.size > 0 ? `
+                <span class="text-slate-400">Terpilih:</span>
+                <b class="font-mono-num text-slate-800 dark:text-slate-200">${spSelectedIds.size} SP</b>
+                <span class="text-slate-300 dark:text-slate-600">•</span>
+                <span class="text-slate-400">Nilai Terpilih:</span>
+                <b class="font-mono-num text-blue-600 dark:text-blue-400 font-extrabold">${seeCost ? S().rp(selectedNilaiPesanan) : '*** Terbatas'}</b>
+              ` : `
+                <span class="text-slate-400">Terfilter:</span>
+                <b class="font-mono-num text-slate-800 dark:text-slate-200">${rows.length} SP</b>
+                <span class="text-slate-300 dark:text-slate-600">•</span>
+                <span class="text-slate-400">Total Nilai:</span>
+                <b class="font-mono-num text-blue-600 dark:text-blue-400 font-extrabold">${seeCost ? S().rp(totalNilaiPesanan) : '*** Terbatas'}</b>
+              `}
             </div>
           </div>
         </div>
@@ -3214,7 +3225,7 @@
       ? await window.onsConfirmDialog({
           tone: 'danger',
           title: 'Hapus Template Tersimpan?',
-          message: `Template preview "${target.name}" akan dihapus dari daftar preset tersimpan.`,
+          message: `Template preview "${S().esc(target.name)}" akan dihapus dari daftar preset tersimpan.`,
           confirmText: 'Ya, Hapus Template',
           cancelText: 'Batal'
         })
@@ -3731,7 +3742,8 @@
         console.error('Failed to delete SP:', sp.id_sp, err);
       }
     }
-    global.toast(`${successCount} dari ${selectedList.length} Surat Pesanan berhasil dihapus.`, 'ok');
+    const delTone = successCount === 0 ? 'err' : (successCount < selectedList.length ? 'warn' : 'ok');
+    global.toast(`${successCount} dari ${selectedList.length} Surat Pesanan berhasil dihapus.`, delTone);
     await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
     else global.renderActiveView();
@@ -3888,8 +3900,19 @@
     const calc = computePriceDecision(o);
     const d = priceDraftEdits[idObat] || {};
     const h1 = d.harga_jual_1 !== undefined ? Number(d.harga_jual_1) : (d.harga_umum !== undefined ? Number(d.harga_umum) : calc.saranHarga1);
-    const h2 = d.harga_jual_2 !== undefined ? Number(d.harga_jual_2) : (d.harga_sedang !== undefined ? Number(d.harga_sedang) : (calc.hargaJual2 || calc.saranHarga2));
-    const h3 = d.harga_jual_3 !== undefined ? Number(d.harga_jual_3) : (d.harga_besar !== undefined ? Number(d.harga_besar) : (calc.hargaJual3 || calc.saranHarga3));
+    const h1Rose = h1 > Number(calc.hargaJual1 || 0);
+    const hasManualH2 = d.harga_jual_2 !== undefined || d.harga_sedang !== undefined;
+    const hasManualH3 = d.harga_jual_3 !== undefined || d.harga_besar !== undefined;
+    let h2 = d.harga_jual_2 !== undefined ? Number(d.harga_jual_2) : (d.harga_sedang !== undefined ? Number(d.harga_sedang) : (calc.hargaJual2 || calc.saranHarga2));
+    let h3 = d.harga_jual_3 !== undefined ? Number(d.harga_jual_3) : (d.harga_besar !== undefined ? Number(d.harga_besar) : (calc.hargaJual3 || calc.saranHarga3));
+    if (h1Rose) {
+      if (!hasManualH2 && calc.valid2) {
+        h2 = Math.max(Number(calc.hargaJual2 || 0), Number(calc.saranHarga2 || 0), h1);
+      }
+      if (!hasManualH3 && calc.valid3) {
+        h3 = Math.max(Number(calc.hargaJual3 || 0), Number(calc.saranHarga3 || 0), h2, h1);
+      }
+    }
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perubahan Harga:\nPerbarui harga jual obat "' + o.nama_dagang + '" (' + calc.sat1 + ') menjadi ' + S().rp(h1) + '?'))) return;
     const payload = {
       id_obat: idObat,

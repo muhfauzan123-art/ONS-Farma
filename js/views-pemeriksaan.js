@@ -2137,9 +2137,10 @@
       return;
     }
     const hasAny = (Number(draft.tensi_sistol || 0) > 0 && Number(draft.tensi_diastol || 0) > 0) ||
+      Number(draft.nadi_bpm || 0) > 0 ||
       Number(draft.gula_darah || 0) > 0 || Number(draft.kolesterol_total || 0) > 0 || Number(draft.asam_urat || 0) > 0;
     if (!hasAny) {
-      global.toast('Isi minimal satu hasil pemeriksaan (Tensi, Gula Darah, Kolesterol, atau Asam Urat).', 'err');
+      global.toast('Isi minimal satu hasil pemeriksaan (Tensi, Nadi, Gula Darah, Kolesterol, atau Asam Urat).', 'err');
       return;
     }
 
@@ -2690,6 +2691,12 @@
             <td style="padding:5px 8px;border:1px solid #94A3B8;">&lt; 120/80 mmHg</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;color:${stEv.status_tensi === 'KRISIS_HIPERTENSI' ? '#DC2626' : '#0F172A'};">${S().esc(metaStatusBadge(rec.status_tensi || stEv.status_tensi).label)}</td>
           </tr>` : ''}
+          ${(Number(rec.nadi_bpm || 0) > 0 && !(Number(rec.tensi_sistol || 0) > 0)) ? `<tr>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;">Denyut Nadi</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.nadi_bpm)} bpm</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;">60 - 100 bpm</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;color:${Number(rec.nadi_bpm) > 100 || Number(rec.nadi_bpm) < 60 ? '#D97706' : '#0F172A'};">${Number(rec.nadi_bpm) > 100 ? 'Takikardia' : (Number(rec.nadi_bpm) < 60 ? 'Bradikardia' : 'Normal')}</td>
+          </tr>` : ''}
           ${Number(rec.gula_darah || 0) > 0 ? `<tr>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">Gula Darah (${S().esc(stEv.gula_jenis || 'GDS')})</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.gula_darah)} mg/dL</td>
@@ -2780,7 +2787,14 @@
             return `<tr>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${S().formatTgl(r.tanggal)}<br/>${S().esc(r.id_periksa)}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;"><b>${S().esc(r.nama_pasien)}</b> (${_normGenderPem(r.jenis_kelamin) === 'P' ? 'P' : 'L'}${r.usia_tahun ? ('/' + S().esc(r.usia_tahun) + 'th') : ''})<br/>WA: ${S().esc(r.no_wa || '-')}</td>
-              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.tensi_sistol ? (S().esc(r.tensi_sistol) + '/' + S().esc(r.tensi_diastol) + ' mmHg') : '-'}</td>
+              <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${(() => {
+                const hasBp = Number(r.tensi_sistol || 0) > 0;
+                const hasNadi = Number(r.nadi_bpm || 0) > 0;
+                if (hasBp && hasNadi) return `${S().esc(r.tensi_sistol)}/${S().esc(r.tensi_diastol || 0)} mmHg<br/>Nadi ${S().esc(r.nadi_bpm)} bpm`;
+                if (hasBp) return `${S().esc(r.tensi_sistol)}/${S().esc(r.tensi_diastol || 0)} mmHg`;
+                if (hasNadi) return `Nadi ${S().esc(r.nadi_bpm)} bpm`;
+                return '-';
+              })()}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.gula_darah ? (S().esc(r.gula_jenis || 'GDS') + ' ' + S().esc(r.gula_darah)) : '-'}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.kolesterol_total ? (S().esc(r.kolesterol_total) + ' mg/dL') : '-'}</td>
               <td style="padding:5px;border:1px solid #CBD5E1;font-family:monospace;">${r.asam_urat ? (S().esc(r.asam_urat) + ' mg/dL') : '-'}</td>

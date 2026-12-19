@@ -117,6 +117,13 @@
     const st = S().AppState;
     const ord = (st.omnichannelOrders || []).find((x) => x.id_order === idOrder);
     if (!ord) return;
+    const activeBranch = String(st.cabangId || '').trim();
+    if (activeBranch.toUpperCase() === 'ALL') {
+      return global.toast('Silakan pilih cabang spesifik terlebih dahulu sebelum memuat pesanan Omnichannel ke Kasir POS.', 'warning');
+    }
+    if (ord.cabang_id && activeBranch && String(ord.cabang_id).trim() !== activeBranch) {
+      return global.toast(`Pesanan ini milik cabang ${ord.cabang_id} (bukan cabang aktif ${activeBranch}). Silakan pilih cabang yang sesuai terlebih dahulu.`, 'warning');
+    }
     const cleanPhone = String(ord.no_wa || '').replace(/[^0-9]/g, '');
     const tailPhone = cleanPhone.length >= 6 ? cleanPhone.slice(-8) : '';
     const matchedMember = (st.members || []).find((m) =>
@@ -313,6 +320,7 @@
 
   let _omniSubmitting = false;
   async function submitNewOmni() {
+    if (_isPreviewReadOnlyOmni()) return false;
     if (_omniSubmitting) return;
     const nama = (document.getElementById('omNama')?.value || '').trim();
     const wa = (document.getElementById('omWa')?.value || '').trim();
@@ -398,6 +406,7 @@
   }
 
   function submitUpdateOmni(idOrder) {
+    if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
     return withOmniLock('submitUpdateOmni:' + idOrder, async () => {
       _setOmniBtnsBusy('submitUpdateOmni', true);
       try {
@@ -495,7 +504,7 @@
             ).join('')}
           </div>
           <div class="flex gap-2">
-            <input class="ons-input w-56 text-xs" value="${S().esc(omniSearchQ)}" oninput="ONSViewsOmniCrm.setOmniSearch(this.value)" placeholder="Cari no order / pasien / WA..."/>
+            <input id="omniSearchInput" class="ons-input w-56 text-xs" value="${S().esc(omniSearchQ)}" oninput="ONSViewsOmniCrm.setOmniSearch(this.value)" placeholder="Cari no order / pasien / WA..."/>
             <button onclick="ONSViewsOmniCrm.refreshOmniOrders()" class="ons-btn ons-btn-ghost text-xs">Refresh</button>
           </div>
         </div>
@@ -579,6 +588,7 @@
   }
 
   function syncCrmNow() {
+    if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
     return withOmniLock('syncCrmNow', async () => {
       _setOmniBtnsBusy('syncCrmNow', true);
       try {
@@ -608,6 +618,7 @@
   }
 
   function submitAddCrm() {
+    if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
     return withOmniLock('submitAddCrm', async () => {
       _setOmniBtnsBusy('submitAddCrm', true);
       try {
@@ -628,17 +639,20 @@
   }
 
   function toggleOptOut(idKontak) {
+    if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
     return withOmniLock('toggleOptOut:' + idKontak, async () => {
-      _setOmniBtnsBusy("toggleOptOut('" + idKontak + "'", true);
+      const btnKey = "toggleOptOut('" + S().escJs(idKontak) + "'";
+      _setOmniBtnsBusy(btnKey, true);
       try {
         await API().callApi('crm.toggleOptOut', { id_kontak: idKontak }, { isWrite: true });
         await loadCrmAndQueue(true);
       } catch (e) { global.toast(e.message, 'err'); }
-      finally { _setOmniBtnsBusy("toggleOptOut('" + idKontak + "'", false); }
+      finally { _setOmniBtnsBusy(btnKey, false); }
     });
   }
 
   function sendBlastNow() {
+    if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
     return withOmniLock('sendBlastNow', async () => {
       const pesan = (document.getElementById('blastPesanTxt')?.value || '').trim();
       const seg = document.getElementById('blastSegmen')?.value || 'SEMUA';
@@ -677,6 +691,7 @@
   }
 
   function processQueueNow() {
+    if (_isPreviewReadOnlyOmni()) return Promise.resolve(false);
     return withOmniLock('processQueueNow', async () => {
       _setOmniBtnsBusy('processQueueNow', true);
       try {
@@ -779,7 +794,7 @@
             `).join('')}
           </div>
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <input class="ons-input w-full sm:w-64 text-xs" value="${S().esc(crmSearchQ)}" oninput="ONSViewsOmniCrm.setCrmSearch(this.value)" placeholder="Cari nama pasien / nomor 08 / 62..."/>
+            <input id="crmSearchInput" class="ons-input w-full sm:w-64 text-xs" value="${S().esc(crmSearchQ)}" oninput="ONSViewsOmniCrm.setCrmSearch(this.value)" placeholder="Cari nama pasien / nomor 08 / 62..."/>
           </div>
         </div>
 
@@ -1649,7 +1664,7 @@
             `).join('')}
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <input class="ons-input w-56 text-xs" value="${S().esc(teleRefillSearchQ)}" oninput="ONSViewsOmniCrm.setTeleRefillSearch(this.value)" placeholder="Cari pasien / no WA / obat..."/>
+            <input id="teleRefillSearchInput" class="ons-input w-56 text-xs" value="${S().esc(teleRefillSearchQ)}" oninput="ONSViewsOmniCrm.setTeleRefillSearch(this.value)" placeholder="Cari pasien / no WA / obat..."/>
           </div>
         </div>
 
