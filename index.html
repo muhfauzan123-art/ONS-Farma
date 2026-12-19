@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.182.0"/>
+  <meta name="application-version" content="v18.183.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.182.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.183.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.182.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.182.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.183.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.183.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.182.0"></script>
-  <script src="./js/config.js?v=18.182.0"></script>
-  <script src="./js/struk-engine.js?v=18.182.0"></script>
-  <script src="./js/api-turbo.js?v=18.182.0"></script>
-  <script src="./js/store.js?v=18.182.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.182.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.183.0"></script>
+  <script src="./js/config.js?v=18.183.0"></script>
+  <script src="./js/struk-engine.js?v=18.183.0"></script>
+  <script src="./js/api-turbo.js?v=18.183.0"></script>
+  <script src="./js/store.js?v=18.183.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.183.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -1760,23 +1760,71 @@
             })()
           : undefined;
         const defBrSync = String((window.ONS_CONFIG && window.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
-        const itemCabHint = (kvKey === 'cash_drawer_tx' && isPlainObj && payloadOrItems.cabang_id && String(payloadOrItems.cabang_id).toUpperCase() !== 'ALL')
+        const isGlobalSharedKv = kvKey === 'sp_preview_config';
+        const isAutoDefaultFallbackKv = kvKey === 'cash_drawer_tx' || kvKey === 'extra_master_meta';
+        const itemCabHint = (!isGlobalSharedKv && (mode === 'append' || kvKey === 'cash_drawer_tx') && isPlainObj && payloadOrItems.cabang_id && String(payloadOrItems.cabang_id).trim().toUpperCase() !== 'ALL')
           ? String(payloadOrItems.cabang_id).trim()
           : '';
-        const rawReqCab = String(opts.cabang_id || itemCabHint || (st && st.cabangId) || 'ONS-01').trim() || 'ONS-01';
-        const reqCab = (kvKey === 'cash_drawer_tx' && rawReqCab.toUpperCase() === 'ALL')
-          ? ((st && st.user && st.user.cabang_id && String(st.user.cabang_id).toUpperCase() !== 'ALL') ? String(st.user.cabang_id).trim() : defBrSync)
+        const optCab = (opts.cabang_id && String(opts.cabang_id).trim()) ? String(opts.cabang_id).trim() : '';
+        const stUserCab = (st && st.user && st.user.cabang_id && String(st.user.cabang_id).trim().toUpperCase() !== 'ALL')
+          ? String(st.user.cabang_id).trim()
+          : '';
+        const isNonOwnerUser = Boolean(st && st.user && st.user.role && st.user.role !== 'Pemilik');
+        let rawReqCab = String((optCab && optCab.toUpperCase() !== 'ALL' ? optCab : '') || itemCabHint || optCab || (st && st.cabangId) || 'ONS-01').trim() || 'ONS-01';
+        if (rawReqCab.toUpperCase() === 'ALL' && isNonOwnerUser && stUserCab) {
+          rawReqCab = stUserCab;
+        }
+        const reqCab = (isAutoDefaultFallbackKv && rawReqCab.toUpperCase() === 'ALL')
+          ? (stUserCab || defBrSync)
           : rawReqCab;
+        const isAllBranchReq = !isGlobalSharedKv && reqCab.toUpperCase() === 'ALL';
+        const canPartitionMultiBranch = Boolean(
+          isAllBranchReq
+          && mode !== 'append'
+          && Array.isArray(payloadOrItems)
+          && payloadOrItems.length > 0
+          && payloadOrItems.every((it) => it && typeof it === 'object' && it.cabang_id && String(it.cabang_id).trim().toUpperCase() !== 'ALL')
+        );
+        if (isAllBranchReq && !canPartitionMultiBranch) {
+          const branchErr = new Error('Mode Semua Cabang (ALL): pilih cabang spesifik sebelum menyinkronkan ' + kvKey + '.');
+          branchErr.statusCode = 400;
+          branchErr.code = 400;
+          branchErr.isAllBranchBlocked = true;
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[onsSyncSharedList] Ditolak mengirim cabang_id=ALL untuk ' + kvKey + ':', branchErr.message);
+          }
+          if ((opts.toastOnError || (!opts.throwOnError && !opts.silent)) && typeof window.toast === 'function') {
+            window.toast(branchErr.message, opts.toastOnError ? 'err' : 'warn');
+          }
+          if (opts.throwOnError) {
+            return Promise.reject(branchErr);
+          }
+          return Promise.resolve({ ok: false, error: branchErr.message, blockedAllBranch: true });
+        }
         const isStAllSync = Boolean(st && String(st.cabangId || '').toUpperCase() === 'ALL');
         const isTargetedBranchSync = Boolean(isStAllSync && reqCab.toUpperCase() !== 'ALL');
+        const partitionByBranch = canPartitionMultiBranch ? new Map() : null;
+        if (partitionByBranch) {
+          payloadOrItems.forEach((it) => {
+            const b = String(it.cabang_id).trim();
+            if (!partitionByBranch.has(b)) partitionByBranch.set(b, []);
+            partitionByBranch.get(b).push(Object.assign({}, it, { cabang_id: b }));
+          });
+        }
         const prevMirrorSnapshot = {};
-        if (isTargetedBranchSync && mode !== 'append' && typeof localStorage !== 'undefined') {
+        if ((isTargetedBranchSync || canPartitionMultiBranch) && mode !== 'append' && typeof localStorage !== 'undefined') {
           try {
             const baseLsKey = _SHARED_LS_MIRROR[kvKey];
             if (baseLsKey) {
               prevMirrorSnapshot[baseLsKey] = localStorage.getItem(baseLsKey);
               if (kvKey === 'cash_drawer_tx' || kvKey === 'tele_refill') {
-                prevMirrorSnapshot[baseLsKey + '__' + reqCab] = localStorage.getItem(baseLsKey + '__' + reqCab);
+                if (partitionByBranch) {
+                  partitionByBranch.forEach((_, brK) => {
+                    prevMirrorSnapshot[baseLsKey + '__' + brK] = localStorage.getItem(baseLsKey + '__' + brK);
+                  });
+                } else {
+                  prevMirrorSnapshot[baseLsKey + '__' + reqCab] = localStorage.getItem(baseLsKey + '__' + reqCab);
+                }
               }
             }
             if (kvKey === 'lost_sales') prevMirrorSnapshot['ons_dash_lost_sales_v1'] = localStorage.getItem('ons_dash_lost_sales_v1');
@@ -1784,9 +1832,10 @@
           } catch (_) {}
         }
         const restoreSharedOnReject = () => {
-          if (!st || !st.sharedSync || mode === 'append') return;
+          if (!st || !st.sharedSync) return;
           if (hadPrevShared) st.sharedSync[kvKey] = prevSharedVal;
           else delete st.sharedSync[kvKey];
+          if (mode === 'append') return;
           try {
             if (typeof localStorage !== 'undefined') {
               Object.keys(prevMirrorSnapshot).forEach((lsK) => {
@@ -1797,11 +1846,43 @@
             }
           } catch (_) {}
         };
+        const reqItemForAppend = (mode === 'append' && !isGlobalSharedKv && kvKey !== 'extra_master_meta' && isPlainObj && (!payloadOrItems.cabang_id || String(payloadOrItems.cabang_id).trim().toUpperCase() === 'ALL'))
+          ? Object.assign({}, payloadOrItems, { cabang_id: reqCab })
+          : payloadOrItems;
         if (st) {
           if (!st.sharedSync || typeof st.sharedSync !== 'object') st.sharedSync = {};
           if (mode !== 'append') {
             if (Array.isArray(payloadOrItems)) {
-              if (isTargetedBranchSync) {
+              if (partitionByBranch) {
+                let prevAllPart = Array.isArray(st.sharedSync[kvKey]) ? st.sharedSync[kvKey].slice() : null;
+                if (!prevAllPart && kvKey !== 'tele_refill' && _SHARED_LS_MIRROR[kvKey] && typeof localStorage !== 'undefined') {
+                  try {
+                    const rawSeedPart = localStorage.getItem(_SHARED_LS_MIRROR[kvKey]);
+                    const pSeedPart = rawSeedPart ? JSON.parse(rawSeedPart) : null;
+                    if (Array.isArray(pSeedPart)) prevAllPart = pSeedPart;
+                  } catch (_) {}
+                }
+                if (!Array.isArray(prevAllPart)) prevAllPart = [];
+                const otherBrPart = prevAllPart.filter((it) => it && typeof it === 'object' && !partitionByBranch.has(String(it.cabang_id || defBrSync).trim()));
+                let combinedPart = otherBrPart.slice();
+                partitionByBranch.forEach((brItems) => {
+                  combinedPart = combinedPart.concat(brItems);
+                });
+                if (kvKey === 'cash_drawer_tx') {
+                  st.sharedSync.cash_drawer_tx = _groupAndTrimCashDrawerByBranch(combinedPart, defBrSync).combined;
+                  partitionByBranch.forEach((brItems, brK) => {
+                    _applySharedKvToLocal(kvKey, brItems, brK);
+                  });
+                } else if (kvKey === 'tele_refill') {
+                  st.sharedSync[kvKey] = combinedPart;
+                  partitionByBranch.forEach((brItems, brK) => {
+                    _applySharedKvToLocal(kvKey, brItems, brK);
+                  });
+                } else {
+                  st.sharedSync[kvKey] = combinedPart;
+                  _applySharedKvToLocal(kvKey, combinedPart, 'ALL');
+                }
+              } else if (isTargetedBranchSync) {
                 const taggedPayload = payloadOrItems.map((it) => (it && typeof it === 'object' && (!it.cabang_id || String(it.cabang_id).toUpperCase() === 'ALL'))
                   ? Object.assign({}, it, { cabang_id: reqCab })
                   : (it && typeof it === 'object' ? Object.assign({}, it) : it));
@@ -1878,13 +1959,58 @@
               curArr.push(itemWithCab);
               st.sharedSync.cash_drawer_tx = _groupAndTrimCashDrawerByBranch(curArr, defBrSync).combined;
             }
+          } else if (kvKey === 'lost_sales' && isPlainObj) {
+            const curLsArr = Array.isArray(st.sharedSync.lost_sales) ? st.sharedSync.lost_sales.slice() : [];
+            curLsArr.push(Object.assign({}, reqItemForAppend));
+            st.sharedSync.lost_sales = curLsArr;
           }
         }
         try {
           const hasSession = ONSApi && typeof ONSApi.getSession === 'function' && ONSApi.getSession() && ONSApi.getSession().token;
           if (hasSession && ONSApi && typeof ONSApi.callApi === 'function') {
+            if (partitionByBranch) {
+              const partTasks = [];
+              if (!_sharedInFlightBranches[kvKey]) _sharedInFlightBranches[kvKey] = Object.create(null);
+              partitionByBranch.forEach((brItems, brK) => {
+                _sharedInFlight[kvKey] = (_sharedInFlight[kvKey] || 0) + 1;
+                _sharedInFlightBranches[kvKey][brK] = (_sharedInFlightBranches[kvKey][brK] || 0) + 1;
+                const reqPart = { kv_key: kvKey, mode: 'replace', items: brItems, cabang_id: brK };
+                const pPart = ONSApi.callApi('sync.saveSharedState', reqPart, { isWrite: true })
+                  .then((res) => {
+                    if (opts.throwOnError && res && res.ok === false) {
+                      throw new Error(res.error || res.message || ('Gagal menyinkronkan ' + kvKey));
+                    }
+                    return res;
+                  })
+                  .finally(() => {
+                    _sharedInFlight[kvKey] = Math.max(0, (_sharedInFlight[kvKey] || 1) - 1);
+                    if (_sharedInFlightBranches[kvKey]) {
+                      const nextCnt = Math.max(0, (_sharedInFlightBranches[kvKey][brK] || 1) - 1);
+                      if (nextCnt <= 0) delete _sharedInFlightBranches[kvKey][brK];
+                      else _sharedInFlightBranches[kvKey][brK] = nextCnt;
+                    }
+                  });
+                partTasks.push(pPart);
+              });
+              return Promise.all(partTasks)
+                .then((results) => {
+                  const firstErr = results.find((r) => r && r.ok === false);
+                  return firstErr || results[results.length - 1] || { ok: true };
+                })
+                .catch((err) => {
+                  if (typeof console !== 'undefined' && console.warn) {
+                    console.warn('[onsSyncSharedList] Gagal sinkron ' + kvKey + ':', (err && err.message) || err);
+                  }
+                  if (opts.throwOnError) restoreSharedOnReject();
+                  if (opts.toastOnError && typeof window.toast === 'function') {
+                    window.toast('Gagal menyinkronkan ' + kvKey + ': ' + ((err && err.message) || 'Koneksi terganggu'), 'err');
+                  }
+                  if (opts.throwOnError) throw err;
+                  return { ok: false, error: (err && err.message) || String(err || 'Sync failed'), offline: true };
+                });
+            }
             const req = mode === 'append'
-              ? { kv_key: kvKey, mode: 'append', item: payloadOrItems, cabang_id: reqCab }
+              ? { kv_key: kvKey, mode: 'append', item: reqItemForAppend, cabang_id: reqCab }
               : { kv_key: kvKey, mode: 'replace', items: Array.isArray(payloadOrItems) ? payloadOrItems : (isPlainObj ? payloadOrItems : []), cabang_id: reqCab };
             _sharedInFlight[kvKey] = (_sharedInFlight[kvKey] || 0) + 1;
             if (!_sharedInFlightBranches[kvKey]) _sharedInFlightBranches[kvKey] = Object.create(null);
@@ -4593,7 +4719,7 @@
             const ses = ONSApi && ONSApi.getSession ? ONSApi.getSession() : null;
             if (ses) {
               ses.cabang_id = br;
-              ONSApi.setSession(ses);
+              ONSApi.setSession(ses, { _preserveAuthTokens: true });
             }
           } catch (_) {}
           if (typeof window.renderApp === 'function') window.renderApp();
@@ -4662,12 +4788,12 @@
                   ) {
                     snapToRestore.token = liveSesNow.token;
                   }
-                  ONSApi.setSession(snapToRestore);
+                  ONSApi.setSession(snapToRestore, { _preserveAuthTokens: true });
                 } else {
                   const sesCur = ONSApi && ONSApi.getSession ? ONSApi.getSession() : null;
                   if (sesCur && ONSApi && typeof ONSApi.setSession === 'function') {
                     sesCur.cabang_id = snap.cabangId;
-                    ONSApi.setSession(sesCur);
+                    ONSApi.setSession(sesCur, { _preserveAuthTokens: true });
                   }
                 }
               } catch (_) {}
@@ -4986,10 +5112,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.182.0):
+       * Lazy Module Loader ERP (v18.183.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.182.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.183.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -6178,7 +6304,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.182.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.183.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

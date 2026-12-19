@@ -575,6 +575,7 @@
       if (vid) vid.srcObject = stream;
       if (st) st.textContent = 'Kamera siap — ketuk "Jepret & Scan Faktur"';
     }).catch((err) => {
+      if (camModalClosed) return;
       const st = document.getElementById('onsCamStatusTxt');
       if (st) st.textContent = 'Kamera tidak dapat diakses: ' + (err && err.message ? err.message : 'izin ditolak');
     });

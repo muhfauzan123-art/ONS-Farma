@@ -90,6 +90,14 @@
   let _sessionAuthEpoch = 1;
   const _sessionTokens = new Set();
 
+  function _getUserScopeSig(ses) {
+    if (!ses || typeof ses !== 'object') return 'anon';
+    const u = ses.user && typeof ses.user === 'object' ? ses.user : null;
+    const uid = u && (u.id_user || u.username) ? String(u.id_user || u.username).trim() : '';
+    const role = u && u.role ? String(u.role).trim() : '';
+    return uid ? (uid + '|' + role) : 'anon';
+  }
+
   function _getSessionScopeSig(ses) {
     if (!ses || typeof ses !== 'object') return 'anon';
     const u = ses.user && typeof ses.user === 'object' ? ses.user : null;
@@ -115,11 +123,23 @@
       if (nextTok) _sessionTokens.add(nextTok);
     } else {
       const prevTok = (prevSes && prevSes.token) ? String(prevSes.token) : '';
-      const prevSig = _getSessionScopeSig(prevSes);
-      const nextSig = _getSessionScopeSig(ses);
-      if (!prevSes || !prevTok || prevSig !== nextSig || (nextTok && nextTok !== prevTok)) {
-        _sessionAuthEpoch++;
-        _sessionTokens.clear();
+      const prevUserSig = _getUserScopeSig(prevSes);
+      const nextUserSig = _getUserScopeSig(ses);
+      const sameUserAndRole = Boolean(prevSes && prevTok && prevUserSig !== 'anon' && prevUserSig === nextUserSig);
+      const isBranchOnlyChange = Boolean(
+        sameUserAndRole
+        && (o._preserveAuthTokens || (nextTok && nextTok === prevTok))
+        && (!nextTok || nextTok === prevTok || _sessionTokens.has(nextTok))
+      );
+      if (!isBranchOnlyChange) {
+        const prevSig = _getSessionScopeSig(prevSes);
+        const nextSig = _getSessionScopeSig(ses);
+        if (!prevSes || !prevTok || prevSig !== nextSig || (nextTok && nextTok !== prevTok)) {
+          _sessionAuthEpoch++;
+          _sessionTokens.clear();
+        }
+      } else if (prevTok) {
+        _sessionTokens.add(prevTok);
       }
       if (nextTok) _sessionTokens.add(nextTok);
     }
@@ -127,8 +147,8 @@
     try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
   }
 
-  function setSession(ses) {
-    return _setSessionInternal(ses, null);
+  function setSession(ses, opts) {
+    return _setSessionInternal(ses, opts || null);
   }
 
   let _lastWarmupTs = 0;
@@ -645,7 +665,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.182.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.183.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }

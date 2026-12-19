@@ -5547,7 +5547,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.182.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.183.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -6516,18 +6516,31 @@ window.onsPromptDialog = function(opts) {
     if (btnCancel) btnCancel.onclick = () => finish(null);
     if (btnOk) btnOk.onclick = () => finish(inp ? inp.value : '');
     overlay.addEventListener('click', (e) => { if (e.target === overlay) finish(null); });
+    const openedAtMs = Date.now();
     function keyHandler(e) {
       if (_handleOverlayTabTrap(overlay, e)) return;
+      if (e.key === 'Enter' && (Date.now() - openedAtMs) < 300) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
         finish(null);
       } else if (e.key === 'Enter') {
+        const targetTag = (e.target && e.target.tagName) ? String(e.target.tagName).toUpperCase() : '';
+        if (targetTag === 'TEXTAREA') return;
         e.preventDefault();
         e.stopPropagation();
         if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
-        finish(inp ? inp.value : '');
+        if (btnCancel && typeof document !== 'undefined' && document.activeElement === btnCancel) {
+          finish(null);
+        } else {
+          finish(inp ? inp.value : '');
+        }
       }
     }
     document.addEventListener('keydown', keyHandler, true);

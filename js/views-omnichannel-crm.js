@@ -157,19 +157,31 @@
   }
 
   async function refreshOmniOrders(silentOnErr) {
-    if (S().AppState && S().AppState._isLocalBackupPreview) {
+    const stBefore = S() && S().AppState;
+    if (stBefore && stBefore._isLocalBackupPreview) {
       if (!silentOnErr && global.toast) {
         global.toast('Mode pratinjau backup lokal aktif. Keluar dari pratinjau untuk menyegarkan order live.', 'info');
       }
       return;
     }
+    const reqCab = String((stBefore && stBefore.cabangId) || '');
     try {
       const res = await API().callApi('omni.list', {});
-      S().AppState.omnichannelOrders = res.items || [];
-      if ((!silentOnErr || S().AppState.activeView === 'omnichannel') && typeof global.renderActiveView === 'function') {
+      const stAfter = S() && S().AppState;
+      if (!stAfter || stAfter._isLocalBackupPreview || String(stAfter.cabangId || '') !== reqCab) {
+        if (silentOnErr) renderOmnichannelView._autoFetched = false;
+        return;
+      }
+      stAfter.omnichannelOrders = res.items || [];
+      if ((!silentOnErr || stAfter.activeView === 'omnichannel') && typeof global.renderActiveView === 'function') {
         global.renderActiveView();
       }
     } catch (e) {
+      const stErr = S() && S().AppState;
+      if (stErr && (stErr._isLocalBackupPreview || String(stErr.cabangId || '') !== reqCab)) {
+        if (silentOnErr) renderOmnichannelView._autoFetched = false;
+        return;
+      }
       if (silentOnErr) {
         renderOmnichannelView._autoFetched = false;
       } else {
@@ -680,25 +692,34 @@
     renderOmnichannelView._autoFetched = false;
   };
   async function loadCrmAndQueue(forceManual) {
-    if (S().AppState && S().AppState._isLocalBackupPreview) {
+    const stBefore = S() && S().AppState;
+    if (stBefore && stBefore._isLocalBackupPreview) {
       if (forceManual && global.toast) {
         global.toast('Mode pratinjau backup lokal aktif. Keluar dari pratinjau untuk menyegarkan data CRM live.', 'info');
       }
       return;
     }
     if (!forceManual && _crmLastLoadedTs && (Date.now() - _crmLastLoadedTs) < 45000) return;
+    const reqCab = String((stBefore && stBefore.cabangId) || '');
     const call = (API() && (API().callBatched || API().callApi)).bind(API());
     try {
       const [cRes, qRes] = await Promise.all([
         call('crm.list', {}),
         call('notif.list', {})
       ]);
+      const stAfter = S() && S().AppState;
+      if (!stAfter || stAfter._isLocalBackupPreview || String(stAfter.cabangId || '') !== reqCab) {
+        renderCrmWaView._autoFetched = false;
+        return;
+      }
       _crmLastLoadedTs = Date.now();
-      S().AppState.crmKontak = cRes.items || [];
-      S().AppState.antrianNotif = qRes.items || [];
-      if (S().AppState.activeView === 'crm-wa' && typeof global.renderActiveView === 'function') global.renderActiveView();
+      stAfter.crmKontak = cRes.items || [];
+      stAfter.antrianNotif = qRes.items || [];
+      if (stAfter.activeView === 'crm-wa' && typeof global.renderActiveView === 'function') global.renderActiveView();
     } catch (e) {
       renderCrmWaView._autoFetched = false;
+      const stErr = S() && S().AppState;
+      if (stErr && (stErr._isLocalBackupPreview || String(stErr.cabangId || '') !== reqCab)) return;
       if (forceManual && typeof global.toast === 'function') {
         global.toast('Gagal menyegarkan data CRM & antrean: ' + ((e && e.message) || 'Kesalahan jaringan'), 'err');
       }

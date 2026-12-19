@@ -465,7 +465,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Minum 3–4 kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam atau nyeri.',
+    aturan_dasar: 'Minum {FREQ} kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam atau nyeri.',
     peringatan: 'Jeda minum minimal 4 jam. Jangan melebihi 5 kali sehari. Hati-hati penggunaan bersama obat kombinasi flu.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -488,7 +488,7 @@
     volume_sediaan_ml: 0.8, // 100mg/mL
     volume_botol_ml: 15,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes 3–4 kali sehari sesudah minum ASI/makan saat demam.',
+    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes {FREQ} kali sehari sesudah minum ASI/makan saat demam.',
     peringatan: 'Gunakan pipet tetes khusus Tempra bawaan kemasan (0.8 mL = 80 mg). Jeda minimal 4 jam.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -511,7 +511,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Minum 3–4 kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam atau nyeri.',
+    aturan_dasar: 'Minum {FREQ} kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam atau nyeri.',
     peringatan: 'Konsentrasi forte pekat 250mg/5mL. Gunakan sendok takar presisi.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -534,7 +534,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Minum 3–4 kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam atau sakit gigi/nyeri.',
+    aturan_dasar: 'Minum {FREQ} kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam atau sakit gigi/nyeri.',
     peringatan: 'Jeda minum minimal 4 jam. Maksimal 5 kali dalam 24 jam.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -557,7 +557,7 @@
     volume_sediaan_ml: 0.6, // 100mg/mL
     volume_botol_ml: 15,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes 3–4 kali sehari sesudah minum ASI/makan saat demam.',
+    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes {FREQ} kali sehari sesudah minum ASI/makan saat demam.',
     peringatan: 'Pipet tetes presisi Sanmol bawaan kemasan (0.6 mL = 60 mg = 100 mg/mL).',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -580,7 +580,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Minum 3–4 kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam atau nyeri.',
+    aturan_dasar: 'Minum {FREQ} kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam atau nyeri.',
     peringatan: 'Konsentrasi forte pekat. Pastikan tidak dobel dosis dengan paracetamol lain.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -603,7 +603,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Minum 3–4 kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam.',
+    aturan_dasar: 'Minum {FREQ} kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam.',
     peringatan: 'Bentuk mikronisasi rasa buah ramah lambung. Jeda minimal 4 jam.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -626,7 +626,7 @@
     volume_sediaan_ml: 0.6,
     volume_botol_ml: 15,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes 3–4 kali sehari sesudah makan.',
+    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes {FREQ} kali sehari sesudah makan.',
     peringatan: 'Gunakan pipet bawaan untuk memastikan ketepatan dosis pada bayi.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -649,7 +649,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Minum 3–4 kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam.',
+    aturan_dasar: 'Minum {FREQ} kali sehari {TAK_MIN} sampai {TAK_MAX} sesudah makan saat demam.',
     peringatan: 'Jeda minimal 4 jam. Jangan melebihi 5 kali sehari.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -672,7 +672,7 @@
     volume_sediaan_ml: 1,
     volume_botol_ml: 15,
     waktu_minum: 'SESUDAH_MAKAN_ATAU_DEMAM',
-    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes 3–4 kali sehari saat demam.',
+    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes {FREQ} kali sehari saat demam.',
     peringatan: 'Gunakan pipet tetes bawaan botol untuk akurasi presisi.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -788,7 +788,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN',
-    aturan_dasar: 'Minum tiap 8 jam secara teratur 1 takar ({TAK_MIN} sampai {TAK_MAX}) sesudah makan. HABISKAN.',
+    aturan_dasar: 'Minum tiap {JEDA_JAM} jam ({FREQ} kali sehari) secara teratur {TAK_MIN} sampai {TAK_MAX} sesudah makan. HABISKAN.',
     peringatan: 'WAJIB DIHABISKAN tepat waktu untuk mencegah resistensi kuman. Larutan sirup bertahan 7 hari.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -812,7 +812,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN',
-    aturan_dasar: 'Minum tiap 8 jam secara teratur {TAK_MIN} sampai {TAK_MAX} sesudah makan. HABISKAN.',
+    aturan_dasar: 'Minum tiap {JEDA_JAM} jam ({FREQ} kali sehari) secara teratur {TAK_MIN} sampai {TAK_MAX} sesudah makan. HABISKAN.',
     peringatan: 'Konsentrasi forte ganda 250mg/5mL. WAJIB DIHABISKAN.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -836,7 +836,7 @@
     volume_sediaan_ml: 1,
     volume_botol_ml: 15,
     waktu_minum: 'SESUDAH_MAKAN',
-    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes tiap 8 jam teratur sesudah ASI/makan. HABISKAN.',
+    aturan_dasar: 'Teteskan {TAK_MIN} sampai {TAK_MAX} dengan pipet tetes tiap {JEDA_JAM} jam ({FREQ} kali sehari) teratur sesudah ASI/makan. HABISKAN.',
     peringatan: 'Gunakan pipet tetes Amoxsan bawaan botol. Kocok dahulu sebelum diteteskan. WAJIB DIHABISKAN.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -860,7 +860,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'BERSAMA_SUAPAN_MAKAN',
-    aturan_dasar: 'Minum tiap 8 jam secara teratur {TAK_MIN} sampai {TAK_MAX} bersama suapan pertama makan. HABISKAN.',
+    aturan_dasar: 'Minum tiap {JEDA_JAM} jam ({FREQ} kali sehari) secara teratur {TAK_MIN} sampai {TAK_MAX} bersama suapan pertama makan. HABISKAN.',
     peringatan: 'Minum bersama suapan pertama makanan untuk mengurangi mual/diare. Simpan di kulkas (2-8°C). WAJIB DIHABISKAN.',
     dosis_dewasa_ref: 625,
     warna_etiket: 'putih'
@@ -884,7 +884,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'BERSAMA_SUAPAN_MAKAN',
-    aturan_dasar: 'Minum tiap 8 jam teratur {TAK_MIN} sampai {TAK_MAX} bersama suapan pertama makan. HABISKAN.',
+    aturan_dasar: 'Minum tiap {JEDA_JAM} jam ({FREQ} kali sehari) teratur {TAK_MIN} sampai {TAK_MAX} bersama suapan pertama makan. HABISKAN.',
     peringatan: 'Konsentrasi forte pekat (Amoxicillin 250mg + Asam Klavulanat 62.5mg per 5mL). WAJIB DIHABISKAN.',
     dosis_dewasa_ref: 625,
     warna_etiket: 'putih'
@@ -908,7 +908,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN',
-    aturan_dasar: 'Minum tiap 12 jam ({FREQ} kali sehari) teratur {TAK_MIN} sampai {TAK_MAX} sesudah makan. HABISKAN.',
+    aturan_dasar: 'Minum tiap {JEDA_JAM} jam ({FREQ} kali sehari) teratur {TAK_MIN} sampai {TAK_MAX} sesudah makan. HABISKAN.',
     peringatan: 'Jarak tepat tiap 12 jam (jam 07.00 pagi dan 19.00 malam). WAJIB DIHABISKAN.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -932,7 +932,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SESUDAH_MAKAN',
-    aturan_dasar: 'Minum tiap 12 jam ({FREQ} kali sehari) teratur {TAK_MIN} sampai {TAK_MAX} sesudah makan. HABISKAN.',
+    aturan_dasar: 'Minum tiap {JEDA_JAM} jam ({FREQ} kali sehari) teratur {TAK_MIN} sampai {TAK_MAX} sesudah makan. HABISKAN.',
     peringatan: 'Sediaan konsentrasi tinggi 250mg/5mL. WAJIB DIHABISKAN.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -956,7 +956,7 @@
     volume_sediaan_ml: 5,
     volume_botol_ml: 60,
     waktu_minum: 'SEBELUM_MAKAN',
-    aturan_dasar: 'Minum tiap 6 jam ({FREQ} kali sehari) {TAK_MIN} sampai {TAK_MAX} 1 jam sebelum makan atau perut kosong. HABISKAN.',
+    aturan_dasar: 'Minum tiap {JEDA_JAM} jam ({FREQ} kali sehari) {TAK_MIN} sampai {TAK_MAX} 1 jam sebelum makan atau perut kosong. HABISKAN.',
     peringatan: 'Pilihan utama bila anak alergi amoxicillin/penisilin. Minum saat perut kosong dengan segelas air putih. WAJIB DIHABISKAN.',
     dosis_dewasa_ref: 500,
     warna_etiket: 'putih'
@@ -1456,7 +1456,8 @@
       serumKreatinin: 1.0,
       customAturan: '',
       catatanApoteker: '',
-      _etiketNoResep: ''
+      _etiketNoResep: '',
+      _savedOralDrug: null
     };
   }
 
@@ -1581,7 +1582,7 @@
       } else if (!_isPosNum(rawScr)) {
         missingField = 'serumKreatinin';
         missingMessage = 'Masukkan nilai serum kreatinin valid (> 0 mg/dL)';
-      } else if (Number(rawUsiaTh) < 18 && !_isPosNum(rawTinggi)) {
+      } else if ((Number(rawUsiaTh) + (Number(_isNonNegNum(rawUsiaBln) ? rawUsiaBln : 0) / 12)) < 18 && !_isPosNum(rawTinggi)) {
         missingField = 'tinggiCm';
         missingMessage = 'Masukkan tinggi badan valid (> 0 cm) untuk eGFR pediatrik';
       }
@@ -1653,8 +1654,10 @@
 
     const usiaTh = _isNonNegNum(rawUsiaTh) ? Math.max(0, Number(rawUsiaTh)) : 3;
     const usiaBln = _isNonNegNum(rawUsiaBln) ? Math.max(0, Number(rawUsiaBln)) : 0;
+    const totalBulan = (usiaTh * 12) + usiaBln;
+    const effectiveAgeYears = totalBulan / 12;
     const isFemale = stIn.gender === 'P';
-    const isPediatricRenal = usiaTh < 18;
+    const isPediatricRenal = effectiveAgeYears < 18;
     const renalMethodLabel = isPediatricRenal
       ? 'eGFR Pediatrik (Bedside Schwartz)'
       : 'Klirens Ginjal (Cockcroft-Gault)';
@@ -1756,11 +1759,14 @@
     const bsa = (tb > 0 && bb > 0) ? Math.sqrt((tb * bb) / 3600) : 0;
     const bsaDubois = (tb > 0 && bb > 0) ? (0.007184 * Math.pow(tb, 0.725) * Math.pow(bb, 0.425)) : 0;
 
-    const _roundAgeOrBsa = (val) => (dDewasa >= 5 && Number(val || 0) >= 0.5) ? Math.round(Number(val)) : _roundDoseMg(val);
-    const totalBulan = (usiaTh * 12) + usiaBln;
-    const youngAgeYears = usiaTh >= 1 ? usiaTh : (totalBulan >= 12 ? totalBulan / 12 : 0);
+    const _roundAgeOrBsa = (val) => {
+      const n = Number(val || 0);
+      if (!Number.isFinite(n)) return 0;
+      return (n >= 5 || (dDewasa >= 20 && n >= 0.5)) ? Math.round(n) : _roundDoseMg(n);
+    };
+    const youngAgeYears = effectiveAgeYears >= 1 ? effectiveAgeYears : 0;
     const dosisYoung = (dDewasa > 0 && youngAgeYears >= 1 && youngAgeYears <= 12) ? _roundAgeOrBsa((youngAgeYears / (youngAgeYears + 12)) * dDewasa) : null;
-    const dosisDilling = (dDewasa > 0 && usiaTh > 8) ? _roundAgeOrBsa((usiaTh / 20) * dDewasa) : null;
+    const dosisDilling = (dDewasa > 0 && effectiveAgeYears > 8) ? _roundAgeOrBsa((effectiveAgeYears / 20) * dDewasa) : null;
     const dosisFried = (dDewasa > 0 && totalBulan > 0 && totalBulan < 12) ? _roundAgeOrBsa((totalBulan / 150) * dDewasa) : null;
     const dosisClark = (bb > 0 && dDewasa > 0) ? _roundAgeOrBsa((bb / 70) * dDewasa) : null;
     const dosisBsa = (bsa > 0 && dDewasa > 0) ? _roundAgeOrBsa((bsa / 1.73) * dDewasa) : 0;
@@ -1812,7 +1818,7 @@
         let ageDose = null;
         if (totalBulan < 12) {
           ageDose = totalBulan > 0 ? dosisFried : null;
-        } else if (usiaTh <= 12) {
+        } else if (effectiveAgeYears <= 12) {
           ageDose = dosisYoung !== null ? dosisYoung : (dosisDilling !== null ? dosisDilling : dosisFried);
         } else {
           ageDose = dosisDilling !== null ? dosisDilling : (dosisYoung !== null ? dosisYoung : dosisFried);
@@ -1894,7 +1900,7 @@
     const crCl = canCalcRenal
       ? (isPediatricRenal
         ? Math.round(((0.413 * tb) / sCr) * 10) / 10
-        : Math.round(((Math.max(0, 140 - usiaTh) * bb) / (72 * sCr)) * (isFemale ? 0.85 : 1.0) * 10) / 10)
+        : Math.round(((Math.max(0, 140 - effectiveAgeYears) * bb) / (72 * sCr)) * (isFemale ? 0.85 : 1.0) * 10) / 10)
       : 0;
 
     let gfrStage = 'Stage 1 (Normal)';
@@ -1939,10 +1945,12 @@
       if (spoonMin !== '-' && spoonMin === spoonMax && aturanText.includes('{TAK_MIN} sampai {TAK_MAX}')) {
         aturanText = aturanText.replace(/\{TAK_MIN\} sampai \{TAK_MAX\}/g, spoonMin);
       }
+      const jedaJamDyn = freq > 0 ? Math.round(24 / freq) : (Number((preset && preset.jeda_jam) || stIn.jedaJam || 8) || 8);
       aturanText = aturanText
         .replace(/\{TAK_MIN\}/g, spoonMin)
         .replace(/\{TAK_MAX\}/g, spoonMax)
         .replace(/\{FREQ\}/g, String(freq))
+        .replace(/\{JEDA_JAM\}/g, String(jedaJamDyn))
         .replace(/\{DURASI\}/g, String(durasi));
     }
 
@@ -2289,6 +2297,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const { filteredPresets } = catData;
     const isExpandedCatalog = Boolean(dosageState.expandedPresets);
     const isNonOralDosageMode = dosageState.modeHitung === 'INFUS' || dosageState.modeHitung === 'GINJAL';
+    const isFixedOrZincLock = !isNonOralDosageMode && Boolean((curPreset && (curPreset.is_special_zinc || curPreset.is_fixed_dose_ml)) || (!curPreset && (dosageState.isSpecialZinc || dosageState.isFixedDoseMl)));
 
     return `<div class="space-y-4 text-xs">
       <!-- Enterprise Clinical Preset Selector -->
@@ -2320,8 +2329,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <span class="font-extrabold text-xs text-slate-700 dark:text-slate-300 shrink-0">Metode Kalkulasi:</span>
           <div class="ons-tab-bar flex-wrap gap-1.5 max-w-full">
             <button type="button" onclick="window.setDosageMode('BB', ${isModal ? 'true' : 'false'})" class="ons-tab-btn ${dosageState.modeHitung === 'BB' ? 'active' : ''}">1. mg/kgBB (Pediatrik)</button>
-            <button type="button" onclick="window.setDosageMode('USIA', ${isModal ? 'true' : 'false'})" class="ons-tab-btn ${dosageState.modeHitung === 'USIA' ? 'active' : ''}">2. Rumus Usia (Young/Dilling/Clark)</button>
-            <button type="button" onclick="window.setDosageMode('BSA', ${isModal ? 'true' : 'false'})" class="ons-tab-btn ${dosageState.modeHitung === 'BSA' ? 'active' : ''}">3. Luas Tubuh (BSA)</button>
+            <button type="button" ${isFixedOrZincLock ? 'disabled aria-disabled="true" title="Dosis Zinc/Tetap mengikuti protokol tetap (tidak menggunakan rumus Usia/BSA)"' : `onclick="window.setDosageMode('USIA', ${isModal ? 'true' : 'false'})"`} class="ons-tab-btn ${dosageState.modeHitung === 'USIA' ? 'active' : ''}${isFixedOrZincLock ? ' opacity-50 cursor-not-allowed' : ''}">2. Rumus Usia (Young/Dilling/Clark)</button>
+            <button type="button" ${isFixedOrZincLock ? 'disabled aria-disabled="true" title="Dosis Zinc/Tetap mengikuti protokol tetap (tidak menggunakan rumus Usia/BSA)"' : `onclick="window.setDosageMode('BSA', ${isModal ? 'true' : 'false'})"`} class="ons-tab-btn ${dosageState.modeHitung === 'BSA' ? 'active' : ''}${isFixedOrZincLock ? ' opacity-50 cursor-not-allowed' : ''}">3. Luas Tubuh (BSA)</button>
             <button type="button" onclick="window.setDosageMode('INFUS', ${isModal ? 'true' : 'false'})" class="ons-tab-btn ${dosageState.modeHitung === 'INFUS' ? 'active' : ''}">4. Tetesan Infus (TPM)</button>
             <button type="button" onclick="window.setDosageMode('GINJAL', ${isModal ? 'true' : 'false'})" class="ons-tab-btn ${dosageState.modeHitung === 'GINJAL' ? 'active' : ''}">5. Klirens Ginjal (eGFR)</button>
           </div>
@@ -2619,11 +2628,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
               <span>Kirim WhatsApp</span>
             </a>
-            <button type="button" onclick="window.printDosageEtiket('${(curPreset && curPreset.warna_etiket) || 'putih'}')" class="ons-btn ons-btn-ghost text-xs min-h-[40px] font-bold border flex items-center justify-center gap-1.5 shadow-sm">
+            ${!isNonOralDosageMode ? `<button type="button" onclick="window.printDosageEtiket('${(curPreset && curPreset.warna_etiket) || 'putih'}')" class="ons-btn ons-btn-ghost text-xs min-h-[40px] font-bold border flex items-center justify-center gap-1.5 shadow-sm">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
               <span>Cetak Etiket</span>
             </button>
-            ${!isNonOralDosageMode ? `<button type="button" onclick="window.addDosageToPosCart('${dosageState.presetId}', ${isModal ? 'true' : 'false'})" class="ons-btn ons-btn-ghost text-xs min-h-[40px] font-extrabold border-blue-400 dark:border-blue-700 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 flex items-center justify-center gap-1.5 shadow-sm">
+            <button type="button" onclick="window.addDosageToPosCart('${dosageState.presetId}', ${isModal ? 'true' : 'false'})" class="ons-btn ons-btn-ghost text-xs min-h-[40px] font-extrabold border-blue-400 dark:border-blue-700 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 flex items-center justify-center gap-1.5 shadow-sm">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
               <span>Masukkan POS</span>
             </button>` : ''}
@@ -4197,6 +4206,26 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }
     };
   }
+  function _getActiveNonAllBranchesFin(st) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const raw = (S() && typeof S().getActiveBranches === 'function')
+      ? (S().getActiveBranches() || [])
+      : ((st && Array.isArray(st.branchesList)) ? st.branchesList : []);
+    const list = [];
+    raw.forEach((b) => {
+      const code = String(b || '').trim();
+      if (code && code.toUpperCase() !== 'ALL' && !list.includes(code)) list.push(code);
+    });
+    return list.length ? list : [defBr];
+  }
+  function _resolveSharedKvTargetBranchFin(st, explicitCab) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const ex = String(explicitCab || '').trim();
+    if (ex && ex.toUpperCase() !== 'ALL') return ex;
+    const cur = String((st && st.cabangId) || '').trim();
+    if (cur && cur.toUpperCase() !== 'ALL') return cur;
+    return _activeBranchForWriteFin(st) || defBr;
+  }
   function _writeFinLocalList(key, arr, skipCloud, syncOpts) {
     const st = S() && S().AppState;
     if (st && st._isLocalBackupPreview) {
@@ -4206,8 +4235,15 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     try { localStorage.setItem(key, JSON.stringify(arr || [])); } catch (e) {}
     const kvKey = _FIN_SHARED_KV_MAP[key];
     if (!skipCloud && kvKey && typeof global.onsSyncSharedList === 'function') {
-      const opts = Object.assign({ throwOnError: true }, (syncOpts && typeof syncOpts === 'object') ? syncOpts : {});
-      return Promise.resolve(global.onsSyncSharedList(kvKey, Array.isArray(arr) ? arr : [], 'replace', opts))
+      const defCab = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+      const isAllMode = Boolean(st && String(st.cabangId || '').trim().toUpperCase() === 'ALL');
+      const targetCab = _resolveSharedKvTargetBranchFin(st, syncOpts && syncOpts.cabang_id);
+      const opts = Object.assign({ throwOnError: true }, (syncOpts && typeof syncOpts === 'object') ? syncOpts : {}, { cabang_id: targetCab });
+      const arrNorm = Array.isArray(arr) ? arr : [];
+      const syncArr = isAllMode
+        ? arrNorm.filter((x) => x && String(x.cabang_id || defCab).trim() === targetCab)
+        : arrNorm;
+      return Promise.resolve(global.onsSyncSharedList(kvKey, syncArr, 'replace', opts))
         .then((res) => {
           if (opts.throwOnError && res && res.ok === false) {
             throw new Error(res.error || res.message || ('Gagal menyinkronkan ' + kvKey + ' ke server'));
@@ -6090,6 +6126,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }
 
       // Add to Rencana Pembelian (Defecta) — selaras dengan PLANS_KEY ('ONS_PURCHASE_PLANS_V1') & sinkronisasi cloud
+      const isAllModePar = Boolean(st && String(st.cabangId || '').trim().toUpperCase() === 'ALL');
+      const activeBranchesPar = _getActiveNonAllBranchesFin(st);
+      if (isAllModePar && activeBranchesPar.length > 1) {
+        return global.toast('Pilih cabang spesifik terlebih dahulu (bukan Semua Cabang / ALL) sebelum mengirim Pareto A ke Rencana Pembelian.', 'warn');
+      }
+      const targetCabPar = _resolveSharedKvTargetBranchFin(st);
       const RENCANA_KEY = 'ONS_PURCHASE_PLANS_V1';
       const restorePlansSnap = _snapshotSharedLsState(RENCANA_KEY, 'purchase_plans');
       let rList = [];
@@ -6098,11 +6140,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       let addedCount = 0;
       criticalParetoA.forEach((item) => {
         const o = item.o;
-        if (!rList.some(r => String(r.id_obat) === String(o.id_obat))) {
+        if (!rList.some(r => String(r.id_obat) === String(o.id_obat) && (!isAllModePar || String(r.cabang_id || targetCabPar).trim() === targetCabPar))) {
           const orderQty = S().calcSuggestedOrderQty ? S().calcSuggestedOrderQty(o, item.qtyStok) : 1;
           const g = String(o.golongan_bpom || 'REGULER').toUpperCase();
           rList.unshift({
             id_plan: 'PLN-' + Date.now().toString().slice(-6) + '-' + Math.floor(Math.random()*900+100),
+            cabang_id: targetCabPar,
             id_obat: o.id_obat,
             nama_produk: o.nama_dagang,
             jenis_sp: ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(g) ? g : 'REGULER',
@@ -6119,7 +6162,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       localStorage.setItem(RENCANA_KEY, JSON.stringify(rList));
       try {
         if (typeof global.onsSyncSharedList === 'function') {
-          const syncRes = await global.onsSyncSharedList('purchase_plans', rList, 'replace', { throwOnError: true });
+          const branchPlansPar = isAllModePar ? rList.filter((r) => r && String(r.cabang_id || targetCabPar).trim() === targetCabPar) : rList;
+          const syncRes = await global.onsSyncSharedList('purchase_plans', branchPlansPar, 'replace', { throwOnError: true, cabang_id: targetCabPar });
           if (syncRes && syncRes.ok === false) throw new Error(syncRes.error || 'Gagal menyinkronkan Rencana Pembelian');
         }
       } catch (syncErr) {
@@ -6608,7 +6652,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       target.sisa_utang = 0;
       target.status_bayar = 'LUNAS';
       try {
-        await _writeFinLocalList(MANUAL_UTANG_KEY, list);
+        await _writeFinLocalList(MANUAL_UTANG_KEY, list, false, { cabang_id: targetCab });
       } catch (syncErr) {
         restoreUtangSnap();
         throw syncErr;
@@ -6627,7 +6671,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       } catch (jrnErr) {
         let rbCloudFailed = false;
         try {
-          await _writeFinLocalList(MANUAL_UTANG_KEY, prevList);
+          await _writeFinLocalList(MANUAL_UTANG_KEY, prevList, false, { cabang_id: targetCab });
         } catch (_) {
           rbCloudFailed = true;
         }
@@ -7316,7 +7360,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             mRow.sisa_utang = Math.max(0, Number(mRow.sisa_utang || 0) - payPiece);
             mRow.status_bayar = mRow.sisa_utang <= 0 ? 'LUNAS' : 'SEBAGIAN';
             try {
-              await _writeFinLocalList(MANUAL_UTANG_KEY, manualList);
+              await _writeFinLocalList(MANUAL_UTANG_KEY, manualList, false, { cabang_id: tCab });
             } catch (syncPieceErr) {
               restorePieceSnap();
               throw syncPieceErr;
@@ -7339,7 +7383,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           } catch (jrnPieceErr) {
             if (mRow) {
               try {
-                await _writeFinLocalList(MANUAL_UTANG_KEY, prevPieceList);
+                await _writeFinLocalList(MANUAL_UTANG_KEY, prevPieceList, false, { cabang_id: tCab });
               } catch (_) {}
               restorePieceSnap();
             }
@@ -8959,7 +9003,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         /(Pembalikan Layanan Klinis|Hapus Pemeriksaan POCT|Pembatalan POCT|Hapus\s+(?:CHK|POCT)-)/i.test(katStrJ) ||
         (/hapus|batal/i.test(katStrJ) && /poct|pemeriksaan|layanan klinis/i.test(katStrJ))
       );
-      const isTransferKas = jt === 'MASUK_TRANSFER_KAS' || jt === 'KELUAR_TRANSFER_KAS';
+      const isTransferKas = jt === 'MASUK_TRANSFER_KAS' || jt === 'KELUAR_TRANSFER_KAS' || jt === 'TRANSFER_KAS';
       const isAllowedShiftJrnType = (
         jt === 'KELUAR_RETUR_POS' ||
         jt === 'MASUK_PIUTANG' ||
@@ -8972,6 +9016,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         jt === 'KELUAR_HUTANG_PBF' ||
         jt === 'KELUAR_PEMBAYARAN_UTANG' ||
         jt === 'MASUK_RETUR_PBF' ||
+        jt === 'MASUK_RETUR_PEMBELIAN_PBF' ||
         isTransferKas ||
         isPoctReversalJrn
       );
@@ -9122,7 +9167,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           if (!j.baseRefInv || !thisShiftPiutangInvSet[j.baseRefInv] || !dpJrnByInv[j.baseRefInv]) return;
         }
         sisTunai += j.nomJ;
-      } else if (j.jt === 'MASUK_LAYANAN_KLINIS' || j.jt === 'MASUK_PIUTANG_TAGIHAN' || j.jt === 'MASUK_TRANSFER_KAS' || j.jt === 'MASUK_LAINNYA' || j.jt === 'MASUK_RETUR_PBF') {
+      } else if (j.jt === 'MASUK_LAYANAN_KLINIS' || j.jt === 'MASUK_PIUTANG_TAGIHAN' || j.jt === 'MASUK_TRANSFER_KAS' || j.jt === 'TRANSFER_KAS' || j.jt === 'MASUK_LAINNYA' || j.jt === 'MASUK_RETUR_PBF' || j.jt === 'MASUK_RETUR_PEMBELIAN_PBF') {
         sisTunai += j.nomJ;
       } else if (j.jt === 'KELUAR_OPERASIONAL') {
         if (j.baseRefInv && skipReturJrnInvSet[j.baseRefInv] && /^Retur\b/i.test(j.kategori)) return;
@@ -9951,7 +9996,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         target.sisa_piutang = Math.max(0, sisa - nom);
         target.status_piutang = target.sisa_piutang <= 0 ? 'LUNAS' : 'SEBAGIAN';
         try {
-          await _writeFinLocalList(MANUAL_PIUTANG_KEY, list);
+          await _writeFinLocalList(MANUAL_PIUTANG_KEY, list, false, { cabang_id: targetCabPiu });
         } catch (syncErr) {
           restorePiutangSnap();
           throw syncErr;
@@ -9970,7 +10015,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         } catch (jrnErr) {
           let rbCloudFailed = false;
           try {
-            await _writeFinLocalList(MANUAL_PIUTANG_KEY, prevList);
+            await _writeFinLocalList(MANUAL_PIUTANG_KEY, prevList, false, { cabang_id: targetCabPiu });
           } catch (_) {
             rbCloudFailed = true;
           }
@@ -12877,7 +12922,11 @@ S. 2 dd 1 tab p.c
               </div>
               <button type="button" onclick="navigateView('obat')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 font-semibold whitespace-nowrap shrink-0">+ Katalog</button>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+              ${String(st.cabangId || '').trim().toUpperCase() === 'ALL' ? (() => {
+                const lsBranches = _getActiveNonAllBranchesFin(st);
+                return `<select id="lsCabangInp" aria-label="Cabang tujuan permintaan tertolak" class="ons-select w-full sm:w-36 text-xs">${lsBranches.length > 1 ? '<option value="">-- Cabang --</option>' : ''}${lsBranches.map((b) => `<option value="${S().esc(b)}">${S().esc(b)}</option>`).join('')}</select>`;
+              })() : ''}
               <input id="lsNama" class="ons-input flex-1 text-xs" placeholder="Nama obat dicari pasien..."/>
               <input id="lsQty" type="number" min="1" step="1" class="ons-input w-16 font-mono-num text-xs" value="1"/>
               <button type="button" onclick="window.addLostSaleNow()" class="ons-btn ons-btn-primary text-xs font-bold py-1 px-3">Catat</button>
@@ -12889,6 +12938,7 @@ S. 2 dd 1 tab p.c
                 <div>
                   <b class="text-slate-800 dark:text-slate-100">${S().esc(ls.nama_obat)}</b>
                   <span class="text-xs text-blue-600 font-bold ml-1">(${Number(ls.qty || 1)}x)</span>
+                  ${(String(st.cabangId || '').trim().toUpperCase() === 'ALL' && ls.cabang_id) ? `<span class="text-xs font-mono-num text-slate-500 ml-1">[${S().esc(ls.cabang_id)}]</span>` : ''}
                 </div>
                 <button type="button" onclick="window.convertLostSaleToRencanaOrder(${origIdx})" class="ons-btn ons-btn-emerald text-xs py-0.5 px-2 font-bold">+ Defecta</button>
               </div>`;
@@ -13579,16 +13629,40 @@ S. 2 dd 1 tab p.c
     if (!Number.isFinite(rawQty) || rawQty < 1 || !Number.isInteger(rawQty)) {
       return global.toast('Jumlah permintaan tertolak wajib bilangan bulat minimal 1.', 'warn');
     }
+    const stLs = S() && S().AppState;
+    const defBrLs = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const isAllLs = Boolean(stLs && String(stLs.cabangId || '').trim().toUpperCase() === 'ALL');
+    const activeBranchesLs = _getActiveNonAllBranchesFin(stLs);
+    const pickedCabLs = String((document.getElementById('lsCabangInp') || {}).value || '').trim();
+    const targetCabLs = isAllLs
+      ? ((pickedCabLs && pickedCabLs.toUpperCase() !== 'ALL') ? pickedCabLs : (activeBranchesLs.length === 1 ? activeBranchesLs[0] : ''))
+      : _resolveSharedKvTargetBranchFin(stLs);
+    if (!targetCabLs) {
+      return global.toast('Pilih cabang target terlebih dahulu sebelum mencatat permintaan tertolak pada mode Semua Cabang (ALL).', 'warn');
+    }
     const qty = rawQty;
     const restoreLostSnap = _snapshotSharedLsState(LOST_SALES_KEY, 'lost_sales', ['ons_dash_lost_sales_v1']);
     const arr = _getLostSales();
-    arr.push({ tanggal: _localYmdFin(), nama_obat: nama.trim(), qty, alasan: 'Tidak tersedia saat diminta' });
-    const trimmed = arr.slice(-30);
+    const newItem = { tanggal: _localYmdFin(), cabang_id: targetCabLs, nama_obat: nama.trim(), qty, alasan: 'Tidak tersedia saat diminta' };
+    let localTrimmed;
+    let syncPayload;
+    if (isAllLs) {
+      const otherBr = arr.filter((x) => x && String(x.cabang_id || defBrLs).trim() !== targetCabLs);
+      const branchArr = arr.filter((x) => x && String(x.cabang_id || defBrLs).trim() === targetCabLs);
+      branchArr.push(newItem);
+      const branchTrimmed = branchArr.slice(-30);
+      localTrimmed = otherBr.concat(branchTrimmed).slice(-100);
+      syncPayload = branchTrimmed;
+    } else {
+      arr.push(newItem);
+      localTrimmed = arr.slice(-30);
+      syncPayload = localTrimmed;
+    }
     try {
-      localStorage.setItem(LOST_SALES_KEY, JSON.stringify(trimmed));
-      try { localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(trimmed)); } catch (_) {}
+      localStorage.setItem(LOST_SALES_KEY, JSON.stringify(localTrimmed));
+      try { localStorage.setItem('ons_dash_lost_sales_v1', JSON.stringify(localTrimmed)); } catch (_) {}
       if (typeof global.onsSyncSharedList === 'function') {
-        const syncRes = await global.onsSyncSharedList('lost_sales', trimmed, 'replace', { throwOnError: true });
+        const syncRes = await global.onsSyncSharedList('lost_sales', syncPayload, 'replace', { throwOnError: true, cabang_id: targetCabLs });
         if (syncRes && syncRes.ok === false) {
           throw new Error(syncRes.error || syncRes.message || 'Gagal menyinkronkan permintaan tertolak');
         }
@@ -15872,7 +15946,8 @@ S. 2 dd 1 tab p.c
       st.sharedSync.extra_master_meta.ONS_JADWAL_META_V1 = metaObj;
     }
     if (_canEditJadwalRoster() && typeof global.onsSyncSharedList === 'function') {
-      return Promise.resolve(global.onsSyncSharedList('extra_master_meta', { ONS_JADWAL_META_V1: metaObj }, 'append', { silent: true }))
+      const targetCabMeta = _resolveSharedKvTargetBranchFin(st);
+      return Promise.resolve(global.onsSyncSharedList('extra_master_meta', { ONS_JADWAL_META_V1: metaObj }, 'append', { silent: true, cabang_id: targetCabMeta }))
         .then((res) => (res && res.ok === false) ? res : (res || { ok: true }))
         .catch((err) => ({ ok: false, error: (err && err.message) || String(err || 'Gagal menyinkronkan metadata jadwal') }));
     }
@@ -16022,7 +16097,8 @@ S. 2 dd 1 tab p.c
       _jadwalLastSyncedRef = S().AppState.sharedSync.jadwal_kerja;
     }
     if (!skipSync && typeof global.onsSyncSharedList === 'function') {
-      return Promise.resolve().then(() => global.onsSyncSharedList('jadwal_kerja', list, 'replace', { throwOnError: true })).then((res) => {
+      const targetCabJdw = _resolveSharedKvTargetBranchFin(S() && S().AppState);
+      return Promise.resolve().then(() => global.onsSyncSharedList('jadwal_kerja', list, 'replace', { throwOnError: true, cabang_id: targetCabJdw })).then((res) => {
         if (res && res.ok === false) {
           const err = new Error(res.message || 'Gagal menyinkronkan jadwal kerja ke server.');
           if (rollbackSnapshot) rollbackSnapshot();
@@ -16385,8 +16461,13 @@ S. 2 dd 1 tab p.c
         : null;
       const syncMode = targetAppendRow ? 'append' : 'replace';
       const syncPayload = targetAppendRow || out;
+      const targetCabPrs = _resolveSharedKvTargetBranchFin(
+        S() && S().AppState,
+        (opts && opts.cabang_id) || (targetAppendRow && targetAppendRow.cabang_id)
+      );
       return Promise.resolve(global.onsSyncSharedList('presensi_logs', syncPayload, syncMode, {
-        throwOnError: Boolean(opts && opts.throwOnError)
+        throwOnError: Boolean(opts && opts.throwOnError),
+        cabang_id: targetCabPrs
       })).then((res) => {
         if (res && res.ok !== false) {
           const finalItems = (Array.isArray(res.items) && (res.items.length > 0 || out.length === 0))
@@ -16476,7 +16557,8 @@ S. 2 dd 1 tab p.c
     try { localStorage.setItem(PAYROLL_CONFIG_KEY, JSON.stringify(cfg)); } catch (_) {}
     if (!skipSync && typeof global.onsSyncSharedList === 'function') {
       const throwOnError = opts ? (opts.throwOnError !== false) : true;
-      return Promise.resolve(global.onsSyncSharedList('payroll_config', cfg, 'replace', { throwOnError }))
+      const targetCabPay = _resolveSharedKvTargetBranchFin(S() && S().AppState, opts && opts.cabang_id);
+      return Promise.resolve(global.onsSyncSharedList('payroll_config', cfg, 'replace', { throwOnError, cabang_id: targetCabPay }))
         .then((res) => {
           if (throwOnError && res && res.ok === false) {
             throw new Error(res.error || res.message || 'Gagal menyinkronkan konfigurasi gaji ke server');
@@ -23170,7 +23252,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.182.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.183.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -24346,6 +24428,32 @@ S. 2 dd 1 tab p.c
     return { saved, localCacheSaved, localPayloadOmitted, quotaExceeded, oversizedPdf };
   }
 
+  function _buildDefBranchGlobalSyncPayload(defBr, authStatusPkp, authIsPkp, isOwnerFlag, payload, rawProf, rawCfgRes, extraCfgObj) {
+    const syncCfg = Object.assign({}, (extraCfgObj && typeof extraCfgObj === 'object') ? extraCfgObj : {}, { pembukuan_pkp: authIsPkp });
+    const syncPayload = {
+      cabang_id: defBr,
+      status_pkp: authStatusPkp
+    };
+    if (isOwnerFlag) {
+      const pickQ = (k) => {
+        if (rawProf && Object.prototype.hasOwnProperty.call(rawProf, k) && rawProf[k] !== undefined) return String(rawProf[k] || '').trim();
+        if (rawCfgRes && Object.prototype.hasOwnProperty.call(rawCfgRes, k) && rawCfgRes[k] !== undefined) return String(rawCfgRes[k] || '').trim();
+        return String((payload && payload[k]) || '').trim();
+      };
+      const qNmid = pickQ('qris_nmid');
+      const qAcq = pickQ('qris_acquirer');
+      const qStatic = pickQ('qris_static_payload');
+      syncPayload.qris_nmid = qNmid;
+      syncPayload.qris_acquirer = qAcq;
+      syncPayload.qris_static_payload = qStatic;
+      syncCfg.qris_nmid = qNmid;
+      syncCfg.qris_acquirer = qAcq;
+      syncCfg.qris_static_payload = qStatic;
+    }
+    syncPayload.config_json = JSON.stringify(syncCfg);
+    return syncPayload;
+  }
+
   async function _syncProfileChangesSilently(docKey) {
     const cur = S().getStoreProfile();
     if (_isPreviewReadOnlyFin()) {
@@ -24467,11 +24575,12 @@ S. 2 dd 1 tab p.c
         const defBrSync = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
         const activeBrSync = String((S().AppState && S().AppState.cabangId) || defBrSync).trim() || defBrSync;
         if (isOwnerSilent && activeBrSync.toUpperCase() !== defBrSync.toUpperCase()) {
-          const cRes = await API().callApi('profil.save', {
-            cabang_id: defBrSync,
-            status_pkp: authStatusPkp,
-            config_json: JSON.stringify(Object.assign({}, curCfgJsonObj, rawCfgRes && typeof rawCfgRes === 'object' ? rawCfgRes : {}, { pembukuan_pkp: authIsPkp }))
-          }, { isWrite: true, silent: true, cabang_id: defBrSync });
+          const baseCfgSync = Object.assign({}, curCfgJsonObj, rawCfgRes && typeof rawCfgRes === 'object' ? rawCfgRes : {});
+          const cRes = await API().callApi(
+            'profil.save',
+            _buildDefBranchGlobalSyncPayload(defBrSync, authStatusPkp, authIsPkp, isOwnerSilent, payload, rawProf, rawCfgRes, baseCfgSync),
+            { isWrite: true, silent: true, cabang_id: defBrSync }
+          );
           if (cRes && cRes.ok === false) {
             throw new Error(cRes.message || cRes.error || 'Gagal menyinkronkan status pajak ke cabang utama.');
           }
@@ -25193,11 +25302,11 @@ S. 2 dd 1 tab p.c
         const defBrTax = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
         const activeBrTax = String((S().AppState && S().AppState.cabangId) || defBrTax).trim() || defBrTax;
         if (S().getRole() === 'Pemilik' && activeBrTax.toUpperCase() !== defBrTax.toUpperCase()) {
-          const cRes = await API().callApi('profil.save', {
-            cabang_id: defBrTax,
-            status_pkp: authStatusPkp,
-            config_json: JSON.stringify({ pembukuan_pkp: authIsPkp })
-          }, { isWrite: true, silent: true, cabang_id: defBrTax });
+          const cRes = await API().callApi(
+            'profil.save',
+            _buildDefBranchGlobalSyncPayload(defBrTax, authStatusPkp, authIsPkp, isOwnerSubmit, payload, rawProf, rawCfgRes, null),
+            { isWrite: true, silent: true, cabang_id: defBrTax }
+          );
           if (cRes && cRes.ok === false) {
             throw new Error(cRes.message || cRes.error || 'Gagal menyinkronkan status pajak ke cabang utama.');
           }
@@ -27022,6 +27131,16 @@ S. 2 dd 1 tab p.c
       : lsOrIdx;
     if (!ls || typeof ls !== 'object') return;
     const st = S().AppState;
+    const defBrPlan = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const isAllPlan = Boolean(st && String(st.cabangId || '').trim().toUpperCase() === 'ALL');
+    const activeBranchesPlan = _getActiveNonAllBranchesFin(st);
+    const targetCabPlan = isAllPlan
+      ? ((ls.cabang_id && String(ls.cabang_id).trim().toUpperCase() !== 'ALL') ? String(ls.cabang_id).trim() : (activeBranchesPlan.length === 1 ? activeBranchesPlan[0] : ''))
+      : _resolveSharedKvTargetBranchFin(st);
+    if (!targetCabPlan) {
+      if (global.toast) global.toast('Pilih cabang spesifik terlebih dahulu (atau catat ulang permintaan tertolak dengan cabang target) pada mode Semua Cabang (ALL).', 'warn');
+      return;
+    }
     const ob = (st.masterObat || []).find((m) => m.id_obat === ls.id_obat || m.nama_dagang === ls.nama_obat);
     const plansKey = 'ONS_PURCHASE_PLANS_V1';
     const restorePlansSnap = _snapshotSharedLsState(plansKey, 'purchase_plans');
@@ -27030,12 +27149,13 @@ S. 2 dd 1 tab p.c
     if (!Array.isArray(plans)) plans = [];
     const idObat = ob ? ob.id_obat : (ls.id_obat || ('OBT-' + Date.now()));
     const namaProd = ob ? ob.nama_dagang : (ls.nama_obat || 'Produk Permintaan');
-    const existing = plans.find((p) => p.id_obat === idObat);
+    const existing = plans.find((p) => p && p.id_obat === idObat && (!isAllPlan || String(p.cabang_id || defBrPlan).trim() === targetCabPlan));
     if (existing) {
       existing.kuantitas = Number(existing.kuantitas || 0) + Math.max(1, Number(ls.qty || 1));
     } else {
       plans.unshift({
         id_plan: 'PLN-' + Date.now(),
+        cabang_id: targetCabPlan,
         id_obat: idObat,
         nama_produk: namaProd,
         nama_supplier: (ob && ob.pbf_utama) || 'PBF Rekanan',
@@ -27049,7 +27169,10 @@ S. 2 dd 1 tab p.c
     try {
       localStorage.setItem(plansKey, JSON.stringify(plans));
       if (typeof global.onsSyncSharedList === 'function') {
-        const syncRes = await global.onsSyncSharedList('purchase_plans', plans, 'replace', { throwOnError: true });
+        const branchPlans = isAllPlan
+          ? plans.filter((p) => p && String(p.cabang_id || defBrPlan).trim() === targetCabPlan)
+          : plans;
+        const syncRes = await global.onsSyncSharedList('purchase_plans', branchPlans, 'replace', { throwOnError: true, cabang_id: targetCabPlan });
         if (syncRes && syncRes.ok === false) throw new Error(syncRes.error || 'Gagal menyinkronkan Rencana Pembelian');
       }
       if (global.toast) global.toast(`"${namaProd}" berhasil dimasukkan ke Rencana Pembelian (Defecta).`, 'ok');
@@ -27479,9 +27602,50 @@ S. 2 dd 1 tab p.c
     dosageState.dosisDewasaRef = p.dosis_dewasa_ref;
   }
 
+  const _DOSAGE_ORAL_DRUG_KEYS = [
+    'presetId', 'namaObat', 'kategori', 'target',
+    'dosisMinMgPerKg', 'dosisMaxMgPerKg', 'dosisHarianMaxMgPerKg',
+    'isDailyDoseCalc', 'isSpecialZinc', 'isFixedDoseMl', 'fixedDoseMl',
+    'frekuensiHari', 'jedaJam', 'waktuMinum', 'sediaanBentuk',
+    'kekuatanMg', 'volumeSediaanMl', 'volumeBotolMl', 'durasiHari', 'dosisDewasaRef'
+  ];
+
+  function _captureOralDrugSnapshot(ds) {
+    if (!ds || typeof ds !== 'object') return null;
+    const snap = {};
+    _DOSAGE_ORAL_DRUG_KEYS.forEach((k) => { snap[k] = ds[k]; });
+    return snap;
+  }
+
+  function _restoreOralDrugSnapshot(ds) {
+    const snap = ds && ds._savedOralDrug;
+    if (snap && typeof snap === 'object') {
+      _DOSAGE_ORAL_DRUG_KEYS.forEach((k) => {
+        if (Object.prototype.hasOwnProperty.call(snap, k)) ds[k] = snap[k];
+      });
+      ds._savedOralDrug = null;
+      return true;
+    }
+    if (!ds.presetId || ds.namaObat === 'Cairan Infus IV' || ds.namaObat === 'Penyesuaian Dosis Ginjal (eGFR)') {
+      _applyDosagePreset(DOSAGE_PRESETS[0]);
+      ds._savedOralDrug = null;
+      return true;
+    }
+    ds._savedOralDrug = null;
+    return false;
+  }
+
   global.pickDosagePreset = (presetId, isModal) => {
     dosageState.presetId = presetId;
     const p = DOSAGE_PRESETS.find((x) => x.id === presetId);
+    const isInfus = Boolean(p && /infus|\biv\b/i.test(String(p.nama || '') + ' ' + String(p.sediaan_bentuk || '')));
+    if (!isInfus && (dosageState.modeHitung === 'INFUS' || dosageState.modeHitung === 'GINJAL')) {
+      dosageState.modeHitung = 'BB';
+    }
+    if (p && (p.is_special_zinc || p.is_fixed_dose_ml) && (dosageState.modeHitung === 'USIA' || dosageState.modeHitung === 'BSA')) {
+      dosageState.modeHitung = 'BB';
+    }
+    dosageState._savedOralDrug = null;
     if (p) _applyDosagePreset(p);
     else {
       dosageState.presetId = 'custom';
@@ -27592,18 +27756,44 @@ S. 2 dd 1 tab p.c
   };
 
   global.setDosageMode = (mode, isModal) => {
+    const prevMode = String(dosageState.modeHitung || 'BB').trim().toUpperCase() || 'BB';
     const nextMode = String(mode || 'BB').trim().toUpperCase() || 'BB';
+    const wasNonOral = prevMode === 'INFUS' || prevMode === 'GINJAL';
+    const isNextNonOral = nextMode === 'INFUS' || nextMode === 'GINJAL';
+
+    if (!wasNonOral && isNextNonOral) {
+      if (dosageState.namaObat !== 'Cairan Infus IV' && dosageState.namaObat !== 'Penyesuaian Dosis Ginjal (eGFR)') {
+        dosageState._savedOralDrug = _captureOralDrugSnapshot(dosageState);
+      }
+    }
+
     dosageState.modeHitung = nextMode;
+
     if (nextMode === 'INFUS') {
       const curPresetInf = DOSAGE_PRESETS.find((p) => p.id === dosageState.presetId) || null;
       const isInfusPreset = Boolean(curPresetInf && /infus|\biv\b/i.test(String(curPresetInf.nama || '') + ' ' + String(curPresetInf.sediaan_bentuk || '')));
-      if (dosageState.presetId && !isInfusPreset) {
+      if (!isInfusPreset) {
         dosageState.presetId = '';
-        dosageState.namaObat = 'Cairan Infus IV';
-      } else if (!String(dosageState.namaObat || '').trim() || /tempra|sanmol|pamol|paracetamol|amoxsan|sirup|drop|suspensi/i.test(String(dosageState.namaObat || ''))) {
-        dosageState.namaObat = 'Cairan Infus IV';
+        dosageState.isSpecialZinc = false;
+        dosageState.isFixedDoseMl = false;
+        dosageState.fixedDoseMl = 0;
+        if (!String(dosageState.namaObat || '').trim() || dosageState.namaObat === 'Penyesuaian Dosis Ginjal (eGFR)' || curPresetInf || /tempra|sanmol|pamol|paracetamol|amoxsan|claneksi|cefat|erysanbe|zithromax|mucopect|bisolvon|lasal|ventolin|rhinos|triaminic|ryvel|incidal|ctm|dexamethasone|vometa|zinkid|daryazinc|curcuma|apialys|sirup|drop|suspensi|formula kustom/i.test(String(dosageState.namaObat || ''))) {
+          dosageState.namaObat = 'Cairan Infus IV';
+        }
+      }
+    } else if (nextMode === 'GINJAL') {
+      dosageState.presetId = '';
+      dosageState.isSpecialZinc = false;
+      dosageState.isFixedDoseMl = false;
+      dosageState.fixedDoseMl = 0;
+      dosageState.namaObat = 'Penyesuaian Dosis Ginjal (eGFR)';
+    } else if (wasNonOral && !isNextNonOral) {
+      _restoreOralDrugSnapshot(dosageState);
+      if ((nextMode === 'USIA' || nextMode === 'BSA') && (dosageState.isSpecialZinc || dosageState.isFixedDoseMl)) {
+        dosageState.modeHitung = 'BB';
       }
     }
+
     if (isModal) {
       global.openDosageCalculatorModal();
     } else {

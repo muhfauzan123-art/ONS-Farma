@@ -1451,7 +1451,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.182.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.183.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -2113,9 +2113,72 @@
       return null;
     }
   }
+  function _getActiveNonAllBranchesPos(st) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const set = new Set();
+    const addBr = (b) => {
+      const code = String(b || '').trim();
+      if (code && code.toUpperCase() !== 'ALL') set.add(code);
+    };
+    if (S() && typeof S().getActiveBranches === 'function') {
+      (S().getActiveBranches() || []).forEach(addBr);
+    }
+    if (st && Array.isArray(st.branchesList)) st.branchesList.forEach(addBr);
+    if (st && st.branchStockCompare && Array.isArray(st.branchStockCompare.branches)) st.branchStockCompare.branches.forEach(addBr);
+    if (!set.size) set.add(defBr);
+    return Array.from(set);
+  }
+  function _resolveLostSaleTargetBranch(st, explicitCab, selectElId) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const role = String((st && st.user && st.user.role) || '').trim();
+    const userCab = String((st && st.user && st.user.cabang_id) || '').trim();
+    const stCab = String((st && st.cabangId) || '').trim();
+    if (role && role !== 'Pemilik' && userCab && userCab.toUpperCase() !== 'ALL') {
+      return { ok: true, cabangId: userCab, isAllMode: false };
+    }
+    const exp = String(explicitCab || '').trim();
+    if (stCab && stCab.toUpperCase() !== 'ALL') {
+      return { ok: true, cabangId: (exp && exp.toUpperCase() !== 'ALL') ? exp : stCab, isAllMode: false };
+    }
+    if (exp && exp.toUpperCase() !== 'ALL') {
+      return { ok: true, cabangId: exp, isAllMode: true };
+    }
+    if (selectElId && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      const el = document.getElementById(selectElId);
+      const picked = String((el && el.value) || '').trim();
+      if (picked && picked.toUpperCase() !== 'ALL') {
+        return { ok: true, cabangId: picked, isAllMode: true };
+      }
+    }
+    return { ok: false, cabangId: '', isAllMode: true };
+  }
   function _saveDashLostSales(arr, limit) {
-    if (S() && S().AppState && S().AppState._isLocalBackupPreview) return false;
-    const next = (limit && limit > 0) ? (arr || []).slice(-limit) : (arr || []);
+    const st = S() && S().AppState;
+    if (st && st._isLocalBackupPreview) return false;
+    const rawArr = Array.isArray(arr) ? arr : [];
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const isAllMode = Boolean(st && String(st.cabangId || '').trim().toUpperCase() === 'ALL');
+    let next;
+    if (limit && limit > 0) {
+      if (isAllMode) {
+        const countsByBr = new Map();
+        const keptRev = [];
+        for (let i = rawArr.length - 1; i >= 0; i--) {
+          const item = rawArr[i];
+          const b = String((item && item.cabang_id) || defBr).trim() || defBr;
+          const cnt = countsByBr.get(b) || 0;
+          if (cnt < limit) {
+            countsByBr.set(b, cnt + 1);
+            keptRev.push(item);
+          }
+        }
+        next = keptRev.reverse();
+      } else {
+        next = rawArr.slice(-limit);
+      }
+    } else {
+      next = rawArr;
+    }
     try {
       const jsonStr = JSON.stringify(next);
       localStorage.setItem(DASH_LOST_SALES_KEY, jsonStr);
@@ -3883,7 +3946,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.182.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.183.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5076,6 +5139,9 @@
   };
 
   global.openDashLostSaleModal = () => {
+    const st = S() && S().AppState;
+    const isAllMode = Boolean(st && String(st.cabangId || '').trim().toUpperCase() === 'ALL');
+    const branchOpts = isAllMode ? _getActiveNonAllBranchesPos(st) : [];
     const arr = _getDashLostSales();
     S().openModal(`<div class="p-6 space-y-3 text-xs">
       <div class="flex justify-between items-center">
@@ -5083,6 +5149,13 @@
         <button type="button" onclick="ONSStore.closeModal()" aria-label="Tutup dialog" class="text-xl">&times;</button>
       </div>
       <p style="color:var(--ons-text-soft)">Catat permintaan obat dari pasien yang belum tersedia / stok kosong sebagai bahan evaluasi pengadaan.</p>
+      ${isAllMode ? `<div>
+        <label class="text-xs font-bold block mb-1">Cabang Target *</label>
+        <select id="dashLsCabang" class="ons-select w-full text-xs">
+          <option value="">-- Pilih Cabang Target --</option>
+          ${branchOpts.map((b) => `<option value="${S().esc(b)}">${S().esc(b)}</option>`).join('')}
+        </select>
+      </div>` : ''}
       <div class="flex gap-2">
         <input id="dashLsNama" class="ons-input flex-1" placeholder="Nama obat yang dicari pasien..."/>
         <input id="dashLsQty" type="number" min="1" class="ons-input w-20 font-mono-num" value="1"/>
@@ -5090,26 +5163,36 @@
       </div>
       <div class="space-y-1.5 max-h-56 overflow-auto">
         ${arr.slice().reverse().map((ls) => `<div class="p-2 rounded-lg border flex justify-between items-center" style="border-color:var(--ons-border)">
-          <span><b>${S().esc(ls.nama_obat)}</b> (${Number(ls.qty || 1)}x)</span>
+          <span>${isAllMode && ls.cabang_id ? `<span class="badge-bpom bpom-bebas text-[10px] mr-1">${S().esc(ls.cabang_id)}</span>` : ''}<b>${S().esc(ls.nama_obat)}</b> (${Number(ls.qty || 1)}x)</span>
           <span class="font-mono-num" style="color:var(--ons-text-soft)">${S().esc(ls.tanggal || '-')}</span>
         </div>`).join('')}
       </div>
     </div>`, '500px');
   };
 
-  global.submitDashLostSale = () => {
-    if (_isPreviewReadOnlyPos()) return;
+  global.submitDashLostSale = (targetCabang) => {
+    if (_isPreviewReadOnlyPos()) return false;
+    const st = S() && S().AppState;
     const nama = ((document.getElementById('dashLsNama') || {}).value || '').trim();
     const qty = Math.max(1, Number((document.getElementById('dashLsQty') || {}).value || 1));
-    if (!nama) return global.toast('Tulis nama obat yang dicari pasien.', 'warn');
+    if (!nama) {
+      global.toast('Tulis nama obat yang dicari pasien.', 'warn');
+      return false;
+    }
+    const resolved = _resolveLostSaleTargetBranch(st, targetCabang, 'dashLsCabang');
+    if (!resolved.ok) {
+      global.toast('Mode Semua Cabang (ALL): pilih cabang target terlebih dahulu sebelum mencatat penjualan tertolak.', 'warn');
+      return false;
+    }
     const arr = _getDashLostSales();
-    const lsItem = { tanggal: toLocalYmd_(new Date()), nama_obat: nama, qty, alasan: 'Tidak tersedia saat diminta' };
+    const lsItem = { tanggal: toLocalYmd_(new Date()), nama_obat: nama, qty, alasan: 'Tidak tersedia saat diminta', cabang_id: resolved.cabangId };
     arr.push(lsItem);
     _saveDashLostSales(arr, 100);
-    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append');
+    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append', { cabang_id: resolved.cabangId });
     S().closeModal();
     global.toast('Penjualan tertolak dicatat!', 'ok');
     global.renderActiveView();
+    return true;
   };
 
   /**
@@ -6266,6 +6349,9 @@
 
   function renderPosTertolakView(st, subTabHeader) {
     const allLost = _getDashLostSales();
+    const isAllMode = Boolean(st && String(st.cabangId || '').trim().toUpperCase() === 'ALL');
+    const branchOpts = isAllMode ? _getActiveNonAllBranchesPos(st) : [];
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
     const roleNow = (S() && typeof S().getRole === 'function') ? S().getRole() : ((st && st.user && st.user.role) || '');
     const canDeleteLost = Boolean(
       (S() && typeof S().canSeeFinancialCost === 'function')
@@ -6275,7 +6361,7 @@
     const q = posTertolakQ.trim().toLowerCase();
     const filtered = allLost.filter((ls) => {
       if (!q) return true;
-      return `${ls.nama_obat || ''} ${ls.alasan || ''} ${ls.tanggal || ''}`.toLowerCase().includes(q);
+      return `${ls.nama_obat || ''} ${ls.alasan || ''} ${ls.tanggal || ''} ${ls.cabang_id || ''}`.toLowerCase().includes(q);
     });
     const totalEstNilai = filtered.reduce((s, ls) => s + (Number(ls.qty || 1) * Number(ls.est_harga || 0)), 0);
 
@@ -6316,6 +6402,13 @@
           <div class="text-xs font-extrabold text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> <span>Form Cepat Catat Penjualan Tertolak</span>
           </div>
+          ${isAllMode ? `<div class="mb-2.5">
+            <label class="text-xs font-bold block mb-1">Cabang Target *</label>
+            <select id="posTertolakCabang" class="ons-select w-full text-xs min-h-[40px] rounded-xl">
+              <option value="">-- Pilih Cabang Target --</option>
+              ${branchOpts.map((b) => `<option value="${S().esc(b)}">${S().esc(b)}</option>`).join('')}
+            </select>
+          </div>` : ''}
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
             <div class="sm:col-span-4">
               <label class="text-xs font-bold block mb-1">Nama Obat / Produk yg Dicari *</label>
@@ -6356,10 +6449,11 @@
               ${filtered.length ? filtered.slice().reverse().map((ls, rIdx) => {
                 const origIdx = allLost.indexOf(ls);
                 const estVal = Number(ls.qty || 1) * Number(ls.est_harga || 0);
+                const rowCab = String((ls && ls.cabang_id) || defBr).trim() || defBr;
                 return `<tr>
                   <td class="text-xs font-mono-num">${rIdx + 1}</td>
                   <td class="text-xs font-mono-num whitespace-nowrap">${S().esc(ls.tanggal || '-')}</td>
-                  <td class="text-xs font-bold">${S().esc(ls.nama_obat || '-')}</td>
+                  <td class="text-xs font-bold">${isAllMode ? `<span class="badge-bpom bpom-bebas text-[10px] mr-1">${S().esc(rowCab)}</span>` : ''}${S().esc(ls.nama_obat || '-')}</td>
                   <td class="text-xs font-mono-num font-bold">${Number(ls.qty || 1)}</td>
                   <td class="text-xs font-mono-num">${estVal > 0 ? S().rp(estVal) : '-'}</td>
                   <td class="text-xs"><span class="badge-bpom bpom-prekursor">${S().esc(ls.alasan || 'Stok habis')}</span></td>
@@ -7022,20 +7116,30 @@
   };
   global.setPosTertolakQ = (v) => { posTertolakQ = v || ''; global.renderActiveView(); };
 
-  global.submitPosLostSaleInline = () => {
-    if (_isPreviewReadOnlyPos()) return;
+  global.submitPosLostSaleInline = (targetCabang) => {
+    if (_isPreviewReadOnlyPos()) return false;
+    const st = S() && S().AppState;
     const nama = ((document.getElementById('posTertolakNama') || {}).value || '').trim();
     const qty = Math.max(1, Number((document.getElementById('posTertolakQty') || {}).value || 1));
     const estHarga = Math.max(0, Number((document.getElementById('posTertolakHarga') || {}).value || 0));
     const alasan = ((document.getElementById('posTertolakAlasan') || {}).value || 'Stok habis sementara').trim();
-    if (!nama) return global.toast('Tulis nama produk yang ditanyakan pasien.', 'warn');
+    if (!nama) {
+      global.toast('Tulis nama produk yang ditanyakan pasien.', 'warn');
+      return false;
+    }
+    const resolved = _resolveLostSaleTargetBranch(st, targetCabang, 'posTertolakCabang');
+    if (!resolved.ok) {
+      global.toast('Mode Semua Cabang (ALL): pilih cabang target terlebih dahulu sebelum mencatat penjualan tertolak.', 'warn');
+      return false;
+    }
     const arr = _getDashLostSales();
-    const lsItem = { tanggal: toLocalYmd_(new Date()), nama_obat: nama, qty, est_harga: estHarga, alasan };
+    const lsItem = { tanggal: toLocalYmd_(new Date()), nama_obat: nama, qty, est_harga: estHarga, alasan, cabang_id: resolved.cabangId };
     arr.push(lsItem);
     _saveDashLostSales(arr, 100);
-    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append');
+    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append', { cabang_id: resolved.cabangId });
     global.toast('Penjualan tertolak berhasil dicatat!', 'ok');
     global.renderActiveView();
+    return true;
   };
 
   global.deletePosLostSale = async (idx) => {
@@ -7055,16 +7159,30 @@
     }
     const arr = _getDashLostSales();
     if (idx < 0 || idx >= arr.length) return false;
+    const targetItem = arr[idx];
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const isAllMode = Boolean(st && String(st.cabangId || '').trim().toUpperCase() === 'ALL');
+    const rawItemCab = String((targetItem && targetItem.cabang_id) || '').trim();
+    const targetCab = isAllMode
+      ? ((rawItemCab && rawItemCab.toUpperCase() !== 'ALL') ? rawItemCab : defBr)
+      : (String((st && st.cabangId) || defBr).trim() || defBr);
     const prevSnapshot = arr.slice();
     const nextArr = arr.slice();
     nextArr.splice(idx, 1);
+    const remainingForTargetBranch = isAllMode
+      ? nextArr.filter((it) => {
+          if (!it || typeof it !== 'object') return false;
+          const c = String(it.cabang_id || defBr).trim() || defBr;
+          return (c.toUpperCase() === 'ALL' ? defBr : c) === targetCab;
+        })
+      : nextArr;
     const hadPrevShared = Boolean(st && st.sharedSync && Object.prototype.hasOwnProperty.call(st.sharedSync, 'lost_sales'));
     const prevSharedVal = hadPrevShared && Array.isArray(st.sharedSync.lost_sales) ? st.sharedSync.lost_sales.slice() : undefined;
     _saveDashLostSales(nextArr, 0);
     if (typeof global.renderActiveView === 'function') global.renderActiveView();
     if (typeof global.onsSyncSharedList === 'function') {
       try {
-        await global.onsSyncSharedList('lost_sales', nextArr, 'replace', { throwOnError: true, toastOnError: true });
+        await global.onsSyncSharedList('lost_sales', remainingForTargetBranch, 'replace', { cabang_id: targetCab, throwOnError: true, toastOnError: true });
       } catch (err) {
         _saveDashLostSales(prevSnapshot, 0);
         if (st && st.sharedSync && typeof st.sharedSync === 'object') {
@@ -7079,23 +7197,31 @@
     return true;
   };
 
-  global.quickRecordLostSale = (drugName) => {
-    if (_isPreviewReadOnlyPos()) return;
+  global.quickRecordLostSale = (drugName, targetCabang) => {
+    if (_isPreviewReadOnlyPos()) return false;
+    const st = S() && S().AppState;
     const clean = String(drugName || '').trim();
-    if (!clean) return;
+    if (!clean) return false;
+    const resolved = _resolveLostSaleTargetBranch(st, targetCabang, null);
+    if (!resolved.ok) {
+      global.toast('Mode Semua Cabang (ALL): pilih cabang spesifik terlebih dahulu sebelum mencatat penjualan tertolak.', 'warn');
+      return false;
+    }
     const arr = _getDashLostSales();
     const lsItem = {
       tanggal: toLocalYmd_(new Date()),
       nama_obat: clean,
       qty: 1,
       est_harga: 0,
-      alasan: 'Pasien menanyakan produk tapi stok apotek kosong'
+      alasan: 'Pasien menanyakan produk tapi stok apotek kosong',
+      cabang_id: resolved.cabangId
     };
     arr.push(lsItem);
     _saveDashLostSales(arr, 100);
-    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append');
+    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append', { cabang_id: resolved.cabangId });
     global.toast('Obat kosong "' + clean + '" dicatat ke Penjualan Tertolak & Defecta!', 'ok');
     global.renderActiveView();
+    return true;
   };
 
   const CASH_DRAWER_TX_KEY = 'ons_cash_drawer_tx_v1';
@@ -9365,8 +9491,14 @@
     return true;
   };
 
-  global.recordLostSaleQuick = (namaObat, idObat, estHarga) => {
-    if (_isPreviewReadOnlyPos()) return;
+  global.recordLostSaleQuick = (namaObat, idObat, estHarga, targetCabang) => {
+    if (_isPreviewReadOnlyPos()) return false;
+    const st = S() && S().AppState;
+    const resolved = _resolveLostSaleTargetBranch(st, targetCabang, 'posSubLostCabang');
+    if (!resolved.ok) {
+      global.toast('Mode Semua Cabang (ALL): pilih cabang spesifik terlebih dahulu sebelum mencatat penjualan tertolak.', 'warn');
+      return false;
+    }
     const arr = _getDashLostSales();
     const clean = String(namaObat || 'Obat').trim();
     const lsItem = {
@@ -9375,14 +9507,16 @@
       nama_obat: clean,
       qty: 1,
       est_harga: Number(estHarga || 0),
-      alasan: 'Stok kosong di apotek (Pasien tolak alternatif)'
+      alasan: 'Stok kosong di apotek (Pasien tolak alternatif)',
+      cabang_id: resolved.cabangId
     };
     arr.push(lsItem);
     _saveDashLostSales(arr, 100);
-    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append');
+    if (typeof global.onsSyncSharedList === 'function') global.onsSyncSharedList('lost_sales', lsItem, 'append', { cabang_id: resolved.cabangId });
     S().closeModal();
     global.toast('Permintaan "' + clean + '" dicatat ke Penjualan Tertolak & Defecta!', 'ok');
     global.renderActiveView();
+    return true;
   };
 
   global.openSubstitusiModal = (idObat) => {
@@ -9480,7 +9614,13 @@
           <div class="font-bold text-amber-900 dark:text-amber-200">Pasien tidak menginginkan obat pengganti?</div>
           <div class="text-[11px] text-amber-800/80 dark:text-amber-300/80">Catat sebagai Penjualan Tertolak agar otomatis tersinkron ke Rencana Pembelian (Defecta).</div>
         </div>
-        <button type="button" onclick="window.recordLostSaleQuick('${S().escJs(o.nama_dagang)}', '${S().escJs(o.id_obat)}', ${Number(o.harga_umum || 0)})" class="ons-btn ons-btn-amber text-xs py-1.5 px-3 font-bold shadow-sm">Catat Penjualan Tertolak</button>
+        <div class="flex flex-wrap items-center gap-2">
+          ${String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL' ? `<select id="posSubLostCabang" class="ons-select text-xs py-1 px-2">
+            <option value="">-- Pilih Cabang --</option>
+            ${_getActiveNonAllBranchesPos(st).map((b) => `<option value="${S().esc(b)}">${S().esc(b)}</option>`).join('')}
+          </select>` : ''}
+          <button type="button" onclick="window.recordLostSaleQuick('${S().escJs(o.nama_dagang)}', '${S().escJs(o.id_obat)}', ${Number(o.harga_umum || 0)})" class="ons-btn ons-btn-amber text-xs py-1.5 px-3 font-bold shadow-sm">Catat Penjualan Tertolak</button>
+        </div>
       </div>
     </div>`, '640px');
   };
@@ -12553,9 +12693,29 @@
     window.addEventListener('keydown', (e) => {
       if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
       if (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('.ons-confirm-overlay:not([data-closing="1"])')) return;
-      // Abaikan jika fokus di modal terbuka
-      const activeModal = document.querySelector('.ons-modal-box, .ons-ws-modal');
-      if (activeModal && e.key !== 'Escape') return;
+      // Abaikan jika fokus di modal atau drawer terbuka (kecuali Escape)
+      const activeModal = document.querySelector('.ons-modal-box, .ons-ws-modal, .ons-context-drawer-panel, .ons-context-drawer-backdrop, .ons-drawer-panel');
+      const drawerRootEl = typeof document.getElementById === 'function' ? document.getElementById('onsDrawerRoot') : null;
+      const drawerBodyEl = typeof document.getElementById === 'function' ? document.getElementById('onsDrawerBody') : null;
+      const mobileDrawerEl = typeof document.getElementById === 'function' ? document.getElementById('mobileNavDrawer') : null;
+      const isDrawerElOpen = (el) => Boolean(
+        el
+        && !el.inert
+        && !(el.getAttribute && el.getAttribute('data-locked-hidden') === '1')
+        && !(el.classList && el.classList.contains('hidden'))
+        && (!el.style || (el.style.display !== 'none' && el.style.visibility !== 'hidden'))
+        && (
+          (el.children && el.children.length > 0)
+          || (typeof el.innerHTML === 'string' && el.innerHTML.trim().length > 0)
+          || (el.classList && (el.classList.contains('ons-context-drawer-backdrop') || el.classList.contains('ons-drawer-backdrop')))
+        )
+      );
+      const isDrawerOpen = Boolean(
+        isDrawerElOpen(drawerRootEl)
+        || (drawerBodyEl && !drawerBodyEl.inert && !(drawerRootEl && (drawerRootEl.inert || (drawerRootEl.getAttribute && drawerRootEl.getAttribute('data-locked-hidden') === '1'))))
+        || isDrawerElOpen(mobileDrawerEl)
+      );
+      if ((activeModal || isDrawerOpen) && e.key !== 'Escape') return;
       const targetTag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
       const targetId = (e.target && e.target.id) || '';
       const isEditingNonSearch = (targetTag === 'TEXTAREA' || targetTag === 'SELECT' || (e.target && e.target.isContentEditable) || (targetTag === 'INPUT' && targetId !== 'posSearchInput'));

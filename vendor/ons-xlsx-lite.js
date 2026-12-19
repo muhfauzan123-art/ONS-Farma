@@ -2,7 +2,7 @@
   'use strict';
   const td=new TextDecoder('utf-8');
   const u16=(v,o)=>v.getUint16(o,true),u32=(v,o)=>v.getUint32(o,true);
-  function decodeXml(s){return String(s??'').replace(/&#(x?[0-9a-f]+);|&(amp|lt|gt|quot|apos);/gi,(m,num,named)=>{if(num){const n=num[0].toLowerCase()==='x'?parseInt(num.slice(1),16):parseInt(num,10);return String.fromCodePoint(n);}return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[named.toLowerCase()];});}
+  function decodeXml(s){return String(s??'').replace(/&#(x?[0-9a-f]+);|&(amp|lt|gt|quot|apos);/gi,(m,num,named)=>{if(num){const n=num[0].toLowerCase()==='x'?parseInt(num.slice(1),16):parseInt(num,10);return (Number.isFinite(n)&&n>=0&&n<=0x10FFFF)?String.fromCodePoint(n):'\uFFFD';}return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[named.toLowerCase()];});}
   function attr(src,name){const m=String(src).match(new RegExp('(?:^|\\s)'+name.replace(':','\\:')+'\\s*=\\s*["\\\']([^"\\\']*)["\\\']','i'));return m?decodeXml(m[1]):'';}
   async function inflate(bytes){
     if(typeof DecompressionStream==='undefined')throw new Error('Browser ini belum mendukung pembacaan XLSX offline. Gunakan CSV atau browser Chrome/Edge terbaru.');
@@ -11,14 +11,26 @@
     throw last||new Error('Data XLSX terkompresi tidak dapat dibaca.');
   }
   async function unzip(buffer){
-    const bytes=new Uint8Array(buffer),view=new DataView(buffer);let eocd=-1;
+    if(!buffer||typeof buffer.byteLength!=='number')throw new Error('File bukan XLSX/ZIP yang valid.');
+    const bytes=new Uint8Array(buffer),view=new DataView(buffer);
+    if(bytes.length<22)throw new Error('File bukan XLSX/ZIP yang valid.');
+    let eocd=-1;
     for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(u32(view,i)===0x06054b50){eocd=i;break;}}
     if(eocd<0)throw new Error('File bukan XLSX/ZIP yang valid.');
-    const count=u16(view,eocd+10),central=u32(view,eocd+16),entries=new Map();let p=central;
+    const count=u16(view,eocd+10),central=u32(view,eocd+16),entries=new Map();
+    if(central>=bytes.length)throw new Error('File XLSX rusak atau terpotong.');
+    let p=central;
     for(let n=0;n<count;n++){
+      if(p+46>bytes.length)throw new Error('File XLSX rusak atau terpotong.');
       if(u32(view,p)!==0x02014b50)throw new Error('Struktur XLSX tidak valid.');
-      const method=u16(view,p+10),size=u32(view,p+20),nameLen=u16(view,p+28),extraLen=u16(view,p+30),commentLen=u16(view,p+32),local=u32(view,p+42),name=td.decode(bytes.slice(p+46,p+46+nameLen));
-      const localNameLen=u16(view,local+26),localExtraLen=u16(view,local+28),start=local+30+localNameLen+localExtraLen,compressed=bytes.slice(start,start+size);
+      const method=u16(view,p+10),size=u32(view,p+20),nameLen=u16(view,p+28),extraLen=u16(view,p+30),commentLen=u16(view,p+32),local=u32(view,p+42);
+      if(p+46+nameLen+extraLen+commentLen>bytes.length)throw new Error('File XLSX rusak atau terpotong.');
+      const name=td.decode(bytes.slice(p+46,p+46+nameLen));
+      if(local+30>bytes.length)throw new Error('File XLSX rusak atau terpotong.');
+      if(u32(view,local)!==0x04034b50)throw new Error('File XLSX rusak atau terpotong.');
+      const localNameLen=u16(view,local+26),localExtraLen=u16(view,local+28),start=local+30+localNameLen+localExtraLen;
+      if(start>bytes.length||start+size>bytes.length)throw new Error('File XLSX rusak atau terpotong.');
+      const compressed=bytes.slice(start,start+size);
       entries.set(name,{method,compressed});p+=46+nameLen+extraLen+commentLen;
     }
     const cache=new Map();

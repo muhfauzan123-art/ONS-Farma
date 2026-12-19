@@ -274,6 +274,7 @@
         vid.srcObject = s;
         try { await vid.play(); } catch (e) {}
       }
+      if (stopped) return;
 
       // Jalur 1: Native BarcodeDetector API (Chrome / Edge / Android PWA)
       if (typeof global.BarcodeDetector === 'function') {
@@ -316,11 +317,13 @@
           zxingControls = null;
         }
       } catch (zErr) {
+        if (stopped) return;
         const msg = (zErr && zErr.message) || 'Kamera aktif tanpa deteksi otomatis; ketik/scan manual di bawah.';
         if (statusEl()) statusEl().textContent = msg;
         if (typeof global.toast === 'function') global.toast(msg, 'warn');
       }
     }).catch((err) => {
+      if (stopped) return;
       if (statusEl()) statusEl().textContent = 'Izin kamera tidak aktif (' + ((err && err.message) || 'akses ditolak') + '). Gunakan ketik/USB scanner di bawah.';
     });
   }

@@ -463,6 +463,7 @@
   let spEditingId = '';
   let spActiveDraftLocalId = '';
   let spDraftPlanIds = [];
+  let spDraftCabangId = '';
   let spDraftTanggal = '';
   let spDraftPbfId = '';
   let spDraftGol = 'REGULER';
@@ -473,6 +474,19 @@
   let spDraftCatatan = '';
   let spDraftSearch = '';
   let spDraftItems = [];
+
+  function _getActiveNonAllBranchesSp(st) {
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const raw = (S() && typeof S().getActiveBranches === 'function')
+      ? (S().getActiveBranches() || [])
+      : ((st && Array.isArray(st.branchesList)) ? st.branchesList : []);
+    const list = [];
+    raw.forEach((b) => {
+      const code = String(b || '').trim();
+      if (code && code.toUpperCase() !== 'ALL' && !list.includes(code)) list.push(code);
+    });
+    return list.length ? list : [defBr];
+  }
 
   function _getSpDraftScope() {
     const st = (typeof S === 'function' && S() && S().AppState) ? S().AppState : {};
@@ -1915,12 +1929,19 @@
       const srcEl = document.getElementById('spDraftSearchInp');
       if (srcEl) spDraftSearch = srcEl.value;
     }
+    if (skipKey !== 'cabang_id') {
+      const cabEl = document.getElementById('spDraftCabangInp');
+      if (cabEl) spDraftCabangId = String(cabEl.value || '').trim();
+    }
   }
 
   function buildCreateSpModalHtml() {
     const st = S().AppState;
     const prof = S().getStoreProfile();
     const pbfs = st.supplierPbf || [];
+    const isAllSpMode = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
+    const activeBranchesSp = isAllSpMode ? _getActiveNonAllBranchesSp(st) : [];
+    const selSpCab = (spDraftCabangId && activeBranchesSp.includes(spDraftCabangId)) ? spDraftCabangId : '';
     if (!spDraftTanggal) spDraftTanggal = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     if (!spDraftDueDate && spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
     if (!spDraftPemesan) spDraftPemesan = prof.nama_pemilik || prof.nama_apj || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
@@ -1990,6 +2011,13 @@
               <input id="spDraftDueInp" type="date" class="ons-input text-xs w-full" ${spDraftPayMethod === 'TUNAI' ? 'disabled' : ''} value="${S().esc(spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate)}" onchange="window.setSpDraftField('due_date', this.value)"/>
             </div>
           </div>
+          ${isAllSpMode ? `<div class="sm:col-span-2 lg:col-span-3 xl:col-span-2">
+            <label class="text-xs font-bold block mb-1">Cabang Tujuan *</label>
+            <select id="spDraftCabangInp" class="ons-select w-full text-xs" onchange="window.setSpDraftField('cabang_id', this.value)">
+              <option value="" ${!selSpCab ? 'selected' : ''}>-- Pilih Cabang --</option>
+              ${activeBranchesSp.map((b) => `<option value="${S().esc(b)}" ${selSpCab === b ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}
+            </select>
+          </div>` : ''}
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -2286,12 +2314,14 @@
     const pemEl = document.getElementById('spDraftPemesanInp');
     const catEl = document.getElementById('spDraftCatatanInp');
     const srcEl = document.getElementById('spDraftSearchInp');
+    const cabEl = document.getElementById('spDraftCabangInp');
     if (noEl) spDraftNoSp = String(noEl.value || '').trim();
     if (tglEl && tglEl.value) spDraftTanggal = String(tglEl.value || '').trim();
     if (dueEl) spDraftDueDate = String(dueEl.value || '').trim();
     if (pemEl) spDraftPemesan = String(pemEl.value || '').trim();
     if (catEl) spDraftCatatan = String(catEl.value || '').trim();
     if (srcEl) spDraftSearch = String(srcEl.value || '');
+    if (cabEl) spDraftCabangId = String(cabEl.value || '').trim();
     if (typeof document.querySelectorAll === 'function') {
       document.querySelectorAll('[data-sp-row][data-sp-field]').forEach((inp) => {
         const idx = Number(inp.getAttribute('data-sp-row'));
@@ -2372,6 +2402,7 @@
       saved_at: new Date().toISOString(),
       editing_sp_id: spEditingId || '',
       plan_ids: spDraftPlanIds.slice(),
+      target_cabang_id: spDraftCabangId || '',
       id_pbf: pbf.id_pbf || spDraftPbfId || '',
       nama_pbf: pbf.nama_pbf || spDraftPbfId || 'PBF Reguler',
       no_sp: spDraftNoSp,
@@ -2399,6 +2430,8 @@
     spEditingId = d.editing_sp_id || '';
     spActiveDraftLocalId = d.id_draft;
     spDraftPlanIds = Array.isArray(d.plan_ids) ? d.plan_ids.map(String).filter(Boolean) : [];
+    const savedTgtCab = String(d.target_cabang_id || '').trim();
+    spDraftCabangId = (savedTgtCab && savedTgtCab.toUpperCase() !== 'ALL') ? savedTgtCab : '';
     spDraftNoSp = d.no_sp || '';
     spDraftTanggal = d.tanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     spDraftPbfId = d.id_pbf || '';
@@ -2463,13 +2496,15 @@
     S().openModal(buildCreateSpModalHtml(), 'full');
   };
 
-  global.openSpModalFromPlans = (pbfName, golSp, itemsArr, catatan, planIds) => {
+  global.openSpModalFromPlans = (pbfName, golSp, itemsArr, catatan, planIds, targetCab) => {
     const st = S().AppState;
     const pbfs = st.supplierPbf || [];
     const matchedPbf = pbfs.find((p) => p.nama_pbf === pbfName || p.id_pbf === pbfName) || pbfs[0] || {};
     spEditingId = '';
     spActiveDraftLocalId = '';
     spDraftPlanIds = Array.isArray(planIds) ? planIds.map(String).filter(Boolean) : (itemsArr || []).map((x) => x.id_plan).filter(Boolean).map(String);
+    const reqCab = String(targetCab || '').trim();
+    spDraftCabangId = (reqCab && reqCab.toUpperCase() !== 'ALL') ? reqCab : '';
     spDraftGol = String(golSp || 'REGULER').toUpperCase();
     spDraftNoSp = generateSpNumber(spDraftGol);
     spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
@@ -2498,6 +2533,7 @@
     spEditingId = '';
     spActiveDraftLocalId = '';
     spDraftPlanIds = [];
+    spDraftCabangId = '';
     spDraftGol = 'REGULER';
     spDraftNoSp = generateSpNumber('REGULER');
     spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
@@ -2522,6 +2558,8 @@
     spEditingId = sp.id_sp;
     spActiveDraftLocalId = '';
     spDraftPlanIds = [];
+    const editSpCab = String(sp.cabang_id || '').trim();
+    spDraftCabangId = (editSpCab && editSpCab.toUpperCase() !== 'ALL') ? editSpCab : '';
     spDraftNoSp = sp.no_sp || '';
     spDraftTanggal = (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
@@ -2583,7 +2621,8 @@
     } else if (key === 'due_date') spDraftDueDate = val;
     else if (key === 'pemesan') spDraftPemesan = val;
     else if (key === 'catatan') spDraftCatatan = val;
-    if (!['catatan', 'no_sp', 'pemesan'].includes(key)) {
+    else if (key === 'cabang_id') spDraftCabangId = String(val || '').trim();
+    if (!['catatan', 'no_sp', 'pemesan', 'cabang_id'].includes(key)) {
       S().openModal(buildCreateSpModalHtml(), 'full');
     }
   };
@@ -2864,7 +2903,29 @@
         finalNoSp = generateSpNumber(spDraftGol || 'REGULER');
       }
 
+      const stSp = S().AppState || {};
+      const stSpCab = String(stSp.cabangId || '').trim();
+      const isAllSpMode = stSpCab.toUpperCase() === 'ALL';
+      let resolvedSpCabang = '';
+      if (isAllSpMode) {
+        const cabEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+          ? document.getElementById('spDraftCabangInp')
+          : null;
+        const pickedCab = cabEl ? String(cabEl.value || '').trim() : String(spDraftCabangId || '').trim();
+        if (pickedCab && pickedCab.toUpperCase() !== 'ALL') {
+          resolvedSpCabang = pickedCab;
+        } else if (!cabEl && wasEdit && existingSp && existingSp.cabang_id && String(existingSp.cabang_id).trim().toUpperCase() !== 'ALL') {
+          resolvedSpCabang = String(existingSp.cabang_id).trim();
+        } else {
+          throw new Error('Mode Semua Cabang (ALL): pilih cabang tujuan terlebih dahulu sebelum menerbitkan Surat Pesanan.');
+        }
+      } else {
+        const defBrSp = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+        resolvedSpCabang = stSpCab || defBrSp;
+      }
+
       const payload = {
+        cabang_id: resolvedSpCabang,
         id_pbf: pbf.id_pbf,
         nama_pbf: pbf.nama_pbf,
         golongan_sp: spDraftGol || 'REGULER',
@@ -2892,6 +2953,7 @@
         spActiveDraftLocalId = '';
       }
       spEditingId = '';
+      spDraftCabangId = '';
       S().closeModal();
       global.toast('Surat Pesanan ' + (res && res.item ? res.item.no_sp : '') + (wasEdit ? ' berhasil diperbarui!' : ' berhasil dibuat!'), 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -2935,6 +2997,8 @@
     spEditingId = '';
     spActiveDraftLocalId = '';
     spDraftPlanIds = [];
+    const dupSpCab = String(sp.cabang_id || '').trim();
+    spDraftCabangId = (dupSpCab && dupSpCab.toUpperCase() !== 'ALL') ? dupSpCab : '';
     spDraftGol = String(sp.golongan_sp || 'REGULER').toUpperCase();
     spDraftNoSp = generateSpNumber(spDraftGol);
     spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
@@ -3336,7 +3400,7 @@
     }
   };
 
-  global.markSpClosed = async (idSp) => {
+  global.markSpClosed = Object.assign((idSp) => withProLock('markSpClosed:' + (idSp || ''), async () => {
     if (_isPreviewReadOnlySp()) return false;
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
@@ -3392,7 +3456,7 @@
     } catch (e) {
       global.toast('Gagal menandai selesai: ' + e.message, 'err');
     }
-  };
+  }), { __onsProLocked: true });
 
   global.openSpDetailModal = (idSp) => {
     const st = S().AppState;
@@ -4175,6 +4239,7 @@
     spEditingId = '';
     spActiveDraftLocalId = '';
     spDraftPlanIds = [];
+    spDraftCabangId = '';
     spDraftTanggal = '';
     spDraftPbfId = '';
     spDraftGol = 'REGULER';
@@ -4198,6 +4263,7 @@
       spEditingId,
       spActiveDraftLocalId,
       spDraftPlanIds: JSON.parse(JSON.stringify(spDraftPlanIds || [])),
+      spDraftCabangId,
       spDraftTanggal,
       spDraftPbfId,
       spDraftGol,
@@ -4220,6 +4286,7 @@
       spEditingId = snap.spEditingId;
       spActiveDraftLocalId = snap.spActiveDraftLocalId;
       spDraftPlanIds = snap.spDraftPlanIds;
+      spDraftCabangId = snap.spDraftCabangId || '';
       spDraftTanggal = snap.spDraftTanggal;
       spDraftPbfId = snap.spDraftPbfId;
       spDraftGol = snap.spDraftGol;

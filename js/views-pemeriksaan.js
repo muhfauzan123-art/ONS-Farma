@@ -1033,6 +1033,35 @@
     </div>`;
   }
 
+  function _isPemUserClinicalMasked() {
+    const st = (S() && S().AppState) || {};
+    const role = S().getRole ? S().getRole() : '';
+    if (role === 'Pemilik' || role === 'APJ') return false;
+    if (st.pemeriksaanClinicallyMasked === true) return true;
+    if (S().canSeeFinancialCost && S().canSeeFinancialCost()) return false;
+    if (S().canAccessView) return !S().canAccessView('klinis');
+    return true;
+  }
+
+  function _isPemRecEditBlocked(rec) {
+    if (!rec || !_isPemUserClinicalMasked()) return false;
+    const st = (S() && S().AppState) || {};
+    return Boolean(
+      rec._clinical_masked
+      || st.pemeriksaanClinicallyMasked === true
+      || String(rec.saran_apoteker || '').trim()
+      || String(rec.riwayat_terapi || '').trim()
+      || String(rec.keluhan_catatan || '').trim()
+    );
+  }
+
+  function _isPemEditingMaskedClinicalFields() {
+    if (!_isPemUserClinicalMasked()) return false;
+    const idEl = typeof document !== 'undefined' ? document.getElementById('chkIdPeriksa') : null;
+    const idVal = idEl ? String(idEl.value || '').trim() : '';
+    return Boolean(idVal && !idVal.startsWith('CHK-DRAFT'));
+  }
+
   function renderPemeriksaanView() {
     const st = S().AppState;
     const subTab = st.subTabs.pemeriksaan || 'semua';
@@ -1240,7 +1269,7 @@
                       <button onclick="window.printPemeriksaanCard('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Kartu Hasil Pasien">Cetak</button>
                       ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Rujukan Dokter IGD" class="ons-btn text-xs py-1.5 px-2.5 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">Rujukan!</button>` : `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Pengantar Rujukan Dokter" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
                       ${canClinicalSoap ? `<button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>` : ''}
-                      <button onclick="window.openPemeriksaanModal('${S().escJs(r.id_periksa)}','${S().escJs(subTab)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5">Ubah</button>
+                      ${!_isPemRecEditBlocked(r) ? `<button onclick="window.openPemeriksaanModal('${S().escJs(r.id_periksa)}','${S().escJs(subTab)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5">Ubah</button>` : ''}
                       ${isSupv ? `<button onclick="window.deletePemeriksaanRecord('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-danger text-xs py-1.5 px-2.5">Hapus</button>` : ''}
                     </div>
                   </td>
@@ -1721,6 +1750,10 @@
   };
 
   global.setKeluhanQuickPemeriksaan = (text) => {
+    if (_isPemEditingMaskedClinicalFields()) {
+      global.toast('Catatan klinis POCT terkunci untuk peran Anda.', 'warn');
+      return;
+    }
     const el = document.getElementById('chkKeluhan');
     if (!el) return;
     const cur = String(el.value || '').trim();
@@ -1828,6 +1861,10 @@
   };
 
   global.applyAutoAdvicePemeriksaan = () => {
+    if (_isPemEditingMaskedClinicalFields()) {
+      global.toast('Saran klinis POCT terkunci untuk peran Anda saat mengubah data.', 'warn');
+      return;
+    }
     const d = _readModalDraft();
     const saranEl = document.getElementById('chkSaran');
     if (saranEl) saranEl.value = buildAutoAdvice(d);
@@ -1946,6 +1983,11 @@
     const allExams = S().AppState.pemeriksaanPasien || [];
     const members = S().AppState.members || [];
     const rec = idPeriksa ? allExams.find((x) => x.id_periksa === idPeriksa) : null;
+    if (rec && _isPemRecEditBlocked(rec)) {
+      global.toast('Akses dibatasi: catatan klinis POCT hanya dapat diubah oleh APJ/Pemilik atau staf berizin klinis.', 'warn');
+      return;
+    }
+    const lockClinicalEdit = Boolean(rec && _isPemUserClinicalMasked());
     const prefillCandidate = !rec ? (prefillFromId || idPeriksa || '') : '';
     const prefillRecById = prefillCandidate ? allExams.find((x) => x.id_periksa === prefillCandidate) : null;
     const prefillMem = prefillCandidate
@@ -2059,7 +2101,7 @@
               </div>
               <div class="col-span-2 md:col-span-5">
                 <label class="font-semibold block mb-1 text-[11px]">Obat / Terapi Rutin Saat Ini (Opsional)</label>
-                <input id="chkTerapi" oninput="window.updatePemeriksaanPreview()" class="ons-input" value="${S().esc((seedIdentity && seedIdentity.riwayat_terapi) || '')}" placeholder="cth. Amlodipine 10mg, Metformin 500mg"/>
+                <input id="chkTerapi" oninput="window.updatePemeriksaanPreview()" class="ons-input${lockClinicalEdit ? ' opacity-60 cursor-not-allowed' : ''}" ${lockClinicalEdit ? 'disabled readonly' : ''} value="${S().esc((seedIdentity && seedIdentity.riwayat_terapi) || '')}" placeholder="cth. Amlodipine 10mg, Metformin 500mg"/>
               </div>
             </div>
             <!-- Informed Consent Standar Permenkes RI No. 73/2016 -->
@@ -2091,22 +2133,23 @@
           <div class="ons-card p-3.5 sm:p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="font-bold text-sm">2. Keluhan, Edukasi Apoteker, Jadwal Kontrol &amp; Tarif</div>
-              <button type="button" onclick="window.applyAutoAdvicePemeriksaan()" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Isi Saran Klinis Otomatis</button>
+              ${!lockClinicalEdit ? `<button type="button" onclick="window.applyAutoAdvicePemeriksaan()" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Isi Saran Klinis Otomatis</button>` : ''}
             </div>
+            ${lockClinicalEdit ? `<div class="p-2.5 rounded-lg border text-xs font-medium bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300">Catatan keluhan, riwayat terapi, dan edukasi apoteker dilindungi dan tidak akan ditimpa saat memperbarui angka vital.</div>` : ''}
             <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
               <div class="md:col-span-7 space-y-2.5">
                 <div>
                   <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <label class="font-semibold">Keluhan / Catatan Pasien</label>
-                    <div class="flex flex-wrap gap-1.5">
+                    ${!lockClinicalEdit ? `<div class="flex flex-wrap gap-1.5">
                       ${quickKeluhanList.map((kl) => `<button type="button" onclick="window.setKeluhanQuickPemeriksaan('${S().escJs(kl)}')" class="inline-flex items-center min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ ${S().esc(kl)}</button>`).join('')}
-                    </div>
+                    </div>` : ''}
                   </div>
-                  <input id="chkKeluhan" oninput="window.updatePemeriksaanPreview()" class="ons-input" value="${S().esc((rec && rec.keluhan_catatan) || (seedIdentity && seedIdentity.keluhan) || '')}" placeholder="cth. Pusing ringan sejak pagi / cek kontrol bulanan"/>
+                  <input id="chkKeluhan" oninput="window.updatePemeriksaanPreview()" class="ons-input${lockClinicalEdit ? ' opacity-60 cursor-not-allowed' : ''}" ${lockClinicalEdit ? 'disabled readonly' : ''} value="${S().esc((rec && rec.keluhan_catatan) || (seedIdentity && seedIdentity.keluhan) || '')}" placeholder="cth. Pusing ringan sejak pagi / cek kontrol bulanan"/>
                 </div>
                 <div>
                   <label class="font-semibold block mb-1">Saran &amp; Edukasi Apoteker (Otomatis jika dikosongkan)</label>
-                  <textarea id="chkSaran" rows="3" oninput="window.updatePemeriksaanPreview()" class="ons-textarea" placeholder="Kosongkan untuk saran klinis otomatis saat simpan, atau tulis edukasi obat khusus...">${S().esc((rec && rec.saran_apoteker) || '')}</textarea>
+                  <textarea id="chkSaran" rows="3" oninput="window.updatePemeriksaanPreview()" class="ons-textarea${lockClinicalEdit ? ' opacity-60 cursor-not-allowed' : ''}" ${lockClinicalEdit ? 'disabled readonly' : ''} placeholder="Kosongkan untuk saran klinis otomatis saat simpan, atau tulis edukasi obat khusus...">${S().esc((rec && rec.saran_apoteker) || '')}</textarea>
                 </div>
               </div>
               <div class="md:col-span-5 space-y-2.5">
@@ -2206,7 +2249,15 @@
       return;
     }
 
-    if (!draft.saran_apoteker) {
+    const isEdit = Boolean(draft.id_periksa && !String(draft.id_periksa).startsWith('CHK-DRAFT'));
+    const existingRec = isEdit ? ((S().AppState.pemeriksaanPasien || []).find((x) => String(x.id_periksa) === String(draft.id_periksa)) || null) : null;
+    const isClinicalMaskedUser = _isPemUserClinicalMasked();
+    if (isEdit && isClinicalMaskedUser && _isPemRecEditBlocked(existingRec)) {
+      global.toast('Akses ditolak: catatan klinis POCT hanya dapat diubah oleh APJ/Pemilik atau staf berizin klinis.', 'err');
+      return;
+    }
+
+    if (!draft.saran_apoteker && !(isEdit && isClinicalMaskedUser)) {
       draft.saran_apoteker = buildAutoAdvice(draft);
     }
 
@@ -2216,8 +2267,12 @@
       queue_wa: queueFonnte,
       wa_pesan: queueFonnte ? buildPemeriksaanWaText(draft) : ''
     });
-
-    const isEdit = Boolean(draft.id_periksa && !String(draft.id_periksa).startsWith('CHK-DRAFT'));
+    if (isEdit && isClinicalMaskedUser) {
+      // Jangan timpa catatan klinis tersembunyi (server mempertahankan field undefined).
+      delete payload.keluhan_catatan;
+      delete payload.riwayat_terapi;
+      delete payload.saran_apoteker;
+    }
     const confirmPeriksaMsg = isEdit
       ? ('Konfirmasi: Simpan perubahan hasil pemeriksaan pasien "' + draft.nama_pasien + '"?')
       : ('Konfirmasi: Simpan data rekam pemeriksaan kesehatan pasien "' + draft.nama_pasien + '"?');
@@ -2227,6 +2282,13 @@
     try {
       const res = await API().callApi('pemeriksaan.save', payload, { isWrite: true });
       const saved = (res && res.item) || payload;
+      const localActionItem = !isEdit
+        ? Object.assign({}, saved, {
+            keluhan_catatan: draft.keluhan_catatan,
+            riwayat_terapi: draft.riwayat_terapi,
+            saran_apoteker: draft.saran_apoteker
+          })
+        : saved;
       const arr = S().AppState.pemeriksaanPasien || [];
       const idx = arr.findIndex((x) => x.id_periksa === saved.id_periksa);
       if (idx >= 0) arr[idx] = saved;
@@ -2277,9 +2339,9 @@
       await syncPostSave();
 
       if (actionMode === true || actionMode === 'wa') {
-        await global.kirimWaLangsungPemeriksaan(saved.id_periksa);
+        await global.kirimWaLangsungPemeriksaan(saved.id_periksa, localActionItem);
       } else if (actionMode === 'print') {
-        global.printPemeriksaanCard(saved.id_periksa);
+        global.printPemeriksaanCard(saved.id_periksa, localActionItem);
       }
     } catch (e) {
       global.toast(e.message || 'Gagal menyimpan hasil pemeriksaan.', 'err');
@@ -2461,12 +2523,21 @@
     }
   });
 
-  global.kirimWaLangsungPemeriksaan = async (idPeriksa) => {
-    const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
+  let _waModalOverride = null;
+
+  function _resolvePemActionRec(idPeriksa, itemOverride) {
+    const storeRec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa) || null;
+    const ov = itemOverride || (_waModalOverride && _waModalOverride.id_periksa === idPeriksa ? _waModalOverride.item : null);
+    const rec = ov ? Object.assign({}, storeRec || {}, ov) : storeRec;
+    return { storeRec, rec, override: ov };
+  }
+
+  global.kirimWaLangsungPemeriksaan = async (idPeriksa, itemOverride) => {
+    const { storeRec, rec, override } = _resolvePemActionRec(idPeriksa, itemOverride);
     if (!rec) return;
     const wa62 = S().normalizeWa62(rec.no_wa);
     if (!wa62) {
-      global.openWaPemeriksaanModal(idPeriksa);
+      global.openWaPemeriksaanModal(idPeriksa, override || rec);
       global.toast('Nomor WhatsApp pasien belum terisi. Lengkapi nomor pada pratinjau berikut.', 'warn');
       return;
     }
@@ -2478,7 +2549,9 @@
     const localStamp = (S() && S().localDateTime) ? S().localDateTime() : new Date().toISOString().slice(0, 16).replace('T', ' ');
     try {
       const res = await API().callApi('pemeriksaan.markWaSent', { id_periksa: idPeriksa, via: 'WA_ME' }, { isWrite: true });
-      rec.wa_terkirim = (res && res.wa_terkirim) || ('TERKIRIM_WA (' + localStamp + ')');
+      const sentStamp = (res && res.wa_terkirim) || ('TERKIRIM_WA (' + localStamp + ')');
+      rec.wa_terkirim = sentStamp;
+      if (storeRec && storeRec !== rec) storeRec.wa_terkirim = sentStamp;
       global.renderActiveView();
       global.toast('WhatsApp pasien dibuka & status pengiriman ditandai TERKIRIM.', 'ok');
     } catch (e) {
@@ -2487,7 +2560,7 @@
   };
 
   global.switchWaPemeriksaanMode = (idPeriksa, mode) => {
-    const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
+    const { rec } = _resolvePemActionRec(idPeriksa);
     if (!rec) return;
     waModalMode = mode === 'REMINDER' ? 'REMINDER' : 'HASIL';
     const box = document.getElementById('waModalText');
@@ -2498,8 +2571,9 @@
     if (b2) b2.className = 'ons-btn text-[11px] py-1 px-2.5 ' + (waModalMode === 'REMINDER' ? 'ons-btn-primary' : 'ons-btn-ghost');
   };
 
-  global.openWaPemeriksaanModal = (idPeriksa) => {
-    const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
+  global.openWaPemeriksaanModal = (idPeriksa, itemOverride) => {
+    _waModalOverride = itemOverride ? { id_periksa: idPeriksa, item: itemOverride } : null;
+    const { rec } = _resolvePemActionRec(idPeriksa, itemOverride);
     if (!rec) return;
     if (typeof S().closeDrawer === 'function') S().closeDrawer();
     waModalMode = 'HASIL';
@@ -2575,10 +2649,12 @@
         const localStamp = (S() && S().localDateTime) ? S().localDateTime() : new Date().toISOString().slice(0, 16).replace('T', ' ');
         rec.wa_terkirim = (res && res.wa_terkirim) || ('TERKIRIM_WA (' + localStamp + ')');
       }
+      _waModalOverride = null;
       S().closeModal();
       global.renderActiveView();
       global.toast('WhatsApp pasien dibuka & riwayat pengiriman dicatat.', 'ok');
     } catch (e) {
+      _waModalOverride = null;
       S().closeModal();
     }
   };
@@ -2600,6 +2676,7 @@
         rec.wa_terkirim = (res && res.wa_terkirim) || 'ANTRIAN_FONNTE';
         rec.no_wa = (res && res.no_wa) || wa62;
       }
+      _waModalOverride = null;
       S().closeModal();
       if (typeof global.syncAfterWrite === 'function') await global.syncAfterWrite();
       else global.renderActiveView();
@@ -2609,8 +2686,8 @@
     }
   };
 
-  global.printPemeriksaanCard = (idPeriksa) => {
-    const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
+  global.printPemeriksaanCard = (idPeriksa, itemOverride) => {
+    const { rec } = _resolvePemActionRec(idPeriksa, itemOverride);
     if (!rec) return;
     const prof = (S().getStoreProfile && S().getStoreProfile()) || {};
     const stEv = evalPemeriksaanStatus(rec);
