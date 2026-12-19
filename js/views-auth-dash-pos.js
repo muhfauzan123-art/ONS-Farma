@@ -1388,7 +1388,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.176.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.177.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1401,11 +1401,9 @@
         <aside class="ons-auth-showcase">
           <div class="ons-auth-showcase-bg" aria-hidden="true">
             <svg class="ons-auth-pattern-svg" viewBox="0 0 460 620" fill="none" preserveAspectRatio="xMidYMid slice">
-              <circle cx="380" cy="70" r="150" stroke="white" stroke-opacity="0.06" stroke-width="1.2"/>
-              <circle cx="380" cy="70" r="95" stroke="white" stroke-opacity="0.08" stroke-width="1"/>
-              <circle cx="65" cy="540" r="145" stroke="#93C5FD" stroke-opacity="0.09" stroke-width="1.2"/>
-              <path d="M-20 355H92l18-32 24 64 20-48 16 16h125l14-24 18 40 15-16h145" stroke="white" stroke-opacity="0.1" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M352 496h24v-24h16v24h24v16h-24v24h-16v-24h-24z" fill="white" fill-opacity="0.05"/>
+              <circle cx="400" cy="56" r="175" stroke="white" stroke-opacity="0.05" stroke-width="1.2"/>
+              <circle cx="400" cy="56" r="110" stroke="#93C5FD" stroke-opacity="0.08" stroke-width="1"/>
+              <circle cx="48" cy="560" r="120" stroke="#60A5FA" stroke-opacity="0.06" stroke-width="1"/>
             </svg>
           </div>
 
@@ -1427,18 +1425,18 @@
 
             <div class="ons-auth-livebar">
               <div class="ons-auth-live-item">
-                <span class="ons-auth-live-ico">${_loginIco('clock', 'w-3.5 h-3.5')}</span>
+                <span class="ons-auth-live-ico">${_loginIco('clock', 'w-4 h-4')}</span>
                 <div>
-                  <div class="ons-auth-live-val font-mono-num" id="loginLiveClock">${S().esc(timeInfo.clock)}</div>
+                  <div class="ons-auth-live-val" id="loginLiveClock">${S().esc(timeInfo.clock)}</div>
                   <div class="ons-auth-live-lbl" id="loginLiveDate">${S().esc(timeInfo.date)}</div>
                 </div>
               </div>
               <div class="ons-auth-live-sep" aria-hidden="true"></div>
               <div class="ons-auth-live-item">
-                <span class="ons-auth-live-ico">${_loginIco(autoShift === 'PAGI' ? 'sun' : 'moon', 'w-3.5 h-3.5')}</span>
+                <span class="ons-auth-live-ico">${_loginIco(autoShift === 'PAGI' ? 'sun' : 'moon', 'w-4 h-4')}</span>
                 <div>
                   <div class="ons-auth-live-val">Shift ${autoShift === 'PAGI' ? 'Pagi' : 'Sore'}</div>
-                  <div class="ons-auth-live-lbl font-mono-num">${autoShift === 'PAGI' ? '08:00 - 15:00' : '15:00 - 22:00'}</div>
+                  <div class="ons-auth-live-lbl">${autoShift === 'PAGI' ? '08:00 – 15:00' : '15:00 – 22:00'}</div>
                 </div>
               </div>
             </div>
@@ -1448,21 +1446,21 @@
                 <span class="ons-auth-pillar-ico">${_loginIco('bolt', 'w-4 h-4')}</span>
                 <div>
                   <div class="ons-auth-pillar-title">Kasir POS &amp; FEFO Otomatis</div>
-                  <div class="ons-auth-pillar-desc">Prioritas batch tercepat &amp; cegah stok kedaluwarsa di meja kasir.</div>
+                  <div class="ons-auth-pillar-desc">Prioritas batch tercepat &amp; pencegahan kedaluwarsa.</div>
                 </div>
               </li>
               <li class="ons-auth-pillar">
                 <span class="ons-auth-pillar-ico">${_loginIco('rx', 'w-4 h-4')}</span>
                 <div>
                   <div class="ons-auth-pillar-title">E-Resep &amp; Pelayanan Klinis</div>
-                  <div class="ons-auth-pillar-desc">Skrining resep, catatan PRB kronis, hingga copy resep terstruktur.</div>
+                  <div class="ons-auth-pillar-desc">Skrining resep, catatan PRB, hingga copy resep.</div>
                 </div>
               </li>
               <li class="ons-auth-pillar">
                 <span class="ons-auth-pillar-ico">${_loginIco('shield', 'w-4 h-4')}</span>
                 <div>
                   <div class="ons-auth-pillar-title">Kendali Stok, PBF &amp; Tutup Shift</div>
-                  <div class="ons-auth-pillar-desc">Faktur masuk, audit CDOB, dan rekonsiliasi kas secara real-time.</div>
+                  <div class="ons-auth-pillar-desc">Faktur, audit CDOB &amp; rekonsiliasi kas real-time.</div>
                 </div>
               </li>
             </ul>
@@ -1540,14 +1538,14 @@
               <input type="hidden" id="loginShift" value="${autoShift}"/>
               <div class="ons-shift-seg" role="group" aria-label="Pilih Shift">
                 <button type="button" data-login-shift="PAGI" onclick="window.selectLoginShift('PAGI')" class="ons-shift-seg-btn ${autoShift === 'PAGI' ? 'is-active' : ''}">
-                  ${_loginIco('sun', 'w-3.5 h-3.5 shrink-0')}
-                  <span class="ons-shift-name">Pagi</span>
-                  <span class="ons-shift-time font-mono-num">08–15</span>
+                  ${_loginIco('sun', 'w-4 h-4 shrink-0')}
+                  <span class="ons-shift-name"><span class="ons-shift-pfx">Shift </span>Pagi</span>
+                  <span class="ons-shift-time">08:00–15:00</span>
                 </button>
                 <button type="button" data-login-shift="SORE" onclick="window.selectLoginShift('SORE')" class="ons-shift-seg-btn ${autoShift === 'SORE' ? 'is-active' : ''}">
-                  ${_loginIco('moon', 'w-3.5 h-3.5 shrink-0')}
-                  <span class="ons-shift-name">Sore</span>
-                  <span class="ons-shift-time font-mono-num">15–22</span>
+                  ${_loginIco('moon', 'w-4 h-4 shrink-0')}
+                  <span class="ons-shift-name"><span class="ons-shift-pfx">Shift </span>Sore</span>
+                  <span class="ons-shift-time">15:00–22:00</span>
                 </button>
               </div>
             </div>
@@ -3806,7 +3804,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.176.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.177.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
