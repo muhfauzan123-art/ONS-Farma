@@ -3173,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.188.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.189.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12763,7 +12763,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.188.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.189.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12802,7 +12802,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.188.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.189.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13672,7 +13672,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.188.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.189.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -14194,4 +14194,190 @@ html.dark .ons-mobile-card {
 #pubMobileCartBar {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+/* ==========================================================================
+   GLOBAL DESIGN SYSTEM POLISH PASS (Tables, Cards, Forms, Modals, 12px Floor)
+   Note: intentionally excludes sidebar selectors & print/thermal zones.
+   ========================================================================== */
+
+/* A. Crisp 12px Minimum UI Floor (keeps thermal/A4 print sheets untouched) */
+#mainViewSlot .text-\[9px\],
+#mainViewSlot .text-\[9\.5px\],
+#mainViewSlot .text-\[10px\],
+#mainViewSlot .text-\[10\.5px\],
+.ons-modal-box .text-\[9px\],
+.ons-modal-box .text-\[9\.5px\],
+.ons-modal-box .text-\[10px\],
+.ons-modal-box .text-\[10\.5px\] {
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+
+/* B. Grounded Card Hierarchy & Hairline Borders */
+#mainViewSlot .ons-card,
+#mainViewSlot .ons-kpi-card,
+#mainViewSlot .ons-cockpit-card {
+  border-radius: 14px !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+html.dark #mainViewSlot .ons-card,
+html.dark #mainViewSlot .ons-kpi-card,
+html.dark #mainViewSlot .ons-cockpit-card {
+  border-color: rgba(51, 65, 85, 0.8) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28) !important;
+}
+#mainViewSlot :is(.ons-kpi-card, .ons-cockpit-card) {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+#mainViewSlot :is(.ons-kpi-card, .ons-cockpit-card):hover {
+  border-color: #CBD5E1 !important;
+  box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.08) !important;
+  transform: none !important;
+}
+html.dark #mainViewSlot :is(.ons-kpi-card, .ons-cockpit-card):hover {
+  border-color: #475569 !important;
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.42) !important;
+}
+
+/* C. Authoritative Data Tables (Sticky Neutral Header, Tabular Numerals, Clean Dividers) */
+#mainViewSlot .ons-table,
+.ons-modal-box .ons-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+#mainViewSlot .ons-table thead th,
+.ons-modal-box .ons-table thead th {
+  background: #F8FAFC !important;
+  color: #475569 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.025em !important;
+  padding: 0.72rem 0.9rem !important;
+  border-bottom: 1px solid #CBD5E1 !important;
+  white-space: nowrap;
+}
+html.dark #mainViewSlot .ons-table thead th,
+html.dark .ons-modal-box .ons-table thead th {
+  background: #0F172A !important;
+  color: #CBD5E1 !important;
+  border-bottom-color: #334155 !important;
+}
+#mainViewSlot .ons-table tbody td,
+.ons-modal-box .ons-table tbody td {
+  padding: 0.74rem 0.9rem !important;
+  border-bottom: 1px solid #EEF2F6 !important;
+  vertical-align: middle;
+}
+html.dark #mainViewSlot .ons-table tbody td,
+html.dark .ons-modal-box .ons-table tbody td {
+  border-bottom-color: rgba(30, 41, 59, 0.9) !important;
+}
+#mainViewSlot .ons-table tbody tr:last-child td,
+.ons-modal-box .ons-table tbody tr:last-child td {
+  border-bottom: 0 !important;
+}
+#mainViewSlot .ons-table tbody tr:hover td,
+.ons-modal-box .ons-table tbody tr:hover td {
+  background-color: #F8FAFC !important;
+}
+html.dark #mainViewSlot .ons-table tbody tr:hover td,
+html.dark .ons-modal-box .ons-table tbody tr:hover td {
+  background-color: rgba(30, 41, 59, 0.52) !important;
+}
+.font-mono-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* D. Refined Inputs, Selects, Buttons & Calm Focus Rings */
+#mainViewSlot :is(.ons-input, .ons-select),
+.ons-modal-box :is(.ons-input, .ons-select) {
+  border-radius: 10px !important;
+  border-color: #CBD5E1 !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease !important;
+}
+html.dark #mainViewSlot :is(.ons-input, .ons-select),
+html.dark .ons-modal-box :is(.ons-input, .ons-select) {
+  border-color: #334155 !important;
+}
+#mainViewSlot :is(.ons-input, .ons-select):focus,
+.ons-modal-box :is(.ons-input, .ons-select):focus {
+  border-color: #1D4ED8 !important;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12) !important;
+  outline: none !important;
+}
+html.dark #mainViewSlot :is(.ons-input, .ons-select):focus,
+html.dark .ons-modal-box :is(.ons-input, .ons-select):focus {
+  border-color: #60A5FA !important;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.18) !important;
+}
+#mainViewSlot .ons-btn,
+.ons-modal-box .ons-btn {
+  border-radius: 10px !important;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+}
+#mainViewSlot .ons-btn-ghost:hover:not(:disabled),
+.ons-modal-box .ons-btn-ghost:hover:not(:disabled) {
+  background-color: #F1F5F9 !important;
+  border-color: #CBD5E1 !important;
+}
+html.dark #mainViewSlot .ons-btn-ghost:hover:not(:disabled),
+html.dark .ons-modal-box .ons-btn-ghost:hover:not(:disabled) {
+  background-color: #1E293B !important;
+  border-color: #475569 !important;
+}
+
+/* E. Calm Modal & Confirmation Elevation */
+.ons-modal-overlay,
+.ons-confirm-overlay {
+  background: rgba(15, 23, 42, 0.54) !important;
+}
+.ons-modal-box:not(.is-full),
+.ons-confirm-box {
+  border-radius: 16px !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 20px 48px -12px rgba(15, 23, 42, 0.28) !important;
+}
+html.dark .ons-modal-box:not(.is-full),
+html.dark .ons-confirm-box {
+  border-color: #334155 !important;
+  box-shadow: 0 24px 56px -12px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* F. Clean Thin Scrollbars on Workspace & Modals */
+#mainViewSlot .ons-table-wrap,
+.ons-modal-box .ons-table-wrap,
+.ons-modal-box {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+html.dark #mainViewSlot .ons-table-wrap,
+html.dark .ons-modal-box .ons-table-wrap,
+html.dark .ons-modal-box {
+  scrollbar-color: #334155 transparent;
+}
+
+/* G. Calm Profile Hero & Crisp Section Tab Bar */
+#profHeroBanner {
+  border-radius: 16px !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.14) !important;
+}
+#mainViewSlot .ons-dash-tab-btn {
+  border-radius: 10px !important;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+}
+#mainViewSlot .ons-dash-tab-btn.is-active {
+  background: #0F172A !important;
+  background-image: none !important;
+  border-color: #0F172A !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+html.dark #mainViewSlot .ons-dash-tab-btn.is-active {
+  background: #1D4ED8 !important;
+  border-color: #2563EB !important;
+  color: #FFFFFF !important;
 }

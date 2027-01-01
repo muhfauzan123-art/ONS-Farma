@@ -231,13 +231,13 @@
             ? { wrap: 'ons-pub-tone-amber border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10', txt: 'ons-pub-amber text-amber-800 dark:text-amber-300', dot: 'bg-amber-600 dark:bg-amber-400', label: 'Nota Retur Sebagian', pill: 'ons-pub-pill bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40' }
             : (isUnpaidPiutang
               ? { wrap: 'ons-pub-tone-amber border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10', txt: 'ons-pub-amber text-amber-800 dark:text-amber-300', dot: 'bg-amber-600 dark:bg-amber-400', label: `Nota Piutang / ${statusNotaLabel}`, pill: 'ons-pub-pill bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/40' }
-              : { wrap: 'ons-pub-tone-emerald border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40', txt: 'ons-pub-emerald text-emerald-800 dark:text-emerald-300', dot: 'bg-emerald-600 dark:bg-emerald-400 animate-pulse', label: 'Bukti Pembelian Sah &amp; Resmi', pill: 'ons-pub-pill bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40' }));
+              : { wrap: 'ons-pub-tone-emerald border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40', txt: 'ons-pub-emerald text-emerald-800 dark:text-emerald-300', dot: 'bg-emerald-600 dark:bg-emerald-400', label: 'Bukti Pembelian Sah &amp; Resmi', pill: 'ons-pub-pill bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/40' }));
         const statusNotaCls = isCancelledTrx
           ? 'ons-pub-red text-red-800 dark:text-red-400'
           : (statusNotaLabel !== 'LUNAS' ? 'ons-pub-amber text-amber-800 dark:text-amber-300' : 'ons-pub-emerald text-emerald-800 dark:text-emerald-300');
 
         return `<div class="ons-public-receipt-wrap min-h-screen py-6 px-3 sm:px-6 flex items-center justify-center">
-          <div class="ons-card ons-public-receipt-card max-w-xl w-full p-5 sm:p-7 space-y-5 shadow-2xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+          <div class="ons-card ons-public-receipt-card max-w-xl w-full p-5 sm:p-7 space-y-5 shadow-lg rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
             <!-- Header Apotek -->
             <div class="ons-pub-divider flex items-start justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-700">
               <div class="flex items-center gap-3">
@@ -1439,7 +1439,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.188.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.189.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3890,7 +3890,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.188.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.189.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -3903,8 +3903,8 @@
               </div>
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
                 <span>Konektivitas &amp; PWA</span>
-                <span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">
-                  <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span class="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                   Online / LocalStorage Ready
                 </span>
               </div>
@@ -4297,12 +4297,12 @@
           const sorePct = 100 - pagiPct;
           return totalShiftTrx > 0 ? `<div class="space-y-1">
             <div class="flex items-center justify-between text-xs font-bold">
-              <span class="text-sky-600 dark:text-sky-400">Shift Pagi ${pagiPct}% (${shiftPagi} nota)</span>
-              <span class="text-emerald-600 dark:text-emerald-400">Shift Sore ${sorePct}% (${shiftSore} nota)</span>
+              <span class="text-blue-700 dark:text-sky-400">Shift Pagi ${pagiPct}% (${shiftPagi} nota)</span>
+              <span class="text-emerald-700 dark:text-emerald-400">Shift Sore ${sorePct}% (${shiftSore} nota)</span>
             </div>
             <div class="h-2 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800">
-              <div class="h-full bg-gradient-to-r from-sky-500 to-blue-500 transition-all" style="width:${pagiPct}%"></div>
-              <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all" style="width:${sorePct}%"></div>
+              <div class="h-full bg-blue-600 transition-all" style="width:${pagiPct}%"></div>
+              <div class="h-full bg-emerald-600 transition-all" style="width:${sorePct}%"></div>
             </div>
           </div>` : '';
         })()}
@@ -7049,7 +7049,7 @@
           <button type="button" onclick="window.setPosSubTab('tutup-shift')" class="ons-dash-tab-btn ${posSubTab === 'tutup-shift' ? 'is-active' : ''}">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             <span>Tutup Shift Kasir</span>
-            ${_getActiveBranchShift(st) ? `<span class="ml-1 inline-block w-2 h-2 rounded-full ${posSubTab === 'tutup-shift' ? 'bg-emerald-300' : 'bg-emerald-500'} animate-pulse"></span>` : ''}
+            ${_getActiveBranchShift(st) ? `<span class="ml-1 inline-block w-2 h-2 rounded-full ${posSubTab === 'tutup-shift' ? 'bg-emerald-300' : 'bg-emerald-500'}"></span>` : ''}
           </button>` : ''}
         </div>
         <div class="hidden md:flex items-center gap-2 text-xs shrink-0" style="color:var(--ons-text-soft)">
@@ -7064,7 +7064,7 @@
             <span class="hidden md:inline">Pintasan [?]</span>
           </button>
           <span class="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
             <span>${S().esc(branchLabel)} &bull; Kasir Aktif</span>
           </span>
         </div>
@@ -10248,7 +10248,7 @@
       </div>
 
       <!-- HERO CARD: 1-KLIK KIRIM STRUK KE WHATSAPP PASIEN (RAMAH LINGKUNGAN & HEMAT KERTAS) -->
-      <div class="p-4 rounded-2xl border-2 border-emerald-500/40 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent space-y-3 shadow-sm">
+      <div class="p-4 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 space-y-3">
         <div>
           <div class="flex items-center gap-1.5 font-bold text-sm text-emerald-700 dark:text-emerald-300">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>

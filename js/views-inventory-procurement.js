@@ -9958,7 +9958,7 @@
 
           <!-- Progress Bar -->
           <div class="w-full bg-slate-200 dark:bg-slate-700 h-3 rounded-full overflow-hidden shadow-inner">
-            <div id="impProgressBar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 transition-all duration-300 rounded-full" style="width: ${initPct}%"></div>
+            <div id="impProgressBar" class="h-full bg-blue-600 transition-all duration-300 rounded-full" style="width: ${initPct}%"></div>
           </div>
 
           <!-- Mini Stats Cockpit -->
@@ -17707,7 +17707,7 @@
     const totalEstRp = suggestions.reduce((s, it) => s + it.subtotal, 0);
 
     S().openModal(`<div class="p-5 sm:p-6 space-y-4 text-xs">
-      <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-blue-700 via-indigo-700 to-emerald-600 text-white -m-5 sm:-m-6 mb-4 px-5 py-4 rounded-t-2xl shadow-md">
+      <div class="flex items-center justify-between gap-2 bg-slate-900 text-white -m-5 sm:-m-6 mb-4 px-5 py-4 rounded-t-2xl border-b border-slate-800">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01"/></svg>
@@ -23165,7 +23165,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.188.0')} | Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.189.0')} | Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

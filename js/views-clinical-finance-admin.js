@@ -17315,7 +17315,7 @@ S. 2 dd 1 tab p.c
                     const sDef = SHIFT_DEFS[sCode] || SHIFT_DEFS.OFF;
                     return `<td style="text-align:center">
                       ${canEditJadwal
-                        ? `<button type="button" onclick="window.quickCycleShift('${S().escJs(item.id_user)}', '${d}')" class="px-2 py-1 text-xs font-bold rounded-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer shadow-xs ${sDef.badge}" title="Klik untuk ubah cepat (${d}: ${sDef.label})">${sCode}</button>`
+                        ? `<button type="button" onclick="window.quickCycleShift('${S().escJs(item.id_user)}', '${d}')" class="px-2 py-1 text-xs font-bold rounded-lg transition-colors cursor-pointer ${sDef.badge}" title="Klik untuk ubah cepat (${d}: ${sDef.label})">${sCode}</button>`
                         : `<span class="px-2 py-1 text-xs font-bold rounded-lg inline-block ${sDef.badge}">${sCode}</span>`}
                     </td>`;
                   }).join('')}
@@ -21868,18 +21868,12 @@ S. 2 dd 1 tab p.c
       <!-- ========================================================
            1. EXECUTIVE HERO BRANDING & IDENTITY BANNER
            ======================================================== -->
-      <div id="profHeroBanner" class="relative overflow-hidden rounded-3xl shadow-2xl border text-white transition-all duration-300${curTheme === 'clean-light' ? ' prof-hero-light' : ''}" style="background:${activeHeroTheme.bg};border-color:${activeHeroTheme.border}">
-        <!-- Ambient Decorative Luminous Glow -->
-        <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-          <div class="absolute -top-20 -right-20 w-80 h-80 rounded-full bg-sky-400/25 blur-3xl"></div>
-          <div class="absolute -bottom-20 -left-20 w-80 h-80 rounded-full bg-blue-600/30 blur-3xl"></div>
-        </div>
-
+      <div id="profHeroBanner" class="relative overflow-hidden rounded-2xl shadow-sm border text-white transition-all duration-300${curTheme === 'clean-light' ? ' prof-hero-light' : ''}" style="background:${activeHeroTheme.bg};border-color:${activeHeroTheme.border}">
         <div class="relative p-4 sm:p-7 space-y-4 sm:space-y-5">
           <!-- Top Tagline & Primary Action Buttons -->
           <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-4">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-sky-500/25 text-sky-100 border border-sky-300/40 shadow-sm backdrop-blur-md">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-sky-500/25 text-sky-100 border border-sky-300/40">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Fasilitas Pelayanan Kefarmasian Resmi Kemenkes RI
               </span>
               ${(merged.no_sia && merged.sipa_pemilik)
@@ -21894,15 +21888,15 @@ S. 2 dd 1 tab p.c
             <!-- Theme Switcher Pills & Top Actions -->
             <div class="flex flex-wrap items-center gap-2">
               <!-- Live Color Palette Switcher -->
-              <div class="flex flex-wrap items-center gap-1.5 bg-slate-950/45 backdrop-blur-md px-2.5 py-1.5 rounded-xl border border-white/25 shadow-inner">
+              <div class="flex flex-wrap items-center gap-1.5 bg-slate-950/45 px-2.5 py-1.5 rounded-xl border border-white/25">
                 <span class="text-xs font-bold uppercase tracking-wider text-sky-200 mr-0.5">Tema:</span>
-                <button type="button" onclick="window.setProfileTheme('royal-blue')" data-theme="royal-blue" class="prof-theme-btn inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all ${curTheme === 'royal-blue' ? 'bg-gradient-to-r from-[#0066FE] to-[#0284C7] text-white shadow-md ring-1 ring-white/70' : 'bg-white/10 text-white/90 hover:bg-white/20'}" title="Medical Royal Blue & Cyan"><span class="w-2 h-2 rounded-full bg-sky-400"></span>Biru</button>
+                <button type="button" onclick="window.setProfileTheme('royal-blue')" data-theme="royal-blue" class="prof-theme-btn inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all ${curTheme === 'royal-blue' ? 'bg-blue-600 text-white shadow-sm ring-1 ring-white/70' : 'bg-white/10 text-white/90 hover:bg-white/20'}" title="Medical Royal Blue & Cyan"><span class="w-2 h-2 rounded-full bg-sky-400"></span>Biru</button>
                 <button type="button" onclick="window.setProfileTheme('clean-light')" data-theme="clean-light" class="prof-theme-btn inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all ${curTheme === 'clean-light' ? 'bg-white text-slate-900 shadow-md ring-1 ring-white' : 'bg-white/10 text-white/90 hover:bg-white/20'}" title="Clean Light White"><span class="w-2 h-2 rounded-full bg-slate-200 border border-slate-400"></span>Terang</button>
                 <button type="button" onclick="window.setProfileTheme('fresh-emerald')" data-theme="fresh-emerald" class="prof-theme-btn inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all ${curTheme === 'fresh-emerald' ? 'bg-emerald-500 text-white shadow-md ring-1 ring-emerald-200' : 'bg-white/10 text-white/90 hover:bg-white/20'}" title="Fresh Emerald Farmasi"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Hijau</button>
                 <button type="button" onclick="window.setProfileTheme('midnight-navy')" data-theme="midnight-navy" class="prof-theme-btn inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-lg text-xs font-bold transition-all ${curTheme === 'midnight-navy' ? 'bg-slate-700 text-white shadow-md ring-1 ring-sky-300/70' : 'bg-white/10 text-white/90 hover:bg-white/20'}" title="Deep Midnight Navy"><span class="w-2 h-2 rounded-full bg-slate-900 border border-slate-400"></span>Gelap</button>
               </div>
 
-              <a id="profGmapsLink" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(merged.latitude || '-5.147665')},${encodeURIComponent(merged.longitude || '119.432732')}" class="ons-btn text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 backdrop-blur-md bg-white/15 hover:bg-white/25 border border-white/25 transition-all shadow-sm" title="Buka Titik Koordinat GPS di Google Maps">
+              <a id="profGmapsLink" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(merged.latitude || '-5.147665')},${encodeURIComponent(merged.longitude || '119.432732')}" class="ons-btn text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 bg-white/15 hover:bg-white/25 border border-white/25 transition-all" title="Buka Titik Koordinat GPS di Google Maps">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>Google Maps</span>
               </a>
               ${canEdit ? `<button type="button" onclick="window.submitStoreProfileForm()" class="ons-btn ons-btn-primary text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5">
@@ -21918,7 +21912,7 @@ S. 2 dd 1 tab p.c
               <div class="flex items-center gap-3 shrink-0">
                 <!-- Box Logo Usaha -->
                 <div class="relative group">
-                  <div id="profHeroLogoBox" class="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl p-1 bg-white/95 dark:bg-slate-900 border-2 border-sky-400/50 shadow-2xl flex items-center justify-center overflow-hidden transition-all group-hover:scale-105">
+                  <div id="profHeroLogoBox" class="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl p-1 bg-white/95 dark:bg-slate-900 border border-white/40 shadow-md flex items-center justify-center overflow-hidden">
                     ${renderProfileMediaInner('logo', logoUrl, merged.nama_usaha)}
                   </div>
                   ${canEdit ? `
@@ -21931,7 +21925,7 @@ S. 2 dd 1 tab p.c
 
                 <!-- Box Foto APJ / Pemilik -->
                 <div class="relative group">
-                  <div id="profHeroAvatarBox" class="w-20 h-20 sm:w-22 sm:h-22 rounded-full p-1 bg-slate-900 border-2 border-sky-400/60 shadow-2xl flex items-center justify-center overflow-hidden transition-all group-hover:scale-105 text-white text-2xl font-bold">
+                  <div id="profHeroAvatarBox" class="w-20 h-20 sm:w-22 sm:h-22 rounded-full p-1 bg-slate-900 border border-white/40 shadow-md flex items-center justify-center overflow-hidden text-white text-2xl font-bold">
                     ${renderProfileMediaInner('foto', fotoUrl, merged.nama_pemilik)}
                   </div>
                   ${canEdit ? `
@@ -21994,7 +21988,7 @@ S. 2 dd 1 tab p.c
             <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[240px]">
               <span class="text-xs font-semibold text-sky-100 shrink-0">Kelengkapan Legalitas:</span>
               <div class="flex-1 min-w-[120px] max-w-[240px] h-2.5 rounded-full bg-white/20 overflow-hidden shadow-inner">
-                <div class="h-full rounded-full bg-gradient-to-r from-sky-300 via-cyan-300 to-emerald-400" style="width:${Math.max(20, comp.pct ?? comp.percent ?? 0)}%"></div>
+                <div class="h-full rounded-full bg-emerald-400" style="width:${Math.max(20, comp.pct ?? comp.percent ?? 0)}%"></div>
               </div>
               <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold text-white bg-white/15 border border-white/25 font-mono-num shrink-0">${comp.pct ?? comp.percent ?? 0}% Lengkap</span>
             </div>
@@ -23812,7 +23806,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.188.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.189.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
