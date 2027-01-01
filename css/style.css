@@ -3173,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.190.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.191.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12763,7 +12763,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.190.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.191.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12802,7 +12802,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.190.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.191.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13672,7 +13672,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.190.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.191.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -14567,3 +14567,75 @@ html.dark .ons-shift-seg-btn[data-login-shift="SORE"].is-active {
   .ons-auth-top-badge { display: none; }
   .ons-login-title { font-size: 1.45rem; }
 }
+
+/* ==========================================================================
+   WARM BLUE PASS: replace near-black surfaces with Royal Blue (light mode)
+   Dark mode keeps its own palette. Sidebar and print zones untouched.
+   ========================================================================== */
+html:not(.dark) .ons-dash-hero {
+  background: #1D4ED8 !important;
+  background-image: none !important;
+  border: 1px solid #1E40AF !important;
+  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.22) !important;
+}
+html:not(.dark) .ons-dash-hero-btn:not(.ons-dash-hero-btn-primary) {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  color: #FFFFFF !important;
+}
+html:not(.dark) .ons-dash-hero-btn:not(.ons-dash-hero-btn-primary):hover {
+  background: rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Active tabs and chips: soft blue tint instead of solid black */
+html:not(.dark) .ons-tab-btn.active,
+html:not(.dark) .ons-subnav-chip.active,
+html:not(.dark) .ons-md-tab.active,
+html:not(.dark) .ons-pos-chip.is-active,
+html:not(.dark) .ons-cmdk-chip.active,
+html:not(.dark) .ons-wiz-chip.is-selected,
+html:not(.dark) #mainViewSlot .ons-dash-tab-btn.is-active,
+html:not(.dark) .ons-dosage-cat-pill.is-active {
+  background: #DBEAFE !important;
+  background-image: none !important;
+  border-color: #93C5FD !important;
+  color: #1E40AF !important;
+  box-shadow: none !important;
+  font-weight: 700;
+}
+html:not(.dark) .ons-dosage-cat-pill.is-active .ons-dosage-cat-count {
+  background: #1D4ED8;
+  color: #FFFFFF;
+}
+html:not(.dark) .ons-shift-seg-btn.is-active,
+html:not(.dark) .ons-shift-seg-btn[data-login-shift="SORE"].is-active {
+  background: #DBEAFE;
+  border-color: #93C5FD;
+  color: #1E40AF;
+}
+
+/* Selected dosage cards, step badges, dark action bars */
+html:not(.dark) .ons-dosage-card.is-active,
+html:not(.dark) .ons-dosage-card.is-custom.is-active,
+html:not(.dark) .ons-dosage-card.is-custom.is-active:hover {
+  background: #1D4ED8;
+  border-color: #1D4ED8;
+}
+html:not(.dark) .ons-dosage-card-check { color: #FFFFFF; }
+html:not(.dark) .ons-dosage-card.is-active .ons-dosage-card-dose { color: #DBEAFE; }
+html:not(.dark) .ons-obat-step-badge { background: #1D4ED8 !important; }
+html:not(.dark) #mainViewSlot .bg-slate-900.text-white,
+html:not(.dark) .ons-modal-box .bg-slate-900.text-white,
+html:not(.dark) .ons-pos-mobile-checkout-dock {
+  background: #1D4ED8 !important;
+  border-color: #1E40AF !important;
+}
+
+/* Login showcase: blue instead of near-black */
+html:not(.dark) .ons-auth-showcase { background: #1E40AF !important; }
+html:not(.dark) .ons-auth-top-badge,
+html:not(.dark) .ons-auth-pillar::before { color: #BFDBFE; }
+html:not(.dark) .ons-auth-live-ico { color: #BFDBFE; }
+html:not(.dark) .ons-auth-brand-sub,
+html:not(.dark) .ons-auth-pillar-desc,
+html:not(.dark) .ons-auth-live-lbl { color: #DBEAFE; }
