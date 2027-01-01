@@ -1451,7 +1451,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.186.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3946,7 +3946,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.186.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5742,32 +5742,63 @@
       const up = String(p.status_trx || '').toUpperCase();
       return (up.includes('RETUR') || up === 'VOID' || up === 'DIBATALKAN') && toLocalYmd_(p.tgl_retur || p.tanggal || p.created_at) === todayKey;
     });
+    const isPkpNow = typeof S().resolveEffectiveStatusPkp === 'function'
+      ? (S().resolveEffectiveStatusPkp() === 'PKP')
+      : false;
+    const _saleNetOmz = (p) => (typeof S().calcSaleNetOmzet === 'function'
+      ? S().calcSaleNetOmzet(p, isPkpNow)
+      : Math.max(0, Number((p && p.grand_total) || 0) - Math.max(0, Number((p && p.pajak_ppn) || 0))));
     const omzetToday = todayRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
+    const omzetNetToday = todayRows.reduce((s, p) => s + _saleNetOmz(p), 0);
     const returNominalToday = todayReturRows.reduce((s, p) => s + _calcPosTrxReturNominal(stNow, p), 0);
     let tunaiToday = 0;
+    let nonTunaiToday = 0;
+    let piutangToday = 0;
     todayRows.forEach((p) => {
-      const m = String(p.metode_bayar || 'TUNAI').toUpperCase();
-      const gt = Number(p.grand_total || 0);
-      if (m === 'TUNAI') {
+      const m = String(p.metode_bayar || 'TUNAI').trim().toUpperCase();
+      const stUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
+      const gt = Math.max(0, Number(p.grand_total || 0));
+      if (m === 'TUNAI' && !_isPosCreditUnpaidStatus(stUp)) {
         tunaiToday += gt;
       } else if (m === 'SPLIT') {
         const sp = S().parseSplitPaymentParts ? S().parseSplitPaymentParts(p.detail_split, gt) : null;
-        const splitCash = sp ? Number(sp.cashPart || 0) : 0;
-        tunaiToday += Math.min(gt, Math.max(0, splitCash));
-      } else if (m === 'PIUTANG' || m === 'TEMPO') {
-        tunaiToday += Math.min(gt, Math.max(0, Number(p.dp_bayar || p.tunai_diterima || 0)));
+        const splitCash = sp ? Math.min(gt, Math.max(0, Number(sp.cashPart || 0))) : 0;
+        const splitNonCash = (sp && sp.nonCashPart !== undefined && Number(sp.nonCashPart) >= 0)
+          ? Math.min(gt - splitCash, Math.max(0, Number(sp.nonCashPart || 0)))
+          : Math.max(0, gt - splitCash);
+        tunaiToday += splitCash;
+        nonTunaiToday += splitNonCash;
+        const remSplit = Math.max(0, gt - splitCash - splitNonCash);
+        if (remSplit > 0) piutangToday += remSplit;
+      } else if (m === 'PIUTANG' || m === 'TEMPO' || _isPosCreditUnpaidStatus(stUp)) {
+        const isPaid = stUp === 'LUNAS' || stUp === 'SELESAI';
+        const rawDp = (p.dp_bayar !== undefined && p.dp_bayar !== null && p.dp_bayar !== '') ? p.dp_bayar : p.tunai_diterima;
+        const dpPaid = isPaid ? gt : Math.min(gt, Math.max(0, Number(rawDp || 0)));
+        const dpMethod = String(p.metode_dp || '').trim().toUpperCase();
+        if (dpPaid > 0) {
+          if (dpMethod === 'QRIS' || dpMethod === 'TRANSFER' || dpMethod === 'EDC' || dpMethod === 'DEBIT') {
+            nonTunaiToday += dpPaid;
+          } else {
+            tunaiToday += dpPaid;
+          }
+        }
+        piutangToday += Math.max(0, gt - dpPaid);
+      } else {
+        nonTunaiToday += gt;
       }
     });
-    const nonTunaiToday = Math.max(0, omzetToday - tunaiToday);
-    const labaToday = seeCost ? todayRows.reduce((s, p) => s + _calcPosTrxLaba(S().AppState, p), 0) : 0;
+    const labaToday = seeCost ? todayRows.reduce((s, p) => s + _calcPosTrxLaba(stNow, p, isPkpNow), 0) : 0;
     const poinToday = todayRows.reduce((s, p) => s + Number(p.poin_didapat || 0), 0);
     return {
       countToday: todayRows.length,
       todayRetur: todayReturRows.length,
       returNominalToday,
       omzetToday,
+      omzetNetToday,
+      isPkp: isPkpNow,
       tunaiToday,
       nonTunaiToday,
+      piutangToday,
       labaToday,
       poinToday,
       totalCount: activeRows.length
@@ -5820,6 +5851,52 @@
     return map[String(metode || 'TUNAI').toUpperCase()] || 'bg-slate-500/12 text-slate-700 dark:text-slate-300 border-slate-500/30';
   }
 
+  function _getPosPpnLabel(trx) {
+    const ppn = Math.max(0, Number((trx && trx.pajak_ppn) || 0));
+    const gt = Math.max(0, Number((trx && trx.grand_total) || 0));
+    if (ppn <= 0 || gt <= ppn) return 'PPN';
+    const dpp = gt - ppn;
+    const rate = Math.round((ppn / dpp) * 100);
+    if (rate >= 10 && rate <= 12) return `PPN (${rate}%)`;
+    if (rate > 0 && rate <= 25) return `PPN (~${rate}%)`;
+    return 'PPN';
+  }
+
+  function _matchesPosMethodFilter(metode, filterVal) {
+    const f = String(filterVal || 'SEMUA').trim().toUpperCase();
+    if (!f || f === 'SEMUA') return true;
+    const m = String(metode || '').trim().toUpperCase();
+    if (f === 'PIUTANG') return m === 'PIUTANG' || m === 'TEMPO';
+    if (f === 'TRANSFER') return m === 'TRANSFER' || m === 'EDC' || m === 'DEBIT';
+    return m === f;
+  }
+
+  function _formatPosPayExtraNote(p) {
+    if (!p) return '';
+    const metUp = String(p.metode_bayar || '').trim().toUpperCase();
+    const stUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
+    const gt = Math.max(0, Number(p.grand_total || 0));
+    if (metUp === 'SPLIT' && p.detail_split) {
+      const sp = S().parseSplitPaymentParts ? S().parseSplitPaymentParts(p.detail_split, gt) : null;
+      if (sp && (Number(sp.cashPart) > 0 || Number(sp.nonCashPart) > 0)) {
+        const parts = [];
+        if (Number(sp.cashPart) > 0) parts.push(`Tunai ${S().rp(sp.cashPart)}`);
+        if (Number(sp.nonCashPart) > 0) parts.push(`${sp.nonCashLabel || 'Non-Tunai'} ${S().rp(sp.nonCashPart)}`);
+        return parts.join(' / ');
+      }
+      const rawSplit = typeof p.detail_split === 'string' ? p.detail_split.trim() : '';
+      return rawSplit && rawSplit[0] !== '{' ? rawSplit.slice(0, 60) : '';
+    }
+    if ((metUp === 'PIUTANG' || metUp === 'TEMPO' || _isPosCreditUnpaidStatus(stUp)) && !_isCancelledPosTrxStatus(stUp) && stUp !== 'LUNAS' && stUp !== 'SELESAI') {
+      const rawDp = (p.dp_bayar !== undefined && p.dp_bayar !== null && p.dp_bayar !== '') ? p.dp_bayar : p.tunai_diterima;
+      const dp = Math.min(gt, Math.max(0, Number(rawDp || 0)));
+      const sisa = Math.max(0, gt - dp);
+      if (dp > 0 && sisa > 0) return `DP ${S().rp(dp)} • Sisa ${S().rp(sisa)}`;
+      if (sisa > 0) return `Sisa ${S().rp(sisa)}`;
+    }
+    return '';
+  }
+
   function _filterPosSalesByPeriod(salesList) {
     const now = new Date();
     const todayIso = toLocalYmd_(now);
@@ -5827,8 +5904,11 @@
     const thirtyStart = _shiftLocalYmd(now, -29);
     return (salesList || []).filter((p) => {
       const ymd = toLocalYmd_(p.tanggal);
-      if (posHistStart && posHistEnd) {
-        return ymd >= posHistStart && ymd <= posHistEnd;
+      if (posHistStart || posHistEnd) {
+        if (!ymd) return false;
+        if (posHistStart && ymd < posHistStart) return false;
+        if (posHistEnd && ymd > posHistEnd) return false;
+        return true;
       }
       if (posHistPeriod === 'TODAY') return ymd === todayIso;
       if (posHistPeriod === '7D') return ymd >= sevenStart && ymd <= todayIso;
@@ -5847,7 +5927,7 @@
       if (posHistFilter === 'RETUR' && !_isCancelledPosTrxStatus(statusUp) && statusUp !== 'RETUR_SEBAGIAN') return false;
       if (posHistFilter === 'BELUM_LUNAS' && !_isPosCreditUnpaidStatus(statusUp)) return false;
       if (posHistFilter === 'LUNAS' && statusUp !== 'LUNAS') return false;
-      if (posHistMethod !== 'SEMUA' && metUp !== posHistMethod) return false;
+      if (!_matchesPosMethodFilter(metUp, posHistMethod)) return false;
       if (hq) {
         const mem = (st.members || []).find((m) => m.id_member === p.id_member);
         const itemNames = _getPosItemsForTrx(st, p).map((it) => it.nama_dagang || it.id_obat || '').join(' ');
@@ -5859,7 +5939,7 @@
     return { periodRows, filtered };
   }
 
-  function _formatIndoRangeCaption(rows, customStart, customEnd, periodCode) {
+  function _formatIndoRangeCaption(rows, customStart, customEnd, periodCode, dateGetter) {
     const fmt = (ymd) => {
       if (!ymd) return '';
       const dt = new Date(ymd + 'T12:00:00Z');
@@ -5868,10 +5948,12 @@
     };
     const todayYmd = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
     if (customStart && customEnd) return `${fmt(customStart)} s.d. ${fmt(customEnd)}`;
+    if (customStart && !customEnd) return `Sejak ${fmt(customStart)}`;
+    if (!customStart && customEnd) return `s.d. ${fmt(customEnd)}`;
     if (periodCode === 'TODAY') return `${fmt(todayYmd)} s.d. ${fmt(todayYmd)}`;
     if (periodCode === '7D') return `${fmt(_shiftLocalYmd(new Date(), -6))} s.d. ${fmt(todayYmd)}`;
     if (periodCode === '30D') return `${fmt(_shiftLocalYmd(new Date(), -29))} s.d. ${fmt(todayYmd)}`;
-    const dates = (rows || []).map((r) => toLocalYmd_(r.tanggal || r.tgl_retur)).filter(Boolean).sort();
+    const dates = (rows || []).map((r) => toLocalYmd_(dateGetter ? dateGetter(r) : (r.tanggal || r.tgl_retur))).filter(Boolean).sort();
     if (!dates.length) return `${fmt(todayYmd)} s.d. ${fmt(todayYmd)}`;
     return `${fmt(dates[0])} s.d. ${fmt(dates[dates.length - 1])}`;
   }
@@ -5889,6 +5971,7 @@
     const partialReturSubset = filteredSales.filter((p) => String(p.status_trx || '').trim().toUpperCase() === 'RETUR_SEBAGIAN');
     const activeNominal = activeSubset.reduce((s, p) => s + Number(p.grand_total || 0), 0);
     const activeNetNominal = activeSubset.reduce((s, p) => s + _saleNetOmzPos(p), 0);
+    const activeDisplayNominal = isPkpPosHist ? activeNetNominal : activeNominal;
     const activeLaba = seeCost ? activeSubset.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpPosHist), 0) : 0;
     const returNominal = returSubset.reduce((s, p) => s + Number(p.grand_total || 0), 0);
 
@@ -5898,9 +5981,9 @@
         <b class="font-mono-num text-slate-900 dark:text-slate-100">${filteredSales.length}${filteredSales.length > 500 ? ' <span class="font-normal text-slate-500">(500 terbaru)</span>' : ''}</b>
       </div>
       <div class="ons-pos-hist-sum-item">
-        <span class="ons-pos-hist-sum-lbl">Netto Aktif</span>
-        <b class="font-mono-num text-emerald-700 dark:text-emerald-400">${S().rp(activeNominal)}</b>
-        <span class="text-slate-500 dark:text-slate-400 font-mono-num">(${activeSubset.length} nota)</span>
+        <span class="ons-pos-hist-sum-lbl">${isPkpPosHist ? 'Netto Aktif (excl. PPN)' : 'Netto Aktif'}</span>
+        <b class="font-mono-num text-emerald-700 dark:text-emerald-400">${S().rp(activeDisplayNominal)}</b>
+        <span class="text-slate-500 dark:text-slate-400 font-mono-num">(${activeSubset.length} nota${isPkpPosHist && activeNominal !== activeNetNominal ? ` &bull; Bruto ${S().rp(activeNominal)}` : ''})</span>
       </div>
       ${seeCost ? `<div class="ons-pos-hist-sum-item">
         <span class="ons-pos-hist-sum-lbl">Laba Bersih</span>
@@ -5926,6 +6009,7 @@
       const trxLaba = seeCost ? _calcPosTrxLaba(st, p, isPkpPosHist) : 0;
       const trxNetRev = _saleNetOmzPos(p);
       const trxMarginPct = (seeCost && !ret.isFullRetur && trxNetRev > 0) ? Math.round((trxLaba / trxNetRev) * 1000) / 10 : 0;
+      const payExtra = _formatPosPayExtraNote(p);
       const itemPreview = items.length
         ? items.slice(0, 2).map((it) => {
             const qtyRet = Number(it.qty_retur || 0);
@@ -5940,7 +6024,7 @@
       const metodeCls = _getPosMethodBadgeTone(p.metode_bayar);
       const customerLabel = mem ? mem.nama_pasien : (p.pelanggan_nama || (p.id_member && p.id_member !== 'UMUM' ? p.id_member : 'Pasien Umum'));
       const safeInvJs = S().escJs(p.no_invoice);
-      return { mem, ret, items, trxHpp, trxLaba, trxMarginPct, itemPreview, statusCls, statusLabel, metodeCls, customerLabel, safeInvJs };
+      return { mem, ret, items, trxHpp, trxLaba, trxMarginPct, payExtra, itemPreview, statusCls, statusLabel, metodeCls, customerLabel, safeInvJs };
     };
 
     const rowsHtml = visibleSales.map((p, idx) => {
@@ -5977,7 +6061,8 @@
             <span class="text-xs line-through text-slate-400">${S().rp(p.grand_total)}</span>
             <div class="font-extrabold text-rose-600 dark:text-rose-400">-${S().rp(p.grand_total)}</div>
           </div>` : `<div class="font-mono-num font-extrabold text-sm text-slate-900 dark:text-white">${S().rp(p.grand_total)}${m.ret.isPartialRetur ? ' <span class="text-xs font-semibold text-amber-600">(Netto)</span>' : ''}</div>
-          ${Number(p.diskon_total || 0) > 0 ? `<div class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold">Disc -${S().rp(p.diskon_total)}</div>` : ''}`}
+          ${Number(p.diskon_total || 0) > 0 ? `<div class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold">Disc -${S().rp(p.diskon_total)}</div>` : ''}
+          ${m.payExtra ? `<div class="text-xs text-slate-500 dark:text-slate-400 font-mono-num">${S().esc(m.payExtra)}</div>` : ''}`}
         </td>
         ${seeCost ? `<td class="text-xs align-top text-right font-mono-num whitespace-nowrap">
           ${m.ret.isFullRetur
@@ -6001,8 +6086,8 @@
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
               </button>
               <div class="ons-dd-items hidden" role="menu">
-                <button type="button" class="ons-dd-item" role="menuitem" onclick="window.printFakturPenjualanA4('${m.safeInvJs}')">Cetak Faktur A4</button>
-                ${!m.ret.isFullRetur ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.openPosVoidReturnModal('${m.safeInvJs}', ${Number(p.grand_total || 0)})">Retur / Void PIN</button>` : ''}
+                <button type="button" class="ons-float-item" role="menuitem" onclick="window.printFakturPenjualanA4('${m.safeInvJs}')"><span>Cetak Faktur A4</span></button>
+                ${!m.ret.isFullRetur ? `<button type="button" class="ons-float-item is-danger text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.openPosVoidReturnModal('${m.safeInvJs}', ${Number(p.grand_total || 0)})"><span>Retur / Void PIN</span></button>` : ''}
               </div>
             </div>
           </div>
@@ -6024,7 +6109,7 @@
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <button type="button" onclick="event.stopPropagation();window.openPosDetailItemsModal('${m.safeInvJs}')" class="font-mono-num text-sm font-extrabold text-left break-all ${m.ret.isFullRetur ? 'text-rose-700 dark:text-rose-300' : 'text-blue-700 dark:text-sky-400'}">${S().esc(p.no_invoice)}</button>
-            <div class="text-xs font-mono-num text-slate-500 dark:text-slate-400 mt-0.5">${S().formatTgl(p.tanggal, true)} &bull; ${S().esc(p.channel || 'Offline')}</div>
+            <div class="text-xs font-mono-num text-slate-500 dark:text-slate-400 mt-0.5">${S().formatTgl(p.tanggal, true)} &bull; ${S().esc(p.channel || 'Offline')}${p.kode_eksternal ? ` &bull; ${S().esc(p.kode_eksternal)}` : ''}</div>
           </div>
           <div class="flex flex-col items-end gap-1 shrink-0">
             <span class="badge-bpom ${m.statusCls}">${m.statusLabel}</span>
@@ -6033,22 +6118,29 @@
         </div>
         <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1 text-xs">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-slate-900 dark:text-slate-100 truncate">${S().esc(m.customerLabel)}</span>
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 dark:text-slate-100 truncate">${S().esc(m.customerLabel)}</div>
+              ${p.dokter_nama ? `<div class="text-xs text-slate-500 dark:text-slate-400 truncate">Dr. ${S().esc(p.dokter_nama)}</div>` : ''}
+            </div>
             <span class="text-slate-500 dark:text-slate-400 shrink-0">Kasir: ${S().esc(p.kasir_id || '-')}</span>
           </div>
           <div class="text-slate-600 dark:text-slate-300 truncate">${m.itemPreview}</div>
           ${m.ret.hasReturHistory ? `<div class="ons-retur-trace-pill">
-            <b class="${m.ret.isFullRetur ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}">${m.ret.isPartialRetur ? 'Retur Sebagian' : 'Retur'}: ${S().esc(m.ret.authorizer)}</b> &bull; ${S().esc(m.ret.alasan)}
+            <div class="font-bold ${m.ret.isFullRetur ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}">&#8617; ${m.ret.isPartialRetur ? 'Retur Sebagian' : 'Retur'}: ${S().esc(m.ret.authorizer)}${m.ret.tglRetur ? ` &bull; <span class="font-mono-num font-normal">${S().formatTgl(m.ret.tglRetur, true)}</span>` : ''}</div>
+            <div class="text-xs text-slate-600 dark:text-slate-300">${S().esc(m.ret.alasan)} &bull; <b class="text-emerald-700 dark:text-emerald-300">${m.ret.restoredQty > 0 ? '+' + m.ret.restoredQty + ' qty ' : ''}FEFO dipulihkan</b></div>
           </div>` : ''}
         </div>
-        <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-          <div>
+        <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
             ${m.ret.isFullRetur
-              ? `<div class="font-mono-num text-sm font-extrabold text-rose-600 dark:text-rose-400">-${S().rp(p.grand_total)}</div>`
-              : `<div class="font-mono-num text-sm font-extrabold text-slate-900 dark:text-white">${S().rp(p.grand_total)}</div>`}
-            ${seeCost && !m.ret.isFullRetur ? `<div class="text-xs font-mono-num ${m.trxLaba >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600'} font-semibold">Laba ${m.trxLaba >= 0 ? '+' : ''}${S().rp(m.trxLaba)}${m.trxHpp > 0 ? ` (${m.trxMarginPct}%)` : ''}</div>` : ''}
+              ? `<div class="font-mono-num flex flex-wrap items-center gap-1.5"><span class="text-xs line-through text-slate-400">${S().rp(p.grand_total)}</span><span class="text-sm font-extrabold text-rose-600 dark:text-rose-400">-${S().rp(p.grand_total)}</span></div>`
+              : `<div class="font-mono-num text-sm font-extrabold text-slate-900 dark:text-white">${S().rp(p.grand_total)}${m.ret.isPartialRetur ? ' <span class="text-xs font-semibold text-amber-600">(Netto)</span>' : ''}</div>
+                 ${Number(p.diskon_total || 0) > 0 ? `<div class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold font-mono-num">Disc -${S().rp(p.diskon_total)}</div>` : ''}
+                 ${m.payExtra ? `<div class="text-xs text-slate-500 dark:text-slate-400 font-mono-num break-words">${S().esc(m.payExtra)}</div>` : ''}`}
+            ${seeCost && !m.ret.isFullRetur ? `<div class="text-xs font-mono-num ${m.trxLaba >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} font-semibold">Laba ${m.trxLaba >= 0 ? '+' : ''}${S().rp(m.trxLaba)}${m.trxHpp > 0 ? ` (${m.trxMarginPct}%)` : ''}</div>
+            <div class="text-xs font-mono-num text-slate-500 dark:text-slate-400">${m.trxHpp > 0 ? `Modal ${S().rp(m.trxHpp)}` : '<span class="text-amber-600 font-semibold">HPP Rp 0</span>'}</div>` : ''}
           </div>
-          <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
             <button type="button" onclick="window.openPosReprintModal('${m.safeInvJs}')" class="ons-btn ${m.ret.isFullRetur ? 'ons-btn-ghost' : 'ons-btn-primary'} text-xs px-3 py-1.5 rounded-lg font-bold">${m.ret.isFullRetur ? 'Nota Void' : 'Struk'}</button>
             <button type="button" onclick="window.openPosDetailItemsModal('${m.safeInvJs}')" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1.5 rounded-lg font-semibold border border-slate-200 dark:border-slate-700">${m.ret.isFullRetur ? 'Bukti' : 'Rincian'}</button>
             <div class="ons-dd-wrap">
@@ -6056,8 +6148,8 @@
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
               </button>
               <div class="ons-dd-items hidden" role="menu">
-                <button type="button" class="ons-dd-item" role="menuitem" onclick="window.printFakturPenjualanA4('${m.safeInvJs}')">Cetak Faktur A4</button>
-                ${!m.ret.isFullRetur ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.openPosVoidReturnModal('${m.safeInvJs}', ${Number(p.grand_total || 0)})">Retur / Void PIN</button>` : ''}
+                <button type="button" class="ons-float-item" role="menuitem" onclick="window.printFakturPenjualanA4('${m.safeInvJs}')"><span>Cetak Faktur A4</span></button>
+                ${!m.ret.isFullRetur ? `<button type="button" class="ons-float-item is-danger text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.openPosVoidReturnModal('${m.safeInvJs}', ${Number(p.grand_total || 0)})"><span>Retur / Void PIN</span></button>` : ''}
               </div>
             </div>
           </div>
@@ -6086,12 +6178,25 @@
     if (mobBody) mobBody.innerHTML = mobileCardsHtml;
     const sumEl = document.getElementById('posHistorySummaryLine');
     if (sumEl) sumEl.innerHTML = summaryHtml;
+    const kpiLabaEl = document.getElementById('posHistKpiLaba');
+    if (kpiLabaEl) {
+      kpiLabaEl.textContent = S().rp(activeLaba);
+      kpiLabaEl.className = `text-2xl font-black font-mono-num mt-2 tracking-tight ${activeLaba >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+    }
     const totEl = document.getElementById('posRekapTotalSales');
     if (totEl) totEl.textContent = S().rp(activeNominal);
     const labaEl = document.getElementById('posRekapTotalLaba');
-    if (labaEl) labaEl.textContent = S().rp(activeLaba);
+    if (labaEl) {
+      labaEl.textContent = S().rp(activeLaba);
+      labaEl.className = `font-mono-num font-extrabold text-base ${activeLaba >= 0 ? 'text-blue-700 dark:text-sky-400' : 'text-rose-600 dark:text-rose-400'}`;
+    }
     const cntEl = document.getElementById('posRekapCountSales');
     if (cntEl) cntEl.textContent = `${activeCount} transaksi`;
+    const rangeEl = document.getElementById('posHistRekapRange');
+    if (rangeEl) rangeEl.textContent = `Rekap ${_formatIndoRangeCaption(filtered, posHistStart, posHistEnd, posHistPeriod)}`;
+    const hasActiveHistFilter = Boolean(posHistStart || posHistEnd || posHistFilter !== 'SEMUA' || posHistMethod !== 'SEMUA' || posHistPeriod !== 'ALL' || posHistQ.trim());
+    const resetBtn = document.getElementById('posHistResetBtn');
+    if (resetBtn) resetBtn.classList.toggle('hidden', !hasActiveHistFilter);
     const clrBtn = document.getElementById('posHistClearBtn');
     if (clrBtn) clrBtn.classList.toggle('hidden', !posHistQ.trim());
     if (syncInputVal) {
@@ -6103,14 +6208,20 @@
   function renderPosHistoryView(st, subTabHeader) {
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const { periodRows, filtered: filteredSales } = _getFilteredPosHistoryRows(st);
-    const { summaryHtml, rowsHtml, mobileCardsHtml, activeNominal, activeNetNominal, activeLaba, activeCount } = _renderPosHistorySummaryAndRowsHtml(st, filteredSales);
+    const { summaryHtml, rowsHtml, mobileCardsHtml, activeNominal, activeLaba, activeCount } = _renderPosHistorySummaryAndRowsHtml(st, filteredSales);
     const ds = buildPosDailySummaryStats(st.penjualan, seeCost);
-    const avgBasketToday = ds.countToday > 0 ? Math.round(ds.omzetToday / ds.countToday) : 0;
+    const displayOmzetToday = ds.isPkp ? ds.omzetNetToday : ds.omzetToday;
+    const avgBasketToday = ds.countToday > 0 ? Math.round(displayOmzetToday / ds.countToday) : 0;
 
-    const allReturRows = (st.penjualan || []).filter((p) => p && sameCabang_(p, st.cabangId) && _isCancelledPosTrxStatus(p && p.status_trx));
-    const allReturNominal = allReturRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
+    const branchAllSales = (st.penjualan || []).filter((p) => p && sameCabang_(p, st.cabangId));
+    const allFullVoidRows = branchAllSales.filter((p) => _isCancelledPosTrxStatus(p && p.status_trx));
+    const allPartialReturRows = branchAllSales.filter((p) => String((p && p.status_trx) || '').trim().toUpperCase() === 'RETUR_SEBAGIAN');
+    const allReturTotalCount = allFullVoidRows.length + allPartialReturRows.length;
+    const allVoidNominal = allFullVoidRows.reduce((s, p) => s + Number(p.grand_total || 0), 0);
+    const allPartialReturNominal = allPartialReturRows.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
     const draftCount = (st.carts || []).filter((c) => (c.items && c.items.length > 0) || c.held_at).length;
     const rekapRangeTxt = _formatIndoRangeCaption(filteredSales, posHistStart, posHistEnd, posHistPeriod);
+    const hasActiveHistFilter = Boolean(posHistStart || posHistEnd || posHistFilter !== 'SEMUA' || posHistMethod !== 'SEMUA' || posHistPeriod !== 'ALL' || posHistQ.trim());
 
     return `<div class="space-y-4 ons-view-enter">
       ${subTabHeader}
@@ -6142,10 +6253,11 @@
         </div>
         <div class="ons-glance-tile ons-pos-hist-kpi">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Omzet Bersih Hari Ini</span>
+            <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">${ds.isPkp ? 'Omzet Netto Hari Ini' : 'Omzet Bersih Hari Ini'}</span>
             <span class="ons-pos-hist-kpi-ico is-emerald" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-700 dark:text-emerald-400">${S().rp(ds.omzetToday)}</div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-700 dark:text-emerald-400">${S().rp(displayOmzetToday)}</div>
+          ${ds.isPkp && ds.omzetToday !== ds.omzetNetToday ? `<div class="text-xs font-mono-num mt-0.5" style="color:var(--ons-text-soft)">Bruto ${S().rp(ds.omzetToday)} (incl. PPN)</div>` : ''}
         </div>
         <div class="ons-glance-tile ons-pos-hist-kpi">
           <div class="flex items-center justify-between gap-2">
@@ -6153,13 +6265,14 @@
             <span class="ons-pos-hist-kpi-ico is-blue" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
           </div>
           <div class="text-base sm:text-lg font-black font-mono-num mt-2 text-blue-700 dark:text-sky-400 break-words">${S().rp(ds.tunaiToday)} <span class="text-xs font-bold" style="color:var(--ons-text-soft)">/ ${S().rp(ds.nonTunaiToday)}</span></div>
+          ${ds.piutangToday > 0 ? `<div class="text-xs font-semibold text-amber-700 dark:text-amber-400 mt-0.5 font-mono-num" title="Piutang/Tempo belum lunas hari ini">Tempo: ${S().rp(ds.piutangToday)}</div>` : ''}
         </div>
         ${seeCost ? `<div class="ons-glance-tile ons-pos-hist-kpi">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Laba (Filter)</span>
             <span class="ons-pos-hist-kpi-ico ${activeLaba >= 0 ? 'is-emerald' : 'is-rose'}" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
           </div>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${activeLaba >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${S().rp(activeLaba)}</div>
+          <div id="posHistKpiLaba" class="text-2xl font-black font-mono-num mt-2 tracking-tight ${activeLaba >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${S().rp(activeLaba)}</div>
         </div>` : `<div class="ons-glance-tile ons-pos-hist-kpi">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Rata-Rata Nota</span>
@@ -6169,16 +6282,20 @@
         </div>`}
       </div>
 
-      ${allReturRows.length > 0 ? `<div class="ons-retur-alert-bar text-xs rounded-xl flex flex-wrap items-center justify-between gap-2.5">
+      ${allReturTotalCount > 0 ? `<div class="ons-retur-alert-bar text-xs rounded-xl flex flex-wrap items-center justify-between gap-2.5">
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <span class="ons-retur-stamp shrink-0">&#8617; RETUR / VOID</span>
           <div class="font-semibold text-rose-800 dark:text-rose-200 min-w-0">
-            <b>${allReturRows.length} transaksi</b> berstatus Void/Retur (<span class="font-mono-num">${S().rp(allReturNominal)}</span>) &mdash; dikecualikan dari omzet &amp; stok FEFO dipulihkan.
+            ${allFullVoidRows.length && allPartialReturRows.length
+              ? `<b>${allFullVoidRows.length} Void Penuh</b> (<span class="font-mono-num">${S().rp(allVoidNominal)}</span>) &amp; <b>${allPartialReturRows.length} Retur Sebagian</b> (<span class="font-mono-num">${S().rp(allPartialReturNominal)}</span>) &mdash; nilai void dikecualikan dari omzet &amp; stok FEFO dipulihkan.`
+              : (allFullVoidRows.length
+                ? `<b>${allFullVoidRows.length} transaksi</b> berstatus Void Penuh (<span class="font-mono-num">${S().rp(allVoidNominal)}</span>) &mdash; dikecualikan dari omzet &amp; stok FEFO dipulihkan.`
+                : `<b>${allPartialReturRows.length} transaksi</b> memiliki Retur Sebagian (<span class="font-mono-num">${S().rp(allPartialReturNominal)}</span>) &mdash; nilai aktif sudah netto &amp; stok FEFO dipulihkan.`)}
           </div>
         </div>
         ${posHistFilter === 'RETUR'
           ? `<button type="button" onclick="window.setPosHistFilter('SEMUA')" class="ons-btn ons-btn-ghost text-xs shrink-0 rounded-lg font-bold">Tampilkan Semua</button>`
-          : `<button type="button" onclick="window.setPosHistFilter('RETUR')" class="ons-btn ons-btn-danger text-xs shrink-0 rounded-lg font-bold">Lihat Retur (${allReturRows.length})</button>`}
+          : `<button type="button" onclick="window.setPosHistFilter('RETUR')" class="ons-btn ons-btn-danger text-xs shrink-0 rounded-lg font-bold">Lihat Retur (${allReturTotalCount})</button>`}
       </div>` : ''}
 
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm">
@@ -6255,7 +6372,7 @@
               { id: 'BELUM_LUNAS', lbl: 'Tempo' },
               { id: 'RETUR', lbl: 'Retur/Void' }
             ].map((stP) => `<button type="button" onclick="window.setPosHistFilter('${posHistFilter === stP.id ? 'SEMUA' : stP.id}')" class="ons-pos-chip ${posHistFilter === stP.id ? 'is-active' : ''}">${stP.lbl}</button>`).join('')}
-            ${(posHistStart || posHistEnd || posHistFilter !== 'SEMUA' || posHistMethod !== 'SEMUA' || posHistQ) ? `<button type="button" onclick="window.resetPosHistFilters()" class="ons-pos-chip text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-700">Reset Filter</button>` : ''}
+            <button id="posHistResetBtn" type="button" onclick="window.resetPosHistFilters()" class="${hasActiveHistFilter ? '' : 'hidden '}ons-pos-chip text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-700">Reset Filter</button>
           </div>
         </div>
 
@@ -6273,7 +6390,7 @@
       <div class="ons-pos-rekap-foot text-xs rounded-2xl shadow-sm">
         <button type="button" onclick="window.togglePosRekapFoot()" class="w-full flex items-center justify-between text-left font-extrabold text-sm" style="color:var(--ons-primary)">
           <div class="flex flex-wrap items-center gap-2">
-            <span>Rekap ${S().esc(rekapRangeTxt)}</span>
+            <span id="posHistRekapRange">Rekap ${S().esc(rekapRangeTxt)}</span>
             <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-500/10 text-blue-700 dark:text-sky-300">Ringkasan</span>
           </div>
           <span aria-hidden="true">${posRekapExpanded ? '&#9650;' : '&#9660;'}</span>
@@ -6296,38 +6413,22 @@
     </div>`;
   }
 
-  function _calcPosReturNominal(p, ret, items) {
-    const st = S().AppState;
-    const fromTrx = _calcPosTrxReturNominal(st, p);
-    if (fromTrx > 0) return fromTrx;
-    if (ret && ret.isFullRetur) return Number((p && p.grand_total) || 0);
-    const partVal = (items || []).reduce((acc, it) => {
-      const rq = Number(it.qty_retur || 0);
-      if (rq <= 0) return acc;
-      const itQty = Math.max(1, Number(it.qty || rq || 1));
-      const netLine = (it.subtotal_item !== undefined && it.subtotal_item !== null && it.subtotal_item !== '')
-        ? Number(it.subtotal_item)
-        : Math.max(0, (Number(it.harga_jual || 0) * itQty) - Number(it.diskon_item || 0));
-      return acc + Math.round((netLine / itQty) * Math.min(itQty, rq));
-    }, 0);
-    return partVal > 0 ? partVal : Number((p && p.grand_total) || 0);
-  }
-
-  function renderPosReturView(st, subTabHeader) {
+  function _getFilteredPosReturRows(st) {
     const q = posReturQ.trim().toLowerCase();
     const todayIso = toLocalYmd_(new Date());
     const sevenStart = _shiftLocalYmd(todayIso, -6);
     const thirtyStart = _shiftLocalYmd(todayIso, -29);
     const returRowsAll = (st.penjualan || []).filter((p) => {
       if (!p || !sameCabang_(p, st.cabangId)) return false;
-      const ret = _extractPosReturInfo(p, st.mutasiStok);
-      return ret.hasReturHistory;
+      return _extractPosReturInfo(p, st.mutasiStok).hasReturHistory;
     });
     const filtered = returRowsAll.filter((p) => {
       const ret = _extractPosReturInfo(p, st.mutasiStok);
       const ymd = toLocalYmd_(ret.tglRetur || p.tanggal);
-      if (posReturStart && posReturEnd) {
-        if (ymd < posReturStart || ymd > posReturEnd) return false;
+      if (posReturStart || posReturEnd) {
+        if (!ymd) return false;
+        if (posReturStart && ymd < posReturStart) return false;
+        if (posReturEnd && ymd > posReturEnd) return false;
       } else if (posReturPeriod === 'TODAY' && ymd !== todayIso) {
         return false;
       } else if (posReturPeriod === '7D' && (!ymd || ymd < sevenStart || ymd > todayIso)) {
@@ -6338,14 +6439,166 @@
       if (q) {
         const mem = (st.members || []).find((m) => m.id_member === p.id_member);
         const items = _getPosItemsForTrx(st, p).map((it) => it.nama_dagang || it.id_obat || '').join(' ');
-        const hay = `${p.no_invoice || ''} RET-${p.no_invoice || ''} ${mem ? mem.nama_pasien : ''} ${p.pelanggan_nama || ''} ${ret.authorizer} ${ret.alasan} ${items}`.toLowerCase();
+        const hay = `${p.no_invoice || ''} RET-${p.no_invoice || ''} ${p.kode_eksternal || ''} ${mem ? mem.nama_pasien : ''} ${p.pelanggan_nama || ''} ${ret.authorizer} ${ret.alasan} ${items}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
+    }).sort((a, b) => {
+      const ra = _extractPosReturInfo(a, st.mutasiStok);
+      const rb = _extractPosReturInfo(b, st.mutasiStok);
+      const da = String(ra.tglRetur || a.tanggal || '');
+      const db = String(rb.tglRetur || b.tanggal || '');
+      return db.localeCompare(da);
+    });
+    return { returRowsAll, filtered };
+  }
+
+  function _renderPosReturSummaryAndRowsHtml(st, filtered) {
+    let fullCount = 0;
+    let partialCount = 0;
+    let fullNominal = 0;
+    let partialNominal = 0;
+    const metas = filtered.map((p) => {
+      const ret = _extractPosReturInfo(p, st.mutasiStok);
+      const isFull = ret.isFullRetur || _isCancelledPosTrxStatus(p && p.status_trx);
+      const mem = (st.members || []).find((m) => m.id_member === p.id_member);
+      const items = _getPosItemsForTrx(st, p);
+      const retVal = _calcPosTrxReturNominal(st, p);
+      if (isFull) { fullCount++; fullNominal += retVal; }
+      else { partialCount++; partialNominal += retVal; }
+      const prodText = items.length
+        ? items.map((it) => `${S().esc(it.nama_dagang || it.id_obat)} (${Number(it.qty_retur || (isFull ? it.qty : 0) || it.qty || 1)} ${S().esc(it.satuan || '')})`).join(', ')
+        : 'Lihat Bukti Retur';
+      const customerLabel = mem ? mem.nama_pasien : (p.pelanggan_nama || 'Pasien Umum');
+      const safeInvJs = S().escJs(p.no_invoice);
+      return { p, ret, isFull, retVal, prodText, customerLabel, safeInvJs };
+    });
+    const totalReturNominal = fullNominal + partialNominal;
+
+    const summaryHtml = `<div class="ons-pos-hist-summary">
+      <div class="ons-pos-hist-sum-item">
+        <span class="ons-pos-hist-sum-lbl">Data Retur</span>
+        <b class="font-mono-num text-slate-900 dark:text-slate-100">${filtered.length} nota</b>
+      </div>
+      <div class="ons-pos-hist-sum-item">
+        <span class="ons-pos-hist-sum-lbl">Total Retur</span>
+        <b class="font-mono-num text-rose-700 dark:text-rose-400">-${S().rp(totalReturNominal)}</b>
+      </div>
+      ${fullCount > 0 ? `<div class="ons-pos-hist-sum-item">
+        <span class="ons-pos-hist-sum-lbl text-rose-700 dark:text-rose-400">Void Penuh</span>
+        <b class="font-mono-num text-rose-700 dark:text-rose-400">${fullCount} nota (-${S().rp(fullNominal)})</b>
+      </div>` : ''}
+      ${partialCount > 0 ? `<div class="ons-pos-hist-sum-item">
+        <span class="ons-pos-hist-sum-lbl text-amber-700 dark:text-amber-400">Retur Sebagian</span>
+        <b class="font-mono-num text-amber-700 dark:text-amber-400">${partialCount} nota (-${S().rp(partialNominal)})</b>
+      </div>` : ''}
+    </div>`;
+
+    const rowsHtml = metas.length ? metas.map((m, idx) => `<tr class="${m.isFull ? 'ons-trx-row-retur' : 'hover:bg-blue-50/50 dark:hover:bg-slate-800/50'}">
+      <td class="text-xs font-mono-num">${idx + 1}</td>
+      <td class="text-xs font-mono-num whitespace-nowrap">${S().formatTgl(m.ret.tglRetur || m.p.tanggal, true)}</td>
+      <td class="text-xs font-mono-num whitespace-nowrap">
+        <div class="font-bold ${m.isFull ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}">RET-${S().esc(m.p.no_invoice)}</div>
+        <span class="badge-bpom ${m.isFull ? 'bpom-keras' : 'bpom-prekursor'} text-xs mt-0.5">${m.isFull ? 'VOID PENUH' : 'RETUR SEBAGIAN'}</span>
+      </td>
+      <td class="text-xs whitespace-nowrap"><button type="button" onclick="window.openPosDetailItemsModal('${m.safeInvJs}')" class="font-mono-num font-bold text-blue-600 dark:text-sky-400 hover:underline">${S().esc(m.p.no_invoice)}</button></td>
+      <td class="text-xs font-semibold">${S().esc(m.customerLabel)}</td>
+      <td class="text-xs max-w-[260px]">
+        <div class="truncate font-semibold">${m.prodText}</div>
+        <div class="text-xs" style="color:var(--ons-text-soft)">PIN: <b>${S().esc(m.ret.authorizer)}</b> &bull; <i>${S().esc(m.ret.alasan)}</i></div>
+      </td>
+      <td class="text-xs font-mono-num font-extrabold ${m.isFull ? 'text-rose-600 dark:text-rose-400' : 'text-amber-700 dark:text-amber-300'} whitespace-nowrap">-${S().rp(m.retVal)}</td>
+      <td class="text-xs whitespace-nowrap">
+        <div class="flex flex-wrap gap-1">
+          <button type="button" onclick="window.openPosDetailItemsModal('${m.safeInvJs}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700">Bukti Retur</button>
+          <button type="button" onclick="window.openPosReprintModal('${m.safeInvJs}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5 rounded-lg">${m.isFull ? 'Nota Void' : 'Struk'}</button>
+        </div>
+      </td>
+    </tr>`).join('') : S().renderEmptyState({
+      icon: 'receipt',
+      tone: 'amber',
+      title: 'Data Retur Tidak Ditemukan',
+      desc: 'Tidak ada data retur pada filter atau rentang tanggal ini. Klik + Proses Retur Nota untuk meretur transaksi.',
+      actionLabel: 'Reset Filter',
+      actionOnClick: 'window.resetPosReturFilters()',
+      colspan: 8
     });
 
-    const totalReturNominal = filtered.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
-    const rekapRangeTxt = _formatIndoRangeCaption(filtered, posReturStart, posReturEnd, posReturPeriod);
+    const mobileCardsHtml = metas.length ? metas.map((m) => `<article class="ons-pos-hist-card ${m.isFull ? 'is-retur' : ''}" onclick="window.openPosDetailItemsModal('${m.safeInvJs}')">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-mono-num text-sm font-extrabold break-all ${m.isFull ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}">RET-${S().esc(m.p.no_invoice)}</div>
+          <div class="text-xs font-mono-num text-slate-500 dark:text-slate-400 mt-0.5">${S().formatTgl(m.ret.tglRetur || m.p.tanggal, true)} &bull; Faktur: ${S().esc(m.p.no_invoice)}</div>
+        </div>
+        <span class="badge-bpom ${m.isFull ? 'bpom-keras' : 'bpom-prekursor'} shrink-0">${m.isFull ? 'VOID PENUH' : 'SEBAGIAN'}</span>
+      </div>
+      <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1 text-xs">
+        <div class="font-bold text-slate-900 dark:text-slate-100 truncate">${S().esc(m.customerLabel)}</div>
+        <div class="text-slate-600 dark:text-slate-300 truncate">${m.prodText}</div>
+        <div class="ons-retur-trace-pill">
+          <div class="font-bold ${m.isFull ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}">PIN: ${S().esc(m.ret.authorizer)}</div>
+          <div class="text-xs text-slate-600 dark:text-slate-300">${S().esc(m.ret.alasan)}${m.ret.restoredQty > 0 ? ` &bull; <b class="text-emerald-700 dark:text-emerald-300">+${m.ret.restoredQty} qty FEFO</b>` : ''}</div>
+        </div>
+      </div>
+      <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="font-mono-num text-sm font-extrabold ${m.isFull ? 'text-rose-600 dark:text-rose-400' : 'text-amber-700 dark:text-amber-300'}">-${S().rp(m.retVal)}</div>
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+          <button type="button" onclick="window.openPosDetailItemsModal('${m.safeInvJs}')" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1.5 rounded-lg font-semibold border border-slate-200 dark:border-slate-700">Bukti Retur</button>
+          <button type="button" onclick="window.openPosReprintModal('${m.safeInvJs}')" class="ons-btn ons-btn-primary text-xs px-3 py-1.5 rounded-lg font-bold">${m.isFull ? 'Nota Void' : 'Struk'}</button>
+        </div>
+      </div>
+    </article>`).join('') : `<div class="ons-card p-6 text-center space-y-2.5">
+      <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Data Retur Tidak Ditemukan</div>
+      <div class="text-xs text-slate-500 dark:text-slate-400">Tidak ada data retur pada filter atau rentang tanggal ini.</div>
+      <button type="button" onclick="window.resetPosReturFilters()" class="ons-btn ons-btn-primary text-xs font-bold">Reset Filter</button>
+    </div>`;
+
+    return { summaryHtml, rowsHtml, mobileCardsHtml, totalReturNominal, fullCount, partialCount };
+  }
+
+  function _syncPosReturDomOnly(syncInputVal) {
+    const tbody = document.getElementById('posReturTableBody');
+    if (!tbody) {
+      global.renderActiveView();
+      return;
+    }
+    const st = S().AppState;
+    const { filtered } = _getFilteredPosReturRows(st);
+    const { summaryHtml, rowsHtml, mobileCardsHtml, totalReturNominal } = _renderPosReturSummaryAndRowsHtml(st, filtered);
+    tbody.innerHTML = rowsHtml;
+    const mobBody = document.getElementById('posReturMobileBody');
+    if (mobBody) mobBody.innerHTML = mobileCardsHtml;
+    const sumEl = document.getElementById('posReturSummaryLine');
+    if (sumEl) sumEl.innerHTML = summaryHtml;
+    const kpiNom = document.getElementById('posReturKpiNominal');
+    if (kpiNom) kpiNom.textContent = '-' + S().rp(totalReturNominal);
+    const kpiCnt = document.getElementById('posReturKpiCount');
+    if (kpiCnt) kpiCnt.innerHTML = `${filtered.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">transaksi</span>`;
+    const rekapNom = document.getElementById('posReturRekapNominal');
+    if (rekapNom) rekapNom.textContent = S().rp(totalReturNominal);
+    const rekapCnt = document.getElementById('posReturRekapCount');
+    if (rekapCnt) rekapCnt.textContent = `${filtered.length}x`;
+    const rekapRange = document.getElementById('posReturRekapRange');
+    if (rekapRange) {
+      rekapRange.textContent = `Rekap dari ${_formatIndoRangeCaption(filtered, posReturStart, posReturEnd, posReturPeriod, (p) => _extractPosReturInfo(p, st.mutasiStok).tglRetur || p.tanggal)}`;
+    }
+    const hasFilter = Boolean(posReturStart || posReturEnd || posReturPeriod !== 'ALL' || posReturQ.trim());
+    const resetBtn = document.getElementById('posReturResetBtn');
+    if (resetBtn) resetBtn.classList.toggle('hidden', !hasFilter);
+    const clrBtn = document.getElementById('posReturClearBtn');
+    if (clrBtn) clrBtn.classList.toggle('hidden', !posReturQ.trim());
+    if (syncInputVal) {
+      const inpEl = document.getElementById('posReturSearchInp');
+      if (inpEl && inpEl.value !== posReturQ) inpEl.value = posReturQ;
+    }
+  }
+
+  function renderPosReturView(st, subTabHeader) {
+    const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const { filtered } = _getFilteredPosReturRows(st);
+    const { summaryHtml, rowsHtml, mobileCardsHtml, totalReturNominal } = _renderPosReturSummaryAndRowsHtml(st, filtered);
+    const rekapRangeTxt = _formatIndoRangeCaption(filtered, posReturStart, posReturEnd, posReturPeriod, (p) => _extractPosReturInfo(p, st.mutasiStok).tglRetur || p.tanggal);
+    const hasActiveReturFilter = Boolean(posReturStart || posReturEnd || posReturPeriod !== 'ALL' || posReturQ.trim());
 
     return `<div class="space-y-4 ons-view-enter">
       ${subTabHeader}
@@ -6371,11 +6624,11 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div class="ons-glance-tile">
           <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Dana Retur</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-red-600">-${S().rp(totalReturNominal)}</div>
+          <div id="posReturKpiNominal" class="text-2xl font-black font-mono-num mt-2 tracking-tight text-rose-600 dark:text-rose-400">-${S().rp(totalReturNominal)}</div>
         </div>
         <div class="ons-glance-tile">
           <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Frekuensi Retur Nota</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${filtered.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">transaksi</span></div>
+          <div id="posReturKpiCount" class="text-2xl font-black font-mono-num mt-2 tracking-tight text-blue-700 dark:text-sky-400">${filtered.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">transaksi</span></div>
         </div>
       </div>
 
@@ -6383,71 +6636,124 @@
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div class="w-full sm:flex-1 sm:max-w-sm">
             <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Cari Data Retur</label>
-            <input id="posReturSearchInp" class="ons-input text-xs min-h-[40px] rounded-xl w-full" placeholder="Cari No. Retur, No. Faktur Asal, Pelanggan, Obat..." value="${S().esc(posReturQ)}" oninput="window.setPosReturQ(this.value)"/>
+            <div class="relative">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="posReturSearchInp" class="ons-input text-xs min-h-[40px] pl-9 pr-8 rounded-xl w-full" placeholder="Cari No. Retur, No. Faktur Asal, Pelanggan, Obat..." value="${S().esc(posReturQ)}" oninput="window.setPosReturQ(this.value)"/>
+              <button id="posReturClearBtn" type="button" onclick="window.setPosReturQ('', true)" aria-label="Bersihkan pencarian retur" class="${posReturQ.trim() ? '' : 'hidden '}absolute right-2.5 top-1/2 -translate-y-1/2 text-base leading-none px-1 font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">&times;</button>
+            </div>
           </div>
           <div class="flex flex-wrap items-end gap-2 w-full lg:w-auto">
             <div class="w-full sm:w-auto">
               <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Rentang Tanggal</label>
               <div class="flex items-center gap-1.5 w-full sm:w-auto">
                 <input id="posReturDateStart" type="date" value="${S().esc(posReturStart)}" onchange="window.setPosReturDateRange(this.value, document.getElementById('posReturDateEnd')?.value)" class="ons-input text-xs min-h-[40px] flex-1 sm:w-36 font-mono-num rounded-xl"/>
-                <span class="text-xs text-slate-400">-</span>
+                <span class="text-xs text-slate-400">&ndash;</span>
                 <input id="posReturDateEnd" type="date" value="${S().esc(posReturEnd)}" onchange="window.setPosReturDateRange(document.getElementById('posReturDateStart')?.value, this.value)" class="ons-input text-xs min-h-[40px] flex-1 sm:w-36 font-mono-num rounded-xl"/>
               </div>
             </div>
-            ${['ALL', 'TODAY', '7D', '30D'].map((pr) => `<button type="button" onclick="window.setPosReturPeriod('${pr}')" class="ons-pos-chip ${!posReturStart && !posReturEnd && posReturPeriod === pr ? 'is-active' : ''}">${pr === 'ALL' ? 'Semua' : (pr === 'TODAY' ? 'Hari Ini' : pr)}</button>`).join('')}
-            <button type="button" onclick="window.exportPosHistoryExcel('xlsx', { filterStatus: 'RETUR' })" class="ons-btn ons-btn-emerald text-xs min-h-[40px] px-3.5 rounded-xl font-semibold">Export Excel</button>
+            ${seeCost ? `<button type="button" onclick="window.exportPosHistoryExcel('xlsx', { filterStatus: 'RETUR' })" class="ons-btn ons-btn-emerald text-xs min-h-[40px] px-3.5 rounded-xl font-semibold">Export Excel</button>` : ''}
             <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs min-h-[40px] px-3.5 rounded-xl border" style="border-color:var(--ons-border-strong)">Segarkan</button>
           </div>
         </div>
 
-        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+        <div class="flex flex-wrap items-center gap-1.5 pt-2.5 border-t" style="border-color:var(--ons-border)">
+          ${[
+            { id: 'ALL', lbl: 'Semua Waktu' },
+            { id: 'TODAY', lbl: 'Hari Ini' },
+            { id: '7D', lbl: '7 Hari' },
+            { id: '30D', lbl: '30 Hari' }
+          ].map((pr) => `<button type="button" onclick="window.setPosReturPeriod('${pr.id}')" class="ons-pos-chip ${!posReturStart && !posReturEnd && posReturPeriod === pr.id ? 'is-active' : ''}">${pr.lbl}</button>`).join('')}
+          <button id="posReturResetBtn" type="button" onclick="window.resetPosReturFilters()" class="${hasActiveReturFilter ? '' : 'hidden '}ons-pos-chip text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-700">Reset Filter</button>
+        </div>
+
+        <div id="posReturSummaryLine">${summaryHtml}</div>
+
+        <div class="ons-pos-hist-desktop-wrap ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
           <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No.</th><th>Tanggal Retur</th><th>No. Retur</th><th>No. Faktur Asal</th><th>Pelanggan</th><th>Produk</th><th>Nilai Retur</th><th>Aksi</th></tr></thead>
-            <tbody>
-              ${filtered.length ? filtered.map((p, idx) => {
-                const ret = _extractPosReturInfo(p, st.mutasiStok);
-                const mem = (st.members || []).find((m) => m.id_member === p.id_member);
-                const items = _getPosItemsForTrx(st, p);
-                const prodText = items.length ? items.map((it) => `${S().esc(it.nama_dagang || it.id_obat)} (${Number(it.qty_retur || it.qty || 1)} ${S().esc(it.satuan || '')})`).join(', ') : 'Lihat Bukti Retur';
-                const retVal = _calcPosTrxReturNominal(st, p);
-                return `<tr class="ons-trx-row-retur">
-                  <td class="text-xs font-mono-num">${idx + 1}</td>
-                  <td class="text-xs font-mono-num whitespace-nowrap">${S().formatTgl(ret.tglRetur || p.tanggal, true)}</td>
-                  <td class="text-xs font-mono-num font-bold text-red-700 dark:text-red-300">RET-${S().esc(p.no_invoice)}</td>
-                  <td class="text-xs"><button type="button" onclick="window.openPosDetailItemsModal('${S().escJs(p.no_invoice)}')" class="font-mono-num font-bold text-blue-600 hover:underline">${S().esc(p.no_invoice)}</button></td>
-                  <td class="text-xs font-semibold">${S().esc(mem ? mem.nama_pasien : (p.pelanggan_nama || 'Pasien Umum'))}</td>
-                  <td class="text-xs max-w-[260px]">
-                    <div class="truncate font-semibold">${prodText}</div>
-                    <div class="text-xs" style="color:var(--ons-text-soft)">PIN: <b>${S().esc(ret.authorizer)}</b> &bull; <i>${S().esc(ret.alasan)}</i></div>
-                  </td>
-                  <td class="text-xs font-mono-num font-extrabold text-red-600">-${S().rp(retVal)}</td>
-                  <td class="text-xs">
-                    <div class="flex flex-wrap gap-1">
-                      <button type="button" onclick="window.openPosDetailItemsModal('${S().escJs(p.no_invoice)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 rounded-lg border">Bukti Retur</button>
-                      <button type="button" onclick="window.openPosReprintModal('${S().escJs(p.no_invoice)}')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5 rounded-lg">Nota Void</button>
-                    </div>
-                  </td>
-                </tr>`;
-              }).join('') : `<tr><td colspan="8" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Data retur tidak ditemukan pada rentang ini. Klik <b>+ Proses Retur Nota</b> untuk meretur transaksi yang salah/batal.</td></tr>`}
-            </tbody>
+            <tbody id="posReturTableBody">${rowsHtml}</tbody>
           </table>
         </div>
+        <div id="posReturMobileBody" class="ons-pos-hist-mobile-wrap">${mobileCardsHtml}</div>
       </div>
 
       <div class="ons-pos-rekap-foot text-xs rounded-2xl shadow-sm">
-        <div class="font-extrabold text-sm mb-2.5" style="color:var(--ons-primary)">Rekap dari ${S().esc(rekapRangeTxt)}</div>
+        <div id="posReturRekapRange" class="font-extrabold text-sm mb-2.5" style="color:var(--ons-primary)">Rekap dari ${S().esc(rekapRangeTxt)}</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t" style="border-color:var(--ons-border)">
-          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-500/5">
+          <div class="ons-pos-hist-rekap-tile">
             <span style="color:var(--ons-text-soft)">Total Retur Penjualan</span>
-            <span class="font-mono-num font-extrabold text-sm text-red-600">${S().rp(totalReturNominal)}</span>
+            <span id="posReturRekapNominal" class="font-mono-num font-extrabold text-sm text-rose-600 dark:text-rose-400">${S().rp(totalReturNominal)}</span>
           </div>
-          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-500/5">
+          <div class="ons-pos-hist-rekap-tile">
             <span style="color:var(--ons-text-soft)">Jumlah Transaksi Retur</span>
-            <span class="font-mono-num font-extrabold text-sm">${filtered.length}x</span>
+            <span id="posReturRekapCount" class="font-mono-num font-extrabold text-sm">${filtered.length}x</span>
           </div>
         </div>
       </div>
     </div>`;
+  }
+
+  function _getFilteredPosTertolakRows(allLost) {
+    const q = posTertolakQ.trim().toLowerCase();
+    return (allLost || []).filter((ls) => {
+      if (!q) return true;
+      return `${ls.nama_obat || ''} ${ls.alasan || ''} ${ls.tanggal || ''} ${ls.cabang_id || ''}`.toLowerCase().includes(q);
+    });
+  }
+
+  function _renderPosTertolakRowsHtml(allLost, filtered, isAllMode, defBr, canDeleteLost) {
+    const totalEstNilai = filtered.reduce((s, ls) => s + (Number(ls.qty || 1) * Number(ls.est_harga || 0)), 0);
+    const rowsHtml = filtered.length ? filtered.slice().reverse().map((ls, rIdx) => {
+      const origIdx = allLost.indexOf(ls);
+      const estVal = Number(ls.qty || 1) * Number(ls.est_harga || 0);
+      const rowCab = String((ls && ls.cabang_id) || defBr).trim() || defBr;
+      return `<tr>
+        <td class="text-xs font-mono-num">${rIdx + 1}</td>
+        <td class="text-xs font-mono-num whitespace-nowrap">${S().esc(ls.tanggal || '-')}</td>
+        <td class="text-xs font-bold">${isAllMode ? `<span class="badge-bpom bpom-bebas text-[10px] mr-1">${S().esc(rowCab)}</span>` : ''}${S().esc(ls.nama_obat || '-')}</td>
+        <td class="text-xs font-mono-num font-bold">${Number(ls.qty || 1)}</td>
+        <td class="text-xs font-mono-num">${estVal > 0 ? S().rp(estVal) : '-'}</td>
+        <td class="text-xs"><span class="badge-bpom bpom-prekursor">${S().esc(ls.alasan || 'Stok habis')}</span></td>
+        <td class="text-xs">
+          <div class="flex gap-1.5">
+            ${S().canAccessView('faktur') ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 rounded-lg border">Ajukan Defecta</button>` : ''}
+            ${canDeleteLost ? `<button type="button" onclick="window.deletePosLostSale(${origIdx})" class="ons-btn ons-btn-danger text-xs py-1 px-2.5 rounded-lg">Hapus</button>` : ''}
+          </div>
+        </td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="7" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">${posTertolakQ.trim() ? 'Tidak ada catatan penjualan tertolak yang cocok dengan pencarian.' : 'Belum ada catatan penjualan tertolak.'}</td></tr>`;
+    return { rowsHtml, totalEstNilai };
+  }
+
+  function _syncPosTertolakDomOnly(syncInputVal) {
+    const tbody = document.getElementById('posTertolakTableBody');
+    if (!tbody) {
+      global.renderActiveView();
+      return;
+    }
+    const st = S().AppState;
+    const allLost = _getDashLostSales();
+    const isAllMode = Boolean(st && String(st.cabangId || '').trim().toUpperCase() === 'ALL');
+    const defBr = String((global.ONS_CONFIG && global.ONS_CONFIG.DEFAULT_BRANCH) || 'ONS-01').trim() || 'ONS-01';
+    const roleNow = (S() && typeof S().getRole === 'function') ? S().getRole() : ((st && st.user && st.user.role) || '');
+    const canDeleteLost = Boolean(
+      (S() && typeof S().canSeeFinancialCost === 'function')
+        ? S().canSeeFinancialCost()
+        : ['Pemilik', 'APJ'].includes(roleNow)
+    );
+    const filtered = _getFilteredPosTertolakRows(allLost);
+    const { rowsHtml, totalEstNilai } = _renderPosTertolakRowsHtml(allLost, filtered, isAllMode, defBr, canDeleteLost);
+    tbody.innerHTML = rowsHtml;
+    const cntEl = document.getElementById('posTertolakKpiCount');
+    if (cntEl) cntEl.innerHTML = `${filtered.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">kejadian</span>`;
+    const estEl = document.getElementById('posTertolakKpiEst');
+    if (estEl) estEl.textContent = totalEstNilai > 0 ? S().rp(totalEstNilai) : 'Rp 0';
+    const clrBtn = document.getElementById('posTertolakClearBtn');
+    if (clrBtn) clrBtn.classList.toggle('hidden', !posTertolakQ.trim());
+    if (syncInputVal) {
+      const inpEl = document.getElementById('posTertolakSearch');
+      if (inpEl && inpEl.value !== posTertolakQ) inpEl.value = posTertolakQ;
+    }
   }
 
   function renderPosTertolakView(st, subTabHeader) {
@@ -6461,12 +6767,8 @@
         ? S().canSeeFinancialCost()
         : ['Pemilik', 'APJ'].includes(roleNow)
     );
-    const q = posTertolakQ.trim().toLowerCase();
-    const filtered = allLost.filter((ls) => {
-      if (!q) return true;
-      return `${ls.nama_obat || ''} ${ls.alasan || ''} ${ls.tanggal || ''} ${ls.cabang_id || ''}`.toLowerCase().includes(q);
-    });
-    const totalEstNilai = filtered.reduce((s, ls) => s + (Number(ls.qty || 1) * Number(ls.est_harga || 0)), 0);
+    const filtered = _getFilteredPosTertolakRows(allLost);
+    const { rowsHtml, totalEstNilai } = _renderPosTertolakRowsHtml(allLost, filtered, isAllMode, defBr, canDeleteLost);
 
     return `<div class="space-y-4 ons-view-enter">
       ${subTabHeader}
@@ -6492,11 +6794,11 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div class="ons-glance-tile">
           <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Permintaan Tertolak</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${filtered.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">kejadian</span></div>
+          <div id="posTertolakKpiCount" class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${filtered.length} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">kejadian</span></div>
         </div>
         <div class="ons-glance-tile">
           <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Estimasi Peluang Omzet Hilang</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-rose-600">${totalEstNilai > 0 ? S().rp(totalEstNilai) : 'Rp 0'}</div>
+          <div id="posTertolakKpiEst" class="text-2xl font-black font-mono-num mt-2 tracking-tight text-rose-600">${totalEstNilai > 0 ? S().rp(totalEstNilai) : 'Rp 0'}</div>
         </div>
       </div>
 
@@ -6541,34 +6843,18 @@
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <input id="posTertolakSearch" class="ons-input text-xs min-h-[40px] w-full sm:max-w-xs rounded-xl" placeholder="Cari produk tertolak atau alasan..." value="${S().esc(posTertolakQ)}" oninput="window.setPosTertolakQ(this.value)"/>
+          <div class="relative w-full sm:max-w-xs">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="posTertolakSearch" class="ons-input text-xs min-h-[40px] pl-9 pr-8 w-full rounded-xl" placeholder="Cari produk tertolak atau alasan..." value="${S().esc(posTertolakQ)}" oninput="window.setPosTertolakQ(this.value)"/>
+            <button id="posTertolakClearBtn" type="button" onclick="window.setPosTertolakQ('', true)" aria-label="Bersihkan pencarian tertolak" class="${posTertolakQ.trim() ? '' : 'hidden '}absolute right-2.5 top-1/2 -translate-y-1/2 text-base leading-none px-1 font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">&times;</button>
+          </div>
           <span class="text-xs" style="color:var(--ons-text-soft)">Terhubung langsung dengan metrik Penjualan Tertolak di Dashboard &amp; Defecta.</span>
         </div>
 
         <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
           <table class="ons-table ons-table-sticky-col">
             <thead><tr><th>No.</th><th>Tanggal</th><th>Nama Produk</th><th>Qty</th><th>Est. Nilai Hilang</th><th>Alasan</th><th>Aksi</th></tr></thead>
-            <tbody>
-              ${filtered.length ? filtered.slice().reverse().map((ls, rIdx) => {
-                const origIdx = allLost.indexOf(ls);
-                const estVal = Number(ls.qty || 1) * Number(ls.est_harga || 0);
-                const rowCab = String((ls && ls.cabang_id) || defBr).trim() || defBr;
-                return `<tr>
-                  <td class="text-xs font-mono-num">${rIdx + 1}</td>
-                  <td class="text-xs font-mono-num whitespace-nowrap">${S().esc(ls.tanggal || '-')}</td>
-                  <td class="text-xs font-bold">${isAllMode ? `<span class="badge-bpom bpom-bebas text-[10px] mr-1">${S().esc(rowCab)}</span>` : ''}${S().esc(ls.nama_obat || '-')}</td>
-                  <td class="text-xs font-mono-num font-bold">${Number(ls.qty || 1)}</td>
-                  <td class="text-xs font-mono-num">${estVal > 0 ? S().rp(estVal) : '-'}</td>
-                  <td class="text-xs"><span class="badge-bpom bpom-prekursor">${S().esc(ls.alasan || 'Stok habis')}</span></td>
-                  <td class="text-xs">
-                    <div class="flex gap-1.5">
-                      ${S().canAccessView('faktur') ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 rounded-lg border">Ajukan Defecta</button>` : ''}
-                      ${canDeleteLost ? `<button type="button" onclick="window.deletePosLostSale(${origIdx})" class="ons-btn ons-btn-danger text-xs py-1 px-2.5 rounded-lg">Hapus</button>` : ''}
-                    </div>
-                  </td>
-                </tr>`;
-              }).join('') : `<tr><td colspan="7" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Belum ada catatan penjualan tertolak.</td></tr>`}
-            </tbody>
+            <tbody id="posTertolakTableBody">${rowsHtml}</tbody>
           </table>
         </div>
       </div>
@@ -7174,19 +7460,14 @@
   };
   global.setPosHistQ = (v, syncInputVal) => { posHistQ = v || ''; _syncPosHistoryDomOnly(Boolean(syncInputVal)); };
   global.setPosHistFilter = (v) => {
-    const val = String(v || 'SEMUA').toUpperCase();
-    if (['TUNAI', 'QRIS', 'TRANSFER', 'SPLIT', 'PIUTANG'].includes(val)) {
-      posHistMethod = val;
-    } else {
-      posHistFilter = val;
-    }
+    posHistFilter = String(v || 'SEMUA').toUpperCase();
     global.renderActiveView();
   };
   global.setPosHistMethod = (m) => { posHistMethod = m || 'SEMUA'; global.renderActiveView(); };
   global.setPosHistPeriod = (p) => { posHistPeriod = p || 'ALL'; posHistStart = ''; posHistEnd = ''; global.renderActiveView(); };
   global.setPosHistDateRange = (s, e) => {
-    posHistStart = s || '';
-    posHistEnd = e || s || '';
+    posHistStart = String(s || '').trim();
+    posHistEnd = String(e || '').trim();
     if (posHistStart && posHistEnd && posHistStart > posHistEnd) {
       const tmp = posHistStart;
       posHistStart = posHistEnd;
@@ -7205,11 +7486,11 @@
   };
   global.togglePosRekapFoot = () => { posRekapExpanded = !posRekapExpanded; global.renderActiveView(); };
   global.togglePosCatalogPanel = () => { posCatalogExpanded = !posCatalogExpanded; global.renderActiveView(); };
-  global.setPosReturQ = (v) => { posReturQ = v || ''; global.renderActiveView(); };
+  global.setPosReturQ = (v, syncInputVal) => { posReturQ = v || ''; _syncPosReturDomOnly(Boolean(syncInputVal)); };
   global.setPosReturPeriod = (p) => { posReturPeriod = p || 'ALL'; posReturStart = ''; posReturEnd = ''; global.renderActiveView(); };
   global.setPosReturDateRange = (s, e) => {
-    posReturStart = s || '';
-    posReturEnd = e || s || '';
+    posReturStart = String(s || '').trim();
+    posReturEnd = String(e || '').trim();
     if (posReturStart && posReturEnd && posReturStart > posReturEnd) {
       const tmp = posReturStart;
       posReturStart = posReturEnd;
@@ -7217,7 +7498,14 @@
     }
     global.renderActiveView();
   };
-  global.setPosTertolakQ = (v) => { posTertolakQ = v || ''; global.renderActiveView(); };
+  global.resetPosReturFilters = () => {
+    posReturQ = '';
+    posReturPeriod = 'ALL';
+    posReturStart = '';
+    posReturEnd = '';
+    global.renderActiveView();
+  };
+  global.setPosTertolakQ = (v, syncInputVal) => { posTertolakQ = v || ''; _syncPosTertolakDomOnly(Boolean(syncInputVal)); };
 
   global.submitPosLostSaleInline = (targetCabang) => {
     if (_isPreviewReadOnlyPos()) return false;
@@ -8001,28 +8289,41 @@
   global.exportPosHistoryExcel = (fmt, opts) => {
     const st = S().AppState;
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
+    const isPkpExp = typeof S().resolveEffectiveStatusPkp === 'function'
+      ? (S().resolveEffectiveStatusPkp() === 'PKP')
+      : false;
     const overrideFilter = opts && opts.filterStatus ? String(opts.filterStatus).toUpperCase() : '';
-    const baseList = (typeof _getFilteredPosHistoryRows === 'function' ? _getFilteredPosHistoryRows(st).filtered : (st.penjualan || [])).slice();
-    const rawList = overrideFilter
-      ? baseList.filter((p) => {
-          const stUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
-          if (overrideFilter === 'RETUR') return _isCancelledPosTrxStatus(stUp) || stUp === 'RETUR_SEBAGIAN';
-          if (overrideFilter === 'BELUM_LUNAS') return _isPosCreditUnpaidStatus(stUp);
-          return stUp === overrideFilter;
-        })
-      : baseList;
+    const isReturExport = overrideFilter === 'RETUR';
+    const rawList = isReturExport
+      ? (typeof _getFilteredPosReturRows === 'function' ? _getFilteredPosReturRows(st).filtered.slice() : [])
+      : (() => {
+          const baseList = (typeof _getFilteredPosHistoryRows === 'function' ? _getFilteredPosHistoryRows(st).filtered : (st.penjualan || [])).slice();
+          return overrideFilter
+            ? baseList.filter((p) => {
+                const stUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
+                if (overrideFilter === 'BELUM_LUNAS') return _isPosCreditUnpaidStatus(stUp);
+                return stUp === overrideFilter;
+              })
+            : baseList;
+        })();
+    let fullReturCnt = 0;
+    let partialReturCnt = 0;
     const rows = rawList.map((p, idx) => {
       const mem = (st.members || []).find((m) => String(m.id_member) === String(p.id_member));
       const staff = (st.staffDirectory || []).find((u) => String(u.id_user) === String(p.kasir_id) || String(u.username || '').toLowerCase() === String(p.kasir_id || '').toLowerCase());
       const ret = _extractPosReturInfo(p, st.mutasiStok);
       const isFullVoid = ret.isFullRetur || _isCancelledPosTrxStatus(p && p.status_trx);
+      const isPartialRet = !isFullVoid && (ret.isPartialRetur || (isReturExport && ret.hasReturHistory));
+      if (isFullVoid) fullReturCnt++;
+      else if (isPartialRet) partialReturCnt++;
+      const nilaiRetur = (isFullVoid || isPartialRet || ret.hasReturHistory) ? _calcPosTrxReturNominal(st, p) : 0;
       const returKet = ret.hasReturHistory
-        ? `${isFullVoid ? 'RETUR PENUH (Nilai awal ' + S().rp(p.grand_total || 0) + ') ' : 'RETUR SEBAGIAN '}(${ret.authorizer || 'APJ'}${ret.restoredQty > 0 ? ', +' + ret.restoredQty + ' stok pulih' : ''}): ${ret.alasan || '-'}`
+        ? `${isFullVoid ? 'VOID PENUH (Nilai awal ' + S().rp(p.grand_total || 0) + ') ' : 'RETUR SEBAGIAN '}(${ret.authorizer || 'APJ'}${ret.restoredQty > 0 ? ', +' + ret.restoredQty + ' stok pulih' : ''}): ${ret.alasan || '-'}`
         : '-';
       return {
         no: idx + 1,
         no_invoice: p.no_invoice || '-',
-        tanggal: S().formatTgl(p.tanggal, true),
+        tanggal: S().formatTgl(isReturExport ? (ret.tglRetur || p.tanggal) : p.tanggal, true),
         kasir: (staff && staff.nama_lengkap) ? staff.nama_lengkap : (p.kasir_id || '-'),
         pasien: p.pelanggan_nama || (mem ? mem.nama_pasien : (p.id_member || 'UMUM')),
         channel: p.channel || 'Toko Fisik',
@@ -8030,8 +8331,9 @@
         subtotal: isFullVoid ? 0 : Number(p.subtotal || 0),
         diskon_total: isFullVoid ? 0 : Number(p.diskon_total || 0),
         grand_total: isFullVoid ? 0 : Number(p.grand_total || 0),
-        laba_trx: (seeCost && !isFullVoid) ? _calcPosTrxLaba(st, p) : 0,
-        status_trx: isFullVoid ? 'RETUR / VOID' : (ret.isPartialRetur ? 'RETUR SEBAGIAN' : (p.status_trx || 'LUNAS')),
+        nilai_retur: nilaiRetur,
+        laba_trx: (seeCost && !isFullVoid) ? _calcPosTrxLaba(st, p, isPkpExp) : 0,
+        status_trx: isFullVoid ? 'VOID PENUH' : (isPartialRet ? 'RETUR SEBAGIAN' : (p.status_trx || 'LUNAS')),
         retur_ket: returKet
       };
     });
@@ -8039,27 +8341,37 @@
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
     const dStamp = toLocalYmd_(new Date());
     const mode = (!fmt || fmt === 'excel') ? 'xlsx' : fmt;
-    const returCnt = rawList.filter((p) => _extractPosReturInfo(p, st.mutasiStok).isRetur).length;
+    const returSubTxt = `${fullReturCnt} void penuh, ${partialReturCnt} retur sebagian`;
     if (S().exportDataset) {
-      S().exportDataset(mode, `Riwayat Transaksi POS - ${apotekName}`, `riwayat-transaksi-${dStamp}`, [
-        { key: 'no', label: 'No', type: 'int', width: 6 },
-        { key: 'no_invoice', label: 'No Invoice', type: 'text', width: 22 },
-        { key: 'tanggal', label: 'Tanggal & Waktu', type: 'text', width: 19 },
-        { key: 'kasir', label: 'Kasir', type: 'text', width: 14 },
-        { key: 'pasien', label: 'Pasien / Member', type: 'wrap', width: 22 },
-        { key: 'channel', label: 'Channel', type: 'text', width: 14 },
-        { key: 'metode_bayar', label: 'Metode', type: 'text', width: 13 },
-        { key: 'subtotal', label: 'Subtotal (Rp)', type: 'currency', sum: true, width: 16 },
-        { key: 'diskon_total', label: 'Diskon (Rp)', type: 'currency', sum: true, width: 15 },
-        { key: 'grand_total', label: 'Grand Total (Rp)', type: 'currency', sum: true, width: 17 },
-        ...(seeCost ? [{ key: 'laba_trx', label: 'Laba (Rp)', type: 'currency', sum: true, width: 16 }] : []),
-        { key: 'status_trx', label: 'Status', type: 'status', width: 14 },
-        { key: 'retur_ket', label: 'Keterangan Retur / Void', type: 'wrap', width: 32 }
-      ], rows, {
-        sheetName: 'Riwayat_Transaksi',
-        subtitle: `Dicetak ${S().formatTgl(new Date().toISOString(), true)} | ${rows.length} transaksi (${returCnt} retur/void)`,
-        emptyMessage: 'Belum ada transaksi penjualan POS yang tercatat.'
-      });
+      S().exportDataset(
+        mode,
+        `${isReturExport ? 'Retur Penjualan' : 'Riwayat Transaksi POS'} - ${apotekName}`,
+        `${isReturExport ? 'retur-penjualan' : 'riwayat-transaksi'}-${dStamp}`,
+        [
+          { key: 'no', label: 'No', type: 'int', width: 6 },
+          { key: 'no_invoice', label: 'No Invoice', type: 'text', width: 22 },
+          { key: 'tanggal', label: isReturExport ? 'Tanggal Retur' : 'Tanggal & Waktu', type: 'text', width: 19 },
+          { key: 'kasir', label: 'Kasir', type: 'text', width: 14 },
+          { key: 'pasien', label: 'Pasien / Member', type: 'wrap', width: 22 },
+          { key: 'channel', label: 'Channel', type: 'text', width: 14 },
+          { key: 'metode_bayar', label: 'Metode', type: 'text', width: 13 },
+          { key: 'subtotal', label: 'Subtotal (Rp)', type: 'currency', sum: true, width: 16 },
+          { key: 'diskon_total', label: 'Diskon (Rp)', type: 'currency', sum: true, width: 15 },
+          { key: 'grand_total', label: 'Grand Total (Rp)', type: 'currency', sum: true, width: 17 },
+          ...(isReturExport ? [{ key: 'nilai_retur', label: 'Nilai Retur (Rp)', type: 'currency', sum: true, width: 17 }] : []),
+          ...(seeCost ? [{ key: 'laba_trx', label: 'Laba (Rp)', type: 'currency', sum: true, width: 16 }] : []),
+          { key: 'status_trx', label: 'Status', type: 'status', width: 16 },
+          { key: 'retur_ket', label: 'Keterangan Retur / Void', type: 'wrap', width: 32 }
+        ],
+        rows,
+        {
+          sheetName: isReturExport ? 'Retur_Penjualan' : 'Riwayat_Transaksi',
+          subtitle: `Dicetak ${S().formatTgl(new Date().toISOString(), true)} | ${rows.length} transaksi (${returSubTxt})`,
+          emptyMessage: isReturExport
+            ? 'Belum ada data retur penjualan pada filter ini.'
+            : 'Belum ada transaksi penjualan POS yang tercatat.'
+        }
+      );
     }
   };
 
@@ -8139,18 +8451,45 @@
   global.openPosDetailItemsModal = async (noInvoice) => {
     try {
       const st = S().AppState;
-      const trx = (st.penjualan || []).find((p) => p.no_invoice === noInvoice) || {};
-      const mem = (st.members || []).find((m) => m.id_member === trx.id_member);
-      const ret = _extractPosReturInfo(trx, st.mutasiStok);
+      let trx = (st.penjualan || []).find((p) => p && p.no_invoice === noInvoice) || {};
       let items = _getPosItemsForTrx(st, trx);
-      if (!items.length) {
+      if (!items.length && Array.isArray(st.detailPenjualan)) {
+        items = st.detailPenjualan.filter((d) => d && d.no_invoice === noInvoice);
+      }
+      if (!items.length && !(trx && trx._offlinePendingSync) && API() && typeof API().callApi === 'function') {
         try {
-          const res = await API().callApi('pos.details', { no_invoice: noInvoice });
-          items = res.items || [];
+          const detReq = {};
+          if (trx && trx.id_transaksi) detReq.id_transaksi = trx.id_transaksi;
+          if (noInvoice) detReq.no_invoice = noInvoice;
+          const res = await API().callApi('pos.details', detReq);
+          if (res && res.penjualan && (!trx || !trx.id_transaksi)) {
+            trx = Object.assign({}, trx, res.penjualan);
+          }
+          const fetchedItems = Array.isArray(res && res.items) ? res.items : [];
+          if (fetchedItems.length) {
+            items = fetchedItems;
+            if (!Array.isArray(st.detailPenjualan)) st.detailPenjualan = [];
+            const seenDet = new Set(st.detailPenjualan.map((d) => String((d && d.id_detail) || '')).filter(Boolean));
+            fetchedItems.forEach((fi) => {
+              if (!fi || typeof fi !== 'object') return;
+              const enriched = Object.assign({
+                id_transaksi: (trx && trx.id_transaksi) || fi.id_transaksi || '',
+                no_invoice: (trx && trx.no_invoice) || fi.no_invoice || noInvoice || ''
+              }, fi);
+              const did = String(enriched.id_detail || '').trim();
+              if (did && seenDet.has(did)) return;
+              if (did) seenDet.add(did);
+              st.detailPenjualan.push(enriched);
+            });
+          }
         } catch (err) {}
       }
+      const mem = (st.members || []).find((m) => m.id_member === trx.id_member);
+      const ret = _extractPosReturInfo(trx, st.mutasiStok);
       const statusUp = String(trx.status_trx || 'LUNAS').trim().toUpperCase();
       const isCreditUnpaid = _isPosCreditUnpaidStatus(statusUp);
+      const payExtra = _formatPosPayExtraNote(trx);
+      const ppnLabel = _getPosPpnLabel(trx);
       const statusBadge = ret.isFullRetur
         ? '<span class="ons-retur-stamp">&#8617; TRANSAKSI DIRETUR / VOID</span>'
         : (ret.isPartialRetur
@@ -8182,7 +8521,10 @@
                 const qtyOrig = Number(it.qty || 0);
                 const qtyRet = Number(it.qty_retur || 0);
                 const qtySisa = Math.max(0, qtyOrig - qtyRet);
-                const subAktif = qtyOrig > 0 ? Math.round((qtySisa / qtyOrig) * Number(it.subtotal_item || (qtyOrig * Number(it.harga_jual || 0)))) : 0;
+                const rawSub = (it.subtotal_item !== undefined && it.subtotal_item !== null && it.subtotal_item !== '')
+                  ? Number(it.subtotal_item)
+                  : Math.max(0, (qtyOrig * Number(it.harga_jual || 0)) - Number(it.diskon_item || 0));
+                const subAktif = qtyOrig > 0 ? Math.round((qtySisa / qtyOrig) * rawSub) : 0;
                 return `<tr>
                   <td><div class="font-semibold">${S().esc(it.nama_dagang || it.id_obat)}</div>${it.aturan_pakai ? `<div class="text-[10px] text-emerald-600">${S().esc(it.aturan_pakai)}</div>` : ''}</td>
                   <td class="font-mono-num"><b>${S().esc(it.no_batch || it.id_batch || '-')}</b>${it.tgl_kadaluarsa ? `<div class="text-[10px]" style="color:var(--ons-text-soft)">ED ${S().esc(S().formatEd(it.tgl_kadaluarsa))}</div>` : ''}</td>
@@ -8194,9 +8536,47 @@
             </tbody>
           </table>
         </div>
-        <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t font-bold" style="border-color:var(--ons-border)">
-          <span>Total Nota (${S().esc(trx.status_trx || 'LUNAS')})</span>
-          <span class="text-base font-mono-num ${ret.isFullRetur ? 'line-through text-red-600' : 'text-blue-600'}">${S().rp(trx.grand_total || 0)}</span>
+        <div class="p-3 rounded-xl border space-y-1.5" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+          <div class="flex justify-between gap-2">
+            <span style="color:var(--ons-text-soft)">Subtotal</span>
+            <span class="font-mono-num font-semibold">${S().rp((trx.subtotal !== undefined && trx.subtotal !== null && trx.subtotal !== '') ? trx.subtotal : (trx.grand_total || 0))}</span>
+          </div>
+          ${Number(trx.diskon_total || 0) > 0 ? `<div class="flex justify-between gap-2 text-emerald-700 dark:text-emerald-400">
+            <span>Diskon Nota</span>
+            <span class="font-mono-num font-semibold">-${S().rp(trx.diskon_total)}</span>
+          </div>` : ''}
+          ${Number(trx.biaya_servis || 0) > 0 ? `<div class="flex justify-between gap-2">
+            <span style="color:var(--ons-text-soft)">Tuslah / Jasa Racik</span>
+            <span class="font-mono-num">${S().rp(trx.biaya_servis)}</span>
+          </div>` : ''}
+          ${Number(trx.biaya_embalase || 0) > 0 ? `<div class="flex justify-between gap-2">
+            <span style="color:var(--ons-text-soft)">Embalase</span>
+            <span class="font-mono-num">${S().rp(trx.biaya_embalase)}</span>
+          </div>` : ''}
+          ${Number(trx.ongkos_kirim || 0) > 0 ? `<div class="flex justify-between gap-2">
+            <span style="color:var(--ons-text-soft)">Ongkos Kirim</span>
+            <span class="font-mono-num">${S().rp(trx.ongkos_kirim)}</span>
+          </div>` : ''}
+          ${Number(trx.biaya_lainnya || 0) > 0 ? `<div class="flex justify-between gap-2">
+            <span style="color:var(--ons-text-soft)">Biaya Lainnya</span>
+            <span class="font-mono-num">${S().rp(trx.biaya_lainnya)}</span>
+          </div>` : ''}
+          ${Number(trx.pajak_ppn || 0) > 0 ? `<div class="flex justify-between gap-2">
+            <span style="color:var(--ons-text-soft)">${S().esc(ppnLabel)}</span>
+            <span class="font-mono-num">${S().rp(trx.pajak_ppn)}</span>
+          </div>` : ''}
+          ${Number(trx.pembulatan || 0) !== 0 ? `<div class="flex justify-between gap-2">
+            <span style="color:var(--ons-text-soft)">Pembulatan</span>
+            <span class="font-mono-num">${Number(trx.pembulatan) > 0 ? '+' : ''}${S().rp(trx.pembulatan)}</span>
+          </div>` : ''}
+          <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t font-bold" style="border-color:var(--ons-border)">
+            <span>Total Nota (${S().esc(trx.status_trx || 'LUNAS')})</span>
+            <span class="text-base font-mono-num ${ret.isFullRetur ? 'line-through text-rose-600 dark:text-rose-400' : 'text-blue-700 dark:text-sky-400'}">${S().rp(trx.grand_total || 0)}</span>
+          </div>
+          ${payExtra ? `<div class="flex justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span>Rincian Pembayaran</span>
+            <span class="font-mono-num">${S().esc(payExtra)}</span>
+          </div>` : ''}
         </div>
         <div class="p-3 rounded-xl border border-emerald-500/35 bg-emerald-500/5 space-y-2">
           <div class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
@@ -10239,6 +10619,10 @@
       const apjNama = prof.nama_pemilik || prof.nama_apj || 'Apoteker Penanggung Jawab';
       const customerName = mem ? mem.nama_pasien : (trx.pelanggan_nama || (trx.id_member && trx.id_member !== 'UMUM' ? trx.id_member : 'Pasien Umum'));
       const statusBayar = String(trx.status_trx || 'LUNAS').toUpperCase();
+      const retA4 = _extractPosReturInfo(trx, st.mutasiStok);
+      const isFullVoidA4 = retA4.isFullRetur || _isCancelledPosTrxStatus(statusBayar);
+      const ppnLabelA4 = _getPosPpnLabel(trx);
+      const payExtraA4 = _formatPosPayExtraNote(trx);
 
       const docHtml = `
         <div style="font-family:'Inter',Arial,sans-serif;max-width:800px;margin:0 auto;padding:24px;color:#0f172a;line-height:1.4;">
@@ -10293,7 +10677,7 @@
                   if (isPartialA4 && qtyOrig > 0 && qtyAktif <= 0) return null;
                   const harga = Number(it.harga_jual || 0);
                   const disc = Number(it.diskon_item || 0);
-                  const rawSub = Number(it.subtotal_item !== undefined && it.subtotal_item !== '' ? it.subtotal_item : Math.max(0, qtyOrig * harga - disc));
+                  const rawSub = Number(it.subtotal_item !== undefined && it.subtotal_item !== null && it.subtotal_item !== '' ? it.subtotal_item : Math.max(0, qtyOrig * harga - disc));
                   const sub = (isPartialA4 && qtyOrig > 0) ? Math.round((qtyAktif / qtyOrig) * rawSub) : rawSub;
                   const discAktif = (isPartialA4 && qtyOrig > 0) ? Math.round((qtyAktif / qtyOrig) * disc) : disc;
                   return { it, qtyAktif, harga, discAktif, sub };
@@ -10361,9 +10745,10 @@
                   <span style="font-family:monospace;">${S().rp(trx.biaya_lainnya)}</span>
                 </div>
               ` : ''}
+              ${isFullVoidA4 ? `<div style="margin-bottom:8px;padding:8px 10px;border:1px solid #fecdd3;background:#fff1f2;border-radius:6px;color:#9f1239;font-size:10.5px;"><b>TRANSAKSI VOID / DIRETUR PENUH</b><br/>Otorisasi PIN: ${S().esc(retA4.authorizer)}${retA4.tglRetur ? ' &bull; ' + S().formatTgl(retA4.tglRetur, true) : ''}<br/>Alasan: ${S().esc(retA4.alasan)}</div>` : ''}
               ${Number(trx.pajak_ppn || 0) > 0 ? `
                 <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
-                  <span>PPN (11%):</span>
+                  <span>${S().esc(ppnLabelA4)}:</span>
                   <span style="font-family:monospace;">${S().rp(trx.pajak_ppn)}</span>
                 </div>
               ` : ''}
@@ -10375,8 +10760,9 @@
               ` : ''}
               <div style="display:flex;justify-content:space-between;border-top:2px solid #cbd5e1;padding-top:6px;margin-top:4px;font-size:13px;font-weight:900;">
                 <span style="color:#0f172a;">TOTAL TAGIHAN:</span>
-                <span style="font-family:monospace;color:#0050CA;">${S().rp(trx.grand_total || 0)}</span>
+                <span style="font-family:monospace;${isFullVoidA4 ? 'text-decoration:line-through;color:#dc2626;' : 'color:#0050CA;'}">${S().rp(trx.grand_total || 0)}</span>
               </div>
+              ${payExtraA4 ? `<div style="margin-top:4px;font-size:10px;color:#475569;text-align:right;font-family:monospace;">${S().esc(payExtraA4)}</div>` : ''}
             </div>
           </div>
 
@@ -10389,7 +10775,7 @@
             <div style="text-align:center;width:220px;">
               <div>Petugas Kasir / Farmasi,</div>
               <div style="height:55px;"></div>
-              <div style="font-weight:bold;border-top:1px dotted #64748b;padding-top:4px;">(${S().esc((st.user && (st.user.nama_lengkap || st.user.nama)) || trx.kasir_id || 'Kasir Apotek')})</div>
+              <div style="font-weight:bold;border-top:1px dotted #64748b;padding-top:4px;">(${S().esc(trx.kasir_id || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Kasir Apotek')})</div>
             </div>
           </div>
         </div>
@@ -10407,20 +10793,29 @@
       if (localTrx && localTrx._offlinePendingSync) {
         res = { penjualan: localTrx, items: _getPosItemsForTrx(st, localTrx) };
       } else {
-        res = await API().callApi('pos.details', { no_invoice: noInvoice });
+        try {
+          const detReq = {};
+          if (localTrx && localTrx.id_transaksi) detReq.id_transaksi = localTrx.id_transaksi;
+          if (noInvoice) detReq.no_invoice = noInvoice;
+          res = await API().callApi('pos.details', detReq);
+        } catch (_) {
+          if (!localTrx) throw new Error('Data nota tidak ditemukan secara lokal saat offline.');
+          res = { penjualan: localTrx, items: _getPosItemsForTrx(st, localTrx) };
+        }
       }
-      const trx = res.penjualan || {};
+      const trx = (res && res.penjualan) || localTrx || {};
       const isTrxOffline = Boolean(trx._offlinePendingSync || (localTrx && localTrx._offlinePendingSync));
-      const trxSig = isTrxOffline ? '' : String(trx.struk_sig || res.struk_sig || '').trim();
+      const trxSig = isTrxOffline ? '' : String(trx.struk_sig || (res && res.struk_sig) || '').trim();
       const isPartialRe = String(trx.status_trx || '').toUpperCase() === 'RETUR_SEBAGIAN';
-      const items = (res.items || []).map((it) => {
+      const rawItemsRe = (res && Array.isArray(res.items) && res.items.length) ? res.items : _getPosItemsForTrx(st, trx);
+      const items = rawItemsRe.map((it) => {
         const qtyOrig = Number(it.qty || 1);
         const qtyRet = Number(it.qty_retur || 0);
         const q = isPartialRe ? Math.max(0, qtyOrig - qtyRet) : qtyOrig;
         if (isPartialRe && qtyOrig > 0 && q <= 0) return null;
         const h = Number(it.harga_jual || 0);
         const dItem = Number(it.diskon_item || 0);
-        const rawSub = Number(it.subtotal_item !== undefined && it.subtotal_item !== '' ? it.subtotal_item : Math.max(0, qtyOrig * h - dItem));
+        const rawSub = Number(it.subtotal_item !== undefined && it.subtotal_item !== null && it.subtotal_item !== '' ? it.subtotal_item : Math.max(0, qtyOrig * h - dItem));
         const subAktif = (isPartialRe && qtyOrig > 0) ? Math.round((q / qtyOrig) * rawSub) : rawSub;
         return {
           NAMA: it.nama_dagang || it.id_obat, QTY: q, SATUAN: it.satuan || 'Tab',
@@ -12293,12 +12688,48 @@
       else if (digits.startsWith('8')) digits = '62' + digits;
 
       const st = S().AppState;
-      const trx = (st.penjualan || []).find((p) => p.no_invoice === noInvoice) || {};
-      let items = [];
-      try {
-        const res = await API().callApi('pos.details', { no_invoice: noInvoice });
-        if (res && Array.isArray(res.items)) items = res.items;
-      } catch (_) {}
+      let trx = (st.penjualan || []).find((p) => p && p.no_invoice === noInvoice) || {};
+      let items = _getPosItemsForTrx(st, trx);
+      if (!items.length && !(trx && trx._offlinePendingSync) && API() && typeof API().callApi === 'function') {
+        try {
+          const detReq = {};
+          if (trx && trx.id_transaksi) detReq.id_transaksi = trx.id_transaksi;
+          if (noInvoice) detReq.no_invoice = noInvoice;
+          const res = await API().callApi('pos.details', detReq);
+          if (res && res.penjualan && (!trx || !trx.id_transaksi)) trx = Object.assign({}, trx, res.penjualan);
+          if (res && Array.isArray(res.items) && res.items.length) items = res.items;
+        } catch (_) {}
+      }
+      if (!items.length) items = _getPosItemsForTrx(st, trx);
+      const statusUpWa = String(trx.status_trx || 'LUNAS').trim().toUpperCase();
+      const isPartialWa = statusUpWa === 'RETUR_SEBAGIAN';
+      const waItemLines = items.map((it) => {
+        const qtyOrig = Number(it.qty || 0);
+        const qtyRet = Number(it.qty_retur || 0);
+        const qtyAktif = isPartialWa ? Math.max(0, qtyOrig - qtyRet) : qtyOrig;
+        if (isPartialWa && qtyOrig > 0 && qtyAktif <= 0) return null;
+        const harga = Number(it.harga_jual || 0);
+        const disc = Number(it.diskon_item || 0);
+        const rawSub = (it.subtotal_item !== undefined && it.subtotal_item !== null && it.subtotal_item !== '')
+          ? Number(it.subtotal_item)
+          : Math.max(0, (qtyOrig * harga) - disc);
+        const subAktif = (isPartialWa && qtyOrig > 0) ? Math.round((qtyAktif / qtyOrig) * rawSub) : rawSub;
+        return `• ${it.nama_dagang || it.id_obat} (${qtyAktif} ${it.satuan || 'unit'}) = ${S().rp(subAktif)}`;
+      }).filter(Boolean);
+      const summaryExtras = [];
+      if (Number(trx.diskon_total || 0) > 0) summaryExtras.push('Diskon      : -' + S().rp(trx.diskon_total));
+      if (Number(trx.biaya_servis || 0) > 0) summaryExtras.push('Tuslah/Racik: ' + S().rp(trx.biaya_servis));
+      if (Number(trx.biaya_embalase || 0) > 0) summaryExtras.push('Embalase    : ' + S().rp(trx.biaya_embalase));
+      if (Number(trx.ongkos_kirim || 0) > 0) summaryExtras.push('Ongkir      : ' + S().rp(trx.ongkos_kirim));
+      if (Number(trx.biaya_lainnya || 0) > 0) summaryExtras.push('Biaya Lain  : ' + S().rp(trx.biaya_lainnya));
+      if (Number(trx.pajak_ppn || 0) > 0) summaryExtras.push(`${_getPosPpnLabel(trx)} : ${S().rp(trx.pajak_ppn)}`);
+      if (Number(trx.pembulatan || 0) !== 0) summaryExtras.push('Pembulatan  : ' + (Number(trx.pembulatan) > 0 ? '+' : '') + S().rp(trx.pembulatan));
+      const waSummaryBlock = summaryExtras.length > 0
+        ? [
+            ...(trx.subtotal !== undefined && trx.subtotal !== null && trx.subtotal !== '' ? ['Subtotal    : ' + S().rp(trx.subtotal)] : []),
+            ...summaryExtras
+          ]
+        : [];
       const prof = S().getStoreProfile ? S().getStoreProfile() : {};
       const lines = [
         '*STRUK DIGITAL - ' + String(prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase() + '*',
@@ -12306,10 +12737,11 @@
         'Tanggal  : ' + S().formatTgl(trx.tanggal || new Date().toISOString(), true),
         'Metode   : ' + (trx.metode_bayar || 'TUNAI'),
         '--------------------------------',
-        ...(items.length
-          ? items.map((it) => `• ${it.nama_dagang || it.id_obat} (${it.qty} ${it.satuan || 'unit'}) = ${S().rp(it.subtotal_item || (Number(it.qty || 1) * Number(it.harga_jual || 0)))}`)
+        ...(waItemLines.length
+          ? waItemLines
           : ['• Rincian item tercatat pada nota resmi apotek']),
         '--------------------------------',
+        ...waSummaryBlock,
         'TOTAL BAYAR : *' + S().rp(trx.grand_total || 0) + '*',
         'Status      : ' + (trx.status_trx || 'LUNAS'),
         '--------------------------------',

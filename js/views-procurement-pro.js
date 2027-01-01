@@ -155,6 +155,7 @@
   let spCreateMobileTab = 'FORM'; // 'FORM' | 'PREVIEW'
   let spPreviewBatchIds = [];
   let spPreviewZoom = 'FIT'; // 'FIT' | '75' | '100' | '125'
+  const _spInlineTokenWarned = new Set();
 
   const SP_SUPPLIER_EXTRA_KEY = 'ONS_SUPPLIER_EXTRA_V1';
   const SP_REGULATED_GOLS = new Set(['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT']);
@@ -214,14 +215,43 @@
     };
   }
 
-  async function _promptSupervisorPinForSpPro(golOrList, actionLabel) {
+  function _collectRegulatedSpGolsPro(input, outSet) {
+    if (!input) return;
+    if (Array.isArray(input)) {
+      input.forEach((x) => _collectRegulatedSpGolsPro(x, outSet));
+      return;
+    }
+    if (typeof input === 'object') {
+      const hdrGol = String(input.golongan_sp || input.jenis_sp || '').trim().toUpperCase();
+      if (_isRegulatedSpGolPro(hdrGol)) outSet.add(hdrGol);
+      const items = parseSpItems(input);
+      const st = (typeof S === 'function' && S() && S().AppState) ? S().AppState : {};
+      const master = Array.isArray(st.masterObat) ? st.masterObat : [];
+      const resolver = typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp : null;
+      items.forEach((it) => {
+        if (!it) return;
+        const o = it.id_obat ? master.find((m) => m.id_obat === it.id_obat) : null;
+        const g = o && resolver
+          ? resolver(o)
+          : (resolver ? resolver(it) : (it.jenis_sp || it.golongan_bpom || ''));
+        const gUp = String(g || '').trim().toUpperCase();
+        if (_isRegulatedSpGolPro(gUp)) outSet.add(gUp);
+      });
+      return;
+    }
+    const gStr = String(input || '').trim().toUpperCase();
+    if (_isRegulatedSpGolPro(gStr)) outSet.add(gStr);
+  }
+
+  async function _promptSupervisorPinForSpPro(golOrSpOrList, actionLabel) {
     const st = S() && S().AppState;
     const role = (S() && typeof S().getRole === 'function')
       ? S().getRole()
       : ((st && st.user && st.user.role) || '');
     if (!role || role === 'Pemilik' || role === 'APJ') return '';
-    const arr = Array.isArray(golOrList) ? golOrList : [golOrList];
-    const regFound = Array.from(new Set(arr.map((g) => String(g || '').trim().toUpperCase()).filter(_isRegulatedSpGolPro)));
+    const regSet = new Set();
+    _collectRegulatedSpGolsPro(golOrSpOrList, regSet);
+    const regFound = Array.from(regSet);
     if (!regFound.length) return '';
     if (typeof window.onsPromptDialog !== 'function') return '';
     const isDemo = Boolean(API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
@@ -262,7 +292,7 @@
       tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
       id_pbf: pbf.id_pbf || spDraftPbfId || '',
       nama_pbf: pbf.nama_pbf || (spDraftPbfId ? spDraftPbfId : 'Belum Memilih Supplier PBF'),
-      alamat_pbf: pbfMeta.alamat || '',
+      alamat_pbf: spDraftAlamatPbf || pbfMeta.alamat || '',
       golongan_sp: spDraftGol || 'REGULER',
       metode_pembayaran: spDraftPayMethod || 'KREDIT',
       tgl_jatuh_tempo: spDraftPayMethod === 'TUNAI' ? '' : (spDraftDueDate || ''),
@@ -282,7 +312,25 @@
     const scale = pct / 100;
     const baseW = String(paperSize || 'A4').toUpperCase() === 'A5' ? 560 : 794;
     if (pct === 100) return `width:${baseW}px;max-width:${baseW}px;margin:0 auto;`;
-    return `width:${baseW}px;max-width:${baseW}px;transform:scale(${scale});transform-origin:top center;margin:0 auto ${Math.round((scale - 1) * 100)}% auto;`;
+    return `width:${baseW}px;max-width:${baseW}px;transform:scale(${scale});transform-origin:top left;margin:0;`;
+  }
+
+  function _syncSpZoomSpacer() {
+    if (typeof document === 'undefined') return;
+    const zoomBox = document.getElementById('spPreviewZoomBox');
+    if (!zoomBox || !zoomBox.style) return;
+    const z = String(spPreviewZoom || 'FIT').toUpperCase();
+    if (z === 'FIT' || Number(z) === 100) {
+      zoomBox.style.marginBottom = '';
+      zoomBox.style.marginRight = '';
+      return;
+    }
+    const pct = Math.max(50, Math.min(150, Number(z) || 100));
+    const scale = pct / 100;
+    const rawH = Number(zoomBox.scrollHeight || zoomBox.offsetHeight || 0);
+    const rawW = Number(zoomBox.scrollWidth || zoomBox.offsetWidth || 0);
+    zoomBox.style.marginBottom = rawH > 0 ? `${Math.round(rawH * (scale - 1))}px` : '';
+    zoomBox.style.marginRight = (scale > 1 && rawW > 0) ? `${Math.round(rawW * (scale - 1))}px` : '';
   }
 
   function _buildSpDocSequenceHtml(sp, cfg, extraOpt) {
@@ -299,10 +347,11 @@
         const labelBar = isPrint
           ? ''
           : `<div class="ons-sp-page-chip">Lembar ${rIdx} dari 4 &bull; ${rIdx === 1 ? 'Asli PBF' : (rIdx === 2 ? 'Arsip Dinkes' : (rIdx === 3 ? 'Arsip BBPOM' : 'Arsip Apotek'))}</div>`;
-        return `<div class="ons-sp-page-block" style="${sep}">${labelBar}${buildSpA4DocumentHtml(sp, cfg.show_price, rIdx, cfg.hide_kop, cfg.paper_size, optClean)}</div>`;
+        const sheetOpt = Object.assign({}, optClean, { _isFirstSheet: rIdx === 1 });
+        return `<div class="ons-sp-page-block" style="${sep}">${labelBar}${buildSpA4DocumentHtml(sp, cfg.show_price, rIdx, cfg.hide_kop, cfg.paper_size, sheetOpt)}</div>`;
       }).join('');
     }
-    return buildSpA4DocumentHtml(sp, cfg.show_price, rReq || 1, cfg.hide_kop, cfg.paper_size, optClean);
+    return buildSpA4DocumentHtml(sp, cfg.show_price, rReq || 1, cfg.hide_kop, cfg.paper_size, Object.assign({}, optClean, { _isFirstSheet: true }));
   }
 
   function getSpPreviewDefaultConfig() {
@@ -712,6 +761,7 @@
   let spDraftCabangId = '';
   let spDraftTanggal = '';
   let spDraftPbfId = '';
+  let spDraftAlamatPbf = '';
   let spDraftGol = 'REGULER';
   let spDraftNoSp = generateSpNumber('REGULER');
   let spDraftPayMethod = 'KREDIT';
@@ -1409,9 +1459,14 @@
     const footerTemplateNote = interpolateSpPreviewTokens(cfg.footer_note_default || '', ctx);
     const extraNoteText = interpolateSpPreviewTokens(cfg.custom_extra_note || '', ctx);
 
-    const editableAttr = (field, label, renderedText) => isEditMode
-      ? ` contenteditable="true" spellcheck="false" data-sp-edit-field="${S().esc(field)}" data-sp-orig-rendered="${S().esc(String(renderedText || ''))}" title="Klik untuk edit ${S().esc(label)}" oninput="window.onSpPaperInlineEdit('${S().escJs(field)}', this)" style="outline:1.5px dashed rgba(37,99,235,0.55);outline-offset:2px;border-radius:3px;background:rgba(239,246,255,0.5);cursor:text;padding:0 2px"`
-      : '';
+    const editableAttr = (field, label, renderedText, placeholderText) => {
+      if (!isEditMode) return '';
+      const rawFieldVal = field === 'closing_text' ? (cfg.closing_text || defaultClosing) : (cfg[field] || '');
+      const hasToken = typeof rawFieldVal === 'string' && rawFieldVal.indexOf('{{') !== -1;
+      const phAttr = placeholderText ? ` data-placeholder="${S().esc(placeholderText)}"` : '';
+      const tokAttr = hasToken ? ` data-sp-raw-template="${S().esc(rawFieldVal)}"` : '';
+      return ` contenteditable="true" spellcheck="false" data-sp-edit-field="${S().esc(field)}" data-sp-orig-rendered="${S().esc(String(renderedText || ''))}"${phAttr}${tokAttr} title="Klik untuk edit ${S().esc(label)}" oninput="window.onSpPaperInlineEdit('${S().escJs(field)}', this)" style="outline:1.5px dashed rgba(37,99,235,0.55);outline-offset:2px;border-radius:3px;background:rgba(239,246,255,0.5);cursor:text;padding:0 2px"`;
+    };
 
     const isBatal = String(sp.status_sp || '').toUpperCase() === 'DIBATALKAN';
     const isDraftLive = String(sp.status_sp || '').toUpperCase() === 'DRAFT_PREVIEW';
@@ -1435,7 +1490,9 @@
     const statusLabelDisp = isDraftLive ? 'DRAFT (PRATINJAU)' : String(sp.status_sp || 'MENUNGGU_BARANG');
     const dueDisp = sp.tgl_jatuh_tempo ? S().formatTgl(sp.tgl_jatuh_tempo) : '';
 
-    return `<div id="spA4PaperSheet" style="width:100%;max-width:${maxWidth};margin:0 auto;background:#ffffff;color:#0f172a;padding:${padVal};border:1px solid #cbd5e1;border-top:5px solid ${accent};border-radius:6px;font-family:'Segoe UI',Arial,sans-serif;font-size:${fontSize};line-height:1.48;box-shadow:0 12px 32px rgba(15,23,42,.12);position:relative;box-sizing:border-box">
+    const isFirstSheet = !(previewOpt && previewOpt._isFirstSheet === false);
+    const sheetIdAttr = isFirstSheet ? ' id="spA4PaperSheet"' : '';
+    return `<div${sheetIdAttr} class="ons-sp-paper-sheet" style="width:100%;max-width:${maxWidth};margin:0 auto;background:#ffffff;color:#0f172a;padding:${padVal};border:1px solid #cbd5e1;border-top:5px solid ${accent};border-radius:6px;font-family:'Segoe UI',Arial,sans-serif;font-size:${fontSize};line-height:1.48;box-shadow:0 12px 32px rgba(15,23,42,.12);position:relative;box-sizing:border-box">
       ${isBatal ? `
         <div style="position:absolute;top:42%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);border:5px dashed #ef4444;color:#ef4444;font-size:44px;font-weight:900;padding:10px 26px;opacity:0.28;pointer-events:none;letter-spacing:4px;z-index:2">
           DIBATALKAN
@@ -1562,8 +1619,8 @@
       </table>
 
       ${sp.catatan ? `<div style="margin-bottom:8px;padding:6px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-left:3.5px solid ${accent};border-radius:3px;font-size:10.5px"><b>Catatan Pengadaan:</b> ${S().esc(sp.catatan)}</div>` : ''}
-      ${(footerTemplateNote || isEditMode) ? `<div style="margin-bottom:8px;padding:6px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-left:3.5px solid #64748b;border-radius:3px;font-size:10.5px"><b>Syarat &amp; Ketentuan Pengiriman:</b> <span${editableAttr('footer_note_default', 'Syarat Baku Pengiriman', footerTemplateNote)}>${S().esc(footerTemplateNote || (isEditMode ? 'Klik untuk menulis syarat pengiriman standar (mis. ED min. 2 tahun / sertakan faktur asli)...' : ''))}</span></div>` : ''}
-      ${(extraNoteText || isEditMode) ? `<div style="margin-bottom:10px;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:4px;font-size:10px;color:#334155"><b>Informasi Tambahan:</b> <span${editableAttr('custom_extra_note', 'Info Tambahan Preview', extraNoteText)}>${S().esc(extraNoteText || (isEditMode ? 'Tambahkan info tambahan bila perlu (kosongkan jika tidak dipakai)...' : ''))}</span></div>` : ''}
+      ${(footerTemplateNote || isEditMode) ? `<div style="margin-bottom:8px;padding:6px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-left:3.5px solid #64748b;border-radius:3px;font-size:10.5px"><b>Syarat &amp; Ketentuan Pengiriman:</b> <span${editableAttr('footer_note_default', 'Syarat Baku Pengiriman', footerTemplateNote, 'Klik untuk menulis syarat pengiriman standar (mis. ED min. 2 tahun / sertakan faktur asli)...')}>${S().esc(footerTemplateNote || '')}</span></div>` : ''}
+      ${(extraNoteText || isEditMode) ? `<div style="margin-bottom:10px;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:4px;font-size:10px;color:#334155"><b>Informasi Tambahan:</b> <span${editableAttr('custom_extra_note', 'Info Tambahan Preview', extraNoteText, 'Tambahkan info tambahan bila perlu (kosongkan jika tidak dipakai)...')}>${S().esc(extraNoteText || '')}</span></div>` : ''}
 
       <div style="font-size:10.5px;color:#334155;margin-bottom:16px"${editableAttr('closing_text', 'Kalimat Penutup Surat', closingText)}>${S().esc(closingText)}</div>
 
@@ -2124,13 +2181,13 @@
                               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
                             </button>
                             <div class="ons-dd-items hidden" role="menu">
-                              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.openSpDetailModal('${safeIdJs}')">Detail SP</button>
-                              ${!isEditLocked ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.openEditSpModal('${safeIdJs}')">Edit SP</button>` : ''}
-                              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.sendSpViaWa('${safeIdJs}')">Kirim WA PBF</button>
-                              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.duplicateSp('${safeIdJs}')">Duplikat SP</button>
-                              ${(!isEditLocked || isPartial) ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.markSpClosed('${safeIdJs}')">${isPartial ? 'Tutup Sisa SP (Selesai)' : 'Tandai Selesai'}</button>` : ''}
-                              ${!isEditLocked ? `<button type="button" class="ons-dd-item text-amber-600 dark:text-amber-400" role="menuitem" onclick="window.confirmCancelSp('${safeIdJs}')">Batalkan SP</button>` : ''}
-                              ${!isDeleteLocked ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.deleteSp('${safeIdJs}')">Hapus SP</button>` : ''}
+                              <button type="button" class="ons-float-item" role="menuitem" onclick="window.openSpDetailModal('${safeIdJs}')">Detail SP</button>
+                              ${!isEditLocked ? `<button type="button" class="ons-float-item" role="menuitem" onclick="window.openEditSpModal('${safeIdJs}')">Edit SP</button>` : ''}
+                              <button type="button" class="ons-float-item" role="menuitem" onclick="window.sendSpViaWa('${safeIdJs}')">Kirim WA PBF</button>
+                              <button type="button" class="ons-float-item" role="menuitem" onclick="window.duplicateSp('${safeIdJs}')">Duplikat SP</button>
+                              ${(!isEditLocked || isPartial) ? `<button type="button" class="ons-float-item" role="menuitem" onclick="window.markSpClosed('${safeIdJs}')">${isPartial ? 'Tutup Sisa SP (Selesai)' : 'Tandai Selesai'}</button>` : ''}
+                              ${!isEditLocked ? `<button type="button" class="ons-float-item is-danger text-amber-600 dark:text-amber-400" role="menuitem" onclick="window.confirmCancelSp('${safeIdJs}')">Batalkan SP</button>` : ''}
+                              ${!isDeleteLocked ? `<button type="button" class="ons-float-item is-danger text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.deleteSp('${safeIdJs}')">Hapus SP</button>` : ''}
                             </div>
                           </div>
                         </div>
@@ -2193,13 +2250,13 @@
                           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
                         </button>
                         <div class="ons-dd-items hidden" role="menu">
-                          <button type="button" class="ons-dd-item" role="menuitem" onclick="window.openSpDetailModal('${safeIdJs}')">Detail SP</button>
-                          ${!isEditLocked ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.openEditSpModal('${safeIdJs}')">Edit SP</button>` : ''}
-                          <button type="button" class="ons-dd-item" role="menuitem" onclick="window.sendSpViaWa('${safeIdJs}')">Kirim WA PBF</button>
-                          <button type="button" class="ons-dd-item" role="menuitem" onclick="window.duplicateSp('${safeIdJs}')">Duplikat SP</button>
-                          ${(!isEditLocked || isPartial) ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.markSpClosed('${safeIdJs}')">${isPartial ? 'Tutup Sisa SP (Selesai)' : 'Tandai Selesai'}</button>` : ''}
-                          ${!isEditLocked ? `<button type="button" class="ons-dd-item text-amber-600 dark:text-amber-400" role="menuitem" onclick="window.confirmCancelSp('${safeIdJs}')">Batalkan SP</button>` : ''}
-                          ${!isDeleteLocked ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.deleteSp('${safeIdJs}')">Hapus SP</button>` : ''}
+                          <button type="button" class="ons-float-item" role="menuitem" onclick="window.openSpDetailModal('${safeIdJs}')">Detail SP</button>
+                          ${!isEditLocked ? `<button type="button" class="ons-float-item" role="menuitem" onclick="window.openEditSpModal('${safeIdJs}')">Edit SP</button>` : ''}
+                          <button type="button" class="ons-float-item" role="menuitem" onclick="window.sendSpViaWa('${safeIdJs}')">Kirim WA PBF</button>
+                          <button type="button" class="ons-float-item" role="menuitem" onclick="window.duplicateSp('${safeIdJs}')">Duplikat SP</button>
+                          ${(!isEditLocked || isPartial) ? `<button type="button" class="ons-float-item" role="menuitem" onclick="window.markSpClosed('${safeIdJs}')">${isPartial ? 'Tutup Sisa SP (Selesai)' : 'Tandai Selesai'}</button>` : ''}
+                          ${!isEditLocked ? `<button type="button" class="ons-float-item is-danger text-amber-600 dark:text-amber-400" role="menuitem" onclick="window.confirmCancelSp('${safeIdJs}')">Batalkan SP</button>` : ''}
+                          ${!isDeleteLocked ? `<button type="button" class="ons-float-item is-danger text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.deleteSp('${safeIdJs}')">Hapus SP</button>` : ''}
                         </div>
                       </div>
                     </div>
@@ -2253,38 +2310,6 @@
         `}
       </div>`;
     }).join('') : '<div class="text-center py-6 text-xs" style="color:var(--ons-text-soft)">Produk tidak ditemukan.</div>';
-  }
-
-  function _syncSpDraftDomInputs(skipKey) {
-    if (typeof document === 'undefined') return;
-    if (skipKey !== 'no_sp') {
-      const noEl = document.getElementById('spDraftNoInp');
-      if (noEl) spDraftNoSp = noEl.value;
-    }
-    if (skipKey !== 'tanggal') {
-      const tglEl = document.getElementById('spDraftTglInp');
-      if (tglEl && tglEl.value) spDraftTanggal = tglEl.value;
-    }
-    if (skipKey !== 'due_date' && spDraftPayMethod !== 'TUNAI') {
-      const dueEl = document.getElementById('spDraftDueInp');
-      if (dueEl && dueEl.value) spDraftDueDate = dueEl.value;
-    }
-    if (skipKey !== 'pemesan') {
-      const pemEl = document.getElementById('spDraftPemesanInp');
-      if (pemEl) spDraftPemesan = pemEl.value;
-    }
-    if (skipKey !== 'catatan') {
-      const catEl = document.getElementById('spDraftCatatanInp');
-      if (catEl) spDraftCatatan = catEl.value;
-    }
-    if (skipKey !== 'search') {
-      const srcEl = document.getElementById('spDraftSearchInp');
-      if (srcEl) spDraftSearch = srcEl.value;
-    }
-    if (skipKey !== 'cabang_id') {
-      const cabEl = document.getElementById('spDraftCabangInp');
-      if (cabEl) spDraftCabangId = String(cabEl.value || '').trim();
-    }
   }
 
   function _getSpDraftLivePreviewCfg(virtualSp) {
@@ -2729,20 +2754,36 @@
   };
 
   function syncSpDraftDomInputs(opts) {
-    const noEl = document.getElementById('spDraftNoInp');
-    const tglEl = document.getElementById('spDraftTglInp');
-    const dueEl = document.getElementById('spDraftDueInp');
-    const pemEl = document.getElementById('spDraftPemesanInp');
-    const catEl = document.getElementById('spDraftCatatanInp');
-    const srcEl = document.getElementById('spDraftSearchInp');
-    const cabEl = document.getElementById('spDraftCabangInp');
-    if (noEl) spDraftNoSp = String(noEl.value || '').trim();
-    if (tglEl && tglEl.value) spDraftTanggal = String(tglEl.value || '').trim();
-    if (dueEl) spDraftDueDate = String(dueEl.value || '').trim();
-    if (pemEl) spDraftPemesan = String(pemEl.value || '').trim();
-    if (catEl) spDraftCatatan = String(catEl.value || '').trim();
-    if (srcEl) spDraftSearch = String(srcEl.value || '');
-    if (cabEl) spDraftCabangId = String(cabEl.value || '').trim();
+    if (typeof document === 'undefined') return;
+    const skipKey = (opts && opts.skipKey) ? String(opts.skipKey) : '';
+    if (skipKey !== 'no_sp') {
+      const noEl = document.getElementById('spDraftNoInp');
+      if (noEl) spDraftNoSp = String(noEl.value || '').trim();
+    }
+    if (skipKey !== 'tanggal') {
+      const tglEl = document.getElementById('spDraftTglInp');
+      if (tglEl && tglEl.value) spDraftTanggal = String(tglEl.value || '').trim();
+    }
+    if (skipKey !== 'due_date' && spDraftPayMethod !== 'TUNAI') {
+      const dueEl = document.getElementById('spDraftDueInp');
+      if (dueEl) spDraftDueDate = String(dueEl.value || '').trim();
+    }
+    if (skipKey !== 'pemesan') {
+      const pemEl = document.getElementById('spDraftPemesanInp');
+      if (pemEl) spDraftPemesan = String(pemEl.value || '').trim();
+    }
+    if (skipKey !== 'catatan') {
+      const catEl = document.getElementById('spDraftCatatanInp');
+      if (catEl) spDraftCatatan = String(catEl.value || '').trim();
+    }
+    if (skipKey !== 'search') {
+      const srcEl = document.getElementById('spDraftSearchInp');
+      if (srcEl) spDraftSearch = String(srcEl.value || '');
+    }
+    if (skipKey !== 'cabang_id') {
+      const cabEl = document.getElementById('spDraftCabangInp');
+      if (cabEl) spDraftCabangId = String(cabEl.value || '').trim();
+    }
     if (typeof document.querySelectorAll === 'function') {
       document.querySelectorAll('[data-sp-row][data-sp-field]').forEach((inp) => {
         const idx = Number(inp.getAttribute('data-sp-row'));
@@ -2793,6 +2834,7 @@
 
   global.reopenCreateSpModal = (savedPbf) => {
     if (savedPbf && savedPbf.id_pbf) {
+      if (String(savedPbf.id_pbf) !== String(spDraftPbfId || '')) spDraftAlamatPbf = '';
       spDraftPbfId = savedPbf.id_pbf;
       if (spDraftPayMethod !== 'TUNAI') {
         spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
@@ -2826,6 +2868,7 @@
       target_cabang_id: spDraftCabangId || '',
       id_pbf: pbf.id_pbf || spDraftPbfId || '',
       nama_pbf: pbf.nama_pbf || spDraftPbfId || 'PBF Reguler',
+      alamat_pbf: spDraftAlamatPbf || '',
       no_sp: spDraftNoSp,
       tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
       golongan_sp: spDraftGol || 'REGULER',
@@ -2856,6 +2899,7 @@
     spDraftNoSp = d.no_sp || '';
     spDraftTanggal = d.tanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     spDraftPbfId = d.id_pbf || '';
+    spDraftAlamatPbf = String(d.alamat_pbf || '').trim();
     spDraftGol = d.golongan_sp || 'REGULER';
     spDraftPayMethod = d.metode_pembayaran || 'KREDIT';
     spDraftDueDate = d.tgl_jatuh_tempo || '';
@@ -2930,6 +2974,7 @@
     spDraftNoSp = generateSpNumber(spDraftGol);
     spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
     spDraftPbfId = matchedPbf.id_pbf || '';
+    spDraftAlamatPbf = '';
     spDraftPayMethod = 'KREDIT';
     spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
     spDraftPemesan = '';
@@ -2959,6 +3004,7 @@
     spDraftNoSp = generateSpNumber('REGULER');
     spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
     spDraftPbfId = (pbfs[0] && pbfs[0].id_pbf) || '';
+    spDraftAlamatPbf = '';
     spDraftPayMethod = 'KREDIT';
     spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
     spDraftPemesan = '';
@@ -2984,6 +3030,7 @@
     spDraftNoSp = sp.no_sp || '';
     spDraftTanggal = (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
+    spDraftAlamatPbf = String(sp.alamat_pbf || '').trim();
     spDraftGol = String(sp.golongan_sp || 'REGULER').toUpperCase();
     spDraftPayMethod = String(sp.metode_pembayaran || 'KREDIT').toUpperCase();
     const normDue = S().normalizeDateIso ? S().normalizeDateIso(sp.tgl_jatuh_tempo) : sp.tgl_jatuh_tempo;
@@ -3004,12 +3051,13 @@
         return;
       }
     }
-    _syncSpDraftDomInputs(key);
+    syncSpDraftDomInputs({ skipKey: key });
     if (key === 'no_sp') spDraftNoSp = val;
     else if (key === 'tanggal') {
       spDraftTanggal = val;
       if (spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, val);
     } else if (key === 'pbf') {
+      if (String(val || '') !== String(spDraftPbfId || '')) spDraftAlamatPbf = '';
       spDraftPbfId = val;
       if (spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(val, spDraftTanggal);
     } else if (key === 'gol') {
@@ -3017,7 +3065,9 @@
       if (spDraftItems.length > 0) {
         const mismatched = spDraftItems.filter((it) => {
           const o = (S().AppState.masterObat || []).find((m) => m.id_obat === it.id_obat);
-          const itGol = o && typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp(o) : (it.golongan_bpom || 'REGULER');
+          const itGol = o && typeof global.resolveObatJenisSp === 'function'
+            ? global.resolveObatJenisSp(o)
+            : (it.jenis_sp || (typeof global.resolveObatJenisSp === 'function' ? global.resolveObatJenisSp(it) : (it.golongan_bpom || 'REGULER')));
           return itGol !== newGol;
         });
         if (mismatched.length > 0) {
@@ -3375,7 +3425,7 @@
         cabang_id: resolvedSpCabang,
         id_pbf: pbf.id_pbf,
         nama_pbf: pbf.nama_pbf,
-        alamat_pbf: pbfMetaSave.alamat || '',
+        alamat_pbf: spDraftAlamatPbf || pbfMetaSave.alamat || '',
         golongan_sp: spDraftGol || 'REGULER',
         metode_pembayaran: spDraftPayMethod || 'KREDIT',
         tgl_jatuh_tempo: spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate,
@@ -3391,7 +3441,7 @@
         ? ('Konfirmasi: Simpan perubahan Surat Pesanan (SP) untuk ' + (pbf.nama_pbf || 'PBF') + '?')
         : ('Konfirmasi: Terbitkan Surat Pesanan (SP) baru untuk ' + (pbf.nama_pbf || 'PBF') + ' (' + spDraftItems.length + ' item)?');
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmSpMsg))) return;
-      const supPinSave = await _promptSupervisorPinForSpPro(payload.golongan_sp, wasEdit ? 'Mengedit' : 'Menerbitkan');
+      const supPinSave = await _promptSupervisorPinForSpPro(existingSp ? [payload, existingSp] : payload, wasEdit ? 'Mengedit' : 'Menerbitkan');
       if (supPinSave === null) return false;
       if (supPinSave) payload.supervisor_pin = supPinSave;
       const res = await API().callApi('sp.save', payload, { isWrite: true });
@@ -3405,6 +3455,7 @@
       }
       spEditingId = '';
       spDraftCabangId = '';
+      spDraftAlamatPbf = '';
       S().closeModal();
       global.toast('Surat Pesanan ' + (res && res.item ? res.item.no_sp : '') + (wasEdit ? ' berhasil diperbarui!' : ' berhasil dibuat!'), 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -3433,6 +3484,7 @@
   };
 
   global.regenerateDraftSpNumber = () => {
+    syncSpDraftDomInputs();
     spDraftNoSp = generateSpNumber(spDraftGol);
     const noInp = document.getElementById('spDraftNoInp');
     if (noInp) noInp.value = spDraftNoSp;
@@ -3454,6 +3506,7 @@
     spDraftNoSp = generateSpNumber(spDraftGol);
     spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
+    spDraftAlamatPbf = String(sp.alamat_pbf || '').trim();
     spDraftPayMethod = String(sp.metode_pembayaran || 'KREDIT').toUpperCase();
     spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
     spDraftPemesan = (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
@@ -3487,7 +3540,7 @@
       cancelText: 'Kembali'
     });
     if (alasan === null) return;
-    const supPinCancel = await _promptSupervisorPinForSpPro(sp.golongan_sp, 'Membatalkan');
+    const supPinCancel = await _promptSupervisorPinForSpPro(sp, 'Membatalkan');
     if (supPinCancel === null) return;
     try {
       const cancelPayload = { id_sp: idSp, alasan: (alasan || '').trim() || 'Dibatalkan oleh staf apotek' };
@@ -3520,6 +3573,7 @@
       host.innerHTML = _buildSpDocSequenceHtml(sp, cfg, { _editMode: spPreviewEditOpen, _forPrint: false });
       const zoomBox = document.getElementById('spPreviewZoomBox');
       if (zoomBox && typeof zoomBox.setAttribute === 'function') zoomBox.setAttribute('style', _getSpZoomTransformStyle(cfg.paper_size));
+      _syncSpZoomSpacer();
     }
     const dirtyBanner = document.getElementById('spPreviewDirtyIndicator');
     if (dirtyBanner) dirtyBanner.classList.toggle('hidden', !spPreviewDirty);
@@ -3540,7 +3594,7 @@
     body { margin: 0; background: #e2e8f0; font-family: 'Segoe UI', Arial, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px; }
     .ons-sp-page-block { width: 100%; display: flex; flex-direction: column; align-items: center; }
     .ons-sp-page-chip { font-size: 11px; font-weight: 700; color: #334155; background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; margin-bottom: 6px; }
-    @media print { body { background: #fff; padding: 0; display: block; gap: 0; } .ons-sp-page-chip { display: none !important; } .ons-sp-page-block { display: block; margin-bottom: 0 !important; } }
+    @media print { body { background: #fff; padding: 0; display: block; gap: 0; } .ons-sp-page-chip { display: none !important; } .ons-sp-page-block { display: block; margin-bottom: 0 !important; } .ons-kop-preprinted { border: none !important; visibility: hidden !important; } }
   </style>
 </head>
 <body>
@@ -3555,7 +3609,7 @@
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     global.toast('Dokumen Surat Pesanan HTML berhasil diunduh sesuai preview terbaru.', 'ok');
   };
 
@@ -3611,8 +3665,20 @@
     const val = String(el.innerText || '').replace(/\r/g, '').trim();
     const origRendered = typeof el.getAttribute === 'function' ? el.getAttribute('data-sp-orig-rendered') : null;
     if (origRendered !== null && val === String(origRendered).replace(/\r/g, '').trim()) return;
+    const rawTmpl = typeof el.getAttribute === 'function' ? el.getAttribute('data-sp-raw-template') : '';
+    if (rawTmpl && !_spInlineTokenWarned.has(spPreviewDraftSpId + ':' + field)) {
+      _spInlineTokenWarned.add(spPreviewDraftSpId + ':' + field);
+      if (typeof global.toast === 'function') {
+        global.toast('Perhatian: edit langsung mengganti token dinamis ({{...}}) dengan teks statis. Gunakan panel editor di kiri untuk menjaga token.', 'info');
+      }
+    }
     spPreviewDraftCfg[field] = val;
     spPreviewDirty = true;
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll(`[data-sp-edit-field="${field}"]`).forEach((peer) => {
+        if (peer !== el && peer.innerText !== val) peer.innerText = val;
+      });
+    }
     const panelInp = document.getElementById('spPrevInp_' + field);
     if (panelInp && panelInp.value !== val) panelInp.value = val;
     const dirtyBanner = document.getElementById('spPreviewDirtyIndicator');
@@ -3663,6 +3729,14 @@
       }));
       finalCfg.is_reset = false;
 
+      const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
+      const needsSpClear = Boolean(parseSpPreviewOverride(sp) && hasSession && API() && typeof API().callApi === 'function');
+      let supPinClear = '';
+      if (needsSpClear) {
+        supPinClear = await _promptSupervisorPinForSpPro(sp, 'Memperbarui preview');
+        if (supPinClear === null) return;
+      }
+
       // Persist immediately locally + AppState + Cloud SHARED_APP_KV (preserve saved named presets)
       const preservedPresets = getSavedSpPresets();
       await persistSpPreviewGlobalAndPresets(finalCfg, preservedPresets);
@@ -3671,10 +3745,11 @@
       spPaperSize = finalCfg.paper_size;
       spPreviewRangkap = finalCfg.rangkap;
 
-      const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
       // If current SP previously had a custom per-SP override, sync it to match the newly promoted latest global preview
-      if (parseSpPreviewOverride(sp) && hasSession && API() && typeof API().callApi === 'function') {
-        await API().callApi('sp.save', { id_sp: idSp, preview_override_json: '' }, { isWrite: true });
+      if (needsSpClear) {
+        const clrPayload = { id_sp: idSp, preview_override_json: '' };
+        if (supPinClear) clrPayload.supervisor_pin = supPinClear;
+        await API().callApi('sp.save', clrPayload, { isWrite: true });
         sp.preview_override_json = '';
       }
 
@@ -3702,10 +3777,14 @@
         updated_by: userObj.nama || userObj.username || 'APJ/Pemilik',
         saved_version: Math.max(1, Number(curCfg.saved_version || 0) + 1)
       }));
-      const res = await API().callApi('sp.save', {
+      const supPinPrev = await _promptSupervisorPinForSpPro(sp, 'Menyimpan preview khusus');
+      if (supPinPrev === null) return;
+      const savePrevPayload = {
         id_sp: idSp,
         preview_override_json: JSON.stringify(perSpCfg)
-      }, { isWrite: true });
+      };
+      if (supPinPrev) savePrevPayload.supervisor_pin = supPinPrev;
+      const res = await API().callApi('sp.save', savePrevPayload, { isWrite: true });
       if (res && res.item) {
         sp.preview_override_json = res.item.preview_override_json || JSON.stringify(perSpCfg);
       } else {
@@ -3740,12 +3819,20 @@
       : true;
     if (!ok) return;
     try {
+      const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
+      const needsSpClear = Boolean(hasSession && API() && typeof API().callApi === 'function' && hasSpOverride);
+      let supPinReset = '';
+      if (needsSpClear) {
+        supPinReset = await _promptSupervisorPinForSpPro(sp, 'Mereset preview');
+        if (supPinReset === null) return;
+      }
       const resetMarker = { is_reset: true, updated_at: new Date().toISOString() };
       const preservedPresets = getSavedSpPresets();
       await persistSpPreviewGlobalAndPresets(resetMarker, preservedPresets);
-      const hasSession = API() && typeof API().getSession === 'function' && API().getSession() && API().getSession().token;
-      if (hasSession && API() && typeof API().callApi === 'function' && hasSpOverride) {
-        await API().callApi('sp.save', { id_sp: idSp, preview_override_json: '' }, { isWrite: true });
+      if (needsSpClear) {
+        const rstPayload = { id_sp: idSp, preview_override_json: '' };
+        if (supPinReset) rstPayload.supervisor_pin = supPinReset;
+        await API().callApi('sp.save', rstPayload, { isWrite: true });
         sp.preview_override_json = '';
       }
       const def = getSpPreviewDefaultConfig();
@@ -3887,12 +3974,15 @@
       cancelText: 'Batal'
     });
     if (!okClose) return;
+    const supPinClose = await _promptSupervisorPinForSpPro(sp, isPartial ? 'Menutup sisa' : 'Menandai selesai');
+    if (supPinClose === null) return;
     const closeReason = 'Sisa pesanan ditutup selesai manual (close-short)';
     const closeNote = (sp.catatan ? sp.catatan + ' | ' : '') + 'Ditutup selesai manual';
     try {
       const spPayload = isPartial
         ? { id_sp: sp.id_sp || idSp, status_sp: 'SELESAI_DITERIMA', sp_close_reason: closeReason }
         : { id_sp: sp.id_sp || idSp, status_sp: 'SELESAI_DITERIMA', catatan: closeNote };
+      if (supPinClose) spPayload.supervisor_pin = supPinClose;
       const res = await API().callApi('sp.save', spPayload, { isWrite: true });
       sp.status_sp = (res && res.item && res.item.status_sp) ? res.item.status_sp : 'SELESAI_DITERIMA';
       if (isPartial) {
@@ -3929,13 +4019,14 @@
     const seeCostDet = _canSeeCostPro();
     const items = parseSpItems(sp);
     const pbf = (st.supplierPbf || []).find((p) => p.id_pbf === sp.id_pbf || p.nama_pbf === sp.nama_pbf) || {};
+    const pbfMetaDet = _resolveSpPbfExtra(pbf, sp);
 
     const html = `<div class="ons-ws-modal" data-ws-custom="1">
       <div class="ons-ws-header">
         <div>
           <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Detail Surat Pesanan &mdash; ${S().esc(sp.no_sp)}</h2>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak / Preview A4</button>
           ${!isEditLocked ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-amber text-xs">Edit SP</button>` : ''}
           <button type="button" onclick="window.duplicateSp('${S().escJs(idSp)}')" class="ons-btn ons-btn-ghost text-xs">Duplikat</button>
@@ -3956,6 +4047,9 @@
           <div><span class="text-slate-500 block text-[10.5px]">No. Faktur / Tgl Terima</span><b class="font-mono-num">${S().esc(sp.no_faktur_pbf || '-')}</b>${sp.tgl_diterima ? ` <span class="text-slate-400">(${S().formatTgl(sp.tgl_diterima)})</span>` : ''}</div>
           <div><span class="text-slate-500 block text-[10.5px]">Dibuat / Pemesan</span><b>${S().esc(sp.dibuat_oleh || '-')}</b></div>
           <div class="col-span-2"><span class="text-slate-500 block text-[10.5px]">Catatan Arsip SP</span><span>${S().esc(sp.catatan || '-')}</span></div>
+          <div class="col-span-2"><span class="text-slate-500 block text-[10.5px]">Alamat PBF</span><span>${S().esc(pbfMetaDet.alamat || '-')}</span></div>
+          <div class="col-span-2"><span class="text-slate-500 block text-[10.5px]">Meta PBF (CDOB / WA / NPWP)</span><span class="font-mono-num">CDOB: <b>${S().esc(pbfMetaDet.cdob || '-')}</b> &bull; WA: <b>${S().esc(pbfMetaDet.wa || '-')}</b> &bull; NPWP: <b>${S().esc(pbfMetaDet.npwp || '-')}</b></span></div>
+          ${sp.sp_close_reason ? `<div class="col-span-2 sm:col-span-4 p-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700"><span class="text-blue-700 dark:text-blue-300 font-bold">Alasan Tutup Sisa SP:</span> <span>${S().esc(sp.sp_close_reason)}</span></div>` : ''}
         </div>
 
         <div class="ons-card p-4 space-y-2">
@@ -4199,6 +4293,7 @@
         zoomBox.setAttribute('style', _getSpZoomTransformStyle(cfg.paper_size));
         zoomBox.setAttribute('data-sp-zoom', spPreviewZoom);
       }
+      _syncSpZoomSpacer();
       if (typeof document.querySelectorAll === 'function') {
         document.querySelectorAll('.ons-sp-zoom-btn').forEach((btn) => {
           if (btn && btn.classList && typeof btn.getAttribute === 'function') {
@@ -4222,19 +4317,20 @@
       .map((id) => (st.suratPesanan || []).find((x) => x.id_sp === id))
       .filter(Boolean);
     if (!validBatch.length) return global.toast('Tidak ada Surat Pesanan dalam batch ini.', 'warn');
-    const firstCfg = getCurrentSpPreviewCfg(validBatch[0].id_sp);
-    const isA5 = firstCfg.paper_size === 'A5';
     const bodyHtml = validBatch.map((spItem, idx) => {
-      const cfgItem = resolveEffectiveSpPreviewConfig(spItem);
+      const cfgItem = (spItem.id_sp === spPreviewDraftSpId)
+        ? getCurrentSpPreviewCfg(spItem.id_sp)
+        : resolveEffectiveSpPreviewConfig(spItem);
+      const pageRule = cfgItem.paper_size === 'A5' ? 'page:spA5;' : 'page:spA4;';
       const seq = _buildSpDocSequenceHtml(spItem, cfgItem, { _editMode: false, _forPrint: true });
-      return `<div style="${idx < validBatch.length - 1 ? 'page-break-after:always;' : ''}">${seq}</div>`;
+      return `<div style="${pageRule}${idx < validBatch.length - 1 ? 'page-break-after:always;' : ''}">${seq}</div>`;
     }).join('');
-    const pageSizeCss = isA5 ? 'size:A5 portrait;margin:8mm;' : 'size:A4 portrait;margin:10mm;';
-    const html = `<style>@page{${pageSizeCss}}@media print{body{margin:0;background:#fff;}.ons-kop-preprinted{border:none !important;visibility:hidden !important;}}</style>${bodyHtml}`;
+    const html = `<style>@page spA4{size:A4 portrait;margin:10mm;}@page spA5{size:A5 portrait;margin:8mm;}@media print{body{margin:0;background:#fff;}.ons-kop-preprinted{border:none !important;visibility:hidden !important;}}</style>${bodyHtml}`;
     S().printHtmlZone(html);
   };
 
   global.openSpA4PreviewModal = (idSp, opts) => {
+    if (typeof global.closeOnsFloatMenu === 'function') global.closeOnsFloatMenu();
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Data Surat Pesanan tidak ditemukan.', 'warn');
@@ -4266,8 +4362,10 @@
     if (modalWasMissing) {
       spPreviewEditOpen = false;
       spSelectedPresetId = '';
+      _spInlineTokenWarned.clear();
     }
     if (spPreviewDraftSpId !== idSp || !spPreviewDraftCfg || modalWasMissing) {
+      _spInlineTokenWarned.clear();
       spPreviewDraftSpId = idSp;
       spPreviewDraftCfg = resolveEffectiveSpPreviewConfig(sp);
       spPreviewDirty = false;
@@ -4331,23 +4429,23 @@
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
             </button>
             <div class="ons-dd-items hidden" role="menu">
-              ${seeCostPrev ? `<label class="ons-dd-item flex items-center gap-2 cursor-pointer" onclick="event.stopPropagation()">
+              ${seeCostPrev ? `<label class="ons-float-item flex items-center gap-2 cursor-pointer" onclick="event.stopPropagation()">
                 <input type="checkbox" ${cfg.show_price ? 'checked' : ''} onchange="window.toggleSpA4PricePreview('${safeIdJs}', this.checked)"/>
                 <span>Tampilkan Estimasi Harga</span>
               </label>` : ''}
-              <label class="ons-dd-item flex items-center gap-2 cursor-pointer" onclick="event.stopPropagation()">
+              <label class="ons-float-item flex items-center gap-2 cursor-pointer" onclick="event.stopPropagation()">
                 <input type="checkbox" ${cfg.hide_kop ? 'checked' : ''} onchange="window.toggleSpHideKopPreview('${safeIdJs}', this.checked)"/>
                 <span>Kop Pre-Printed (Sembunyikan Kop)</span>
               </label>
-              <div class="ons-dd-sep" style="border-top:1px solid var(--ons-border);margin:4px 0"></div>
-              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.downloadSpDocument('${safeIdJs}')">Unduh HTML</button>
-              ${!isEditLocked ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.openEditSpModal('${safeIdJs}')">Edit Isi SP</button>` : ''}
-              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.duplicateSp('${safeIdJs}')">Duplikat SP</button>
-              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.sendSpViaWa('${safeIdJs}')">Kirim WA PBF</button>
-              ${sttUp === 'DITERIMA_SEBAGIAN' ? `<button type="button" class="ons-dd-item text-emerald-700 dark:text-emerald-400" role="menuitem" onclick="window.markSpClosed('${safeIdJs}')">Tutup Sisa SP (Selesai)</button>` : ''}
-              ${!done && !isBatal ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${safeIdJs}')">Barang Tiba &rarr; Terima Faktur</button>` : ''}
-              ${!isEditLocked ? `<button type="button" class="ons-dd-item text-amber-600 dark:text-amber-400" role="menuitem" onclick="window.confirmCancelSp('${safeIdJs}')">Batalkan SP</button>` : ''}
-              ${!isDeleteLocked ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.deleteSp('${safeIdJs}')">Hapus SP</button>` : ''}
+              <div class="ons-float-sep"></div>
+              <button type="button" class="ons-float-item" role="menuitem" onclick="window.downloadSpDocument('${safeIdJs}')">Unduh HTML</button>
+              ${!isEditLocked ? `<button type="button" class="ons-float-item" role="menuitem" onclick="window.openEditSpModal('${safeIdJs}')">Edit Isi SP</button>` : ''}
+              <button type="button" class="ons-float-item" role="menuitem" onclick="window.duplicateSp('${safeIdJs}')">Duplikat SP</button>
+              <button type="button" class="ons-float-item" role="menuitem" onclick="window.sendSpViaWa('${safeIdJs}')">Kirim WA PBF</button>
+              ${sttUp === 'DITERIMA_SEBAGIAN' ? `<button type="button" class="ons-float-item text-emerald-700 dark:text-emerald-400" role="menuitem" onclick="window.markSpClosed('${safeIdJs}')">Tutup Sisa SP (Selesai)</button>` : ''}
+              ${!done && !isBatal ? `<button type="button" class="ons-float-item" role="menuitem" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${safeIdJs}')">Barang Tiba &rarr; Terima Faktur</button>` : ''}
+              ${!isEditLocked ? `<button type="button" class="ons-float-item is-danger text-amber-600 dark:text-amber-400" role="menuitem" onclick="window.confirmCancelSp('${safeIdJs}')">Batalkan SP</button>` : ''}
+              ${!isDeleteLocked ? `<button type="button" class="ons-float-item is-danger text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.deleteSp('${safeIdJs}')">Hapus SP</button>` : ''}
             </div>
           </div>
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs ons-modal-close">Tutup</button>
@@ -4397,6 +4495,7 @@
       </div>
     </div>`;
     S().openModal(modalHtml, 'full');
+    if (typeof setTimeout === 'function') setTimeout(_syncSpZoomSpacer, 0);
   };
 
   global.deleteSp = (idSp) => withProLock('deleteSp:' + idSp, async () => {
@@ -4417,7 +4516,7 @@
       cancelText: 'Tidak'
     });
     if (!confirmed) return;
-    const supPinDel = await _promptSupervisorPinForSpPro(sp.golongan_sp, 'Menghapus');
+    const supPinDel = await _promptSupervisorPinForSpPro(sp, 'Menghapus');
     if (supPinDel === null) return;
 
     try {
@@ -4425,10 +4524,20 @@
       if (supPinDel) delPayload.supervisor_pin = supPinDel;
       await API().callApi('sp.delete', delPayload, { isWrite: true });
       spSelectedIds.delete(idSp);
+      const wasInBatch = spPreviewBatchIds.includes(idSp);
+      spPreviewBatchIds = spPreviewBatchIds.filter((bid) => bid !== idSp);
       global.toast(`Surat Pesanan ${sp.no_sp || idSp} berhasil dihapus.`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
       if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
       else global.renderActiveView();
+      const modalStillOpen = typeof document !== 'undefined' && Boolean(document.getElementById('spPreviewModalRoot'));
+      if (modalStillOpen && wasInBatch && spPreviewBatchIds.length > 0) {
+        const nextId = spPreviewBatchIds.find((bid) => (S().AppState.suratPesanan || []).some((x) => x.id_sp === bid));
+        if (nextId) {
+          global.openSpA4PreviewModal(nextId, { preserveBatch: true });
+          return;
+        }
+      }
       if (typeof S().closeModal === 'function' && (typeof S().isModalOpen !== 'function' || S().isModalOpen())) S().closeModal();
     } catch (e) {
       global.toast('Gagal menghapus Surat Pesanan: ' + e.message, 'err');
@@ -4458,19 +4567,27 @@
       cancelText: 'Tidak'
     });
     if (!confirmed) return;
+    const supPinBulk = await _promptSupervisorPinForSpPro(selectedList, 'Menghapus massal');
+    if (supPinBulk === null) return;
 
     let successCount = 0;
+    let firstErrMsg = '';
     for (const sp of selectedList) {
       try {
-        await API().callApi('sp.delete', { id_sp: sp.id_sp }, { isWrite: true });
+        const delPayload = { id_sp: sp.id_sp };
+        if (supPinBulk) delPayload.supervisor_pin = supPinBulk;
+        await API().callApi('sp.delete', delPayload, { isWrite: true });
         spSelectedIds.delete(sp.id_sp);
+        spPreviewBatchIds = spPreviewBatchIds.filter((bid) => bid !== sp.id_sp);
         successCount++;
       } catch (err) {
+        if (!firstErrMsg) firstErrMsg = (err && err.message) ? String(err.message) : String(err || 'Gagal hapus');
         console.error('Failed to delete SP:', sp.id_sp, err);
       }
     }
     const delTone = successCount === 0 ? 'err' : (successCount < selectedList.length ? 'warn' : 'ok');
-    global.toast(`${successCount} dari ${selectedList.length} Surat Pesanan berhasil dihapus.`, delTone);
+    const errSuffix = (successCount < selectedList.length && firstErrMsg) ? ` (${firstErrMsg})` : '';
+    global.toast(`${successCount} dari ${selectedList.length} Surat Pesanan berhasil dihapus.${errSuffix}`, delTone);
     await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
     else global.renderActiveView();
@@ -4849,6 +4966,7 @@
     spDraftCabangId = '';
     spDraftTanggal = '';
     spDraftPbfId = '';
+    spDraftAlamatPbf = '';
     spDraftGol = 'REGULER';
     spDraftNoSp = generateSpNumber('REGULER');
     spDraftPayMethod = 'KREDIT';
@@ -4877,6 +4995,7 @@
       spDraftCabangId,
       spDraftTanggal,
       spDraftPbfId,
+      spDraftAlamatPbf,
       spDraftGol,
       spDraftNoSp,
       spDraftPayMethod,
@@ -4904,6 +5023,7 @@
       spDraftCabangId = snap.spDraftCabangId || '';
       spDraftTanggal = snap.spDraftTanggal;
       spDraftPbfId = snap.spDraftPbfId;
+      spDraftAlamatPbf = snap.spDraftAlamatPbf || '';
       spDraftGol = snap.spDraftGol;
       spDraftNoSp = snap.spDraftNoSp;
       spDraftPayMethod = snap.spDraftPayMethod;

@@ -5178,7 +5178,7 @@
         if (!nama) continue;
         try {
           if (k === 'supplier') {
-            const res = await API().callApi('pbf.save', { id_pbf: '', nama_pbf: nama, kontak_wa: cols[1] || '', email_pbf: cols[2] || '', status_pbf: 'AKTIF', lead_time_hari: 2, termin_hari: Math.max(0, Number(cols[4] || 30)), skor_sla: 95 }, { isWrite: true });
+            const res = await API().callApi('pbf.save', { id_pbf: '', nama_pbf: nama, kontak_wa: cols[1] || '', email_pbf: cols[2] || '', alamat_pbf: String(cols[3] || '').trim(), status_pbf: 'AKTIF', lead_time_hari: 2, termin_hari: Math.max(0, Number(cols[4] || 30)), skor_sla: 95 }, { isWrite: true });
             pendingExtras.push({ id: _resolveSavedEntityId(res, 'id_pbf', ''), nama, rec: { alamat: cols[3] || '', min_order: Math.max(0, Number(cols[5] || 0)) } });
           } else if (k === 'dokter') {
             const res = await API().callApi('dokter.save', { id_dokter: '', nama_dokter: nama, spesialisasi: cols[1] || 'Dokter Umum', no_sip: cols[2] || '-', faskes_klinik: cols[4] || '-', no_wa: cols[5] || '', status_dokter: 'AKTIF' }, { isWrite: true });
@@ -14643,6 +14643,11 @@
     _supplierModalOpts = (opts && typeof opts === 'object') ? Object.assign({}, opts, { _savedDone: false }) : null;
     const existing = S().AppState.supplierPbf.find((p) => p.id_pbf === idPbf);
     const ex = existing ? _getExtraRecord(SUPPLIER_EXTRA_KEY, existing.id_pbf, existing.nama_pbf) : {};
+    const pbfAlamatVal = existing
+      ? (existing.alamat_pbf !== undefined && existing.alamat_pbf !== null
+        ? String(existing.alamat_pbf)
+        : String(existing.alamat || ex.alamat || ''))
+      : '';
     S().openModal(`<div class="p-6 space-y-4 text-xs">
       <div class="flex justify-between items-center pb-2 border-b" style="border-color:var(--ons-border)">
         <h3 class="font-bold text-base">${existing ? 'Edit Supplier PBF: ' + S().esc(existing.nama_pbf) : 'Tambah Supplier'}</h3>
@@ -14650,7 +14655,7 @@
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label class="font-semibold block mb-1">Nama Supplier PBF *</label><input id="pbfNamaInp" class="ons-input" value="${S().esc(existing ? existing.nama_pbf : '')}" placeholder="Contoh: PT Enseval Putera Megatrading"/></div>
-        <div><label class="font-semibold block mb-1">Kode Sertifikat CDOB</label><input id="pbfCdobInp" class="ons-input font-mono-num" value="${S().esc(existing ? existing.kode_cdob : 'CDOB-PBF-')}"/></div>
+        <div><label class="font-semibold block mb-1">Kode Sertifikat CDOB</label><input id="pbfCdobInp" class="ons-input font-mono-num" value="${S().esc(existing ? (existing.kode_cdob || '') : '')}" placeholder="Contoh: CDOB-PBF-001"/></div>
         <div><label class="font-semibold block mb-1">NPWP Perusahaan</label><input id="pbfNpwpInp" class="ons-input font-mono-num" value="${S().esc(existing ? existing.npwp_pbf : '-')}"/></div>
         <div><label class="font-semibold block mb-1">Kontak WhatsApp Sales PBF</label><input id="pbfWaInp" class="ons-input font-mono-num" value="${S().esc(existing ? existing.kontak_wa : '62811')}"/></div>
         <div><label class="font-semibold block mb-1">Email Order PBF</label><input id="pbfEmailInp" class="ons-input" value="${S().esc(existing ? existing.email_pbf : '')}" placeholder="order@pbf.co.id"/></div>
@@ -14664,7 +14669,7 @@
         <div><label class="font-semibold block mb-1">Tempo Pembayaran Kredit / TOP (Hari)</label><input id="pbfTerminInp" type="number" min="0" class="ons-input font-mono-num" value="${existing ? existing.termin_hari : 30}"/></div>
         <div><label class="font-semibold block mb-1">Minimal Order (Rp)</label><input id="pbfMinOrderInp" type="number" min="0" class="ons-input font-mono-num" value="${Number(ex.min_order || 0)}"/></div>
         <div><label class="font-semibold block mb-1">Skor SLA Kinerja (%)</label><input id="pbfSlaInp" type="number" min="0" max="100" class="ons-input font-mono-num" value="${existing ? existing.skor_sla : 96}"/></div>
-        <div class="sm:col-span-2"><label class="font-semibold block mb-1">Alamat Supplier / Gudang PBF</label><input id="pbfAlamatInp" class="ons-input" value="${S().esc(ex.alamat || (existing && (existing.alamat_pbf || existing.alamat)) || '')}" placeholder="Jl. ..."/></div>
+        <div class="sm:col-span-2"><label class="font-semibold block mb-1">Alamat Supplier / Gudang PBF</label><input id="pbfAlamatInp" class="ons-input" value="${S().esc(pbfAlamatVal)}" placeholder="Jl. ..."/></div>
       </div>
       <div class="flex justify-end gap-2">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
@@ -15747,12 +15752,12 @@
                   <td class="font-mono-num text-xs">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')}</td>
                   <td class="text-xs font-medium">${S().esc(sp.nama_pbf || '-')}</td>
                   <td><span class="ons-badge ons-badge-indigo text-[10px]">${S().esc(sp.golongan_sp || 'REGULER')}</span></td>
-                  <td><span class="ons-badge ${sp.status_sp === 'SELESAI' ? 'ons-badge-emerald' : 'ons-badge-amber'} text-[10px]">${S().esc(sp.status_sp || 'MENUNGGU')}</span></td>
+                  <td><span class="ons-badge ${String(sp.status_sp || '').toUpperCase() === 'SELESAI_DITERIMA' ? 'ons-badge-emerald' : 'ons-badge-amber'} text-[10px]">${S().esc(sp.status_sp || 'MENUNGGU')}</span></td>
                   <td class="text-right">
                     <div class="flex items-center justify-end gap-1.5">
                       <button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openSpDetailModal === 'function' ? window.openSpDetailModal('${S().escJs(sp.id_sp)}') : null">Detail</button>
                       ${!['SELESAI_DITERIMA', 'DITERIMA_SEBAGIAN', 'DIBATALKAN'].includes(String(sp.status_sp || '').toUpperCase()) ? `<button type="button" class="ons-btn ons-btn-ghost text-xs py-1 px-2" onclick="event.stopPropagation(); typeof window.openEditSpModal === 'function' ? window.openEditSpModal('${S().escJs(sp.id_sp)}') : null">Edit SP</button>` : ''}
-                      <button type="button" class="ons-btn text-xs py-1 px-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold border border-rose-200 dark:border-rose-800" onclick="event.stopPropagation(); typeof window.deleteSp === 'function' ? window.deleteSp('${S().escJs(sp.id_sp)}') : null">Hapus</button>
+                      ${!['SELESAI_DITERIMA', 'DITERIMA_SEBAGIAN'].includes(String(sp.status_sp || '').toUpperCase()) ? `<button type="button" class="ons-btn text-xs py-1 px-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold border border-rose-200 dark:border-rose-800" onclick="event.stopPropagation(); typeof window.deleteSp === 'function' ? window.deleteSp('${S().escJs(sp.id_sp)}') : null">Hapus</button>` : ''}
                     </div>
                   </td>
                 </tr>
@@ -23108,7 +23113,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.185.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.186.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.185.0"/>
+  <meta name="application-version" content="v18.186.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.185.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.186.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.185.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.185.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.186.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.186.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.185.0"></script>
-  <script src="./js/config.js?v=18.185.0"></script>
-  <script src="./js/struk-engine.js?v=18.185.0"></script>
-  <script src="./js/api-turbo.js?v=18.185.0"></script>
-  <script src="./js/store.js?v=18.185.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.185.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.186.0"></script>
+  <script src="./js/config.js?v=18.186.0"></script>
+  <script src="./js/struk-engine.js?v=18.186.0"></script>
+  <script src="./js/api-turbo.js?v=18.186.0"></script>
+  <script src="./js/store.js?v=18.186.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.186.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -5065,6 +5065,7 @@
         if (_activeFloatTrigger) {
           _activeFloatTrigger.classList.remove('is-open', 'ons-dd-active');
           _activeFloatTrigger.removeAttribute('data-dropdown-open');
+          _activeFloatTrigger.setAttribute('aria-expanded', 'false');
         }
         _activeFloatTrigger = null;
       };
@@ -5086,11 +5087,14 @@
 
         btnEl.classList.add('is-open', 'ons-dd-active');
         btnEl.setAttribute('data-dropdown-open', 'true');
+        btnEl.setAttribute('aria-haspopup', 'menu');
+        btnEl.setAttribute('aria-expanded', 'true');
         _activeFloatTrigger = btnEl;
 
         const portal = document.createElement('div');
         portal.id = 'onsFloatingMenuPortal';
         portal.className = 'ons-float-menu';
+        portal.setAttribute('role', 'menu');
         portal.innerHTML = src.innerHTML;
         portal.addEventListener('click', (e) => {
           const clickedBtn = e.target && e.target.closest('button, a');
@@ -5118,6 +5122,10 @@
         portal.style.left = Math.round(left) + 'px';
         portal.style.top = Math.round(top) + 'px';
         portal.style.maxHeight = maxH + 'px';
+        const firstFocus = portal.querySelector('button:not(:disabled), a[href], input:not(:disabled)');
+        if (firstFocus && typeof firstFocus.focus === 'function') {
+          try { firstFocus.focus({ preventScroll: true }); } catch (_) {}
+        }
       };
 
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
@@ -5128,8 +5136,20 @@
           window.closeOnsFloatMenu();
         });
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') window.closeOnsFloatMenu();
+          if (e.key === 'Escape') {
+            const prevTrigger = _activeFloatTrigger;
+            window.closeOnsFloatMenu();
+            if (prevTrigger && typeof prevTrigger.focus === 'function' && (!document.body || document.body.contains(prevTrigger))) {
+              try { prevTrigger.focus({ preventScroll: true }); } catch (_) {}
+            }
+          }
         });
+        document.addEventListener('scroll', (e) => {
+          const p = document.getElementById('onsFloatingMenuPortal');
+          if (!p) return;
+          if (e && e.target && (e.target === p || (typeof p.contains === 'function' && p.contains(e.target)))) return;
+          window.closeOnsFloatMenu();
+        }, true);
       }
       window.addEventListener('resize', () => {
         if (typeof window.closeOnsFloatMenu === 'function') window.closeOnsFloatMenu();
@@ -5221,10 +5241,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.185.0):
+       * Lazy Module Loader ERP (v18.186.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.185.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.186.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -6413,7 +6433,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.185.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.186.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

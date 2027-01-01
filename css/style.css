@@ -3174,7 +3174,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.185.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.186.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12758,7 +12758,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.185.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.186.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12797,7 +12797,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.185.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.186.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13664,4 +13664,136 @@ html.dark .ons-pos-hist-card.is-retur {
 html.dark .ons-pos-hist-rekap-tile {
   background: #162033;
   border-color: rgba(51, 65, 85, 0.78);
+}
+
+/* ==========================================================================
+   v18.186.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   ========================================================================== */
+.ons-dd-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.56rem 0.8rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: #1E293B;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  min-height: 36px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.ons-dd-item:hover,
+.ons-dd-item:focus-visible {
+  background: rgba(29, 78, 216, 0.08);
+  color: #1D4ED8;
+  outline: none;
+}
+html.dark .ons-dd-item {
+  color: #E2E8F0;
+}
+html.dark .ons-dd-item:hover,
+html.dark .ons-dd-item:focus-visible {
+  background: rgba(59, 130, 246, 0.16);
+  color: #93C5FD;
+}
+.ons-dd-sep,
+.ons-float-sep {
+  height: 1px;
+  margin: 0.35rem 0.45rem;
+  background: #E2E8F0;
+  border: 0;
+}
+html.dark .ons-dd-sep,
+html.dark .ons-float-sep {
+  background: rgba(51, 65, 85, 0.85);
+}
+label.ons-float-item,
+label.ons-dd-item {
+  user-select: none;
+}
+label.ons-float-item input[type="checkbox"],
+label.ons-dd-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: #1D4ED8;
+}
+.ons-float-item.is-danger {
+  color: #DC2626;
+}
+html.dark .ons-float-item.is-danger {
+  color: #FDA4AF;
+}
+html.dark .ons-float-item.is-danger:hover {
+  background: rgba(244, 63, 94, 0.16);
+  color: #FECDD3;
+}
+
+/* SP Inline Edit Empty Placeholder (prevents helper prose from polluting innerText) */
+[contenteditable="true"][data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  color: #94A3B8;
+  font-style: italic;
+  pointer-events: none;
+}
+
+/* SP Paper Sheet class parity + responsive mobile FIT & zoom safety */
+.ons-sp-live-paper-scale .ons-sp-paper-sheet {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: auto !important;
+  padding: 16px 18px !important;
+  box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.18) !important;
+  border-radius: 6px;
+}
+.ons-sp-paper-zoom[data-sp-zoom="FIT"] .ons-sp-paper-sheet {
+  max-width: min(794px, 100%);
+}
+.ons-sp-paper-zoom {
+  transform-origin: top left;
+}
+@media (max-width: 479.98px) {
+  .ons-sp-paper-zoom[data-sp-zoom="FIT"] .ons-sp-paper-sheet {
+    padding: 12px 10px !important;
+    font-size: 11px !important;
+  }
+  .ons-sp-paper-zoom[data-sp-zoom="FIT"] .ons-sp-paper-sheet table {
+    font-size: 10px !important;
+  }
+}
+
+/* Mobile 40px tap targets for icon buttons, search clear button & dosage pill ring margin */
+@media (max-width: 767.98px) {
+  #mainViewSlot .ons-btn.ons-btn-icon,
+  .ons-modal-box .ons-btn.ons-btn-icon {
+    min-width: 40px !important;
+    min-height: 40px !important;
+  }
+  #posHistClearBtn,
+  #posReturClearBtn,
+  #posTertolakClearBtn {
+    min-width: 34px;
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #posHistClearBtn.hidden,
+  #posReturClearBtn.hidden,
+  #posTertolakClearBtn.hidden {
+    display: none;
+  }
+}
+@media (max-width: 639.98px) {
+  .ons-dosage-catbar {
+    padding-left: 4px;
+    padding-right: 4px;
+    padding-top: 2px;
+  }
 }

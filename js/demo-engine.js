@@ -226,7 +226,8 @@
       retur_pbf: [],
       lost_sales: [],
       kw_counter: 1,
-      doc_counter: 1
+      doc_counter: 1,
+      doc_counters_by_key: {}
     };
   }
 
@@ -292,8 +293,8 @@
       { id_beli: 'BLI-DEMO-02', no_sp: 'SP/ONS-01/REG/002', jenis_sp: 'REGULER', no_faktur_pbf: 'FK-ENS-5501', tgl_faktur: todayStr, tgl_jatuh_tempo: dueStr, id_pbf: 'PBF-02', cabang_id: 'ONS-01', total_bruto: 96000, diskon_pbf: 0, ppn_masukan: 10560, netto_hutang: 106560, sisa_hutang: 106560, status_bayar: 'BELUM_LUNAS', status_bar: 'TIDAK', catatan: 'Kredit 30 hari PBF Enseval', jenis_penerimaan: 'REGULER' }
     ];
     db.surat_pesanan = [
-      { id_sp: 'SP-DEMO-01', no_sp: 'SP/ONS-01/REG/001', tanggal: yesterdayStr, cabang_id: 'ONS-01', id_pbf: 'PBF-01', nama_pbf: 'PT Bina San Prima', golongan_sp: 'REGULER', metode_pembayaran: 'TRANSFER', tgl_jatuh_tempo: dueStr, items_json: JSON.stringify([{ id_obat: 'OBT-001', nama_dagang: 'Amoxicillin Trihydrate 500mg', qty: 1, satuan: 'Box', hpp_estimasi: 48000 }]), estimasi_total: 244755, status_sp: 'DITERIMA', no_faktur_pbf: 'FK-BSP-9104', tgl_diterima: yesterdayStr, dibuat_oleh: 'Apoteker Penanggung Jawab', catatan: 'Pengadaan rutin antibiotik', updated_at: now },
-      { id_sp: 'SP-DEMO-02', no_sp: 'SP/ONS-01/NAR/001', tanggal: todayStr, cabang_id: 'ONS-01', id_pbf: 'PBF-03', nama_pbf: 'PT Kimia Farma Trading & Dist', golongan_sp: 'NARKOTIKA', metode_pembayaran: 'TEMPO', tgl_jatuh_tempo: dueStr, items_json: JSON.stringify([{ id_obat: 'OBT-006', nama_dagang: 'Codeine Phosphate 10mg', qty: 40, satuan: 'Tablet', hpp_estimasi: 2300 }]), estimasi_total: 92000, status_sp: 'TERBIT', dibuat_oleh: 'Apoteker Penanggung Jawab', catatan: 'Khusus sediaan narkotika CDOB', updated_at: now }
+      { id_sp: 'SP-DEMO-01', no_sp: 'SP/ONS-01/REG/001', tanggal: yesterdayStr, cabang_id: 'ONS-01', id_pbf: 'PBF-01', nama_pbf: 'PT Bina San Prima', golongan_sp: 'REGULER', metode_pembayaran: 'TRANSFER', tgl_jatuh_tempo: dueStr, items_json: JSON.stringify([{ id_obat: 'OBT-001', nama_dagang: 'Amoxicillin Trihydrate 500mg', qty: 1, satuan: 'Box', hpp_terakhir: 48000, hpp_unit: 48000 }]), estimasi_total: 244755, status_sp: 'SELESAI_DITERIMA', no_faktur_pbf: 'FK-BSP-9104', tgl_diterima: yesterdayStr, dibuat_oleh: 'Apoteker Penanggung Jawab', catatan: 'Pengadaan rutin antibiotik', updated_at: now },
+      { id_sp: 'SP-DEMO-02', no_sp: 'SP/ONS-01/NAR/001', tanggal: todayStr, cabang_id: 'ONS-01', id_pbf: 'PBF-03', nama_pbf: 'PT Kimia Farma Trading & Dist', golongan_sp: 'NARKOTIKA', metode_pembayaran: 'TEMPO', tgl_jatuh_tempo: dueStr, items_json: JSON.stringify([{ id_obat: 'OBT-006', nama_dagang: 'Codeine Phosphate 10mg', qty: 40, satuan: 'Tablet', hpp_terakhir: 2300, hpp_unit: 2300 }]), estimasi_total: 92000, status_sp: 'TERBIT', dibuat_oleh: 'Apoteker Penanggung Jawab', catatan: 'Khusus sediaan narkotika CDOB', updated_at: now }
     ];
     db.penjualan = [
       { id_transaksi: 'TRX-DEMO-01', no_invoice: 'INV-DEMO-001', tanggal: yesterdayStr + 'T10:15:00Z', cabang_id: 'ONS-01', shift_id: 'SHF-DEMO-01', kasir_id: 'USR-003', channel: 'KASIR_OFFLINE', id_member: 'MBR-001', pelanggan_nama: 'Tn. Bambang Suryono', metode_bayar: 'TUNAI', subtotal: 26700, diskon_total: 0, pajak_ppn: 0, grand_total: 26700, tunai_diterima: 30000, kembalian: 3300, total_hpp: 15800, estimasi_margin: 10900, poin_didapat: 26, status_trx: 'LUNAS', catatan: 'Penjualan reguler resep' },
@@ -2873,7 +2874,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.186.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -3586,7 +3587,7 @@
         branch_stock_compare: hasBootPerm('gudang:transfer') ? _computeBranchCompareDemo(db, '') : null,
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.186.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -5413,7 +5414,9 @@
       if (!isUpdate) db.doc_counter = (db.doc_counter || 13) + 1;
       const noSp = String(d.no_sp || (existing && existing.no_sp) || ('SP/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + witaToday.slice(5, 7) + '/' + witaToday.slice(0, 4))).trim();
       const namaPbf = (pbf && pbf.nama_pbf) || reqPbfName || reqPbfId;
-      const alamatPbf = String(d.alamat_pbf || (pbf && (pbf.alamat_pbf || pbf.alamat)) || (existing && existing.alamat_pbf) || '').trim();
+      const alamatPbf = (d && d.alamat_pbf !== undefined)
+        ? String(d.alamat_pbf === null ? '' : d.alamat_pbf).trim()
+        : String((existing && existing.alamat_pbf) || (pbf && (pbf.alamat_pbf || pbf.alamat)) || '').trim();
       const golSp = String(d.golongan_sp || (existing && existing.golongan_sp) || 'REGULER').toUpperCase();
       _assertDemoSpSupvForRegulated(golSp);
 
@@ -5504,6 +5507,7 @@
             TANGGAL: isoToday,
             GOLONGAN_SP: golSp,
             NAMA_PBF: namaPbf,
+            ALAMAT_PBF: String(alamatPbf || (pbf && (pbf.alamat_pbf || pbf.alamat)) || '').trim() || '-',
             DAFTAR_OBAT: spItems.map((it, idx) => {
               const q = Number(it.qty || it.qty_pesan || it.qty_order || 0);
               const f = Math.max(1, Number(it.faktor_konversi || 1));
@@ -5614,9 +5618,14 @@
       if (existingStCancel === 'SELESAI_DITERIMA' || existingStCancel === 'DITERIMA_SEBAGIAN') {
         throw new Error('Surat Pesanan berstatus ' + existingStCancel + ' tidak dapat dibatalkan.');
       }
+      const alasanBatal = String((d && d.alasan) || 'Dibatalkan oleh staf apotek');
+      const curCatatanSp = String(existing.catatan || '').trim();
+      const batalNoteSp = 'Batal: ' + alasanBatal;
       existing.status_sp = 'DIBATALKAN';
-      existing.alasan_batal = String(d.alasan || 'Dibatalkan oleh staf apotek');
+      existing.alasan_batal = alasanBatal;
       existing.tgl_batal = isoToday;
+      existing.catatan = curCatatanSp ? (curCatatanSp.includes(batalNoteSp) ? curCatatanSp : (curCatatanSp + ' | ' + batalNoteSp)) : batalNoteSp;
+      existing.updated_at = nowIso;
       db.audit_log.unshift({
         id_audit: 'AUD-' + Date.now(),
         timestamp: nowIso,
@@ -5630,7 +5639,7 @@
       });
       db.epoch++;
       saveDb(db);
-      return { success: true, item: maskRow(existing, role, 'SURAT_PESANAN') };
+      return { success: true, id_sp: existing.id_sp, status_sp: 'DIBATALKAN', item: maskRow(existing, role, 'SURAT_PESANAN') };
     }
 
     if (action === 'sp.delete') {
@@ -5788,6 +5797,9 @@
         }
       });
       const tglFakturNorm = tglFakturIn || isoToday;
+      const mutasiTsDemo = (tglFakturNorm && /^\d{4}-\d{2}-\d{2}$/.test(tglFakturNorm) && tglFakturNorm < witaToday)
+        ? new Date(tglFakturNorm + 'T04:00:00Z').toISOString()
+        : nowIso;
       const rawTglTerimaDemo = String((d && d.tgl_terima) || '').trim();
       const tglTerimaNorm = rawTglTerimaDemo ? (_normalizeDateIsoDemo(rawTglTerimaDemo) || rawTglTerimaDemo.slice(0, 10)) : tglFakturNorm;
       const tglJtNorm = _normalizeDateIsoDemo(d.tgl_jatuh_tempo) || tglFakturNorm;
@@ -5903,7 +5915,7 @@
           newBatches.push(bNew);
           const inMutRow = {
             id_mutasi: 'MSK-' + Date.now() + i,
-            timestamp: nowIso, cabang_id: cabFak, id_obat: it.id_obat, nama_dagang: (obat && obat.nama_dagang) || it.id_obat,
+            timestamp: mutasiTsDemo, cabang_id: cabFak, id_obat: it.id_obat, nama_dagang: (obat && obat.nama_dagang) || it.id_obat,
             id_batch: batchId, no_batch: bNew.no_batch, tgl_kadaluarsa: bNew.tgl_kadaluarsa,
             jenis_mutasi: isKonsinyasi ? 'KONSINYASI_MASUK' : 'PEMBELIAN_PBF', qty_ubah: qtyBase, stok_akhir: qtyBase,
             referensi_id: d.no_faktur_pbf, user_id: userId, catatan: (isKonsinyasi ? 'Terima Titip Jual Konsinyasi ' : 'Terima Faktur PBF ') + (d.id_pbf || '') + (noSp !== '-' ? ' (SP: ' + noSp + ')' : '') + (isBonusItem ? ' [BONUS]' : '')
@@ -6069,12 +6081,16 @@
       const touched = [];
       const canceledBatchIds = [];
       const cancelMutasi = [];
+      const fakturTglCancDemo = _normalizeDateIsoDemo(f.tgl_faktur) || '';
+      const cancelMutasiTsDemo = (fakturTglCancDemo && /^\d{4}-\d{2}-\d{2}$/.test(fakturTglCancDemo) && fakturTglCancDemo < witaToday)
+        ? new Date(fakturTglCancDemo + 'T04:00:00Z').toISOString()
+        : nowIso;
       activeBatches.forEach((b) => {
         if (b.id_batch) canceledBatchIds.push(String(b.id_batch));
         const qtyBefore = Math.max(0, Number(b.qty_sisa || 0));
         if (qtyBefore > 0) {
           const mutEntry = {
-            id_mutasi: 'CNC-' + Date.now() + '-' + touched.length, timestamp: nowIso, cabang_id: b.cabang_id || f.cabang_id || cabang,
+            id_mutasi: 'CNC-' + Date.now() + '-' + touched.length, timestamp: cancelMutasiTsDemo, cabang_id: b.cabang_id || f.cabang_id || cabang,
             id_obat: b.id_obat, id_batch: b.id_batch, jenis_mutasi: 'BATAL_FAKTUR_PBF', qty_ubah: -qtyBefore, stok_akhir: 0,
             referensi_id: f.no_faktur_pbf, user_id: userId, catatan: 'Pembatalan faktur PBF ' + f.no_faktur_pbf + ': ' + reason
           };
@@ -9258,8 +9274,13 @@
       } else if (hasDataNomorDoc) {
         no = String(d.data.NOMOR_SURAT).trim();
       } else {
-        db.doc_counter++;
-        no = kodeTemplat.slice(0, 3) + '/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + witaToday.slice(5, 7) + '/' + witaToday.slice(0, 4);
+        const yrWitaDoc = Number(witaToday.slice(0, 4));
+        const blnWitaDoc = witaToday.slice(5, 7);
+        if (!db.doc_counters_by_key || typeof db.doc_counters_by_key !== 'object') db.doc_counters_by_key = {};
+        const docCntKey = `${kodeTemplat}_${yrWitaDoc}`;
+        const nextDocCnt = (Number(db.doc_counters_by_key[docCntKey]) || 0) + 1;
+        db.doc_counters_by_key[docCntKey] = nextDocCnt;
+        no = kodeTemplat.slice(0, 3) + '/' + String(nextDocCnt).padStart(4, '0') + '/ONS/' + blnWitaDoc + '/' + yrWitaDoc;
       }
       const needsSignDoc = String(tplDoc.ButuhTtdPejabat || 'YA').toUpperCase() === 'YA';
       const autoVerifCode = needsSignDoc ? '' : ('ONS' + Math.random().toString(36).slice(2) + 'AUTO').slice(0, 20).toUpperCase();
@@ -12668,6 +12689,7 @@
       db.locked_periods = [];
       db.kw_counter = 1;
       db.doc_counter = 1;
+      db.doc_counters_by_key = {};
       db._factory_reset_clean = true;
 
       // Akun login (users), Desain Struk (st_template), dan Log Audit (audit_log)

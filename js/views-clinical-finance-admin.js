@@ -2247,7 +2247,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
   function _renderDosageSearchClearBtnHtml(hasQuery, isModal) {
     if (!hasQuery) return '';
-    return `<button type="button" onclick="window.filterDosagePresetsLive('', ${isModal ? 'true' : 'false'})" aria-label="Bersihkan pencarian" class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 text-xs font-bold leading-none">&times;</button>`;
+    return `<button type="button" onclick="window.filterDosagePresetsLive('', ${isModal ? 'true' : 'false'})" aria-label="Bersihkan pencarian" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-sm font-bold leading-none px-1.5 py-1">&times;</button>`;
   }
 
   function _renderDosageExpandBtnHtml(filteredLen, isExpandedCatalog, isModal) {
@@ -23726,7 +23726,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.185.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.186.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">

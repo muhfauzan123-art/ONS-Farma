@@ -2238,6 +2238,9 @@
       return false;
     }
     if (force) _modalLock = false;
+    if (typeof global.closeOnsFloatMenu === 'function') {
+      try { global.closeOnsFloatMenu(); } catch (_) {}
+    }
     _detachFocusTrap('modal');
     const closingEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
       ? document.getElementById('onsModalRoot')
@@ -5554,7 +5557,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.186.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
