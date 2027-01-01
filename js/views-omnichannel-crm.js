@@ -577,7 +577,7 @@
       <div class="ons-subhero-banner is-crm mb-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-600/10 text-emerald-600 border border-emerald-600/20 flex items-center justify-center shrink-0 shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-sm">
               <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             </div>
             <div>
@@ -625,10 +625,12 @@
 
       <div class="ons-card p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="ons-tab-bar">
-            ${['SEMUA', 'BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SIAP_KIRIM', 'DIKIRIM_KURIR', 'SELESAI', 'BATAL'].map((st) =>
-              `<button onclick="ONSViewsOmniCrm.setOmniFilter('${st}')" class="ons-tab-btn ${omniFilterStatus === st ? 'active' : ''}">${st.replace(/_/g, ' ')}</button>`
-            ).join('')}
+          <div class="ons-dash-tab-nav" role="tablist" aria-label="Filter Status Pesanan">
+            <div class="ons-dash-tab-nav-inner flex flex-wrap items-center gap-1.5">
+              ${['SEMUA', 'BARU', 'DIRACIK_APJ', 'SIAP_DIAMBIL', 'SIAP_KIRIM', 'DIKIRIM_KURIR', 'SELESAI', 'BATAL'].map((st) =>
+                `<button type="button" role="tab" aria-selected="${omniFilterStatus === st ? 'true' : 'false'}" onclick="ONSViewsOmniCrm.setOmniFilter('${st}')" class="ons-dash-tab-btn ${omniFilterStatus === st ? 'is-active' : ''}">${st.replace(/_/g, ' ')}</button>`
+              ).join('')}
+            </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <input id="omniSearchInput" class="ons-input w-full sm:w-56 text-xs" value="${S().esc(omniSearchQ)}" oninput="ONSViewsOmniCrm.setOmniSearch(this.value)" placeholder="Cari no order / pasien / WA..."/>
@@ -1027,7 +1029,7 @@
       <div class="ons-subhero-banner is-crm mb-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-600/10 text-emerald-600 border border-emerald-600/20 flex items-center justify-center shrink-0 shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-sm">
               <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             </div>
             <div>
@@ -1214,7 +1216,7 @@
       <div class="ons-subhero-banner is-crm mb-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-600/10 text-emerald-600 border border-emerald-600/20 flex items-center justify-center shrink-0 shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-sm">
               <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
             </div>
             <div>
@@ -1389,7 +1391,7 @@
       <div class="ons-subhero-banner is-crm mb-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-600/10 text-emerald-600 border border-emerald-600/20 flex items-center justify-center shrink-0 shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-sm">
               <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
             </div>
             <div>
@@ -1894,7 +1896,7 @@
       <div class="ons-subhero-banner is-crm mb-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-emerald-600/10 text-emerald-600 border border-emerald-600/20 flex items-center justify-center shrink-0 shadow-sm">
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0 shadow-sm">
               <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
             </div>
             <div>

@@ -2527,7 +2527,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
 
             ${!isNonOralDosageMode ? `<!-- Kartu Metrik Utama: Dosis & Takaran Sendok -->
             <div class="grid grid-cols-2 gap-2.5 text-center">
-              <div class="p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-gradient-to-br from-emerald-50/90 to-teal-50/60 dark:from-emerald-950/40 dark:to-teal-950/30 shadow-sm">
+              <div class="p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30">
                 <div class="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 tracking-wider uppercase">DOSIS SEKALI MINUM</div>
                 <div class="text-2xl font-black font-mono-num text-emerald-700 dark:text-emerald-300 py-0.5">
                   <span class="calc-dose-single-mg">${res.doseSingleMinMg} - ${res.doseSingleMaxMg}</span> <span class="text-xs font-bold">mg</span>
@@ -2536,7 +2536,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                   <span>${res.volSingleMinMl} - ${res.volSingleMaxMl} mL</span>
                 </div>
               </div>
-              <div class="p-3.5 rounded-2xl border border-blue-200 dark:border-blue-800 bg-gradient-to-br from-blue-50/90 to-indigo-50/60 dark:from-blue-950/40 dark:to-indigo-950/30 shadow-sm">
+              <div class="p-3.5 rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/30">
                 <div class="text-xs font-extrabold text-blue-800 dark:text-blue-300 tracking-wider uppercase">TAKARAN SENDOK RESMI</div>
                 <div class="calc-spoon text-sm font-black text-blue-700 dark:text-blue-300 leading-tight py-1 flex items-center justify-center gap-1">
                   <span>${_formatDosageSpoonRange(res)}</span>
@@ -2621,7 +2621,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                 </label>
                 <span class="text-xs text-slate-400">Preview Etiket</span>
               </div>
-              <div class="calc-aturan-text p-3.5 rounded-2xl border border-blue-200 dark:border-blue-900 bg-gradient-to-r from-blue-50/50 to-indigo-50/30 dark:from-slate-900 dark:to-blue-950/30 font-black text-sm text-blue-900 dark:text-blue-200 leading-snug shadow-sm">
+              <div class="calc-aturan-text p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 font-black text-sm text-blue-900 dark:text-blue-200 leading-snug">
                 ${S().esc(res.aturanText)}
               </div>
             </div>
@@ -3113,7 +3113,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
                   return `
                   <label class="flex items-center justify-between gap-2 p-2 rounded-xl hover:bg-blue-500/10 cursor-pointer transition-colors">
                     <span class="text-xs leading-snug">${cr.label}</span>
-                    <select class="ons-select min-w-[142px] w-auto text-xs py-1 min-h-0 h-8 rounded-xl font-bold shrink-0" onchange="window.setMesoScore(${idx}, Number(this.value), (this.options[this.selectedIndex] && this.options[this.selectedIndex].dataset && this.options[this.selectedIndex].dataset.ans) || '')">
+                    <select class="ons-select min-w-[142px] w-auto text-xs h-10 min-h-[40px] py-2 rounded-xl font-bold shrink-0" onchange="window.setMesoScore(${idx}, Number(this.value), (this.options[this.selectedIndex] && this.options[this.selectedIndex].dataset && this.options[this.selectedIndex].dataset.ans) || '')">
                       <option value="0" data-ans="tt" ${curAns === 'tt' ? 'selected' : ''}>Tidak Tahu (0)</option>
                       <option value="${cr.ya}" data-ans="ya" ${curAns === 'ya' ? 'selected' : ''}>Ya (${_fmtMesoPts(cr.ya)})</option>
                       <option value="${cr.tidak}" data-ans="tidak" ${curAns === 'tidak' ? 'selected' : ''}>Tidak (${_fmtMesoPts(cr.tidak)})</option>
@@ -5262,68 +5262,115 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         </div>
       </div>
 
-      <div class="ons-table-wrap ons-table-sticky-col overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
-        <table class="ons-table is-compact">
-          <thead>
-            <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
-              <th style="width:40px;">No.</th>
-              <th>Debitur &amp; Tanggal</th>
-              <th>No. Faktur / Invoice</th>
-              <th>Metode Bayar</th>
-              <th>Keterangan</th>
-              <th>Jatuh Tempo</th>
-              <th class="text-right">Nominal Awal</th>
-              <th class="text-right">Sisa Piutang</th>
-              <th>Status</th>
-              <th class="text-right">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filteredPiutang.length ? filteredPiutang.map((pt, idx) => {
-              const days = S().daysUntil(pt.tgl_jatuh_tempo);
-              const ptStatusUp = String(pt.status_piutang || '').toUpperCase();
-              const isPaid = ptStatusUp === 'LUNAS';
-              const isVoided = ptStatusUp === 'BATAL_RETUR' || ptStatusUp === 'VOID' || ptStatusUp === 'DIBATALKAN';
-              const isClosedPt = isPaid || isVoided;
-              const invNo = pt.no_invoice || pt.kode_faktur || pt.id_piutang;
-              const waMsg = 'Yth. ' + (pt.nama_pelanggan || 'Pelanggan') + ', pengingat tagihan tempo Apotek ONS Farma untuk nota ' + invNo + ' jatuh tempo ' + (pt.tgl_jatuh_tempo || '-') + ' sebesar ' + S().rp(pt.sisa_piutang || 0) + '. Terima kasih.';
-              const custMbr = (S().AppState.members || []).find((m) => (pt.id_member && String(m.id_member) === String(pt.id_member)) || (pt.nama_pelanggan && String(m.nama_pasien || '').toLowerCase() === String(pt.nama_pelanggan || '').toLowerCase()));
-              const rawWa = String(pt.no_wa || (custMbr && (custMbr.no_hp || custMbr.no_wa)) || '').trim();
-              const hasWaPhone = rawWa.replace(/\D/g, '').length >= 8;
-              const waUrl = hasWaPhone && S().buildWaUrl ? S().buildWaUrl(rawWa, waMsg) : '';
-              return `<tr>
-                <td class="font-mono-num text-xs text-slate-400">${idx + 1}</td>
-                <td class="text-xs">
-                  <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(pt.nama_pelanggan)}</div>
-                  <div class="font-mono-num text-xs text-slate-400">${S().esc((pt.waktu_trx || pt.tanggal) ? S().formatTgl(_localYmdFin(pt.waktu_trx || pt.tanggal), false) : '-')}</div>
-                </td>
-                <td class="font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400">${S().esc(invNo)}</td>
-                <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(pt.metode_bayar || 'TEMPO')}</td>
-                <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(pt.catatan || '-')}</td>
-                <td class="font-mono-num text-xs ${!isClosedPt && days < 0 ? 'text-red-600 font-bold' : (!isClosedPt && days <= 3 ? 'text-amber-600 font-semibold' : '')}">
-                  ${S().esc(pt.tgl_jatuh_tempo ? S().formatTgl(_localYmdFin(pt.tgl_jatuh_tempo), false) : '-')}
-                  ${!isClosedPt && days < 0 ? ' (Lewat ' + Math.abs(days) + 'h)' : ''}
-                </td>
-                <td class="text-right font-mono-num text-xs text-slate-500">${S().rp(pt.total_tagihan)}</td>
-                <td class="text-right font-mono-num text-xs font-bold ${isPaid ? 'text-emerald-600' : (isVoided ? 'text-slate-400 line-through' : 'text-amber-600 dark:text-amber-400')}">${S().rp(pt.sisa_piutang || 0)}</td>
-                <td>
-                  <span class="ons-status-badge ${isPaid ? 'ons-status-success' : (isVoided ? 'ons-status-danger' : 'ons-status-warning')} text-xs">${S().esc(pt.status_piutang)}</span>
-                </td>
-                <td class="text-right">
-                  <div class="inline-flex items-center gap-1">
-                    ${!isClosedPt ? ((pt.is_manual && S().getRole() !== 'Pemilik')
-                      ? '<span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Khusus Pemilik</span>'
-                      : `<button type="button" onclick="window.openPayPiutangModal('${S().escJs(pt.id_piutang)}','${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold">Cicil / Lunas</button>`) : ''}
-                    ${(!isClosedPt && canWritePiutang) ? `<button type="button" onclick="window.openBuatTtfModal('${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.total_tagihan || 0)})" class="ons-btn ons-btn-ghost text-xs py-1 px-2">TTF</button>` : ''}
-                    ${!isClosedPt ? (hasWaPhone && waUrl
-                      ? `<a target="_blank" rel="noopener" href="${S().esc(waUrl)}" class="ons-btn ons-btn-ghost text-xs py-1 px-2 text-emerald-600 dark:text-emerald-400 font-semibold inline-flex items-center gap-1" title="Kirim Tagihan WA ke ${S().esc(rawWa)}"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>`
-                      : `<button type="button" onclick="window.toast('Nomor WhatsApp debitur belum diisi. Lengkapi data nomor HP/WA pelanggan terlebih dahulu.','warn')" class="ons-btn ons-btn-ghost text-xs py-1 px-2 text-slate-400 font-semibold inline-flex items-center gap-1" title="Nomor WA debitur belum terdaftar"><span>WA Kosong</span></button>`) : ''}
-                  </div>
-                </td>
-              </tr>`;
-            }).join('') : '<tr><td colspan="10" class="text-center py-8 text-xs text-slate-400">Belum ada transaksi piutang usaha yang sesuai filter.</td></tr>'}
-          </tbody>
-        </table>
+      <div class="ons-desktop-table-wrap hidden md:block">
+        <div class="ons-table-wrap ons-table-sticky-col overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <table class="ons-table is-compact">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
+                <th style="width:40px;">No.</th>
+                <th>Debitur &amp; Tanggal</th>
+                <th>No. Faktur / Invoice</th>
+                <th>Metode Bayar</th>
+                <th>Keterangan</th>
+                <th>Jatuh Tempo</th>
+                <th class="text-right">Nominal Awal</th>
+                <th class="text-right">Sisa Piutang</th>
+                <th>Status</th>
+                <th class="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredPiutang.length ? filteredPiutang.map((pt, idx) => {
+                const days = S().daysUntil(pt.tgl_jatuh_tempo);
+                const ptStatusUp = String(pt.status_piutang || '').toUpperCase();
+                const isPaid = ptStatusUp === 'LUNAS';
+                const isVoided = ptStatusUp === 'BATAL_RETUR' || ptStatusUp === 'VOID' || ptStatusUp === 'DIBATALKAN';
+                const isClosedPt = isPaid || isVoided;
+                const invNo = pt.no_invoice || pt.kode_faktur || pt.id_piutang;
+                const waMsg = 'Yth. ' + (pt.nama_pelanggan || 'Pelanggan') + ', pengingat tagihan tempo Apotek ONS Farma untuk nota ' + invNo + ' jatuh tempo ' + (pt.tgl_jatuh_tempo || '-') + ' sebesar ' + S().rp(pt.sisa_piutang || 0) + '. Terima kasih.';
+                const custMbr = (S().AppState.members || []).find((m) => (pt.id_member && String(m.id_member) === String(pt.id_member)) || (pt.nama_pelanggan && String(m.nama_pasien || '').toLowerCase() === String(pt.nama_pelanggan || '').toLowerCase()));
+                const rawWa = String(pt.no_wa || (custMbr && (custMbr.no_hp || custMbr.no_wa)) || '').trim();
+                const hasWaPhone = rawWa.replace(/\D/g, '').length >= 8;
+                const waUrl = hasWaPhone && S().buildWaUrl ? S().buildWaUrl(rawWa, waMsg) : '';
+                return `<tr>
+                  <td class="font-mono-num text-xs text-slate-400">${idx + 1}</td>
+                  <td class="text-xs">
+                    <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(pt.nama_pelanggan)}</div>
+                    <div class="font-mono-num text-xs text-slate-400">${S().esc((pt.waktu_trx || pt.tanggal) ? S().formatTgl(_localYmdFin(pt.waktu_trx || pt.tanggal), false) : '-')}</div>
+                  </td>
+                  <td class="font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400">${S().esc(invNo)}</td>
+                  <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(pt.metode_bayar || 'TEMPO')}</td>
+                  <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(pt.catatan || '-')}</td>
+                  <td class="font-mono-num text-xs ${!isClosedPt && days < 0 ? 'text-red-600 font-bold' : (!isClosedPt && days <= 3 ? 'text-amber-600 font-semibold' : '')}">
+                    ${S().esc(pt.tgl_jatuh_tempo ? S().formatTgl(_localYmdFin(pt.tgl_jatuh_tempo), false) : '-')}
+                    ${!isClosedPt && days < 0 ? ' (Lewat ' + Math.abs(days) + 'h)' : ''}
+                  </td>
+                  <td class="text-right font-mono-num text-xs text-slate-500">${S().rp(pt.total_tagihan)}</td>
+                  <td class="text-right font-mono-num text-xs font-bold ${isPaid ? 'text-emerald-600' : (isVoided ? 'text-slate-400 line-through' : 'text-amber-600 dark:text-amber-400')}">${S().rp(pt.sisa_piutang || 0)}</td>
+                  <td>
+                    <span class="ons-status-badge ${isPaid ? 'ons-status-success' : (isVoided ? 'ons-status-danger' : 'ons-status-warning')} text-xs">${S().esc(pt.status_piutang)}</span>
+                  </td>
+                  <td class="text-right">
+                    <div class="inline-flex items-center gap-1">
+                      ${!isClosedPt ? ((pt.is_manual && S().getRole() !== 'Pemilik')
+                        ? '<span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Khusus Pemilik</span>'
+                        : `<button type="button" onclick="window.openPayPiutangModal('${S().escJs(pt.id_piutang)}','${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold">Cicil / Lunas</button>`) : ''}
+                      ${(!isClosedPt && canWritePiutang) ? `<button type="button" onclick="window.openBuatTtfModal('${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.total_tagihan || 0)})" class="ons-btn ons-btn-ghost text-xs py-1 px-2">TTF</button>` : ''}
+                      ${!isClosedPt ? (hasWaPhone && waUrl
+                        ? `<a target="_blank" rel="noopener" href="${S().esc(waUrl)}" class="ons-btn ons-btn-ghost text-xs py-1 px-2 text-emerald-600 dark:text-emerald-400 font-semibold inline-flex items-center gap-1" title="Kirim Tagihan WA ke ${S().esc(rawWa)}"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>WA</span></a>`
+                        : `<button type="button" onclick="window.toast('Nomor WhatsApp debitur belum diisi. Lengkapi data nomor HP/WA pelanggan terlebih dahulu.','warn')" class="ons-btn ons-btn-ghost text-xs py-1 px-2 text-slate-400 font-semibold inline-flex items-center gap-1" title="Nomor WA debitur belum terdaftar"><span>WA Kosong</span></button>`) : ''}
+                    </div>
+                  </td>
+                </tr>`;
+              }).join('') : '<tr><td colspan="10" class="text-center py-8 text-xs text-slate-400">Belum ada transaksi piutang usaha yang sesuai filter.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ons-mobile-card-wrap md:hidden space-y-2.5">
+        ${filteredPiutang.length ? filteredPiutang.map((pt) => {
+          const days = S().daysUntil(pt.tgl_jatuh_tempo);
+          const ptStatusUp = String(pt.status_piutang || '').toUpperCase();
+          const isPaid = ptStatusUp === 'LUNAS';
+          const isVoided = ptStatusUp === 'BATAL_RETUR' || ptStatusUp === 'VOID' || ptStatusUp === 'DIBATALKAN';
+          const isClosedPt = isPaid || isVoided;
+          const invNo = pt.no_invoice || pt.kode_faktur || pt.id_piutang;
+          const waMsg = 'Yth. ' + (pt.nama_pelanggan || 'Pelanggan') + ', pengingat tagihan tempo Apotek ONS Farma untuk nota ' + invNo + ' jatuh tempo ' + (pt.tgl_jatuh_tempo || '-') + ' sebesar ' + S().rp(pt.sisa_piutang || 0) + '. Terima kasih.';
+          const custMbr = (S().AppState.members || []).find((m) => (pt.id_member && String(m.id_member) === String(pt.id_member)) || (pt.nama_pelanggan && String(m.nama_pasien || '').toLowerCase() === String(pt.nama_pelanggan || '').toLowerCase()));
+          const rawWa = String(pt.no_wa || (custMbr && (custMbr.no_hp || custMbr.no_wa)) || '').trim();
+          const hasWaPhone = rawWa.replace(/\D/g, '').length >= 8;
+          const waUrl = hasWaPhone && S().buildWaUrl ? S().buildWaUrl(rawWa, waMsg) : '';
+          const jtText = pt.tgl_jatuh_tempo ? S().formatTgl(_localYmdFin(pt.tgl_jatuh_tempo), false) : '-';
+          const jtBadge = isClosedPt ? '' : (days < 0 ? `Lewat ${Math.abs(days)}h` : (days === 0 ? 'Hari ini' : `${days}h lagi`));
+          return `<article class="ons-mobile-card p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">${S().esc(pt.nama_pelanggan)}</div>
+                <div class="font-mono-num text-xs font-semibold text-blue-600 dark:text-blue-400 break-all">${S().esc(invNo)}</div>
+              </div>
+              <span class="ons-status-badge ${isPaid ? 'ons-status-success' : (isVoided ? 'ons-status-danger' : 'ons-status-warning')} text-xs shrink-0">${S().esc(pt.status_piutang)}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <div class="text-slate-500 dark:text-slate-400">Jatuh Tempo</div>
+                <div class="font-mono-num font-semibold ${!isClosedPt && days < 0 ? 'text-red-600' : (!isClosedPt && days <= 3 ? 'text-amber-600' : 'text-slate-800 dark:text-slate-200')}">${S().esc(jtText)}${jtBadge ? ` (${jtBadge})` : ''}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-slate-500 dark:text-slate-400">Sisa Tagihan</div>
+                <div class="font-mono-num text-sm font-extrabold ${isPaid ? 'text-emerald-600' : (isVoided ? 'text-slate-400 line-through' : 'text-amber-600 dark:text-amber-400')}">${S().rp(pt.sisa_piutang || 0)}</div>
+              </div>
+            </div>
+            ${!isClosedPt ? `<div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-end gap-1.5">
+              ${(pt.is_manual && S().getRole() !== 'Pemilik')
+                ? '<span class="text-xs font-semibold px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Khusus Pemilik</span>'
+                : `<button type="button" onclick="window.openPayPiutangModal('${S().escJs(pt.id_piutang)}','${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.sisa_piutang || 0)},${pt.is_manual ? 'true' : 'false'})" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold">Cicil / Lunas</button>`}
+              ${canWritePiutang ? `<button type="button" onclick="window.openBuatTtfModal('${S().escJs(invNo)}','${S().escJs(pt.nama_pelanggan)}',${Number(pt.total_tagihan || 0)})" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5">TTF</button>` : ''}
+              ${hasWaPhone && waUrl
+                ? `<a target="_blank" rel="noopener" href="${S().esc(waUrl)}" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 text-emerald-600 dark:text-emerald-400 font-semibold">WA</a>`
+                : `<button type="button" onclick="window.toast('Nomor WhatsApp debitur belum diisi. Lengkapi data nomor HP/WA pelanggan terlebih dahulu.','warn')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 text-slate-400 font-semibold">WA Kosong</button>`}
+            </div>` : ''}
+          </article>`;
+        }).join('') : '<div class="text-center py-6 text-xs text-slate-400 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">Belum ada transaksi piutang usaha yang sesuai filter.</div>'}
       </div>
 
       <div class="p-3.5 rounded-xl border flex flex-wrap justify-between gap-4 text-xs" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
@@ -5532,52 +5579,91 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             </table>
           </div>
         ` : `
-          <div class="ons-table-wrap ons-table-sticky-col overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
-            <table class="ons-table is-compact">
-              <thead>
-                <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
-                  <th>Tanggal</th>
-                  <th>Kreditur &amp; No. Faktur</th>
-                  <th>Keterangan</th>
-                  <th>Jatuh Tempo</th>
-                  <th class="text-right">Nominal Awal</th>
-                  <th class="text-right">Sisa Utang</th>
-                  <th class="text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${filteredUtang.length ? filteredUtang.map((u) => {
-                  const days = S().daysUntil(u.tgl_jatuh_tempo);
-                  const isOverdue = days < 0;
-                  const isNear = days >= 0 && days <= 7;
-                  return `<tr>
-                    <td class="font-mono-num text-xs whitespace-nowrap text-slate-500">${S().esc(u.waktu_trx ? S().formatTgl(u.waktu_trx, false) : '-')}</td>
-                    <td class="text-xs">
-                      <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(u.no_faktur)}</div>
-                      <div class="text-xs text-slate-400">${S().esc(u.kreditur)}</div>
-                    </td>
-                    <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(u.keterangan || '-')}</td>
-                    <td class="font-mono-num text-xs ${isOverdue ? 'text-red-600 font-bold' : (isNear ? 'text-amber-600 font-semibold' : '')}">
-                      ${S().esc(u.tgl_jatuh_tempo ? S().formatTgl(_localYmdFin(u.tgl_jatuh_tempo), false) : '-')}
-                      ${isOverdue ? ' (Lewat ' + Math.abs(days) + 'h)' : (isNear ? ' (' + days + 'h)' : '')}
-                    </td>
-                    <td class="text-right font-mono-num text-xs text-slate-500">${S().rp(u.nominal_awal)}</td>
-                    <td class="text-right font-mono-num text-xs font-bold text-amber-600 dark:text-amber-400">${S().rp(u.nominal_sisa)}</td>
-                    <td class="text-right">
-                      <div class="inline-flex items-center gap-1">
-                        ${S().getRole() === 'Pemilik' ? (u.is_manual ? `
-                          <button type="button" onclick="window.payManualUtang('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold">Bayar Lunas</button>
-                        ` : `
-                          <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}','${S().escJs(u.no_faktur)}',${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-primary text-xs py-1 px-2 font-bold">Cicil</button>
-                          <button type="button" onclick="window.payHutangPbfNow('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2 font-bold">Bayar Lunas</button>
-                          <button type="button" onclick="window.printKuitansiPembayaranUtangA4('${S().escJs(u.id_row)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2 font-semibold inline-flex items-center gap-1" title="Cetak Bukti Pembayaran"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Kuitansi</span></button>
-                        `) : `${!u.is_manual ? `<button type="button" onclick="window.printKuitansiPembayaranUtangA4('${S().escJs(u.id_row)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2 font-semibold inline-flex items-center gap-1" title="Cetak Bukti Pembayaran"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Kuitansi</span></button>` : ''}<span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>`}
-                      </div>
-                    </td>
-                  </tr>`;
-                }).join('') : '<tr><td colspan="7" class="text-xs text-center py-8 text-slate-400">Seluruh hutang faktur PBF telah lunas.</td></tr>'}
-              </tbody>
-            </table>
+          <div class="ons-desktop-table-wrap hidden md:block">
+            <div class="ons-table-wrap ons-table-sticky-col overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+              <table class="ons-table is-compact">
+                <thead>
+                  <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
+                    <th>Tanggal</th>
+                    <th>Kreditur &amp; No. Faktur</th>
+                    <th>Keterangan</th>
+                    <th>Jatuh Tempo</th>
+                    <th class="text-right">Nominal Awal</th>
+                    <th class="text-right">Sisa Utang</th>
+                    <th class="text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filteredUtang.length ? filteredUtang.map((u) => {
+                    const days = S().daysUntil(u.tgl_jatuh_tempo);
+                    const isOverdue = days < 0;
+                    const isNear = days >= 0 && days <= 7;
+                    return `<tr>
+                      <td class="font-mono-num text-xs whitespace-nowrap text-slate-500">${S().esc(u.waktu_trx ? S().formatTgl(u.waktu_trx, false) : '-')}</td>
+                      <td class="text-xs">
+                        <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(u.no_faktur)}</div>
+                        <div class="text-xs text-slate-400">${S().esc(u.kreditur)}</div>
+                      </td>
+                      <td class="text-xs text-slate-600 dark:text-slate-300">${S().esc(u.keterangan || '-')}</td>
+                      <td class="font-mono-num text-xs ${isOverdue ? 'text-red-600 font-bold' : (isNear ? 'text-amber-600 font-semibold' : '')}">
+                        ${S().esc(u.tgl_jatuh_tempo ? S().formatTgl(_localYmdFin(u.tgl_jatuh_tempo), false) : '-')}
+                        ${isOverdue ? ' (Lewat ' + Math.abs(days) + 'h)' : (isNear ? ' (' + days + 'h)' : '')}
+                      </td>
+                      <td class="text-right font-mono-num text-xs text-slate-500">${S().rp(u.nominal_awal)}</td>
+                      <td class="text-right font-mono-num text-xs font-bold text-amber-600 dark:text-amber-400">${S().rp(u.nominal_sisa)}</td>
+                      <td class="text-right">
+                        <div class="inline-flex items-center gap-1">
+                          ${S().getRole() === 'Pemilik' ? (u.is_manual ? `
+                            <button type="button" onclick="window.payManualUtang('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 font-bold">Bayar Lunas</button>
+                          ` : `
+                            <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}','${S().escJs(u.no_faktur)}',${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-primary text-xs py-1 px-2 font-bold">Cicil</button>
+                            <button type="button" onclick="window.payHutangPbfNow('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1 px-2 font-bold">Bayar Lunas</button>
+                            <button type="button" onclick="window.printKuitansiPembayaranUtangA4('${S().escJs(u.id_row)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2 font-semibold inline-flex items-center gap-1" title="Cetak Bukti Pembayaran"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Kuitansi</span></button>
+                          `) : `${!u.is_manual ? `<button type="button" onclick="window.printKuitansiPembayaranUtangA4('${S().escJs(u.id_row)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2 font-semibold inline-flex items-center gap-1" title="Cetak Bukti Pembayaran"><svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Kuitansi</span></button>` : ''}<span class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>`}
+                        </div>
+                      </td>
+                    </tr>`;
+                  }).join('') : '<tr><td colspan="7" class="text-xs text-center py-8 text-slate-400">Seluruh hutang faktur PBF telah lunas.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="ons-mobile-card-wrap md:hidden space-y-2.5">
+            ${filteredUtang.length ? filteredUtang.map((u) => {
+              const days = S().daysUntil(u.tgl_jatuh_tempo);
+              const isOverdue = days < 0;
+              const isNear = days >= 0 && days <= 7;
+              const jtText = u.tgl_jatuh_tempo ? S().formatTgl(_localYmdFin(u.tgl_jatuh_tempo), false) : '-';
+              const jtBadge = isOverdue ? `Lewat ${Math.abs(days)}h` : (days === 0 ? 'Hari ini' : `${days}h lagi`);
+              return `<article class="ons-mobile-card p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">${S().esc(u.kreditur)}</div>
+                    <div class="font-mono-num text-xs text-slate-500 dark:text-slate-400 break-all">${S().esc(u.no_faktur)}</div>
+                  </div>
+                  <span class="ons-status-badge ${isOverdue ? 'ons-status-danger' : (isNear ? 'ons-status-warning' : 'ons-status-info')} text-xs shrink-0">${jtBadge}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <div class="text-slate-500 dark:text-slate-400">Jatuh Tempo</div>
+                    <div class="font-mono-num font-semibold ${isOverdue ? 'text-red-600' : (isNear ? 'text-amber-600' : 'text-slate-800 dark:text-slate-200')}">${S().esc(jtText)}</div>
+                  </div>
+                  <div class="text-right">
+                    <div class="text-slate-500 dark:text-slate-400">Sisa Utang</div>
+                    <div class="font-mono-num text-sm font-extrabold text-amber-600 dark:text-amber-400">${S().rp(u.nominal_sisa)}</div>
+                  </div>
+                </div>
+                <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-end gap-1.5">
+                  ${S().getRole() === 'Pemilik' ? (u.is_manual ? `
+                    <button type="button" onclick="window.payManualUtang('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1.5 px-3 font-bold">Bayar Lunas</button>
+                  ` : `
+                    <button type="button" onclick="window.openPayHutangModal('${S().escJs(u.id_row)}','${S().escJs(u.no_faktur)}',${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-primary text-xs py-1.5 px-2.5 font-bold">Cicil</button>
+                    <button type="button" onclick="window.payHutangPbfNow('${S().escJs(u.id_row)}', ${Number(u.nominal_sisa || 0)})" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5 font-bold">Bayar Lunas</button>
+                    <button type="button" onclick="window.printKuitansiPembayaranUtangA4('${S().escJs(u.id_row)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold">Kuitansi</button>
+                  `) : `${!u.is_manual ? `<button type="button" onclick="window.printKuitansiPembayaranUtangA4('${S().escJs(u.id_row)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 font-semibold">Kuitansi</button>` : ''}<span class="text-xs font-semibold px-2 py-1 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">Pelunasan: Pemilik</span>`}
+                </div>
+              </article>`;
+            }).join('') : '<div class="text-xs text-center py-6 text-slate-400 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">Seluruh hutang faktur PBF telah lunas.</div>'}
           </div>
         `}
 
@@ -6711,7 +6797,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       </div>
       <div class="pt-1">
         <div class="font-bold text-blue-600 mb-1.5">Jurnal Transaksi</div>
-        <div class="ons-table-wrap">
+        <div class="ons-table-wrap ons-table-sticky-col">
           <table class="ons-table"><thead><tr><th>No.</th><th>Akun</th><th class="text-right">Debit</th><th class="text-right">Kredit</th></tr></thead><tbody id="cuJurnalPrev">
             <tr><td>1</td><td>Hutang Usaha</td><td class="text-right">-</td><td class="text-right font-mono-num">Rp 0</td></tr>
             <tr><td>2</td><td>Persediaan Obat &amp; Alkes</td><td class="text-right font-mono-num">Rp 0</td><td class="text-right">-</td></tr>
@@ -6919,7 +7005,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       </div>
       <div class="pt-1">
         <div class="font-bold text-blue-600 mb-1.5">Jurnal Transaksi</div>
-        <div class="ons-table-wrap">
+        <div class="ons-table-wrap ons-table-sticky-col">
           <table class="ons-table"><thead><tr><th>No.</th><th>Akun</th><th class="text-right">Debit</th><th class="text-right">Kredit</th></tr></thead><tbody id="cpJurnalPrev">
             <tr><td>1</td><td>Piutang Usaha</td><td class="text-right font-mono-num">Rp 0</td><td class="text-right">-</td></tr>
             <tr><td>2</td><td>Pendapatan Penjualan Obat</td><td class="text-right">-</td><td class="text-right font-mono-num">Rp 0</td></tr>
@@ -7779,7 +7865,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             <option value="QRIS">QRIS / E-Wallet (WALLET-01)</option>
           </select>
         </div>
-        <div class="ons-table-wrap">
+        <div class="ons-table-wrap ons-table-sticky-col">
           <table class="ons-table">
             <thead><tr><th>ID / Periode</th><th>Pasien</th><th>Deskripsi</th><th>Netto</th><th>Terbayar</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
@@ -8313,7 +8399,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       </div>
 
       ${activeDocTab === 'surat' ? `<div class="ons-card p-4">
-        <div class="ons-table-wrap">
+        <div class="ons-table-wrap ons-table-sticky-col">
           <table class="ons-table">
             <thead><tr><th>No. Surat &amp; Templat</th><th>Judul Dokumen</th><th>Status</th><th>Kode Verifikasi QR</th><th>Aksi</th></tr></thead>
             <tbody>
@@ -8777,7 +8863,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         <div><b>Waktu Terbit:</b> ${S().esc(d.TglTerbit)}</div>
         ${dataRowsHtml ? `<div class="pt-2 border-t space-y-1">${dataRowsHtml}</div>` : ''}
         ${pdfLink ? `<div><b>Berkas PDF Drive:</b> <a href="${S().esc(pdfLink)}" target="_blank" rel="noopener" class="text-blue-600 underline break-all">Buka Dokumen PDF (${S().esc(pdfFileId)})</a></div>` : ''}
-        ${shaPdf ? `<div class="font-mono-num text-[11px] break-all"><b>SHA-256 PDF:</b> ${S().esc(shaPdf)}</div>` : ''}
+        ${shaPdf ? `<div class="font-mono-num text-xs break-all"><b>SHA-256 PDF:</b> ${S().esc(shaPdf)}</div>` : ''}
         <div class="pt-3 flex items-center justify-between border-t">
           <div class="font-mono-num">Kode Verifikasi:<br/><b class="text-sm">${S().esc(d.KodeVerifikasi)}</b></div>
           <div>${S().renderSvgQr(url, 90)}</div>
@@ -9372,7 +9458,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       ${(opts && opts.subTabHeader) ? opts.subTabHeader : ''}
 
       <!-- 1. Header Identitas Sesi Kasir & Status Workstation -->
-      <div class="ons-subhero-banner is-penjualan ons-card p-5 space-y-3">
+      <div class="ons-subhero-banner is-penjualan">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-start gap-3.5 min-w-0 flex-1">
             <div class="w-12 h-12 rounded-2xl ${actShift ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'} flex items-center justify-center shrink-0 shadow-sm">
@@ -9650,7 +9736,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           </div>
         </div>
 
-        <div class="ons-table-wrap">
+        <div class="ons-table-wrap ons-table-sticky-col">
           <table class="ons-table">
             <thead>
               <tr>
@@ -10813,7 +10899,7 @@ S. 2 dd 1 tab p.c
             <div class="flex flex-wrap items-center gap-2">
               <div>
                 <span class="block text-xs font-semibold mb-1 text-slate-500">Pilihan Data:</span>
-                <select id="lapJualMode" class="ons-select w-auto text-xs h-8 py-1" onchange="window.setLapJualMode(this.value)">
+                <select id="lapJualMode" class="ons-select w-auto text-xs h-10 min-h-[40px] py-2" onchange="window.setLapJualMode(this.value)">
                   <option value="hari" ${lapJualMode === 'hari' ? 'selected' : ''}>Hari &amp; Tanggal</option>
                   <option value="produk" ${lapJualMode === 'produk' ? 'selected' : ''}>Per Produk</option>
                   <option value="faktur" ${lapJualMode === 'faktur' ? 'selected' : ''}>Per Faktur / Transaksi</option>
@@ -10821,20 +10907,20 @@ S. 2 dd 1 tab p.c
               </div>
               <div class="w-full sm:w-auto">
                 <span class="block text-xs font-semibold mb-1 text-slate-500">Pencarian:</span>
-                <input id="lapJualSearchInp" class="ons-input text-xs h-8 py-1 w-full sm:w-56" placeholder="Cari data..." value="${S().esc(lapJualSearchQ)}" oninput="window.setLapJualSearch(this.value)"/>
+                <input id="lapJualSearchInp" class="ons-input text-xs h-10 min-h-[40px] py-2 w-full sm:w-56" placeholder="Cari data..." value="${S().esc(lapJualSearchQ)}" oninput="window.setLapJualSearch(this.value)"/>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <div class="w-full sm:w-auto">
                 <span class="block text-xs font-semibold mb-1 text-slate-500">Filter Periode:</span>
                 <div class="flex items-center gap-1.5">
-                  <input id="lapJualDateFrom" type="date" class="ons-input text-xs h-8 py-1 w-full sm:w-36 font-mono-num" value="${S().esc(lapJualDateFrom)}" onchange="window.setLapJualDateRange(this.value, document.getElementById('lapJualDateTo').value)"/>
+                  <input id="lapJualDateFrom" type="date" class="ons-input text-xs h-10 min-h-[40px] py-2 w-full sm:w-36 font-mono-num" value="${S().esc(lapJualDateFrom)}" onchange="window.setLapJualDateRange(this.value, document.getElementById('lapJualDateTo').value)"/>
                   <span class="text-xs text-slate-400">&ndash;</span>
-                  <input id="lapJualDateTo" type="date" class="ons-input text-xs h-8 py-1 w-full sm:w-36 font-mono-num" value="${S().esc(lapJualDateTo)}" onchange="window.setLapJualDateRange(document.getElementById('lapJualDateFrom').value, this.value)"/>
+                  <input id="lapJualDateTo" type="date" class="ons-input text-xs h-10 min-h-[40px] py-2 w-full sm:w-36 font-mono-num" value="${S().esc(lapJualDateTo)}" onchange="window.setLapJualDateRange(document.getElementById('lapJualDateFrom').value, this.value)"/>
                 </div>
               </div>
               <div class="self-end">
-                <button type="button" onclick="window.resetLapJualFilter()" class="ons-btn ons-btn-ghost text-xs h-8 px-2.5 font-semibold" title="Reset Filter">&#x21bb; Reset</button>
+                <button type="button" onclick="window.resetLapJualFilter()" class="ons-btn ons-btn-ghost text-xs h-10 min-h-[40px] px-3 font-semibold" title="Reset Filter">&#x21bb; Reset</button>
               </div>
             </div>
           </div>
@@ -17219,7 +17305,7 @@ S. 2 dd 1 tab p.c
                   <td class="font-medium text-slate-800 dark:text-slate-100">
                     <div class="font-bold text-xs flex items-center gap-1.5 flex-wrap">
                       <span>${S().esc(item.nama_staf)}</span>
-                      ${isNonLogin ? `<span class="px-1.5 py-0.2 rounded text-xs bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold">Non-Login</span>` : ''}
+                      ${isNonLogin ? `<span class="px-1.5 py-0.5 rounded text-xs bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold">Non-Login</span>` : ''}
                     </div>
                     <div class="text-xs font-mono-num text-slate-400">${S().esc(item.id_user || '-')}</div>
                   </td>
@@ -17272,7 +17358,7 @@ S. 2 dd 1 tab p.c
               return `<div class="p-2 rounded-lg border ${boxCls}">
                 <div class="font-bold flex items-center justify-between gap-1">
                   <span>${b.day}</span>
-                  ${isOpen ? `<span class="px-1.5 py-0.2 rounded text-xs font-extrabold ${b.code === 'FULL' ? 'bg-blue-600 text-white' : 'bg-amber-500 text-white'}">${b.code}</span>` : '<span class="text-xs text-emerald-600 dark:text-emerald-400 font-bold">Penuh</span>'}
+                  ${isOpen ? `<span class="px-1.5 py-0.5 rounded text-xs font-extrabold ${b.code === 'FULL' ? 'bg-blue-600 text-white' : 'bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-400/25 dark:text-amber-200'}">${b.code}</span>` : '<span class="text-xs text-emerald-700 dark:text-emerald-400 font-bold">Penuh</span>'}
                 </div>
                 <div class="text-xs mt-0.5 leading-snug">${isOpen ? `Diisi Pemilik/APJ (${b.code === 'FULL' ? '08-22' : (b.code === 'PAGI' ? '08-15' : '15-22')})` : 'Terisi 2 Shift Kasir'}</div>
               </div>`;
@@ -21819,7 +21905,7 @@ S. 2 dd 1 tab p.c
               <a id="profGmapsLink" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(merged.latitude || '-5.147665')},${encodeURIComponent(merged.longitude || '119.432732')}" class="ons-btn text-white text-xs font-semibold px-3 py-1.5 rounded-xl flex items-center gap-1.5 backdrop-blur-md bg-white/15 hover:bg-white/25 border border-white/25 transition-all shadow-sm" title="Buka Titik Koordinat GPS di Google Maps">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>Google Maps</span>
               </a>
-              ${canEdit ? `<button type="button" onclick="window.submitStoreProfileForm()" class="ons-btn text-white text-xs font-bold px-4 py-1.5 rounded-xl flex items-center gap-1.5 shadow-lg shadow-blue-600/40 transition-all hover:scale-105 active:scale-95" style="background:linear-gradient(135deg, #1D4ED8 0%, #0284C7 100%)">
+              ${canEdit ? `<button type="button" onclick="window.submitStoreProfileForm()" class="ons-btn ons-btn-primary text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
                 <span>Simpan Profil</span>
               </button>` : '<span class="inline-flex items-center px-3 py-1 rounded-xl text-xs font-semibold bg-white/15 border border-white/25">Hanya Lihat</span>'}
@@ -22404,7 +22490,7 @@ S. 2 dd 1 tab p.c
           </div>
 
           <!-- CARD F: PERNYATAAN KEABSAHAN & SIMPAN DATA RESMI -->
-          <div class="ons-card p-5 space-y-3.5 border border-blue-500/35 bg-gradient-to-br from-blue-50/20 via-transparent to-transparent dark:from-blue-950/20">
+          <div class="ons-card p-5 space-y-3.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
             ${canEdit ? `<div class="space-y-3">
               <label class="flex items-start gap-2.5 cursor-pointer font-semibold select-none text-slate-900 dark:text-slate-100">
                 <input id="profConfirmChk" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-blue-600 rounded"/>
@@ -22412,7 +22498,7 @@ S. 2 dd 1 tab p.c
               </label>
               <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style="border-color:var(--ons-border)">
                 <span class="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>Tersimpan aman &amp; tersinkronisasi otomatis ke Database Apotek.</span>
-                <button type="button" onclick="window.submitStoreProfileForm()" class="ons-btn text-white text-xs px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 shadow-lg shadow-blue-600/40 hover:scale-105 active:scale-95 transition-all" style="background:linear-gradient(135deg, #1D4ED8 0%, #0284C7 100%)">
+                <button type="button" onclick="window.submitStoreProfileForm()" class="ons-btn ons-btn-primary text-xs px-5 py-2.5 rounded-xl font-bold flex items-center gap-2">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                   <span>Konfirmasi &amp; Simpan Profil Resmi</span>
                 </button>
@@ -23256,12 +23342,12 @@ S. 2 dd 1 tab p.c
             </div>
             <div class="ons-cockpit-card">
               <span class="ons-cockpit-label">Zona Waktu Apotek</span>
-              <span class="ons-cockpit-val text-blue-600 text-sm leading-snug break-words">${S().esc(merged.zona_waktu || 'Asia/Makassar (WITA)')}</span>
+              <span class="ons-cockpit-val is-text text-blue-600 text-base leading-snug break-words">${S().esc(merged.zona_waktu || 'Asia/Makassar (WITA)')}</span>
               
             </div>
             <div class="ons-cockpit-card">
               <span class="ons-cockpit-label">Status Pajak Toko</span>
-              <span class="ons-cockpit-val text-teal-600 text-sm leading-snug break-words">${S().esc(pkpLabel)}</span>
+              <span class="ons-cockpit-val is-text text-teal-600 text-base leading-snug break-words">${S().esc(pkpLabel)}</span>
               
             </div>
           </div>`;
@@ -23726,7 +23812,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.187.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.188.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">

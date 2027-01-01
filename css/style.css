@@ -15,7 +15,7 @@
   --ons-border-soft: rgba(226, 232, 240, 0.85);
   --ons-text-main: #0F172A;
   --ons-text-muted: #334155;
-  --ons-text-soft: #64748B;
+  --ons-text-soft: #475569;
 
   --ons-primary: #2563EB;
   --ons-primary-bright: #3B82F6;
@@ -3173,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.187.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.188.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -5193,6 +5193,9 @@ html.dark .ons-subtab-dd-meta {
   position: relative;
   display: inline-block;
 }
+.ons-dd-items {
+  display: none;
+}
 .ons-dd-wrap > button {
   position: relative;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -5203,17 +5206,16 @@ html.dark .ons-subtab-dd-meta {
 }
 .ons-dd-wrap > button.is-open,
 .ons-dd-wrap > button.ons-dd-active {
-  background: linear-gradient(135deg, #1D4ED8 0%, #2563EB 100%) !important;
+  background: #1D4ED8 !important;
   color: #ffffff !important;
   border-color: #1D4ED8 !important;
-  box-shadow: 0 0 0 3.5px rgba(37, 99, 235, 0.25), 0 8px 20px rgba(37, 99, 235, 0.28) !important;
-  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.24) !important;
 }
 html.dark .ons-dd-wrap > button.is-open,
 html.dark .ons-dd-wrap > button.ons-dd-active {
-  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%) !important;
+  background: #2563EB !important;
   color: #ffffff !important;
-  box-shadow: 0 0 0 3.5px rgba(59, 130, 246, 0.35), 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.32) !important;
 }
 
 /* Floating Action Dropdown Menu */
@@ -12460,7 +12462,7 @@ html.dark .ons-dosage-catbar {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #64748B;
+  color: #475569;
   margin-right: 4px;
 }
 .ons-dosage-cat-pill {
@@ -12677,6 +12679,9 @@ html.dark .ons-dosage-card-name {
   flex-shrink: 0;
   color: #60A5FA;
 }
+html.dark .ons-dosage-card.is-active .ons-dosage-card-check {
+  color: #FFFFFF;
+}
 .ons-dosage-card-sub {
   display: flex;
   align-items: center;
@@ -12695,6 +12700,9 @@ html.dark .ons-dosage-card-name {
 }
 .ons-dosage-card.is-active .ons-dosage-card-dose {
   color: #CBD5E1;
+}
+html.dark .ons-dosage-card.is-active .ons-dosage-card-dose {
+  color: #EFF6FF;
 }
 html.dark .ons-dosage-card-dose {
   color: #94A3B8;
@@ -12747,15 +12755,15 @@ html.dark .ons-dosage-card-form {
     min-height: 40px;
   }
   .ons-dosage-cat-pill.is-active {
-    box-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.28), 0 0 0 2px rgba(29, 78, 216, 0.26);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
   }
   html.dark .ons-dosage-cat-pill.is-active {
-    box-shadow: 0 3px 10px -2px rgba(37, 99, 235, 0.42), 0 0 0 2px rgba(96, 165, 250, 0.34);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
   }
 }
 
 /* ==========================================================================
-   v18.187.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.188.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12794,7 +12802,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.187.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.188.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13664,7 +13672,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.187.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.188.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -13825,4 +13833,365 @@ html.dark :is(button, a, select, input, textarea, [tabindex]):focus-visible {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ==========================================================================
+   FULL-APP VISUAL CALM & CRAFT PASS (Solid Surfaces, AA Contrast, Zero Noise)
+   Note: intentionally excludes sidebar selectors.
+   ========================================================================== */
+
+/* 1. Calm Solid Canvas & Single-Layer Surfaces (strips radial orbs & glass sprawl) */
+html, body {
+  background-image: none !important;
+}
+html:not(.dark),
+html:not(.dark) body,
+html:not(.dark) #mainViewSlot {
+  background-color: #F8FAFC !important;
+  background-image: none !important;
+}
+html.dark,
+html.dark body,
+html.dark #mainViewSlot {
+  background-color: #0B1120 !important;
+  background-image: none !important;
+}
+
+/* 2. Global WCAG AA Primary & Emerald CTAs (covers Public Catalog & modals too) */
+.ons-btn-primary {
+  background: #1D4ED8 !important;
+  background-image: none !important;
+  border-color: #1D4ED8 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14) !important;
+}
+.ons-btn-primary:hover:not(:disabled) {
+  background: #1E40AF !important;
+  border-color: #1E40AF !important;
+}
+html.dark .ons-btn-primary {
+  background: #2563EB !important;
+  border-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+html.dark .ons-btn-primary:hover:not(:disabled) {
+  background: #1D4ED8 !important;
+  border-color: #1D4ED8 !important;
+}
+.ons-btn-emerald {
+  background: #047857 !important;
+  background-image: none !important;
+  border-color: #047857 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14) !important;
+}
+.ons-btn-emerald:hover:not(:disabled) {
+  background: #065F46 !important;
+  border-color: #065F46 !important;
+}
+html.dark .ons-btn-emerald {
+  background: #047857 !important;
+  border-color: #059669 !important;
+  color: #FFFFFF !important;
+}
+html.dark .ons-btn-emerald:hover:not(:disabled) {
+  background: #065F46 !important;
+}
+/* AA contrast for slate-400 outside scoped main slot (Public Catalog) */
+html:not(.dark) #appRoot .text-slate-400:not(:hover) {
+  color: #475569 !important;
+}
+
+/* 3. Authoritative Topbar, Subnav & Mobile Bottom Nav (Solid, Zero Blur) */
+.ons-topbar {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+html.dark .ons-topbar {
+  background: #0F172A !important;
+  background-image: none !important;
+  border-bottom-color: #1E293B !important;
+}
+.ons-topbar .ons-topbar-crest,
+html.dark .ons-topbar .ons-topbar-crest {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #0F172A !important;
+}
+html.dark .ons-topbar .ons-topbar-crest {
+  color: #F8FAFC !important;
+}
+.ons-subnav-bar {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  font-size: 12px !important;
+  padding-top: 0.4rem !important;
+  padding-bottom: 0.4rem !important;
+}
+html.dark .ons-subnav-bar {
+  background: #0F172A !important;
+  border-bottom-color: #1E293B !important;
+}
+.ons-subnav-sect,
+.ons-subnav-active {
+  font-size: 12px !important;
+}
+.ons-mobile-bottom {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  border-top: 1px solid #E2E8F0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.dark .ons-mobile-bottom {
+  background: #0F172A !important;
+  border-top-color: #1E293B !important;
+}
+.ons-mobile-nav-btn.is-active::before {
+  background: #1D4ED8 !important;
+}
+html.dark .ons-mobile-nav-btn.is-active::before {
+  background: #60A5FA !important;
+}
+.ons-float-menu {
+  background: #FFFFFF !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html.dark .ons-float-menu {
+  background: #111827 !important;
+  border-color: #334155 !important;
+}
+
+/* 4. Calm Login Portal (flat solid showcase, zero orbs/dot-grid/blur/eyebrows) */
+.ons-login-orb-1,
+.ons-login-orb-2,
+.ons-login-grid-bg {
+  display: none !important;
+}
+.ons-auth-showcase {
+  background: #0F172A !important;
+  background-image: none !important;
+  border-right: 1px solid #1E293B !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.ons-auth-top-badge,
+.ons-auth-livebar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+.ons-auth-pillar {
+  background: transparent !important;
+  border: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 0 !important;
+  padding: 0.85rem 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.ons-auth-pillar-ico {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.ons-auth-eyebrow {
+  display: none !important;
+}
+.ons-login-submit-btn {
+  background: #1D4ED8 !important;
+  background-image: none !important;
+  border-color: #1D4ED8 !important;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.22) !important;
+}
+.ons-login-submit-btn:hover:not(:disabled) {
+  background: #1E40AF !important;
+  border-color: #1E40AF !important;
+}
+@media (max-width: 859.98px) {
+  .ons-auth-showcase {
+    padding: 1rem 1.25rem !important;
+  }
+  .ons-auth-tagline,
+  .ons-auth-pillars,
+  .ons-auth-livebar {
+    display: none !important;
+  }
+}
+
+/* 5. Calm Dashboard Hero & Sub-Hero Banners (no blobs, no blur, no nested card box) */
+.ons-dash-hero {
+  background: #0F172A !important;
+  background-image: none !important;
+  border: 1px solid #1E293B !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
+}
+.ons-dash-hero::after,
+.ons-dash-hero::before,
+#mainViewSlot .ons-subhero-banner::after,
+#mainViewSlot .ons-subhero-banner::before {
+  display: none !important;
+  content: none !important;
+}
+.ons-hero-pulse-pill,
+.ons-dash-hero-btn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* 6. Flatten Modal Rainbow KPIs, Glance Tiles, Obat Studio & Workspace Chrome */
+.ons-modal-box:not(.is-full) {
+  border-top: 1px solid var(--ons-border) !important;
+}
+.ons-modal-box :is(.ons-kpi-card, .ons-cockpit-card, .ons-glance-tile) {
+  background: #FFFFFF !important;
+  background-image: none !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+html.dark .ons-modal-box :is(.ons-kpi-card, .ons-cockpit-card, .ons-glance-tile) {
+  background: #162033 !important;
+  border-color: rgba(51, 65, 85, 0.78) !important;
+}
+.ons-modal-box :is(.ons-kpi-card, .ons-cockpit-card, .ons-glance-tile, .ons-obat-card)::before {
+  display: none !important;
+  content: none !important;
+}
+.ons-obat-step-badge {
+  background: #0F172A !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html.dark .ons-obat-step-badge {
+  background: #2563EB !important;
+}
+.ons-obat-card .ons-obat-card-head {
+  background: transparent !important;
+}
+.ons-ws-header,
+.ons-ws-footer,
+.ons-dash-tab-nav,
+.ons-subtab-dd-bar {
+  background: var(--ons-bg-card) !important;
+  background-image: none !important;
+  border-color: var(--ons-border) !important;
+  box-shadow: none !important;
+}
+html.dark .ons-dash-tab-nav,
+html.dark .ons-subtab-dd-bar {
+  background: #111827 !important;
+  border-color: rgba(51, 65, 85, 0.78) !important;
+}
+
+/* 7. Unify ALL Active Tab & Chip Pills to Flat Deep Navy (Dark: Royal Blue) */
+.ons-tab-btn.active,
+.ons-subnav-chip.active,
+.ons-md-tab.active,
+.ons-pos-chip.is-active,
+.ons-cmdk-chip.active,
+.ons-wiz-chip.is-selected {
+  background: #0F172A !important;
+  background-image: none !important;
+  border-color: #0F172A !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+html.dark .ons-tab-btn.active,
+html.dark .ons-subnav-chip.active,
+html.dark .ons-md-tab.active,
+html.dark .ons-pos-chip.is-active,
+html.dark .ons-cmdk-chip.active,
+html.dark .ons-wiz-chip.is-selected {
+  background: #1D4ED8 !important;
+  border-color: #2563EB !important;
+  color: #FFFFFF !important;
+}
+.ons-dash-tab-badge.animate-pulse,
+.ons-topbar .animate-pulse,
+.ons-hero-pulse-pill .animate-pulse,
+.ons-dash-tab-nav .animate-pulse {
+  animation: none !important;
+}
+
+/* 8. Pure-CSS Horizontal Scroll Edge Cues for Data Tables */
+.ons-table-wrap {
+  background-image:
+    linear-gradient(to right, var(--ons-bg-card), var(--ons-bg-card)),
+    linear-gradient(to right, var(--ons-bg-card), var(--ons-bg-card)),
+    linear-gradient(to right, rgba(15, 23, 42, 0.1), transparent),
+    linear-gradient(to left, rgba(15, 23, 42, 0.1), transparent);
+  background-position: left center, right center, left center, right center;
+  background-repeat: no-repeat;
+  background-size: 20px 100%, 20px 100%, 10px 100%, 10px 100%;
+  background-attachment: local, local, scroll, scroll;
+}
+html.dark .ons-table-wrap {
+  background-image:
+    linear-gradient(to right, #111827, #111827),
+    linear-gradient(to right, #111827, #111827),
+    linear-gradient(to right, rgba(0, 0, 0, 0.38), transparent),
+    linear-gradient(to left, rgba(0, 0, 0, 0.38), transparent);
+}
+
+/* 9. Text-Value Cockpit KPIs (Pengaturan: Zona Waktu / Status Pajak) */
+#mainViewSlot .ons-cockpit-val.is-text {
+  font-size: 1rem !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+}
+
+/* 10. Shared Responsive Desktop Table / Mobile Card System (Faktur, Pemeriksaan, Utang/Piutang, Analisa Harga) */
+.ons-desktop-table-wrap {
+  display: block;
+}
+.ons-mobile-card-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+@media (max-width: 767.98px) {
+  .ons-desktop-table-wrap {
+    display: none;
+  }
+  .ons-mobile-card-wrap {
+    display: flex;
+  }
+}
+.ons-mobile-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+html.dark .ons-mobile-card {
+  background: #111827;
+  border-color: rgba(51, 65, 85, 0.8);
+}
+
+/* 11. Calm POS Mobile Checkout Dock & Public Catalog Cart Bar */
+.ons-pos-mobile-checkout-dock {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: #0F172A !important;
+  background-image: none !important;
+}
+#pubMobileCartBar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }

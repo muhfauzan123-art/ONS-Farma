@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0"/>
   <meta name="referrer" content="strict-origin-when-cross-origin"/>
   <meta name="theme-color" content="#072547"/>
-  <meta name="application-version" content="v18.187.0"/>
+  <meta name="application-version" content="v18.188.0"/>
   <title>Apotek ONS Farma</title>
-  <link rel="manifest" href="./manifest.json?v=18.187.0"/>
+  <link rel="manifest" href="./manifest.json?v=18.188.0"/>
   <link rel="icon" type="image/png" href="./icons/ons-farma-app-icon.png"/>
   <link rel="apple-touch-icon" href="./icons/icon-192.png"/>
   <!-- PWA iOS Splash & Status Bar (Item #10) -->
@@ -22,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
   <noscript><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/></noscript>
-  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.187.0"/>
-  <link rel="stylesheet" href="./css/style.css?v=18.187.0"/>
+  <link rel="stylesheet" href="./css/tailwind.min.css?v=18.188.0"/>
+  <link rel="stylesheet" href="./css/style.css?v=18.188.0"/>
 </head>
 <body>
   <div id="appRoot"></div>
@@ -31,12 +31,12 @@
 
   <!-- Core Bundle Ringan (6 berkas inti Cloud Live; demo-engine & modul sekunder dimuat hanya saat dibutuhkan) -->
   <!-- Modul ERP sekunder (Gudang/Faktur/Klinis/Keuangan/Klinik/CRM/Excel/Scanner ~2.7MB) dimuat lazy-on-demand -->
-  <script src="./vendor/ons-code128.js?v=18.187.0"></script>
-  <script src="./js/config.js?v=18.187.0"></script>
-  <script src="./js/struk-engine.js?v=18.187.0"></script>
-  <script src="./js/api-turbo.js?v=18.187.0"></script>
-  <script src="./js/store.js?v=18.187.0"></script>
-  <script src="./js/views-auth-dash-pos.js?v=18.187.0"></script>
+  <script src="./vendor/ons-code128.js?v=18.188.0"></script>
+  <script src="./js/config.js?v=18.188.0"></script>
+  <script src="./js/struk-engine.js?v=18.188.0"></script>
+  <script src="./js/api-turbo.js?v=18.188.0"></script>
+  <script src="./js/store.js?v=18.188.0"></script>
+  <script src="./js/views-auth-dash-pos.js?v=18.188.0"></script>
 
   <!-- Bootstrap Utama, Pohon Menu & Sub-Menu Apotek Digital (<50ms) -->
   <script>
@@ -567,11 +567,11 @@
         const chevSvg = '<svg class="w-3 h-3 opacity-45 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="9 18 15 12 9 6"/></svg>';
 
         const trail = activeTab
-          ? `<span class="ons-subnav-sect hidden sm:inline-flex items-center">${ONSStore.esc(sect.label)}</span><span class="hidden sm:inline-flex items-center">${chevSvg}</span><button type="button" onclick="navigateView('${ONSStore.escJs(item.viewId)}')" class="font-semibold hover:underline cursor-pointer whitespace-nowrap px-1" style="color:var(--ons-text-main)">${ONSStore.esc(item.label)}</button>${chevSvg}<span class="ons-subnav-active inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span><span>${ONSStore.esc(activeTab.label)}</span></span>`
-          : `<span class="ons-subnav-sect hidden sm:inline-flex items-center">${ONSStore.esc(sect.label)}</span><span class="hidden sm:inline-flex items-center">${chevSvg}</span><span class="ons-subnav-active inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span><span>${ONSStore.esc(item.label)}</span></span>`;
+          ? `<span class="ons-subnav-sect hidden sm:inline-flex items-center">${ONSStore.esc(sect.label)}</span><span class="hidden sm:inline-flex items-center">${chevSvg}</span><button type="button" onclick="navigateView('${ONSStore.escJs(item.viewId)}')" class="font-semibold hover:underline cursor-pointer whitespace-nowrap px-1" style="color:var(--ons-text-main)">${ONSStore.esc(item.label)}</button>${chevSvg}<span class="ons-subnav-active inline-flex items-center">${ONSStore.esc(activeTab.label)}</span>`
+          : `<span class="ons-subnav-sect hidden sm:inline-flex items-center">${ONSStore.esc(sect.label)}</span><span class="hidden sm:inline-flex items-center">${chevSvg}</span><span class="ons-subnav-active inline-flex items-center">${ONSStore.esc(item.label)}</span>`;
 
         return `<div class="flex items-center justify-between gap-2 min-w-0 text-xs" style="color:var(--ons-text-soft)">
-          <div class="flex items-center flex-nowrap overflow-x-auto gap-1 text-[11px] sm:text-xs min-w-0 flex-1" style="scrollbar-width:none;-webkit-overflow-scrolling:touch;">${trail}</div>
+          <div class="flex items-center flex-nowrap overflow-x-auto gap-1 text-xs min-w-0 flex-1" style="scrollbar-width:none;-webkit-overflow-scrolling:touch;">${trail}</div>
         </div>`;
       }
 
@@ -5241,10 +5241,10 @@
       };
 
       /**
-       * Lazy Module Loader ERP (v18.187.0):
+       * Lazy Module Loader ERP (v18.188.0):
        * Memangkas ~2.7MB muat awal untuk halaman publik/login/POS dan memuat modul sekunder on-demand + idle + intent prefetch.
        */
-      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.187.0';
+      const _LAZY_VER = (window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.188.0';
       const _loadedScripts = Object.create(null);
       const _pendingScripts = Object.create(null);
       let _idlePreloadScheduled = false;
@@ -6341,8 +6341,7 @@
                 <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
                   <button onclick="window.openMobileDrawer ? window.openMobileDrawer() : window.toggleSidebarCollapsed()" aria-label="Buka Daftar Menu Apotek" class="ons-topbar-icon-btn w-10 h-10 rounded-xl lg:hidden flex items-center justify-center shrink-0">${svgIcon('menu', 'w-5 h-5')}</button>
                   <div class="ons-topbar-crest min-w-0 flex items-center gap-1.5 shrink">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0 hidden sm:inline-block"></span>
-                    <span class="font-extrabold tracking-tight sm:tracking-wide text-[13px] truncate">${ONSStore.esc((ONSStore.getStoreProfile && ONSStore.getStoreProfile().nama_usaha) || 'Apotek ONS Farma')}</span>
+                    <span class="font-extrabold tracking-tight text-sm truncate">${ONSStore.esc((ONSStore.getStoreProfile && ONSStore.getStoreProfile().nama_usaha) || 'Apotek ONS Farma')}</span>
                   </div>
                   ${(() => {
                     const cm = window.getConnStatusMeta ? window.getConnStatusMeta() : { cls: 'is-cloud', dotCls: 'bg-emerald-500', label: 'Cloud Sheets', desc: '' };
@@ -6354,7 +6353,7 @@
                     if (roleNow !== 'Pemilik' || !multiOn) return '';
                     const list = (ONSStore.getActiveBranches && ONSStore.getActiveBranches()) || ['ONS-01'];
                     const curBr = st.cabangId || 'ONS-01';
-                    return `<select id="topbarBranchSelect" aria-label="Pilih Cabang Aktif" onchange="window.switchActiveBranch && window.switchActiveBranch(this.value)" class="ons-input text-[11px] font-bold py-1 px-2 h-8 w-auto max-w-[140px] shrink-0 hidden sm:inline-block" title="Pindah Cabang Aktif (Pemilik)">
+                    return `<select id="topbarBranchSelect" aria-label="Pilih Cabang Aktif" onchange="window.switchActiveBranch && window.switchActiveBranch(this.value)" class="ons-input text-xs font-bold py-1 px-2 h-8 w-auto max-w-[150px] shrink-0 hidden sm:inline-block" title="Pindah Cabang Aktif (Pemilik)">
                       ${list.map((b) => `<option value="${ONSStore.esc(b)}" ${curBr === b ? 'selected' : ''}>${ONSStore.esc(ONSStore.getBranchLabel ? ONSStore.getBranchLabel(b) : b)}</option>`).join('')}
                       <option value="ALL" ${curBr === 'ALL' ? 'selected' : ''}>Semua Cabang (ALL)</option>
                     </select>`;
@@ -6376,7 +6375,7 @@
                   <div id="headerAlertHost" class="relative">
                     <button onclick="window.toggleHeaderAlerts()" aria-label="Radar Notifikasi Apotek" class="ons-topbar-icon-btn w-9 h-9 rounded-xl flex items-center justify-center relative transition-all" title="Radar Notifikasi Apotek">
                       ${svgIcon('bell', 'w-4 h-4')}
-                      ${alertsCount ? `<span class="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-bold absolute -top-1 -right-1 shadow-sm">${alertsCount}</span>` : ''}
+                      ${alertsCount ? `<span class="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-xs font-bold absolute -top-1 -right-1 shadow-xs">${alertsCount}</span>` : ''}
                     </button>
                   </div>
                   <button type="button" onclick="window.refreshLiveFromCloud(true)" aria-label="Segarkan Data dari Cloud" class="ons-topbar-icon-btn hidden sm:flex w-9 h-9 rounded-xl items-center justify-center transition-all" title="Segarkan Data dari Cloud">
@@ -6384,7 +6383,7 @@
                   </button>
                   <button id="pwaInstallBtn" onclick="window.triggerPwaInstall()" class="ons-btn ons-btn-primary text-xs hidden font-bold">Install</button>
                   <button onclick="window.lockScreenNow()" aria-label="Kunci Layar Segera" title="Kunci Layar Segera" class="ons-topbar-icon-btn hidden sm:flex h-9 px-2 sm:px-2.5 rounded-xl items-center justify-center gap-1 transition-all">${svgIcon('shield', 'w-4 h-4')}<span class="hidden xl:inline font-medium">Kunci</span></button>
-                  <button onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="Ganti Tema Terang atau Malam" class="ons-topbar-icon-btn flex h-9 px-2 sm:px-2.5 rounded-xl items-center justify-center gap-1.5 transition-all" title="${st.darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Malam'}">${st.darkMode ? svgIcon('sun', 'w-4 h-4') : svgIcon('moon', 'w-4 h-4')}<span class="hidden xl:inline text-[11px] font-semibold">${st.darkMode ? 'Malam' : 'Terang'}</span></button>
+                  <button onclick="ONSStore.toggleDarkMode();renderApp();" aria-label="Ganti Tema Terang atau Malam" class="ons-topbar-icon-btn flex h-9 px-2 sm:px-2.5 rounded-xl items-center justify-center gap-1.5 transition-all" title="${st.darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Malam'}">${st.darkMode ? svgIcon('sun', 'w-4 h-4') : svgIcon('moon', 'w-4 h-4')}<span class="hidden xl:inline text-xs font-semibold">${st.darkMode ? 'Malam' : 'Terang'}</span></button>
                   <button type="button" onclick="if(ONSStore.canAccessSubTab('settings','profil')) navigateView('settings','profil'); else toast('Profil bisnis dikelola Pemilik/APJ.','info');" aria-label="Buka Profil Pengguna" class="ons-topbar-avatar w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-xs" title="${ONSStore.esc(st.user.nama_lengkap || 'Profil Pengguna')}">
                     ${(fotoPem && ONSStore.getRole() === 'Pemilik')
                       ? `<img src="${ONSStore.esc(fotoPem)}" alt="Foto" class="w-full h-full rounded-full object-cover"/>`
@@ -6416,12 +6415,12 @@
                   { id: 'pos', l: 'Kasir', i: 'pos', disabled: false },
                   { id: stokNavTarget || 'obat', l: 'Stok', i: 'inventory', disabled: !stokNavTarget },
                   { id: 'pemeriksaan', l: 'Klinik', i: 'activity', disabled: false }
-                ].map((b) => `<button type="button" data-mobile-nav="${b.id}" ${b.disabled ? 'disabled aria-disabled="true"' : `onclick="navigateView('${b.id}')"`} class="ons-mobile-nav-btn flex flex-col items-center justify-center min-h-[48px] text-[10.5px] font-semibold ${b.disabled ? 'opacity-40 cursor-not-allowed' : ''} ${(st.activeView === b.id || ((b.id === 'obat' || b.id === 'gudang') && (st.activeView === 'gudang' || st.activeView === 'obat')) || (b.id === 'pemeriksaan' && (st.activeView === 'pemeriksaan' || st.activeView === 'klinis'))) ? 'is-active' : ''}">
+                ].map((b) => `<button type="button" data-mobile-nav="${b.id}" ${b.disabled ? 'disabled aria-disabled="true"' : `onclick="navigateView('${b.id}')"`} class="ons-mobile-nav-btn flex flex-col items-center justify-center min-h-[48px] text-xs font-semibold ${b.disabled ? 'opacity-40 cursor-not-allowed' : ''} ${(st.activeView === b.id || ((b.id === 'obat' || b.id === 'gudang') && (st.activeView === 'gudang' || st.activeView === 'obat')) || (b.id === 'pemeriksaan' && (st.activeView === 'pemeriksaan' || st.activeView === 'klinis'))) ? 'is-active' : ''}">
                 <span class="ons-mobile-nav-icon">${svgIcon(b.i, 'w-5 h-5')}</span>
                 <span class="ons-mobile-nav-label mt-0.5">${b.l}</span>
               </button>`).join('');
               })()}
-              <button onclick="window.openMobileDrawer()" aria-label="Buka Semua Menu" class="ons-mobile-nav-btn flex flex-col items-center justify-center min-h-[48px] text-[10.5px] font-semibold">
+              <button onclick="window.openMobileDrawer()" aria-label="Buka Semua Menu" class="ons-mobile-nav-btn flex flex-col items-center justify-center min-h-[48px] text-xs font-semibold">
                 <span class="ons-mobile-nav-icon">${svgIcon('menu', 'w-5 h-5')}</span>
                 <span class="ons-mobile-nav-label mt-0.5">Menu</span>
               </button>
@@ -6433,7 +6432,7 @@
         if (typeof window.onsEnhanceA11y === 'function') window.onsEnhanceA11y(root);
       };
 
-      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.187.0)
+      // Hotkey POS, Global Navigation & Shortcut Cheat Sheet (v18.188.0)
       window.addEventListener('keydown', (e) => {
         if (window._isScreenLocked || document.getElementById('onsPinLockOverlay')) return;
         if (!ONSApi.getSession()) return;

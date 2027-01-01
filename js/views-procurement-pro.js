@@ -1252,98 +1252,157 @@
           ${seeCost && canEditPrices && needAdjustItems.length ? `<button type="button" onclick="window.applyBulkPriceAnalysis()" class="ons-btn ons-btn-emerald text-xs">Terapkan Saran Harga (${needAdjustItems.length} Produk Perlu Naik)</button>` : ''}
         </div>
 
-        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
-          <table class="ons-table ons-table-sticky-col">
-            <thead>
-              <tr>
-                <th>Produk Obat &amp; Satuan</th>
-                <th>HPP Modal</th>
-                <th>Harga Jual Lama</th>
-                <th>Status Keputusan</th>
-                <th>Harga Jual Baru (Satuan 1, 2, 3)</th>
-                <th>Margin Baru</th>
-                <th>Aksi Cepat</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${filtered.length ? filtered.map(({ o, calc }) => {
-                const draft = priceDraftEdits[o.id_obat] || {};
-                const curH1 = draft.harga_jual_1 !== undefined ? Number(draft.harga_jual_1) : (draft.harga_umum !== undefined ? Number(draft.harga_umum) : calc.hargaJual1);
-                const curH2 = draft.harga_jual_2 !== undefined ? Number(draft.harga_jual_2) : (draft.harga_sedang !== undefined ? Number(draft.harga_sedang) : calc.hargaJual2);
-                const curH3 = draft.harga_jual_3 !== undefined ? Number(draft.harga_jual_3) : (draft.harga_besar !== undefined ? Number(draft.harga_besar) : calc.hargaJual3);
-                const newMarginPct = curH1 > 0 ? Math.round(((curH1 - calc.hppRef) / curH1) * 1000) / 10 : -100;
-                const isDirty = draft.harga_jual_1 !== undefined || draft.harga_jual_2 !== undefined || draft.harga_jual_3 !== undefined || draft.harga_umum !== undefined;
-                return `<tr>
-                  <td>
-                    <div class="font-bold text-xs">${S().esc(o.nama_dagang)}</div>
-                    <div class="text-[11px]" style="color:var(--ons-text-soft)">${S().esc(window.formatKonversiRasio ? window.formatKonversiRasio(calc.sat1, calc.sat2, calc.ras2, calc.sat3, calc.ras3) : calc.sat1)} &bull; ${S().esc(o.pbf_utama || '-')}</div>
-                  </td>
-                  <td class="font-mono-num text-xs">
-                    ${seeCost ? `
-                      <div class="font-bold">${S().rp(calc.hppRef)}</div>
-                      <div class="text-[10px]" style="color:var(--ons-text-soft)">Avg: ${S().rp(calc.hppAvg)} ${calc.hppDiffPct > 0 ? `<span class="text-red-600 font-bold">(+${calc.hppDiffPct}%)</span>` : ''}</div>
-                    ` : `
-                      <div class="font-bold text-slate-400">*** Terbatas</div>
-                      <div class="text-[10px]" style="color:var(--ons-text-soft)">Avg: *** Terbatas</div>
-                    `}
-                  </td>
-                  <td class="font-mono-num text-xs">
-                    <div><b>${S().rp(calc.hargaJual1)}</b> <span class="text-[10px] text-slate-500">/${S().esc(calc.sat1)}</span></div>
-                    ${calc.valid2 ? `<div class="text-[10.5px] text-emerald-600">${S().rp(calc.hargaJual2)} <span class="text-[9.5px]">/${S().esc(calc.sat2)}</span></div>` : ''}
-                    ${calc.valid3 ? `<div class="text-[10.5px] text-indigo-600 dark:text-indigo-400">${S().rp(calc.hargaJual3)} <span class="text-[9.5px]">/${S().esc(calc.sat3)}</span></div>` : ''}
-                    ${seeCost
-                      ? `<div class="text-[10px] ${calc.marginPct < priceTargetMargin ? 'text-red-600 font-bold' : 'text-emerald-600'}">Margin 1: ${calc.marginPct}%</div>`
-                      : `<div class="text-[10px] text-slate-400">Margin 1: *** Terbatas</div>`}
-                  </td>
-                  <td>
-                    ${seeCost ? `
-                      <span class="badge-bpom ${calc.tone}">${calc.label}</span>
-                      <div class="text-[11px] font-mono-num mt-1" style="color:var(--ons-text-soft)">Saran 1: <b class="text-blue-600">${S().rp(calc.saranHarga1)}</b> / ${S().esc(calc.sat1)} ${calc.deltaNaikRp > 0 ? `(+${S().rp(calc.deltaNaikRp)} / +${calc.deltaNaikPct}%)` : ''}</div>
-                      ${calc.valid2 ? `<div class="text-[10px] font-mono-num text-emerald-600">Saran 2: ${S().rp(calc.saranHarga2)} / ${S().esc(calc.sat2)}</div>` : ''}
-                      ${calc.valid3 ? `<div class="text-[10px] font-mono-num text-indigo-600 dark:text-indigo-400">Saran 3: ${S().rp(calc.saranHarga3)} / ${S().esc(calc.sat3)}</div>` : ''}
-                    ` : `<span class="badge-bpom bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">*** Terbatas</span>`}
-                  </td>
-                  <td>
-                    <div class="flex flex-col gap-1 min-w-[210px]">
-                      <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
-                        <span class="font-bold text-blue-600">Harga 1 (${S().esc(calc.sat1)}):</span>
-                        <input id="paPriceInp_${S().esc(o.id_obat)}_harga_jual_1" data-pa-obat="${S().esc(o.id_obat)}" data-pa-field="harga_jual_1" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num font-bold py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH1)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_1',this.value,this)"/>
-                      </label>
-                      ${calc.valid2 ? `
-                      <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
-                        <span class="font-bold text-emerald-600">Harga 2 (${S().esc(calc.sat2)}):</span>
-                        <input id="paPriceInp_${S().esc(o.id_obat)}_harga_jual_2" data-pa-obat="${S().esc(o.id_obat)}" data-pa-field="harga_jual_2" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH2)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_2',this.value,this)"/>
-                      </label>` : ''}
-                      ${calc.valid3 ? `
-                      <label class="text-[10px] flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
-                        <span class="font-bold text-indigo-600 dark:text-indigo-400">Harga 3 (${S().esc(calc.sat3)}):</span>
-                        <input id="paPriceInp_${S().esc(o.id_obat)}_harga_jual_3" data-pa-obat="${S().esc(o.id_obat)}" data-pa-field="harga_jual_3" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${S().escJs(o.id_obat)}','harga_jual_3',this.value,this)"/>
-                      </label>` : ''}
-                      ${!calc.valid2 && !calc.valid3 ? `<div class="text-[9.5px] text-slate-400 italic">Satuan 1 Tunggal (${S().esc(calc.sat1)})</div>` : ''}
-                    </div>
-                  </td>
-                    <td id="paMarginCell_${S().esc(o.id_obat)}" class="font-mono-num text-xs">
+        ${(() => {
+          const paRows = filtered.map(({ o, calc }) => {
+            const draft = priceDraftEdits[o.id_obat] || {};
+            const curH1 = draft.harga_jual_1 !== undefined ? Number(draft.harga_jual_1) : (draft.harga_umum !== undefined ? Number(draft.harga_umum) : calc.hargaJual1);
+            const curH2 = draft.harga_jual_2 !== undefined ? Number(draft.harga_jual_2) : (draft.harga_sedang !== undefined ? Number(draft.harga_sedang) : calc.hargaJual2);
+            const curH3 = draft.harga_jual_3 !== undefined ? Number(draft.harga_jual_3) : (draft.harga_besar !== undefined ? Number(draft.harga_besar) : calc.hargaJual3);
+            const newMarginPct = curH1 > 0 ? Math.round(((curH1 - calc.hppRef) / curH1) * 1000) / 10 : -100;
+            const isDirty = draft.harga_jual_1 !== undefined || draft.harga_jual_2 !== undefined || draft.harga_jual_3 !== undefined || draft.harga_umum !== undefined;
+            const oid = S().esc(o.id_obat);
+            const oidJs = S().escJs(o.id_obat);
+            const marginToneCls = newMarginPct >= priceTargetMargin ? 'text-emerald-600' : (newMarginPct > 0 ? 'text-amber-600' : 'text-red-600');
+            return { o, calc, curH1, curH2, curH3, newMarginPct, isDirty, oid, oidJs, marginToneCls };
+          });
+          return `<div class="ons-desktop-table-wrap">
+            <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+              <table class="ons-table ons-table-sticky-col">
+                <thead>
+                  <tr>
+                    <th>Produk Obat &amp; Satuan</th>
+                    <th>HPP Modal</th>
+                    <th>Harga Jual Lama</th>
+                    <th>Status Keputusan</th>
+                    <th>Harga Jual Baru (Satuan 1, 2, 3)</th>
+                    <th>Margin Baru</th>
+                    <th>Aksi Cepat</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${paRows.length ? paRows.map(({ o, calc, curH1, curH2, curH3, newMarginPct, isDirty, oid, oidJs, marginToneCls }) => `<tr>
+                    <td>
+                      <div class="font-bold text-xs">${S().esc(o.nama_dagang)}</div>
+                      <div class="text-xs" style="color:var(--ons-text-soft)">${S().esc(window.formatKonversiRasio ? window.formatKonversiRasio(calc.sat1, calc.sat2, calc.ras2, calc.sat3, calc.ras3) : calc.sat1)} &bull; ${S().esc(o.pbf_utama || '-')}</div>
+                    </td>
+                    <td class="font-mono-num text-xs">
                       ${seeCost ? `
-                        <div class="font-extrabold ${newMarginPct >= priceTargetMargin ? 'text-emerald-600' : (newMarginPct > 0 ? 'text-amber-600' : 'text-red-600')}">${newMarginPct}%</div>
-                        <div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(curH1 - calc.hppRef)}</div>
+                        <div class="font-bold">${S().rp(calc.hppRef)}</div>
+                        <div class="text-xs" style="color:var(--ons-text-soft)">Avg: ${S().rp(calc.hppAvg)} ${calc.hppDiffPct > 0 ? `<span class="text-red-600 font-bold">(+${calc.hppDiffPct}%)</span>` : ''}</div>
                       ` : `
                         <div class="font-bold text-slate-400">*** Terbatas</div>
-                        <div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: *** Terbatas</div>
+                        <div class="text-xs" style="color:var(--ons-text-soft)">Avg: *** Terbatas</div>
                       `}
                     </td>
-                  <td>
-                    ${canEditPrices ? `
-                      <div class="flex flex-col gap-1">
-                        <button type="button" onclick="window.fillSuggestedPriceRow('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Pakai Saran</button>
-                        <button type="button" onclick="window.applySinglePriceAnalysis('${S().escJs(o.id_obat)}')" class="ons-btn ${isDirty || calc.needsAction ? 'ons-btn-primary' : 'ons-btn-emerald'} text-[11px] py-1 px-2">Simpan Harga</button>
+                    <td class="font-mono-num text-xs">
+                      <div><b>${S().rp(calc.hargaJual1)}</b> <span class="text-xs text-slate-500">/${S().esc(calc.sat1)}</span></div>
+                      ${calc.valid2 ? `<div class="text-xs text-emerald-600">${S().rp(calc.hargaJual2)} <span class="text-xs">/${S().esc(calc.sat2)}</span></div>` : ''}
+                      ${calc.valid3 ? `<div class="text-xs text-indigo-600 dark:text-indigo-400">${S().rp(calc.hargaJual3)} <span class="text-xs">/${S().esc(calc.sat3)}</span></div>` : ''}
+                      ${seeCost
+                        ? `<div class="text-xs ${calc.marginPct < priceTargetMargin ? 'text-red-600 font-bold' : 'text-emerald-600'}">Margin 1: ${calc.marginPct}%</div>`
+                        : `<div class="text-xs text-slate-400">Margin 1: *** Terbatas</div>`}
+                    </td>
+                    <td>
+                      ${seeCost ? `
+                        <span class="badge-bpom ${calc.tone}">${calc.label}</span>
+                        <div class="text-xs font-mono-num mt-1" style="color:var(--ons-text-soft)">Saran 1: <b class="text-blue-600">${S().rp(calc.saranHarga1)}</b> / ${S().esc(calc.sat1)} ${calc.deltaNaikRp > 0 ? `(+${S().rp(calc.deltaNaikRp)} / +${calc.deltaNaikPct}%)` : ''}</div>
+                        ${calc.valid2 ? `<div class="text-xs font-mono-num text-emerald-600">Saran 2: ${S().rp(calc.saranHarga2)} / ${S().esc(calc.sat2)}</div>` : ''}
+                        ${calc.valid3 ? `<div class="text-xs font-mono-num text-indigo-600 dark:text-indigo-400">Saran 3: ${S().rp(calc.saranHarga3)} / ${S().esc(calc.sat3)}</div>` : ''}
+                      ` : `<span class="badge-bpom bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">*** Terbatas</span>`}
+                    </td>
+                    <td>
+                      <div class="flex flex-col gap-1 min-w-[210px]">
+                        <label class="text-xs flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
+                          <span class="font-bold text-blue-600">Harga 1 (${S().esc(calc.sat1)}):</span>
+                          <input id="paPriceInp_${oid}_harga_jual_1" data-pa-obat="${oid}" data-pa-field="harga_jual_1" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num font-bold py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH1)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${oidJs}','harga_jual_1',this.value,this)"/>
+                        </label>
+                        ${calc.valid2 ? `
+                        <label class="text-xs flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
+                          <span class="font-bold text-emerald-600">Harga 2 (${S().esc(calc.sat2)}):</span>
+                          <input id="paPriceInp_${oid}_harga_jual_2" data-pa-obat="${oid}" data-pa-field="harga_jual_2" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH2)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${oidJs}','harga_jual_2',this.value,this)"/>
+                        </label>` : ''}
+                        ${calc.valid3 ? `
+                        <label class="text-xs flex items-center justify-between gap-1" style="color:var(--ons-text-soft)">
+                          <span class="font-bold text-indigo-600 dark:text-indigo-400">Harga 3 (${S().esc(calc.sat3)}):</span>
+                          <input id="paPriceInp_${oid}_harga_jual_3" data-pa-obat="${oid}" data-pa-field="harga_jual_3" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 min-h-0 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${oidJs}','harga_jual_3',this.value,this)"/>
+                        </label>` : ''}
+                        ${!calc.valid2 && !calc.valid3 ? `<div class="text-xs text-slate-400 italic">Satuan 1 Tunggal (${S().esc(calc.sat1)})</div>` : ''}
                       </div>
-                    ` : `<span class="text-xs font-semibold text-slate-400">*** Terbatas</span>`}
-                  </td>
-                </tr>`;
-              }).join('') : `<tr><td colspan="7" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Semua produk pada filter ini sudah memiliki margin jual yang sehat (&ge; ${priceTargetMargin}%).</td></tr>`}
-            </tbody>
-          </table>
-        </div>
+                    </td>
+                    <td id="paMarginCell_${oid}" class="font-mono-num text-xs">
+                      ${seeCost ? `
+                        <div class="font-extrabold ${marginToneCls}">${newMarginPct}%</div>
+                        <div class="text-xs" style="color:var(--ons-text-soft)">Laba: ${S().rp(curH1 - calc.hppRef)}</div>
+                      ` : `
+                        <div class="font-bold text-slate-400">*** Terbatas</div>
+                        <div class="text-xs" style="color:var(--ons-text-soft)">Laba: *** Terbatas</div>
+                      `}
+                    </td>
+                    <td>
+                      ${canEditPrices ? `
+                        <div class="flex flex-col gap-1">
+                          <button type="button" onclick="window.fillSuggestedPriceRow('${oidJs}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2">Pakai Saran</button>
+                          <button type="button" onclick="window.applySinglePriceAnalysis('${oidJs}')" class="ons-btn ${isDirty || calc.needsAction ? 'ons-btn-primary' : 'ons-btn-emerald'} text-xs py-1 px-2">Simpan Harga</button>
+                        </div>
+                      ` : `<span class="text-xs font-semibold text-slate-400">*** Terbatas</span>`}
+                    </td>
+                  </tr>`).join('') : `<tr><td colspan="7" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Semua produk pada filter ini sudah memiliki margin jual yang sehat (&ge; ${priceTargetMargin}%).</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="ons-mobile-card-wrap">
+            ${paRows.length ? paRows.map(({ o, calc, curH1, curH2, curH3, newMarginPct, isDirty, oid, oidJs, marginToneCls }) => `<article class="ons-mobile-card">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-sm text-slate-900 dark:text-slate-100">${S().esc(o.nama_dagang)}</div>
+                  <div class="text-xs mt-0.5" style="color:var(--ons-text-soft)">${S().esc(window.formatKonversiRasio ? window.formatKonversiRasio(calc.sat1, calc.sat2, calc.ras2, calc.sat3, calc.ras3) : calc.sat1)} &bull; ${S().esc(o.pbf_utama || '-')}</div>
+                </div>
+                ${seeCost ? `<span class="badge-bpom ${calc.tone} shrink-0">${calc.label}</span>` : `<span class="badge-bpom bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 shrink-0">*** Terbatas</span>`}
+              </div>
+              <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-xs font-mono-num">
+                <div>
+                  <div style="color:var(--ons-text-soft)">HPP vs Harga 1</div>
+                  <div class="font-bold mt-0.5">${seeCost ? S().rp(calc.hppRef) : '*** Terbatas'} &rarr; ${S().rp(calc.hargaJual1)}</div>
+                </div>
+                <div class="text-right" data-price-margin="${oid}">
+                  ${seeCost ? `
+                    <div class="font-extrabold ${marginToneCls}">${newMarginPct}%</div>
+                    <div class="text-xs" style="color:var(--ons-text-soft)">Laba: ${S().rp(curH1 - calc.hppRef)}</div>
+                  ` : `
+                    <div class="font-bold text-slate-400">*** Terbatas</div>
+                    <div class="text-xs" style="color:var(--ons-text-soft)">Laba: *** Terbatas</div>
+                  `}
+                </div>
+              </div>
+              <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                <label class="text-xs flex items-center justify-between gap-2" style="color:var(--ons-text-soft)">
+                  <span class="font-bold text-blue-600">Harga 1 (${S().esc(calc.sat1)})</span>
+                  <input data-price-row="${oid}" data-pa-field="harga_jual_1" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num font-bold py-1 px-2 w-32 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH1)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${oidJs}','harga_jual_1',this.value,this)"/>
+                </label>
+                ${calc.valid2 ? `
+                <label class="text-xs flex items-center justify-between gap-2" style="color:var(--ons-text-soft)">
+                  <span class="font-bold text-emerald-600">Harga 2 (${S().esc(calc.sat2)})</span>
+                  <input data-price-row="${oid}" data-pa-field="harga_jual_2" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH2)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${oidJs}','harga_jual_2',this.value,this)"/>
+                </label>` : ''}
+                ${calc.valid3 ? `
+                <label class="text-xs flex items-center justify-between gap-2" style="color:var(--ons-text-soft)">
+                  <span class="font-bold text-indigo-600 dark:text-indigo-400">Harga 3 (${S().esc(calc.sat3)})</span>
+                  <input data-price-row="${oid}" data-pa-field="harga_jual_3" type="text" inputmode="numeric" ${canEditPrices ? '' : 'disabled'} class="ons-input ons-currency-input text-xs font-mono-num py-1 px-2 w-32 text-right ${canEditPrices ? '' : 'opacity-60 cursor-not-allowed'}" value="${S().formatDots(curH3)}" oninput="window.maskNumberInput(this)" onchange="window.setPriceDraftField('${oidJs}','harga_jual_3',this.value,this)"/>
+                </label>` : ''}
+              </div>
+              <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                ${seeCost ? `<div class="text-xs font-mono-num" style="color:var(--ons-text-soft)">Saran: <b class="text-blue-600">${S().rp(calc.saranHarga1)}</b></div>` : '<span></span>'}
+                ${canEditPrices ? `
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="window.fillSuggestedPriceRow('${oidJs}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Pakai Saran</button>
+                    <button type="button" onclick="window.applySinglePriceAnalysis('${oidJs}')" class="ons-btn ${isDirty || calc.needsAction ? 'ons-btn-primary' : 'ons-btn-emerald'} text-xs py-1 px-2.5">Simpan Harga</button>
+                  </div>
+                ` : `<span class="text-xs font-semibold text-slate-400">*** Terbatas</span>`}
+              </div>
+            </article>`).join('') : `<div class="ons-card p-6 text-center text-xs" style="color:var(--ons-text-soft)">Semua produk pada filter ini sudah memiliki margin jual yang sehat (&ge; ${priceTargetMargin}%).</div>`}
+          </div>`;
+        })()}
       </div>
     </div>`;
   }
@@ -1806,21 +1865,21 @@
       <div class="ons-card p-3 sm:p-4 space-y-3.5">
         <!-- 1. SEGMENTED VIEW SWITCHER & BULK ACTIONS -->
         <div class="flex flex-wrap items-center justify-between gap-2.5 border-b pb-3" style="border-color:var(--ons-border)">
-          <div class="flex flex-wrap sm:inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 shadow-inner gap-1">
-            <button type="button" onclick="window.setSpViewMode('PESANAN')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs rounded-xl font-bold transition-all ${spViewMode === 'PESANAN' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}">
+          <div class="flex flex-wrap sm:inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 gap-1">
+            <button type="button" onclick="window.setSpViewMode('PESANAN')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs rounded-lg font-bold transition-all ${spViewMode === 'PESANAN' ? 'bg-slate-900 text-white dark:bg-slate-700 dark:text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
               <span>Daftar Pesanan (SP)</span>
-              <span class="text-[10px] py-0.2 px-1.5 rounded-full font-mono-num ${spViewMode === 'PESANAN' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-200' : 'bg-slate-200 dark:bg-slate-700 text-slate-600'}">${rows.length}</span>
+              <span class="text-xs py-0.5 px-1.5 rounded-full font-mono-num ${spViewMode === 'PESANAN' ? 'bg-white/20 text-white dark:bg-slate-900 dark:text-slate-200' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${rows.length}</span>
             </button>
-            <button type="button" onclick="window.setSpViewMode('PRODUK')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs rounded-xl font-bold transition-all ${spViewMode === 'PRODUK' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}">
+            <button type="button" onclick="window.setSpViewMode('PRODUK')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs rounded-lg font-bold transition-all ${spViewMode === 'PRODUK' ? 'bg-slate-900 text-white dark:bg-slate-700 dark:text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
               <span>Rincian Produk</span>
-              <span class="text-[10px] py-0.2 px-1.5 rounded-full font-mono-num ${spViewMode === 'PRODUK' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-200' : 'bg-slate-200 dark:bg-slate-700 text-slate-600'}">${flatItems.length}</span>
+              <span class="text-xs py-0.5 px-1.5 rounded-full font-mono-num ${spViewMode === 'PRODUK' ? 'bg-white/20 text-white dark:bg-slate-900 dark:text-slate-200' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${flatItems.length}</span>
             </button>
-            <button type="button" onclick="window.setSpViewMode('SUPPLIER')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs rounded-xl font-bold transition-all ${spViewMode === 'SUPPLIER' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-300 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}">
+            <button type="button" onclick="window.setSpViewMode('SUPPLIER')" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs rounded-lg font-bold transition-all ${spViewMode === 'SUPPLIER' ? 'bg-slate-900 text-white dark:bg-slate-700 dark:text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M13 8h4"/><path d="M13 12h4"/><path d="M13 16h4"/></svg>
               <span>Rekap Supplier</span>
-              <span class="text-[10px] py-0.2 px-1.5 rounded-full font-mono-num ${spViewMode === 'SUPPLIER' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-200' : 'bg-slate-200 dark:bg-slate-700 text-slate-600'}">${uniquePbfCount}</span>
+              <span class="text-xs py-0.5 px-1.5 rounded-full font-mono-num ${spViewMode === 'SUPPLIER' ? 'bg-white/20 text-white dark:bg-slate-900 dark:text-slate-200' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${uniquePbfCount}</span>
             </button>
           </div>
 
@@ -1920,16 +1979,16 @@
             </select>
 
             <!-- Date Range Picker with Quick Presets -->
-            <div class="w-full sm:w-auto inline-flex flex-wrap items-center gap-1 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs shadow-xs">
+            <div class="w-full sm:w-auto inline-flex flex-wrap items-center gap-1 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs shadow-xs">
               <svg class="w-3.5 h-3.5 ml-1 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              <input type="date" aria-label="Filter Tanggal SP Dari" class="ons-input min-h-0 h-7 border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" style="min-height:0" value="${S().esc(spDateFrom)}" onchange="window.setSpDateRange('from', this.value)"/>
+              <input type="date" aria-label="Filter Tanggal SP Dari" class="ons-input border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" value="${S().esc(spDateFrom)}" onchange="window.setSpDateRange('from', this.value)"/>
               <span class="text-slate-300 dark:text-slate-600">&ndash;</span>
-              <input type="date" aria-label="Filter Tanggal SP Sampai" class="ons-input min-h-0 h-7 border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" style="min-height:0" value="${S().esc(spDateTo)}" onchange="window.setSpDateRange('to', this.value)"/>
-              ${(spDateFrom || spDateTo) ? `<button type="button" onclick="window.setSpQuickDate('ALL')" class="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 font-bold" title="Reset Rentang Tanggal">&times;</button>` : ''}
+              <input type="date" aria-label="Filter Tanggal SP Sampai" class="ons-input border-0 bg-transparent text-xs px-1.5 py-0.5 focus:ring-0 w-auto min-w-[122px] text-slate-700 dark:text-slate-200 font-mono-num" value="${S().esc(spDateTo)}" onchange="window.setSpDateRange('to', this.value)"/>
+              ${(spDateFrom || spDateTo) ? `<button type="button" onclick="window.setSpQuickDate('ALL')" class="text-xs px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 font-bold" title="Reset Rentang Tanggal">&times;</button>` : ''}
             </div>
 
             <!-- Quick Date Chips -->
-            <div class="hidden xl:inline-flex items-center gap-1 text-[11px]">
+            <div class="hidden xl:inline-flex items-center gap-1 text-xs">
               <button type="button" onclick="window.setSpQuickDate('MONTH')" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">Bulan Ini</button>
               <button type="button" onclick="window.setSpQuickDate('7D')" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300">7 Hari</button>
             </div>
@@ -1940,7 +1999,7 @@
             <button type="button" onclick="window.openSpDraftModal()" aria-label="Lihat Draft Surat Pesanan" class="ons-btn text-xs py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-emerald-500 hover:text-emerald-600 transition flex items-center gap-1.5 shadow-xs">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
               <span>Draft</span>
-              <span class="px-1.5 py-0.2 rounded-full bg-emerald-500/10 text-emerald-600 font-bold text-[10px] font-mono-num">${drafts.length}</span>
+              <span class="px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 font-bold text-xs font-mono-num">${drafts.length}</span>
             </button>
           </div>
         </div>
@@ -2136,7 +2195,7 @@
                           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                           <span>${S().esc(sp.no_sp)}</span>
                         </button>
-                        ${parseSpPreviewOverride(sp) ? '<div class="mt-0.5"><span class="inline-flex items-center px-1.5 py-0.2 rounded-md text-xs font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">Preview Kustom</span></div>' : ''}
+                        ${parseSpPreviewOverride(sp) ? '<div class="mt-0.5"><span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">Preview Kustom</span></div>' : ''}
                       </td>
                       <td class="text-xs">
                         <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(sp.nama_pbf || '-')}</div>
@@ -4792,21 +4851,37 @@
     }
     if (!priceDraftEdits[idObat]) priceDraftEdits[idObat] = {};
     priceDraftEdits[idObat][field] = parsedPrice;
+    const fmtVal = (S() && typeof S().formatDots === 'function') ? S().formatDots(parsedPrice) : String(parsedPrice);
+    if (typeof document !== 'undefined' && document.querySelectorAll) {
+      document.querySelectorAll(`[data-pa-field="${field}"]`).forEach((el) => {
+        if (el !== inputEl && (el.getAttribute('data-pa-obat') === String(idObat) || el.getAttribute('data-price-row') === String(idObat))) {
+          el.value = fmtVal;
+        }
+      });
+    }
     const marginCell = document.getElementById('paMarginCell_' + idObat);
-    if (marginCell) {
+    const mobileMarginEls = (typeof document !== 'undefined' && document.querySelectorAll)
+      ? Array.from(document.querySelectorAll('[data-price-margin]')).filter((el) => el.getAttribute('data-price-margin') === String(idObat))
+      : [];
+    if (marginCell || mobileMarginEls.length) {
+      let html = '';
       if (!_canSeeCostPro()) {
-        marginCell.innerHTML = `<div class="font-bold text-slate-400">*** Terbatas</div><div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: *** Terbatas</div>`;
-        return;
+        html = `<div class="font-bold text-slate-400">*** Terbatas</div><div class="text-xs" style="color:var(--ons-text-soft)">Laba: *** Terbatas</div>`;
+      } else {
+        const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
+        if (o) {
+          const h1 = priceDraftEdits[idObat].harga_jual_1 !== undefined ? Number(priceDraftEdits[idObat].harga_jual_1) : Number(o.harga_jual_1 || o.harga_umum || 0);
+          const hppLast = Number(o.hpp_terakhir || 0);
+          const hppAvg = Number(o.hpp_avg || 0);
+          const hppRef = priceHppBasis === 'AVG' ? (hppAvg || hppLast) : (hppLast || hppAvg);
+          const pct = h1 > 0 ? Math.round(((h1 - hppRef) / h1) * 1000) / 10 : 0;
+          const cls = pct >= priceTargetMargin ? 'text-emerald-600' : (pct > 0 ? 'text-amber-600' : 'text-red-600');
+          html = `<div class="font-extrabold ${cls}">${pct}%</div><div class="text-xs" style="color:var(--ons-text-soft)">Laba: ${S().rp(h1 - hppRef)}</div>`;
+        }
       }
-      const o = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
-      if (o) {
-        const h1 = priceDraftEdits[idObat].harga_jual_1 !== undefined ? Number(priceDraftEdits[idObat].harga_jual_1) : Number(o.harga_jual_1 || o.harga_umum || 0);
-        const hppLast = Number(o.hpp_terakhir || 0);
-        const hppAvg = Number(o.hpp_avg || 0);
-        const hppRef = priceHppBasis === 'AVG' ? (hppAvg || hppLast) : (hppLast || hppAvg);
-        const pct = h1 > 0 ? Math.round(((h1 - hppRef) / h1) * 1000) / 10 : 0;
-        const cls = pct >= priceTargetMargin ? 'text-emerald-600' : (pct > 0 ? 'text-amber-600' : 'text-red-600');
-        marginCell.innerHTML = `<div class="font-extrabold ${cls}">${pct}%</div><div class="text-[10px]" style="color:var(--ons-text-soft)">Laba: ${S().rp(h1 - hppRef)}</div>`;
+      if (html) {
+        if (marginCell) marginCell.innerHTML = html;
+        mobileMarginEls.forEach((el) => { el.innerHTML = html; });
         return;
       }
     }

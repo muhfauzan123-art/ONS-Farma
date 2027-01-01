@@ -531,7 +531,7 @@
     const arrow = deltaObj.tone === 'good' || deltaObj.tone === 'down' || (deltaObj.diff < 0 || deltaObj.ds < 0)
       ? '↓' : ((deltaObj.diff > 0 || deltaObj.ds > 0) ? '↑' : '•');
     const lbl = deltaObj.tone === 'good' ? 'Membaik' : (deltaObj.tone === 'bad' ? 'Meningkat' : 'vs lalu');
-    return `<span class="px-1.5 py-0.5 rounded border text-[10px] font-mono-num font-semibold w-fit ${clsMap[deltaObj.tone] || clsMap.info}" title="Cek sebelumnya: ${S().esc(String(deltaObj.prevText || deltaObj.prev || '-'))}">${arrow} ${S().esc(deltaObj.text)}${unit ? (' ' + S().esc(unit)) : ''} (${lbl})</span>`;
+    return `<span class="px-1.5 py-0.5 rounded border text-xs font-mono-num font-semibold w-fit ${clsMap[deltaObj.tone] || clsMap.info}" title="Cek sebelumnya: ${S().esc(String(deltaObj.prevText || deltaObj.prev || '-'))}">${arrow} ${S().esc(deltaObj.text)}${unit ? (' ' + S().esc(unit)) : ''} (${lbl})</span>`;
   }
 
   function renderClinicalGaugeBar(value, normalMax, warnMax, capMax) {
@@ -1024,11 +1024,11 @@
   }
 
   function renderParamChip(valText, statusCode, deltaObj, unit) {
-    if (!valText) return `<span class="text-[11px] opacity-40">-</span>`;
+    if (!valText) return `<span class="text-xs opacity-40">-</span>`;
     const m = metaStatusBadge(statusCode);
     return `<div class="inline-flex flex-col gap-0.5">
       <span class="font-mono-num font-bold text-xs">${S().esc(valText)}</span>
-      <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold w-fit ${m.hex}">${S().esc(m.label)}</span>
+      <span class="px-1.5 py-0.5 rounded border text-xs font-bold w-fit ${m.hex}">${S().esc(m.label)}</span>
       ${deltaObj ? renderDeltaChip(deltaObj, unit) : ''}
     </div>`;
   }
@@ -1165,9 +1165,17 @@
               '+ Catat Pemeriksaan')))
             }</button>
             ${subTab !== 'semua' ? `<button type="button" onclick="window.openPemeriksaanModal('','semua')" class="ons-btn ons-btn-emerald text-xs px-3.5 py-1.5 rounded-xl font-bold shadow-sm" title="Mulai Pemeriksaan Paket Lengkap">+ Paket 4-in-1</button>` : ''}
-            <button type="button" onclick="window.printRekapPemeriksaanA4()" class="ons-btn ons-btn-ghost text-xs px-3 py-1.5 rounded-xl border font-semibold" style="border-color:var(--ons-border-strong)" title="Cetak Rekap Pemeriksaan Format A4"><svg class="w-3.5 h-3.5 mr-1 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Rekap A4</button>
-            <button type="button" onclick="window.exportPemeriksaanXlsx()" class="ons-btn ons-btn-ghost text-xs px-3 py-1.5 rounded-xl border font-semibold" style="border-color:var(--ons-border-strong)" title="Ekspor Catatan ke Excel"><svg class="w-3.5 h-3.5 mr-1 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export Excel</button>
-            <button type="button" onclick="window.bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs" title="Sinkronkan data server"><svg class="w-3.5 h-3.5 mr-1 inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Sinkron</button>
+            <div class="ons-dd-wrap">
+              <button type="button" class="ons-btn ons-btn-ghost text-xs min-h-[40px] px-3 py-1.5 rounded-xl border font-semibold inline-flex items-center gap-1.5" style="border-color:var(--ons-border-strong)" aria-label="Menu Cetak, Ekspor, dan Sinkronisasi" onclick="window.toggleOnsDropdown(this, event)">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                <span>Lainnya</span>
+              </button>
+              <div class="ons-dd-items hidden" role="menu">
+                <button type="button" class="ons-float-item" role="menuitem" onclick="window.printRekapPemeriksaanA4()"><span>Cetak Rekap A4</span></button>
+                <button type="button" class="ons-float-item" role="menuitem" onclick="window.exportPemeriksaanXlsx()"><span>Export Excel</span></button>
+                <button type="button" class="ons-float-item" role="menuitem" onclick="window.bootLoadState(true)"><span>Sinkron Server</span></button>
+              </div>
+            </div>
           </div>
         </div>
       </div>`;
@@ -1192,7 +1200,7 @@
               <option value="TERKIRIM_WA" ${filterMode === 'TERKIRIM_WA' ? 'selected' : ''}>Sudah Dikirim ke WA</option>
               <option value="BELUM_WA" ${filterMode === 'BELUM_WA' ? 'selected' : ''}>Belum Dikirim ke WA</option>
             </select>
-            ${hasActiveFilter ? `<button onclick="window.resetPemeriksaanFilter()" class="ons-btn ons-btn-ghost text-xs min-h-[38px] py-1.5 px-3 rounded-xl border">Reset</button>` : ''}
+            ${hasActiveFilter ? `<button onclick="window.resetPemeriksaanFilter()" class="ons-btn ons-btn-ghost text-xs min-h-[40px] py-1.5 px-3 rounded-xl border">Reset</button>` : ''}
           </div>
           <div class="text-xs" style="color:var(--ons-text-soft)">Menampilkan <b class="font-mono-num text-blue-600">${list.length}</b> catatan pemeriksaan tersimpan</div>
         </div>
@@ -1204,80 +1212,120 @@
             ${hasActiveFilter ? `<button onclick="window.resetPemeriksaanFilter()" class="ons-btn ons-btn-ghost text-xs">Tampilkan Semua</button>` : ''}
             <button onclick="window.openPemeriksaanModal('','${S().escJs(subTab)}')" class="ons-btn ons-btn-primary text-xs">+ Mulai Pemeriksaan Pasien</button>
           </div>
-        </div>` : `<div class="ons-table-wrap ons-table-sticky-col rounded-xl border" style="border-color:var(--ons-border)">
-          <table class="ons-table">
-            <thead>
-              <tr>
-                <th>Waktu, Pasien &amp; Triage</th>
-                ${(subTab === 'semua' || subTab === 'tensi') ? '<th>Tensi, MAP &amp; Nadi</th>' : ''}
-                ${(subTab === 'semua' || subTab === 'gula') ? '<th>Gula Darah</th>' : ''}
-                ${(subTab === 'semua' || subTab === 'kolesterol') ? '<th>Kolesterol</th>' : ''}
-                ${(subTab === 'semua' || subTab === 'asam_urat') ? '<th>Asam Urat</th>' : ''}
-                <th>Saran, Kontrol &amp; Status WA</th>
-                <th class="text-right">Aksi Klinis &amp; WA</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${list.map((r) => {
-                const stEv = evalPemeriksaanStatus(r);
-                const risk = metaRiskBadge(r.tingkat_risiko || stEv.tingkat_risiko);
-                const prev = getPreviousCheckup(r);
-                const deltas = prev ? computeAllDeltas(r, prev) : {};
-                const pKey = getPatientKey(r);
-                const visitCnt = pKey ? (visitCountMap[pKey] || 1) : 1;
-                const hasWa = !!(S().normalizeWa62 && S().normalizeWa62(r.no_wa));
-                const waSent = String(r.wa_terkirim || '').indexOf('TERKIRIM') === 0 || String(r.wa_terkirim || '').indexOf('ANTRIAN') === 0;
-                const tensiTxt = _hasValidBpPem(r)
-                  ? (r.tensi_sistol + '/' + r.tensi_diastol + ' mmHg' + (Number(r.nadi_bpm || 0) > 0 ? ' · ' + r.nadi_bpm + ' bpm' : '')) : '';
-                const gulaTxt = Number(r.gula_darah || 0) > 0 ? ((r.gula_jenis || 'GDS') + ': ' + r.gula_darah + ' mg/dL') : '';
-                const kolTxt = Number(r.kolesterol_total || 0) > 0 ? (r.kolesterol_total + ' mg/dL') : '';
-                const auTxt = Number(r.asam_urat || 0) > 0 ? (r.asam_urat + ' mg/dL') : '';
-                const kontrolDays = r.tgl_kontrol ? _calcDiffDays(todayIso, r.tgl_kontrol) : null;
-                const kontrolSoon = kontrolDays !== null && kontrolDays <= 7;
-
-                return `<tr>
-                  <td>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="font-bold text-xs">${S().esc(r.nama_pasien)}</span>
-                      ${visitCnt > 1 ? `<button type="button" onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="inline-flex items-center min-h-[38px] px-3 py-1.5 rounded-lg bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-xs font-bold hover:opacity-80" title="Lihat grafik & riwayat kunjungan">${visitCnt}x Cek</button>` : ''}
-                    </div>
-                    <div class="text-xs" style="color:var(--ons-text-soft)">${_normGenderPem(r.jenis_kelamin) === 'P' ? 'P' : 'L'}${r.usia_tahun ? (' · ' + S().esc(r.usia_tahun) + ' th') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''} &bull; <span class="font-mono-num">${S().esc(r.no_wa || 'No. WA belum diisi')}</span></div>
-                    <div class="text-xs font-mono-num opacity-75">${S().formatTgl(r.tanggal)} &bull; ${S().esc(r.id_periksa)}${r.id_member ? (' &bull; Member ' + S().esc(r.id_member)) : ''}</div>
-                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <span class="inline-flex items-center px-2 py-1 rounded-md border text-xs font-bold ${risk.cls}">${S().esc(risk.label)}</span>
-                      ${(!r.id_member && canRegisterMemberPem) ? `<button type="button" onclick="window.daftarkanMemberDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="inline-flex items-center min-h-[38px] px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ Member</button>` : ''}
-                    </div>
-                  </td>
-                  ${(subTab === 'semua' || subTab === 'tensi') ? `<td>${renderParamChip(tensiTxt, r.status_tensi || stEv.status_tensi, deltas.tensi, 'mmHg')}${stEv.map_mmhg ? `<div class="text-[10px] font-mono-num opacity-70 mt-0.5">MAP ${S().esc(stEv.map_mmhg)} · PP ${S().esc(stEv.pulse_pressure || '-')}</div>` : ''}${(stEv.status_nadi && stEv.status_nadi !== 'NORMAL') ? `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${metaStatusBadge(stEv.status_nadi).hex}">${S().esc(metaStatusBadge(stEv.status_nadi).label)}</span></div>` : ''}</td>` : ''}
-                  ${(subTab === 'semua' || subTab === 'gula') ? `<td>${renderParamChip(gulaTxt, r.status_gula || stEv.status_gula, deltas.gula, '')}</td>` : ''}
-                  ${(subTab === 'semua' || subTab === 'kolesterol') ? `<td>${renderParamChip(kolTxt, r.status_kolesterol || stEv.status_kolesterol, deltas.kolesterol, '')}</td>` : ''}
-                  ${(subTab === 'semua' || subTab === 'asam_urat') ? `<td>${renderParamChip(auTxt, r.status_asam_urat || stEv.status_asam_urat, deltas.asam_urat, '')}</td>` : ''}
-                  <td class="max-w-xs">
-                    ${r.riwayat_terapi ? `<div class="text-[10px] font-semibold text-sky-700 dark:text-sky-300 truncate">Terapi: ${S().esc(r.riwayat_terapi)}</div>` : ''}
-                    <div class="text-[11px] line-clamp-2">${S().esc(r.saran_apoteker || r.keluhan_catatan || '-')}</div>
-                    <div class="mt-1 flex flex-wrap gap-1 items-center">
-                      <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${waSent ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'}">${waSent ? S().esc(r.wa_terkirim) : 'Belum dikirim WA'}</span>
-                      ${r.tgl_kontrol ? `<span class="px-1.5 py-0.5 rounded border text-[10px] font-mono-num font-bold ${kontrolSoon ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'}">Kontrol: ${S().esc(r.tgl_kontrol)}</span>` : ''}
-                      ${Number(r.biaya_cek || 0) > 0 ? `<span class="font-mono-num text-[10px] font-bold text-blue-600 dark:text-blue-400">${S().rp(r.biaya_cek)}</span>` : ''}
-                    </div>
-                  </td>
-                  <td class="text-right">
-                    <div class="flex flex-wrap justify-end gap-1.5">
-                      <button onclick="window.openPatientTrendDrawer('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Grafik Tren & Riwayat Pasien">Tren</button>
-                      <button onclick="window.kirimWaLangsungPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5" ${!hasWa ? 'title="Lengkapi No. WA di Pratinjau"' : 'title="Kirim laporan langsung ke WhatsApp pasien"'}>Kirim WA</button>
-                      <button onclick="window.openWaPemeriksaanModal('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5">Pratinjau</button>
-                      <button onclick="window.printPemeriksaanCard('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Kartu Hasil Pasien">Cetak</button>
-                      ${(stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'TINGGI_KONTROL' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA') ? `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Rujukan Dokter IGD" class="ons-btn text-xs py-1.5 px-2.5 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">Rujukan!</button>` : `<button onclick="window.printSuratRujukanDokter('${S().escJs(r.id_periksa)}')" aria-label="Cetak Surat Pengantar Rujukan Dokter" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Cetak Surat Pengantar Rujukan Dokter">Rujukan</button>`}
-                      ${canClinicalSoap ? `<button onclick="window.catatSoapDariPemeriksaan('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Simpan ke Catatan SOAP Konseling Apoteker">SOAP</button>` : ''}
-                      ${!_isPemRecEditBlocked(r) ? `<button onclick="window.openPemeriksaanModal('${S().escJs(r.id_periksa)}','${S().escJs(subTab)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5">Ubah</button>` : ''}
-                      ${isSupv ? `<button onclick="window.deletePemeriksaanRecord('${S().escJs(r.id_periksa)}')" class="ons-btn ons-btn-danger text-xs py-1.5 px-2.5">Hapus</button>` : ''}
-                    </div>
-                  </td>
-                </tr>`;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>`}
+        </div>` : (() => {
+          const pemItemsMeta = list.map((r) => {
+            const stEv = evalPemeriksaanStatus(r);
+            const risk = metaRiskBadge(r.tingkat_risiko || stEv.tingkat_risiko);
+            const prev = getPreviousCheckup(r);
+            const deltas = prev ? computeAllDeltas(r, prev) : {};
+            const pKey = getPatientKey(r);
+            const visitCnt = pKey ? (visitCountMap[pKey] || 1) : 1;
+            const hasWa = !!(S().normalizeWa62 && S().normalizeWa62(r.no_wa));
+            const waSent = String(r.wa_terkirim || '').indexOf('TERKIRIM') === 0 || String(r.wa_terkirim || '').indexOf('ANTRIAN') === 0;
+            const tensiTxt = _hasValidBpPem(r)
+              ? (r.tensi_sistol + '/' + r.tensi_diastol + ' mmHg' + (Number(r.nadi_bpm || 0) > 0 ? ' · ' + r.nadi_bpm + ' bpm' : '')) : '';
+            const gulaTxt = Number(r.gula_darah || 0) > 0 ? ((r.gula_jenis || 'GDS') + ': ' + r.gula_darah + ' mg/dL') : '';
+            const kolTxt = Number(r.kolesterol_total || 0) > 0 ? (r.kolesterol_total + ' mg/dL') : '';
+            const auTxt = Number(r.asam_urat || 0) > 0 ? (r.asam_urat + ' mg/dL') : '';
+            const kontrolDays = r.tgl_kontrol ? _calcDiffDays(todayIso, r.tgl_kontrol) : null;
+            const kontrolSoon = kontrolDays !== null && kontrolDays <= 7;
+            const isKrisisRujuk = (r.tingkat_risiko || stEv.tingkat_risiko) === 'KRISIS_RUJUK' || stEv.tingkat_risiko === 'KRISIS_RUJUK' || stEv.status_tensi === 'KRISIS_HIPERTENSI' || stEv.status_gula === 'HIPOGLIKEMIA';
+            const idJs = S().escJs(r.id_periksa);
+            const actionControlsHtml = `<div class="inline-flex items-center justify-end gap-1.5">
+              ${isKrisisRujuk
+                ? `<button type="button" onclick="window.printSuratRujukanDokter('${idJs}')" aria-label="Cetak Surat Rujukan Dokter IGD" class="ons-btn text-xs py-1.5 px-2.5 font-bold text-white bg-red-600 hover:bg-red-700" title="Cetak Surat Pengantar Rujukan Dokter / IGD">Rujukan!</button>`
+                : `<button type="button" onclick="window.kirimWaLangsungPemeriksaan('${idJs}')" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5" ${!hasWa ? 'title="Lengkapi No. WA di Pratinjau"' : 'title="Kirim laporan langsung ke WhatsApp pasien"'}>Kirim WA</button>`}
+              <button type="button" onclick="window.openPatientTrendDrawer('${idJs}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5" title="Grafik Tren &amp; Riwayat Pasien">Tren</button>
+              <div class="ons-dd-wrap">
+                <button type="button" class="ons-btn ons-btn-ghost ons-btn-icon rounded-lg border border-slate-200 dark:border-slate-700" aria-label="Aksi lainnya untuk ${S().esc(r.nama_pasien)}" title="Aksi Lainnya" onclick="window.toggleOnsDropdown(this, event)">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                </button>
+                <div class="ons-dd-items hidden" role="menu">
+                  ${isKrisisRujuk ? `<button type="button" class="ons-float-item" role="menuitem" onclick="window.kirimWaLangsungPemeriksaan('${idJs}')"><span>Kirim WA</span></button>` : ''}
+                  <button type="button" class="ons-float-item" role="menuitem" onclick="window.openWaPemeriksaanModal('${idJs}')"><span>Pratinjau WA</span></button>
+                  <button type="button" class="ons-float-item" role="menuitem" onclick="window.printPemeriksaanCard('${idJs}')"><span>Cetak Kartu</span></button>
+                  <button type="button" class="ons-float-item" role="menuitem" onclick="window.printSuratRujukanDokter('${idJs}')"><span>Surat Rujukan</span></button>
+                  ${canClinicalSoap ? `<button type="button" class="ons-float-item" role="menuitem" onclick="window.catatSoapDariPemeriksaan('${idJs}')"><span>Catat SOAP</span></button>` : ''}
+                  ${!_isPemRecEditBlocked(r) ? `<button type="button" class="ons-float-item" role="menuitem" onclick="window.openPemeriksaanModal('${idJs}','${S().escJs(subTab)}')"><span>Ubah</span></button>` : ''}
+                  ${isSupv ? `<div class="ons-float-sep"></div><button type="button" class="ons-float-item is-danger" role="menuitem" onclick="window.deletePemeriksaanRecord('${idJs}')"><span>Hapus</span></button>` : ''}
+                </div>
+              </div>
+            </div>`;
+            return { r, stEv, risk, deltas, visitCnt, waSent, tensiTxt, gulaTxt, kolTxt, auTxt, kontrolSoon, idJs, actionControlsHtml };
+          });
+          return `<div class="ons-desktop-table-wrap hidden md:block">
+            <div class="ons-table-wrap ons-table-sticky-col rounded-xl border" style="border-color:var(--ons-border)">
+              <table class="ons-table">
+                <thead>
+                  <tr>
+                    <th>Waktu, Pasien &amp; Triage</th>
+                    ${(subTab === 'semua' || subTab === 'tensi') ? '<th>Tensi, MAP &amp; Nadi</th>' : ''}
+                    ${(subTab === 'semua' || subTab === 'gula') ? '<th>Gula Darah</th>' : ''}
+                    ${(subTab === 'semua' || subTab === 'kolesterol') ? '<th>Kolesterol</th>' : ''}
+                    ${(subTab === 'semua' || subTab === 'asam_urat') ? '<th>Asam Urat</th>' : ''}
+                    <th>Saran, Kontrol &amp; Status WA</th>
+                    <th class="text-right">Aksi Klinis &amp; WA</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pemItemsMeta.map(({ r, stEv, risk, deltas, visitCnt, waSent, tensiTxt, gulaTxt, kolTxt, auTxt, kontrolSoon, idJs, actionControlsHtml }) => `<tr>
+                    <td>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="font-bold text-xs">${S().esc(r.nama_pasien)}</span>
+                        ${visitCnt > 1 ? `<button type="button" onclick="window.openPatientTrendDrawer('${idJs}')" class="inline-flex items-center min-h-[40px] px-3 py-1.5 rounded-lg bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-xs font-bold hover:opacity-80" title="Lihat grafik &amp; riwayat kunjungan">${visitCnt}x Cek</button>` : ''}
+                      </div>
+                      <div class="text-xs" style="color:var(--ons-text-soft)">${_normGenderPem(r.jenis_kelamin) === 'P' ? 'P' : 'L'}${r.usia_tahun ? (' · ' + S().esc(r.usia_tahun) + ' th') : ''}${stEv.imt_bmi ? (' · IMT ' + S().esc(stEv.imt_bmi)) : ''} &bull; <span class="font-mono-num">${S().esc(r.no_wa || 'No. WA belum diisi')}</span></div>
+                      <div class="text-xs font-mono-num opacity-75">${S().formatTgl(r.tanggal)} &bull; ${S().esc(r.id_periksa)}${r.id_member ? (' &bull; Member ' + S().esc(r.id_member)) : ''}</div>
+                      <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <span class="inline-flex items-center px-2 py-1 rounded-md border text-xs font-bold ${risk.cls}">${S().esc(risk.label)}</span>
+                        ${(!r.id_member && canRegisterMemberPem) ? `<button type="button" onclick="window.daftarkanMemberDariPemeriksaan('${idJs}')" class="inline-flex items-center min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-semibold hover:bg-blue-500/10" style="border-color:var(--ons-border)">+ Member</button>` : ''}
+                      </div>
+                    </td>
+                    ${(subTab === 'semua' || subTab === 'tensi') ? `<td>${renderParamChip(tensiTxt, r.status_tensi || stEv.status_tensi, deltas.tensi, 'mmHg')}${stEv.map_mmhg ? `<div class="text-xs font-mono-num opacity-70 mt-0.5">MAP ${S().esc(stEv.map_mmhg)} · PP ${S().esc(stEv.pulse_pressure || '-')}</div>` : ''}${(stEv.status_nadi && stEv.status_nadi !== 'NORMAL') ? `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded border text-xs font-bold ${metaStatusBadge(stEv.status_nadi).hex}">${S().esc(metaStatusBadge(stEv.status_nadi).label)}</span></div>` : ''}</td>` : ''}
+                    ${(subTab === 'semua' || subTab === 'gula') ? `<td>${renderParamChip(gulaTxt, r.status_gula || stEv.status_gula, deltas.gula, '')}</td>` : ''}
+                    ${(subTab === 'semua' || subTab === 'kolesterol') ? `<td>${renderParamChip(kolTxt, r.status_kolesterol || stEv.status_kolesterol, deltas.kolesterol, '')}</td>` : ''}
+                    ${(subTab === 'semua' || subTab === 'asam_urat') ? `<td>${renderParamChip(auTxt, r.status_asam_urat || stEv.status_asam_urat, deltas.asam_urat, '')}</td>` : ''}
+                    <td class="max-w-xs">
+                      ${r.riwayat_terapi ? `<div class="text-xs font-semibold text-sky-700 dark:text-sky-300 truncate">Terapi: ${S().esc(r.riwayat_terapi)}</div>` : ''}
+                      <div class="text-xs line-clamp-2">${S().esc(r.saran_apoteker || r.keluhan_catatan || '-')}</div>
+                      <div class="mt-1 flex flex-wrap gap-1 items-center">
+                        <span class="px-1.5 py-0.5 rounded border text-xs font-bold ${waSent ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'}">${waSent ? S().esc(r.wa_terkirim) : 'Belum dikirim WA'}</span>
+                        ${r.tgl_kontrol ? `<span class="px-1.5 py-0.5 rounded border text-xs font-mono-num font-bold ${kontrolSoon ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'}">Kontrol: ${S().esc(r.tgl_kontrol)}</span>` : ''}
+                        ${Number(r.biaya_cek || 0) > 0 ? `<span class="font-mono-num text-xs font-bold text-blue-600 dark:text-blue-400">${S().rp(r.biaya_cek)}</span>` : ''}
+                      </div>
+                    </td>
+                    <td class="text-right whitespace-nowrap">${actionControlsHtml}</td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="ons-mobile-card-wrap md:hidden space-y-2.5">
+            ${pemItemsMeta.map(({ r, stEv, risk, deltas, visitCnt, waSent, tensiTxt, gulaTxt, kolTxt, auTxt, kontrolSoon, idJs, actionControlsHtml }) => `<article class="ons-mobile-card p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-bold text-sm text-slate-900 dark:text-slate-100">${S().esc(r.nama_pasien)}</span>
+                    ${visitCnt > 1 ? `<button type="button" onclick="window.openPatientTrendDrawer('${idJs}')" class="px-2 py-0.5 rounded-md bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30 text-xs font-bold">${visitCnt}x</button>` : ''}
+                  </div>
+                  <div class="text-xs font-mono-num mt-0.5" style="color:var(--ons-text-soft)">${S().formatTgl(r.tanggal)} &bull; ${S().esc(r.no_wa || 'No. WA belum diisi')}</div>
+                </div>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold shrink-0 ${risk.cls}">${S().esc(risk.label)}</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${tensiTxt ? `<div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">${renderParamChip(tensiTxt, r.status_tensi || stEv.status_tensi, deltas.tensi, 'mmHg')}</div>` : ''}
+                ${gulaTxt ? `<div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">${renderParamChip(gulaTxt, r.status_gula || stEv.status_gula, deltas.gula, '')}</div>` : ''}
+                ${kolTxt ? `<div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">${renderParamChip(kolTxt, r.status_kolesterol || stEv.status_kolesterol, deltas.kolesterol, '')}</div>` : ''}
+                ${auTxt ? `<div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">${renderParamChip(auTxt, r.status_asam_urat || stEv.status_asam_urat, deltas.asam_urat, '')}</div>` : ''}
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded border text-xs font-bold ${waSent ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/20'}">${waSent ? S().esc(r.wa_terkirim) : 'Belum dikirim WA'}</span>
+                ${r.tgl_kontrol ? `<span class="px-1.5 py-0.5 rounded border text-xs font-mono-num font-bold ${kontrolSoon ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'}">Kontrol: ${S().esc(r.tgl_kontrol)}</span>` : ''}
+              </div>
+              <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-1.5">${actionControlsHtml}</div>
+            </article>`).join('')}
+          </div>`;
+        })()}
       </div>
     </div>`;
   }
