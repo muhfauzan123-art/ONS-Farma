@@ -3173,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.189.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.190.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12763,7 +12763,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.189.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.190.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12802,7 +12802,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.189.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.190.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13672,7 +13672,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.189.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.190.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -14380,4 +14380,190 @@ html.dark #mainViewSlot .ons-dash-tab-btn.is-active {
   background: #1D4ED8 !important;
   border-color: #2563EB !important;
   color: #FFFFFF !important;
+}
+
+/* ==========================================================================
+   LOGIN PORTAL CRAFT PASS: flat surfaces, numbered pillars, larger form
+   ========================================================================== */
+.ons-login-stage,
+html.dark .ons-login-stage {
+  background-image: none !important;
+}
+html:not(.dark) .ons-login-stage { background-color: #EEF2F7 !important; }
+html.dark .ons-login-stage { background-color: #0B1120 !important; }
+
+.ons-auth-shell {
+  max-width: 66rem;
+  border-radius: 20px;
+  border: 1px solid #DCE3EC;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 24px 48px -24px rgba(15, 23, 42, 0.22);
+  animation: none;
+}
+html.dark .ons-auth-shell {
+  border-color: #1E293B;
+  box-shadow: 0 24px 56px -20px rgba(0, 0, 0, 0.7);
+}
+@media (min-width: 860px) {
+  .ons-auth-shell { grid-template-columns: 460px minmax(0, 1fr); min-height: 640px; }
+}
+
+/* Showcase: one solid navy surface, type-led hierarchy */
+.ons-auth-showcase,
+html.dark .ons-auth-showcase { background: #0F172A !important; }
+html.dark .ons-auth-showcase { background: #0A1020 !important; }
+@media (min-width: 860px) {
+  .ons-auth-showcase { padding: 2.6rem 2.5rem 2.2rem; }
+}
+.ons-auth-top-badge {
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #93C5FD;
+}
+.ons-auth-pulse-dot { display: none !important; }
+.ons-auth-logo-wrap {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2) !important;
+  border-radius: 14px;
+}
+.ons-auth-brand-title { font-size: 1.5rem; letter-spacing: -0.03em; }
+@media (min-width: 860px) {
+  .ons-auth-brand-title { font-size: 1.85rem; line-height: 1.15; }
+  .ons-auth-brand { margin-top: 0.6rem; }
+}
+.ons-auth-brand-sub { color: #CBD5E1; font-size: 0.9rem; }
+
+/* Clock and shift: hairline strip instead of glass card */
+.ons-auth-livebar {
+  background: transparent !important;
+  border: 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 0 !important;
+  padding: 0.95rem 0 !important;
+}
+.ons-auth-live-ico { background: transparent !important; width: 1.4rem; height: 1.4rem; }
+.ons-auth-live-val { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; }
+.ons-auth-live-lbl { font-size: 12.5px; }
+
+/* Numbered pillars, no boxed icons */
+.ons-auth-pillars { counter-reset: onsPillar; gap: 0; margin-top: 0.4rem; }
+.ons-auth-pillar {
+  counter-increment: onsPillar;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.05rem 0 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.ons-auth-pillar:first-child { border-top: 0 !important; }
+.ons-auth-pillar:hover { background: transparent !important; }
+.ons-auth-pillar-ico { display: none !important; }
+.ons-auth-pillar::before {
+  content: counter(onsPillar, decimal-leading-zero);
+  flex-shrink: 0;
+  min-width: 1.9rem;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #60A5FA;
+  padding-top: 0.12rem;
+}
+.ons-auth-pillar-title { font-size: 0.98rem; }
+.ons-auth-pillar-desc { font-size: 13px; line-height: 1.5; margin-top: 0.22rem; }
+.ons-auth-qr-btn {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.28);
+  font-size: 13px;
+}
+.ons-auth-qr-btn:hover { background: rgba(255, 255, 255, 0.1); transform: none; }
+
+/* Form panel: more air, stronger title, tall fields */
+@media (min-width: 860px) {
+  .ons-auth-panel { padding: 3rem 3.5rem 2.4rem; }
+}
+.ons-auth-panel-head { margin-bottom: 1.5rem; }
+.ons-login-title { font-size: 1.6rem; letter-spacing: -0.03em; }
+@media (min-width: 860px) {
+  .ons-login-title { font-size: 2rem; }
+  .ons-auth-panel-head { margin-bottom: 2rem; }
+}
+.ons-login-subtitle { font-size: 0.95rem; color: #475569; }
+.ons-login-form { gap: 1.15rem; }
+@media (min-width: 860px) { .ons-login-form { gap: 1.3rem; } }
+.ons-login-label { font-size: 13.5px; font-weight: 600; margin-bottom: 0.5rem; }
+.ons-login-field-wrap .ons-input,
+.ons-login-field-wrap .ons-login-select {
+  min-height: 52px !important;
+  border-radius: 12px !important;
+  border: 1px solid #CBD5E1 !important;
+  background: #FFFFFF !important;
+  font-size: 1rem !important;
+  padding-left: 2.9rem !important;
+}
+.ons-login-field-icon { left: 1rem; }
+.ons-login-field-wrap .ons-input:hover,
+.ons-login-field-wrap .ons-login-select:hover { border-color: #94A3B8 !important; }
+.ons-login-field-wrap .ons-input:focus,
+.ons-login-field-wrap .ons-login-select:focus {
+  border-color: #1D4ED8 !important;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14) !important;
+}
+html.dark .ons-login-field-wrap .ons-input,
+html.dark .ons-login-field-wrap .ons-login-select {
+  background: #0F172A !important;
+  border-color: #334155 !important;
+}
+html.dark .ons-login-field-wrap .ons-input:focus,
+html.dark .ons-login-field-wrap .ons-login-select:focus {
+  border-color: #60A5FA !important;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.2) !important;
+}
+.ons-login-eye-btn { width: 2.5rem; height: 2.5rem; right: 0.5rem; }
+.ons-login-field-wrap .ons-input#loginPass { padding-right: 3.4rem !important; }
+
+/* Shift selector: active option reads as a solid choice */
+.ons-shift-seg { border-radius: 12px; padding: 0.25rem; gap: 0.25rem; }
+.ons-shift-seg-btn { min-height: 48px; border-radius: 9px; font-size: 0.9rem; }
+.ons-shift-seg-btn.is-active,
+.ons-shift-seg-btn[data-login-shift="SORE"].is-active {
+  background: #0F172A;
+  color: #FFFFFF;
+  border-color: #0F172A;
+  box-shadow: none;
+}
+html.dark .ons-shift-seg-btn.is-active,
+html.dark .ons-shift-seg-btn[data-login-shift="SORE"].is-active {
+  background: #1D4ED8;
+  color: #FFFFFF;
+  border-color: #2563EB;
+  box-shadow: none;
+}
+.ons-shift-time { font-size: 12.5px; opacity: 0.85; }
+
+/* Primary action: flat, confident, no lift */
+.ons-login-submit-btn {
+  min-height: 54px;
+  margin-top: 0.6rem;
+  border-radius: 12px;
+  font-size: 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16) !important;
+}
+.ons-login-submit-btn:hover:not(:disabled) { transform: none; }
+.ons-login-submit-btn:focus-visible {
+  outline: 3px solid rgba(29, 78, 216, 0.4);
+  outline-offset: 2px;
+}
+.ons-login-meta-bar { font-size: 13px; margin-top: 1.4rem; }
+.ons-login-status-btn, .ons-login-meta-link { font-size: 13px; }
+.ons-login-dot.is-live, .ons-login-dot.is-demo { box-shadow: none; }
+.ons-login-error { font-size: 13.5px; border-radius: 12px; }
+.ons-login-caps, .ons-login-hint-demo, .ons-login-quick-label, .ons-login-role-pill { font-size: 13px; }
+@media (max-width: 859.98px) {
+  .ons-auth-shell { border-radius: 16px; }
+  .ons-auth-brand-title { font-size: 1.25rem; }
+  .ons-auth-top-badge { display: none; }
+  .ons-login-title { font-size: 1.45rem; }
 }
