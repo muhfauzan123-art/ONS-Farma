@@ -612,7 +612,7 @@
 
         <!-- Sticky Bottom Cart Bar untuk Layar HP (<lg) -->
         <div id="pubMobileCartBar" class="hidden lg:hidden fixed inset-x-3 z-40" style="bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px))">
-          <div class="rounded-2xl shadow-xl border border-slate-700 px-3.5 py-2.5 flex items-center justify-between gap-2 text-white" style="background:#0F172A">
+          <div class="rounded-2xl shadow-xl border border-slate-700 px-3.5 py-2.5 flex items-center justify-between gap-2 text-white" style="background:#1D4ED8;border-color:#1E40AF">
             <div class="min-w-0">
               <div id="pubMobileCartMeta" class="text-xs font-semibold text-slate-300">0 Item di Keranjang</div>
               <div id="pubMobileCartTotal" class="font-mono-num font-extrabold text-sm text-white">Rp 0</div>
@@ -1439,7 +1439,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.191.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.192.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3890,7 +3890,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.191.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.192.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">

@@ -3173,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.191.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.192.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12763,7 +12763,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.191.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.192.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12802,7 +12802,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.191.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.192.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13672,7 +13672,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.191.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.192.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -14639,3 +14639,20 @@ html:not(.dark) .ons-auth-live-ico { color: #BFDBFE; }
 html:not(.dark) .ons-auth-brand-sub,
 html:not(.dark) .ons-auth-pillar-desc,
 html:not(.dark) .ons-auth-live-lbl { color: #DBEAFE; }
+
+/* Micro-text floor for the whole app shell (topbar, catalog, login). Thermal/print sheets keep their scale. */
+#appRoot .text-\[9px\],
+#appRoot .text-\[9\.5px\],
+#appRoot .text-\[10px\],
+#appRoot .text-\[10\.5px\],
+#appRoot .text-\[11px\],
+#appRoot .text-\[11\.5px\] {
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+}
+#appRoot .ons-thermal-paper-box :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]) {
+  font-size: inherit !important;
+}
+@media print {
+  #appRoot :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: revert !important; }
+}

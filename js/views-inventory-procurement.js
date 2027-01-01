@@ -9950,7 +9950,7 @@
         <div class="space-y-3 p-1">
           <div class="flex items-center justify-between">
             <div class="font-extrabold text-sm flex items-center gap-2 text-slate-800 dark:text-white">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
               <span id="impProgTitle">${canResume ? `Melanjutkan Import dari Batch ${startChunkIdx + 1}...` : 'Sedang Mengimport Data Produk...'}</span>
             </div>
             <span id="impProgPercent" class="font-mono-num font-black text-sm text-emerald-600 dark:text-emerald-400">${initPct}%</span>
@@ -23165,7 +23165,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.191.0')} | Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.192.0')} | Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
