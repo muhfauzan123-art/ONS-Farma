@@ -3173,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.192.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.193.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12763,7 +12763,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.192.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.193.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12802,7 +12802,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.192.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.193.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13672,7 +13672,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.192.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.193.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -14655,4 +14655,42 @@ html:not(.dark) .ons-auth-live-lbl { color: #DBEAFE; }
 }
 @media print {
   #appRoot :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: revert !important; }
+}
+
+/* ==========================================================================
+   COLORED PAGE TITLES: every sub-menu heading gets an accent by category
+   ========================================================================== */
+#mainViewSlot :is(h1, h2).font-extrabold:not(.text-white):not(.ons-dash-hero *):not(#profHeroBanner *),
+#mainViewSlot :is(h1, h2).font-black:not(.text-white):not(.ons-dash-hero *):not(#profHeroBanner *),
+#mainViewSlot .ons-subhero-banner :is(h1, h2):not(.text-white) {
+  color: #1D4ED8 !important;
+}
+#mainViewSlot .ons-subhero-banner:is(.is-persediaan, .is-keuangan, .is-crm) :is(h1, h2) {
+  color: #047857 !important;
+}
+#mainViewSlot .ons-subhero-banner:is(.is-retur) :is(h1, h2) {
+  color: #BE123C !important;
+}
+#mainViewSlot .ons-subhero-banner:is(.is-tertolak, .is-pembelian) :is(h1, h2) {
+  color: #B45309 !important;
+}
+#mainViewSlot .ons-subhero-banner:is(.is-settings, .is-users) :is(h1, h2) {
+  color: #0F766E !important;
+}
+html.dark #mainViewSlot :is(h1, h2).font-extrabold:not(.text-white):not(.ons-dash-hero *):not(#profHeroBanner *),
+html.dark #mainViewSlot :is(h1, h2).font-black:not(.text-white):not(.ons-dash-hero *):not(#profHeroBanner *),
+html.dark #mainViewSlot .ons-subhero-banner :is(h1, h2):not(.text-white) {
+  color: #93C5FD !important;
+}
+html.dark #mainViewSlot .ons-subhero-banner:is(.is-persediaan, .is-keuangan, .is-crm) :is(h1, h2) {
+  color: #6EE7B7 !important;
+}
+html.dark #mainViewSlot .ons-subhero-banner:is(.is-retur) :is(h1, h2) {
+  color: #FDA4AF !important;
+}
+html.dark #mainViewSlot .ons-subhero-banner:is(.is-tertolak, .is-pembelian) :is(h1, h2) {
+  color: #FCD34D !important;
+}
+html.dark #mainViewSlot .ons-subhero-banner:is(.is-settings, .is-users) :is(h1, h2) {
+  color: #5EEAD4 !important;
 }
