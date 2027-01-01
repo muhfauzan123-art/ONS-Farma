@@ -2403,7 +2403,7 @@
               return `<tr>
                 <td>
                   <div class="font-bold text-xs" style="color:var(--ons-text-main)">${S().esc(p.nama_pbf)}</div>
-                  <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${S().esc(p.id_pbf)}${ex.alamat ? (' &bull; ' + S().esc(ex.alamat)) : ''}</div>
+                  <div class="font-mono-num text-[11px]" style="color:var(--ons-text-soft)">${S().esc(p.id_pbf)}${(p.alamat_pbf || p.alamat || ex.alamat) ? (' &bull; ' + S().esc(p.alamat_pbf || p.alamat || ex.alamat)) : ''}</div>
                 </td>
                 <td class="font-mono-num text-xs">
                   <div>${S().esc(p.kode_cdob || '-')}</div>
@@ -14070,6 +14070,35 @@
     </div>`, '600px');
   }
 
+  async function _promptSupervisorPinForSpGroupsInv(groups, golField) {
+    const st = S() && S().AppState;
+    const role = (st && st.user && st.user.role) ? String(st.user.role).trim() : '';
+    if (!role || role === 'Pemilik' || role === 'APJ') return '';
+    const regSet = new Set(['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT']);
+    const regGols = Array.from(new Set((groups || []).map((g) => String((g && g[golField]) || '').toUpperCase().trim()).filter((g) => regSet.has(g))));
+    if (!regGols.length) return '';
+    if (typeof window.onsPromptDialog !== 'function') return '';
+    const isDemo = Boolean(API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
+    const pinAns = await window.onsPromptDialog({
+      tone: 'primary',
+      title: 'Otorisasi PIN Supervisor (SP Khusus)',
+      message: `Menerbitkan Surat Pesanan golongan <b>${S().esc(regGols.join(', '))}</b> atas peran <b>${S().esc(role)}</b> memerlukan PIN Supervisor (APJ / Pemilik).${isDemo ? ' <span class="text-blue-600 font-semibold">(Demo PIN: 123456)</span>' : ''}`,
+      defaultValue: '',
+      placeholder: isDemo ? 'PIN 6 digit (Demo: 123456)' : 'Masukkan PIN Supervisor / APJ',
+      inputType: 'password',
+      inputMode: 'numeric',
+      maxLength: 12,
+      confirmText: 'Verifikasi & Terbitkan',
+      cancelText: 'Batal'
+    });
+    const cleanPin = String(pinAns || '').trim();
+    if (!cleanPin) {
+      global.toast('Surat Pesanan golongan khusus (' + regGols.join(', ') + ') dibatalkan karena PIN Supervisor belum diisi.', 'warn');
+      return null;
+    }
+    return cleanPin;
+  }
+
   global.submitSplitDefectaSpGroups = async () => {
     const groups = (_pendingDefectaSpGroups || []).slice();
     if (!groups.length) return global.toast('Tidak ada kelompok SP yang siap diterbitkan.', 'warn');
@@ -14090,8 +14119,10 @@
     } else {
       targetCabang = _resolveNonAllBranchInv(st, stCab);
     }
+    const supPinSplit = await _promptSupervisorPinForSpGroupsInv(groups, 'jenisSp');
+    if (supPinSplit === null) return false;
     let createdCount = 0;
-    let lastCreatedSp = null;
+    const createdSpIds = [];
     for (const grp of groups) {
       const hasMixed = grp.items.some((it) => {
         const obRef = (st.masterObat || []).find((m) => m && m.id_obat === it.id_obat);
@@ -14102,18 +14133,25 @@
         continue;
       }
       const pbfObj = (st.supplierPbf || []).find((p) => p.nama_pbf === grp.pbfName || p.id_pbf === grp.pbfName);
+      const pbfEx = pbfObj ? _getExtraRecord(SUPPLIER_EXTRA_KEY, pbfObj.id_pbf, pbfObj.nama_pbf) : {};
+      const grpAddr = String((pbfObj && (pbfObj.alamat_pbf || pbfObj.alamat)) || pbfEx.alamat || '').trim();
+      const spPayloadSplit = {
+        cabang_id: targetCabang,
+        id_pbf: pbfObj ? pbfObj.id_pbf : '',
+        nama_pbf: grp.pbfName,
+        alamat_pbf: grpAddr,
+        golongan_sp: grp.jenisSp,
+        items: grp.items,
+        create_doc: false,
+        catatan: 'SP Terbit dari Defecta Terpilih [' + grp.jenisSp + ']'
+      };
+      if (supPinSplit && ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(String(grp.jenisSp || '').toUpperCase())) {
+        spPayloadSplit.supervisor_pin = supPinSplit;
+      }
       try {
-        const res = await API().callApi('sp.save', {
-          cabang_id: targetCabang,
-          id_pbf: pbfObj ? pbfObj.id_pbf : '',
-          nama_pbf: grp.pbfName,
-          golongan_sp: grp.jenisSp,
-          items: grp.items,
-          create_doc: false,
-          catatan: 'SP Terbit dari Defecta Terpilih [' + grp.jenisSp + ']'
-        }, { isWrite: true });
+        const res = await API().callApi('sp.save', spPayloadSplit, { isWrite: true });
         createdCount++;
-        if (res && res.item) lastCreatedSp = res.item;
+        if (res && res.item && res.item.id_sp) createdSpIds.push(res.item.id_sp);
         (grp.obatIds || []).forEach((idOb) => defectaSelectedIds.delete(idOb));
       } catch (err) {
         console.error('Gagal membuat SP untuk ' + grp.pbfName + ' [' + grp.jenisSp + ']', err);
@@ -14133,8 +14171,8 @@
     await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
     else if (typeof global.setDefectaTab === 'function') global.setDefectaTab('sp');
-    if (createdCount === 1 && lastCreatedSp && lastCreatedSp.id_sp && typeof global.openSpA4PreviewModal === 'function') {
-      global.openSpA4PreviewModal(lastCreatedSp.id_sp);
+    if (createdSpIds.length > 0 && typeof global.openSpA4PreviewModal === 'function') {
+      global.openSpA4PreviewModal(createdSpIds[0], createdSpIds.length > 1 ? { batchIds: createdSpIds } : undefined);
     }
     return true;
   };
@@ -14626,7 +14664,7 @@
         <div><label class="font-semibold block mb-1">Tempo Pembayaran Kredit / TOP (Hari)</label><input id="pbfTerminInp" type="number" min="0" class="ons-input font-mono-num" value="${existing ? existing.termin_hari : 30}"/></div>
         <div><label class="font-semibold block mb-1">Minimal Order (Rp)</label><input id="pbfMinOrderInp" type="number" min="0" class="ons-input font-mono-num" value="${Number(ex.min_order || 0)}"/></div>
         <div><label class="font-semibold block mb-1">Skor SLA Kinerja (%)</label><input id="pbfSlaInp" type="number" min="0" max="100" class="ons-input font-mono-num" value="${existing ? existing.skor_sla : 96}"/></div>
-        <div class="sm:col-span-2"><label class="font-semibold block mb-1">Alamat Supplier / Gudang PBF</label><input id="pbfAlamatInp" class="ons-input" value="${S().esc(ex.alamat || '')}" placeholder="Jl. ..."/></div>
+        <div class="sm:col-span-2"><label class="font-semibold block mb-1">Alamat Supplier / Gudang PBF</label><input id="pbfAlamatInp" class="ons-input" value="${S().esc(ex.alamat || (existing && (existing.alamat_pbf || existing.alamat)) || '')}" placeholder="Jl. ..."/></div>
       </div>
       <div class="flex justify-end gap-2">
         <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
@@ -14667,6 +14705,7 @@
         npwp_pbf: document.getElementById('pbfNpwpInp')?.value || '',
         kontak_wa: document.getElementById('pbfWaInp')?.value || '',
         email_pbf: document.getElementById('pbfEmailInp')?.value || '',
+        alamat_pbf: pbfExtraRec.alamat,
         status_pbf: document.getElementById('pbfStatusInp')?.value || 'AKTIF',
         lead_time_hari: Number(document.getElementById('pbfLeadInp')?.value || 2),
         termin_hari: Number(document.getElementById('pbfTerminInp')?.value || 30),
@@ -14791,23 +14830,32 @@
       return false;
     }
     const targetCab = isAllMode ? selectedCab : _resolveNonAllBranchInv(st, stCab);
+    const supPinDef = await _promptSupervisorPinForSpGroupsInv(groups, 'jenisSp');
+    if (supPinDef === null) return false;
 
     let createdCount = 0;
-    let lastCreatedSp = null;
+    const createdSpIds = [];
     for (const grp of groups) {
       const pbfObj = (st.supplierPbf || []).find((p) => p.nama_pbf === grp.pbfName || p.id_pbf === grp.pbfName);
+      const pbfExDef = pbfObj ? _getExtraRecord(SUPPLIER_EXTRA_KEY, pbfObj.id_pbf, pbfObj.nama_pbf) : {};
+      const grpAddrDef = String((pbfObj && (pbfObj.alamat_pbf || pbfObj.alamat)) || pbfExDef.alamat || '').trim();
+      const spPayloadDef = {
+        cabang_id: targetCab,
+        id_pbf: pbfObj ? pbfObj.id_pbf : '',
+        nama_pbf: grp.pbfName,
+        alamat_pbf: grpAddrDef,
+        golongan_sp: grp.jenisSp,
+        items: grp.items,
+        create_doc: false,
+        catatan: 'SP Terbit Otomatis via Batch Defecta [' + grp.jenisSp + ']'
+      };
+      if (supPinDef && ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(String(grp.jenisSp || '').toUpperCase())) {
+        spPayloadDef.supervisor_pin = supPinDef;
+      }
       try {
-        const res = await API().callApi('sp.save', {
-          cabang_id: targetCab,
-          id_pbf: pbfObj ? pbfObj.id_pbf : '',
-          nama_pbf: grp.pbfName,
-          golongan_sp: grp.jenisSp,
-          items: grp.items,
-          create_doc: false,
-          catatan: 'SP Terbit Otomatis via Batch Defecta [' + grp.jenisSp + ']'
-        }, { isWrite: true });
+        const res = await API().callApi('sp.save', spPayloadDef, { isWrite: true });
         createdCount++;
-        if (res && res.item) lastCreatedSp = res.item;
+        if (res && res.item && res.item.id_sp) createdSpIds.push(res.item.id_sp);
       } catch (err) {
         console.error('Gagal membuat SP untuk ' + grp.pbfName + ' [' + grp.jenisSp + ']', err);
         global.toast(err.message || ('Gagal membuat SP ' + grp.jenisSp), 'err');
@@ -14824,8 +14872,8 @@
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
     else if (typeof global.setDefectaTab === 'function') global.setDefectaTab('sp');
 
-    if (createdCount === 1 && lastCreatedSp && lastCreatedSp.id_sp && typeof global.openSpA4PreviewModal === 'function') {
-      global.openSpA4PreviewModal(lastCreatedSp.id_sp);
+    if (createdSpIds.length > 0 && typeof global.openSpA4PreviewModal === 'function') {
+      global.openSpA4PreviewModal(createdSpIds[0], createdSpIds.length > 1 ? { batchIds: createdSpIds } : undefined);
     }
   };
 
@@ -17458,8 +17506,11 @@
       global.toast('Mode Semua Cabang (ALL): pilih cabang tujuan terlebih dahulu sebelum menerbitkan Surat Pesanan dari Rencana Pembelian.', 'warn');
       return false;
     }
+    const supPinPlans = await _promptSupervisorPinForSpGroupsInv(groups, 'jenis');
+    if (supPinPlans === null) return false;
 
     let createdCount = 0;
+    const createdSpIds = [];
     const convertedPlanIds = new Set();
     for (const grp of groups) {
       const grpCab = isAllMode ? (grp.cabangId || fallbackCab) : _resolveNonAllBranchInv(st, stCab);
@@ -17468,6 +17519,8 @@
         return false;
       }
       const pbfObj = (st.supplierPbf || []).find((p) => p.nama_pbf === grp.sup || p.id_pbf === grp.sup);
+      const pbfExPlan = pbfObj ? _getExtraRecord(SUPPLIER_EXTRA_KEY, pbfObj.id_pbf, pbfObj.nama_pbf) : {};
+      const grpAddrPlan = String((pbfObj && (pbfObj.alamat_pbf || pbfObj.alamat)) || pbfExPlan.alamat || '').trim();
       const spItems = grp.items.map((it) => {
         const satOrd = it.satuan || 'Unit';
         const f = Math.max(1, Number(it.faktor_konversi || 1));
@@ -17489,18 +17542,25 @@
         };
       });
 
+      const spPayloadPlan = {
+        cabang_id: grpCab,
+        id_pbf: pbfObj ? pbfObj.id_pbf : '',
+        nama_pbf: grp.sup,
+        alamat_pbf: grpAddrPlan,
+        golongan_sp: grp.jenis,
+        items: spItems,
+        create_doc: false,
+        catatan: 'Dikonversi otomatis dari Rencana Pembelian [' + grp.jenis + ']'
+      };
+      if (supPinPlans && ['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT'].includes(String(grp.jenis || '').toUpperCase())) {
+        spPayloadPlan.supervisor_pin = supPinPlans;
+      }
+
       try {
-        await API().callApi('sp.save', {
-          cabang_id: grpCab,
-          id_pbf: pbfObj ? pbfObj.id_pbf : '',
-          nama_pbf: grp.sup,
-          golongan_sp: grp.jenis,
-          items: spItems,
-          create_doc: false,
-          catatan: 'Dikonversi otomatis dari Rencana Pembelian [' + grp.jenis + ']'
-        }, { isWrite: true });
+        const res = await API().callApi('sp.save', spPayloadPlan, { isWrite: true });
         grp.items.forEach((it) => convertedPlanIds.add(String(it.id_plan)));
         createdCount++;
+        if (res && res.item && res.item.id_sp) createdSpIds.push(res.item.id_sp);
       } catch (err) {
         console.error('Gagal membuat SP untuk ' + grp.sup + ' [' + grp.jenis + ']', err);
       }
@@ -17519,6 +17579,9 @@
     }
     await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
     if (typeof global.setFakturTab === 'function') global.setFakturTab('sp');
+    if (createdSpIds.length > 0 && typeof global.openSpA4PreviewModal === 'function') {
+      global.openSpA4PreviewModal(createdSpIds[0], createdSpIds.length > 1 ? { batchIds: createdSpIds } : undefined);
+    }
   };
 
   global.openRopCalculatorModal = (targetDaysParam, bufferDaysParam) => {
@@ -23045,7 +23108,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.184.0')} &mdash; Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.185.0')} &mdash; Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

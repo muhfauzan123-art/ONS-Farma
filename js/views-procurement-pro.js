@@ -151,6 +151,159 @@
   let spPreviewDirty = false;
   let spSelectedPresetId = '';
   let spSearchRestoreSel = null;
+  let spCreatePreviewOpen = true;
+  let spCreateMobileTab = 'FORM'; // 'FORM' | 'PREVIEW'
+  let spPreviewBatchIds = [];
+  let spPreviewZoom = 'FIT'; // 'FIT' | '75' | '100' | '125'
+
+  const SP_SUPPLIER_EXTRA_KEY = 'ONS_SUPPLIER_EXTRA_V1';
+  const SP_REGULATED_GOLS = new Set(['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT']);
+
+  function _isRegulatedSpGolPro(gol) {
+    return SP_REGULATED_GOLS.has(String(gol || '').trim().toUpperCase());
+  }
+
+  function _spTerbilang(num) {
+    const raw = Number(num);
+    if (!Number.isFinite(raw)) return 'nol';
+    const abs = Math.abs(Math.floor(raw));
+    const satuan = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+    const cvt = (x) => {
+      if (x < 12) return satuan[x];
+      if (x < 20) return cvt(x - 10) + ' belas';
+      if (x < 100) return cvt(Math.floor(x / 10)) + ' puluh' + (x % 10 ? ' ' + cvt(x % 10) : '');
+      if (x < 200) return 'seratus' + (x % 100 ? ' ' + cvt(x - 100) : '');
+      if (x < 1000) return cvt(Math.floor(x / 100)) + ' ratus' + (x % 100 ? ' ' + cvt(x % 100) : '');
+      if (x < 2000) return 'seribu' + (x % 1000 ? ' ' + cvt(x - 1000) : '');
+      if (x < 1000000) return cvt(Math.floor(x / 1000)) + ' ribu' + (x % 1000 ? ' ' + cvt(x % 1000) : '');
+      if (x < 1000000000) return cvt(Math.floor(x / 1000000)) + ' juta' + (x % 1000000 ? ' ' + cvt(x % 1000000) : '');
+      if (x < 1000000000000) return cvt(Math.floor(x / 1000000000)) + ' miliar' + (x % 1000000000 ? ' ' + cvt(x % 1000000000) : '');
+      return cvt(Math.floor(x / 1000000000000)) + ' triliun' + (x % 1000000000000 ? ' ' + cvt(x % 1000000000000) : '');
+    };
+    const words = abs === 0 ? 'nol' : cvt(abs).replace(/\s+/g, ' ').trim();
+    return raw < 0 && abs > 0 ? 'minus ' + words : words;
+  }
+
+  function _resolveSpPbfExtra(pbf, sp) {
+    const st = (typeof S === 'function' && S() && S().AppState) ? S().AppState : {};
+    let lsMap = {};
+    try {
+      const raw = _readStorageOrPreviewSp(SP_SUPPLIER_EXTRA_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object' && !Array.isArray(p)) lsMap = p;
+      }
+    } catch (_) {}
+    const cloudMap = (st && st.sharedSync && st.sharedSync.extra_master_meta && st.sharedSync.extra_master_meta[SP_SUPPLIER_EXTRA_KEY] && typeof st.sharedSync.extra_master_meta[SP_SUPPLIER_EXTRA_KEY] === 'object')
+      ? st.sharedSync.extra_master_meta[SP_SUPPLIER_EXTRA_KEY]
+      : {};
+    const merged = Object.assign({}, lsMap, cloudMap);
+    const idKey = String((pbf && pbf.id_pbf) || (sp && sp.id_pbf) || '').trim();
+    const nmRaw = String((pbf && pbf.nama_pbf) || (sp && sp.nama_pbf) || '').trim();
+    const nmKey = nmRaw ? ('NAME::' + nmRaw.toLowerCase()) : '';
+    const exRec = Object.assign({}, nmKey && merged[nmKey] && merged[nmKey].__deleted !== true ? merged[nmKey] : {}, idKey && merged[idKey] && merged[idKey].__deleted !== true ? merged[idKey] : {});
+    const rawCdob = String((pbf && pbf.kode_cdob) || '').trim();
+    const cdob = (rawCdob && rawCdob !== 'CDOB-PBF-') ? rawCdob : '-';
+    const alamat = String((sp && (sp.alamat_pbf || sp.alamat)) || (pbf && (pbf.alamat_pbf || pbf.alamat)) || exRec.alamat || '').trim();
+    return {
+      alamat,
+      cdob,
+      npwp: String((pbf && pbf.npwp_pbf) || '').trim(),
+      wa: String((pbf && pbf.kontak_wa) || (sp && sp.kontak_wa) || '').trim(),
+      email: String((pbf && pbf.email_pbf) || '').trim()
+    };
+  }
+
+  async function _promptSupervisorPinForSpPro(golOrList, actionLabel) {
+    const st = S() && S().AppState;
+    const role = (S() && typeof S().getRole === 'function')
+      ? S().getRole()
+      : ((st && st.user && st.user.role) || '');
+    if (!role || role === 'Pemilik' || role === 'APJ') return '';
+    const arr = Array.isArray(golOrList) ? golOrList : [golOrList];
+    const regFound = Array.from(new Set(arr.map((g) => String(g || '').trim().toUpperCase()).filter(_isRegulatedSpGolPro)));
+    if (!regFound.length) return '';
+    if (typeof window.onsPromptDialog !== 'function') return '';
+    const isDemo = Boolean(API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
+    const pinAns = await window.onsPromptDialog({
+      tone: 'primary',
+      title: 'Otorisasi PIN Supervisor (SP Khusus)',
+      message: `${S().esc(actionLabel || 'Mengelola')} Surat Pesanan golongan <b>${S().esc(regFound.join(', '))}</b> atas peran <b>${S().esc(role)}</b> memerlukan PIN Supervisor (APJ / Pemilik).${isDemo ? ' <span class="text-blue-600 font-semibold">(Demo PIN: 123456)</span>' : ''}`,
+      defaultValue: '',
+      placeholder: isDemo ? 'PIN 6 digit (Demo: 123456)' : 'Masukkan PIN Supervisor / APJ',
+      inputType: 'password',
+      inputMode: 'numeric',
+      maxLength: 12,
+      confirmText: 'Verifikasi & Lanjutkan',
+      cancelText: 'Batal'
+    });
+    const cleanPin = String(pinAns || '').trim();
+    if (!cleanPin) {
+      global.toast('Aksi SP golongan khusus (' + regFound.join(', ') + ') dibatalkan karena PIN Supervisor belum diisi.', 'warn');
+      return null;
+    }
+    return cleanPin;
+  }
+
+  function _buildSpDraftVirtualObj() {
+    const st = S().AppState || {};
+    const pbfs = st.supplierPbf || [];
+    const pbf = pbfs.find((p) => p.id_pbf === spDraftPbfId || p.nama_pbf === spDraftPbfId) || {};
+    const pbfMeta = _resolveSpPbfExtra(pbf, null);
+    const existingSp = spEditingId ? (st.suratPesanan || []).find((x) => x.id_sp === spEditingId) : null;
+    const estTotal = spDraftItems.reduce((s, x) => {
+      const q = Math.max(0, Number(x.qty || 0));
+      const h = Math.max(0, Number(x.hpp_terakhir !== undefined ? x.hpp_terakhir : (x.hpp_unit || 0)));
+      return s + (Number.isFinite(q) && Number.isFinite(h) ? q * h : 0);
+    }, 0);
+    return {
+      id_sp: spEditingId || 'DRAFT-LIVE',
+      no_sp: String(spDraftNoSp || '').trim() || '(Otomatis Saat Simpan)',
+      tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
+      id_pbf: pbf.id_pbf || spDraftPbfId || '',
+      nama_pbf: pbf.nama_pbf || (spDraftPbfId ? spDraftPbfId : 'Belum Memilih Supplier PBF'),
+      alamat_pbf: pbfMeta.alamat || '',
+      golongan_sp: spDraftGol || 'REGULER',
+      metode_pembayaran: spDraftPayMethod || 'KREDIT',
+      tgl_jatuh_tempo: spDraftPayMethod === 'TUNAI' ? '' : (spDraftDueDate || ''),
+      status_sp: (existingSp && existingSp.status_sp) || 'DRAFT_PREVIEW',
+      dibuat_oleh: String(spDraftPemesan || '').trim(),
+      catatan: String(spDraftCatatan || '').trim(),
+      estimasi_total: Math.round(estTotal),
+      items: spDraftItems.slice(),
+      preview_override_json: (existingSp && existingSp.preview_override_json) || ''
+    };
+  }
+
+  function _getSpZoomTransformStyle(paperSize) {
+    const z = String(spPreviewZoom || 'FIT').toUpperCase();
+    if (z === 'FIT') return '';
+    const pct = Math.max(50, Math.min(150, Number(z) || 100));
+    const scale = pct / 100;
+    const baseW = String(paperSize || 'A4').toUpperCase() === 'A5' ? 560 : 794;
+    if (pct === 100) return `width:${baseW}px;max-width:${baseW}px;margin:0 auto;`;
+    return `width:${baseW}px;max-width:${baseW}px;transform:scale(${scale});transform-origin:top center;margin:0 auto ${Math.round((scale - 1) * 100)}% auto;`;
+  }
+
+  function _buildSpDocSequenceHtml(sp, cfg, extraOpt) {
+    const gol = String((sp && sp.golongan_sp) || 'REGULER').toUpperCase();
+    const isNarc = gol === 'NARKOTIKA';
+    const rReq = Number(cfg && cfg.rangkap || 0);
+    const optClean = Object.assign({}, cfg, extraOpt || {});
+    if (isNarc && rReq === 0) {
+      return [1, 2, 3, 4].map((rIdx) => {
+        const isPrint = Boolean(optClean._forPrint);
+        const sep = rIdx < 4
+          ? (isPrint ? 'page-break-after:always;' : 'margin-bottom:20px;')
+          : '';
+        const labelBar = isPrint
+          ? ''
+          : `<div class="ons-sp-page-chip">Lembar ${rIdx} dari 4 &bull; ${rIdx === 1 ? 'Asli PBF' : (rIdx === 2 ? 'Arsip Dinkes' : (rIdx === 3 ? 'Arsip BBPOM' : 'Arsip Apotek'))}</div>`;
+        return `<div class="ons-sp-page-block" style="${sep}">${labelBar}${buildSpA4DocumentHtml(sp, cfg.show_price, rIdx, cfg.hide_kop, cfg.paper_size, optClean)}</div>`;
+      }).join('');
+    }
+    return buildSpA4DocumentHtml(sp, cfg.show_price, rReq || 1, cfg.hide_kop, cfg.paper_size, optClean);
+  }
 
   function getSpPreviewDefaultConfig() {
     return {
@@ -1180,16 +1333,22 @@
     const estSum = items.reduce((s, it) => s + (Number(it.qty || it.qty_pesan || it.qty_order || 0) * Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit !== undefined ? it.hpp_unit : (it.hpp || 0)))), 0);
 
     const baseApotekName = prof.nama_usaha || prof.nama_apotek || 'APOTEK ONS FARMA';
-    const baseApotekAddr = [prof.alamat_usaha || prof.alamat || '', prof.kota || '', prof.kode_pos || ''].filter(Boolean).join(', ') || 'Jl. Perintis Kemerdekaan No. 10, Makassar';
-    const apotekTelp = prof.wa_usaha || prof.telepon_usaha || prof.telp_wa || '0812-3456-7890';
-    const apotekEmail = prof.email_usaha || 'admin@onsfarma.id';
+    const baseApotekAddr = [prof.alamat_usaha || prof.alamat || '', prof.kota || '', prof.kode_pos || ''].filter(Boolean).join(', ') || '-';
+    const apotekTelp = prof.wa_usaha || prof.telepon_usaha || prof.telp_wa || '-';
+    const apotekEmail = prof.email_usaha || '';
     const apotekLogo = typeof S().safeUrl === 'function' ? S().safeUrl(prof.logo_usaha_url || '') : (prof.logo_usaha_url || '');
-    const apotekSia = prof.no_sia || '503/001/SIA/DPMPTSP/2025';
-    const baseApjName = prof.nama_pemilik || prof.nama_apj || sp.dibuat_oleh || 'Apoteker Penanggung Jawab';
+    const apotekSia = prof.no_sia || '-';
+    const spDibuatOleh = String(sp.dibuat_oleh || '').trim();
+    const baseApjName = spDibuatOleh || prof.nama_pemilik || prof.nama_apj || 'Apoteker Penanggung Jawab';
     const baseApjSipa = prof.sipa_pemilik || prof.no_sipa || '-';
     const baseApjStra = prof.stra_pemilik || prof.no_stra || '-';
-    const baseCity = prof.kota || 'Makassar';
+    const baseCity = prof.kota || '-';
     const spTanggalFormatted = S().formatTgl(sp.tanggal || sp.tgl_sp || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)));
+    const pbfMeta = _resolveSpPbfExtra(pbf, sp);
+    const totalBaseQty = items.reduce((s, it) => {
+      const q = Number(it.qty || it.qty_pesan || it.qty_order || 0);
+      return s + (Number.isFinite(q) ? q : 0);
+    }, 0);
 
     const apotekName = cfg.kop_title || baseApotekName;
     const apotekAddr = cfg.kop_address || baseApotekAddr;
@@ -1210,15 +1369,29 @@
       NO_STRA: apjStra
     };
 
-    // Rangkap Text for Narkotika / BPOM
+    // Rangkap Text & Color Tone for Narkotika / BPOM
     let defaultRangkapLabel = '';
+    let rangkapBadgeColor = accent;
+    let rangkapBgTint = '#f1f5f9';
     if (isNarc) {
       const rNum = Number(rIdxResolved || 1);
-      if (rNum === 1) defaultRangkapLabel = 'RANGKAP 1: ASLI UNTUK DISTRIBUTOR / PEDAGANG BESAR FARMASI (PBF)';
-      else if (rNum === 2) defaultRangkapLabel = 'RANGKAP 2: ARSIP DINAS KESEHATAN KABUPATEN / KOTA';
-      else if (rNum === 3) defaultRangkapLabel = 'RANGKAP 3: ARSIP BALAI BESAR PENGAWAS OBAT DAN MAKANAN (BBPOM)';
-      else if (rNum === 4) defaultRangkapLabel = 'RANGKAP 4: ARSIP RESMI APOTEK PEMESAN';
-      else defaultRangkapLabel = 'RANGKAP 1: ASLI UNTUK PEDAGANG BESAR FARMASI (PBF)';
+      if (rNum === 1) { defaultRangkapLabel = 'RANGKAP 1: ASLI UNTUK DISTRIBUTOR / PEDAGANG BESAR FARMASI (PBF)'; rangkapBadgeColor = '#b91c1c'; rangkapBgTint = '#fef2f2'; }
+      else if (rNum === 2) { defaultRangkapLabel = 'RANGKAP 2: ARSIP DINAS KESEHATAN KABUPATEN / KOTA'; rangkapBadgeColor = '#b45309'; rangkapBgTint = '#fffbeb'; }
+      else if (rNum === 3) { defaultRangkapLabel = 'RANGKAP 3: ARSIP BALAI BESAR PENGAWAS OBAT DAN MAKANAN (BBPOM)'; rangkapBadgeColor = '#1d4ed8'; rangkapBgTint = '#eff6ff'; }
+      else if (rNum === 4) { defaultRangkapLabel = 'RANGKAP 4: ARSIP RESMI APOTEK PEMESAN'; rangkapBadgeColor = '#047857'; rangkapBgTint = '#ecfdf5'; }
+      else { defaultRangkapLabel = 'RANGKAP 1: ASLI UNTUK PEDAGANG BESAR FARMASI (PBF)'; rangkapBadgeColor = '#b91c1c'; rangkapBgTint = '#fef2f2'; }
+    } else if (gol === 'PSIKOTROPIKA') {
+      defaultRangkapLabel = 'SURAT PESANAN KHUSUS PSIKOTROPIKA — ARSIP APOTEK & PBF';
+      rangkapBadgeColor = '#4338ca';
+      rangkapBgTint = '#eef2ff';
+    } else if (gol === 'PREKURSOR') {
+      defaultRangkapLabel = 'SURAT PESANAN KHUSUS OBAT MENGANDUNG PREKURSOR FARMASI';
+      rangkapBadgeColor = '#b45309';
+      rangkapBgTint = '#fffbeb';
+    } else if (gol === 'OOT') {
+      defaultRangkapLabel = 'SURAT PESANAN KHUSUS OBAT-OBAT TERTENTU (OOT)';
+      rangkapBadgeColor = '#c2410c';
+      rangkapBgTint = '#fff7ed';
     } else {
       defaultRangkapLabel = 'LEMBAR ASLI PEMESANAN RESMI APOTEK';
     }
@@ -1236,11 +1409,12 @@
     const footerTemplateNote = interpolateSpPreviewTokens(cfg.footer_note_default || '', ctx);
     const extraNoteText = interpolateSpPreviewTokens(cfg.custom_extra_note || '', ctx);
 
-    const editableAttr = (field, label) => isEditMode
-      ? ` contenteditable="true" spellcheck="false" data-sp-edit-field="${S().esc(field)}" title="Klik untuk edit ${S().esc(label)}" oninput="window.onSpPaperInlineEdit('${S().escJs(field)}', this)" style="outline:1.5px dashed rgba(37,99,235,0.55);outline-offset:2px;border-radius:3px;background:rgba(239,246,255,0.45);cursor:text;padding:0 2px"`
+    const editableAttr = (field, label, renderedText) => isEditMode
+      ? ` contenteditable="true" spellcheck="false" data-sp-edit-field="${S().esc(field)}" data-sp-orig-rendered="${S().esc(String(renderedText || ''))}" title="Klik untuk edit ${S().esc(label)}" oninput="window.onSpPaperInlineEdit('${S().escJs(field)}', this)" style="outline:1.5px dashed rgba(37,99,235,0.55);outline-offset:2px;border-radius:3px;background:rgba(239,246,255,0.5);cursor:text;padding:0 2px"`
       : '';
 
     const isBatal = String(sp.status_sp || '').toUpperCase() === 'DIBATALKAN';
+    const isDraftLive = String(sp.status_sp || '').toUpperCase() === 'DRAFT_PREVIEW';
     const qrPayload = 'ONS-FARMA|SP|' + (sp.no_sp || '-') + '|' + spTanggalFormatted + '|' + apjName + '|VALID-BPOM';
     const qrVisualHtml = (typeof S().renderSvgQr === 'function')
       ? S().renderSvgQr(qrPayload, 64)
@@ -1250,88 +1424,97 @@
     const scaleKey = cfg.font_scale || 'normal';
     const padVal = isA5
       ? (scaleKey === 'compact' ? '14px 18px' : '18px 22px')
-      : (scaleKey === 'compact' ? '20px 24px' : (scaleKey === 'large' ? '32px 38px' : '28px 34px'));
+      : (scaleKey === 'compact' ? '22px 26px' : (scaleKey === 'large' ? '34px 40px' : '30px 36px'));
     const fontSize = isA5
       ? (scaleKey === 'compact' ? '10px' : '11px')
       : (scaleKey === 'compact' ? '10.5px' : (scaleKey === 'large' ? '13px' : '12px'));
     const tblFontSize = scaleKey === 'compact' ? '10px' : (scaleKey === 'large' ? '11.5px' : '11px');
     const colSpanEmpty = 4 + (showZat ? 1 : 0) + (includePrice ? 2 : 0);
     const colSpanTotal = 4 + (showZat ? 1 : 0) + (includePrice ? 1 : 0);
+    const estFinal = Math.round(estSum || sp.estimasi_total || 0);
+    const statusLabelDisp = isDraftLive ? 'DRAFT (PRATINJAU)' : String(sp.status_sp || 'MENUNGGU_BARANG');
+    const dueDisp = sp.tgl_jatuh_tempo ? S().formatTgl(sp.tgl_jatuh_tempo) : '';
 
-    return `<div id="spA4PaperSheet" style="width:100%;max-width:${maxWidth};margin:0 auto;background:#ffffff;color:#0f172a;padding:${padVal};border:1px solid #cbd5e1;border-radius:4px;font-family:'Segoe UI',Arial,sans-serif;font-size:${fontSize};line-height:1.45;box-shadow:0 8px 30px rgba(15,23,42,.12);position:relative">
+    return `<div id="spA4PaperSheet" style="width:100%;max-width:${maxWidth};margin:0 auto;background:#ffffff;color:#0f172a;padding:${padVal};border:1px solid #cbd5e1;border-top:5px solid ${accent};border-radius:6px;font-family:'Segoe UI',Arial,sans-serif;font-size:${fontSize};line-height:1.48;box-shadow:0 12px 32px rgba(15,23,42,.12);position:relative;box-sizing:border-box">
       ${isBatal ? `
-        <div style="position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-25deg);border:6px dashed #ef4444;color:#ef4444;font-size:46px;font-weight:900;padding:12px 28px;opacity:0.35;pointer-events:none;letter-spacing:4px">
+        <div style="position:absolute;top:42%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);border:5px dashed #ef4444;color:#ef4444;font-size:44px;font-weight:900;padding:10px 26px;opacity:0.28;pointer-events:none;letter-spacing:4px;z-index:2">
           DIBATALKAN
         </div>
-      ` : ''}
+      ` : (isDraftLive ? `
+        <div style="position:absolute;top:44%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);border:4px dashed #2563eb;color:#2563eb;font-size:36px;font-weight:900;padding:8px 22px;opacity:0.10;pointer-events:none;letter-spacing:5px;z-index:1">
+          PRATINJAU
+        </div>
+      ` : '')}
 
       <!-- KOP SURAT APOTEK RESMI (ATAU SPACE PRE-PRINTED KOP) -->
       ${effectiveHideKop ? `
-        <div class="ons-kop-preprinted" style="height:38mm;border:1px dashed #cbd5e1;border-radius:4px;margin-bottom:12px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:10px;text-transform:uppercase;letter-spacing:1px">
+        <div class="ons-kop-preprinted" style="height:36mm;border:1px dashed #cbd5e1;border-radius:4px;margin-bottom:14px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:10px;text-transform:uppercase;letter-spacing:1px">
           [ Ruang Cetak Kop Surat Apotek Pre-Printed ]
         </div>
       ` : `
-        <div style="border-bottom:3px double #0f172a;padding-bottom:10px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
-          <div style="display:flex;align-items:flex-start;gap:12px">
-            ${apotekLogo ? `<img src="${S().esc(apotekLogo)}" alt="Logo Apotek" style="width:48px;height:48px;border-radius:8px;object-fit:cover;border:1px solid #cbd5e1;flex-shrink:0"/>` : ''}
-            <div>
-              <div style="font-size:17px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:${accent}"${editableAttr('kop_title', 'Nama Apotek / Kop')}>${S().esc(apotekName)}</div>
-              <div style="font-size:11px;color:#334155"${editableAttr('kop_address', 'Alamat Kop Surat')}>${S().esc(apotekAddr)}</div>
-              <div style="font-size:11px;color:#334155">SIA: <b>${S().esc(apotekSia)}</b> &bull; Telp/WA: ${S().esc(apotekTelp)}${apotekEmail ? ` &bull; ${S().esc(apotekEmail)}` : ''}</div>
+        <div style="border-bottom:3px double #0f172a;padding-bottom:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:14px">
+          <div style="display:flex;align-items:center;gap:12px;min-width:0">
+            ${apotekLogo ? `<img src="${S().esc(apotekLogo)}" alt="Logo Apotek" style="width:52px;height:52px;border-radius:10px;object-fit:cover;border:1.5px solid #cbd5e1;flex-shrink:0;background:#fff"/>` : `<div style="width:46px;height:46px;border-radius:10px;background:${accent};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;letter-spacing:.5px;flex-shrink:0">Rx</div>`}
+            <div style="min-width:0">
+              <div style="font-size:17px;font-weight:900;letter-spacing:.4px;text-transform:uppercase;color:${accent};line-height:1.18"${editableAttr('kop_title', 'Nama Apotek / Kop', apotekName)}>${S().esc(apotekName)}</div>
+              <div style="font-size:10.5px;color:#334155;margin-top:2px"${editableAttr('kop_address', 'Alamat Kop Surat', apotekAddr)}>${S().esc(apotekAddr)}</div>
+              <div style="font-size:10.5px;color:#475569;margin-top:2px">SIA: <b style="color:#0f172a">${S().esc(apotekSia)}</b> &bull; Telp/WA: ${S().esc(apotekTelp)}${apotekEmail ? ` &bull; ${S().esc(apotekEmail)}` : ''}</div>
             </div>
           </div>
-          <div style="text-align:right;font-size:11px;white-space:nowrap">
-            <div style="display:inline-block;padding:3px 8px;border:1.5px solid ${accent};border-radius:4px;font-weight:800;color:${accent}">${S().esc(gol)}</div>
-            <div style="margin-top:4px;color:#475569"${editableAttr('kop_badge_sub', 'Sub-label Kanan Kop')}>${S().esc(kopBadgeSub)}</div>
+          <div style="text-align:right;font-size:10.5px;flex-shrink:0">
+            <div style="display:inline-block;padding:4px 10px;border:1.5px solid ${rangkapBadgeColor};background:${rangkapBgTint};border-radius:4px;font-weight:900;letter-spacing:.5px;color:${rangkapBadgeColor}">${S().esc(gol)}</div>
+            <div style="margin-top:4px;color:#475569;font-size:9.5px"${editableAttr('kop_badge_sub', 'Sub-label Kanan Kop', kopBadgeSub)}>${S().esc(kopBadgeSub)}</div>
           </div>
         </div>
       `}
 
       <!-- WATERMARK / INDIKATOR RANGKAP BPOM -->
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:#f1f5f9;border-left:4px solid ${accent};margin-bottom:12px;font-size:10.5px;font-weight:700;color:${accent}">
-        <span${editableAttr('banner_label', 'Label Lembar / Rangkap')}>${S().esc(bannerLabel)}</span>
-        <span style="font-family:monospace">STATUS: ${S().esc(sp.status_sp || 'MENUNGGU_BARANG')}</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;padding:5px 10px;background:${rangkapBgTint};border:1px solid #cbd5e1;border-left:4px solid ${rangkapBadgeColor};border-radius:3px;margin-bottom:14px;font-size:10px;font-weight:800;color:${rangkapBadgeColor};letter-spacing:.25px">
+        <span${editableAttr('banner_label', 'Label Lembar / Rangkap', bannerLabel)}>${S().esc(bannerLabel)}</span>
+        <span style="font-family:monospace;font-size:9.5px;color:#334155;background:rgba(255,255,255,0.75);padding:1px 6px;border-radius:3px;border:1px solid #cbd5e1">${S().esc(statusLabelDisp)}</span>
       </div>
 
       <!-- JUDUL & META SP -->
       <div style="text-align:center;margin-bottom:14px">
-        <div style="font-size:15px;font-weight:800;text-decoration:underline;letter-spacing:.4px"${editableAttr('doc_title', 'Judul Surat Pesanan')}>${S().esc(docTitle)}</div>
-        <div style="font-size:12px;font-family:monospace;margin-top:2px">Nomor: <b>${S().esc(sp.no_sp || '-')}</b></div>
+        <div style="font-size:${isA5 ? '13.5px' : '15.5px'};font-weight:900;text-decoration:underline;text-underline-offset:4px;letter-spacing:.5px;color:#0f172a"${editableAttr('doc_title', 'Judul Surat Pesanan', docTitle)}>${S().esc(docTitle)}</div>
+        <div style="font-size:11.5px;font-family:monospace;margin-top:5px;color:#334155">Nomor SP: <b style="color:${accent};font-size:12px">${S().esc(sp.no_sp || '-')}</b> &nbsp;|&nbsp; Tanggal: <b>${S().esc(spTanggalFormatted)}</b></div>
       </div>
 
-      <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:${tblFontSize}">
+      <!-- BLOK IDENTITAS SIMETRIS APJ VS DISTRIBUTOR PBF -->
+      <table style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:0 -8px 14px -8px;font-size:${tblFontSize}">
         <tr>
-          <td style="width:52%;vertical-align:top;padding:4px 0">
-            <div${editableAttr('signer_intro', 'Kalimat Pembuka Pemesan')}>${S().esc(signerIntro)}</div>
-            <table style="width:100%;margin-top:4px">
-              <tr><td style="width:110px;color:#475569">Nama Apoteker</td><td>: <b${editableAttr('signer_name', 'Nama Apoteker')}>${S().esc(apjName)}</b></td></tr>
-              <tr><td style="color:#475569">No. SIPA</td><td>: <span${editableAttr('signer_sipa', 'Nomor SIPA')}>${S().esc(apjSipa)}</span></td></tr>
-              <tr><td style="color:#475569">No. STRA</td><td>: <span${editableAttr('signer_stra', 'Nomor STRA')}>${S().esc(apjStra)}</span></td></tr>
-              <tr><td style="color:#475569">Jabatan</td><td>: <span${editableAttr('signer_role_label', 'Jabatan Pemesan')}>${S().esc(signerRoleLabel)}</span></td></tr>
+          <td style="width:50%;vertical-align:top;padding:9px 11px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:5px">
+            <div style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:${accent};border-bottom:1px solid #e2e8f0;padding-bottom:3px;margin-bottom:5px"${editableAttr('signer_intro', 'Kalimat Pembuka Pemesan', signerIntro)}>${S().esc(signerIntro)}</div>
+            <table style="width:100%;border-collapse:collapse;font-size:${tblFontSize}">
+              <tr><td style="width:82px;color:#475569;padding:1px 0;vertical-align:top">Nama</td><td style="padding:1px 0">: <b${editableAttr('signer_name', 'Nama Apoteker / Pemesan', apjName)}>${S().esc(apjName)}</b></td></tr>
+              <tr><td style="color:#475569;padding:1px 0;vertical-align:top">No. SIPA</td><td style="padding:1px 0;font-family:monospace">: <span${editableAttr('signer_sipa', 'Nomor SIPA', apjSipa)}>${S().esc(apjSipa)}</span></td></tr>
+              <tr><td style="color:#475569;padding:1px 0;vertical-align:top">No. STRA</td><td style="padding:1px 0;font-family:monospace">: <span${editableAttr('signer_stra', 'Nomor STRA', apjStra)}>${S().esc(apjStra)}</span></td></tr>
+              <tr><td style="color:#475569;padding:1px 0;vertical-align:top">Jabatan</td><td style="padding:1px 0">: <span${editableAttr('signer_role_label', 'Jabatan Pemesan', signerRoleLabel)}>${S().esc(signerRoleLabel)}</span></td></tr>
             </table>
           </td>
-          <td style="width:48%;vertical-align:top;padding:6px 10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px">
-            <div style="font-weight:700;margin-bottom:3px"${editableAttr('recipient_heading', 'Heading Penerima PBF')}>${S().esc(recipientHeading)}</div>
-            <div style="font-weight:800;font-size:12.5px">${S().esc(sp.nama_pbf || pbf.nama_pbf || '-')}</div>
-            <div style="font-size:11px;color:#334155">Izin CDOB: ${S().esc(pbf.kode_cdob || 'PBF-CDOB-2025/081')}</div>
-            <div style="font-size:11px;color:#334155">Telp / Email: ${S().esc(pbf.kontak_wa || '-')} / ${S().esc(pbf.email_pbf || '-')}</div>
-            <div style="font-size:11px;color:#334155">Tanggal SP: <b>${spTanggalFormatted}</b>${sp.metode_pembayaran ? ` &bull; ${S().esc(sp.metode_pembayaran)}` : ''}</div>
+          <td style="width:50%;vertical-align:top;padding:9px 11px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:5px">
+            <div style="font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:${accent};border-bottom:1px solid #e2e8f0;padding-bottom:3px;margin-bottom:5px"${editableAttr('recipient_heading', 'Heading Penerima PBF', recipientHeading)}>${S().esc(recipientHeading)}</div>
+            <div style="font-weight:900;font-size:12.5px;color:#0f172a;margin-bottom:2px">${S().esc(sp.nama_pbf || pbf.nama_pbf || '-')}</div>
+            <div style="font-size:10.5px;color:#334155;margin-bottom:2px">Alamat: <b>${S().esc(pbfMeta.alamat || '-')}</b></div>
+            <div style="font-size:10px;color:#475569">Izin CDOB: <span style="font-family:monospace;font-weight:700;color:#0f172a">${S().esc(pbfMeta.cdob)}</span>${pbfMeta.npwp && pbfMeta.npwp !== '-' ? ` &bull; NPWP: <span style="font-family:monospace">${S().esc(pbfMeta.npwp)}</span>` : ''}</div>
+            <div style="font-size:10px;color:#475569">Telp / Email: ${S().esc(pbfMeta.wa || '-')} / ${S().esc(pbfMeta.email || '-')}</div>
+            <div style="font-size:10px;color:#475569;margin-top:2px">Pembayaran: <b>${S().esc(sp.metode_pembayaran || 'KREDIT')}</b>${dueDisp ? ` &bull; Tempo: <b>${S().esc(dueDisp)}</b>` : ''}</div>
           </td>
         </tr>
       </table>
 
-      <div style="margin-bottom:8px;font-size:${tblFontSize}"${editableAttr('body_intro', 'Kalimat Permintaan Pengiriman')}>${S().esc(bodyIntro)}</div>
+      <div style="margin-bottom:7px;font-size:${tblFontSize};color:#1e293b"${editableAttr('body_intro', 'Kalimat Permintaan Pengiriman', bodyIntro)}>${S().esc(bodyIntro)}</div>
 
       <!-- TABEL ITEM PESANAN -->
-      <table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:${tblFontSize}">
+      <table style="width:100%;border-collapse:collapse;margin-bottom:12px;font-size:${tblFontSize}">
         <thead>
-          <tr style="background:#e2e8f0;color:#0f172a">
-            <th style="border:1px solid #64748b;padding:6px;text-align:center;width:34px">No</th>
-            <th style="border:1px solid #64748b;padding:6px;text-align:left">Nama Obat / Bentuk Sediaan</th>
-            ${showZat ? '<th style="border:1px solid #64748b;padding:6px;text-align:left">Zat Aktif &amp; Gol</th>' : ''}
-            <th style="border:1px solid #64748b;padding:6px;text-align:center;width:70px">Satuan</th>
-            <th style="border:1px solid #64748b;padding:6px;text-align:right;width:76px">Qty Pesan</th>
-            ${includePrice ? '<th style="border:1px solid #64748b;padding:6px;text-align:right;width:100px">Est. HPP Unit</th><th style="border:1px solid #64748b;padding:6px;text-align:right;width:110px">Est. Subtotal</th>' : ''}
+          <tr style="background:${accent};color:#ffffff">
+            <th style="border:1px solid ${accent};padding:6px 5px;text-align:center;width:30px">No</th>
+            <th style="border:1px solid ${accent};padding:6px 7px;text-align:left">Nama Obat / Bentuk &amp; Kekuatan</th>
+            ${showZat ? `<th style="border:1px solid ${accent};padding:6px 7px;text-align:left">Zat Aktif &amp; Gol</th>` : ''}
+            <th style="border:1px solid ${accent};padding:6px 5px;text-align:center;width:72px">Satuan</th>
+            <th style="border:1px solid ${accent};padding:6px 6px;text-align:right;width:90px">Qty Pesan</th>
+            ${includePrice ? `<th style="border:1px solid ${accent};padding:6px 6px;text-align:right;width:96px">Est. HPP Unit</th><th style="border:1px solid ${accent};padding:6px 6px;text-align:right;width:104px">Est. Subtotal</th>` : ''}
           </tr>
         </thead>
         <tbody>
@@ -1343,52 +1526,80 @@
             const faktor = _resolveSpItemFaktor(it);
             const baseSat = it.satuan_dasar_obat || obRef.satuan_1 || obRef.satuan_dasar || '';
             const showConv = faktor > 1 && baseSat && baseSat.toLowerCase() !== String(satDisp).toLowerCase();
-            return `<tr>
-              <td style="border:1px solid #94a3b8;padding:5px;text-align:center">${idx + 1}</td>
-              <td style="border:1px solid #94a3b8;padding:5px"><b>${S().esc(it.nama_dagang || obRef.nama_dagang || it.id_obat)}</b>${it.keterangan ? `<div style="font-size:9.5px;color:#475569">Ket: ${S().esc(it.keterangan)}</div>` : ''}</td>
-              ${showZat ? `<td style="border:1px solid #94a3b8;padding:5px;color:#334155">${S().esc(it.zat_aktif || obRef.zat_aktif || '-')} (${S().esc(it.golongan_bpom || obRef.golongan_bpom || gol)})</td>` : ''}
-              <td style="border:1px solid #94a3b8;padding:5px;text-align:center"><div><b>${S().esc(satDisp)}</b></div>${showConv ? `<div style="font-size:9px;color:#475569">Isi ${faktor} ${S().esc(baseSat)}</div>` : ''}</td>
-              <td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-weight:800;font-family:monospace"><div>${qty}</div>${showConv ? `<div style="font-size:9px;font-weight:500;color:#475569">= ${qty * faktor} ${S().esc(baseSat)}</div>` : ''}</td>
-              ${includePrice ? `<td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-family:monospace">${S().rp(hpp)}</td><td style="border:1px solid #94a3b8;padding:5px;text-align:right;font-family:monospace;font-weight:700">${S().rp(qty * hpp)}</td>` : ''}
+            const bentukKekuatan = [it.bentuk_sediaan || obRef.bentuk_sediaan || '', it.kekuatan || obRef.kekuatan || ''].filter(Boolean).join(' • ');
+            const rowBg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+            return `<tr style="background:${rowBg}">
+              <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:center;vertical-align:top">${idx + 1}</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 7px;vertical-align:top">
+                <div style="font-weight:700;color:#0f172a">${S().esc(it.nama_dagang || obRef.nama_dagang || it.id_obat)}</div>
+                ${bentukKekuatan ? `<div style="font-size:9.5px;color:#475569">${S().esc(bentukKekuatan)}</div>` : ''}
+                ${it.keterangan ? `<div style="font-size:9.5px;color:#64748b;font-style:italic">Ket: ${S().esc(it.keterangan)}</div>` : ''}
+              </td>
+              ${showZat ? `<td style="border:1px solid #cbd5e1;padding:6px 7px;color:#334155;vertical-align:top"><div>${S().esc(it.zat_aktif || obRef.zat_aktif || '-')}</div><div style="font-size:9px;color:#64748b">${S().esc(it.golongan_bpom || obRef.golongan_bpom || gol)}</div></td>` : ''}
+              <td style="border:1px solid #cbd5e1;padding:6px 5px;text-align:center;vertical-align:top"><div><b>${S().esc(satDisp)}</b></div>${showConv ? `<div style="font-size:9px;color:#64748b">Isi ${faktor} ${S().esc(baseSat)}</div>` : ''}</td>
+              <td style="border:1px solid #cbd5e1;padding:6px 6px;text-align:right;vertical-align:top">
+                <div style="font-weight:800;font-family:monospace;color:#0f172a">${qty}</div>
+                <div style="font-size:8.8px;color:#64748b;font-style:italic">(${S().esc(_spTerbilang(qty))})</div>
+                ${showConv ? `<div style="font-size:9px;font-weight:600;color:${accent};font-family:monospace">= ${qty * faktor} ${S().esc(baseSat)}</div>` : ''}
+              </td>
+              ${includePrice ? `<td style="border:1px solid #cbd5e1;padding:6px 6px;text-align:right;font-family:monospace;vertical-align:top">${S().rp(hpp)}</td><td style="border:1px solid #cbd5e1;padding:6px 6px;text-align:right;font-family:monospace;font-weight:700;vertical-align:top">${S().rp(qty * hpp)}</td>` : ''}
             </tr>`;
-          }).join('') : `<tr><td colspan="${colSpanEmpty}" style="border:1px solid #94a3b8;padding:12px;text-align:center;color:#64748b">Belum ada item terlampir pada SP ini.</td></tr>`}
+          }).join('') : `<tr><td colspan="${colSpanEmpty}" style="border:1px solid #cbd5e1;padding:16px;text-align:center;color:#64748b;font-style:italic">Belum ada item obat pada Surat Pesanan ini. Tambahkan produk dari katalog di panel kiri.</td></tr>`}
           ${includePrice ? `
-            <tr style="background:#f8fafc">
-              <td colspan="${colSpanTotal}" style="border:1px solid #64748b;padding:6px;text-align:right;font-weight:800">TOTAL ESTIMASI NILAI PESANAN</td>
-              <td style="border:1px solid #64748b;padding:6px;text-align:right;font-weight:800;font-family:monospace">${S().rp(estSum || sp.estimasi_total || 0)}</td>
+            <tr style="background:#f1f5f9">
+              <td colspan="${colSpanTotal}" style="border:1px solid #94a3b8;padding:7px;text-align:right;font-weight:800;color:#0f172a">
+                TOTAL ESTIMASI NILAI PESANAN (${items.length} jenis &bull; ${totalBaseQty} qty)
+                ${estFinal > 0 ? `<div style="font-size:9.2px;font-weight:500;font-style:italic;color:#475569;margin-top:2px">Terbilang: ${S().esc(_spTerbilang(estFinal))} rupiah</div>` : ''}
+              </td>
+              <td style="border:1px solid #94a3b8;padding:7px;text-align:right;font-weight:900;font-family:monospace;color:${accent};font-size:12px">${S().rp(estFinal)}</td>
             </tr>
-          ` : ''}
+          ` : `
+            <tr style="background:#f8fafc">
+              <td colspan="${colSpanEmpty}" style="border:1px solid #cbd5e1;padding:5px 8px;text-align:right;font-size:9.5px;color:#475569">Jumlah Item Dipesan: <b style="color:#0f172a">${items.length} jenis produk</b> &bull; Total Kuantitas: <b style="color:#0f172a">${totalBaseQty}</b> (${S().esc(_spTerbilang(totalBaseQty))})</td>
+            </tr>
+          `}
         </tbody>
       </table>
 
-      ${sp.catatan ? `<div style="margin-bottom:8px;padding:6px 10px;background:#f8fafc;border-left:3px solid ${accent};font-size:10.5px"><b>Catatan Pengadaan:</b> ${S().esc(sp.catatan)}</div>` : ''}
-      ${(footerTemplateNote || isEditMode) ? `<div style="margin-bottom:8px;padding:6px 10px;background:#f8fafc;border-left:3px solid #64748b;font-size:10.5px"><b>Syarat &amp; Ketentuan Pengiriman:</b> <span${editableAttr('footer_note_default', 'Syarat Baku Pengiriman')}>${S().esc(footerTemplateNote || (isEditMode ? 'Klik untuk menulis syarat pengiriman standar (mis. ED min. 2 tahun / sertakan faktur asli)...' : ''))}</span></div>` : ''}
-      ${(extraNoteText || isEditMode) ? `<div style="margin-bottom:10px;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:4px;font-size:10px;color:#334155"><b>Informasi Tambahan:</b> <span${editableAttr('custom_extra_note', 'Info Tambahan Preview')}>${S().esc(extraNoteText || (isEditMode ? 'Tambahkan info tambahan bila perlu (kosongkan jika tidak dipakai)...' : ''))}</span></div>` : ''}
+      ${sp.catatan ? `<div style="margin-bottom:8px;padding:6px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-left:3.5px solid ${accent};border-radius:3px;font-size:10.5px"><b>Catatan Pengadaan:</b> ${S().esc(sp.catatan)}</div>` : ''}
+      ${(footerTemplateNote || isEditMode) ? `<div style="margin-bottom:8px;padding:6px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-left:3.5px solid #64748b;border-radius:3px;font-size:10.5px"><b>Syarat &amp; Ketentuan Pengiriman:</b> <span${editableAttr('footer_note_default', 'Syarat Baku Pengiriman', footerTemplateNote)}>${S().esc(footerTemplateNote || (isEditMode ? 'Klik untuk menulis syarat pengiriman standar (mis. ED min. 2 tahun / sertakan faktur asli)...' : ''))}</span></div>` : ''}
+      ${(extraNoteText || isEditMode) ? `<div style="margin-bottom:10px;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:4px;font-size:10px;color:#334155"><b>Informasi Tambahan:</b> <span${editableAttr('custom_extra_note', 'Info Tambahan Preview', extraNoteText)}>${S().esc(extraNoteText || (isEditMode ? 'Tambahkan info tambahan bila perlu (kosongkan jika tidak dipakai)...' : ''))}</span></div>` : ''}
 
-      <div style="font-size:10.5px;color:#334155;margin-bottom:16px"${editableAttr('closing_text', 'Kalimat Penutup Surat')}>${S().esc(closingText)}</div>
+      <div style="font-size:10.5px;color:#334155;margin-bottom:16px"${editableAttr('closing_text', 'Kalimat Penutup Surat', closingText)}>${S().esc(closingText)}</div>
 
-      <!-- TANDA TANGAN APJ & VERIFIKASI QR CODE -->
-      <div style="display:flex;justify-content:${showQr ? 'space-between' : 'flex-end'};align-items:flex-end;margin-top:14px;gap:14px">
-        ${showQr ? `
-          <div style="display:flex;align-items:center;gap:10px;border:1px dashed #94a3b8;padding:6px 10px;border-radius:4px;background:#f8fafc;max-width:300px">
-            <div style="flex-shrink:0;line-height:0">${qrVisualHtml}</div>
-            <div style="font-size:9.5px;color:#475569;line-height:1.35">
-              <div><b>Verifikasi Digital BPOM</b></div>
-              <div style="font-family:monospace;font-size:9px">${S().esc(sp.no_sp || '-')}</div>
-              <div>Status: <b>${S().esc(sp.status_sp || 'MENUNGGU_BARANG')}</b></div>
-              <div style="color:#64748b">Pindai QR untuk validasi dokumen</div>
+      <!-- TANDA TANGAN APJ, STEMPEL PBF & VERIFIKASI QR CODE -->
+      <table style="width:100%;border-collapse:collapse;margin-top:12px">
+        <tr>
+          <td style="width:${showQr ? '36%' : '30%'};vertical-align:bottom;padding-right:10px">
+            ${showQr ? `
+              <div style="display:flex;align-items:center;gap:8px;border:1px solid #cbd5e1;padding:6px 9px;border-radius:5px;background:#f8fafc;max-width:255px">
+                <div style="flex-shrink:0;line-height:0">${qrVisualHtml}</div>
+                <div style="font-size:9px;color:#475569;line-height:1.35;min-width:0">
+                  <div style="color:${accent};font-weight:800">Verifikasi Digital BPOM</div>
+                  <div style="font-family:monospace;font-size:8.5px;word-break:break-all">${S().esc(sp.no_sp || '-')}</div>
+                  <div>Status: <b>${S().esc(statusLabelDisp)}</b></div>
+                  <div style="color:#64748b">Pindai QR untuk validasi</div>
+                </div>
+              </div>
+            ` : ''}
+          </td>
+          <td style="width:${isA5 ? '26%' : '28%'};vertical-align:bottom;text-align:center;padding:0 6px">
+            <div style="border:1px dashed #cbd5e1;border-radius:5px;padding:6px 8px;background:#fafafa">
+              <div style="font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.3px">Diterima PBF / Sales</div>
+              <div style="height:42px"></div>
+              <div style="border-top:1px solid #94a3b8;padding-top:3px;font-size:9px;color:#475569">Nama, Tgl &amp; Stempel</div>
             </div>
-          </div>
-        ` : ''}
-        <div style="text-align:center;min-width:220px">
-          <div><span${editableAttr('signature_city', 'Kota Penandatangan')}>${S().esc(sigCity)}</span>, ${spTanggalFormatted}</div>
-          <div style="font-weight:700;margin-top:2px"${editableAttr('signature_heading', 'Jabatan Di Atas Tanda Tangan')}>${S().esc(sigHeading)}</div>
-          <div style="height:48px"></div>
-          <div style="font-weight:800;text-decoration:underline">${S().esc(apjName)}</div>
-          <div style="font-size:10.5px">SIPA: ${S().esc(apjSipa)}</div>
-          <div style="font-size:10.5px">STRA: ${S().esc(apjStra)}</div>
-        </div>
-      </div>
+          </td>
+          <td style="width:${isA5 ? '38%' : '36%'};vertical-align:bottom;text-align:center;padding-left:10px">
+            <div style="font-size:10.5px;color:#334155"><span${editableAttr('signature_city', 'Kota Penandatangan', sigCity)}>${S().esc(sigCity)}</span>, ${spTanggalFormatted}</div>
+            <div style="font-weight:800;font-size:10.5px;color:#0f172a;margin-top:2px"${editableAttr('signature_heading', 'Jabatan Di Atas Tanda Tangan', sigHeading)}>${S().esc(sigHeading)}</div>
+            <div style="height:46px;display:flex;align-items:flex-end;justify-content:center;color:#cbd5e1;font-size:8.5px;letter-spacing:1px">Stempel &amp; Tanda Tangan APJ</div>
+            <div style="font-weight:900;text-decoration:underline;color:#0f172a">${S().esc(apjName)}</div>
+            <div style="font-size:10px;color:#334155;font-family:monospace">SIPA: ${S().esc(apjSipa)}</div>
+            <div style="font-size:10px;color:#334155;font-family:monospace">STRA: ${S().esc(apjStra)}</div>
+          </td>
+        </tr>
+      </table>
     </div>`;
   }
 
@@ -1689,7 +1900,7 @@
             ${(spFilterStatus !== 'SEMUA' || spFilterGol !== 'SEMUA' || spFilterPbf || spDateFrom || spDateTo) ? `<button type="button" onclick="window.resetSpArchiveFilters()" class="text-blue-600 dark:text-blue-400 font-bold hover:underline">Reset filter status &amp; tanggal</button>` : ''}
           </div>
         ` : '')}
-        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+          <div class="ons-sp-table-outer ${spViewMode === 'PESANAN' ? '' : 'ons-table-wrap overflow-x-auto rounded-xl border'}" ${spViewMode === 'PESANAN' ? '' : 'style="border-color:var(--ons-border)"'}>
           ${spViewMode === 'PRODUK' ? `
             <table class="ons-table ons-table-sticky-col">
               <thead>
@@ -1813,148 +2024,196 @@
               </tbody>
             </table>
           ` : `
-            <table class="ons-table ons-table-sticky-col">
-              <thead>
-                <tr>
-                  <th class="w-8"><input type="checkbox" aria-label="Pilih semua pesanan" ${allVisibleSelected ? 'checked' : ''} onchange="window.toggleSelectAllSp(this.checked)"/></th>
-                  <th class="w-10">No.</th>
-                  <th>Tanggal</th>
-                  <th>No. SP</th>
-                  <th>Distributor PBF</th>
-                  <th>Produk Dipesan</th>
-                  <th>Status Kiriman</th>
-                  <th>Golongan &amp; Metode</th>
-                  <th class="text-right">Total Estimasi</th>
-                  <th class="text-right">Aksi Cepat</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${rows.length ? rows.map((sp, idx) => {
-                  const items = parseSpItems(sp);
-                  const sttUp = String(sp.status_sp || '').toUpperCase();
-                  const done = sttUp === 'SELESAI_DITERIMA';
-                  const isPartial = sttUp === 'DITERIMA_SEBAGIAN';
-                  const isDeleteLocked = done || isPartial;
-                  const isBatal = sttUp === 'DIBATALKAN';
-                  const isEditLocked = _isSpEditLocked(sp);
-                  const itemPreview = items.slice(0, 2).map((x) => {
-                    const q = Number(x.qty || x.qty_pesan || 0);
-                    const sLbl = x.satuan_pesan || x.satuan_dasar || x.satuan || '';
-                    const f = _resolveSpItemFaktor(x);
-                    const bSat = x.satuan_dasar_obat || '';
-                    return `${x.nama_dagang || x.id_obat} (${q} ${sLbl}${f > 1 && bSat ? ` = ${q * f} ${bSat}` : ''})`;
-                  }).join(', ');
-                  const checked = spSelectedIds.has(sp.id_sp);
-                  const pRef = (st.supplierPbf || []).find((x) => x.id_pbf === sp.id_pbf || x.nama_pbf === sp.nama_pbf) || {};
-                  const pbfWa = pRef.kontak_wa || sp.kontak_wa || '';
-                  const pbfWaDigits = typeof S().normalizeWa62 === 'function'
-                    ? S().normalizeWa62(pbfWa)
-                    : String(pbfWa).replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628');
-                  const waTotalTxt = seeCost ? (', total ' + S().rp(sp.estimasi_total || 0)) : '';
-                  const waMsg = `Halo ${sp.nama_pbf || 'PBF'}, kami dari ${prof.nama_usaha || 'Apotek ONS Farma'} ingin konfirmasi Surat Pesanan ${sp.no_sp} (${items.length} item${waTotalTxt}). Mohon info ketersediaan stok & perkiraan pengiriman. Terima kasih.`;
-                  const pbfWaHref = typeof S().buildWaUrl === 'function'
-                    ? S().buildWaUrl(pbfWa, waMsg)
-                    : (pbfWaDigits ? `https://wa.me/${pbfWaDigits}?text=${encodeURIComponent(waMsg)}` : '');
+            <div class="ons-sp-desktop-wrap ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+              <table class="ons-table ons-table-sticky-col">
+                <thead>
+                  <tr>
+                    <th class="w-8"><input type="checkbox" aria-label="Pilih semua pesanan" ${allVisibleSelected ? 'checked' : ''} onchange="window.toggleSelectAllSp(this.checked)"/></th>
+                    <th class="w-10">No.</th>
+                    <th>Tanggal</th>
+                    <th>No. SP</th>
+                    <th>Distributor PBF</th>
+                    <th>Produk Dipesan</th>
+                    <th>Status Kiriman</th>
+                    <th>Golongan &amp; Metode</th>
+                    <th class="text-right">Total Estimasi</th>
+                    <th class="text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows.length ? rows.map((sp, idx) => {
+                    const items = parseSpItems(sp);
+                    const sttUp = String(sp.status_sp || '').toUpperCase();
+                    const done = sttUp === 'SELESAI_DITERIMA';
+                    const isPartial = sttUp === 'DITERIMA_SEBAGIAN';
+                    const isDeleteLocked = done || isPartial;
+                    const isBatal = sttUp === 'DIBATALKAN';
+                    const isEditLocked = _isSpEditLocked(sp);
+                    const itemPreview = items.slice(0, 2).map((x) => {
+                      const q = Number(x.qty || x.qty_pesan || 0);
+                      const sLbl = x.satuan_pesan || x.satuan_dasar || x.satuan || '';
+                      const f = _resolveSpItemFaktor(x);
+                      const bSat = x.satuan_dasar_obat || '';
+                      return `${x.nama_dagang || x.id_obat} (${q} ${sLbl}${f > 1 && bSat ? ` = ${q * f} ${bSat}` : ''})`;
+                    }).join(', ');
+                    const checked = spSelectedIds.has(sp.id_sp);
+                    const pRef = (st.supplierPbf || []).find((x) => x.id_pbf === sp.id_pbf || x.nama_pbf === sp.nama_pbf) || {};
+                    const pbfMetaRow = _resolveSpPbfExtra(pRef, sp);
+                    const pbfWa = pbfMetaRow.wa || '';
+                    const pbfWaDigits = typeof S().normalizeWa62 === 'function'
+                      ? S().normalizeWa62(pbfWa)
+                      : String(pbfWa).replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628');
+                    const waTotalTxt = seeCost ? (', total ' + S().rp(sp.estimasi_total || 0)) : '';
+                    const waMsg = `Halo ${sp.nama_pbf || 'PBF'}, kami dari ${prof.nama_usaha || 'Apotek ONS Farma'} ingin konfirmasi Surat Pesanan ${sp.no_sp} (${items.length} item${waTotalTxt}). Mohon info ketersediaan stok & perkiraan pengiriman. Terima kasih.`;
+                    const pbfWaHref = typeof S().buildWaUrl === 'function'
+                      ? S().buildWaUrl(pbfWa, waMsg)
+                      : (pbfWaDigits ? `https://wa.me/${pbfWaDigits}?text=${encodeURIComponent(waMsg)}` : '');
+                    const safeIdJs = S().escJs(sp.id_sp);
 
-                  return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')">
-                    <td onclick="event.stopPropagation()"><input type="checkbox" aria-label="Pilih ${S().esc(sp.no_sp)}" ${checked ? 'checked' : ''} onchange="window.toggleSelectSpRow('${S().escJs(sp.id_sp)}', this.checked)"/></td>
-                    <td class="font-mono-num text-xs text-slate-400">${idx + 1}.</td>
-                    <td class="text-xs font-mono-num whitespace-nowrap">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')}</td>
-                    <td class="text-xs font-mono-num font-bold whitespace-nowrap">
-                      <button type="button" onclick="event.stopPropagation();window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline font-extrabold text-left font-mono-num" title="Klik untuk Pratinjau, Edit Preview &amp; Cetak A4 Resmi">
-                        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                        <span>${S().esc(sp.no_sp)}</span>
-                      </button>
-                      ${parseSpPreviewOverride(sp) ? '<div class="mt-0.5"><span class="inline-flex items-center px-1.5 py-0.2 rounded-md text-[9.5px] font-bold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">Preview Kustom</span></div>' : ''}
-                    </td>
-                    <td class="text-xs">
-                      <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(sp.nama_pbf || '-')}</div>
-                      <div class="flex items-center gap-1.5 mt-0.5">
-                        ${pbfWaDigits ? `
-                          <a href="${S().esc(pbfWaHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition shadow-xs" title="Chat Sales PBF via WhatsApp">
-                            <svg class="w-2.5 h-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>WA Sales</span>
-                          </a>
-                        ` : ''}
-                        ${pRef.kode_cdob ? `<span class="text-[10px] font-mono-num text-slate-400">CDOB: ${S().esc(pRef.kode_cdob)}</span>` : ''}
-                      </div>
-                    </td>
-                    <td class="text-xs">
-                      <div><b class="text-slate-900 dark:text-white">${items.length} item</b></div>
-                      <div class="text-[11px] truncate max-w-[220px]" style="color:var(--ons-text-soft)">${S().esc(itemPreview)}${items.length > 2 ? ', +' + (items.length - 2) + ' lagi' : ''}</div>
-                    </td>
-                    <td class="text-xs">
-                      ${spStatusBadge(sp.status_sp)}
-                      ${sp.no_faktur_pbf ? `<div class="text-[10.5px] font-mono-num mt-1 text-slate-400">Faktur: ${S().esc(sp.no_faktur_pbf)}</div>` : ''}
-                      ${sp.tgl_diterima ? `<div class="text-[10px] font-mono-num text-emerald-600 dark:text-emerald-400">Tiba: ${S().formatTgl(sp.tgl_diterima)}</div>` : ''}
-                      ${sp.dibuat_oleh ? `<div class="text-[10px] text-slate-400 truncate max-w-[140px]">Oleh: ${S().esc(sp.dibuat_oleh)}</div>` : ''}
-                    </td>
-                    <td>
-                      <div class="flex flex-col gap-1 items-start">
-                        ${spGolBadge(sp.golongan_sp)}
-                        <span class="text-[10px] font-mono-num font-semibold text-slate-400">${S().esc(sp.metode_pembayaran || 'KREDIT')}</span>
-                      </div>
-                    </td>
-                    <td class="text-right font-mono-num text-xs font-extrabold text-blue-600 dark:text-blue-400 whitespace-nowrap">${seeCost ? S().rp(sp.estimasi_total || 0) : '*** Terbatas'}</td>
-                    <td onclick="event.stopPropagation()" class="text-right">
-                      <div class="flex flex-wrap items-center justify-end gap-1.5">
-                        <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-primary text-[11px] py-1 px-2.5 rounded-lg shadow-sm font-bold inline-flex items-center gap-1" title="Cetak / Pratinjau Dokumen Format A4 Resmi BPOM">
-                          <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Cetak A4</span>
+                    return `<tr class="cursor-pointer hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition-colors" onclick="window.openSpDetailModal('${safeIdJs}')">
+                      <td onclick="event.stopPropagation()"><input type="checkbox" aria-label="Pilih ${S().esc(sp.no_sp)}" ${checked ? 'checked' : ''} onchange="window.toggleSelectSpRow('${safeIdJs}', this.checked)"/></td>
+                      <td class="font-mono-num text-xs text-slate-400">${idx + 1}.</td>
+                      <td class="text-xs font-mono-num whitespace-nowrap">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')}</td>
+                      <td class="text-xs font-mono-num font-bold whitespace-nowrap">
+                        <button type="button" onclick="event.stopPropagation();window.openSpA4PreviewModal('${safeIdJs}')" class="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:text-blue-800 hover:underline font-extrabold text-left font-mono-num" title="Klik untuk Pratinjau, Edit Preview &amp; Cetak A4 Resmi">
+                          <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                          <span>${S().esc(sp.no_sp)}</span>
                         </button>
-                        <button type="button" onclick="window.openSpDetailModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Lihat detail pesanan">Detail</button>
-                        ${!done && !isBatal ? `
-                          <button type="button" onclick="window.loadSpIntoGrn('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-emerald text-[11px] py-1 px-2.5 rounded-lg font-bold inline-flex items-center gap-1 shadow-xs" title="Barang Tiba &rarr; Input Faktur Pembelian (GRN)">
-                            <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>&rarr; Faktur</span>
+                        ${parseSpPreviewOverride(sp) ? '<div class="mt-0.5"><span class="inline-flex items-center px-1.5 py-0.2 rounded-md text-xs font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/25">Preview Kustom</span></div>' : ''}
+                      </td>
+                      <td class="text-xs">
+                        <div class="font-bold text-slate-800 dark:text-slate-100">${S().esc(sp.nama_pbf || '-')}</div>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          ${pbfWaDigits ? `
+                            <a href="${S().esc(pbfWaHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20 transition" title="Chat Sales PBF via WhatsApp">
+                              <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>WA</span>
+                            </a>
+                          ` : ''}
+                          ${pbfMetaRow.cdob && pbfMetaRow.cdob !== '-' ? `<span class="text-xs font-mono-num text-slate-500 dark:text-slate-400">CDOB: ${S().esc(pbfMetaRow.cdob)}</span>` : ''}
+                        </div>
+                      </td>
+                      <td class="text-xs">
+                        <div><b class="text-slate-900 dark:text-white">${items.length} item</b></div>
+                        <div class="text-xs truncate max-w-[220px]" style="color:var(--ons-text-soft)">${S().esc(itemPreview)}${items.length > 2 ? ', +' + (items.length - 2) + ' lagi' : ''}</div>
+                      </td>
+                      <td class="text-xs">
+                        ${spStatusBadge(sp.status_sp)}
+                        ${sp.no_faktur_pbf ? `<div class="text-xs font-mono-num mt-1 text-slate-500">Faktur: ${S().esc(sp.no_faktur_pbf)}</div>` : ''}
+                        ${sp.tgl_diterima ? `<div class="text-xs font-mono-num text-emerald-600 dark:text-emerald-400">Tiba: ${S().formatTgl(sp.tgl_diterima)}</div>` : ''}
+                        ${sp.dibuat_oleh ? `<div class="text-xs text-slate-500 truncate max-w-[150px]">Oleh: ${S().esc(sp.dibuat_oleh)}</div>` : ''}
+                      </td>
+                      <td>
+                        <div class="flex flex-col gap-1 items-start">
+                          ${spGolBadge(sp.golongan_sp)}
+                          <span class="text-xs font-mono-num font-semibold text-slate-500 dark:text-slate-400">${S().esc(sp.metode_pembayaran || 'KREDIT')}</span>
+                        </div>
+                      </td>
+                      <td class="text-right font-mono-num text-xs font-extrabold text-blue-700 dark:text-blue-400 whitespace-nowrap">${seeCost ? S().rp(sp.estimasi_total || 0) : '*** Terbatas'}</td>
+                      <td onclick="event.stopPropagation()" class="text-right whitespace-nowrap">
+                        <div class="inline-flex items-center justify-end gap-1.5">
+                          <button type="button" onclick="window.openSpA4PreviewModal('${safeIdJs}')" class="ons-btn ons-btn-primary text-xs py-1.5 px-2.5 rounded-lg font-bold inline-flex items-center gap-1" title="Pratinjau &amp; Cetak Dokumen A4 Resmi">
+                            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg><span>Preview A4</span>
                           </button>
-                        ` : ''}
-                        ${!isEditLocked ? `<button type="button" onclick="window.openEditSpModal('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg font-semibold" title="Edit isi, supplier, satuan, atau detail SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>` : ''}
-                        <button type="button" onclick="window.sendSpViaWa('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold" title="Kirim Surat Pesanan via WhatsApp PBF"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></button>
-                        <button type="button" onclick="window.duplicateSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg" title="Duplikat SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
-                        ${(!isEditLocked || isPartial) ? `<button type="button" onclick="window.markSpClosed('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-emerald-600 dark:text-emerald-400 font-semibold" title="${isPartial ? 'Tutup Sisa Pesanan (Selesai Diterima / Close Short)' : 'Tandai Selesai'}">&#10003;</button>` : ''}
-                        ${!isEditLocked ? `<button type="button" onclick="window.confirmCancelSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40" title="Batalkan SP">&times;</button>` : ''}
-                        ${!isDeleteLocked ? `<button type="button" onclick="window.deleteSp('${S().escJs(sp.id_sp)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-300 dark:border-rose-800 font-bold" title="Hapus SP"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>` : ''}
+                          ${!done && !isBatal ? `
+                            <button type="button" onclick="window.loadSpIntoGrn('${safeIdJs}')" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5 rounded-lg font-bold inline-flex items-center gap-1" title="Barang Tiba &rarr; Input Faktur Pembelian (GRN)">
+                              <span>&rarr; Faktur</span>
+                            </button>
+                          ` : ''}
+                          <div class="ons-dd-wrap">
+                            <button type="button" class="ons-btn ons-btn-ghost ons-btn-icon rounded-lg border border-slate-200 dark:border-slate-700" aria-label="Aksi lainnya untuk ${S().esc(sp.no_sp)}" title="Aksi Lainnya" onclick="window.toggleOnsDropdown(this, event)">
+                              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                            </button>
+                            <div class="ons-dd-items hidden" role="menu">
+                              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.openSpDetailModal('${safeIdJs}')">Detail SP</button>
+                              ${!isEditLocked ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.openEditSpModal('${safeIdJs}')">Edit SP</button>` : ''}
+                              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.sendSpViaWa('${safeIdJs}')">Kirim WA PBF</button>
+                              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.duplicateSp('${safeIdJs}')">Duplikat SP</button>
+                              ${(!isEditLocked || isPartial) ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.markSpClosed('${safeIdJs}')">${isPartial ? 'Tutup Sisa SP (Selesai)' : 'Tandai Selesai'}</button>` : ''}
+                              ${!isEditLocked ? `<button type="button" class="ons-dd-item text-amber-600 dark:text-amber-400" role="menuitem" onclick="window.confirmCancelSp('${safeIdJs}')">Batalkan SP</button>` : ''}
+                              ${!isDeleteLocked ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.deleteSp('${safeIdJs}')">Hapus SP</button>` : ''}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>`;
+                  }).join('') : S().renderEmptyState({
+                      icon: 'receipt',
+                      tone: 'blue',
+                      title: 'Belum Ada Surat Pesanan (SP)',
+                      desc: 'Terbitkan Surat Pesanan resmi 5 Golongan BPOM ke distributor PBF, atau konversi otomatis dari usulan Defecta Kritis.',
+                      actionLabel: '+ Terbitkan SP Baru (A4)',
+                      actionOnClick: 'window.openCreateSpModal()',
+                      secondaryLabel: 'Buat dari Defecta Kritis',
+                      secondaryOnClick: "window.setFakturTab('rencana');window.setRencanaSubMode('DEFECTA');",
+                      colspan: 10
+                    })}
+                </tbody>
+              </table>
+            </div>
+            <div class="ons-sp-mobile-wrap">
+              ${rows.length ? rows.map((sp) => {
+                const items = parseSpItems(sp);
+                const sttUp = String(sp.status_sp || '').toUpperCase();
+                const done = sttUp === 'SELESAI_DITERIMA';
+                const isPartial = sttUp === 'DITERIMA_SEBAGIAN';
+                const isDeleteLocked = done || isPartial;
+                const isBatal = sttUp === 'DIBATALKAN';
+                const isEditLocked = _isSpEditLocked(sp);
+                const checked = spSelectedIds.has(sp.id_sp);
+                const safeIdJs = S().escJs(sp.id_sp);
+                const pRef = (st.supplierPbf || []).find((x) => x.id_pbf === sp.id_pbf || x.nama_pbf === sp.nama_pbf) || {};
+                const pbfMetaM = _resolveSpPbfExtra(pRef, sp);
+                const itemPreviewM = items.slice(0, 2).map((x) => `${x.nama_dagang || x.id_obat} (${Number(x.qty || x.qty_pesan || 0)} ${x.satuan_pesan || x.satuan_dasar || x.satuan || ''})`).join(', ');
+                return `<article class="ons-sp-mobile-card ${checked ? 'is-selected' : ''}" onclick="window.openSpDetailModal('${safeIdJs}')">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                      <input type="checkbox" class="mt-1 shrink-0" aria-label="Pilih ${S().esc(sp.no_sp)}" ${checked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="window.toggleSelectSpRow('${safeIdJs}', this.checked)"/>
+                      <div class="min-w-0">
+                        <button type="button" onclick="event.stopPropagation();window.openSpA4PreviewModal('${safeIdJs}')" class="font-mono-num text-sm font-extrabold text-blue-700 dark:text-blue-400 text-left break-all">${S().esc(sp.no_sp)}</button>
+                        <div class="text-xs font-mono-num text-slate-500 dark:text-slate-400 mt-0.5">${S().formatTgl(sp.tanggal || sp.tgl_sp || '')} &bull; ${S().esc(sp.metode_pembayaran || 'KREDIT')}</div>
                       </div>
-                    </td>
-                  </tr>`;
-                }).join('') : S().renderEmptyState({
-                    icon: 'receipt',
-                    tone: 'blue',
-                    title: 'Belum Ada Surat Pesanan (SP)',
-                    desc: 'Mulai pengadaan apotek dengan menerbitkan Surat Pesanan resmi 5 Golongan BPOM ke distributor PBF, atau konversi otomatis dari usulan Defecta Kritis.',
-                    actionLabel: '+ Terbitkan SP Baru (A4)',
-                    actionOnClick: 'window.openCreateSpModal()',
-                    secondaryLabel: 'Buat dari Defecta Kritis',
-                    secondaryOnClick: "window.setFakturTab('rencana');window.setRencanaSubMode('DEFECTA');",
-                    colspan: 10
-                  })}
-              </tbody>
-            </table>
+                    </div>
+                    <div class="flex flex-col items-end gap-1 shrink-0">
+                      ${spStatusBadge(sp.status_sp)}
+                      ${spGolBadge(sp.golongan_sp)}
+                    </div>
+                  </div>
+                  <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1 text-xs">
+                    <div class="font-bold text-slate-900 dark:text-slate-100 truncate">${S().esc(sp.nama_pbf || '-')}${pbfMetaM.cdob && pbfMetaM.cdob !== '-' ? ` <span class="font-normal font-mono-num text-slate-500">&bull; ${S().esc(pbfMetaM.cdob)}</span>` : ''}</div>
+                    <div class="text-slate-600 dark:text-slate-300 truncate">${items.length} item: ${S().esc(itemPreviewM)}${items.length > 2 ? ', +' + (items.length - 2) + ' lagi' : ''}</div>
+                    ${sp.no_faktur_pbf ? `<div class="font-mono-num text-slate-500">Faktur: ${S().esc(sp.no_faktur_pbf)}</div>` : ''}
+                  </div>
+                  <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <div class="font-mono-num text-sm font-extrabold text-slate-900 dark:text-white">${seeCost ? S().rp(sp.estimasi_total || 0) : '*** Terbatas'}</div>
+                    <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+                      <button type="button" onclick="window.openSpA4PreviewModal('${safeIdJs}')" class="ons-btn ons-btn-primary text-xs px-3 py-1.5 rounded-lg font-bold">Preview A4</button>
+                      ${!done && !isBatal ? `<button type="button" onclick="window.loadSpIntoGrn('${safeIdJs}')" class="ons-btn ons-btn-emerald text-xs px-2.5 py-1.5 rounded-lg font-bold">&rarr; Faktur</button>` : ''}
+                      <div class="ons-dd-wrap">
+                        <button type="button" class="ons-btn ons-btn-ghost ons-btn-icon rounded-lg border border-slate-200 dark:border-slate-700" aria-label="Aksi lainnya untuk ${S().esc(sp.no_sp)}" onclick="window.toggleOnsDropdown(this, event)">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                        </button>
+                        <div class="ons-dd-items hidden" role="menu">
+                          <button type="button" class="ons-dd-item" role="menuitem" onclick="window.openSpDetailModal('${safeIdJs}')">Detail SP</button>
+                          ${!isEditLocked ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.openEditSpModal('${safeIdJs}')">Edit SP</button>` : ''}
+                          <button type="button" class="ons-dd-item" role="menuitem" onclick="window.sendSpViaWa('${safeIdJs}')">Kirim WA PBF</button>
+                          <button type="button" class="ons-dd-item" role="menuitem" onclick="window.duplicateSp('${safeIdJs}')">Duplikat SP</button>
+                          ${(!isEditLocked || isPartial) ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.markSpClosed('${safeIdJs}')">${isPartial ? 'Tutup Sisa SP (Selesai)' : 'Tandai Selesai'}</button>` : ''}
+                          ${!isEditLocked ? `<button type="button" class="ons-dd-item text-amber-600 dark:text-amber-400" role="menuitem" onclick="window.confirmCancelSp('${safeIdJs}')">Batalkan SP</button>` : ''}
+                          ${!isDeleteLocked ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.deleteSp('${safeIdJs}')">Hapus SP</button>` : ''}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </article>`;
+              }).join('') : `<div class="ons-card p-6 text-center space-y-2.5">
+                <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Belum Ada Surat Pesanan (SP)</div>
+                <div class="flex flex-wrap justify-center gap-2">
+                  <button type="button" onclick="window.openCreateSpModal()" class="ons-btn ons-btn-primary text-xs font-bold">+ Terbitkan SP Baru (A4)</button>
+                  <button type="button" onclick="window.setFakturTab('rencana');window.setRencanaSubMode('DEFECTA');" class="ons-btn ons-btn-ghost text-xs font-semibold">Buat dari Defecta Kritis</button>
+                </div>
+              </div>`}
+            </div>
           `}
-        </div>
-      </div>
-
-      <!-- 5. SUMMARY STATS COCKPIT FOOTER -->
-      <div class="ons-card p-4">
-        <div class="flex items-center justify-between mb-3">
-          <span class="text-xs font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Rekapitulasi Surat Pesanan${(spDateFrom || spDateTo) ? ` (${S().esc(spDateFrom || '...')} s.d. ${S().esc(spDateTo || '...')})` : ''}</span>
-          <span class="text-[11px] text-slate-400">Terfilter: ${rows.length} dari ${allSp.length} SP</span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div class="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40">
-            <span class="text-slate-400 block text-[11px]">Total Nilai Pesanan</span>
-            <b class="font-mono-num text-sm text-blue-600 dark:text-blue-400 mt-0.5 block">${seeCost ? S().rp(totalNilaiPesanan) : '*** Terbatas'}</b>
-          </div>
-          <div class="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40">
-            <span class="text-slate-400 block text-[11px]">Jumlah Dokumen SP</span>
-            <b class="font-mono-num text-sm text-slate-800 dark:text-slate-100 mt-0.5 block">${rows.length} Dokumen ${spSelectedIds.size ? `(${spSelectedIds.size} dipilih)` : ''}</b>
-          </div>
-          <div class="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40">
-            <span class="text-slate-400 block text-[11px]">Total Item Produk Dipesan</span>
-            <b class="font-mono-num text-sm text-emerald-600 dark:text-emerald-400 mt-0.5 block">${flatItems.length} Produk Obat</b>
-          </div>
-          <div class="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40">
-            <span class="text-slate-400 block text-[11px]">Distributor PBF Terlibat</span>
-            <b class="font-mono-num text-sm text-indigo-600 dark:text-indigo-400 mt-0.5 block">${uniquePbfCount} Perusahaan PBF</b>
-          </div>
         </div>
       </div>
     </div>`;
@@ -2028,6 +2287,46 @@
     }
   }
 
+  function _getSpDraftLivePreviewCfg(virtualSp) {
+    const baseCfg = resolveEffectiveSpPreviewConfig(virtualSp);
+    return Object.assign({}, baseCfg, { _editMode: false, _forPrint: false, rangkap: Number(baseCfg.rangkap || 0) === 0 && String(virtualSp.golongan_sp || '').toUpperCase() === 'NARKOTIKA' ? 1 : baseCfg.rangkap });
+  }
+
+  function _refreshSpDraftLivePreview() {
+    if (typeof document === 'undefined') return;
+    const host = document.getElementById('spCreateLivePreviewHost');
+    if (!host) return;
+    const vSp = _buildSpDraftVirtualObj();
+    const pCfg = _getSpDraftLivePreviewCfg(vSp);
+    host.innerHTML = _buildSpDocSequenceHtml(vSp, pCfg, { _editMode: false, _forPrint: false });
+    const badge = document.getElementById('spCreateLivePreviewMeta');
+    if (badge) badge.textContent = `${pCfg.paper_size || 'A4'} • ${vSp.golongan_sp || 'REGULER'} • ${spDraftItems.length} item`;
+  }
+
+  global.toggleSpCreatePreview = () => {
+    syncSpDraftDomInputs();
+    spCreatePreviewOpen = !spCreatePreviewOpen;
+    S().openModal(buildCreateSpModalHtml(), 'full');
+  };
+
+  global.setSpCreateMobileTab = (tab) => {
+    syncSpDraftDomInputs();
+    spCreateMobileTab = tab === 'PREVIEW' ? 'PREVIEW' : 'FORM';
+    const formPane = document.getElementById('spCreateFormPane');
+    const prevPane = document.getElementById('spCreatePreviewPane');
+    const btnForm = document.getElementById('spCreateTabFormBtn');
+    const btnPrev = document.getElementById('spCreateTabPrevBtn');
+    if (formPane && prevPane) {
+      formPane.classList.toggle('is-mobile-hidden', spCreateMobileTab !== 'FORM');
+      prevPane.classList.toggle('is-mobile-hidden', spCreateMobileTab !== 'PREVIEW');
+      if (btnForm) btnForm.classList.toggle('is-active', spCreateMobileTab === 'FORM');
+      if (btnPrev) btnPrev.classList.toggle('is-active', spCreateMobileTab === 'PREVIEW');
+      if (spCreateMobileTab === 'PREVIEW') _refreshSpDraftLivePreview();
+      return;
+    }
+    S().openModal(buildCreateSpModalHtml(), 'full');
+  };
+
   function buildCreateSpModalHtml() {
     const st = S().AppState;
     const prof = S().getStoreProfile();
@@ -2042,177 +2341,206 @@
     const seeCostSpModal = _canSeeCostPro();
     const pendingMap = buildPendingSpQtyMap(st);
     const estTotal = spDraftItems.reduce((s, x) => s + (Number(x.qty || 0) * Number(x.hpp_terakhir || x.hpp_unit || 0)), 0);
+    const virtualSpPreview = _buildSpDraftVirtualObj();
+    const draftPrevCfg = _getSpDraftLivePreviewCfg(virtualSpPreview);
+    const livePreviewHtml = _buildSpDocSequenceHtml(virtualSpPreview, draftPrevCfg, { _editMode: false, _forPrint: false });
+    const showDesktopSplit = Boolean(spCreatePreviewOpen);
 
     return `<div class="ons-ws-modal" data-ws-custom="1">
       <div class="ons-ws-header">
-        <div>
-          <h2 class="text-base sm:text-lg font-extrabold tracking-tight">${isEdit ? `Edit Surat Pesanan (SP) &mdash; ${S().esc(spDraftNoSp || spEditingId)}` : 'Buat Surat Pesanan (SP) Manual &mdash; Pesanan Pembelian'}</h2>
+        <div class="min-w-0">
+          <h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">${isEdit ? `Edit Surat Pesanan (SP) &mdash; ${S().esc(spDraftNoSp || spEditingId)}` : 'Buat Surat Pesanan (SP) Manual &mdash; Pesanan Pembelian'}</h2>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" onclick="window.toggleSpCreatePreview()" class="ons-btn ${showDesktopSplit ? 'ons-btn-primary' : 'ons-btn-ghost border border-slate-300 dark:border-slate-600'} text-xs font-bold hidden lg:inline-flex items-center gap-1.5" title="Tampilkan atau sembunyikan panel Live Preview di kanan">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="14" y1="4" x2="14" y2="20"/></svg>
+            <span>${showDesktopSplit ? 'Sembunyikan Preview' : 'Preview Live'}</span>
+          </button>
           <button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs ons-modal-close">Tutup (Esc)</button>
         </div>
       </div>
-      <div class="ons-ws-body space-y-4">
-        <!-- Banner Edukasi Regulasi BPOM CDOB -->
-        <div class="p-3 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2.5 ${spDraftGol === 'REGULER' ? 'bg-blue-50/70 border-blue-200 text-blue-900 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-200' : 'bg-amber-50/80 border-amber-300 text-amber-900 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-200'}">
-          <div class="flex items-center gap-2">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${spDraftGol === 'REGULER' ? '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>' : '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'}</svg>
-            <span><b>Regulasi Farmasi BPOM CDOB:</b> Ini formulir <b>SP ${spDraftGol}</b>. Obat Bebas/Reguler, OOT, dan Prekursor WAJIB menggunakan lembar SP terpisah masing-masing dan sistem mencegah pencampuran secara otomatis.</span>
-          </div>
-          <span class="badge-bpom ${spDraftGol === 'REGULER' ? 'bpom-bebas' : 'bpom-keras'} shrink-0">${spDraftGol}</span>
-        </div>
+      <div class="ons-sp-create-mobtabs" role="tablist" aria-label="Tampilan Formulir atau Live Preview SP">
+        <button id="spCreateTabFormBtn" type="button" role="tab" onclick="window.setSpCreateMobileTab('FORM')" class="ons-sp-create-mobtab ${spCreateMobileTab === 'FORM' ? 'is-active' : ''}">Form Pesanan</button>
+        <button id="spCreateTabPrevBtn" type="button" role="tab" onclick="window.setSpCreateMobileTab('PREVIEW')" class="ons-sp-create-mobtab ${spCreateMobileTab === 'PREVIEW' ? 'is-active' : ''}">Live Preview ${S().esc(draftPrevCfg.paper_size || 'A4')}</button>
+      </div>
+      <div class="ons-ws-body ons-sp-create-body">
+        <div class="ons-sp-create-split ${showDesktopSplit ? '' : 'is-preview-closed'}">
+          <div id="spCreateFormPane" class="space-y-4 min-w-0 ${spCreateMobileTab === 'PREVIEW' ? 'is-mobile-hidden' : ''}">
+            <!-- Banner Edukasi Regulasi BPOM CDOB -->
+            <div class="p-3 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2.5 ${spDraftGol === 'REGULER' ? 'bg-blue-50/70 border-blue-200 text-blue-900 dark:bg-blue-950/40 dark:border-blue-800 dark:text-blue-200' : 'bg-amber-50/80 border-amber-300 text-amber-900 dark:bg-amber-950/40 dark:border-amber-700 dark:text-amber-200'}">
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${spDraftGol === 'REGULER' ? '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>' : '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>'}</svg>
+                <span><b>Regulasi BPOM CDOB:</b> Formulir <b>SP ${spDraftGol}</b>. Obat Reguler, Prekursor, OOT, Psikotropika &amp; Narkotika dipisah otomatis per lembar SP.</span>
+              </div>
+              <span class="badge-bpom ${spDraftGol === 'REGULER' ? 'bpom-bebas' : 'bpom-keras'} shrink-0">${spDraftGol}</span>
+            </div>
 
-        <div class="ons-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 text-xs">
-          <div class="lg:col-span-2">
-            <label class="text-xs font-bold block mb-1">Supplier *</label>
-            <div class="flex gap-1.5">
-              <select class="ons-select text-xs flex-1" onchange="window.setSpDraftField('pbf', this.value)">
-                ${!pbfs.length ? '<option value="">-- Belum ada Supplier PBF (klik +) --</option>' : (!spDraftPbfId ? '<option value="">-- Pilih Supplier PBF --</option>' : '')}
-                ${pbfs.map((p) => `<option value="${S().esc(p.id_pbf)}" ${spDraftPbfId === p.id_pbf ? 'selected' : ''}>${S().esc(p.nama_pbf)} (${S().esc(p.kode_cdob || 'CDOB')})</option>`).join('')}
-              </select>
-              <button type="button" onclick="window.openSupplierFromCreateSp()" title="Tambah Supplier Baru" class="ons-btn ons-btn-primary text-xs px-2.5 shrink-0">+</button>
-            </div>
-          </div>
-          <div>
-            <label class="text-xs font-bold block mb-1">No. Surat Pesanan *</label>
-            <div class="flex gap-1.5">
-              <input id="spDraftNoInp" class="ons-input font-mono-num text-xs flex-1" value="${S().esc(spDraftNoSp)}" placeholder="Kosongkan untuk Otomatis" oninput="window.setSpDraftField('no_sp', this.value)"/>
-              <button type="button" onclick="window.regenerateDraftSpNumber()" title="Generate Nomor SP Otomatis" class="ons-btn ons-btn-ghost text-xs px-2 shrink-0">&#9851; Auto</button>
-            </div>
-          </div>
-          <div>
-            <label class="text-xs font-bold block mb-1">Tanggal Pemesanan</label>
-            <input id="spDraftTglInp" type="date" class="ons-input text-xs" value="${S().esc(spDraftTanggal)}" onchange="window.setSpDraftField('tanggal', this.value)"/>
-          </div>
-          <div>
-            <label class="text-xs font-bold block mb-1">Jenis Surat Pesanan</label>
-            <select class="ons-select w-full text-xs" onchange="window.setSpDraftField('gol', this.value)">
-              ${['REGULER', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].map((g) => `<option value="${g}" ${spDraftGol === g ? 'selected' : ''}>${g === 'REGULER' ? 'Biasa (Reguler)' : g}</option>`).join('')}
-            </select>
-          </div>
-          <div class="ons-sp-due-grid">
-            <div>
-              <label class="text-xs font-bold block mb-1">Metode Bayar</label>
-              <select class="ons-select w-full text-xs" onchange="window.setSpDraftField('pay_method', this.value)">
-                <option value="KREDIT" ${spDraftPayMethod !== 'TUNAI' ? 'selected' : ''}>Kredit</option>
-                <option value="TUNAI" ${spDraftPayMethod === 'TUNAI' ? 'selected' : ''}>Tunai</option>
-              </select>
-            </div>
-            <div>
-              <label class="text-xs font-bold block mb-1">Jatuh Tempo</label>
-              <input id="spDraftDueInp" type="date" class="ons-input text-xs w-full" ${spDraftPayMethod === 'TUNAI' ? 'disabled' : ''} value="${S().esc(spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate)}" onchange="window.setSpDraftField('due_date', this.value)"/>
-            </div>
-          </div>
-          ${isAllSpMode ? `<div class="sm:col-span-2 lg:col-span-3 xl:col-span-2">
-            <label class="text-xs font-bold block mb-1">Cabang Tujuan *</label>
-            <select id="spDraftCabangInp" class="ons-select w-full text-xs" onchange="window.setSpDraftField('cabang_id', this.value)">
-              <option value="" ${!selSpCab ? 'selected' : ''}>-- Pilih Cabang --</option>
-              ${activeBranchesSp.map((b) => `<option value="${S().esc(b)}" ${selSpCab === b ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}
-            </select>
-          </div>` : ''}
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-4 ons-card p-4 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-extrabold uppercase tracking-wider text-blue-600">Pilih Produk Katalog</div>
-              <button type="button" onclick="window.addSpBulkLowStockItems()" class="text-[11px] font-bold text-blue-600 hover:underline">&#9889; Tambah Produk Sekaligus</button>
-            </div>
-            <input id="spDraftSearchInp" class="ons-input text-xs" value="${S().esc(spDraftSearch)}" placeholder="Cari produk, zat aktif, supplier..." oninput="window.setSpDraftField('search', this.value)"/>
-            <div id="spDraftCatalogList" class="max-h-56 overflow-y-auto space-y-1.5 pr-1">
-              ${_renderSpCatalogCandidatesHtml()}
-            </div>
-            <div class="pt-2 border-t space-y-1.5" style="border-color:var(--ons-border)">
-              <div class="text-[11px] font-bold" style="color:var(--ons-text-soft)">Atau Tambah Item Manual (Belum Ada di Katalog):</div>
-              <div class="ons-sp-custom-grid">
-                <input id="spCustomNameInp" class="ons-input text-xs ons-sp-custom-name" placeholder="Nama Obat / Alkes..."/>
-                <select id="spCustomUnitInp" aria-label="Satuan Item Manual" class="ons-select text-xs ons-sp-custom-unit">
-                  ${['Box', 'Strip', 'Botol', 'Tablet', 'Kapsul', 'Tube', 'Ampul', 'Pack', 'Karton', 'Unit'].map((u) => `<option value="${u}">${u}</option>`).join('')}
+            <div class="ons-card p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 text-xs">
+              <div class="lg:col-span-2">
+                <label class="text-xs font-bold block mb-1">Supplier *</label>
+                <div class="flex gap-1.5">
+                  <select class="ons-select text-xs flex-1" onchange="window.setSpDraftField('pbf', this.value)">
+                    ${!pbfs.length ? '<option value="">-- Belum ada Supplier PBF (klik +) --</option>' : (!spDraftPbfId ? '<option value="">-- Pilih Supplier PBF --</option>' : '')}
+                    ${pbfs.map((p) => `<option value="${S().esc(p.id_pbf)}" ${spDraftPbfId === p.id_pbf ? 'selected' : ''}>${S().esc(p.nama_pbf)} (${S().esc(p.kode_cdob || 'CDOB')})</option>`).join('')}
+                  </select>
+                  <button type="button" onclick="window.openSupplierFromCreateSp()" title="Tambah Supplier Baru" class="ons-btn ons-btn-primary text-xs px-2.5 shrink-0">+</button>
+                </div>
+              </div>
+              <div>
+                <label class="text-xs font-bold block mb-1">No. Surat Pesanan *</label>
+                <div class="flex gap-1.5">
+                  <input id="spDraftNoInp" class="ons-input font-mono-num text-xs flex-1" value="${S().esc(spDraftNoSp)}" placeholder="Kosongkan untuk Otomatis" oninput="window.setSpDraftField('no_sp', this.value)"/>
+                  <button type="button" onclick="window.regenerateDraftSpNumber()" title="Generate Nomor SP Otomatis" class="ons-btn ons-btn-ghost text-xs px-2 shrink-0">&#9851; Auto</button>
+                </div>
+              </div>
+              <div>
+                <label class="text-xs font-bold block mb-1">Tanggal Pemesanan</label>
+                <input id="spDraftTglInp" type="date" class="ons-input text-xs" value="${S().esc(spDraftTanggal)}" onchange="window.setSpDraftField('tanggal', this.value)"/>
+              </div>
+              <div>
+                <label class="text-xs font-bold block mb-1">Jenis Surat Pesanan</label>
+                <select class="ons-select w-full text-xs" onchange="window.setSpDraftField('gol', this.value)">
+                  ${['REGULER', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].map((g) => `<option value="${g}" ${spDraftGol === g ? 'selected' : ''}>${g === 'REGULER' ? 'Biasa (Reguler)' : g}</option>`).join('')}
                 </select>
-                <button type="button" onclick="window.addSpDraftCustomItem()" class="ons-btn ons-btn-ghost text-[11px] ons-sp-custom-btn px-2 justify-center">+ Item</button>
+              </div>
+              <div class="ons-sp-due-grid">
+                <div>
+                  <label class="text-xs font-bold block mb-1">Metode Bayar</label>
+                  <select class="ons-select w-full text-xs" onchange="window.setSpDraftField('pay_method', this.value)">
+                    <option value="KREDIT" ${spDraftPayMethod !== 'TUNAI' ? 'selected' : ''}>Kredit</option>
+                    <option value="TUNAI" ${spDraftPayMethod === 'TUNAI' ? 'selected' : ''}>Tunai</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-bold block mb-1">Jatuh Tempo</label>
+                  <input id="spDraftDueInp" type="date" class="ons-input text-xs w-full" ${spDraftPayMethod === 'TUNAI' ? 'disabled' : ''} value="${S().esc(spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate)}" onchange="window.setSpDraftField('due_date', this.value)"/>
+                </div>
+              </div>
+              ${isAllSpMode ? `<div class="sm:col-span-2 lg:col-span-3 xl:col-span-2">
+                <label class="text-xs font-bold block mb-1">Cabang Tujuan *</label>
+                <select id="spDraftCabangInp" class="ons-select w-full text-xs" onchange="window.setSpDraftField('cabang_id', this.value)">
+                  <option value="" ${!selSpCab ? 'selected' : ''}>-- Pilih Cabang --</option>
+                  ${activeBranchesSp.map((b) => `<option value="${S().esc(b)}" ${selSpCab === b ? 'selected' : ''}>${S().esc(b)}</option>`).join('')}
+                </select>
+              </div>` : ''}
+            </div>
+
+            <div class="grid grid-cols-1 ${showDesktopSplit ? '' : 'lg:grid-cols-12'} gap-4">
+              <div class="${showDesktopSplit ? '' : 'lg:col-span-4'} ons-card p-4 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-xs font-extrabold uppercase tracking-wider text-blue-600">Pilih Produk Katalog</div>
+                  <button type="button" onclick="window.addSpBulkLowStockItems()" class="text-xs font-bold text-blue-600 hover:underline">&#9889; Tambah Produk Sekaligus</button>
+                </div>
+                <input id="spDraftSearchInp" class="ons-input text-xs" value="${S().esc(spDraftSearch)}" placeholder="Cari produk, zat aktif, supplier..." oninput="window.setSpDraftField('search', this.value)"/>
+                <div id="spDraftCatalogList" class="${showDesktopSplit ? 'max-h-44 grid grid-cols-1 sm:grid-cols-2 gap-1.5' : 'max-h-56 space-y-1.5'} overflow-y-auto pr-1">
+                  ${_renderSpCatalogCandidatesHtml()}
+                </div>
+                <div class="pt-2 border-t space-y-1.5" style="border-color:var(--ons-border)">
+                  <div class="text-xs font-bold" style="color:var(--ons-text-soft)">Atau Tambah Item Manual (Belum Ada di Katalog):</div>
+                  <div class="ons-sp-custom-grid">
+                    <input id="spCustomNameInp" class="ons-input text-xs ons-sp-custom-name" placeholder="Nama Obat / Alkes..."/>
+                    <select id="spCustomUnitInp" aria-label="Satuan Item Manual" class="ons-select text-xs ons-sp-custom-unit">
+                      ${['Box', 'Strip', 'Botol', 'Tablet', 'Kapsul', 'Tube', 'Ampul', 'Pack', 'Karton', 'Unit'].map((u) => `<option value="${u}">${u}</option>`).join('')}
+                    </select>
+                    <button type="button" onclick="window.addSpDraftCustomItem()" class="ons-btn ons-btn-ghost text-xs ons-sp-custom-btn px-2 justify-center">+ Item</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="${showDesktopSplit ? '' : 'lg:col-span-8'} ons-card p-4 space-y-3 flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Daftar Item Pesanan (${spDraftItems.length} Produk)</div>
+                    <div class="text-xs" style="color:var(--ons-text-soft)">Ubah satuan, kuantitas, atau HPP &mdash; Live Preview langsung ikut berubah.</div>
+                  </div>
+                  <span id="spDraftEstTotalBadge" class="font-mono-num text-sm font-extrabold text-blue-600">TOTAL ${seeCostSpModal ? S().rp(estTotal) : '*** Terbatas'}</span>
+                </div>
+                <div class="ons-table-wrap overflow-x-auto rounded-xl border flex-1" style="border-color:var(--ons-border)">
+                  <table class="ons-table ons-table-sticky-col">
+                    <thead><tr><th>No.</th><th>Produk</th><th class="text-right">Stok</th><th class="text-right">Dipesan</th><th>Kuantitas</th><th>Satuan &amp; Konversi</th><th>HPP Satuan</th><th class="text-right">Sub Total</th><th>Keterangan</th><th></th></tr></thead>
+                    <tbody>
+                      ${spDraftItems.length ? spDraftItems.map((it, idx) => {
+                        const obRef = (it.id_obat && !String(it.id_obat).startsWith('CUSTOM-'))
+                          ? (st.masterObat || []).find((m) => String(m.id_obat) === String(it.id_obat))
+                          : null;
+                        const stokSys = obRef ? S().getSellableStok(it.id_obat) : '-';
+                        const sedangSys = it.id_obat ? Number(pendingMap[it.id_obat] || 0) : 0;
+                        const hppVal = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || 0));
+                        const curSat = String(it.satuan_pesan || it.satuan || it.satuan_dasar || (obRef && (obRef.satuan_1 || obRef.satuan_dasar)) || 'Unit').trim() || 'Unit';
+                        const faktor = _resolveSpItemFaktor(it);
+                        const baseSat = String(it.satuan_dasar_obat || (obRef && (obRef.satuan_1 || obRef.satuan_dasar)) || curSat).trim();
+                        const uOpts = _getSpItemUnitList(obRef, curSat, faktor);
+                        const hppPerBase = faktor > 1 ? Math.round(hppVal / faktor) : hppVal;
+                        const qtyOrder = Math.max(1, Number(it.qty || 1));
+                        const qtyBaseTotal = qtyOrder * faktor;
+                        const showConv = faktor > 1 && baseSat && baseSat.toLowerCase() !== curSat.toLowerCase();
+                        const bench = (it.id_obat && S().getObatPurchaseBenchmark) ? S().getObatPurchaseBenchmark(it.id_obat) : null;
+                        const cheap = bench && bench.cheapestBuy && bench.cheapestBuy.hpp > 0 ? bench.cheapestBuy : null;
+                        const isOverCheap = cheap && hppPerBase > cheap.hpp;
+                        const overPct = isOverCheap ? Math.round(((hppPerBase - cheap.hpp) / cheap.hpp) * 100) : 0;
+                        return `<tr>
+                          <td class="font-mono-num text-xs">${idx + 1}.</td>
+                          <td>
+                            <input data-sp-row="${idx}" data-sp-field="nama_dagang" class="ons-input text-xs font-bold py-1 min-h-0 min-w-[140px]" value="${S().esc(it.nama_dagang)}" oninput="window.updateSpDraftField(${idx}, 'nama_dagang', this.value)"/>
+                            ${seeCostSpModal && cheap ? `<div class="text-xs font-mono-num mt-0.5 ${isOverCheap ? 'text-amber-600 font-bold' : ''}" style="${isOverCheap ? '' : 'color:var(--ons-text-soft)'}">Termurah: <b>${S().esc(cheap.pbf)}</b> @ ${S().rp(cheap.hpp)}/${S().esc(baseSat)}${isOverCheap ? ` (+${overPct}%)` : ''}</div>` : ''}
+                          </td>
+                          <td class="text-right font-mono-num text-xs font-semibold">${stokSys}${obRef && baseSat ? ` <span class="text-xs font-normal" style="color:var(--ons-text-soft)">${S().esc(baseSat)}</span>` : ''}</td>
+                          <td class="text-right font-mono-num text-xs">${sedangSys > 0 ? `<span class="badge-bpom bpom-terbatas">${sedangSys}${baseSat ? ` ${S().esc(baseSat)}` : ''}</span>` : '0'}</td>
+                          <td>
+                            <input type="number" min="1" step="1" data-sp-row="${idx}" data-sp-field="qty" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0 text-right" value="${qtyOrder}" oninput="window.previewSpDraftNumericInput(${idx}, 'qty', this.value)" onchange="window.updateSpDraftQty(${idx}, this.value)"/>
+                            <div id="spDraftBaseQty_${idx}" class="text-xs font-mono-num text-blue-600 dark:text-blue-400 font-bold text-right mt-0.5 whitespace-nowrap ${showConv ? '' : 'hidden'}">= ${qtyBaseTotal} ${S().esc(baseSat)}</div>
+                          </td>
+                          <td>
+                            <select aria-label="Pilih satuan konversi pesanan" style="min-width:145px" class="ons-select text-xs py-1 min-h-0 w-full" onchange="window.changeSpDraftUnit(${idx}, this.value)">
+                              ${uOpts.map((u) => `<option value="${S().esc(u.satuan)}" ${u.satuan.toLowerCase() === curSat.toLowerCase() ? 'selected' : ''}>${S().esc(u.label)}</option>`).join('')}
+                              <option value="__CUSTOM__">+ Ketik Satuan Lain...</option>
+                            </select>
+                            ${showConv
+                              ? `<div class="text-xs font-mono-num mt-0.5 whitespace-nowrap" style="color:var(--ons-text-soft)">1 ${S().esc(curSat)} = ${faktor} ${S().esc(baseSat)}</div>`
+                              : (obRef && uOpts.length === 1 ? `<div class="text-xs mt-0.5 whitespace-nowrap" style="color:var(--ons-text-soft)">Satuan dasar</div>` : '')}
+                          </td>
+                          <td>
+                            ${seeCostSpModal ? `
+                              <input type="number" min="0" data-sp-row="${idx}" data-sp-field="hpp_terakhir" class="ons-input w-24 text-xs font-mono-num py-1 min-h-0 text-right" value="${hppVal}" oninput="window.previewSpDraftNumericInput(${idx}, 'hpp_terakhir', this.value)" onchange="window.updateSpDraftField(${idx}, 'hpp_terakhir', this.value)"/>
+                              <div id="spDraftBaseHpp_${idx}" class="text-xs font-mono-num mt-0.5 text-right whitespace-nowrap ${showConv ? '' : 'hidden'}" style="color:var(--ons-text-soft)">${S().rp(hppPerBase)}/${S().esc(baseSat)}</div>
+                            ` : `<span class="font-mono-num text-xs text-slate-400">*** Terbatas</span>`}
+                          </td>
+                          <td id="spDraftSubCell_${idx}" class="font-mono-num text-xs font-bold text-right whitespace-nowrap">${seeCostSpModal ? S().rp(qtyOrder * hppVal) : '*** Terbatas'}</td>
+                          <td><input data-sp-row="${idx}" data-sp-field="keterangan" class="ons-input text-xs w-28 py-1 min-h-0" value="${S().esc(it.keterangan || '')}" placeholder="Catatan..." oninput="window.updateSpDraftField(${idx}, 'keterangan', this.value)"/></td>
+                          <td><button type="button" onclick="window.removeSpDraftItem(${idx})" class="text-xs text-red-600 font-bold px-1.5 py-1">Hapus</button></td>
+                        </tr>`;
+                      }).join('') : '<tr><td colspan="10" class="text-center py-8 text-xs" style="color:var(--ons-text-soft)">Pilih produk dari katalog atau klik <b>Tambah Produk Sekaligus</b>.</td></tr>'}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t text-xs" style="border-color:var(--ons-border)">
+                  <div>
+                    <label class="text-xs font-bold block mb-1">Pemesan / Penandatangan (tampil di A4)</label>
+                    <input id="spDraftPemesanInp" class="ons-input text-xs" value="${S().esc(spDraftPemesan)}" oninput="window.setSpDraftField('pemesan', this.value)"/>
+                  </div>
+                  <div>
+                    <label class="text-xs font-bold block mb-1">Catatan Pesanan</label>
+                    <input id="spDraftCatatanInp" class="ons-input text-xs" value="${S().esc(spDraftCatatan)}" placeholder="Tulis catatan pesanan di sini..." oninput="window.setSpDraftField('catatan', this.value)"/>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="lg:col-span-8 ons-card p-4 space-y-3 flex flex-col">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Daftar Item Pesanan (${spDraftItems.length} Produk)</div>
-                <div class="text-[11px]" style="color:var(--ons-text-soft)">Pilih satuan beli (Tablet/Strip/Box) sesuai konversi Master Obat, lalu sesuaikan kuantitas &amp; harga beli satuan sebelum simpan/cetak A4.</div>
+          <aside id="spCreatePreviewPane" class="ons-sp-create-preview-pane ${showDesktopSplit ? '' : 'is-desktop-hidden'} ${spCreateMobileTab === 'PREVIEW' ? '' : 'is-mobile-hidden'}">
+            <div class="ons-sp-create-preview-head">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                <span class="text-xs font-extrabold tracking-tight text-slate-900 dark:text-slate-100">Live Preview Surat</span>
               </div>
-              <span id="spDraftEstTotalBadge" class="font-mono-num text-sm font-extrabold text-blue-600">TOTAL ${seeCostSpModal ? S().rp(estTotal) : '*** Terbatas'}</span>
+              <span id="spCreateLivePreviewMeta" class="text-xs font-mono-num font-semibold text-slate-500 dark:text-slate-400 shrink-0">${S().esc(draftPrevCfg.paper_size || 'A4')} &bull; ${S().esc(virtualSpPreview.golongan_sp || 'REGULER')} &bull; ${spDraftItems.length} item</span>
             </div>
-            <div class="ons-table-wrap overflow-x-auto rounded-xl border flex-1" style="border-color:var(--ons-border)">
-              <table class="ons-table ons-table-sticky-col">
-                <thead><tr><th>No.</th><th>Produk</th><th class="text-right">Stok Sistem</th><th class="text-right">Sedang Dipesan</th><th>Kuantitas</th><th>Satuan &amp; Konversi</th><th>Harga Beli Satuan</th><th class="text-right">Sub Total</th><th>Keterangan</th><th></th></tr></thead>
-                <tbody>
-                  ${spDraftItems.length ? spDraftItems.map((it, idx) => {
-                    const obRef = (it.id_obat && !String(it.id_obat).startsWith('CUSTOM-'))
-                      ? (st.masterObat || []).find((m) => String(m.id_obat) === String(it.id_obat))
-                      : null;
-                    const stokSys = obRef ? S().getSellableStok(it.id_obat) : '-';
-                    const sedangSys = it.id_obat ? Number(pendingMap[it.id_obat] || 0) : 0;
-                    const hppVal = Number(it.hpp_terakhir !== undefined ? it.hpp_terakhir : (it.hpp_unit || 0));
-                    const curSat = String(it.satuan_pesan || it.satuan || it.satuan_dasar || (obRef && (obRef.satuan_1 || obRef.satuan_dasar)) || 'Unit').trim() || 'Unit';
-                    const faktor = _resolveSpItemFaktor(it);
-                    const baseSat = String(it.satuan_dasar_obat || (obRef && (obRef.satuan_1 || obRef.satuan_dasar)) || curSat).trim();
-                    const uOpts = _getSpItemUnitList(obRef, curSat, faktor);
-                    const hppPerBase = faktor > 1 ? Math.round(hppVal / faktor) : hppVal;
-                    const qtyOrder = Math.max(1, Number(it.qty || 1));
-                    const qtyBaseTotal = qtyOrder * faktor;
-                    const showConv = faktor > 1 && baseSat && baseSat.toLowerCase() !== curSat.toLowerCase();
-                    const bench = (it.id_obat && S().getObatPurchaseBenchmark) ? S().getObatPurchaseBenchmark(it.id_obat) : null;
-                    const cheap = bench && bench.cheapestBuy && bench.cheapestBuy.hpp > 0 ? bench.cheapestBuy : null;
-                    const isOverCheap = cheap && hppPerBase > cheap.hpp;
-                    const overPct = isOverCheap ? Math.round(((hppPerBase - cheap.hpp) / cheap.hpp) * 100) : 0;
-                    return `<tr>
-                      <td class="font-mono-num text-xs">${idx + 1}.</td>
-                      <td>
-                        <input data-sp-row="${idx}" data-sp-field="nama_dagang" class="ons-input text-xs font-bold py-1 min-h-0 min-w-[150px]" value="${S().esc(it.nama_dagang)}" onchange="window.updateSpDraftField(${idx}, 'nama_dagang', this.value)"/>
-                        ${seeCostSpModal && cheap ? `<div class="text-[10px] font-mono-num mt-0.5 ${isOverCheap ? 'text-amber-600 font-bold' : ''}" style="${isOverCheap ? '' : 'color:var(--ons-text-soft)'}">PBF Termurah: <b>${S().esc(cheap.pbf)}</b> @ ${S().rp(cheap.hpp)}/${S().esc(baseSat)}${showConv ? ` (saat ini ${S().rp(hppPerBase)}/${S().esc(baseSat)})` : ''}${isOverCheap ? ` (+${overPct}% lebih mahal)` : ''}</div>` : ''}
-                      </td>
-                      <td class="text-right font-mono-num text-xs font-semibold">${stokSys}${obRef && baseSat ? ` <span class="text-[10px] font-normal" style="color:var(--ons-text-soft)">${S().esc(baseSat)}</span>` : ''}</td>
-                      <td class="text-right font-mono-num text-xs">${sedangSys > 0 ? `<span class="badge-bpom bpom-terbatas">${sedangSys}${baseSat ? ` ${S().esc(baseSat)}` : ''}</span>` : '0'}</td>
-                      <td>
-                        <input type="number" min="1" step="1" data-sp-row="${idx}" data-sp-field="qty" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0 text-right" value="${qtyOrder}" onchange="window.updateSpDraftQty(${idx}, this.value)"/>
-                        <div id="spDraftBaseQty_${idx}" class="text-[10px] font-mono-num text-blue-600 dark:text-blue-400 font-bold text-right mt-0.5 whitespace-nowrap ${showConv ? '' : 'hidden'}">= ${qtyBaseTotal} ${S().esc(baseSat)}</div>
-                      </td>
-                      <td>
-                        <select aria-label="Pilih satuan konversi pesanan" style="min-width:155px" class="ons-select text-xs py-1 min-h-0 w-full" onchange="window.changeSpDraftUnit(${idx}, this.value)">
-                          ${uOpts.map((u) => `<option value="${S().esc(u.satuan)}" ${u.satuan.toLowerCase() === curSat.toLowerCase() ? 'selected' : ''}>${S().esc(u.label)}</option>`).join('')}
-                          <option value="__CUSTOM__">+ Ketik Satuan Lain...</option>
-                        </select>
-                        ${showConv
-                          ? `<div class="text-[10px] font-mono-num mt-0.5 whitespace-nowrap" style="color:var(--ons-text-soft)">1 ${S().esc(curSat)} = ${faktor} ${S().esc(baseSat)}</div>`
-                          : (obRef && uOpts.length === 1 ? `<div class="text-[9.5px] mt-0.5 whitespace-nowrap" style="color:var(--ons-text-soft)">Satuan dasar obat</div>` : '')}
-                      </td>
-                      <td>
-                        ${seeCostSpModal ? `
-                          <input type="number" min="0" data-sp-row="${idx}" data-sp-field="hpp_terakhir" class="ons-input w-24 text-xs font-mono-num py-1 min-h-0 text-right" value="${hppVal}" onchange="window.updateSpDraftField(${idx}, 'hpp_terakhir', this.value)"/>
-                          <div id="spDraftBaseHpp_${idx}" class="text-[9.5px] font-mono-num mt-0.5 text-right whitespace-nowrap ${showConv ? '' : 'hidden'}" style="color:var(--ons-text-soft)">${S().rp(hppPerBase)}/${S().esc(baseSat)}</div>
-                        ` : `<span class="font-mono-num text-xs text-slate-400">*** Terbatas</span>`}
-                      </td>
-                      <td id="spDraftSubCell_${idx}" class="font-mono-num text-xs font-bold text-right whitespace-nowrap">${seeCostSpModal ? S().rp(qtyOrder * hppVal) : '*** Terbatas'}</td>
-                      <td><input data-sp-row="${idx}" data-sp-field="keterangan" class="ons-input text-xs w-28 py-1 min-h-0" value="${S().esc(it.keterangan || '')}" placeholder="Catatan item..." onchange="window.updateSpDraftField(${idx}, 'keterangan', this.value)"/></td>
-                      <td><button type="button" onclick="window.removeSpDraftItem(${idx})" class="text-xs text-red-600 font-bold px-1.5 py-1">Hapus</button></td>
-                    </tr>`;
-                  }).join('') : '<tr><td colspan="10" class="text-center py-10 text-xs" style="color:var(--ons-text-soft)">Pilih produk dari panel kiri atau klik <b>Tambah Produk Sekaligus</b> untuk memasukkan item Defecta/katalog.</td></tr>'}
-                </tbody>
-              </table>
+            <div class="ons-sp-create-preview-stage">
+              <div id="spCreateLivePreviewHost" class="ons-sp-live-paper-scale">${livePreviewHtml}</div>
             </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t text-xs" style="border-color:var(--ons-border)">
-              <div>
-                <label class="text-[11px] font-bold block mb-1">Pemesan (APJ / Pengadaan)</label>
-                <input id="spDraftPemesanInp" class="ons-input text-xs" value="${S().esc(spDraftPemesan)}" oninput="window.setSpDraftField('pemesan', this.value)"/>
-              </div>
-              <div>
-                <label class="text-[11px] font-bold block mb-1">Catatan Pesanan</label>
-                <input id="spDraftCatatanInp" class="ons-input text-xs" value="${S().esc(spDraftCatatan)}" placeholder="Tulis catatan pesanan di sini..." oninput="window.setSpDraftField('catatan', this.value)"/>
-              </div>
-            </div>
-          </div>
+          </aside>
         </div>
       </div>
       <div class="ons-ws-footer flex flex-wrap items-center justify-between gap-2">
@@ -2717,6 +3045,8 @@
     else if (key === 'cabang_id') spDraftCabangId = String(val || '').trim();
     if (!['catatan', 'no_sp', 'pemesan', 'cabang_id'].includes(key)) {
       S().openModal(buildCreateSpModalHtml(), 'full');
+    } else {
+      _refreshSpDraftLivePreview();
     }
   };
 
@@ -2857,7 +3187,30 @@
     if (hdrBadge) hdrBadge.textContent = 'TOTAL ' + (seeCostDom ? S().rp(grand) : '*** Terbatas');
     const ftrTotal = document.getElementById('spDraftFooterTotal');
     if (ftrTotal) ftrTotal.textContent = 'TOTAL PESANAN: ' + (seeCostDom ? S().rp(grand) : '*** Terbatas');
+    _refreshSpDraftLivePreview();
   }
+
+  global.previewSpDraftNumericInput = (idx, field, val) => {
+    const it = spDraftItems[idx];
+    if (!it) return;
+    const rawStr = String(val !== undefined && val !== null ? val : '').trim();
+    if (rawStr === '') return;
+    const n = Number(rawStr);
+    const f = _resolveSpItemFaktor(it);
+    if (field === 'qty') {
+      if (!Number.isFinite(n) || !Number.isInteger(n) || n < 1) return;
+      delete it._invalidQtyRaw;
+      it.qty = n;
+      it.qty_dasar = n * f;
+    } else if (field === 'hpp_terakhir') {
+      if (!Number.isFinite(n) || n < 0) return;
+      delete it._invalidHppRaw;
+      it.hpp_terakhir = n;
+      it.hpp_unit = n;
+      it.hpp_dasar = f > 0 ? Math.round(n / f) : n;
+    }
+    _refreshSpDraftRowTotalsDom(idx);
+  };
 
   function _getSafePrevSpHpp(it) {
     const prev = Number(it && (it.hpp_terakhir !== undefined ? it.hpp_terakhir : it.hpp_unit));
@@ -3017,10 +3370,12 @@
         resolvedSpCabang = stSpCab || defBrSp;
       }
 
+      const pbfMetaSave = _resolveSpPbfExtra(pbf, null);
       const payload = {
         cabang_id: resolvedSpCabang,
         id_pbf: pbf.id_pbf,
         nama_pbf: pbf.nama_pbf,
+        alamat_pbf: pbfMetaSave.alamat || '',
         golongan_sp: spDraftGol || 'REGULER',
         metode_pembayaran: spDraftPayMethod || 'KREDIT',
         tgl_jatuh_tempo: spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate,
@@ -3036,6 +3391,9 @@
         ? ('Konfirmasi: Simpan perubahan Surat Pesanan (SP) untuk ' + (pbf.nama_pbf || 'PBF') + '?')
         : ('Konfirmasi: Terbitkan Surat Pesanan (SP) baru untuk ' + (pbf.nama_pbf || 'PBF') + ' (' + spDraftItems.length + ' item)?');
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction(confirmSpMsg))) return;
+      const supPinSave = await _promptSupervisorPinForSpPro(payload.golongan_sp, wasEdit ? 'Mengedit' : 'Menerbitkan');
+      if (supPinSave === null) return false;
+      if (supPinSave) payload.supervisor_pin = supPinSave;
       const res = await API().callApi('sp.save', payload, { isWrite: true });
       if (spDraftPlanIds.length && typeof global.removeConvertedPlans === 'function') {
         global.removeConvertedPlans(spDraftPlanIds);
@@ -3129,8 +3487,12 @@
       cancelText: 'Kembali'
     });
     if (alasan === null) return;
+    const supPinCancel = await _promptSupervisorPinForSpPro(sp.golongan_sp, 'Membatalkan');
+    if (supPinCancel === null) return;
     try {
-      await API().callApi('sp.cancel', { id_sp: idSp, alasan: (alasan || '').trim() || 'Dibatalkan oleh staf apotek' }, { isWrite: true });
+      const cancelPayload = { id_sp: idSp, alasan: (alasan || '').trim() || 'Dibatalkan oleh staf apotek' };
+      if (supPinCancel) cancelPayload.supervisor_pin = supPinCancel;
+      await API().callApi('sp.cancel', cancelPayload, { isWrite: true });
       if (typeof S().closeModal === 'function') S().closeModal();
       global.toast('Surat Pesanan ' + (sp.no_sp || idSp) + ' berhasil dibatalkan.', 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -3155,7 +3517,9 @@
     const host = document.getElementById('spA4PreviewPaperHost');
     if (host) {
       const cfg = getCurrentSpPreviewCfg(idSp);
-      host.innerHTML = buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: spPreviewEditOpen }));
+      host.innerHTML = _buildSpDocSequenceHtml(sp, cfg, { _editMode: spPreviewEditOpen, _forPrint: false });
+      const zoomBox = document.getElementById('spPreviewZoomBox');
+      if (zoomBox && typeof zoomBox.setAttribute === 'function') zoomBox.setAttribute('style', _getSpZoomTransformStyle(cfg.paper_size));
     }
     const dirtyBanner = document.getElementById('spPreviewDirtyIndicator');
     if (dirtyBanner) dirtyBanner.classList.toggle('hidden', !spPreviewDirty);
@@ -3173,12 +3537,14 @@
   <title>Surat Pesanan - ${S().esc(sp.no_sp || idSp)}</title>
   <style>
     ${pageSizeCss}
-    body { margin: 0; background: #e2e8f0; font-family: 'Segoe UI', Arial, sans-serif; display: flex; justify-content: center; padding: 20px; }
-    @media print { body { background: #fff; padding: 0; } }
+    body { margin: 0; background: #e2e8f0; font-family: 'Segoe UI', Arial, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px; }
+    .ons-sp-page-block { width: 100%; display: flex; flex-direction: column; align-items: center; }
+    .ons-sp-page-chip { font-size: 11px; font-weight: 700; color: #334155; background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; margin-bottom: 6px; }
+    @media print { body { background: #fff; padding: 0; display: block; gap: 0; } .ons-sp-page-chip { display: none !important; } .ons-sp-page-block { display: block; margin-bottom: 0 !important; } }
   </style>
 </head>
 <body>
-  ${buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: false }))}
+  ${_buildSpDocSequenceHtml(sp, cfg, { _editMode: false, _forPrint: false })}
 </body>
 </html>`;
     const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
@@ -3243,6 +3609,8 @@
     if (!el || !spPreviewDraftSpId) return;
     if (!spPreviewDraftCfg) spPreviewDraftCfg = getCurrentSpPreviewCfg(spPreviewDraftSpId);
     const val = String(el.innerText || '').replace(/\r/g, '').trim();
+    const origRendered = typeof el.getAttribute === 'function' ? el.getAttribute('data-sp-orig-rendered') : null;
+    if (origRendered !== null && val === String(origRendered).replace(/\r/g, '').trim()) return;
     spPreviewDraftCfg[field] = val;
     spPreviewDirty = true;
     const panelInp = document.getElementById('spPrevInp_' + field);
@@ -3821,7 +4189,52 @@
     </div>`;
   }
 
-  global.openSpA4PreviewModal = (idSp) => {
+  global.setSpPreviewZoom = (idSp, zoomVal) => {
+    const z = String(zoomVal || 'FIT').toUpperCase();
+    spPreviewZoom = ['FIT', '75', '100', '125'].includes(z) ? z : 'FIT';
+    const zoomBox = document.getElementById('spPreviewZoomBox');
+    if (zoomBox) {
+      const cfg = getCurrentSpPreviewCfg(idSp);
+      if (typeof zoomBox.setAttribute === 'function') {
+        zoomBox.setAttribute('style', _getSpZoomTransformStyle(cfg.paper_size));
+        zoomBox.setAttribute('data-sp-zoom', spPreviewZoom);
+      }
+      if (typeof document.querySelectorAll === 'function') {
+        document.querySelectorAll('.ons-sp-zoom-btn').forEach((btn) => {
+          if (btn && btn.classList && typeof btn.getAttribute === 'function') {
+            btn.classList.toggle('is-active', btn.getAttribute('data-zoom-val') === spPreviewZoom);
+          }
+        });
+      }
+      return;
+    }
+    global.openSpA4PreviewModal(idSp, { preserveBatch: true });
+  };
+
+  global.switchSpPreviewBatchItem = (targetIdSp) => {
+    if (!targetIdSp) return;
+    global.openSpA4PreviewModal(targetIdSp, { preserveBatch: true });
+  };
+
+  global.printAllSpBatchA4 = () => {
+    const st = S().AppState;
+    const validBatch = spPreviewBatchIds
+      .map((id) => (st.suratPesanan || []).find((x) => x.id_sp === id))
+      .filter(Boolean);
+    if (!validBatch.length) return global.toast('Tidak ada Surat Pesanan dalam batch ini.', 'warn');
+    const firstCfg = getCurrentSpPreviewCfg(validBatch[0].id_sp);
+    const isA5 = firstCfg.paper_size === 'A5';
+    const bodyHtml = validBatch.map((spItem, idx) => {
+      const cfgItem = resolveEffectiveSpPreviewConfig(spItem);
+      const seq = _buildSpDocSequenceHtml(spItem, cfgItem, { _editMode: false, _forPrint: true });
+      return `<div style="${idx < validBatch.length - 1 ? 'page-break-after:always;' : ''}">${seq}</div>`;
+    }).join('');
+    const pageSizeCss = isA5 ? 'size:A5 portrait;margin:8mm;' : 'size:A4 portrait;margin:10mm;';
+    const html = `<style>@page{${pageSizeCss}}@media print{body{margin:0;background:#fff;}.ons-kop-preprinted{border:none !important;visibility:hidden !important;}}</style>${bodyHtml}`;
+    S().printHtmlZone(html);
+  };
+
+  global.openSpA4PreviewModal = (idSp, opts) => {
     const st = S().AppState;
     const sp = (st.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Data Surat Pesanan tidak ditemukan.', 'warn');
@@ -3834,6 +4247,22 @@
     const isNarc = String(sp.golongan_sp || '').toUpperCase() === 'NARKOTIKA';
 
     const modalWasMissing = !document.getElementById('spPreviewModalRoot');
+    if (opts && Array.isArray(opts.batchIds)) {
+      const seen = new Set();
+      const filtered = opts.batchIds
+        .map((id) => String(id || '').trim())
+        .filter((id) => {
+          if (!id || seen.has(id)) return false;
+          if (!(st.suratPesanan || []).some((x) => x.id_sp === id)) return false;
+          seen.add(id);
+          return true;
+        });
+      spPreviewBatchIds = filtered.length > 1 ? filtered : [];
+    } else if (opts && opts.preserveBatch) {
+      if (!spPreviewBatchIds.includes(idSp)) spPreviewBatchIds = [];
+    } else if (modalWasMissing || !spPreviewBatchIds.includes(idSp)) {
+      spPreviewBatchIds = [];
+    }
     if (modalWasMissing) {
       spPreviewEditOpen = false;
       spSelectedPresetId = '';
@@ -3852,35 +4281,35 @@
     const globalCfg = getSavedSpGlobalPreviewConfig();
     const hasSpOverride = Boolean(parseSpPreviewOverride(sp));
     const safeIdJs = S().escJs(idSp);
+    const batchItems = spPreviewBatchIds.length > 1
+      ? spPreviewBatchIds.map((bid) => (st.suratPesanan || []).find((x) => x.id_sp === bid)).filter(Boolean)
+      : [];
+    const curBatchIdx = batchItems.findIndex((x) => x.id_sp === idSp);
+    const prevBatchId = curBatchIdx > 0 ? batchItems[curBatchIdx - 1].id_sp : '';
+    const nextBatchId = curBatchIdx >= 0 && curBatchIdx < batchItems.length - 1 ? batchItems[curBatchIdx + 1].id_sp : '';
+    const zoomStyle = _getSpZoomTransformStyle(cfg.paper_size);
+    const renderedPagesHtml = _buildSpDocSequenceHtml(sp, cfg, { _editMode: spPreviewEditOpen, _forPrint: false });
 
     const modalHtml = `<div id="spPreviewModalRoot" class="ons-ws-modal" data-ws-custom="1">
       <div class="ons-ws-header ons-sp-preview-header">
-        <div>
+        <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Preview Cetak Kertas ${S().esc(cfg.paper_size)} &mdash; ${S().esc(sp.no_sp)}</h2>
+            <h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Preview ${S().esc(cfg.paper_size)} &mdash; ${S().esc(sp.no_sp)}</h2>
             ${hasSpOverride
-              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/35">Preview Kustom SP Ini</span>'
+              ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/35">Preview Kustom SP Ini</span>'
               : (globalCfg
-                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Preview Terbaru v${globalCfg.saved_version || 1}</span>`
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">Format Bawaan</span>')}
-            <span id="spPreviewDirtyIndicator" class="${spPreviewDirty ? '' : 'hidden'} px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">Belum Disimpan</span>
+                ? `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Preview Terbaru v${globalCfg.saved_version || 1}</span>`
+                : '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">Format Bawaan</span>')}
+            <span id="spPreviewDirtyIndicator" class="${spPreviewDirty ? '' : 'hidden'} px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">Belum Disimpan</span>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          ${seeCostPrev ? `<label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
-            <input type="checkbox" ${cfg.show_price ? 'checked' : ''} onchange="window.toggleSpA4PricePreview('${safeIdJs}', this.checked)"/>
-            <span>Tampilkan Estimasi Harga</span>
-          </label>` : ''}
-          <label class="text-xs flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border cursor-pointer" style="border-color:var(--ons-border)">
-            <input type="checkbox" ${cfg.hide_kop ? 'checked' : ''} onchange="window.toggleSpHideKopPreview('${safeIdJs}', this.checked)"/>
-            <span>Sembunyikan Kop Surat (Pre-Printed)</span>
-          </label>
-          <select class="ons-select text-xs w-28" onchange="window.changeSpPaperSize('${safeIdJs}', this.value)">
-            <option value="A4" ${cfg.paper_size === 'A4' ? 'selected' : ''}>Ukuran A4</option>
-            <option value="A5" ${cfg.paper_size === 'A5' ? 'selected' : ''}>Ukuran A5</option>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <select aria-label="Ukuran Kertas" class="ons-select text-xs w-24" onchange="window.changeSpPaperSize('${safeIdJs}', this.value)">
+            <option value="A4" ${cfg.paper_size === 'A4' ? 'selected' : ''}>A4</option>
+            <option value="A5" ${cfg.paper_size === 'A5' ? 'selected' : ''}>A5</option>
           </select>
           ${isNarc ? `
-            <select class="ons-select text-xs w-full sm:w-36" onchange="window.changeSpRangkap('${safeIdJs}', this.value)">
+            <select aria-label="Pilih Rangkap Narkotika" class="ons-select text-xs w-40" onchange="window.changeSpRangkap('${safeIdJs}', this.value)">
               <option value="0" ${cfg.rangkap === 0 ? 'selected' : ''}>Semua 4 Rangkap</option>
               <option value="1" ${cfg.rangkap === 1 ? 'selected' : ''}>Rangkap 1 (PBF)</option>
               <option value="2" ${cfg.rangkap === 2 ? 'selected' : ''}>Rangkap 2 (Dinkes)</option>
@@ -3889,36 +4318,80 @@
             </select>
           ` : ''}
           <button type="button" onclick="window.toggleSpPreviewEditMode('${safeIdJs}')" class="ons-btn ${spPreviewEditOpen ? 'ons-btn-amber' : 'ons-btn-ghost border border-blue-400 dark:border-blue-600 text-blue-700 dark:text-blue-300'} text-xs font-bold">
-            ${spPreviewEditOpen ? 'Selesai Edit Preview' : 'Edit Preview'}
+            ${spPreviewEditOpen ? 'Selesai Edit' : 'Edit Preview'}
           </button>
           ${spPreviewDirty ? `
             <button type="button" onclick="window.saveSpPreviewAsGlobalLatest('${safeIdJs}')" class="ons-btn ons-btn-emerald text-xs font-extrabold shadow-sm">
               Jadikan Preview Terbaru
             </button>
           ` : ''}
-          <button type="button" onclick="window.printSuratPesananA4('${safeIdJs}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak Kertas ${S().esc(cfg.paper_size)}</button>
-          <button type="button" onclick="window.downloadSpDocument('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Unduh HTML</button>
-          ${!isEditLocked ? `<button type="button" onclick="window.openEditSpModal('${safeIdJs}')" class="ons-btn ons-btn-amber text-xs">Edit Isi SP</button>` : ''}
-          <button type="button" onclick="window.duplicateSp('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Duplikat SP</button>
-          <button type="button" onclick="window.sendSpViaWa('${safeIdJs}')" class="ons-btn ons-btn-emerald text-xs">Kirim WA PBF</button>
-          ${!isEditLocked ? `<button type="button" onclick="window.confirmCancelSp('${safeIdJs}')" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950">Batalkan SP</button>` : ''}
-          ${sttUp === 'DITERIMA_SEBAGIAN' ? `<button type="button" onclick="window.markSpClosed('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs text-emerald-700 dark:text-emerald-300 border border-emerald-400/50 font-semibold">Tutup Sisa SP (Selesai)</button>` : ''}
-          ${!done && !isBatal ? `<button type="button" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${safeIdJs}')" class="ons-btn ons-btn-ghost text-xs">Barang Tiba &rarr; Terima Faktur</button>` : ''}
-          ${!isDeleteLocked ? `<button type="button" onclick="window.deleteSp('${safeIdJs}')" aria-label="Hapus Surat Pesanan" class="ons-btn text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950 font-bold border border-rose-300 dark:border-rose-800" title="Hapus SP">Hapus SP</button>` : ''}
+          <button type="button" onclick="window.printSuratPesananA4('${safeIdJs}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak ${S().esc(cfg.paper_size)}</button>
+          <div class="ons-dd-wrap">
+            <button type="button" class="ons-btn ons-btn-ghost ons-btn-icon rounded-lg border border-slate-300 dark:border-slate-600" aria-label="Menu opsi cetak dan aksi SP" title="Opsi &amp; Aksi Lainnya" onclick="window.toggleOnsDropdown(this, event)">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+            </button>
+            <div class="ons-dd-items hidden" role="menu">
+              ${seeCostPrev ? `<label class="ons-dd-item flex items-center gap-2 cursor-pointer" onclick="event.stopPropagation()">
+                <input type="checkbox" ${cfg.show_price ? 'checked' : ''} onchange="window.toggleSpA4PricePreview('${safeIdJs}', this.checked)"/>
+                <span>Tampilkan Estimasi Harga</span>
+              </label>` : ''}
+              <label class="ons-dd-item flex items-center gap-2 cursor-pointer" onclick="event.stopPropagation()">
+                <input type="checkbox" ${cfg.hide_kop ? 'checked' : ''} onchange="window.toggleSpHideKopPreview('${safeIdJs}', this.checked)"/>
+                <span>Kop Pre-Printed (Sembunyikan Kop)</span>
+              </label>
+              <div class="ons-dd-sep" style="border-top:1px solid var(--ons-border);margin:4px 0"></div>
+              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.downloadSpDocument('${safeIdJs}')">Unduh HTML</button>
+              ${!isEditLocked ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.openEditSpModal('${safeIdJs}')">Edit Isi SP</button>` : ''}
+              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.duplicateSp('${safeIdJs}')">Duplikat SP</button>
+              <button type="button" class="ons-dd-item" role="menuitem" onclick="window.sendSpViaWa('${safeIdJs}')">Kirim WA PBF</button>
+              ${sttUp === 'DITERIMA_SEBAGIAN' ? `<button type="button" class="ons-dd-item text-emerald-700 dark:text-emerald-400" role="menuitem" onclick="window.markSpClosed('${safeIdJs}')">Tutup Sisa SP (Selesai)</button>` : ''}
+              ${!done && !isBatal ? `<button type="button" class="ons-dd-item" role="menuitem" onclick="window.ONSStore.closeModal();window.loadSpIntoGrn('${safeIdJs}')">Barang Tiba &rarr; Terima Faktur</button>` : ''}
+              ${!isEditLocked ? `<button type="button" class="ons-dd-item text-amber-600 dark:text-amber-400" role="menuitem" onclick="window.confirmCancelSp('${safeIdJs}')">Batalkan SP</button>` : ''}
+              ${!isDeleteLocked ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.deleteSp('${safeIdJs}')">Hapus SP</button>` : ''}
+            </div>
+          </div>
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs ons-modal-close">Tutup</button>
         </div>
       </div>
-      <div class="ons-ws-body bg-slate-200 dark:bg-slate-900" style="padding:16px 12px">
+      ${batchItems.length > 1 ? `
+        <div class="ons-sp-batch-bar" role="toolbar" aria-label="Navigasi Multi-SP Batch">
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" ${prevBatchId ? `onclick="window.switchSpPreviewBatchItem('${S().escJs(prevBatchId)}')"` : 'disabled'} class="ons-btn ons-btn-ghost text-xs px-2 py-1" aria-label="SP sebelumnya">&lsaquo;</button>
+            <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200 whitespace-nowrap">${curBatchIdx + 1}/${batchItems.length} SP</span>
+            <button type="button" ${nextBatchId ? `onclick="window.switchSpPreviewBatchItem('${S().escJs(nextBatchId)}')"` : 'disabled'} class="ons-btn ons-btn-ghost text-xs px-2 py-1" aria-label="SP berikutnya">&rsaquo;</button>
+          </div>
+          <div class="ons-sp-batch-chips">
+            ${batchItems.map((bi, biIdx) => {
+              const activeChip = bi.id_sp === idSp;
+              return `<button type="button" onclick="window.switchSpPreviewBatchItem('${S().escJs(bi.id_sp)}')" class="ons-sp-batch-chip ${activeChip ? 'is-active' : ''}">
+                <span>SP ${biIdx + 1}:</span> <span class="font-mono-num">${S().esc(bi.no_sp || bi.id_sp)}</span> <span class="opacity-75">(${S().esc(bi.golongan_sp || 'REGULER')})</span>
+              </button>`;
+            }).join('')}
+          </div>
+          <button type="button" onclick="window.printAllSpBatchA4()" class="ons-btn ons-btn-emerald text-xs font-bold shrink-0">Cetak Semua (${batchItems.length})</button>
+        </div>
+      ` : ''}
+      <div class="ons-sp-zoom-bar">
+        <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">Skala Tampilan:</span>
+        <div class="inline-flex items-center gap-1">
+          ${[['FIT', 'Fit HP'], ['75', '75%'], ['100', '100%'], ['125', '125%']].map(([zv, zlbl]) => `<button type="button" data-zoom-val="${zv}" onclick="window.setSpPreviewZoom('${safeIdJs}','${zv}')" class="ons-sp-zoom-btn ${String(spPreviewZoom || 'FIT').toUpperCase() === zv ? 'is-active' : ''}">${zlbl}</button>`).join('')}
+        </div>
+      </div>
+      <div class="ons-ws-body bg-slate-200 dark:bg-slate-900" style="padding:14px 10px">
         ${spPreviewEditOpen ? `
           <div id="spPreviewStudioGrid" class="ons-sp-preview-grid">
             ${buildSpPreviewEditorPanelHtml(idSp, cfg, hasSpOverride, globalCfg)}
-            <div id="spA4PreviewPaperHost" class="ons-sp-preview-paper-wrap">
-              ${buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: true }))}
+            <div class="ons-sp-paper-stage">
+              <div id="spPreviewZoomBox" class="ons-sp-paper-zoom" data-sp-zoom="${S().esc(spPreviewZoom || 'FIT')}" style="${S().esc(zoomStyle)}">
+                <div id="spA4PreviewPaperHost" class="ons-sp-preview-paper-wrap">${renderedPagesHtml}</div>
+              </div>
             </div>
           </div>
         ` : `
-          <div id="spA4PreviewPaperHost" class="ons-sp-preview-paper-wrap">
-            ${buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap, cfg.hide_kop, cfg.paper_size, Object.assign({}, cfg, { _editMode: false }))}
+          <div class="ons-sp-paper-stage">
+            <div id="spPreviewZoomBox" class="ons-sp-paper-zoom" data-sp-zoom="${S().esc(spPreviewZoom || 'FIT')}" style="${S().esc(zoomStyle)}">
+              <div id="spA4PreviewPaperHost" class="ons-sp-preview-paper-wrap">${renderedPagesHtml}</div>
+            </div>
           </div>
         `}
       </div>
@@ -3944,9 +4417,13 @@
       cancelText: 'Tidak'
     });
     if (!confirmed) return;
+    const supPinDel = await _promptSupervisorPinForSpPro(sp.golongan_sp, 'Menghapus');
+    if (supPinDel === null) return;
 
     try {
-      await API().callApi('sp.delete', { id_sp: idSp }, { isWrite: true });
+      const delPayload = { id_sp: idSp };
+      if (supPinDel) delPayload.supervisor_pin = supPinDel;
+      await API().callApi('sp.delete', delPayload, { isWrite: true });
       spSelectedIds.delete(idSp);
       global.toast(`Surat Pesanan ${sp.no_sp || idSp} berhasil dihapus.`, 'ok');
       await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -4013,20 +4490,8 @@
     const sp = (S().AppState.suratPesanan || []).find((x) => x.id_sp === idSp);
     if (!sp) return global.toast('Surat Pesanan tidak ditemukan.', 'warn');
     const cfg = getCurrentSpPreviewCfg(idSp);
-    const gol = String(sp.golongan_sp || 'REGULER').toUpperCase();
-    const isNarc = gol === 'NARKOTIKA';
     const isA5 = cfg.paper_size === 'A5';
-    const cleanOpt = Object.assign({}, cfg, { _editMode: false });
-
-    let printBody = '';
-    if (isNarc && (cfg.rangkap === 0 || !cfg.rangkap)) {
-      printBody = [1, 2, 3, 4].map((rIdx) => {
-        return `<div style="${rIdx < 4 ? 'page-break-after:always;' : ''}">${buildSpA4DocumentHtml(sp, cfg.show_price, rIdx, cfg.hide_kop, cfg.paper_size, cleanOpt)}</div>`;
-      }).join('');
-    } else {
-      printBody = buildSpA4DocumentHtml(sp, cfg.show_price, cfg.rangkap || 1, cfg.hide_kop, cfg.paper_size, cleanOpt);
-    }
-
+    const printBody = _buildSpDocSequenceHtml(sp, cfg, { _editMode: false, _forPrint: true });
     const pageSizeCss = isA5 ? 'size:A5 portrait;margin:8mm;' : 'size:A4 portrait;margin:10mm;';
     const a4Html = `<style>@page{${pageSizeCss}}@media print{body{margin:0;background:#fff;}.ons-kop-preprinted{border:none !important;visibility:hidden !important;}}</style>${printBody}`;
     S().printHtmlZone(a4Html);
@@ -4048,7 +4513,7 @@
       const bSat = it.satuan_dasar_obat || '';
       return `${i + 1}. ${it.nama_dagang || it.id_obat} — ${q} ${sLbl}${f > 1 && bSat ? ` (total ${q * f} ${bSat})` : ''}`;
     }).join('\n');
-    const msg = `Halo tim *${sp.nama_pbf}*,\nBerikut pemesanan resmi dari *${prof.nama_usaha || prof.nama_apotek || 'Apotek ONS Farma'}* (SIA: ${prof.no_sia || '503/001/SIA/DPMPTSP/2025'}):\n\n*No. SP:* ${sp.no_sp} (${sp.golongan_sp || 'REGULER'})\n*Daftar Item:*\n${lines}\n\nMohon konfirmasi ketersediaan & estimasi pengiriman. Terima kasih.\n_${prof.nama_pemilik || prof.nama_apj || 'Apoteker Penanggung Jawab'} (APJ)_`;
+    const msg = `Halo tim *${sp.nama_pbf}*,\nBerikut pemesanan resmi dari *${prof.nama_usaha || prof.nama_apotek || 'Apotek ONS Farma'}* (SIA: ${prof.no_sia || '-'}):\n\n*No. SP:* ${sp.no_sp} (${sp.golongan_sp || 'REGULER'})\n*Daftar Item:*\n${lines}\n\nMohon konfirmasi ketersediaan & estimasi pengiriman. Terima kasih.\n_${prof.nama_pemilik || prof.nama_apj || 'Apoteker Penanggung Jawab'} (APJ)_`;
     const url = S().buildWaUrl(phone, msg);
     if (url) window.open(url, '_blank', 'noopener');
   };
@@ -4399,6 +4864,10 @@
     spPreviewDirty = false;
     spPreviewEditOpen = false;
     spSelectedPresetId = '';
+    spCreatePreviewOpen = true;
+    spCreateMobileTab = 'FORM';
+    spPreviewBatchIds = [];
+    spPreviewZoom = 'FIT';
   }
   function _snapshotProModuleDrafts() {
     const snap = {
@@ -4422,7 +4891,11 @@
       spPreviewDraftCfg: spPreviewDraftCfg ? JSON.parse(JSON.stringify(spPreviewDraftCfg)) : null,
       spPreviewDirty,
       spPreviewEditOpen,
-      spSelectedPresetId
+      spSelectedPresetId,
+      spCreatePreviewOpen,
+      spCreateMobileTab,
+      spPreviewBatchIds: Array.isArray(spPreviewBatchIds) ? spPreviewBatchIds.slice() : [],
+      spPreviewZoom
     };
     return () => {
       spEditingId = snap.spEditingId;
@@ -4447,6 +4920,10 @@
       spPreviewDirty = snap.spPreviewDirty;
       spPreviewEditOpen = snap.spPreviewEditOpen;
       spSelectedPresetId = snap.spSelectedPresetId;
+      spCreatePreviewOpen = snap.spCreatePreviewOpen !== false;
+      spCreateMobileTab = snap.spCreateMobileTab === 'PREVIEW' ? 'PREVIEW' : 'FORM';
+      spPreviewBatchIds = Array.isArray(snap.spPreviewBatchIds) ? snap.spPreviewBatchIds.slice() : [];
+      spPreviewZoom = snap.spPreviewZoom || 'FIT';
     };
   }
   if (typeof global._onsRegisterDraftReset === 'function') {

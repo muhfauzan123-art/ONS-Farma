@@ -1451,7 +1451,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.184.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3946,7 +3946,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.184.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5892,17 +5892,33 @@
     const activeLaba = seeCost ? activeSubset.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpPosHist), 0) : 0;
     const returNominal = returSubset.reduce((s, p) => s + Number(p.grand_total || 0), 0);
 
-    const summaryHtml = `<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-[11px]" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
-      <div>Menampilkan <b class="font-mono-num">${filteredSales.length}</b> transaksi${filteredSales.length > 500 ? ' (500 terbaru)' : ''}</div>
-      <div class="flex flex-wrap items-center gap-3 font-mono-num">
-        <span>Netto Aktif: <b class="text-emerald-600">${S().rp(activeNominal)}</b> (${activeSubset.length} nota)</span>
-        ${seeCost ? `<span>Total Laba: <b class="${activeLaba >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600'}">${S().rp(activeLaba)}</b>${activeNetNominal > 0 ? ` (${Math.round((activeLaba / activeNetNominal) * 1000) / 10}%)` : ''}</span>` : ''}
-        ${partialReturSubset.length ? `<span class="text-amber-600 dark:text-amber-400 font-bold">Retur Sebagian: ${partialReturSubset.length} nota</span>` : ''}
-        ${returSubset.length ? `<span class="text-red-600 dark:text-red-400 font-bold">Penanda Void Penuh: ${returSubset.length} nota (-${S().rp(returNominal)})</span>` : ''}
+    const summaryHtml = `<div class="ons-pos-hist-summary">
+      <div class="ons-pos-hist-sum-item">
+        <span class="ons-pos-hist-sum-lbl">Transaksi</span>
+        <b class="font-mono-num text-slate-900 dark:text-slate-100">${filteredSales.length}${filteredSales.length > 500 ? ' <span class="font-normal text-slate-500">(500 terbaru)</span>' : ''}</b>
       </div>
+      <div class="ons-pos-hist-sum-item">
+        <span class="ons-pos-hist-sum-lbl">Netto Aktif</span>
+        <b class="font-mono-num text-emerald-700 dark:text-emerald-400">${S().rp(activeNominal)}</b>
+        <span class="text-slate-500 dark:text-slate-400 font-mono-num">(${activeSubset.length} nota)</span>
+      </div>
+      ${seeCost ? `<div class="ons-pos-hist-sum-item">
+        <span class="ons-pos-hist-sum-lbl">Laba Bersih</span>
+        <b class="font-mono-num ${activeLaba >= 0 ? 'text-blue-700 dark:text-sky-400' : 'text-rose-600 dark:text-rose-400'}">${S().rp(activeLaba)}</b>
+        ${activeNetNominal > 0 ? `<span class="ons-pos-hist-margin-pill ${activeLaba >= 0 ? 'is-pos' : 'is-neg'}">${Math.round((activeLaba / activeNetNominal) * 1000) / 10}%</span>` : ''}
+      </div>` : ''}
+      ${partialReturSubset.length ? `<div class="ons-pos-hist-sum-item">
+        <span class="ons-pos-hist-sum-lbl text-amber-700 dark:text-amber-400">Retur Sebagian</span>
+        <b class="font-mono-num text-amber-700 dark:text-amber-400">${partialReturSubset.length} nota</b>
+      </div>` : ''}
+      ${returSubset.length ? `<div class="ons-pos-hist-sum-item">
+        <span class="ons-pos-hist-sum-lbl text-rose-700 dark:text-rose-400">Void Penuh</span>
+        <b class="font-mono-num text-rose-700 dark:text-rose-400">${returSubset.length} nota (-${S().rp(returNominal)})</b>
+      </div>` : ''}
     </div>`;
 
-    const rowsHtml = filteredSales.slice(0, 500).map((p, idx) => {
+    const visibleSales = filteredSales.slice(0, 500);
+    const buildMeta = (p) => {
       const mem = (st.members || []).find((m) => m.id_member === p.id_member);
       const ret = _extractPosReturInfo(p, st.mutasiStok);
       const items = _getPosItemsForTrx(st, p);
@@ -5915,65 +5931,80 @@
             const qtyRet = Number(it.qty_retur || 0);
             const qtySisa = Math.max(0, Number(it.qty || 0) - qtyRet);
             return `${S().esc(it.nama_dagang || it.id_obat)} &times;${qtyRet > 0 ? `${qtySisa}<span class="text-amber-600">(ret:${qtyRet})</span>` : Number(it.qty || 1)}`;
-          }).join(', ') + (items.length > 2 ? ` <span class="font-semibold">(+${items.length - 2} produk)</span>` : '')
-        : 'Klik Rincian untuk lihat produk';
+          }).join(', ') + (items.length > 2 ? ` <span class="font-semibold text-slate-600 dark:text-slate-300">(+${items.length - 2})</span>` : '')
+        : 'Lihat rincian item';
       const statusUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
       const isCreditUnpaidRow = _isPosCreditUnpaidStatus(statusUp);
       const statusCls = ret.isFullRetur ? 'bpom-keras' : (ret.isPartialRetur ? 'bpom-prekursor' : (isCreditUnpaidRow ? 'bpom-prekursor' : 'bpom-bebas'));
-      const statusLabel = ret.isFullRetur ? '&#8617; DIRETUR / VOID' : (ret.isPartialRetur ? '&#8617; RETUR SEBAGIAN' : (isCreditUnpaidRow ? (statusUp === 'SEBAGIAN' || statusUp === 'CICIL' ? 'DP / TEMPO' : 'TEMPO') : 'LUNAS'));
+      const statusLabel = ret.isFullRetur ? '&#8617; VOID / RETUR' : (ret.isPartialRetur ? '&#8617; RETUR SEBAGIAN' : (isCreditUnpaidRow ? (statusUp === 'SEBAGIAN' || statusUp === 'CICIL' ? 'DP / TEMPO' : 'TEMPO') : 'LUNAS'));
       const metodeCls = _getPosMethodBadgeTone(p.metode_bayar);
       const customerLabel = mem ? mem.nama_pasien : (p.pelanggan_nama || (p.id_member && p.id_member !== 'UMUM' ? p.id_member : 'Pasien Umum'));
+      const safeInvJs = S().escJs(p.no_invoice);
+      return { mem, ret, items, trxHpp, trxLaba, trxMarginPct, itemPreview, statusCls, statusLabel, metodeCls, customerLabel, safeInvJs };
+    };
 
-      return `<tr class="${ret.isFullRetur ? 'ons-trx-row-retur' : ''}">
-        <td class="text-xs align-top font-mono-num">${idx + 1}</td>
+    const rowsHtml = visibleSales.map((p, idx) => {
+      const m = buildMeta(p);
+      return `<tr class="cursor-pointer transition-colors ${m.ret.isFullRetur ? 'ons-trx-row-retur' : 'hover:bg-blue-50/50 dark:hover:bg-slate-800/50'}" onclick="window.openPosDetailItemsModal('${m.safeInvJs}')">
+        <td class="text-xs align-top font-mono-num text-slate-500">${idx + 1}</td>
         <td class="text-xs align-top font-mono-num whitespace-nowrap">
-          <div>${S().formatTgl(p.tanggal, true)}</div>
-          <div class="text-[10px]" style="color:var(--ons-text-soft)">${S().esc(p.channel || 'Offline')}</div>
+          <div class="font-semibold text-slate-800 dark:text-slate-200">${S().formatTgl(p.tanggal, true)}</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400">${S().esc(p.channel || 'Offline')}</div>
         </td>
-        <td class="text-xs align-top">
+        <td class="text-xs align-top whitespace-nowrap">
           <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" onclick="window.openPosDetailItemsModal('${S().escJs(p.no_invoice)}')" class="font-mono-num font-bold hover:underline text-left ${ret.isFullRetur ? 'text-red-700 dark:text-red-300' : 'text-blue-600 dark:text-blue-400'}">${S().esc(p.no_invoice)}</button>
-            ${ret.isFullRetur ? '<span class="ons-retur-stamp">&#8617; RETUR / VOID</span>' : (ret.isPartialRetur ? '<span class="badge-bpom bpom-prekursor text-[10px]">&#8617; SEBAGIAN</span>' : '')}
+            <button type="button" onclick="event.stopPropagation();window.openPosDetailItemsModal('${m.safeInvJs}')" class="font-mono-num font-extrabold hover:underline text-left ${m.ret.isFullRetur ? 'text-rose-700 dark:text-rose-300' : 'text-blue-700 dark:text-sky-400'}">${S().esc(p.no_invoice)}</button>
+            ${m.ret.isFullRetur ? '<span class="ons-retur-stamp">&#8617; VOID</span>' : (m.ret.isPartialRetur ? '<span class="badge-bpom bpom-prekursor text-xs">&#8617; SEBAGIAN</span>' : '')}
           </div>
-          <div class="text-[10px]" style="color:var(--ons-text-soft)">Kasir: <b>${S().esc(p.kasir_id || '-')}</b>${p.kode_eksternal ? ` &bull; Ext: ${S().esc(p.kode_eksternal)}` : ''}</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Kasir: <b class="text-slate-700 dark:text-slate-300">${S().esc(p.kasir_id || '-')}</b>${p.kode_eksternal ? ` &bull; ${S().esc(p.kode_eksternal)}` : ''}</div>
         </td>
         <td class="text-xs align-top">
-          <div class="font-bold">${S().esc(customerLabel)}</div>
-          ${p.dokter_nama ? `<div class="text-[10px]" style="color:var(--ons-text-soft)">Dr. ${S().esc(p.dokter_nama)}</div>` : ''}
+          <div class="font-bold text-slate-900 dark:text-slate-100">${S().esc(m.customerLabel)}</div>
+          ${p.dokter_nama ? `<div class="text-xs text-slate-500 dark:text-slate-400">Dr. ${S().esc(p.dokter_nama)}</div>` : ''}
         </td>
         <td class="text-xs align-top max-w-[260px]">
-          <div class="text-[11px] truncate" style="color:var(--ons-text-main)">${itemPreview}</div>
-          ${ret.hasReturHistory ? `<div class="ons-retur-trace-pill">
-            <div class="font-bold ${ret.isFullRetur ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300'}">&#8617; Otorisasi ${ret.isPartialRetur ? 'Retur Sebagian' : 'Retur'}: ${S().esc(ret.authorizer)}</div>
-            <div class="text-[10px]" style="color:var(--ons-text-soft)">Alasan: <i>${S().esc(ret.alasan)}</i> &bull; <b class="text-emerald-700 dark:text-emerald-300">${ret.restoredQty > 0 ? '+' + ret.restoredQty + ' qty ' : ''}Stok FEFO dipulihkan</b></div>
+          <div class="text-xs text-slate-700 dark:text-slate-200 truncate">${m.itemPreview}</div>
+          ${m.ret.hasReturHistory ? `<div class="ons-retur-trace-pill">
+            <div class="font-bold ${m.ret.isFullRetur ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}">&#8617; ${m.ret.isPartialRetur ? 'Retur Sebagian' : 'Retur'}: ${S().esc(m.ret.authorizer)}</div>
+            <div class="text-xs text-slate-600 dark:text-slate-300">${S().esc(m.ret.alasan)} &bull; <b class="text-emerald-700 dark:text-emerald-300">${m.ret.restoredQty > 0 ? '+' + m.ret.restoredQty + ' qty ' : ''}FEFO dipulihkan</b></div>
           </div>` : ''}
         </td>
-        <td class="text-xs align-top">
-          <div class="flex flex-wrap items-center gap-1">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold ${metodeCls}">${S().esc(p.metode_bayar || 'TUNAI')}</span>
+        <td class="text-xs align-top text-right whitespace-nowrap">
+          <div class="inline-flex items-center justify-end gap-1.5 mb-0.5">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold ${m.metodeCls}">${S().esc(p.metode_bayar || 'TUNAI')}</span>
           </div>
-          ${ret.isFullRetur ? `<div class="mt-1 font-mono-num">
-            <span class="text-[11px] line-through opacity-65">${S().rp(p.grand_total)}</span>
-            <div class="font-extrabold text-red-600 dark:text-red-400">-${S().rp(p.grand_total)} (Dibatalkan)</div>
-          </div>` : `<div class="mt-1 font-mono-num font-extrabold text-sm">${S().rp(p.grand_total)}${ret.isPartialRetur ? ' <span class="text-[10px] font-normal text-amber-600">(Netto)</span>' : ''}</div>
-          ${Number(p.diskon_total || 0) > 0 ? `<div class="text-[10px] text-emerald-600 font-semibold">Disc -${S().rp(p.diskon_total)}</div>` : ''}`}
+          ${m.ret.isFullRetur ? `<div class="font-mono-num">
+            <span class="text-xs line-through text-slate-400">${S().rp(p.grand_total)}</span>
+            <div class="font-extrabold text-rose-600 dark:text-rose-400">-${S().rp(p.grand_total)}</div>
+          </div>` : `<div class="font-mono-num font-extrabold text-sm text-slate-900 dark:text-white">${S().rp(p.grand_total)}${m.ret.isPartialRetur ? ' <span class="text-xs font-semibold text-amber-600">(Netto)</span>' : ''}</div>
+          ${Number(p.diskon_total || 0) > 0 ? `<div class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold">Disc -${S().rp(p.diskon_total)}</div>` : ''}`}
         </td>
-        ${seeCost ? `<td class="text-xs align-top font-mono-num whitespace-nowrap">
-          ${ret.isFullRetur
-            ? `<div class="text-[11px] text-slate-400 line-through">Rp 0</div><div class="text-[10px] text-red-500">Void</div>`
-            : `<div class="font-extrabold ${trxLaba >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600'}">${trxLaba >= 0 ? '+' : ''}${S().rp(trxLaba)}</div>
-               <div class="text-[10px]" style="color:var(--ons-text-soft)">${trxHpp > 0 ? `Modal ${S().rp(trxHpp)} &bull; ${trxMarginPct}%` : '<span class="text-amber-600">HPP modal Rp 0</span>'}</div>`}
+        ${seeCost ? `<td class="text-xs align-top text-right font-mono-num whitespace-nowrap">
+          ${m.ret.isFullRetur
+            ? `<div class="text-xs text-slate-400 line-through">Rp 0</div><div class="text-xs text-rose-600 dark:text-rose-400 font-semibold">Void</div>`
+            : `<div class="inline-flex items-center justify-end gap-1.5">
+                 <span class="font-extrabold ${m.trxLaba >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${m.trxLaba >= 0 ? '+' : ''}${S().rp(m.trxLaba)}</span>
+                 ${m.trxHpp > 0 ? `<span class="ons-pos-hist-margin-pill ${m.trxLaba >= 0 ? 'is-pos' : 'is-neg'}">${m.trxMarginPct}%</span>` : ''}
+               </div>
+               <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${m.trxHpp > 0 ? `Modal ${S().rp(m.trxHpp)}` : '<span class="text-amber-600 font-semibold">HPP Rp 0</span>'}</div>`}
         </td>` : ''}
-        <td class="align-top">
-          <span class="badge-bpom ${statusCls}">${statusLabel}</span>
-          ${ret.hasReturHistory && ret.tglRetur ? `<div class="text-[10px] font-mono-num mt-1 ${ret.isFullRetur ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300'}">${S().formatTgl(ret.tglRetur, true)}</div>` : ''}
+        <td class="align-top whitespace-nowrap">
+          <span class="badge-bpom ${m.statusCls}">${m.statusLabel}</span>
+          ${m.ret.hasReturHistory && m.ret.tglRetur ? `<div class="text-xs font-mono-num mt-1 ${m.ret.isFullRetur ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}">${S().formatTgl(m.ret.tglRetur, true)}</div>` : ''}
         </td>
-        <td class="align-top">
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="window.openPosDetailItemsModal('${S().escJs(p.no_invoice)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2.5">${ret.isFullRetur ? 'Bukti Retur' : 'Rincian Item'}</button>
-            <button type="button" onclick="window.openPosReprintModal('${S().escJs(p.no_invoice)}')" class="ons-btn ${ret.isFullRetur ? 'ons-btn-ghost' : 'ons-btn-primary'} text-[11px] py-1 px-2.5">${ret.isFullRetur ? 'Nota Void' : 'Struk'}</button>
-            <button type="button" onclick="window.printFakturPenjualanA4('${S().escJs(p.no_invoice)}')" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2" title="Cetak Faktur Penjualan Resmi A4">Faktur A4</button>
-            ${!ret.isFullRetur ? `<button type="button" onclick="window.openPosVoidReturnModal('${S().escJs(p.no_invoice)}', ${Number(p.grand_total || 0)})" class="ons-btn ons-btn-danger text-[11px] py-1 px-2.5">Retur/Void PIN</button>` : ''}
+        <td class="align-top text-right whitespace-nowrap" onclick="event.stopPropagation()">
+          <div class="inline-flex items-center justify-end gap-1.5">
+            <button type="button" onclick="window.openPosReprintModal('${m.safeInvJs}')" class="ons-btn ${m.ret.isFullRetur ? 'ons-btn-ghost' : 'ons-btn-primary'} text-xs py-1.5 px-2.5 rounded-lg font-bold">${m.ret.isFullRetur ? 'Nota Void' : 'Struk'}</button>
+            <button type="button" onclick="window.openPosDetailItemsModal('${m.safeInvJs}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 rounded-lg font-semibold border border-slate-200 dark:border-slate-700">${m.ret.isFullRetur ? 'Bukti' : 'Rincian'}</button>
+            <div class="ons-dd-wrap">
+              <button type="button" class="ons-btn ons-btn-ghost ons-btn-icon rounded-lg border border-slate-200 dark:border-slate-700" aria-label="Aksi lainnya untuk ${S().esc(p.no_invoice)}" title="Aksi Lainnya" onclick="window.toggleOnsDropdown(this, event)">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+              </button>
+              <div class="ons-dd-items hidden" role="menu">
+                <button type="button" class="ons-dd-item" role="menuitem" onclick="window.printFakturPenjualanA4('${m.safeInvJs}')">Cetak Faktur A4</button>
+                ${!m.ret.isFullRetur ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.openPosVoidReturnModal('${m.safeInvJs}', ${Number(p.grand_total || 0)})">Retur / Void PIN</button>` : ''}
+              </div>
+            </div>
           </div>
         </td>
       </tr>`;
@@ -5981,16 +6012,67 @@
       icon: 'receipt',
       tone: 'blue',
       title: 'Riwayat Transaksi Tidak Ditemukan',
-      desc: 'Tidak ada transaksi penjualan yang cocok dengan filter kasir atau periode tanggal ini.',
+      desc: 'Tidak ada transaksi penjualan yang cocok dengan filter atau periode tanggal ini.',
       actionLabel: 'Reset Filter Pencarian',
       actionOnClick: 'window.resetPosHistFilters()',
       colspan: seeCost ? 9 : 8
     });
 
-    return { summaryHtml, rowsHtml, activeNominal, activeNetNominal, activeLaba, activeCount: activeSubset.length };
+    const mobileCardsHtml = visibleSales.map((p) => {
+      const m = buildMeta(p);
+      return `<article class="ons-pos-hist-card ${m.ret.isFullRetur ? 'is-retur' : ''}" onclick="window.openPosDetailItemsModal('${m.safeInvJs}')">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <button type="button" onclick="event.stopPropagation();window.openPosDetailItemsModal('${m.safeInvJs}')" class="font-mono-num text-sm font-extrabold text-left break-all ${m.ret.isFullRetur ? 'text-rose-700 dark:text-rose-300' : 'text-blue-700 dark:text-sky-400'}">${S().esc(p.no_invoice)}</button>
+            <div class="text-xs font-mono-num text-slate-500 dark:text-slate-400 mt-0.5">${S().formatTgl(p.tanggal, true)} &bull; ${S().esc(p.channel || 'Offline')}</div>
+          </div>
+          <div class="flex flex-col items-end gap-1 shrink-0">
+            <span class="badge-bpom ${m.statusCls}">${m.statusLabel}</span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold ${m.metodeCls}">${S().esc(p.metode_bayar || 'TUNAI')}</span>
+          </div>
+        </div>
+        <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-slate-900 dark:text-slate-100 truncate">${S().esc(m.customerLabel)}</span>
+            <span class="text-slate-500 dark:text-slate-400 shrink-0">Kasir: ${S().esc(p.kasir_id || '-')}</span>
+          </div>
+          <div class="text-slate-600 dark:text-slate-300 truncate">${m.itemPreview}</div>
+          ${m.ret.hasReturHistory ? `<div class="ons-retur-trace-pill">
+            <b class="${m.ret.isFullRetur ? 'text-rose-700 dark:text-rose-300' : 'text-amber-700 dark:text-amber-300'}">${m.ret.isPartialRetur ? 'Retur Sebagian' : 'Retur'}: ${S().esc(m.ret.authorizer)}</b> &bull; ${S().esc(m.ret.alasan)}
+          </div>` : ''}
+        </div>
+        <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div>
+            ${m.ret.isFullRetur
+              ? `<div class="font-mono-num text-sm font-extrabold text-rose-600 dark:text-rose-400">-${S().rp(p.grand_total)}</div>`
+              : `<div class="font-mono-num text-sm font-extrabold text-slate-900 dark:text-white">${S().rp(p.grand_total)}</div>`}
+            ${seeCost && !m.ret.isFullRetur ? `<div class="text-xs font-mono-num ${m.trxLaba >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600'} font-semibold">Laba ${m.trxLaba >= 0 ? '+' : ''}${S().rp(m.trxLaba)}${m.trxHpp > 0 ? ` (${m.trxMarginPct}%)` : ''}</div>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+            <button type="button" onclick="window.openPosReprintModal('${m.safeInvJs}')" class="ons-btn ${m.ret.isFullRetur ? 'ons-btn-ghost' : 'ons-btn-primary'} text-xs px-3 py-1.5 rounded-lg font-bold">${m.ret.isFullRetur ? 'Nota Void' : 'Struk'}</button>
+            <button type="button" onclick="window.openPosDetailItemsModal('${m.safeInvJs}')" class="ons-btn ons-btn-ghost text-xs px-2.5 py-1.5 rounded-lg font-semibold border border-slate-200 dark:border-slate-700">${m.ret.isFullRetur ? 'Bukti' : 'Rincian'}</button>
+            <div class="ons-dd-wrap">
+              <button type="button" class="ons-btn ons-btn-ghost ons-btn-icon rounded-lg border border-slate-200 dark:border-slate-700" aria-label="Aksi lainnya untuk ${S().esc(p.no_invoice)}" onclick="window.toggleOnsDropdown(this, event)">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+              </button>
+              <div class="ons-dd-items hidden" role="menu">
+                <button type="button" class="ons-dd-item" role="menuitem" onclick="window.printFakturPenjualanA4('${m.safeInvJs}')">Cetak Faktur A4</button>
+                ${!m.ret.isFullRetur ? `<button type="button" class="ons-dd-item text-rose-600 dark:text-rose-400" role="menuitem" onclick="window.openPosVoidReturnModal('${m.safeInvJs}', ${Number(p.grand_total || 0)})">Retur / Void PIN</button>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>`;
+    }).join('') || `<div class="ons-card p-6 text-center space-y-2.5">
+      <div class="text-sm font-bold text-slate-900 dark:text-slate-100">Riwayat Transaksi Tidak Ditemukan</div>
+      <div class="text-xs text-slate-500 dark:text-slate-400">Tidak ada transaksi yang cocok dengan filter atau periode tanggal ini.</div>
+      <button type="button" onclick="window.resetPosHistFilters()" class="ons-btn ons-btn-primary text-xs font-bold">Reset Filter Pencarian</button>
+    </div>`;
+
+    return { summaryHtml, rowsHtml, mobileCardsHtml, activeNominal, activeNetNominal, activeLaba, activeCount: activeSubset.length };
   }
 
-  function _syncPosHistoryDomOnly() {
+  function _syncPosHistoryDomOnly(syncInputVal) {
     const tbody = document.getElementById('posHistoryTableBody');
     if (!tbody) {
       global.renderActiveView();
@@ -5998,8 +6080,10 @@
     }
     const st = S().AppState;
     const { filtered } = _getFilteredPosHistoryRows(st);
-    const { summaryHtml, rowsHtml, activeNominal, activeLaba, activeCount } = _renderPosHistorySummaryAndRowsHtml(st, filtered);
+    const { summaryHtml, rowsHtml, mobileCardsHtml, activeNominal, activeLaba, activeCount } = _renderPosHistorySummaryAndRowsHtml(st, filtered);
     tbody.innerHTML = rowsHtml;
+    const mobBody = document.getElementById('posHistoryMobileBody');
+    if (mobBody) mobBody.innerHTML = mobileCardsHtml;
     const sumEl = document.getElementById('posHistorySummaryLine');
     if (sumEl) sumEl.innerHTML = summaryHtml;
     const totEl = document.getElementById('posRekapTotalSales');
@@ -6010,14 +6094,17 @@
     if (cntEl) cntEl.textContent = `${activeCount} transaksi`;
     const clrBtn = document.getElementById('posHistClearBtn');
     if (clrBtn) clrBtn.classList.toggle('hidden', !posHistQ.trim());
+    if (syncInputVal) {
+      const inpEl = document.getElementById('posHistSearchInp');
+      if (inpEl && inpEl.value !== posHistQ) inpEl.value = posHistQ;
+    }
   }
 
   function renderPosHistoryView(st, subTabHeader) {
     const seeCost = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const { periodRows, filtered: filteredSales } = _getFilteredPosHistoryRows(st);
-    const { summaryHtml, rowsHtml, activeNominal, activeNetNominal, activeLaba, activeCount } = _renderPosHistorySummaryAndRowsHtml(st, filteredSales);
+    const { summaryHtml, rowsHtml, mobileCardsHtml, activeNominal, activeNetNominal, activeLaba, activeCount } = _renderPosHistorySummaryAndRowsHtml(st, filteredSales);
     const ds = buildPosDailySummaryStats(st.penjualan, seeCost);
-    const filteredMarginPct = activeNetNominal > 0 ? Math.round((activeLaba / activeNetNominal) * 1000) / 10 : 0;
     const avgBasketToday = ds.countToday > 0 ? Math.round(ds.omzetToday / ds.countToday) : 0;
 
     const allReturRows = (st.penjualan || []).filter((p) => p && sameCabang_(p, st.cabangId) && _isCancelledPosTrxStatus(p && p.status_trx));
@@ -6031,62 +6118,74 @@
       <!-- Executive Sub-Hero Banner -->
       <div class="ons-subhero-banner is-penjualan">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3.5">
-            <div class="w-12 h-12 rounded-2xl bg-blue-600/10 text-blue-600 border border-blue-600/20 flex items-center justify-center shrink-0 shadow-sm">
-              <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-11 h-11 rounded-2xl bg-blue-600/10 text-blue-700 dark:text-sky-400 border border-blue-600/20 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
             </div>
-            <div>
-              <h2 class="text-lg sm:text-xl font-extrabold" style="color:var(--ons-text-main)">Daftar Penjualan &amp; Riwayat Struk</h2>
-            </div>
+            <h2 class="text-lg sm:text-xl font-extrabold truncate" style="color:var(--ons-text-main)">Daftar Penjualan &amp; Riwayat Struk</h2>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="window.openPosDraftModal()" class="ons-btn ons-btn-ghost text-xs px-3.5 py-2 font-bold border rounded-xl inline-flex items-center gap-1.5" style="border-color:var(--ons-border-strong)"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg><span>Draft Tertunda (${draftCount})</span></button>
+            <button type="button" onclick="window.openPosDraftModal()" class="ons-btn ons-btn-ghost text-xs px-3.5 py-2 font-bold border rounded-xl inline-flex items-center gap-1.5" style="border-color:var(--ons-border-strong)"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg><span>Draft (${draftCount})</span></button>
             <button type="button" onclick="window.setPosSubTab('kasir')" class="ons-btn ons-btn-primary text-xs px-4 py-2 font-bold rounded-xl shadow-sm">+ Buka Kasir Baru</button>
           </div>
         </div>
       </div>
 
-      <!-- 4 Glance Asset Tiles -->
+      <!-- 4 Glance KPI Tiles -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="ons-glance-tile">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Transaksi Hari Ini</span>
+        <div class="ons-glance-tile ons-pos-hist-kpi">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Transaksi Hari Ini</span>
+            <span class="ons-pos-hist-kpi-ico is-slate" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
+          </div>
           <div class="text-2xl font-black font-mono-num mt-2 tracking-tight" style="color:var(--ons-text-main)">${ds.countToday} <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">nota</span></div>
         </div>
-        <div class="ons-glance-tile">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Omzet Bersih Hari Ini</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-600">${S().rp(ds.omzetToday)}</div>
+        <div class="ons-glance-tile ons-pos-hist-kpi">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Omzet Bersih Hari Ini</span>
+            <span class="ons-pos-hist-kpi-ico is-emerald" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+          </div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-emerald-700 dark:text-emerald-400">${S().rp(ds.omzetToday)}</div>
         </div>
-        <div class="ons-glance-tile">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Tunai / Non-Tunai</span>
+        <div class="ons-glance-tile ons-pos-hist-kpi">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Tunai / Non-Tunai</span>
+            <span class="ons-pos-hist-kpi-ico is-blue" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>
+          </div>
           <div class="text-base sm:text-lg font-black font-mono-num mt-2 text-blue-700 dark:text-sky-400 break-words">${S().rp(ds.tunaiToday)} <span class="text-xs font-bold" style="color:var(--ons-text-soft)">/ ${S().rp(ds.nonTunaiToday)}</span></div>
         </div>
-        ${seeCost ? `<div class="ons-glance-tile">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Laba (Filter Aktif)</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${activeLaba >= 0 ? 'text-emerald-600' : 'text-red-600'}">${S().rp(activeLaba)}</div>
-        </div>` : `<div class="ons-glance-tile">
-          <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Rata-Rata Nilai Nota</span>
-          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600">${S().rp(avgBasketToday)}</div>
+        ${seeCost ? `<div class="ons-glance-tile ons-pos-hist-kpi">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Total Laba (Filter)</span>
+            <span class="ons-pos-hist-kpi-ico ${activeLaba >= 0 ? 'is-emerald' : 'is-rose'}" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg></span>
+          </div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight ${activeLaba >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${S().rp(activeLaba)}</div>
+        </div>` : `<div class="ons-glance-tile ons-pos-hist-kpi">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider" style="color:var(--ons-text-soft)">Rata-Rata Nota</span>
+            <span class="ons-pos-hist-kpi-ico is-amber" aria-hidden="true"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg></span>
+          </div>
+          <div class="text-2xl font-black font-mono-num mt-2 tracking-tight text-amber-600 dark:text-amber-400">${S().rp(avgBasketToday)}</div>
         </div>`}
       </div>
 
-      ${allReturRows.length > 0 ? `<div class="ons-retur-alert-bar text-xs rounded-xl">
-        <div class="flex items-start gap-2.5 min-w-0 flex-1">
-          <span class="ons-retur-stamp shrink-0 mt-0.5">&#8617; PENANDA RETUR</span>
-          <div class="min-w-0">
-            <div class="font-bold text-red-700 dark:text-red-300">Terdapat ${allReturRows.length} transaksi berstatus DIRETUR / VOID (Total nilai balik: <span class="font-mono-num">${S().rp(allReturNominal)}</span>)</div>
-            <div class="text-[11px]" style="color:var(--ons-text-soft)">Setiap nota retur diberi penanda merah khusus, dikecualikan dari omzet aktif, dan stok batch telah dipulihkan otomatis ke gudang.</div>
+      ${allReturRows.length > 0 ? `<div class="ons-retur-alert-bar text-xs rounded-xl flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <span class="ons-retur-stamp shrink-0">&#8617; RETUR / VOID</span>
+          <div class="font-semibold text-rose-800 dark:text-rose-200 min-w-0">
+            <b>${allReturRows.length} transaksi</b> berstatus Void/Retur (<span class="font-mono-num">${S().rp(allReturNominal)}</span>) &mdash; dikecualikan dari omzet &amp; stok FEFO dipulihkan.
           </div>
         </div>
         ${posHistFilter === 'RETUR'
-          ? `<button type="button" onclick="window.setPosHistFilter('SEMUA')" class="ons-btn ons-btn-ghost text-xs shrink-0 rounded-lg">Tampilkan Semua Transaksi</button>`
-          : `<button type="button" onclick="window.setPosHistFilter('RETUR')" class="ons-btn ons-btn-danger text-xs shrink-0 rounded-lg">Filter Hanya Retur (${allReturRows.length}) &rarr;</button>`}
+          ? `<button type="button" onclick="window.setPosHistFilter('SEMUA')" class="ons-btn ons-btn-ghost text-xs shrink-0 rounded-lg font-bold">Tampilkan Semua</button>`
+          : `<button type="button" onclick="window.setPosHistFilter('RETUR')" class="ons-btn ons-btn-danger text-xs shrink-0 rounded-lg font-bold">Lihat Retur (${allReturRows.length})</button>`}
       </div>` : ''}
 
       <div class="ons-card p-4 sm:p-5 space-y-3.5 rounded-2xl shadow-sm">
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div class="flex flex-wrap items-end gap-2.5 flex-1 w-full lg:w-auto">
             <div class="w-full sm:w-auto">
-              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Pilihan Data</label>
+              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Status Data</label>
               <select aria-label="Pilihan Data Penjualan" class="ons-select text-xs min-h-[40px] py-1.5 w-full sm:w-44 rounded-xl" onchange="window.setPosHistFilter(this.value)">
                 ${[
                   { id: 'SEMUA', lbl: `Semua Transaksi (${periodRows.length})` },
@@ -6097,14 +6196,15 @@
               </select>
             </div>
             <div class="w-full sm:flex-1 sm:max-w-xs">
-              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Cari Data Penjualan</label>
+              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Cari Transaksi</label>
               <div class="relative">
-                <input id="posHistSearchInp" class="ons-input text-xs min-h-[40px] py-1.5 pr-8 rounded-xl w-full" placeholder="Cari No. Struk, Pelanggan, Kasir, Obat..." value="${S().esc(posHistQ)}" oninput="window.setPosHistQ(this.value)"/>
-                <button id="posHistClearBtn" type="button" onclick="window.setPosHistQ('')" aria-label="Bersihkan pencarian" class="${posHistQ.trim() ? '' : 'hidden '}absolute right-2.5 top-1/2 -translate-y-1/2 text-sm px-1 font-bold text-slate-400 hover:text-slate-600">&times;</button>
+                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="posHistSearchInp" class="ons-input text-xs min-h-[40px] py-1.5 pl-9 pr-8 rounded-xl w-full" placeholder="Cari No. Struk, Pelanggan, Kasir, Obat..." value="${S().esc(posHistQ)}" oninput="window.setPosHistQ(this.value)"/>
+                <button id="posHistClearBtn" type="button" onclick="window.setPosHistQ('', true)" aria-label="Bersihkan pencarian" class="${posHistQ.trim() ? '' : 'hidden '}absolute right-2.5 top-1/2 -translate-y-1/2 text-base leading-none px-1 font-bold text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">&times;</button>
               </div>
             </div>
             <div class="w-full sm:w-auto">
-              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Metode Pembayaran</label>
+              <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Metode Bayar</label>
               <select aria-label="Filter metode pembayaran" class="ons-select text-xs min-h-[40px] py-1.5 w-full sm:w-36 rounded-xl" onchange="window.setPosHistMethod(this.value)">
                 ${[
                   { id: 'SEMUA', lbl: 'Semua Metode' },
@@ -6123,7 +6223,7 @@
               <label class="text-xs font-bold block mb-1" style="color:var(--ons-text-soft)">Rentang Tanggal</label>
               <div class="flex items-center gap-1.5 w-full sm:w-auto">
                 <input id="posHistDateStart" type="date" value="${S().esc(posHistStart)}" onchange="window.setPosHistDateRange(this.value, document.getElementById('posHistDateEnd')?.value)" class="ons-input text-xs min-h-[40px] py-1.5 flex-1 sm:w-36 font-mono-num rounded-xl"/>
-                <span class="text-xs text-slate-400">-</span>
+                <span class="text-xs text-slate-400">&ndash;</span>
                 <input id="posHistDateEnd" type="date" value="${S().esc(posHistEnd)}" onchange="window.setPosHistDateRange(document.getElementById('posHistDateStart')?.value, this.value)" class="ons-input text-xs min-h-[40px] py-1.5 flex-1 sm:w-36 font-mono-num rounded-xl"/>
               </div>
             </div>
@@ -6137,11 +6237,11 @@
                 <button type="button" onclick="window.exportPosHistoryExcel('pdf')" class="ons-float-item"><svg class="w-3.5 h-3.5 shrink-0 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg><span>Export PDF</span></button>
               </div>
             </div>` : ''}
-            <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-primary text-xs min-h-[40px] px-3.5 rounded-xl">Segarkan</button>
+            <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-primary text-xs min-h-[40px] px-3.5 rounded-xl font-bold">Segarkan</button>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t" style="border-color:var(--ons-border)">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t" style="border-color:var(--ons-border)">
           <div class="flex flex-wrap items-center gap-1.5">
             ${[
               { id: 'ALL', lbl: 'Semua Waktu' },
@@ -6149,46 +6249,49 @@
               { id: '7D', lbl: '7 Hari' },
               { id: '30D', lbl: '30 Hari' }
             ].map((pr) => `<button type="button" onclick="window.setPosHistPeriod('${pr.id}')" class="ons-pos-chip ${!posHistStart && !posHistEnd && posHistPeriod === pr.id ? 'is-active' : ''}">${pr.lbl}</button>`).join('')}
-            ${(posHistStart || posHistEnd || posHistFilter !== 'SEMUA' || posHistMethod !== 'SEMUA' || posHistQ) ? `<button type="button" onclick="window.resetPosHistFilters()" class="ons-pos-chip text-red-600 border-red-400">Reset Filter</button>` : ''}
+            <span class="hidden sm:inline-block h-4 bg-slate-200 dark:bg-slate-700 mx-1" style="width:1px" aria-hidden="true"></span>
+            ${[
+              { id: 'LUNAS', lbl: 'Lunas' },
+              { id: 'BELUM_LUNAS', lbl: 'Tempo' },
+              { id: 'RETUR', lbl: 'Retur/Void' }
+            ].map((stP) => `<button type="button" onclick="window.setPosHistFilter('${posHistFilter === stP.id ? 'SEMUA' : stP.id}')" class="ons-pos-chip ${posHistFilter === stP.id ? 'is-active' : ''}">${stP.lbl}</button>`).join('')}
+            ${(posHistStart || posHistEnd || posHistFilter !== 'SEMUA' || posHistMethod !== 'SEMUA' || posHistQ) ? `<button type="button" onclick="window.resetPosHistFilters()" class="ons-pos-chip text-rose-600 dark:text-rose-400 border-rose-300 dark:border-rose-700">Reset Filter</button>` : ''}
           </div>
         </div>
 
         <div id="posHistorySummaryLine">${summaryHtml}</div>
 
-        <div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
+        <div class="ons-pos-hist-desktop-wrap ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
           <table class="ons-table ons-table-sticky-col">
-            <thead><tr><th>No.</th><th>Tanggal</th><th>No. Struk</th><th>Pelanggan</th><th>Produk</th><th>Total Penjualan</th>${seeCost ? '<th>Laba</th>' : ''}<th>Status</th><th>Aksi</th></tr></thead>
+            <thead><tr><th class="w-12">No.</th><th>Tanggal</th><th>No. Struk</th><th>Pelanggan</th><th>Produk</th><th class="text-right">Total Penjualan</th>${seeCost ? '<th class="text-right">Laba &amp; Margin</th>' : ''}<th>Status</th><th class="text-right">Aksi</th></tr></thead>
             <tbody id="posHistoryTableBody">${rowsHtml}</tbody>
           </table>
         </div>
+        <div id="posHistoryMobileBody" class="ons-pos-hist-mobile-wrap">${mobileCardsHtml}</div>
       </div>
 
       <div class="ons-pos-rekap-foot text-xs rounded-2xl shadow-sm">
         <button type="button" onclick="window.togglePosRekapFoot()" class="w-full flex items-center justify-between text-left font-extrabold text-sm" style="color:var(--ons-primary)">
-          <div class="flex items-center gap-2">
-            <span>Rekap dari ${S().esc(rekapRangeTxt)}</span>
-            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-600">Ringkasan</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span>Rekap ${S().esc(rekapRangeTxt)}</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-500/10 text-blue-700 dark:text-sky-300">Ringkasan</span>
           </div>
           <span aria-hidden="true">${posRekapExpanded ? '&#9650;' : '&#9660;'}</span>
         </button>
-        ${posRekapExpanded ? `<div class="grid grid-cols-1 ${seeCost ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4 pt-3.5 mt-2.5 border-t" style="border-color:var(--ons-border)">
-          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-500/5">
-            <span style="color:var(--ons-text-soft)">Total Penjualan</span>
-            <span id="posRekapTotalSales" class="font-mono-num font-extrabold text-sm text-emerald-600">${S().rp(activeNominal)}</span>
+        ${posRekapExpanded ? `<div class="grid grid-cols-1 ${seeCost ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3 pt-3.5 mt-2.5 border-t" style="border-color:var(--ons-border)">
+          <div class="ons-pos-hist-rekap-tile">
+            <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Total Penjualan</span>
+            <span id="posRekapTotalSales" class="font-mono-num font-extrabold text-base text-emerald-700 dark:text-emerald-400">${S().rp(activeNominal)}</span>
           </div>
-          ${seeCost ? `<div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-500/5">
-            <span style="color:var(--ons-text-soft)">Total Laba</span>
-            <span id="posRekapTotalLaba" class="font-mono-num font-extrabold text-sm ${activeLaba >= 0 ? 'text-blue-600 dark:text-blue-400' : 'text-red-600'}">${S().rp(activeLaba)}</span>
+          ${seeCost ? `<div class="ons-pos-hist-rekap-tile">
+            <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Total Laba</span>
+            <span id="posRekapTotalLaba" class="font-mono-num font-extrabold text-base ${activeLaba >= 0 ? 'text-blue-700 dark:text-sky-400' : 'text-rose-600 dark:text-rose-400'}">${S().rp(activeLaba)}</span>
           </div>` : ''}
-          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-500/5">
-            <div>
-              <div style="color:var(--ons-text-soft)">Jumlah Transaksi Penjualan</div>
-              <div class="text-[10px] italic" style="color:var(--ons-text-soft)">*Tidak termasuk data retur penuh</div>
-            </div>
-            <span id="posRekapCountSales" class="font-mono-num font-extrabold text-sm">${activeCount} transaksi</span>
+          <div class="ons-pos-hist-rekap-tile">
+            <span class="text-xs font-semibold" style="color:var(--ons-text-soft)">Jumlah Transaksi Aktif</span>
+            <span id="posRekapCountSales" class="font-mono-num font-extrabold text-base text-slate-900 dark:text-white">${activeCount} transaksi</span>
           </div>
-        </div>
-        <div class="text-[10px] italic mt-2.5 pt-2 border-t" style="color:var(--ons-text-soft);border-color:var(--ons-border)">*Rekap dihitung berdasarkan filter tanggal, filter data yang aktif, dan kata kunci pencarian.</div>` : ''}
+        </div>` : ''}
       </div>
     </div>`;
   }
@@ -7069,7 +7172,7 @@
     global.renderActiveView();
     if (typeof global.syncNavHighlight === 'function') global.syncNavHighlight();
   };
-  global.setPosHistQ = (v) => { posHistQ = v || ''; _syncPosHistoryDomOnly(); };
+  global.setPosHistQ = (v, syncInputVal) => { posHistQ = v || ''; _syncPosHistoryDomOnly(Boolean(syncInputVal)); };
   global.setPosHistFilter = (v) => {
     const val = String(v || 'SEMUA').toUpperCase();
     if (['TUNAI', 'QRIS', 'TRANSFER', 'SPLIT', 'PIUTANG'].includes(val)) {

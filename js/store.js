@@ -5554,7 +5554,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.184.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -6479,6 +6479,10 @@ window.onsPromptDialog = function(opts) {
     const message = config.message || '';
     const defaultValue = config.defaultValue || '';
     const placeholder = config.placeholder || 'Ketik di sini...';
+    const inputType = config.inputType || 'text';
+    const inputMode = config.inputMode ? ` inputmode="${esc(config.inputMode)}"` : '';
+    const maxLen = config.maxLength ? ` maxlength="${Number(config.maxLength)}"` : '';
+    const autoComp = inputType === 'password' ? ' autocomplete="off"' : '';
     const cancelText = config.cancelText || 'Batal';
     const confirmText = config.confirmText || 'Lanjutkan';
     const isDanger = config.tone === 'danger';
@@ -6495,7 +6499,7 @@ window.onsPromptDialog = function(opts) {
         <div style="margin-bottom:1.1rem">
           <h3 style="font-size:1.08rem;font-weight:800;margin:0 0 0.4rem;color:var(--ons-text-main,#0f172a)">${esc(title)}</h3>
           ${message ? `<p style="color:var(--ons-text-soft,#475569);font-size:0.84rem;margin:0 0 0.85rem;line-height:1.5">${message}</p>` : ''}
-          <input id="ons-prompt-input" type="text" class="ons-input w-full text-sm" value="${esc(defaultValue)}" placeholder="${esc(placeholder)}"/>
+          <input id="ons-prompt-input" type="${esc(inputType)}"${inputMode}${maxLen}${autoComp} class="ons-input w-full text-sm${inputType === 'password' ? ' font-mono-num tracking-widest' : ''}" value="${esc(defaultValue)}" placeholder="${esc(placeholder)}"/>
         </div>
         <div style="display:flex;gap:0.75rem;align-items:center">
           <button type="button" id="ons-prompt-cancel" class="ons-confirm-btn-no">${esc(cancelText)}</button>

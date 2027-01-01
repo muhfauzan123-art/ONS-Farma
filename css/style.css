@@ -3174,7 +3174,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.184.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.185.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12758,7 +12758,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.184.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.185.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12797,7 +12797,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.184.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.185.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13229,4 +13229,439 @@ html.dark #mainViewSlot .ons-select:focus {
   border-color: #60A5FA !important;
   box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.18) !important;
   outline: none;
+}
+
+/* ==========================================================================
+   SURAT PESANAN STUDIO UPGRADE (Live Split Preview, Mobile Cards, Batch & Zoom)
+   ========================================================================== */
+.ons-sp-desktop-wrap {
+  display: block;
+}
+.ons-sp-mobile-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+@media (max-width: 767.98px) {
+  .ons-sp-desktop-wrap {
+    display: none;
+  }
+  .ons-sp-mobile-wrap {
+    display: flex;
+  }
+}
+.ons-sp-mobile-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  box-shadow: 0 2px 8px -3px rgba(15, 23, 42, 0.08);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ons-sp-mobile-card:hover,
+.ons-sp-mobile-card.is-selected {
+  border-color: #2563EB;
+  box-shadow: 0 4px 12px -3px rgba(37, 99, 235, 0.16);
+}
+html.dark .ons-sp-mobile-card {
+  background: #111827;
+  border-color: rgba(51, 65, 85, 0.85);
+}
+html.dark .ons-sp-mobile-card:hover,
+html.dark .ons-sp-mobile-card.is-selected {
+  border-color: #60A5FA;
+}
+
+/* Create/Edit SP Live Split Preview */
+.ons-sp-create-body {
+  padding: 0.9rem clamp(0.75rem, 1.8vw, 1.25rem) !important;
+}
+.ons-sp-create-mobtabs {
+  display: none;
+  gap: 0.45rem;
+  padding: 0.55rem 0.9rem;
+  background: #F1F5F9;
+  border-bottom: 1px solid #E2E8F0;
+}
+html.dark .ons-sp-create-mobtabs {
+  background: #0F172A;
+  border-bottom-color: #1E293B;
+}
+.ons-sp-create-mobtab {
+  flex: 1 1 0;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.ons-sp-create-mobtab.is-active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+html.dark .ons-sp-create-mobtab {
+  background: #1E293B;
+  border-color: #334155;
+  color: #CBD5E1;
+}
+html.dark .ons-sp-create-mobtab.is-active {
+  background: #2563EB;
+  border-color: #3B82F6;
+  color: #FFFFFF;
+}
+.ons-sp-create-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(380px, 0.92fr);
+  gap: 1rem;
+  align-items: start;
+}
+.ons-sp-create-split.is-preview-closed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ons-sp-create-preview-pane {
+  position: sticky;
+  top: 0;
+  background: #E2E8F0;
+  border: 1px solid #CBD5E1;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 170px);
+}
+.ons-sp-create-preview-pane.is-desktop-hidden {
+  display: none;
+}
+html.dark .ons-sp-create-preview-pane {
+  background: #0F172A;
+  border-color: #334155;
+}
+.ons-sp-create-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  background: #FFFFFF;
+  border-bottom: 1px solid #E2E8F0;
+}
+html.dark .ons-sp-create-preview-head {
+  background: #111827;
+  border-bottom-color: #1E293B;
+}
+.ons-sp-create-preview-stage {
+  overflow: auto;
+  padding: 0.75rem;
+  display: flex;
+  justify-content: center;
+}
+.ons-sp-live-paper-scale {
+  width: 100%;
+  min-width: 0;
+}
+.ons-sp-live-paper-scale #spA4PaperSheet {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: auto !important;
+  padding: 16px 18px !important;
+  box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.18) !important;
+  border-radius: 6px;
+}
+@media (max-width: 1023.98px) {
+  .ons-sp-create-mobtabs {
+    display: flex;
+  }
+  .ons-sp-create-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ons-sp-create-preview-pane {
+    position: static;
+    max-height: none;
+  }
+  .ons-sp-create-preview-pane.is-desktop-hidden {
+    display: flex;
+  }
+  #spCreateFormPane.is-mobile-hidden,
+  #spCreatePreviewPane.is-mobile-hidden {
+    display: none !important;
+  }
+}
+
+/* Preview Studio: Multi-SP Batch Switcher & Zoom Stage */
+.ons-sp-batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem clamp(0.75rem, 2vw, 1.35rem);
+  background: #EFF6FF;
+  border-bottom: 1px solid #BFDBFE;
+}
+html.dark .ons-sp-batch-bar {
+  background: rgba(30, 58, 138, 0.25);
+  border-bottom-color: rgba(59, 130, 246, 0.35);
+}
+.ons-sp-batch-chips {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  overflow-x: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+.ons-sp-batch-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid #BFDBFE;
+  background: #FFFFFF;
+  color: #1E3A8A;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.ons-sp-batch-chip.is-active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+html.dark .ons-sp-batch-chip {
+  background: #1E293B;
+  border-color: #334155;
+  color: #E2E8F0;
+}
+html.dark .ons-sp-batch-chip.is-active {
+  background: #2563EB;
+  border-color: #3B82F6;
+  color: #FFFFFF;
+}
+.ons-sp-zoom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.4rem clamp(0.75rem, 2vw, 1.35rem);
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+}
+html.dark .ons-sp-zoom-bar {
+  background: #0F172A;
+  border-bottom-color: #1E293B;
+}
+.ons-sp-zoom-btn {
+  padding: 0.25rem 0.6rem;
+  min-height: 30px;
+  border-radius: 8px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ons-sp-zoom-btn.is-active {
+  background: #0F172A;
+  border-color: #0F172A;
+  color: #FFFFFF;
+}
+html.dark .ons-sp-zoom-btn {
+  background: #1E293B;
+  border-color: #334155;
+  color: #CBD5E1;
+}
+html.dark .ons-sp-zoom-btn.is-active {
+  background: #2563EB;
+  border-color: #3B82F6;
+  color: #FFFFFF;
+}
+.ons-sp-paper-stage {
+  width: 100%;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  min-width: 0;
+}
+.ons-sp-paper-zoom {
+  width: 100%;
+  margin: 0 auto;
+  min-width: 0;
+}
+.ons-sp-paper-zoom[data-sp-zoom="FIT"] #spA4PaperSheet {
+  max-width: min(794px, 100%);
+}
+.ons-sp-page-block {
+  width: 100%;
+}
+.ons-sp-page-chip {
+  max-width: 794px;
+  margin: 0 auto 6px auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #0F172A;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  width: fit-content;
+}
+@media print {
+  .ons-sp-batch-bar,
+  .ons-sp-zoom-bar,
+  .ons-sp-page-chip,
+  .ons-sp-create-mobtabs {
+    display: none !important;
+  }
+  .ons-sp-paper-stage,
+  .ons-sp-paper-zoom {
+    overflow: visible !important;
+    transform: none !important;
+    width: auto !important;
+    margin: 0 !important;
+  }
+  .ons-sp-page-block {
+    margin-bottom: 0 !important;
+  }
+}
+
+/* ==========================================================================
+   RIWAYAT TRANSAKSI POS (Desktop Table, Mobile Cards, Summary Strip & KPIs)
+   ========================================================================== */
+.ons-pos-hist-desktop-wrap {
+  display: block;
+}
+.ons-pos-hist-mobile-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+@media (max-width: 767.98px) {
+  .ons-pos-hist-desktop-wrap {
+    display: none;
+  }
+  .ons-pos-hist-mobile-wrap {
+    display: flex;
+  }
+}
+.ons-pos-hist-kpi-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ons-pos-hist-kpi-ico.is-slate { background: #F1F5F9; color: #334155; }
+.ons-pos-hist-kpi-ico.is-emerald { background: #ECFDF5; color: #047857; }
+.ons-pos-hist-kpi-ico.is-blue { background: #EFF6FF; color: #1D4ED8; }
+.ons-pos-hist-kpi-ico.is-amber { background: #FFFBEB; color: #B45309; }
+.ons-pos-hist-kpi-ico.is-rose { background: #FFF1F2; color: #BE123C; }
+html.dark .ons-pos-hist-kpi-ico.is-slate { background: rgba(51, 65, 85, 0.55); color: #E2E8F0; }
+html.dark .ons-pos-hist-kpi-ico.is-emerald { background: rgba(6, 78, 59, 0.45); color: #6EE7B7; }
+html.dark .ons-pos-hist-kpi-ico.is-blue { background: rgba(30, 58, 138, 0.45); color: #93C5FD; }
+html.dark .ons-pos-hist-kpi-ico.is-amber { background: rgba(120, 53, 15, 0.45); color: #FCD34D; }
+html.dark .ons-pos-hist-kpi-ico.is-rose { background: rgba(136, 19, 55, 0.45); color: #FDA4AF; }
+.ons-pos-hist-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  font-size: 12.5px;
+}
+html.dark .ons-pos-hist-summary {
+  background: #0F172A;
+  border-color: rgba(51, 65, 85, 0.8);
+}
+.ons-pos-hist-sum-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+.ons-pos-hist-sum-lbl {
+  color: #64748B;
+  font-weight: 600;
+}
+html.dark .ons-pos-hist-sum-lbl {
+  color: #94A3B8;
+}
+.ons-pos-hist-margin-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ons-pos-hist-margin-pill.is-pos {
+  background: #ECFDF5;
+  color: #047857;
+}
+.ons-pos-hist-margin-pill.is-neg {
+  background: #FFF1F2;
+  color: #BE123C;
+}
+html.dark .ons-pos-hist-margin-pill.is-pos {
+  background: rgba(6, 78, 59, 0.45);
+  color: #6EE7B7;
+}
+html.dark .ons-pos-hist-margin-pill.is-neg {
+  background: rgba(136, 19, 55, 0.45);
+  color: #FDA4AF;
+}
+.ons-pos-hist-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  box-shadow: 0 2px 8px -3px rgba(15, 23, 42, 0.08);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ons-pos-hist-card:hover {
+  border-color: #2563EB;
+  box-shadow: 0 4px 12px -3px rgba(37, 99, 235, 0.14);
+}
+.ons-pos-hist-card.is-retur {
+  background: #FFF1F2;
+  border-color: #FECDD3;
+}
+html.dark .ons-pos-hist-card {
+  background: #111827;
+  border-color: rgba(51, 65, 85, 0.85);
+}
+html.dark .ons-pos-hist-card:hover {
+  border-color: #60A5FA;
+}
+html.dark .ons-pos-hist-card.is-retur {
+  background: rgba(136, 19, 55, 0.2);
+  border-color: rgba(244, 63, 94, 0.35);
+}
+.ons-pos-hist-rekap-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: 12px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+}
+html.dark .ons-pos-hist-rekap-tile {
+  background: #162033;
+  border-color: rgba(51, 65, 85, 0.78);
 }

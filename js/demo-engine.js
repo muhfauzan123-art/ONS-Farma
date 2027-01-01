@@ -252,9 +252,9 @@
         { id_batch: 'BTH-106', cabang_id: 'ONS-01', id_obat: 'OBT-006', no_batch: 'COD-2608K', tgl_kadaluarsa: addDays(290), qty_sisa: 40, qty_karantina: 0, hpp_beli: 2300, no_faktur_pbf: 'FK-KFT-1904', status_batch: 'AKTIF' }
       ],
       supplier_pbf: [
-        { id_pbf: 'PBF-01', nama_pbf: 'PT Bina San Prima', kode_cdob: 'CDOB-3578-011', npwp_pbf: '01.302.441.2-091.000', kontak_wa: '628113400111', email_pbf: 'order@bsp.co.id', lead_time_hari: 1, termin_hari: 30, skor_sla: 96, status_pbf: 'AKTIF' },
-        { id_pbf: 'PBF-02', nama_pbf: 'PT Enseval Putera Megatrading', kode_cdob: 'CDOB-3578-002', npwp_pbf: '01.300.119.8-054.000', kontak_wa: '628113400222', email_pbf: 'cs@enseval.com', lead_time_hari: 2, termin_hari: 45, skor_sla: 94, status_pbf: 'AKTIF' },
-        { id_pbf: 'PBF-03', nama_pbf: 'PT Kimia Farma Trading & Dist', kode_cdob: 'CDOB-0001-KFTD', npwp_pbf: '01.001.662.1-093.000', kontak_wa: '628113400333', email_pbf: 'order@kftd.co.id', lead_time_hari: 2, termin_hari: 30, skor_sla: 98, status_pbf: 'AKTIF' }
+        { id_pbf: 'PBF-01', nama_pbf: 'PT Bina San Prima', kode_cdob: 'CDOB-3578-011', npwp_pbf: '01.302.441.2-091.000', kontak_wa: '628113400111', email_pbf: 'order@bsp.co.id', alamat_pbf: 'Jl. Rungkut Industri III No. 45, Surabaya', lead_time_hari: 1, termin_hari: 30, skor_sla: 96, status_pbf: 'AKTIF' },
+        { id_pbf: 'PBF-02', nama_pbf: 'PT Enseval Putera Megatrading', kode_cdob: 'CDOB-3578-002', npwp_pbf: '01.300.119.8-054.000', kontak_wa: '628113400222', email_pbf: 'cs@enseval.com', alamat_pbf: 'Jl. Pulo Lentut No. 10, Kawasan Industri Pulogadung, Jakarta', lead_time_hari: 2, termin_hari: 45, skor_sla: 94, status_pbf: 'AKTIF' },
+        { id_pbf: 'PBF-03', nama_pbf: 'PT Kimia Farma Trading & Dist', kode_cdob: 'CDOB-0001-KFTD', npwp_pbf: '01.001.662.1-093.000', kontak_wa: '628113400333', email_pbf: 'order@kftd.co.id', alamat_pbf: 'Jl. Budi Utomo No. 1, Jakarta Pusat', lead_time_hari: 2, termin_hari: 30, skor_sla: 98, status_pbf: 'AKTIF' }
       ],
       members: [
         { id_member: 'MBR-001', nama_pasien: 'Tn. Bambang Suryono', no_hp: '6281234567801', tgl_lahir: '1965-04-19', alergi_list: 'Penisilin', penyakit_kronis: 'Hipertensi + Jantung', program_prb: 'MEMBER_RUTIN', obat_rutin_ids: 'OBT-005', tgl_habis_obat: addDays(3), tgl_reminder_berikut: addDays(0), poin_loyalitas: 245, riwayat_skrining_json: '[]' },
@@ -2873,7 +2873,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.184.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -3586,7 +3586,7 @@
         branch_stock_compare: hasBootPerm('gudang:transfer') ? _computeBranchCompareDemo(db, '') : null,
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.184.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.185.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -5242,6 +5242,7 @@
         npwp_pbf: d.npwp_pbf || '-',
         kontak_wa: d.kontak_wa || '',
         email_pbf: d.email_pbf || '',
+        alamat_pbf: String(d.alamat_pbf || d.alamat || '').trim(),
         lead_time_hari: Math.max(1, Number(d.lead_time_hari || 3)),
         termin_hari: Math.max(0, Number(d.termin_hari !== undefined ? d.termin_hari : 30)),
         skor_sla: Math.min(100, Math.max(0, Number(d.skor_sla !== undefined ? d.skor_sla : 95))),
@@ -5412,6 +5413,7 @@
       if (!isUpdate) db.doc_counter = (db.doc_counter || 13) + 1;
       const noSp = String(d.no_sp || (existing && existing.no_sp) || ('SP/' + String(db.doc_counter).padStart(4, '0') + '/ONS/' + witaToday.slice(5, 7) + '/' + witaToday.slice(0, 4))).trim();
       const namaPbf = (pbf && pbf.nama_pbf) || reqPbfName || reqPbfId;
+      const alamatPbf = String(d.alamat_pbf || (pbf && (pbf.alamat_pbf || pbf.alamat)) || (existing && existing.alamat_pbf) || '').trim();
       const golSp = String(d.golongan_sp || (existing && existing.golongan_sp) || 'REGULER').toUpperCase();
       _assertDemoSpSupvForRegulated(golSp);
 
@@ -5535,6 +5537,7 @@
         existing.cabang_id = spCabang;
         existing.id_pbf = (pbf && pbf.id_pbf) || reqPbfId || '';
         existing.nama_pbf = namaPbf;
+        existing.alamat_pbf = alamatPbf;
         existing.golongan_sp = golSp;
         existing.metode_pembayaran = d.metode_pembayaran !== undefined ? String(d.metode_pembayaran || 'KREDIT').toUpperCase() : (existing.metode_pembayaran || 'KREDIT');
         existing.tgl_jatuh_tempo = d.tgl_jatuh_tempo !== undefined ? String(d.tgl_jatuh_tempo || '') : (existing.tgl_jatuh_tempo || '');
@@ -5560,6 +5563,7 @@
         cabang_id: spCabang,
         id_pbf: (pbf && pbf.id_pbf) || d.id_pbf || '',
         nama_pbf: namaPbf,
+        alamat_pbf: alamatPbf,
         golongan_sp: golSp,
         metode_pembayaran: d.metode_pembayaran || 'KREDIT',
         tgl_jatuh_tempo: d.tgl_jatuh_tempo || '',
