@@ -256,7 +256,7 @@
     const vidEl = () => document.getElementById('onsBarcodeVideo');
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      if (statusEl()) statusEl().textContent = 'Kamera tidak tersedia — gunakan input USB scanner / ketik manual di bawah.';
+      if (statusEl()) statusEl().textContent = 'Kamera tidak tersedia. Gunakan input USB scanner atau ketik manual di bawah.';
       return;
     }
 
@@ -280,7 +280,7 @@
       if (typeof global.BarcodeDetector === 'function') {
         try {
           const detector = new global.BarcodeDetector({ formats: SUPPORTED_FORMATS });
-          if (statusEl()) statusEl().textContent = 'Kamera aktif (Engine Native Cepat) — arahkan ke barcode';
+          if (statusEl()) statusEl().textContent = 'Kamera aktif (Native). Arahkan ke barcode.';
           const scanLoop = async () => {
             if (stopped || !vid) return;
             if (vid.readyState >= 2) {
@@ -306,7 +306,7 @@
         if (stopped || !vid) return;
         const reader = new ZXing.BrowserMultiFormatReader();
         zxingReader = reader;
-        if (statusEl()) statusEl().textContent = 'Kamera aktif (ZXing) — arahkan ke barcode/QR';
+        if (statusEl()) statusEl().textContent = 'Kamera aktif (ZXing). Arahkan ke barcode/QR.';
         zxingControls = await reader.decodeFromStream(stream, vid, (result) => {
           if (result && typeof result.getText === 'function' && result.getText()) {
             handleDetected(result.getText());

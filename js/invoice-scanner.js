@@ -573,7 +573,7 @@
       const vid = document.getElementById('onsCamPreviewVideo');
       const st = document.getElementById('onsCamStatusTxt');
       if (vid) vid.srcObject = stream;
-      if (st) st.textContent = 'Kamera siap — ketuk "Jepret & Scan Faktur"';
+      if (st) st.textContent = 'Kamera siap. Ketuk "Jepret & Scan Faktur".';
     }).catch((err) => {
       if (camModalClosed) return;
       const st = document.getElementById('onsCamStatusTxt');

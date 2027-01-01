@@ -1431,7 +1431,7 @@
       else if (rNum === 4) { defaultRangkapLabel = 'RANGKAP 4: ARSIP RESMI APOTEK PEMESAN'; rangkapBadgeColor = '#047857'; rangkapBgTint = '#ecfdf5'; }
       else { defaultRangkapLabel = 'RANGKAP 1: ASLI UNTUK PEDAGANG BESAR FARMASI (PBF)'; rangkapBadgeColor = '#b91c1c'; rangkapBgTint = '#fef2f2'; }
     } else if (gol === 'PSIKOTROPIKA') {
-      defaultRangkapLabel = 'SURAT PESANAN KHUSUS PSIKOTROPIKA — ARSIP APOTEK & PBF';
+      defaultRangkapLabel = 'SURAT PESANAN KHUSUS PSIKOTROPIKA (ARSIP APOTEK & PBF)';
       rangkapBadgeColor = '#4338ca';
       rangkapBgTint = '#eef2ff';
     } else if (gol === 'PREKURSOR') {
@@ -2073,7 +2073,7 @@
                         ` : `<span class="text-slate-400">-</span>`}
                       </td>
                       <td onclick="event.stopPropagation()" class="text-right">
-                        <button type="button" onclick="window.setSpFilterPbf('${S().escJs(p.id)}');window.setSpViewMode('PESANAN');" class="ons-btn ons-btn-ghost text-[11px] py-1 px-3 rounded-lg font-bold text-blue-600 dark:text-blue-400">Lihat SP PBF Ini &rarr;</button>
+                        <button type="button" onclick="window.setSpFilterPbf('${S().escJs(p.id)}');window.setSpViewMode('PESANAN');" class="ons-btn ons-btn-ghost text-[11px] py-1 px-3 rounded-lg font-bold text-blue-600 dark:text-blue-400">Lihat SP PBF Ini</button>
                       </td>
                     </tr>`;
                   }).join('');
@@ -2374,7 +2374,7 @@
     return `<div class="ons-ws-modal" data-ws-custom="1">
       <div class="ons-ws-header">
         <div class="min-w-0">
-          <h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">${isEdit ? `Edit Surat Pesanan (SP) &mdash; ${S().esc(spDraftNoSp || spEditingId)}` : 'Buat Surat Pesanan (SP) Manual &mdash; Pesanan Pembelian'}</h2>
+          <h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">${isEdit ? `Edit Surat Pesanan (SP): ${S().esc(spDraftNoSp || spEditingId)}` : 'Buat Surat Pesanan (SP) Manual: Pesanan Pembelian'}</h2>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <button type="button" onclick="window.toggleSpCreatePreview()" class="ons-btn ${showDesktopSplit ? 'ons-btn-primary' : 'ons-btn-ghost border border-slate-300 dark:border-slate-600'} text-xs font-bold hidden lg:inline-flex items-center gap-1.5" title="Tampilkan atau sembunyikan panel Live Preview di kanan">
@@ -2416,7 +2416,7 @@
                 <label class="text-xs font-bold block mb-1">No. Surat Pesanan *</label>
                 <div class="flex gap-1.5">
                   <input id="spDraftNoInp" class="ons-input font-mono-num text-xs flex-1" value="${S().esc(spDraftNoSp)}" placeholder="Kosongkan untuk Otomatis" oninput="window.setSpDraftField('no_sp', this.value)"/>
-                  <button type="button" onclick="window.regenerateDraftSpNumber()" title="Generate Nomor SP Otomatis" class="ons-btn ons-btn-ghost text-xs px-2 shrink-0">&#9851; Auto</button>
+                  <button type="button" onclick="window.regenerateDraftSpNumber()" title="Generate Nomor SP Otomatis" class="ons-btn ons-btn-ghost text-xs px-2 shrink-0">Auto</button>
                 </div>
               </div>
               <div>
@@ -2455,7 +2455,7 @@
               <div class="${showDesktopSplit ? '' : 'lg:col-span-4'} ons-card p-4 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <div class="text-xs font-extrabold uppercase tracking-wider text-blue-600">Pilih Produk Katalog</div>
-                  <button type="button" onclick="window.addSpBulkLowStockItems()" class="text-xs font-bold text-blue-600 hover:underline">&#9889; Tambah Produk Sekaligus</button>
+                  <button type="button" onclick="window.addSpBulkLowStockItems()" class="text-xs font-bold text-blue-600 hover:underline">Tambah Produk Sekaligus</button>
                 </div>
                 <input id="spDraftSearchInp" class="ons-input text-xs" value="${S().esc(spDraftSearch)}" placeholder="Cari produk, zat aktif, supplier..." oninput="window.setSpDraftField('search', this.value)"/>
                 <div id="spDraftCatalogList" class="${showDesktopSplit ? 'max-h-44 grid grid-cols-1 sm:grid-cols-2 gap-1.5' : 'max-h-56 space-y-1.5'} overflow-y-auto pr-1">
@@ -2477,7 +2477,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Daftar Item Pesanan (${spDraftItems.length} Produk)</div>
-                    <div class="text-xs" style="color:var(--ons-text-soft)">Ubah satuan, kuantitas, atau HPP &mdash; Live Preview langsung ikut berubah.</div>
+                    <div class="text-xs" style="color:var(--ons-text-soft)">Ubah satuan, kuantitas, atau HPP, Live Preview langsung ikut berubah.</div>
                   </div>
                   <span id="spDraftEstTotalBadge" class="font-mono-num text-sm font-extrabold text-blue-600">TOTAL ${seeCostSpModal ? S().rp(estTotal) : '*** Terbatas'}</span>
                 </div>
@@ -2574,7 +2574,7 @@
           <button type="button" onclick="window.ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
           <button type="button" onclick="window.saveSpDraftToLocal()" class="ons-btn ons-btn-ghost text-xs">Simpan Draft</button>
           ${isEdit ? `<button type="button" onclick="window.submitCreateSpManual(true)" class="ons-btn ons-btn-ghost border border-blue-400 dark:border-blue-600 text-blue-700 dark:text-blue-300 text-xs font-bold">Simpan Sebagai SP Baru</button>` : ''}
-          <button type="button" onclick="window.submitCreateSpManual(false)" class="ons-btn ons-btn-primary text-xs font-bold">${isEdit ? 'Simpan Perubahan &amp; Preview A4 &rarr;' : 'Simpan SP &amp; Buka Preview A4 &rarr;'}</button>
+          <button type="button" onclick="window.submitCreateSpManual(false)" class="ons-btn ons-btn-primary text-xs font-bold">${isEdit ? 'Simpan Perubahan &amp; Preview A4' : 'Simpan SP &amp; Buka Preview A4'}</button>
         </div>
       </div>
     </div>`;
@@ -4024,7 +4024,7 @@
     const html = `<div class="ons-ws-modal" data-ws-custom="1">
       <div class="ons-ws-header">
         <div>
-          <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Detail Surat Pesanan &mdash; ${S().esc(sp.no_sp)}</h2>
+          <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Detail Surat Pesanan: ${S().esc(sp.no_sp)}</h2>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="window.openSpA4PreviewModal('${S().escJs(idSp)}')" class="ons-btn ons-btn-primary text-xs font-bold">Cetak / Preview A4</button>
@@ -4392,7 +4392,7 @@
       <div class="ons-ws-header ons-sp-preview-header">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Preview ${S().esc(cfg.paper_size)} &mdash; ${S().esc(sp.no_sp)}</h2>
+            <h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">Preview ${S().esc(cfg.paper_size)}: ${S().esc(sp.no_sp)}</h2>
             ${hasSpOverride
               ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-500/12 text-indigo-700 dark:text-indigo-300 border border-indigo-500/35">Preview Kustom SP Ini</span>'
               : (globalCfg
@@ -4628,7 +4628,7 @@
       const sLbl = it.satuan_pesan || it.satuan_dasar || it.satuan || 'Unit';
       const f = _resolveSpItemFaktor(it);
       const bSat = it.satuan_dasar_obat || '';
-      return `${i + 1}. ${it.nama_dagang || it.id_obat} — ${q} ${sLbl}${f > 1 && bSat ? ` (total ${q * f} ${bSat})` : ''}`;
+      return `${i + 1}. ${it.nama_dagang || it.id_obat}: ${q} ${sLbl}${f > 1 && bSat ? ` (total ${q * f} ${bSat})` : ''}`;
     }).join('\n');
     const msg = `Halo tim *${sp.nama_pbf}*,\nBerikut pemesanan resmi dari *${prof.nama_usaha || prof.nama_apotek || 'Apotek ONS Farma'}* (SIA: ${prof.no_sia || '-'}):\n\n*No. SP:* ${sp.no_sp} (${sp.golongan_sp || 'REGULER'})\n*Daftar Item:*\n${lines}\n\nMohon konfirmasi ketersediaan & estimasi pengiriman. Terima kasih.\n_${prof.nama_pemilik || prof.nama_apj || 'Apoteker Penanggung Jawab'} (APJ)_`;
     const url = S().buildWaUrl(phone, msg);

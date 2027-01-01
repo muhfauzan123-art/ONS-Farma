@@ -4964,7 +4964,7 @@
     const prof = getStoreProfile();
     const namaApotek = (s.NAMA_TOKO || prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase();
     const lines = [
-      '🌿 *STRUK BELANJA DIGITAL RESMI*',
+      '*STRUK BELANJA RESMI*',
       '*' + namaApotek + '*'
     ];
     const almt = s.ALAMAT_TOKO || [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ');
@@ -4989,7 +4989,7 @@
       const aturan = String(it.ATURAN_PAKAI || it.aturan_pakai || '').trim();
       lines.push((idx + 1) + '. ' + (it.NAMA || it.nama || 'Item'));
       lines.push('   ' + qty + ' ' + sat + ' x ' + rp(hrg) + ' = *' + rp(sub) + '*');
-      if (aturan) lines.push('   _💊 Aturan pakai: ' + aturan + '_');
+      if (aturan) lines.push('   _Aturan pakai: ' + aturan + '_');
     });
     lines.push('----------------------------------------');
     lines.push('Subtotal    : ' + rp(s.SUBTOTAL || s.TOTAL || 0));
@@ -5007,13 +5007,13 @@
     lines.push('----------------------------------------');
     const strukUrl = s.QR_URL || (typeof window !== 'undefined' && window.location ? (window.location.origin + window.location.pathname + '?nota=' + encodeURIComponent(s.NOTA || '') + '&tot=' + encodeURIComponent(String(s.TOTAL || 0))) : '');
     if (strukUrl) {
-      lines.push('📄 *Buka Link Struk Digital Resmi (Tanpa Kertas):*');
+      lines.push('*Buka Link Struk Digital:*');
       lines.push(strukUrl);
       lines.push('');
     }
     if (s.CATATAN) lines.push('Catatan: ' + s.CATATAN);
     lines.push('_Struk digital ini adalah bukti transaksi yang sah & resmi._');
-    lines.push('_Terima kasih telah berbelanja di ' + (prof.nama_usaha || 'Apotek ONS Farma') + '. Semoga lekas sembuh!_ 🙏');
+    lines.push('_Terima kasih telah berbelanja di ' + (prof.nama_usaha || 'Apotek ONS Farma') + '. Semoga lekas sembuh._');
     return lines.join('\n');
   }
 
@@ -5557,7 +5557,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.186.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.187.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

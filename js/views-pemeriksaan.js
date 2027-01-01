@@ -83,7 +83,7 @@
       gd2ppNormal: '70 – 139 mg/dL (<140)',
       postWarn: '140 – 199 mg/dL (Waspada / TGT)',
       postHigh: '≥ 200 mg/dL (Suspek DM)',
-      hypo: '< 70 mg/dL (Hipoglikemia — Berat <54) | Kritis ≥300 mg/dL',
+      hypo: '< 70 mg/dL (Hipoglikemia, Berat <54) | Kritis ≥300 mg/dL',
       noteGender: 'Dewasa non-hamil L & P sama (hamil/gestasional memakai target Sp.OG).'
     },
     kolesterol: {
@@ -337,23 +337,23 @@
 
     const redFlagReasons = [];
     if (statusTensi === 'KRISIS_HIPERTENSI' || sistol >= 180 || diastol >= 120) {
-      redFlagReasons.push('Tekanan darah >=180/120 mmHg (Krisis Hipertensi) — Rujuk segera ke dokter/IGD.');
+      redFlagReasons.push('Tekanan darah >=180/120 mmHg (Krisis Hipertensi). Rujuk segera ke dokter/IGD.');
     }
     if (((sistol > 0 && sistol < 80) || (diastol > 0 && diastol < 50)) && !(sistol >= 130 || diastol >= 80)) {
-      redFlagReasons.push('Hipotensi berat (<80/50 mmHg) — Evaluasi kondisi klinis/IGD segera.');
+      redFlagReasons.push('Hipotensi berat (<80/50 mmHg). Evaluasi kondisi klinis/IGD segera.');
     }
     if (nadi > 0 && nadi < 45) {
-      redFlagReasons.push('Bradikardia berat (Nadi <45 bpm) — Evaluasi EKG/dokter segera.');
+      redFlagReasons.push('Bradikardia berat (Nadi <45 bpm). Evaluasi EKG/dokter segera.');
     }
     if (nadi >= 130) {
-      redFlagReasons.push('Takikardia berat saat istirahat (Nadi >=130 bpm) — Evaluasi dokter segera.');
+      redFlagReasons.push('Takikardia berat saat istirahat (Nadi >=130 bpm). Evaluasi dokter segera.');
     }
     if (statusGula === 'HIPOGLIKEMIA') {
       const beratTxt = gulaVal < 54 ? ' Hipoglikemia Berat (<54 mg/dL)!' : '';
       redFlagReasons.push('Gula darah <70 mg/dL (Hipoglikemia).' + beratTxt + ' Tangani asupan glukosa & evaluasi terapi insulin/OAD.');
     }
     if (gulaVal >= 300) {
-      redFlagReasons.push('Gula darah >=300 mg/dL (Hiperglikemia berat) — Perlu evaluasi dokter segera.');
+      redFlagReasons.push('Gula darah >=300 mg/dL (Hiperglikemia berat). Perlu evaluasi dokter segera.');
     }
 
     const activeStatuses = [statusTensi, statusGula, statusKolesterol, statusAsamUrat].filter(Boolean);
@@ -1531,7 +1531,7 @@
           ${prev.asam_urat ? (' · AU ' + S().esc(prev.asam_urat)) : ''}
         </span>
       </div>
-      <button type="button" onclick="window.openPatientTrendDrawer('${S().escJs(prev.id_periksa)}')" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2">Lihat Grafik Tren &rarr;</button>
+      <button type="button" onclick="window.openPatientTrendDrawer('${S().escJs(prev.id_periksa)}')" class="ons-btn ons-btn-ghost text-[10px] py-1 px-2">Lihat Grafik Tren</button>
     </div>`;
   }
 
@@ -1626,7 +1626,7 @@
         triageBox.textContent = 'Kategori Triage: Perlu Evaluasi Dokter / Kontrol Terapi. Disarankan jadwalkan kontrol ulang.';
       } else if (ev.tingkat_risiko === 'PANTAU') {
         triageBox.className = 'p-2.5 rounded-xl border bg-sky-500/10 border-sky-500/30 text-sky-800 dark:text-sky-300 text-xs font-semibold';
-        triageBox.textContent = 'Kategori Triage: Pantau Gaya Hidup — Terdapat parameter di luar rentang normal ideal.';
+        triageBox.textContent = 'Kategori Triage: Pantau Gaya Hidup. Terdapat parameter di luar rentang normal ideal.';
       } else {
         triageBox.className = 'hidden';
         triageBox.textContent = '';
@@ -2186,7 +2186,7 @@
 
           <div class="p-3 rounded-xl border space-y-2" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
             <div class="flex items-center justify-between gap-2">
-              <div class="font-bold text-sm">Pratinjau WhatsApp Pasien (Real-Time)</div>
+              <div class="font-bold text-sm">Pratinjau WhatsApp Pasien</div>
               <button type="button" onclick="window.copyLiveWaPreviewPemeriksaan()" class="ons-btn ons-btn-ghost text-[11px] py-1 px-2">Salin Teks</button>
             </div>
             <pre id="chkWaLivePreview" class="p-3 rounded-xl border whitespace-pre-wrap font-mono-num text-[11px] leading-relaxed overflow-auto max-h-[38vh]" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)"></pre>

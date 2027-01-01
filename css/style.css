@@ -2702,8 +2702,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .ons-stock-fill.is-danger {
   background: linear-gradient(90deg, #EF4444 0%, #DC2626 100%) !important;
-  box-shadow: 0 0 6px rgba(239, 68, 68, 0.45);
-  animation: onsStatusPulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.3);
 }
 .ons-stock-fill.is-blue {
   background: linear-gradient(90deg, #0066FE 0%, #0050CA 100%) !important;
@@ -3174,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.186.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.187.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -7508,7 +7507,6 @@ html.dark .ons-pos-denom-card:hover {
   border-radius: 9999px;
   display: inline-block;
   flex-shrink: 0;
-  animation: onsStatusPulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 .ons-status-pulse {
@@ -7517,7 +7515,6 @@ html.dark .ons-pos-denom-card:hover {
   border-radius: 9999px;
   display: inline-block;
   flex-shrink: 0;
-  animation: onsStatusPulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
 /* 1. EMERALD / SUCCESS / AMAN / LUNAS / SELESAI / AKTIF */
@@ -8070,7 +8067,7 @@ body.ons-has-pos-cart .ons-scanner-fab-host {
   stroke-width: 2.8;
 }
 .ons-sparkline circle {
-  animation: onsSparklinePulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  r: 3.4;
 }
 @keyframes onsSparklinePulse {
   0%, 100% { r: 3.2; opacity: 1; }
@@ -10035,7 +10032,7 @@ html.dark .ons-obat-studio-body {
 }
 .ons-obat-card.is-blue::before { background: linear-gradient(90deg, #0066FE, #0EA5E9); }
 .ons-obat-card.is-emerald::before { background: linear-gradient(90deg, #059669, #14B8A6); }
-.ons-obat-card.is-indigo::before { background: linear-gradient(90deg, #6366F1, #8B5CF6); }
+.ons-obat-card.is-indigo::before { background: #1E3A8A; }
 .ons-obat-card.is-amber::before { background: linear-gradient(90deg, #D97706, #F59E0B); }
 .ons-obat-card-head {
   padding: 0.85rem 1.15rem;
@@ -10065,7 +10062,7 @@ html.dark .ons-obat-studio-body {
 }
 .ons-obat-step-badge.is-blue { background: linear-gradient(135deg, #0066FE, #0284C7); }
 .ons-obat-step-badge.is-emerald { background: linear-gradient(135deg, #059669, #0D9488); }
-.ons-obat-step-badge.is-indigo { background: linear-gradient(135deg, #4F46E5, #7C3AED); }
+.ons-obat-step-badge.is-indigo { background: #1D4ED8; }
 .ons-obat-step-badge.is-amber { background: linear-gradient(135deg, #D97706, #F59E0B); }
 .ons-obat-markup-btn {
   display: inline-flex;
@@ -10414,7 +10411,7 @@ html.dark .ons-view-enter > .space-y-4 > .ons-card:first-child:not(.ons-subhero-
   border-color: #DDD6FE !important;
 }
 .ons-kpi-card.is-purple::before,
-.ons-cockpit-card.is-purple::before { background: linear-gradient(90deg, #4F46E5, #8B5CF6) !important; }
+.ons-cockpit-card.is-purple::before { background: #0F172A !important; }
 
 html.dark .ons-kpi-card.is-blue,
 html.dark .ons-cockpit-card.is-blue {
@@ -12758,7 +12755,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.186.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.187.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12797,7 +12794,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.186.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.187.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13667,7 +13664,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.186.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.187.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -13795,5 +13792,37 @@ html.dark .ons-float-item.is-danger:hover {
     padding-left: 4px;
     padding-right: 4px;
     padding-top: 2px;
+  }
+}
+
+/* Antislop base affordances & keyboard focus safety */
+button:not(:disabled),
+select:not(:disabled),
+summary,
+label[for],
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+button:disabled,
+select:disabled,
+input:disabled,
+textarea:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+:is(button, a, select, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: 2px;
+}
+html.dark :is(button, a, select, input, textarea, [tabindex]):focus-visible {
+  outline-color: #60A5FA;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -485,7 +485,7 @@
     const metodeLabel = !_isPickupKurir(ord.kurir) ? ('Kirim (' + S().esc(ord.kurir) + ')') : 'Ambil di Apotek';
     S().openModal(`<div class="p-6 space-y-4 text-sm">
       <div class="flex justify-between items-center">
-        <h3 class="font-bold text-base">Perbarui Status Pesanan — ${S().esc(ord.no_order)}</h3>
+        <h3 class="font-bold text-base">Perbarui Status Pesanan: ${S().esc(ord.no_order)}</h3>
         <button type="button" aria-label="Tutup modal" onclick="ONSStore.closeModal()" class="text-xl">&times;</button>
       </div>
       <div class="p-3 rounded-lg text-xs" style="background:var(--ons-bg-subtle)">
@@ -674,7 +674,7 @@
                   <a href="${S().esc(waHref(o.no_wa, waOrderMsg))}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Chat WA</a>
                   ${normOrderStatus !== 'SELESAI' && normOrderStatus !== 'BATAL' ? `
                     <button onclick="ONSViewsOmniCrm.openUpdateOmniModal('${S().escJs(o.id_order)}')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Update Status</button>
-                    <button onclick="ONSViewsOmniCrm.loadOmniOrderToPos('${S().escJs(o.id_order)}')" class="ons-btn ons-btn-primary text-xs py-1 px-3">Muat ke POS &rarr;</button>
+                    <button onclick="ONSViewsOmniCrm.loadOmniOrderToPos('${S().escJs(o.id_order)}')" class="ons-btn ons-btn-primary text-xs py-1 px-3">Muat ke POS</button>
                   ` : ''}
                 </div>
               </div>
@@ -1283,7 +1283,7 @@
             <div class="flex items-center justify-between pb-2 border-b" style="border-color:var(--ons-border)">
               <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                <span>Formulir Pesan Siaran WhatsApp Cerdas</span>
+                <span>Formulir Siaran WhatsApp</span>
               </h3>
               <span class="text-xs text-emerald-600 font-semibold font-mono-num">${filteredTargets.length} Penerima Terpilih</span>
             </div>
@@ -1534,7 +1534,7 @@
 
         <div class="flex flex-wrap items-center justify-between text-xs pt-2 border-t" style="border-color:var(--ons-border); color:var(--ons-text-soft)">
           <div>Status antrean: <b>${pendingQ.length}</b> menunggu, <b>${sentQ.length}</b> berhasil, <b>${failedQ.length}</b> gagal.</div>
-          <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue(true)" class="hover:underline">Muat ulang data server &rarr;</button>
+          <button type="button" onclick="ONSViewsOmniCrm.loadCrmAndQueue(true)" class="hover:underline">Muat ulang data server</button>
         </div>
       </div>
     `;
@@ -1957,9 +1957,9 @@
       <!-- WORKSTATION CARD: TABEL PANTAUAN TERAPI RUTIN -->
       <div class="ons-card p-4 space-y-4">
         ${isAllBranchMode ? `<div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
-          <b>Mode Semua Cabang (ALL) — Hanya Baca:</b> Menampilkan gabungan pasien terapi rutin lintas cabang. Pilih cabang spesifik (mis. <code>ONS-01</code> / <code>ONS-02</code>) di bilah atas untuk menambah, memperbarui, atau menghapus jadwal refill.
+          <b>Mode Semua Cabang (ALL), Hanya Baca:</b> Menampilkan gabungan pasien terapi rutin lintas cabang. Pilih cabang spesifik (mis. <code>ONS-01</code> / <code>ONS-02</code>) di bilah atas untuk menambah, memperbarui, atau menghapus jadwal refill.
         </div>` : (isPreviewMode ? `<div class="p-3 rounded-xl border bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
-          <b>Mode Pratinjau Backup Lokal — Hanya Baca:</b> Penambahan, pembaruan jadwal (+30 hari), dan penghapusan pasien Tele-Refill dinonaktifkan.
+          <b>Mode Pratinjau Backup Lokal, Hanya Baca:</b> Penambahan, pembaruan jadwal (+30 hari), dan penghapusan pasien Tele-Refill dinonaktifkan.
         </div>` : '')}
         <div class="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b" style="border-color:var(--ons-border)">
           <div class="flex flex-wrap items-center gap-1.5">

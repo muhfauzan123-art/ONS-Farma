@@ -85,7 +85,7 @@
           if (!box) return;
           if (res.valid) {
             box.style.borderColor = '#10B981';
-            box.innerHTML = `<div class="text-emerald-600 font-bold text-base mb-2">&#9989; TERVERIFIKASI ASLI &amp; SAH</div>
+            box.innerHTML = `<div class="text-emerald-600 font-bold text-base mb-2">TERVERIFIKASI ASLI &amp; SAH</div>
               <div class="space-y-1 font-mono-num text-xs">
                 <div><b>Nomor:</b> ${S().esc(res.no_kwitansi || res.nomor_surat)}</div>
                 ${res.judul ? `<div><b>Judul:</b> ${S().esc(res.judul)}</div>` : ''}
@@ -95,7 +95,7 @@
               </div>`;
           } else {
             box.style.borderColor = '#DC2626';
-            box.innerHTML = `<div class="text-red-600 font-bold text-base mb-1">&#10060; TIDAK VALID / TIDAK DITEMUKAN</div>
+            box.innerHTML = `<div class="text-red-600 font-bold text-base mb-1">TIDAK VALID / TIDAK DITEMUKAN</div>
               <p>${S().esc(res.alasan || 'Signature tidak cocok.')}</p>`;
           }
         }).catch((e) => {
@@ -322,7 +322,7 @@
               </div>
               <div class="ons-pub-muted flex justify-between text-[11px] text-slate-700 dark:text-slate-400 pt-1">
                 <span>Diterima (${S().esc(metodeBayar)}): ${S().rp(dibayarRp)}</span>
-                ${kembaliRp > 0 ? `<span class="ons-pub-emerald text-emerald-800 dark:text-emerald-300 font-bold">Kembalian: ${S().rp(kembaliRp)}</span>` : `<span class="${statusNotaCls} font-bold">${statusNotaLabel === 'LUNAS' ? '&#10003; Lunas' : S().esc(statusNotaLabel)}</span>`}
+                ${kembaliRp > 0 ? `<span class="ons-pub-emerald text-emerald-800 dark:text-emerald-300 font-bold">Kembalian: ${S().rp(kembaliRp)}</span>` : `<span class="${statusNotaCls} font-bold">${statusNotaLabel === 'LUNAS' ? 'Lunas' : S().esc(statusNotaLabel)}</span>`}
               </div>
             </div>
 
@@ -352,7 +352,7 @@
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                 <span>Pesan Obat Lagi Online</span>
               </a>
-              <a href="./index.html" class="ons-pub-muted hover:underline text-slate-700 dark:text-slate-400">Portal Staf Apotek &rarr;</a>
+              <a href="./index.html" class="ons-pub-muted hover:underline text-slate-700 dark:text-slate-400">Portal Staf Apotek</a>
             </div>
           </div>
         </div>`;
@@ -547,14 +547,14 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t text-[11px]" style="border-color:var(--ons-border)">
                 <div class="p-2 rounded-lg border" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
                   <div class="font-bold text-blue-600">1. Obat Bebas &amp; Vitamin</div>
-                  <div style="color:var(--ons-text-soft)">Cek stok real-time &amp; pesan langsung tanpa antre.</div>
+                  <div style="color:var(--ons-text-soft)">Cek stok terbaru &amp; pesan langsung tanpa antre.</div>
                 </div>
                 <a id="pubKatResepWaCta" target="_blank" rel="noopener" href="${S().esc(waResepInit)}" class="p-2 rounded-lg border block hover:border-emerald-500 transition-colors" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-                  <div class="font-bold text-emerald-600">2. Tebus Resep Dokter &rarr;</div>
+                  <div class="font-bold text-emerald-600">2. Tebus Resep Dokter</div>
                   <div style="color:var(--ons-text-soft)">Kirim foto resep ke WhatsApp Apoteker (APJ).</div>
                 </a>
                 <button type="button" onclick="window.openPublicTrackModal()" class="p-2 rounded-lg border text-left hover:border-blue-500 transition-colors" style="background:var(--ons-bg-card);border-color:var(--ons-border)">
-                  <div class="font-bold text-amber-600">3. Lacak Status Pesanan &rarr;</div>
+                  <div class="font-bold text-amber-600">3. Lacak Status Pesanan</div>
                   <div style="color:var(--ons-text-soft)">Pantau penyiapan, kurir, hingga nota digital.</div>
                 </button>
               </div>
@@ -629,7 +629,7 @@
               <div id="pubMobileCartMeta" class="text-[11px] font-semibold opacity-90">0 Item di Keranjang</div>
               <div id="pubMobileCartTotal" class="font-mono-num font-extrabold text-sm">Rp 0</div>
             </div>
-            <button type="button" onclick="window.scrollToPublicCart()" class="px-3 py-1.5 rounded-xl bg-white text-slate-900 font-extrabold text-xs shrink-0">Lihat Keranjang &rarr;</button>
+            <button type="button" onclick="window.scrollToPublicCart()" class="px-3 py-1.5 rounded-xl bg-white text-slate-900 font-extrabold text-xs shrink-0">Lihat Keranjang</button>
           </div>
         </div>
       </div>`;
@@ -807,7 +807,7 @@
           const katLbl = o.kategori || classifyKat(o);
           const inCart = cartMap[o.id_obat];
           const stokCls = stok > 10 ? 'text-emerald-600' : (stok > 0 ? 'text-amber-600' : 'text-red-600');
-          const stokTxt = stok > 10 ? `Stok Tersedia (${stok})` : (stok > 0 ? `Sisa Terbatas (${stok})` : 'Stok Kosong — Tanya Restok');
+          const stokTxt = stok > 10 ? `Stok Tersedia (${stok})` : (stok > 0 ? `Sisa Terbatas (${stok})` : 'Stok Kosong (Tanya Restok)');
           return `
           <div class="ons-product-card flex flex-col justify-between gap-2.5">
             <div>
@@ -858,10 +858,10 @@
         const gol = String(ob.golongan_bpom || 'BEBAS').toUpperCase();
         const butuhResep = Boolean(ob.butuh_resep || ['KERAS', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].includes(gol));
         const bpomExplain = gol.includes('BEBAS') && !gol.includes('TERBATAS')
-          ? 'Lingkaran Hijau (Obat Bebas) — Dapat dibeli bebas sesuai aturan pakai pada kemasan.'
+          ? 'Lingkaran Hijau (Obat Bebas): Dapat dibeli bebas sesuai aturan pakai pada kemasan.'
           : (gol.includes('TERBATAS')
-            ? 'Lingkaran Biru (Bebas Terbatas) — Perhatikan tanda peringatan pada kemasan dan dosis maksimal.'
-            : 'Lingkaran Merah (Obat Keras/Resep) — Penyerahan WAJIB disertai resep dokter dan verifikasi Apoteker (APJ).');
+            ? 'Lingkaran Biru (Bebas Terbatas): Perhatikan tanda peringatan pada kemasan dan dosis maksimal.'
+            : 'Lingkaran Merah (Obat Keras/Resep): Penyerahan WAJIB disertai resep dokter dan verifikasi Apoteker (APJ).');
         const stok = Number(ob.stok_tersedia || 0);
         const existing = global._pubCart.find((c) => c.id_obat === ob.id_obat);
         S().openModal(`
@@ -1139,14 +1139,14 @@
             ...cartSnapshot.map((it, i) => `${i + 1}. ${it.nama} (${it.qty} ${it.satuan}) = ${S().rp(it.harga * it.qty)}`),
             '--------------------------------',
             `*Total Tagihan : ${S().rp(totalEst)}*`,
-            hasRx ? '_*Pesanan memuat Obat Keras — mohon verifikasi foto resep dokter bersama Apoteker._' : '',
+            hasRx ? '_*Pesanan memuat Obat Keras: mohon verifikasi foto resep dokter bersama Apoteker._' : '',
             catatanRaw ? `Catatan: ${catatanRaw}` : ''
           ].filter(Boolean).join('\n');
           const waOrderUrl = S().buildWaUrl ? S().buildWaUrl(ap.wa_admin || prof.wa_usaha || '628110000990', waSummary) : 'https://wa.me/';
           const box = document.getElementById('pubOrderSuccessBox');
           if (box) {
             box.classList.remove('hidden');
-            box.innerHTML = `<div class="font-bold text-emerald-700 dark:text-emerald-300">&#9989; Order ${S().esc(res.no_order)} Diterima!</div>
+            box.innerHTML = `<div class="font-bold text-emerald-700 dark:text-emerald-300">Order ${S().esc(res.no_order)} Diterima</div>
               <div>Tim Farmasi ${S().esc(ap.nama || usahaNama)} siap menyiapkan obat untuk diambil di apotek. Total: <b>${S().rp(totalEst)}</b></div>
               ${hasRx ? '<div class="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">Mohon lampirkan foto resep dokter di chat WhatsApp untuk verifikasi APJ.</div>' : ''}
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
@@ -1451,7 +1451,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.186.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.187.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1523,7 +1523,7 @@
                 <span class="ons-auth-pillar-ico">${_loginIco('shield', 'w-4 h-4')}</span>
                 <div>
                   <div class="ons-auth-pillar-title">Kendali Stok, PBF &amp; Tutup Shift</div>
-                  <div class="ons-auth-pillar-desc">Faktur, audit CDOB &amp; rekonsiliasi kas real-time.</div>
+                  <div class="ons-auth-pillar-desc">Faktur, audit CDOB &amp; rekonsiliasi kas terbaru.</div>
                 </div>
               </li>
             </ul>
@@ -2531,7 +2531,7 @@
               const y = padT + plotH - h;
               const valStr = sd.isCurrency ? S().rp(raw) : (raw + (sd.suffix || ''));
               const topLbl = showBarLabels && raw > 0 ? `<text x="${(x + singleW / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="${sd.color}">${S().esc(cfg.isCurrency ? _compactNumLabel(raw) : String(raw))}</text>` : '';
-              return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${singleW.toFixed(1)}" height="${h.toFixed(1)}" rx="3.5" fill="${raw > 0 ? `url(#${uid}_${sIdx})` : sd.color}" opacity="${raw > 0 ? '1' : '0.18'}"><title>${S().esc(it.label)} — ${S().esc(sd.label)}: ${S().esc(valStr)}</title></rect>${topLbl}`;
+              return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${singleW.toFixed(1)}" height="${h.toFixed(1)}" rx="3.5" fill="${raw > 0 ? `url(#${uid}_${sIdx})` : sd.color}" opacity="${raw > 0 ? '1' : '0.18'}"><title>${S().esc(it.label)} (${S().esc(sd.label)}): ${S().esc(valStr)}</title></rect>${topLbl}`;
             }).join('');
             return `${bars}<text x="${cx.toFixed(1)}" y="${svgH - 12}" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--ons-text-soft, #64748B)">${S().esc(it.shortLabel || it.label)}</text>`;
           }).join('')}
@@ -2651,7 +2651,7 @@
           <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
           <span>Status Persediaan &amp; Mitigasi Risiko</span>
         </span>
-        ${canGudang ? `<button type="button" onclick="navigateView('gudang','batch')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Kelola Stok &amp; FEFO &rarr;</button>` : ''}
+        ${canGudang ? `<button type="button" onclick="navigateView('gudang','batch')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Kelola Stok &amp; FEFO</button>` : ''}
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-2 ${gridColsCls} gap-3.5">
         ${cards.map((c) => `
@@ -2926,7 +2926,7 @@
 
     const modeBadgeHtml = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${isDemoMode ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25' : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'}">
       <span class="w-2 h-2 rounded-full ${isDemoMode ? 'bg-amber-500' : 'bg-emerald-500 animate-pulse'}"></span>
-      <span>${isDemoMode ? 'Mode Lokal' : 'Live Real-Time'}</span>
+      <span>${isDemoMode ? 'Mode Lokal' : 'Tersinkron'}</span>
     </span>`;
 
     const tabBarHtml = `<div class="ons-dash-tab-nav ons-dash-4tab-bar mb-4">
@@ -2940,7 +2940,7 @@
       <div class="ons-dash-4tab-meta flex items-center justify-between md:justify-end gap-2 text-xs shrink-0">
         ${modeBadgeHtml}
         <div class="flex items-center gap-1.5">
-          ${canFin && seeCost ? `<button type="button" onclick="navigateView('finance','pnl')" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1 py-1 px-2.5" title="Buka Laporan Laba Rugi"><span>Laba/Rugi</span><span aria-hidden="true">&rarr;</span></button>` : ''}
+          ${canFin && seeCost ? `<button type="button" onclick="navigateView('finance','pnl')" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1 py-1 px-2.5" title="Buka Laporan Laba Rugi"><span>Laba/Rugi</span></button>` : ''}
           <button type="button" onclick="bootLoadState(true)" class="ons-btn ons-btn-ghost text-xs flex items-center gap-1.5 py-1 px-2.5" title="Segarkan Data Terbaru">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
             <span>Segarkan</span>
@@ -3368,7 +3368,7 @@
             <p class="text-[11.5px] leading-snug mt-0.5" style="color:var(--ons-text-soft)">Tambahkan daftar obat melalui <b>Master Katalog Obat</b> atau terima barang lewat <b>Faktur Masuk</b> agar POS &amp; pantauan stok langsung aktif.</p>
           </div>
         </div>
-        ${canObat ? `<button type="button" onclick="navigateView('obat')" class="ons-btn ons-btn-primary text-xs shrink-0 w-full sm:w-auto">Buka Master Katalog Obat &rarr;</button>` : ''}
+        ${canObat ? `<button type="button" onclick="navigateView('obat')" class="ons-btn ons-btn-primary text-xs shrink-0 w-full sm:w-auto">Buka Master Katalog Obat</button>` : ''}
       </div>` : ''}
 
       <!-- 4 Executive Glance Tiles: Database & Status Persediaan -->
@@ -3550,7 +3550,7 @@
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
             <span>Ringkasan Penjualan Apotek</span>
           </span>
-          ${_renderDashFilterBar(range, `<button type="button" onclick="window.setDashboardTab('penjualan')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Detail Penjualan &rarr;</button>`)}
+          ${_renderDashFilterBar(range, `<button type="button" onclick="window.setDashboardTab('penjualan')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Detail Penjualan</button>`)}
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 ${seeCost ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-3.5">
           <div class="ons-dash-stat-tile ${canPos ? 'is-clickable' : ''}" ${canPos ? `onclick="navigateView('pos','riwayat')"` : ''}>
@@ -3627,7 +3627,7 @@
             <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
             <span>Database &amp; Ekosistem Apotek</span>
           </span>
-          ${canObat ? `<button type="button" onclick="navigateView('obat','obat')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Kelola Master Data &rarr;</button>` : ''}
+          ${canObat ? `<button type="button" onclick="navigateView('obat','obat')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Kelola Master Data</button>` : ''}
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 lg:col-span-2">
@@ -3672,7 +3672,7 @@
                   return `<span class="badge-bpom ${chipCls} text-[10px] font-bold font-mono-num">${S().esc(g)}: ${bpomCounts[g]}</span>`;
                 }).join('') : `<span class="text-xs" style="color:var(--ons-text-soft)">${S().esc(bpomSummary)}</span>`}
               </div>
-              <div class="text-[11px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline">Klik untuk rincian komposisi tipe produk &rarr;</div>
+              <div class="text-[11px] font-bold text-blue-600 dark:text-blue-400 group-hover:underline">Klik untuk rincian komposisi tipe produk</div>
             </div>
           </button>
         </div>
@@ -3793,7 +3793,7 @@
           <div class="w-full p-2.5 rounded-xl border text-[11px] space-y-1" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
             <div class="leading-snug break-words" style="color:var(--ons-text-soft)">APJ: <b style="color:var(--ons-text)">${S().esc(auditSys.apj_nama || '-')}</b></div>
             <div class="leading-snug break-words" style="color:var(--ons-text-soft)">Kasir: <b style="color:var(--ons-text)">${S().esc(auditSys.kasir_nama || '-')}</b></div>
-            ${S().canAccessView('settings') ? `<button type="button" onclick="navigateView('settings','audit')" class="ons-btn ons-btn-ghost w-full text-[11px] py-1 mt-1">Edit Sistem Audit, APJ &amp; Kasir &rarr;</button>` : ''}
+            ${S().canAccessView('settings') ? `<button type="button" onclick="navigateView('settings','audit')" class="ons-btn ons-btn-ghost w-full text-[11px] py-1 mt-1">Edit Sistem Audit, APJ &amp; Kasir</button>` : ''}
           </div>
         </div>
       </div>
@@ -3829,7 +3829,7 @@
               <h3 class="font-bold text-sm">Komposisi Metode Pembayaran Kasir</h3>
               <div class="text-[11px]" style="color:var(--ons-text-soft)">${validSales.length} transaksi tercatat &bull; Total ${S().rp(omzetTotal)}</div>
             </div>
-            ${canPos ? `<button onclick="navigateView('pos','riwayat')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Riwayat Transaksi &rarr;</button>` : ''}
+            ${canPos ? `<button onclick="navigateView('pos','riwayat')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Riwayat Transaksi</button>` : ''}
           </div>
           ${payRows.length ? `<div class="grid grid-cols-1 sm:grid-cols-[120px_1fr] items-center gap-4 pt-1">
             <div class="flex justify-center">
@@ -3859,7 +3859,7 @@
               <h3 class="font-bold text-sm">Top Obat Terlaris (Fast Moving)</h3>
               <div class="text-[11px]" style="color:var(--ons-text-soft)">Produk paling sering terjual dari kasir POS</div>
             </div>
-            ${canObat ? `<button onclick="navigateView('obat')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Buka Master Obat &rarr;</button>` : ''}
+            ${canObat ? `<button onclick="navigateView('obat')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Buka Master Obat</button>` : ''}
           </div>
           <div class="space-y-2 text-xs">
             ${topObatList.length ? topObatList.map((item, idx) => {
@@ -3895,7 +3895,7 @@
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="badge-bpom ${expiredBatches.length ? 'bpom-keras' : 'bpom-bebas'} font-mono-num">${expiredBatches.length} Expired</span>
             <span class="badge-bpom ${nearEdBatches.length ? 'bpom-prekursor' : 'bpom-bebas'} font-mono-num">${nearEdBatches.length} Near ED (&le;90h)</span>
-            ${canGudang ? `<button onclick="navigateView('gudang','batch')" class="ons-btn ons-btn-ghost text-xs ml-1">Kelola Gudang &amp; Recall &rarr;</button>` : ''}
+            ${canGudang ? `<button onclick="navigateView('gudang','batch')" class="ons-btn ons-btn-ghost text-xs ml-1">Kelola Gudang &amp; Recall</button>` : ''}
           </div>
         </div>
         ${activeBatches.length ? `<div class="ons-table-wrap overflow-x-auto rounded-xl border" style="border-color:var(--ons-border)">
@@ -3929,9 +3929,9 @@
             <h3 class="font-bold text-sm flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
               <span>Aktivitas Terakhir Akun &amp; Transaksi Terkini</span>
-              ${S().infoTooltip('Log audit transaksi riil staf apotek secara real-time')}
+              ${S().infoTooltip('Log audit transaksi riil staf apotek secara langsung')}
             </h3>
-            ${S().canAccessView('settings') ? `<button type="button" onclick="navigateView('settings','audit')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Semua Log Audit &rarr;</button>` : ''}
+            ${S().canAccessView('settings') ? `<button type="button" onclick="navigateView('settings','audit')" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5">Semua Log Audit</button>` : ''}
           </div>
           <div class="space-y-2.5">
             ${_renderDashRecentActivitiesHtml(st, cabId)}
@@ -3946,7 +3946,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.186.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.187.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -3984,7 +3984,7 @@
               </button>
               ${S().canAccessView('settings') ? `<button type="button" onclick="navigateView('settings','konfigurasi')" class="ons-btn ons-btn-ghost text-xs flex items-center justify-center gap-1.5 py-1.5 col-span-2" title="Buka Pengaturan &amp; Kebijakan Toko">
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                <span>Konfigurasi Kebijakan Apotek &rarr;</span>
+                <span>Konfigurasi Kebijakan Apotek</span>
               </button>` : ''}
             </div>
           </div>
@@ -4316,7 +4316,7 @@
                 <span class="font-bold text-emerald-700 dark:text-emerald-300">Rincian Penjualan Per User</span>
                 <span aria-hidden="true">&rsaquo;</span>
               </button>
-              ${canPos ? `<button type="button" onclick="navigateView('pos','riwayat')" class="ons-btn ons-btn-primary w-full text-xs py-2 font-bold">Buka Riwayat Nota Lengkap &rarr;</button>` : ''}
+              ${canPos ? `<button type="button" onclick="navigateView('pos','riwayat')" class="ons-btn ons-btn-primary w-full text-xs py-2 font-bold">Buka Riwayat Nota Lengkap</button>` : ''}
             </div>
           </div>
         </div>
@@ -4490,7 +4490,7 @@
   function renderDashboardPembelianTab(st, cabId, seeCost, nowDt, range, canDefecta, canFaktur, canFin) {
     if (!seeCost) {
       return `<div class="ons-card p-6 text-center space-y-2">
-        <div class="font-bold text-sm">Akses Terbatas — Dashboard Pembelian</div>
+        <div class="font-bold text-sm">Akses Terbatas: Dashboard Pembelian</div>
         <p class="text-xs" style="color:var(--ons-text-soft)">Data nilai pembelian, SP PBF, dan hutang faktur hanya tersedia untuk Pemilik dan APJ.</p>
         <button type="button" onclick="window.setDashboardTab('umum')" class="ons-btn ons-btn-primary text-xs">Kembali ke Dashboard Umum</button>
       </div>`;
@@ -5046,7 +5046,7 @@
                   <td><span class="badge-bpom ${stok === 0 ? 'bpom-keras' : 'bpom-prekursor'} font-mono-num font-bold">${stok} ${S().esc(o.satuan_1 || o.satuan_dasar || 'pcs')}</span></td>
                   <td class="font-mono-num">${minVal !== null ? minVal : '-'} &bull; ${maxVal !== null ? maxVal : '-'}</td>
                   <td class="font-mono-num font-extrabold text-blue-600 dark:text-blue-400">${saran} ${S().esc(o.satuan_1 || o.satuan_dasar || 'pcs')}</td>
-                  <td>${canDefecta ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5 font-bold">Pesan SP &rarr;</button>` : '-'}</td>
+                  <td>${canDefecta ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-primary text-xs py-1 px-2.5 font-bold">Pesan SP</button>` : '-'}</td>
                 </tr>`;
               }).join('')}
             </tbody>
@@ -5134,7 +5134,7 @@
           <div class="ons-stock-track"><div class="ons-stock-fill" style="width:${r.pct}%;background:#0066FE"></div></div>
         </div>`).join('') : '<div class="text-center py-4">Belum ada produk pada Master Obat.</div>'}
       </div>
-      ${S().canAccessView('obat') ? `<button type="button" onclick="ONSStore.closeModal();navigateView('obat','obat')" class="ons-btn ons-btn-primary w-full text-xs">Buka Master Data Obat &rarr;</button>` : ''}
+      ${S().canAccessView('obat') ? `<button type="button" onclick="ONSStore.closeModal();navigateView('obat','obat')" class="ons-btn ons-btn-primary w-full text-xs">Buka Master Data Obat</button>` : ''}
     </div>`, '480px');
   };
 
@@ -5374,7 +5374,7 @@
     const hits = (catalog || []).slice(0, 10);
     if (!hits.length) {
       const canTertolak = !S().canAccessSubTab || S().canAccessSubTab('pos', 'tertolak');
-      return `<div class="p-4 text-sm text-center" style="color:var(--ons-text-soft)">Produk "${S().esc(q)}" tidak ditemukan${canTertolak ? ` &bull; <button type="button" onclick="window.setPosSubTab('tertolak')" class="text-blue-600 font-bold hover:underline">Catat ke Penjualan Tertolak &rarr;</button>` : ''}</div>`;
+      return `<div class="p-4 text-sm text-center" style="color:var(--ons-text-soft)">Produk "${S().esc(q)}" tidak ditemukan${canTertolak ? ` &bull; <button type="button" onclick="window.setPosSubTab('tertolak')" class="text-blue-600 font-bold hover:underline">Catat ke Penjualan Tertolak</button>` : ''}</div>`;
     }
     return hits.map((o) => {
       const stok = _getPosAvailableSellableStok(o.id_obat);
@@ -5497,7 +5497,7 @@
         const canOpenObat = S().canAccessView ? S().canAccessView('obat') : false;
         const canOpenGudang = S().canAccessView ? S().canAccessView('gudang') : false;
         const emptyTargetView = canOpenObat ? 'obat' : (canOpenGudang ? 'gudang' : '');
-        const emptyTargetLabel = canOpenObat ? 'Buka Master Produk &rarr;' : 'Buka Stok Gudang &rarr;';
+        const emptyTargetLabel = canOpenObat ? 'Buka Master Produk' : 'Buka Stok Gudang';
         return `<div class="col-span-full p-8 text-center rounded-2xl border border-dashed space-y-2.5" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
           <div class="text-sm font-bold">Katalog Obat Masih Kosong</div>
           <div class="text-xs" style="color:var(--ons-text-soft)">Belum ada produk obat terdaftar di apotek ini. Tambahkan produk di Master Data atau terima barang melalui Faktur PBF.</div>
@@ -5613,7 +5613,7 @@
             ${(S().isMultiBranchEnabled && S().isMultiBranchEnabled()) ? `<button type="button" onclick="event.stopPropagation();window.openBranchCompareDrawer('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] px-2 py-1 min-h-0 h-8" title="Cek Stok Antar-Cabang">Cabang</button>` : ''}
             <button type="button" onclick="event.stopPropagation();window.openSubstitusiModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-[11px] px-2 py-1 min-h-0 h-8 font-semibold" title="Alternatif Substitusi Sejenis">Sub</button>
             ${(isEmpty && !allowNegCatalog) ? `
-              <button type="button" onclick="event.stopPropagation();window.openSubstitusiModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-amber text-xs px-2.5 py-1 min-h-0 h-8 font-bold" title="Stok habis — Cari alternatif dengan zat aktif sejenis">Cari Pengganti</button>
+              <button type="button" onclick="event.stopPropagation();window.openSubstitusiModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-amber text-xs px-2.5 py-1 min-h-0 h-8 font-bold" title="Stok habis: cari alternatif dengan zat aktif sejenis">Cari Pengganti</button>
             ` : `
               <button type="button" onclick="event.stopPropagation();window.posAddToCart('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-primary text-xs px-2.5 py-1 min-h-0 h-8">+ Keranjang</button>
             `}
@@ -6287,10 +6287,10 @@
           <span class="ons-retur-stamp shrink-0">&#8617; RETUR / VOID</span>
           <div class="font-semibold text-rose-800 dark:text-rose-200 min-w-0">
             ${allFullVoidRows.length && allPartialReturRows.length
-              ? `<b>${allFullVoidRows.length} Void Penuh</b> (<span class="font-mono-num">${S().rp(allVoidNominal)}</span>) &amp; <b>${allPartialReturRows.length} Retur Sebagian</b> (<span class="font-mono-num">${S().rp(allPartialReturNominal)}</span>) &mdash; nilai void dikecualikan dari omzet &amp; stok FEFO dipulihkan.`
+              ? `<b>${allFullVoidRows.length} Void Penuh</b> (<span class="font-mono-num">${S().rp(allVoidNominal)}</span>) &amp; <b>${allPartialReturRows.length} Retur Sebagian</b> (<span class="font-mono-num">${S().rp(allPartialReturNominal)}</span>): nilai void dikecualikan dari omzet &amp; stok FEFO dipulihkan.`
               : (allFullVoidRows.length
-                ? `<b>${allFullVoidRows.length} transaksi</b> berstatus Void Penuh (<span class="font-mono-num">${S().rp(allVoidNominal)}</span>) &mdash; dikecualikan dari omzet &amp; stok FEFO dipulihkan.`
-                : `<b>${allPartialReturRows.length} transaksi</b> memiliki Retur Sebagian (<span class="font-mono-num">${S().rp(allPartialReturNominal)}</span>) &mdash; nilai aktif sudah netto &amp; stok FEFO dipulihkan.`)}
+                ? `<b>${allFullVoidRows.length} transaksi</b> berstatus Void Penuh (<span class="font-mono-num">${S().rp(allVoidNominal)}</span>): dikecualikan dari omzet &amp; stok FEFO dipulihkan.`
+                : `<b>${allPartialReturRows.length} transaksi</b> memiliki Retur Sebagian (<span class="font-mono-num">${S().rp(allPartialReturNominal)}</span>): nilai aktif sudah netto &amp; stok FEFO dipulihkan.`)}
           </div>
         </div>
         ${posHistFilter === 'RETUR'
@@ -6785,7 +6785,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            ${S().canAccessView('faktur') ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-primary text-xs px-4 py-2 font-bold rounded-xl shadow-sm">Buka Buku Defecta &rarr;</button>` : ''}
+            ${S().canAccessView('faktur') ? `<button type="button" onclick="navigateView('faktur','defecta')" class="ons-btn ons-btn-primary text-xs px-4 py-2 font-bold rounded-xl shadow-sm">Buka Buku Defecta</button>` : ''}
           </div>
         </div>
       </div>
@@ -8010,7 +8010,7 @@
               <div class="font-mono-num font-bold text-blue-600">${S().esc(p.no_invoice)}</div>
               <div class="text-[11px]" style="color:var(--ons-text-soft)">${S().formatTgl(p.tanggal, true)} &bull; ${S().esc(mem ? mem.nama_pasien : (p.pelanggan_nama || 'Pasien Umum'))} &bull; <b class="font-mono-num">${S().rp(p.grand_total)}</b></div>
             </div>
-            <button type="button" onclick="window.openPosVoidReturnModal('${S().escJs(p.no_invoice)}', ${Number(p.grand_total || 0)})" class="ons-btn ons-btn-danger text-[11px] py-1 px-3">Proses Retur &rarr;</button>
+            <button type="button" onclick="window.openPosVoidReturnModal('${S().escJs(p.no_invoice)}', ${Number(p.grand_total || 0)})" class="ons-btn ons-btn-danger text-[11px] py-1 px-3">Proses Retur</button>
           </div>`;
         }).join('') : '<div class="text-center py-6" style="color:var(--ons-text-soft)">Tidak ada nota aktif yang tersedia untuk diretur.</div>'}
       </div>
@@ -8585,7 +8585,7 @@
           </div>
           <div class="flex flex-wrap gap-2">
             <input id="riwayatWaPhoneInp" type="tel" class="ons-input font-mono-num text-xs flex-1 min-w-[170px]" value="${S().esc(trx.no_wa || (mem && mem.no_hp) || '')}" placeholder="Ketik No. WA Pembeli (cth: 081234567890)"/>
-            <button type="button" onclick="window.sendRiwayatStrukWa('${S().escJs(noInvoice)}')" class="ons-btn ons-btn-emerald text-xs font-bold shrink-0">Kirim Struk WA &rarr;</button>
+            <button type="button" onclick="window.sendRiwayatStrukWa('${S().escJs(noInvoice)}')" class="ons-btn ons-btn-emerald text-xs font-bold shrink-0">Kirim Struk WA</button>
           </div>
         </div>
         <div class="flex flex-wrap gap-2 pt-1">
@@ -8633,8 +8633,8 @@
         <div>
           <label class="font-semibold block mb-1">Kategori Etiket</label>
           <select id="etJenisSel" class="ons-select w-full text-xs font-bold" onchange="window.refreshCartEtiketBox()">
-            <option value="putih" ${!defBiru ? 'selected' : ''}>⚪ Etiket PUTIH — Obat Dalam / Diminum</option>
-            <option value="biru" ${defBiru ? 'selected' : ''}>🔵 Etiket BIRU — Obat Luar / Topikal (Tidak Ditelan)</option>
+            <option value="putih" ${!defBiru ? 'selected' : ''}>Etiket PUTIH: Obat Dalam / Diminum</option>
+            <option value="biru" ${defBiru ? 'selected' : ''}>Etiket BIRU: Obat Luar / Topikal (Tidak Ditelan)</option>
           </select>
         </div>
         <div><label class="font-semibold block mb-1">Nama Pasien</label><input id="etPasienInp" class="ons-input text-xs font-bold" value="${S().esc(pasienName)}" oninput="window.refreshCartEtiketBox()"/></div>
@@ -9150,7 +9150,7 @@
     S().openDrawer(`<div class="p-5 space-y-4 text-xs">
       <div class="flex items-start justify-between gap-2 border-b pb-3" style="border-color:var(--ons-border)">
         <div>
-          <span class="badge-bpom bpom-terbatas">${multiOn ? 'MULTI-CABANG REAL-TIME' : 'STOK OUTLET AKTIF'}</span>
+          <span class="badge-bpom bpom-terbatas">${multiOn ? 'MULTI-CABANG' : 'STOK OUTLET AKTIF'}</span>
           <h3 class="font-extrabold text-base mt-1">${S().esc(obat.nama_dagang)}</h3>
           <div style="color:var(--ons-text-soft)">${S().esc(obat.zat_aktif)} &bull; Rak ${S().esc(obat.rak_lokasi || '-')}</div>
         </div>
@@ -9170,8 +9170,8 @@
       </div>
       <div class="flex gap-2 pt-2">
         ${multiOn
-          ? `<button onclick="ONSStore.closeDrawer();navigateView('gudang','transfer');" class="ons-btn ons-btn-primary flex-1 text-xs">Buat Mutasi Antar-Cabang &rarr;</button>`
-          : `<button onclick="ONSStore.closeDrawer();navigateView('gudang','batch');" class="ons-btn ons-btn-primary flex-1 text-xs">Cek Stok Batch &amp; Faktur PBF &rarr;</button>`}
+          ? `<button onclick="ONSStore.closeDrawer();navigateView('gudang','transfer');" class="ons-btn ons-btn-primary flex-1 text-xs">Buat Mutasi Antar-Cabang</button>`
+          : `<button onclick="ONSStore.closeDrawer();navigateView('gudang','batch');" class="ons-btn ons-btn-primary flex-1 text-xs">Cek Stok Batch &amp; Faktur PBF</button>`}
         <button onclick="ONSStore.closeDrawer()" class="ons-btn ons-btn-ghost text-xs">Tutup</button>
       </div>
     </div>`, '460px');
@@ -10147,7 +10147,7 @@
                 ${isAct ? `
                   <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs py-1.5 px-3">Tutup Dialog</button>
                 ` : `
-                  <button type="button" onclick="window.switchPosCart(${idx}); ONSStore.closeModal();" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold shadow-sm">Buka Transaksi Ini &rarr;</button>
+                  <button type="button" onclick="window.switchPosCart(${idx}); ONSStore.closeModal();" class="ons-btn ons-btn-primary text-xs py-1.5 px-3 font-bold shadow-sm">Buka Transaksi Ini</button>
                 `}
                 ${st.carts.length > 1 ? `
                   <button type="button" onclick="(async()=>{if(await window.closePosCartTab(${idx}))window.openDaftarAntreanTertahanModal();})()" class="ons-btn ons-btn-danger text-xs py-1.5 px-2" title="Hapus antrean ini" aria-label="Hapus antrean ini">&times;</button>
@@ -10229,7 +10229,7 @@
         } else {
           S().AppState.posSearchQ = code;
           global.renderActiveView();
-          global.toast('Kode "' + code + '" tidak cocok persis — ditampilkan di pencarian POS.', 'warn');
+          global.toast('Kode "' + code + '" tidak cocok persis, ditampilkan di pencarian POS.', 'warn');
         }
       }
     });
@@ -10292,7 +10292,7 @@
       <!-- Header Nota Sukses -->
       <div class="flex items-center justify-between pb-2.5 border-b" style="border-color:var(--ons-border)">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center font-extrabold text-lg border border-emerald-500/30">✓</div>
+          <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center font-extrabold text-lg border border-emerald-500/30"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></div>
           <div>
             <div class="font-extrabold text-sm sm:text-base ${String(normData.STATUS || 'LUNAS').toUpperCase().indexOf('RETUR') !== -1 ? 'text-rose-600' : (String(normData.STATUS || 'LUNAS').toUpperCase() === 'LUNAS' ? 'text-emerald-600' : 'text-amber-600')}">Transaksi Kasir &bull; ${S().esc(normData.STATUS || 'LUNAS')}</div>
             <div class="text-[11px] font-mono-num" style="color:var(--ons-text-soft)">
@@ -10419,10 +10419,10 @@
     }
     const btn = document.getElementById('strukWaManualBtn');
     if (btn) {
-      btn.innerHTML = `<span>✓</span> <span>Struk Terkirim ke WhatsApp (+${digits})!</span>`;
+      btn.innerHTML = `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> <span>Struk Terkirim ke WhatsApp (+${digits})</span>`;
       btn.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
     }
-    global.toast('Struk digital resmi berhasil dibuka di WhatsApp pasien!', 'ok');
+    global.toast('Struk digital resmi berhasil dibuka di WhatsApp pasien.', 'ok');
   };
 
   global.copyStrukDigitalLink = () => {
@@ -11086,8 +11086,8 @@
     }
     const netAmt = Math.max(0, Math.round(Number(amount || 0)));
     const qrisLabel = netAmt >= 1
-      ? `QRIS Dinamis EMVCo BI — Nominal Tepat <span id="posQrisAmtSpan" class="font-mono-num">${S().rp(netAmt)}</span>`
-      : `QRIS Statis Merchant — Tagihan <span id="posQrisAmtSpan" class="font-mono-num">${S().rp(0)}</span>`;
+      ? `QRIS Dinamis EMVCo BI: Nominal Tepat <span id="posQrisAmtSpan" class="font-mono-num">${S().rp(netAmt)}</span>`
+      : `QRIS Statis Merchant: Tagihan <span id="posQrisAmtSpan" class="font-mono-num">${S().rp(0)}</span>`;
     return `
       <div class="flex justify-center">${qrSvgHtml}</div>
       <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-mono-num font-bold">${nmidBadge}</div>
@@ -11326,7 +11326,7 @@
         <!-- Kembalian Box -->
         <div id="posKembalianBox" class="p-3.5 rounded-xl flex justify-between items-center font-bold border transition-all" style="background:var(--ons-bg-subtle);border-color:rgba(16, 185, 129, 0.4)">
           <div class="flex items-center gap-2">
-            <span id="posKembalianIcon" class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-black">✓</span>
+            <span id="posKembalianIcon" class="w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-black"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></span>
             <span class="text-xs" id="posKembalianLabel">Kembalian Pelanggan:</span>
           </div>
           <span id="posKembalianSpan" class="text-xl font-mono-num text-emerald-600 font-black">Rp 0</span>
@@ -11370,7 +11370,7 @@
       })()}
 
       <div>
-        <label class="text-xs font-semibold block mb-1">Nomor WA Pembeli (Opsional — untuk Kirim Struk Gratis)</label>
+        <label class="text-xs font-semibold block mb-1">Nomor WA Pembeli (Opsional, untuk Kirim Struk Gratis)</label>
         <input id="posWaStrukTarget" type="tel" class="ons-input font-mono-num text-xs" value="${S().esc(cart.no_wa || (member && member.no_hp) || '')}" placeholder="0812xxxx / 62812xxxx (atau isi setelah nota terbit)"/>
       </div>
 
@@ -11466,7 +11466,7 @@
     } else {
       if (lbl) lbl.textContent = diff === 0 ? 'Uang Pas (Tanpa Kembalian):' : 'Kembalian Pelanggan:';
       if (ico) {
-        ico.textContent = '✓';
+        ico.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
         ico.className = 'w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-black';
       }
       if (box) box.style.borderColor = 'rgba(16, 185, 129, 0.4)';
@@ -12022,7 +12022,7 @@
       const authSec = document.getElementById('posApjAuthSection');
       const pinInp = document.getElementById('posApjPinInput');
       if (/GUARD ANTI-RUGI|BATAS DISKON|OTORISASI|PIN APJ|PIN PEMILIK/i.test(errMsg) && (!pinInp || (authSec && authSec.classList.contains('hidden')))) {
-        global.toast(errMsg + ' — Minta APJ/Pemilik memasukkan 6 digit PIN otorisasi.', 'warn');
+        global.toast(errMsg + '. Minta APJ/Pemilik memasukkan 6 digit PIN otorisasi.', 'warn');
         const confirmBtn = document.getElementById('posModalConfirmBtn');
         const retryTotal = Number(baseGrandTotal !== undefined ? baseGrandTotal : (typeof grandTotal !== 'undefined' ? grandTotal : 0));
         if (authSec && pinInp) {
@@ -12560,7 +12560,7 @@
       <pre class="p-3 rounded-xl border font-mono-num whitespace-pre-wrap text-[11px] max-h-64 overflow-auto" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">${S().esc(msg)}</pre>
       <div class="flex flex-wrap gap-2">
         <button type="button" onclick="window.copyOwnerDigestNow()" class="ons-btn ons-btn-ghost flex-1 text-xs">Salin Teks Laporan</button>
-        <a id="ownerDigestWaBtn" target="_blank" rel="noopener" href="${S().esc(waHref)}" class="ons-btn ons-btn-emerald flex-1 text-xs font-bold">Kirim Sekarang via WhatsApp &rarr;</a>
+        <a id="ownerDigestWaBtn" target="_blank" rel="noopener" href="${S().esc(waHref)}" class="ons-btn ons-btn-emerald flex-1 text-xs font-bold">Kirim Sekarang via WhatsApp</a>
       </div>
     </div>`, '560px');
   };
@@ -13028,7 +13028,7 @@
           <div class="flex items-center gap-2">
             <button type="button" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
             <button type="button" onclick="window.submitRacikanToPosCart()" class="ons-btn ons-btn-emerald text-xs font-bold py-2.5 px-4 shadow-sm">
-              &#10003; Masukkan ke Keranjang Kasir (${calculatedIngs.length} Bahan) &rarr;
+              Masukkan ke Keranjang Kasir (${calculatedIngs.length} Bahan)
             </button>
           </div>
         </div>
