@@ -14077,7 +14077,10 @@
     const regSet = new Set(['NARKOTIKA', 'PSIKOTROPIKA', 'PREKURSOR', 'OOT']);
     const regGols = Array.from(new Set((groups || []).map((g) => String((g && g[golField]) || '').toUpperCase().trim()).filter((g) => regSet.has(g))));
     if (!regGols.length) return '';
-    if (typeof window.onsPromptDialog !== 'function') return '';
+    if (typeof window.onsPromptDialog !== 'function') {
+      global.toast('Dialog otorisasi PIN Supervisor tidak tersedia. Penerbitan SP golongan khusus (' + regGols.join(', ') + ') diblokir.', 'warn');
+      return null;
+    }
     const isDemo = Boolean(API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
     const pinAns = await window.onsPromptDialog({
       tone: 'primary',
@@ -15366,6 +15369,9 @@
     const spStUp = String(sp.status_sp || '').trim().toUpperCase();
     if (spStUp === 'DIBATALKAN' || spStUp === 'BATAL') {
       return global.toast('Surat Pesanan ' + (sp.no_sp || idSp) + ' sudah DIBATALKAN dan tidak dapat diterima ke GRN.', 'warn');
+    }
+    if (spStUp === 'SELESAI_DITERIMA') {
+      return global.toast('Surat Pesanan ' + (sp.no_sp || idSp) + ' sudah berstatus SELESAI DITERIMA dan tidak dapat dimuat lagi ke GRN.', 'warn');
     }
     _switchGrnBufferScope('FAKTUR');
 
@@ -16917,7 +16923,7 @@
           <div style="width:48%;">
             <div style="color:#64748b;font-size:10px;text-transform:uppercase;font-weight:bold;margin-bottom:2px;">Distributor Resmi (PBF)</div>
             <div style="font-size:13px;font-weight:bold;color:#0f172a;">${S().esc(pbf.nama_pbf)}</div>
-            <div style="color:#475569;margin-top:2px;">${S().esc(pbf.alamat || 'Alamat Distributor')} &bull; Telp: ${S().esc(pbf.no_telp || '-')}</div>
+            <div style="color:#475569;margin-top:2px;">${S().esc(pbf.alamat_pbf || pbf.alamat || 'Alamat Distributor')} &bull; Telp: ${S().esc(pbf.kontak_wa || pbf.no_telp || '-')}</div>
           </div>
           <div style="width:48%;text-align:right;">
             <div style="color:#64748b;font-size:10px;text-transform:uppercase;font-weight:bold;margin-bottom:2px;">Parameter Tagihan</div>
@@ -17567,6 +17573,7 @@
     if (supPinPlans === null) return false;
 
     let createdCount = 0;
+    let lastErrMsg = '';
     const createdSpIds = [];
     const convertedPlanIds = new Set();
     for (const grp of groups) {
@@ -17620,6 +17627,7 @@
         if (res && res.item && res.item.id_sp) createdSpIds.push(res.item.id_sp);
       } catch (err) {
         console.error('Gagal membuat SP untuk ' + grp.sup + ' [' + grp.jenis + ']', err);
+        lastErrMsg = (err && err.message) ? String(err.message) : String(err || '');
       }
     }
 
@@ -17629,9 +17637,9 @@
     if (createdCount === groups.length) {
       global.toast(`Berhasil menerbitkan ${createdCount} Surat Pesanan resmi terpisah sesuai regulasi BPOM!`, 'ok');
     } else if (createdCount > 0) {
-      global.toast(`${createdCount} dari ${groups.length} SP terbit; item SP yang gagal tetap tersimpan di Rencana Pembelian.`, 'warn');
+      global.toast(`${createdCount} dari ${groups.length} SP terbit; item SP yang gagal tetap tersimpan di Rencana Pembelian.${lastErrMsg ? ' (' + lastErrMsg + ')' : ''}`, 'warn');
     } else {
-      global.toast('Gagal menerbitkan Surat Pesanan. Rencana pembelian tetap tersimpan.', 'err');
+      global.toast(`Gagal menerbitkan Surat Pesanan${lastErrMsg ? ': ' + lastErrMsg : '.'} Rencana pembelian tetap tersimpan.`, 'err');
       return;
     }
     await (global.syncAfterWrite ? global.syncAfterWrite() : global.bootLoadState(true));
@@ -18594,7 +18602,11 @@
       if (parsed.header && parsed.header.id_pbf && !grnHeader.id_sp) grnHeader.id_pbf = parsed.header.id_pbf;
       if (parsed.header && parsed.header.tgl_faktur) grnHeader.tgl_faktur = parsed.header.tgl_faktur;
       if (parsed.header && parsed.header.tgl_jatuh_tempo) grnHeader.tgl_jatuh_tempo = parsed.header.tgl_jatuh_tempo;
-      if (parsed.header.diskon_pbf > 0) grnHeader.diskon_pbf = parsed.header.diskon_pbf;
+      if (parsed.header.diskon_pbf > 0) {
+        grnHeader.diskon_pbf = parsed.header.diskon_pbf;
+        grnHeader.diskon_mode = 'RP';
+        grnHeader.diskon_pct = 0;
+      }
       if (parsed.header.status_bayar) grnHeader.status_bayar = parsed.header.status_bayar;
 
       if (parsed.items && parsed.items.length) {
@@ -18641,10 +18653,12 @@
       }
 
       let autoApplyPpn = false;
+      let autoPpnRate = 11;
       if (parsed.header && parsed.header.ppn_masukan > 0) {
         grnHeader.ppn_masukan = parsed.header.ppn_masukan;
-      } else if (parsed.meta && parsed.meta.autoPpn11) {
+      } else if (parsed.meta && (parsed.meta.autoPpnRate > 0 || parsed.meta.autoPpn11)) {
         autoApplyPpn = true;
+        autoPpnRate = Number(parsed.meta.autoPpnRate) === 12 ? 12 : 11;
       }
 
       const missingEdCount = grnItems.filter((it) => it.ed_missing || !it.tgl_kadaluarsa).length;
@@ -18667,7 +18681,7 @@
       } else {
         global.toast(`Header faktur terdeteksi (${parsed.meta.detectedHeaderFields} field), tetapi nama obat di faktur belum cocok dengan Master Obat, silakan pilih obat secara manual.`, 'warn');
       }
-      if (autoApplyPpn && typeof global.applyGrnPpn11 === 'function') {
+      if (autoApplyPpn && autoPpnRate === 11 && typeof global.applyGrnPpn11 === 'function') {
         global.applyGrnPpn11(true);
       } else {
         if (autoApplyPpn) {
@@ -18677,7 +18691,8 @@
             : Math.max(0, Number(grnHeader.diskon_pbf || 0));
           const dpp = Math.max(0, totalBruto - hdrDisc);
           const isInclTax = String(grnHeader.jenis_faktur || '').toUpperCase() === 'SUDAH_PAJAK';
-          grnHeader.ppn_masukan = isInclTax ? (dpp - Math.round(dpp / 1.11)) : Math.round(dpp * 0.11);
+          const rateDec = autoPpnRate / 100;
+          grnHeader.ppn_masukan = isInclTax ? (dpp - Math.round(dpp / (1 + rateDec))) : Math.round(dpp * rateDec);
         }
         global.renderActiveView();
       }
@@ -23046,7 +23061,7 @@
     const st = S().AppState;
     const f = (st.fakturPbf || []).find((x) => x.id_beli === idBeliOrNoFaktur || x.no_faktur_pbf === idBeliOrNoFaktur || x.id_faktur === idBeliOrNoFaktur);
     if (!f) return global.toast('Faktur tidak ditemukan.', 'warn');
-    if (f.status_bayar === 'DIBATALKAN') return global.toast('Faktur ini sudah dibatalkan.', 'warn');
+    if (_isCanceledFakturInv(f)) return global.toast('Faktur ini sudah dibatalkan.', 'warn');
     S().openModal(`
       <div class="p-5 space-y-4">
         <h3 class="text-base font-bold text-red-600">Batalkan Faktur Pembelian ${S().esc(f.no_faktur_pbf)}</h3>
@@ -23165,7 +23180,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.195.0')} | Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.196.0')} | Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>

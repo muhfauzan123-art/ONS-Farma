@@ -665,7 +665,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.195.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.196.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -890,6 +890,7 @@
             }
             const batchHadToken = Boolean(getSession() && getSession().token);
             const batchScopeTag = _getCacheScopeTag();
+            const batchAuthEpoch = _sessionAuthEpoch;
             const batchGen = _cacheGen;
             const batchEpoch = _writeEpoch;
             const batchHasWrite = jobs.some((j) => (j.opts && j.opts.isWrite) || !_isReadOnlyBatchAction(j.action, j.opts));
@@ -927,7 +928,7 @@
                 } else {
                   const errCode = Number((r && r.code) || 0);
                   const errMsg = String((r && r.error) || 'Batch call failed');
-                  if (j.action !== 'auth.login' && batchHadToken && (errCode === 401 || /sesi tidak valid|telah berakhir/i.test(errMsg))) {
+                  if (j.action !== 'auth.login' && batchHadToken && batchAuthEpoch === _sessionAuthEpoch && (errCode === 401 || /sesi tidak valid|telah berakhir/i.test(errMsg))) {
                     sawUnauthorized = true;
                   }
                   const subErr = new Error(errMsg);
@@ -935,7 +936,7 @@
                   j.reject(subErr);
                 }
               });
-              if (sawUnauthorized && sameAuthScope) {
+              if (sawUnauthorized && sameAuthScope && batchAuthEpoch === _sessionAuthEpoch) {
                 _handleUnauthorized();
               }
             } catch (err) {

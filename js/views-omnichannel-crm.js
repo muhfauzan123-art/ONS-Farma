@@ -2151,26 +2151,26 @@
         <!-- TOP EXECUTIVE TAB BAR NAVIGATION -->
         <div class="ons-dash-tab-nav mb-4">
           <div class="ons-dash-tab-nav-inner">
-          <button type="button" onclick="ONSViewsOmniCrm.setCrmTab('kontak')" class="ons-dash-tab-btn ${crmTab === 'kontak' ? 'is-active' : ''}">
+          ${canCrmTab('kontak') ? `<button type="button" onclick="ONSViewsOmniCrm.setCrmTab('kontak')" class="ons-dash-tab-btn ${crmTab === 'kontak' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Kontak &amp; Opt-Out</span>
             <span class="ons-dash-tab-badge font-mono-num">${contacts.length}</span>
-          </button>
-          <button type="button" onclick="ONSViewsOmniCrm.setCrmTab('blast')" class="ons-dash-tab-btn ${crmTab === 'blast' ? 'is-active' : ''}">
+          </button>` : ''}
+          ${canCrmTab('blast') ? `<button type="button" onclick="ONSViewsOmniCrm.setCrmTab('blast')" class="ons-dash-tab-btn ${crmTab === 'blast' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
             <span>Broadcast WhatsApp</span>
             <span class="ons-dash-tab-badge font-mono-num">${filteredTargets.length}</span>
-          </button>
-          <button type="button" onclick="ONSViewsOmniCrm.setCrmTab('antrean')" class="ons-dash-tab-btn ${crmTab === 'antrean' ? 'is-active' : ''}">
+          </button>` : ''}
+          ${canCrmTab('antrean') ? `<button type="button" onclick="ONSViewsOmniCrm.setCrmTab('antrean')" class="ons-dash-tab-btn ${crmTab === 'antrean' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
             <span>Antrean Notifikasi</span>
             <span class="ons-dash-tab-badge font-mono-num ${pendingQ.length > 0 ? 'bg-amber-500 text-white font-bold' : ''}">${pendingQ.length}</span>
-          </button>
-          <button type="button" onclick="ONSViewsOmniCrm.setCrmTab('tele-refill')" class="ons-dash-tab-btn ${crmTab === 'tele-refill' ? 'is-active' : ''}">
+          </button>` : ''}
+          ${canCrmTab('tele-refill') ? `<button type="button" onclick="ONSViewsOmniCrm.setCrmTab('tele-refill')" class="ons-dash-tab-btn ${crmTab === 'tele-refill' ? 'is-active' : ''}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
             <span>Pantauan Obat Rutin (Tele-Refill H-3)</span>
             <span class="ons-dash-tab-badge font-mono-num ${teleUrgent > 0 ? 'bg-rose-500 text-white font-bold' : ''}">${teleUrgent || teleList.length}</span>
-          </button>
+          </button>` : ''}
           </div>
         </div>
 

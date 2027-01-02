@@ -281,7 +281,7 @@
                 <span class="ons-pub-emerald text-[11px] text-emerald-800 dark:text-emerald-400 font-semibold">Harga Resmi Toko</span>
               </div>
               ${items.length ? `
-              <div class="ons-pub-items divide-y divide-slate-800 border-y border-slate-200 dark:border-slate-800 font-mono-num text-xs">
+              <div class="ons-pub-items divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800 font-mono-num text-xs">
                 ${items.map((it, idx) => {
                   const qty = Number(it.QTY != null ? it.QTY : (it.qty || 1));
                   const sat = it.SATUAN || it.satuan || 'Unit';
@@ -1111,9 +1111,10 @@
             ongkir: 0,
             items_json: JSON.stringify(cartSnapshot)
           }, { isWrite: true, token: '' });
+          const finalTotal = Number((res.item && res.item.total_estimasi) || totalEst);
           safeSetLs('ons_pub_customer_v1', { nama, wa });
           const recs = safeGetLs('ons_pub_recent_orders_v1', []).filter((r) => r.no_order !== res.no_order);
-          recs.unshift({ no_order: res.no_order, no_wa: wa, track_token: res.track_token || '', tanggal: new Date().toISOString(), total: (res.item && res.item.total_estimasi) || totalEst });
+          recs.unshift({ no_order: res.no_order, no_wa: wa, track_token: res.track_token || '', tanggal: (S().witaIsoNow ? S().witaIsoNow() : new Date().toISOString()), total: finalTotal });
           safeSetLs('ons_pub_recent_orders_v1', recs.slice(0, 5));
 
           const hasRx = Boolean(res.has_resep || cartSnapshot.some((c) => c.butuh_resep || ['KERAS', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].includes(String(c.golongan_bpom || '').toUpperCase())));
@@ -1126,7 +1127,7 @@
             '--------------------------------',
             ...cartSnapshot.map((it, i) => `${i + 1}. ${it.nama} (${it.qty} ${it.satuan}) = ${S().rp(it.harga * it.qty)}`),
             '--------------------------------',
-            `*Total Tagihan : ${S().rp(totalEst)}*`,
+            `*Total Tagihan : ${S().rp(finalTotal)}*`,
             hasRx ? '_*Pesanan memuat Obat Keras: mohon verifikasi foto resep dokter bersama Apoteker._' : '',
             catatanRaw ? `Catatan: ${catatanRaw}` : ''
           ].filter(Boolean).join('\n');
@@ -1135,7 +1136,7 @@
           if (box) {
             box.classList.remove('hidden');
             box.innerHTML = `<div class="font-bold text-emerald-700 dark:text-emerald-300">Order ${S().esc(res.no_order)} Diterima</div>
-              <div>Tim Farmasi ${S().esc(ap.nama || usahaNama)} siap menyiapkan obat untuk diambil di apotek. Total: <b>${S().rp(totalEst)}</b></div>
+              <div>Tim Farmasi ${S().esc(ap.nama || usahaNama)} siap menyiapkan obat untuk diambil di apotek. Total: <b>${S().rp(finalTotal)}</b></div>
               ${hasRx ? '<div class="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">Mohon lampirkan foto resep dokter di chat WhatsApp untuk verifikasi APJ.</div>' : ''}
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
                 <a target="_blank" rel="noopener" href="${S().esc(waOrderUrl)}" class="ons-btn ons-btn-emerald py-2 font-bold text-center">Kirim Rincian ke WhatsApp Apotek (Gratis)</a>
@@ -1275,13 +1276,14 @@
         const wa = (document.getElementById('pubTrkPageWa')?.value || '').trim();
         const box = document.getElementById('pubTrkPageResult');
         if (!box) return;
-        if (!noOrd || (!qTrackTok && wa.replace(/[^0-9]/g, '').length < 9)) {
+        const trackTokForOrd = (qTrackTok && noOrd.toUpperCase() === qTrackOrd.toUpperCase()) ? qTrackTok : '';
+        if (!noOrd || (!trackTokForOrd && wa.replace(/[^0-9]/g, '').length < 9)) {
           box.innerHTML = '<div class="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">Masukkan Nomor Order dan Nomor WhatsApp lengkap (minimal 9 digit).</div>';
           return;
         }
         box.innerHTML = `<div class="p-3 rounded-xl border text-center" style="border-color:var(--ons-border)">Memeriksa status <b>${S().esc(noOrd)}</b>...</div>`;
         try {
-          const res = await API().callApi('public.trackOrder', { no_order: noOrd, no_wa: wa, track_token: qTrackTok, cabang_id: search.get('cabang') || 'ALL' }, { token: '' });
+          const res = await API().callApi('public.trackOrder', { no_order: noOrd, no_wa: wa, track_token: trackTokForOrd, cabang_id: search.get('cabang') || 'ALL' }, { token: '' });
           const o = res && res.order;
           if (!o) throw new Error('Data pesanan tidak ditemukan.');
           const { stOrder, meta: stMeta, steps, curIdx } = _getOmniTrackProgress(o);
@@ -1310,7 +1312,8 @@
   global.submitDoctorErx = async function (tok) {
     if (global.submitDoctorErx._busy) return;
     global.submitDoctorErx._busy = true;
-    const btn = (typeof document !== 'undefined') ? document.querySelector('[onclick*="submitDoctorErx"]') : null;
+    let succeeded = false;
+    const btn = (typeof document !== 'undefined') ? (document.getElementById('erxSubmitBtn') || document.querySelector('[onclick*="submitDoctorErx"]')) : null;
     if (btn) btn.disabled = true;
     try {
       const payload = {
@@ -1323,12 +1326,26 @@
         catatan_resep: document.getElementById('erxBody')?.value || ''
       };
       const res = await API().callApi('auth.erxSubmitDoctor', payload, { isWrite: true, token: '' });
-      global.toast(res.pesan || 'E-Resep terkirim!', 'ok');
+      succeeded = true;
+      const msgOk = (res && res.pesan) || 'E-Resep terkirim!';
+      global.toast(msgOk, 'ok');
+      const wrap = (typeof document !== 'undefined') ? document.getElementById('erxFormWrap') : null;
+      if (wrap) {
+        wrap.innerHTML = `<div class="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 space-y-1.5 text-center">
+          <div class="font-bold text-sm">E-Resep Berhasil Terkirim</div>
+          <div class="text-xs">${S().esc(msgOk)}</div>
+          ${payload.nama_pasien ? `<div class="text-[11px] opacity-80">Pasien: <b>${S().esc(payload.nama_pasien)}</b></div>` : ''}
+          <div class="text-[11px] opacity-75 pt-1">Tim Apoteker (APJ) akan segera memvalidasi resep ini. Silakan tutup halaman atau buka tautan baru untuk resep lainnya.</div>
+        </div>`;
+      } else if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Terkirim';
+      }
     } catch (e) {
       global.toast(e.message, 'err');
     } finally {
       global.submitDoctorErx._busy = false;
-      if (btn) btn.disabled = false;
+      if (btn && !succeeded) btn.disabled = false;
     }
   };
 
@@ -1439,7 +1456,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.195.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.196.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3890,7 +3907,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.195.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.196.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -7895,7 +7912,7 @@
     const txList = _getCashDrawerTx();
     const newTx = {
       id: 'CDT-' + Date.now().toString(36) + '-' + (++_cdtIdSeq).toString(36) + Math.random().toString(36).slice(2, 5),
-      tgl: new Date().toISOString(),
+      tgl: S().witaIsoNow ? S().witaIsoNow() : new Date().toISOString(),
       tipe: isOut ? 'OUT' : 'IN',
       nominal: nominal,
       keterangan: ket,
@@ -10336,7 +10353,7 @@
       <!-- FOOTER: TRANSAKSI BARU -->
       <button id="btnNewTrxAfterStruk" onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost w-full py-2.5 text-xs font-bold flex items-center justify-center gap-2 border border-slate-300 dark:border-slate-700 hover:border-emerald-500">
         <svg class="w-4 h-4 text-emerald-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
-        <span>Tutup &amp; Siap Transaksi Baru (Enter / Spasi)</span>
+        <span>Tutup &amp; Siap Transaksi Baru</span>
       </button>
     </div>`, '580px');
   }
@@ -10358,15 +10375,18 @@
     else if (digits.startsWith('8')) digits = '62' + digits;
 
     const waUrl = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(p.waText || '');
-    if (typeof global.open === 'function') {
-      global.open(waUrl, '_blank');
+    const win = (typeof global.open === 'function') ? global.open(waUrl, '_blank') : null;
+    if (win) {
+      try { win.opener = null; } catch (_) {}
+      const btn = document.getElementById('strukWaManualBtn');
+      if (btn) {
+        btn.innerHTML = `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> <span>Struk Terkirim ke WhatsApp (+${digits})</span>`;
+        btn.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
+      }
+      global.toast('Struk digital resmi berhasil dibuka di WhatsApp pasien.', 'ok');
+    } else {
+      global.toast('Popup WhatsApp diblokir browser. Izinkan popup atau klik "Salin Pesan".', 'warn');
     }
-    const btn = document.getElementById('strukWaManualBtn');
-    if (btn) {
-      btn.innerHTML = `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> <span>Struk Terkirim ke WhatsApp (+${digits})</span>`;
-      btn.style.background = 'linear-gradient(135deg, #059669 0%, #047857 100%)';
-    }
-    global.toast('Struk digital resmi berhasil dibuka di WhatsApp pasien.', 'ok');
   };
 
   global.copyStrukDigitalLink = () => {
@@ -11098,8 +11118,9 @@
       const lg = Math.max(0, Number(it.harga_jual || 0) * Number(it.qty || 0));
       return s + Math.min(lg, Math.max(0, Number(it.diskon_item || 0)));
     }, 0);
-    const discPctCart = brutoCart > 0 ? Math.round((totalDiscCart / brutoCart) * 1000) / 10 : 0;
-    const isOverKasirDisc = !seeCost && maxKasirDiscPct >= 0 && discPctCart > maxKasirDiscPct;
+    const discPctCartRaw = brutoCart > 0 ? (totalDiscCart / brutoCart) * 100 : 0;
+    const discPctCart = Math.round(discPctCartRaw * 10) / 10;
+    const isOverKasirDisc = !seeCost && maxKasirDiscPct >= 0 && discPctCartRaw > maxKasirDiscPct;
     const hasLowerCustomPrice = !seeCost && (cart.items || []).some((it) => it && it.harga_katalog !== undefined && Number(it.harga_jual || 0) < Number(it.harga_katalog || 0) - 1);
     const todayIsoDebt = S().witaYmd ? S().witaYmd() : toLocalYmd_(new Date());
     const hasOverdueDebt = metode === 'PIUTANG' && Boolean(cfgPos.cegah_jual_piutang_macet) && (S().AppState.piutangPelanggan || []).some((p) => {
@@ -11204,8 +11225,8 @@
           </div>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <div><label class="font-semibold block mb-1">Tunai (Rp)</label><input id="posSplitTunai" type="text" inputmode="numeric" value="${S().formatDots(Math.floor(total / 2))}" oninput="window.maskNumberInput(this); window.syncSplitOther(${total});" class="ons-input ons-currency-input font-mono-num"/></div>
-          <div><label class="font-semibold block mb-1">Nominal Non-Tunai (Rp)</label><input id="posSplitNonTunai" type="text" inputmode="numeric" value="${S().formatDots(total - Math.floor(total / 2))}" oninput="window.maskNumberInput(this); window.updateSplitCheck(${total});" class="ons-input ons-currency-input font-mono-num"/></div>
+          <div><label class="font-semibold block mb-1">Tunai (Rp)</label><input id="posSplitTunai" type="text" inputmode="numeric" value="${S().formatDots(Math.floor(total / 2))}" oninput="window.syncSplitOther(${total});" class="ons-input ons-currency-input font-mono-num"/></div>
+          <div><label class="font-semibold block mb-1">Nominal Non-Tunai (Rp)</label><input id="posSplitNonTunai" type="text" inputmode="numeric" value="${S().formatDots(total - Math.floor(total / 2))}" oninput="window.updateSplitCheck(${total});" class="ons-input ons-currency-input font-mono-num"/></div>
         </div>
         <div id="posSplitStatusSpan" class="text-[11px] font-bold text-emerald-600">Total Split seimbang (${S().rp(total)})</div>
       </div>` : ''}
@@ -11226,7 +11247,7 @@
             <label class="text-xs font-bold text-slate-700 dark:text-slate-300">Uang Tunai Diterima (Rp)</label>
             <span class="text-[11px]" style="color:var(--ons-text-soft)">Tekan Enter untuk cetak struk</span>
           </div>
-          <input id="posTunaiBayar" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xl font-black py-2.5 rounded-xl text-blue-600 dark:text-blue-400" value="${S().formatDots(total)}" oninput="window.maskNumberInput(this); window.updatePosTunaiChange(${total});" onkeydown="if(event.key==='Enter'){event.preventDefault();var _cb=document.getElementById('posModalConfirmBtn');if(_cb&&!_cb.disabled)_cb.click();}"/>
+          <input id="posTunaiBayar" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xl font-black py-2.5 rounded-xl text-blue-600 dark:text-blue-400" value="${S().formatDots(total)}" oninput="window.updatePosTunaiChange(${total});" onkeydown="if(event.key==='Enter'){event.preventDefault();var _cb=document.getElementById('posModalConfirmBtn');if(_cb&&!_cb.disabled)_cb.click();}"/>
         </div>
 
         <!-- Pecahan Uang Kertas Cepat dengan Estimasi Kembalian -->
@@ -11287,8 +11308,8 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div><label class="font-semibold block mb-1">Nama Penanggung Jawab *</label><input id="posPiutangNama" class="ons-input text-xs" value="${S().esc(cart.pelanggan_nama || (member && member.nama_pasien) || '')}" placeholder="Nama pasien / klinik mitra"/></div>
           <div><label class="font-semibold block mb-1">Tgl Jatuh Tempo *</label><input id="posPiutangJt" type="date" class="ons-input font-mono-num text-xs" value="${S().witaYmd ? S().witaYmd(14) : (S().localYmd ? S().localYmd(14) : toLocalYmd_(new Date(Date.now() + 14 * 86400000)))}"/></div>
-          <div><label class="font-semibold block mb-1">DP / Uang Muka Sekarang (Rp)</label><input id="posPiutangDp" type="text" inputmode="numeric" value="${S().formatDots(0)}" oninput="window.maskNumberInput(this); window.updatePosPiutangSisa(${total});" class="ons-input ons-currency-input font-mono-num text-xs"/></div>
-          <div><label class="font-semibold block mb-1">Batas Plafon Kredit (Rp)</label><input id="posPiutangPlafon" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xs ${seeCost ? '' : 'opacity-70 cursor-not-allowed'}" value="${S().formatDots(Number(cfgPos.default_plafon_kredit || 2000000))}" ${seeCost ? 'oninput="window.maskNumberInput(this)"' : 'readonly disabled title="Hanya Pemilik/APJ yang dapat mengubah batas plafon kredit"'}/></div>
+          <div><label class="font-semibold block mb-1">DP / Uang Muka Sekarang (Rp)</label><input id="posPiutangDp" type="text" inputmode="numeric" value="${S().formatDots(0)}" oninput="window.updatePosPiutangSisa(${total});" class="ons-input ons-currency-input font-mono-num text-xs"/></div>
+          <div><label class="font-semibold block mb-1">Batas Plafon Kredit (Rp)</label><input id="posPiutangPlafon" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xs ${seeCost ? '' : 'opacity-70 cursor-not-allowed'}" value="${S().formatDots(Number(cfgPos.default_plafon_kredit || 2000000))}" ${seeCost ? '' : 'readonly disabled title="Hanya Pemilik/APJ yang dapat mengubah batas plafon kredit"'}/></div>
         </div>
         <div><label class="font-semibold block mb-1">Catatan Tempo</label><input id="posPiutangNote" class="ons-input text-xs" placeholder="Tagihan akhir bulan / resep kronis"/></div>
         <div class="flex justify-between items-center font-bold pt-1">
@@ -11633,8 +11654,8 @@
     const isBelowHppPostPoin = cegahRugiChk && estHppChk > 0 && netRevChk < estHppChk;
     const brutoChk = (cart.items || []).reduce((s, it) => s + (Number(it.harga_jual || 0) * Number(it.qty || 0)), 0);
     const totDiscChk = Number(cart.diskon_global || 0) + tots.itemDiscTotal;
-    const discPctChk = brutoChk > 0 ? Math.round((totDiscChk / brutoChk) * 1000) / 10 : 0;
-    const mustVerifyPin = Boolean(needsPin || isBelowHppPostPoin || (!seeCostChk && maxDiscChk >= 0 && discPctChk > maxDiscChk) || (!seeCostChk && (cart.items || []).some((it) => it && it.harga_katalog !== undefined && Number(it.harga_jual || 0) < Number(it.harga_katalog || 0) - 1)));
+    const discPctChkRaw = brutoChk > 0 ? (totDiscChk / brutoChk) * 100 : 0;
+    const mustVerifyPin = Boolean(needsPin || isBelowHppPostPoin || (!seeCostChk && maxDiscChk >= 0 && discPctChkRaw > maxDiscChk) || (!seeCostChk && (cart.items || []).some((it) => it && it.harga_katalog !== undefined && Number(it.harga_jual || 0) < Number(it.harga_katalog || 0) - 1)));
 
     let detailSplit = '';
     if (metode === 'SPLIT') {
@@ -11757,7 +11778,7 @@
       detail_split: detailSplit,
       redeem_poin: redeemPoin,
       subtotal: cart.items.reduce((s, it) => s + it.harga_jual * it.qty, 0),
-      diskon_total: Number(cart.diskon_global || 0) + itemDiscTotal + poinDiskonRp,
+      diskon_total: Number(cart.diskon_global || 0) + itemDiscTotal + Number(tots.poinDiskonRp || 0),
       grand_total: grandTotal,
       tunai_diterima: metode === 'PIUTANG' ? piutangDp : tunaiBayar,
       kembalian: kembaliRp,
@@ -11876,8 +11897,14 @@
       const notaNo = res.no_invoice || (res.penjualan && res.penjualan.no_invoice) || ('INV-' + Date.now());
 
       const prof = S().getStoreProfile ? S().getStoreProfile() : {};
-      const dibayarVal = metode === 'PIUTANG' ? piutangDp : tunaiBayar;
-      const statusStrukVal = (metode === 'PIUTANG' && dibayarVal < grandTotal)
+      const srvGrand = (res && res.penjualan && res.penjualan.grand_total !== undefined && res.penjualan.grand_total !== null)
+        ? Number(res.penjualan.grand_total)
+        : grandTotal;
+      const dibayarVal = metode === 'PIUTANG'
+        ? piutangDp
+        : (metode === 'TUNAI' ? tunaiBayar : srvGrand);
+      const kembaliVal = metode === 'TUNAI' ? Math.max(0, tunaiBayar - srvGrand) : 0;
+      const statusStrukVal = (metode === 'PIUTANG' && dibayarVal < srvGrand)
         ? (dibayarVal > 0 ? 'DP / TEMPO' : 'BELUM LUNAS')
         : 'LUNAS';
       const resSig = queuedOffline ? '' : ((res && (res.struk_sig || (res.penjualan && res.penjualan.struk_sig))) || '');
@@ -11914,14 +11941,14 @@
         BIAYA_LAIN: snapTots.biayaLainnya,
         PEMBULATAN: snapTots.pembulatan,
         PPN: Number((res && res.penjualan && res.penjualan.pajak_ppn) || snapPajakPpn || 0),
-        TOTAL: grandTotal,
+        TOTAL: srvGrand,
         DIBAYAR: dibayarVal,
-        KEMBALI: kembaliRp,
+        KEMBALI: kembaliVal,
         POIN: Number((res && res.penjualan && res.penjualan.poin_didapat) || 0),
         CATATAN: [snapApjOverride ? ('Diverifikasi APJ: ' + snapApjOverride) : '', offlineNote, snapCatatanGabung || 'Konsultasi obat GRATIS bersama Apoteker kami.'].filter(Boolean).join(' • '),
         IS_OFFLINE: queuedOffline,
         STRUK_SIG: resSig,
-        QR_URL: _buildDigitalStrukQrUrl(notaNo, resSig, grandTotal, queuedOffline)
+        QR_URL: _buildDigitalStrukQrUrl(notaNo, resSig, srvGrand, queuedOffline)
       }, 58, waTarget, itemsCopy);
 
       if (_computeCartSnapshotFingerprint(cart) === checkoutCartFp) {
@@ -12692,8 +12719,13 @@
         '_Terima kasih telah berbelanja di ' + (prof.nama_usaha || 'Apotek ONS Farma') + '. Semoga lekas sembuh._'
       ];
       const waUrl = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(lines.join('\n'));
-      if (typeof global.open === 'function') global.open(waUrl, '_blank');
-      global.toast('Struk digital dibuka di WhatsApp (+' + digits + ')!', 'ok');
+      const win = (typeof global.open === 'function') ? global.open(waUrl, '_blank') : null;
+      if (win) {
+        try { win.opener = null; } catch (_) {}
+        global.toast('Struk digital dibuka di WhatsApp (+' + digits + ')!', 'ok');
+      } else {
+        global.toast('Popup WhatsApp diblokir browser. Izinkan popup untuk membuka WhatsApp.', 'warn');
+      }
     } catch (e) {
       global.toast(e.message, 'err');
     }

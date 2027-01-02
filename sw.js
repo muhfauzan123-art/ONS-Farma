@@ -1,12 +1,12 @@
 /**
- * Service Worker PWA - Apotek ONS Farma Enterprise v18.195.0
+ * Service Worker PWA - Apotek ONS Farma Enterprise v18.196.0
  * Aturan Emas /gas-pwa-github:
  * - Path aset selalu relatif (./)
  * - Jangan pernah cache endpoint Google Apps Script (script.google.com / script.googleusercontent.com)
  * - Selalu sajikan UI instan dari cache untuk pengalaman bebas lag (<50ms)
  */
 
-const CACHE_VER = '18.195.0';
+const CACHE_VER = '18.196.0';
 // SW refresh stamp: ensure updated CSS bundle is refetched cleanly on active clients
 const CACHE_NAME = 'ons-farma-pwa-v' + CACHE_VER;
 // Precache tepat sesuai URL ber-versi (?v=...) yang dimuat index.html (menghilangkan double-download 100%)
@@ -132,8 +132,8 @@ self.addEventListener('fetch', (event) => {
         const matchPromise = (cached || url.includes('?v=')) ? Promise.resolve(cached) : cache.match(cleanUrl);
         return matchPromise.then((matched) => {
           const networkFetch = fetch(event.request).then((resp) => {
-            if (resp && resp.status === 200 && url.startsWith(self.location.origin)) {
-              cache.put(event.request, resp.clone());
+            if (resp && resp.status === 200 && !resp.redirected && url.startsWith(self.location.origin)) {
+              cache.put(event.request, resp.clone()).catch(() => {});
             }
             return resp;
           }).catch(() => matched || new Response('', { status: 503, statusText: 'Offline' }));

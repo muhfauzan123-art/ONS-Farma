@@ -329,10 +329,13 @@
   }
 
   function renderCode128SvgString(value, maxWidth, height) {
-    if (global.ONSCode128 && typeof global.ONSCode128.renderSvg === 'function') {
-      return global.ONSCode128.renderSvg(value, maxWidth, height);
-    }
     try {
+      if (global.ONSCode128 && typeof global.ONSCode128.toSvg === 'function') {
+        const h = Number(height || 36);
+        const mw = Number(maxWidth || 165);
+        return global.ONSCode128.toSvg(value, { height: h, width: 1.4, displayValue: false })
+          .replace('max-width:100%;', `width:100%;max-width:${mw}px;`);
+      }
       if (global.ONSCode128 && typeof global.ONSCode128.encode === 'function') {
         const bits = global.ONSCode128.encode(value);
         const h = Number(height || 36);
@@ -341,6 +344,7 @@
         const margin = 3;
         const vw = (bits.length + quiet * 2) * mw + margin * 2;
         const vh = h + margin * 2;
+        const escAttr = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         let rects = `<rect x="0" y="0" width="${vw}" height="${vh}" fill="#ffffff"/>`;
         let i = 0;
         while (i < bits.length) {
@@ -353,7 +357,7 @@
             i++;
           }
         }
-        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(2)} ${vh}" style="width:100%;max-width:${Number(maxWidth || 165)}px;height:${h}px;display:block;" role="img" aria-label="Barcode ${String(value).replace(/"/g, '')}">${rects}</svg>`;
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vw.toFixed(2)} ${vh}" style="width:100%;max-width:${Number(maxWidth || 165)}px;height:${h}px;display:block;" role="img" aria-label="Barcode ${escAttr(value)}">${rects}</svg>`;
       }
     } catch (e) {}
     return '';
@@ -518,7 +522,7 @@
           ${batch ? `
           <div class="flex items-center justify-between">
             <span class="text-slate-400">Batch FEFO Aktif:</span>
-            <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">${S.esc(batch.no_batch || '-')} (Exp: ${S.formatTgl ? S.formatTgl(batch.tgl_kadaluarsa) : batch.tgl_kadaluarsa})</span>
+            <span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">${S.esc(batch.no_batch || '-')} (Exp: ${S.esc(S.formatTgl ? S.formatTgl(batch.tgl_kadaluarsa) : batch.tgl_kadaluarsa)})</span>
           </div>` : ''}
           ${obat.nie_bpom ? `
           <div class="flex items-center justify-between">

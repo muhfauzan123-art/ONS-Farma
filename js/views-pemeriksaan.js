@@ -271,8 +271,9 @@
 
     const sistol = Number(rec.tensi_sistol || 0);
     const diastol = Number(rec.tensi_diastol || 0);
+    const hasCrossedBp = sistol > 0 && diastol > 0 && sistol <= diastol;
     let statusTensi = '';
-    if (sistol > 0 && diastol > 0) {
+    if (sistol > 0 && diastol > 0 && !hasCrossedBp) {
       if (sistol >= 180 || diastol >= 120) statusTensi = 'KRISIS_HIPERTENSI';
       else if (sistol >= 140 || diastol >= 90) statusTensi = 'HIPERTENSI_2';
       else if (sistol >= 130 || diastol >= 80) statusTensi = 'HIPERTENSI_1';
@@ -280,8 +281,8 @@
       else if (sistol >= 120 && diastol < 80) statusTensi = 'MENINGKAT';
       else statusTensi = 'NORMAL';
     }
-    const mapMmhg = (sistol > 0 && diastol > 0) ? Math.round((sistol + 2 * diastol) / 3) : '';
-    const pulsePressure = (sistol > 0 && diastol > 0 && sistol > diastol) ? (sistol - diastol) : '';
+    const mapMmhg = (sistol > 0 && diastol > 0 && !hasCrossedBp) ? Math.round((sistol + 2 * diastol) / 3) : '';
+    const pulsePressure = (sistol > 0 && diastol > 0 && !hasCrossedBp) ? (sistol - diastol) : '';
 
     const nadi = Number(rec.nadi_bpm || 0);
     let statusNadi = '';
@@ -336,10 +337,10 @@
     }
 
     const redFlagReasons = [];
-    if (statusTensi === 'KRISIS_HIPERTENSI' || sistol >= 180 || diastol >= 120) {
+    if (!hasCrossedBp && (statusTensi === 'KRISIS_HIPERTENSI' || sistol >= 180 || diastol >= 120)) {
       redFlagReasons.push('Tekanan darah >=180/120 mmHg (Krisis Hipertensi). Rujuk segera ke dokter/IGD.');
     }
-    if (((sistol > 0 && sistol < 80) || (diastol > 0 && diastol < 50)) && !(sistol >= 130 || diastol >= 80)) {
+    if (!hasCrossedBp && ((sistol > 0 && sistol < 80) || (diastol > 0 && diastol < 50)) && !(sistol >= 130 || diastol >= 80)) {
       redFlagReasons.push('Hipotensi berat (<80/50 mmHg). Evaluasi kondisi klinis/IGD segera.');
     }
     if (nadi > 0 && nadi < 45) {
@@ -614,9 +615,12 @@
       lines.push('   Status : ' + metaStatusBadge(stAu).label + ' _(' + refAu + ')_');
     }
 
-    if (stEval.tingkat_risiko === 'KRISIS_RUJUK') {
+    if ((rec.tingkat_risiko || stEval.tingkat_risiko) === 'KRISIS_RUJUK') {
       lines.push('--------------------------------');
       lines.push('*PERINGATAN MEDIS PENTING:* Hasil memerlukan konsultasi / pemeriksaan dokter segera.');
+      if (stEval.red_flag_reasons && stEval.red_flag_reasons.length) {
+        lines.push('Alasan: ' + stEval.red_flag_reasons.join(' '));
+      }
     }
     if (rec.riwayat_terapi) {
       lines.push('Terapi Saat Ini : ' + rec.riwayat_terapi);

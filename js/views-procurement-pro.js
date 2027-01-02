@@ -253,7 +253,10 @@
     _collectRegulatedSpGolsPro(golOrSpOrList, regSet);
     const regFound = Array.from(regSet);
     if (!regFound.length) return '';
-    if (typeof window.onsPromptDialog !== 'function') return '';
+    if (typeof window.onsPromptDialog !== 'function') {
+      global.toast('Dialog otorisasi PIN Supervisor tidak tersedia. Aksi SP golongan khusus (' + regFound.join(', ') + ') diblokir.', 'warn');
+      return null;
+    }
     const isDemo = Boolean(API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
     const pinAns = await window.onsPromptDialog({
       tone: 'primary',
@@ -3653,7 +3656,7 @@
     body { margin: 0; background: #e2e8f0; font-family: 'Segoe UI', Arial, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 20px; }
     .ons-sp-page-block { width: 100%; display: flex; flex-direction: column; align-items: center; }
     .ons-sp-page-chip { font-size: 11px; font-weight: 700; color: #334155; background: #fff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; margin-bottom: 6px; }
-    @media print { body { background: #fff; padding: 0; display: block; gap: 0; } .ons-sp-page-chip { display: none !important; } .ons-sp-page-block { display: block; margin-bottom: 0 !important; } .ons-kop-preprinted { border: none !important; visibility: hidden !important; } }
+    @media print { body { background: #fff; padding: 0; display: block; gap: 0; } .ons-sp-page-chip { display: none !important; } .ons-sp-page-block { display: block; margin-bottom: 0 !important; } .ons-sp-page-block:not(:last-child) { page-break-after: always; break-after: page; } .ons-kop-preprinted { border: none !important; visibility: hidden !important; } }
   </style>
 </head>
 <body>
@@ -4365,8 +4368,18 @@
     global.openSpA4PreviewModal(idSp, { preserveBatch: true });
   };
 
-  global.switchSpPreviewBatchItem = (targetIdSp) => {
+  global.switchSpPreviewBatchItem = async (targetIdSp) => {
     if (!targetIdSp) return;
+    if (spPreviewDirty && spPreviewDraftSpId && spPreviewDraftSpId !== targetIdSp && typeof window.onsConfirmDialog === 'function') {
+      const ok = await window.onsConfirmDialog({
+        tone: 'warn',
+        title: 'Buang Perubahan Preview Belum Disimpan?',
+        message: 'Ada perubahan pengaturan/tampilan preview yang belum disimpan pada Surat Pesanan saat ini. Beralih ke SP lain akan membuang perubahan tersebut.',
+        confirmText: 'Buang & Beralih',
+        cancelText: 'Tetap di Sini'
+      });
+      if (!ok) return;
+    }
     global.openSpA4PreviewModal(targetIdSp, { preserveBatch: true });
   };
 

@@ -509,8 +509,6 @@
           let barSvg = '';
           if (global.ONSCode128 && typeof global.ONSCode128.toSvg === 'function') {
             try { barSvg = global.ONSCode128.toSvg(barVal, { height: 28, width: 1.2, displayValue: false }); } catch (_) { barSvg = ''; }
-          } else if (global.ONSBarcode && typeof global.ONSBarcode.svg === 'function') {
-            barSvg = global.ONSBarcode.svg(barVal, { height: 28, width: 1.2 });
           }
           parts.push(`<div style="text-align:center;margin:5px 0;">${barSvg}<div style="font-size:9.5px;letter-spacing:1.2px;margin-top:2px;">${escHtml(barVal)}</div></div>`);
         }

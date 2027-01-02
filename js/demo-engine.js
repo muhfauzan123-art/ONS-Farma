@@ -2874,7 +2874,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.195.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.196.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -2906,7 +2906,7 @@
           const subOut = handleAction(c.action, subData, tokenPayload);
           return { ok: true, action: c.action, data: subOut, ms: Date.now() - subT0 };
         } catch (subErr) {
-          return { ok: false, action: c && c.action, error: (subErr && subErr.message) || String(subErr), ms: Date.now() - subT0 };
+          return { ok: false, action: c && c.action, code: (subErr && (subErr.statusCode || subErr.code)) || 500, error: (subErr && subErr.message) || String(subErr), ms: Date.now() - subT0 };
         }
       });
       return { calls: results };
@@ -3587,7 +3587,7 @@
         branch_stock_compare: hasBootPerm('gudang:transfer') ? _computeBranchCompareDemo(db, '') : null,
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.195.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.196.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -6050,7 +6050,23 @@
       const idBeli = String((d && d.id_beli) || '').trim();
       const noFak = String((d && d.no_faktur_pbf) || '').trim();
       const reason = String((d && d.alasan) || 'Faktur dibatalkan').trim();
-      const f = (db.faktur_pbf || []).find((x) => (idBeli && x.id_beli === idBeli) || (!idBeli && noFak && x.no_faktur_pbf === noFak && String(x.status_bayar || '').toUpperCase() !== 'DIBATALKAN' && (role === 'Pemilik' || !x.cabang_id || String(x.cabang_id) === cabang)));
+      const reqBranchCancelDemo = (role === 'Pemilik' && d && d.cabang_id && String(d.cabang_id).trim().toUpperCase() !== 'ALL')
+        ? String(d.cabang_id).trim()
+        : '';
+      const fakMatchesDemo = (db.faktur_pbf || []).filter((x) => {
+        if (idBeli) return x.id_beli === idBeli;
+        const fCabD = String(x.cabang_id || 'ONS-01').trim() || 'ONS-01';
+        if (role !== 'Pemilik' && fCabD !== cabang) return false;
+        if (reqBranchCancelDemo && fCabD !== reqBranchCancelDemo) return false;
+        return Boolean(noFak && x.no_faktur_pbf === noFak);
+      });
+      const activeMatchesDemo = fakMatchesDemo.filter((x) => String(x.status_bayar || '').toUpperCase() !== 'DIBATALKAN');
+      if (!idBeli && activeMatchesDemo.length > 1) {
+        const errAmb = new Error('Terdapat beberapa faktur aktif dengan nomor "' + noFak + '" di cabang berbeda. Pilih id_beli atau tentukan cabang_id secara eksplisit.');
+        errAmb.statusCode = 409;
+        throw errAmb;
+      }
+      const f = idBeli ? fakMatchesDemo[0] : (activeMatchesDemo[0] || fakMatchesDemo[0]);
       if (!f) throw new Error('Faktur PBF tidak ditemukan.');
       const fakCabNorm = String(f.cabang_id || 'ONS-01').trim() || 'ONS-01';
       if (role !== 'Pemilik' && fakCabNorm !== cabang) {
@@ -8681,13 +8697,23 @@
           throw ePasBr;
         }
       });
+      const seenKeysSel = new Set();
+      (db.tagihan || []).forEach((e) => {
+        if (String(e.Status || '').toUpperCase() !== 'BATAL') {
+          seenKeysSel.add(String(e.ID_Pasien) + '|' + _normDemoTagihanPeriode(e.Periode));
+        }
+      });
       const newRows = [];
       uniqPer.forEach((per) => {
+        const normPerSelD = _normDemoTagihanPeriode(per) || String(per);
         uniqPas.forEach((pid) => {
           const m = memById[pid] || { id_member: pid, nama_pasien: d.nama_fallback || 'Pasien Umum', no_hp: '', program_prb: 'UMUM' };
+          const dupKeySel = String(m.id_member) + '|' + normPerSelD;
+          if (seenKeysSel.has(dupKeySel)) return;
+          seenKeysSel.add(dupKeySel);
           const kat = d.kategori || 'KREDIT_PASIEN';
           const rowCab = (m.cabang_id && String(m.cabang_id).trim()) ? String(m.cabang_id).trim() : cabang;
-          const cut = calcCut(m.id_member, kat, nominal, per, rowCab);
+          const cut = calcCut(m.id_member, kat, nominal, normPerSelD, rowCab);
           const netto = Math.max(0, nominal - cut);
           const rowBill = {
             ID: 'TGH-' + Math.random().toString(36).slice(2, 8).toUpperCase(),
@@ -9361,8 +9387,14 @@
     if (action === 'settings.getSecretsMasked') return { secrets: db.secrets };
     if (action === 'settings.saveSecret') {
       const DEMO_SECRET_ALLOWLIST = [
-        'FONNTE_TOKEN', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY',
-        'MISTRAL_API_KEY', 'QRIS_MERCHANT_NMID', 'WEBHOOK_KEY', 'ADMIN_RECOVERY_KEY'
+        'FONNTE_TOKEN',
+        'SATUSEHAT_CLIENT_ID',
+        'SATUSEHAT_CLIENT_SECRET',
+        'SATUSEHAT_ORG_ID',
+        'WA_OWNER_TARGET',
+        'ADMIN_EMAIL',
+        'QRIS_MERCHANT_NMID',
+        'DE_VERIFY_URL_BASE'
       ];
       const secKey = String((d && d.key) || '');
       if (DEMO_SECRET_ALLOWLIST.indexOf(secKey) === -1) {

@@ -1544,7 +1544,7 @@
 
     const rawBerat = _hasProp(stIn, 'beratKg') ? stIn.beratKg : (mode === 'INFUS' || mode === 'USIA' ? 12 : undefined);
     const rawTinggi = _hasProp(stIn, 'tinggiCm') ? stIn.tinggiCm : (mode === 'BSA' ? undefined : 90);
-    const rawUsiaTh = _hasProp(stIn, 'usiaTahun') ? stIn.usiaTahun : (mode === 'GINJAL' || mode === 'USIA' ? undefined : 3);
+    const rawUsiaTh = _hasProp(stIn, 'usiaTahun') ? stIn.usiaTahun : (mode === 'GINJAL' || mode === 'USIA' || isSpecialZinc ? undefined : 3);
     const rawUsiaBln = _hasProp(stIn, 'usiaBulan') ? stIn.usiaBulan : 0;
     const rawScr = _hasProp(stIn, 'serumKreatinin') ? stIn.serumKreatinin : (mode === 'GINJAL' ? undefined : 1.0);
 
@@ -1595,7 +1595,7 @@
       // Modes BB, USIA, BSA
       const needBerat = mode === 'BB' || mode === 'BSA';
       const needTinggi = mode === 'BSA';
-      const needUsia = mode === 'USIA' || (mode === 'BB' && isSpecialZinc);
+      const needUsia = mode === 'USIA' || isSpecialZinc;
 
       if ((needBerat || (mode !== 'USIA' && _hasProp(stIn, 'beratKg'))) && !_isPosNum(rawBerat)) {
         missingField = 'beratKg';
@@ -1895,7 +1895,12 @@
         }
 
         volSingleMinMl = (concMg > 0 && concVol > 0) ? Math.round(((doseSingleMinMg * concVol) / concMg) * 10) / 10 : 0;
-        volSingleMaxMl = (concMg > 0 && concVol > 0) ? Math.round(((doseSingleMaxMg * concVol) / concMg) * 10) / 10 : 0;
+        volSingleMaxMl = (concMg > 0 && concVol > 0)
+          ? (bTk === 'DROP'
+            ? Math.floor(((doseSingleMaxMg * concVol) / concMg) * 100 + 1e-9) / 100
+            : Math.floor(((doseSingleMaxMg * concVol) / concMg) * 10 + 1e-9) / 10)
+          : 0;
+        if (volSingleMinMl > volSingleMaxMl) volSingleMinMl = volSingleMaxMl;
       }
     }
 
@@ -2316,6 +2321,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const isExpandedCatalog = Boolean(dosageState.expandedPresets);
     const isNonOralDosageMode = dosageState.modeHitung === 'INFUS' || dosageState.modeHitung === 'GINJAL';
     const isFixedOrZincLock = !isNonOralDosageMode && Boolean((curPreset && (curPreset.is_special_zinc || curPreset.is_fixed_dose_ml)) || (!curPreset && (dosageState.isSpecialZinc || dosageState.isFixedDoseMl)));
+    const isFixedDoseMlLock = !isNonOralDosageMode && Boolean((curPreset && curPreset.is_fixed_dose_ml) || (!curPreset && dosageState.isFixedDoseMl));
+    const lockFormulaAttr = isFixedOrZincLock ? ' disabled aria-disabled="true" title="Terkunci mengikuti protokol dosis tetap / Zinc"' : '';
+    const lockFormulaCls = isFixedOrZincLock ? ' opacity-50 cursor-not-allowed' : '';
+    const lockFixedVolAttr = isFixedDoseMlLock ? ' disabled aria-disabled="true" title="Volume dosis tetap terkunci mengikuti sediaan"' : '';
+    const lockFixedVolCls = isFixedDoseMlLock ? ' opacity-50 cursor-not-allowed' : '';
 
     return `<div class="space-y-4 text-xs">
       <!-- Enterprise Clinical Preset Selector -->
@@ -2439,7 +2449,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               </div>
               <div>
                 <label class="text-xs font-bold block mb-0.5">Dalam Volume (mL)</label>
-                <input type="number" min="0.1" step="0.1" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.volumeSediaanMl}" oninput="window.handleDosageLiveInput(this, 'volumeSediaanMl', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" min="0.1" step="0.1"${lockFixedVolAttr} class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100${lockFixedVolCls}" value="${dosageState.volumeSediaanMl}" oninput="window.handleDosageLiveInput(this, 'volumeSediaanMl', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-xs font-bold block mb-0.5">Ukuran Botol (mL)</label>
@@ -2449,11 +2459,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <div>
                 <label class="text-xs font-bold block mb-0.5">Dosis Min (mg/kg)</label>
-                <input type="number" step="0.01" min="0.01" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.dosisMinMgPerKg}" oninput="window.handleDosageLiveInput(this, 'dosisMinMgPerKg', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" step="0.01" min="0.01"${lockFormulaAttr} class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100${lockFormulaCls}" value="${dosageState.dosisMinMgPerKg}" oninput="window.handleDosageLiveInput(this, 'dosisMinMgPerKg', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-xs font-bold block mb-0.5">Dosis Max (mg/kg)</label>
-                <input type="number" step="0.01" min="0.01" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.dosisMaxMgPerKg}" oninput="window.handleDosageLiveInput(this, 'dosisMaxMgPerKg', ${isModal ? 'true' : 'false'})"/>
+                <input type="number" step="0.01" min="0.01"${lockFormulaAttr} class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100${lockFormulaCls}" value="${dosageState.dosisMaxMgPerKg}" oninput="window.handleDosageLiveInput(this, 'dosisMaxMgPerKg', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-xs font-bold block mb-0.5">Frekuensi (x/hari)</label>
@@ -2463,7 +2473,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
               <div>
                 <label for="calcDosisDewasaInp" class="text-xs font-bold block mb-0.5">Batas Dosis Dewasa (mg)</label>
-                <input id="calcDosisDewasaInp" type="number" min="1" step="1" class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100" value="${dosageState.dosisDewasaRef}" oninput="window.handleDosageLiveInput(this, 'dosisDewasaRef', ${isModal ? 'true' : 'false'})"/>
+                <input id="calcDosisDewasaInp" type="number" min="1" step="1"${lockFormulaAttr} class="ons-input font-mono-num text-xs font-bold bg-white dark:bg-slate-900 dark:text-slate-100${lockFormulaCls}" value="${dosageState.dosisDewasaRef}" oninput="window.handleDosageLiveInput(this, 'dosisDewasaRef', ${isModal ? 'true' : 'false'})"/>
               </div>
               <div>
                 <label class="text-xs font-bold block mb-0.5">Durasi Pengobatan (hari)</label>
@@ -2642,7 +2652,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span>Salin Aturan Pakai</span>
             </button>
-            <a target="_blank" rel="noopener" href="${waHref ? S().esc(waHref) : '#'}" ${res && res.inputInvalid ? 'aria-disabled="true"' : ''} onclick="return window.sendDosageWa(event)" class="calc-wa-btn ons-btn ons-btn-primary flex-1 text-xs min-h-[40px] font-extrabold text-center flex items-center justify-center gap-1.5 shadow-sm" style="background:#25D366;border-color:#25D366;color:#fff;">
+            <a target="_blank" rel="noopener" href="${waHref ? S().esc(waHref) : '#'}" ${res && res.inputInvalid ? 'aria-disabled="true"' : ''} onclick="return window.sendDosageWa(event)" class="calc-wa-btn ons-btn ons-btn-emerald flex-1 text-xs min-h-[40px] font-extrabold text-center flex items-center justify-center gap-1.5 shadow-sm" style="background:#047857;border-color:#047857;color:#fff;">
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
               <span>Kirim WhatsApp</span>
             </a>
@@ -5267,7 +5277,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <table class="ons-table is-compact">
             <thead>
               <tr class="bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300">
-                <th style="width:40px;">No.</th>
+                <th class="w-10" style="width:40px;">No.</th>
                 <th>Debitur &amp; Tanggal</th>
                 <th>No. Faktur / Invoice</th>
                 <th>Metode Bayar</th>
@@ -5341,7 +5351,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           const hasWaPhone = rawWa.replace(/\D/g, '').length >= 8;
           const waUrl = hasWaPhone && S().buildWaUrl ? S().buildWaUrl(rawWa, waMsg) : '';
           const jtText = pt.tgl_jatuh_tempo ? S().formatTgl(_localYmdFin(pt.tgl_jatuh_tempo), false) : '-';
-          const jtBadge = isClosedPt ? '' : (days < 0 ? `Lewat ${Math.abs(days)}h` : (days === 0 ? 'Hari ini' : `${days}h lagi`));
+          const hasJt = Boolean(pt.tgl_jatuh_tempo) && Number.isFinite(days) && days < 9000;
+          const jtBadge = (isClosedPt || !hasJt) ? '' : (days < 0 ? `Lewat ${Math.abs(days)}h` : (days === 0 ? 'Hari ini' : `${days}h lagi`));
           return `<article class="ons-mobile-card p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2.5">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
@@ -5631,10 +5642,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
           <div class="ons-mobile-card-wrap md:hidden space-y-2.5">
             ${filteredUtang.length ? filteredUtang.map((u) => {
               const days = S().daysUntil(u.tgl_jatuh_tempo);
-              const isOverdue = days < 0;
-              const isNear = days >= 0 && days <= 7;
+              const hasJt = Boolean(u.tgl_jatuh_tempo) && Number.isFinite(days) && days < 9000;
+              const isOverdue = hasJt && days < 0;
+              const isNear = hasJt && days >= 0 && days <= 7;
               const jtText = u.tgl_jatuh_tempo ? S().formatTgl(_localYmdFin(u.tgl_jatuh_tempo), false) : '-';
-              const jtBadge = isOverdue ? `Lewat ${Math.abs(days)}h` : (days === 0 ? 'Hari ini' : `${days}h lagi`);
+              const jtBadge = !hasJt ? 'Tanpa Tempo' : (isOverdue ? `Lewat ${Math.abs(days)}h` : (days === 0 ? 'Hari ini' : `${days}h lagi`));
               return `<article class="ons-mobile-card p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2.5">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
@@ -17044,7 +17056,7 @@ S. 2 dd 1 tab p.c
 
   function _calculateStaffPayroll(idUser, periodeBulan, overrides) {
     const staffList = _getStaffList();
-    const user = staffList.find((u) => u.id_user === idUser) || staffList[0] || { id_user: idUser, nama_lengkap: 'Staf Apotek', role: 'Kasir' };
+    const user = staffList.find((u) => u.id_user === idUser) || { id_user: idUser, nama_lengkap: 'Staf Apotek', role: 'Kasir' };
     const allCfg = _getPayrollConfig();
     const cfg = Object.assign({
       metode_gaji: 'PER_JAM',
@@ -23806,7 +23818,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.195.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.196.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">

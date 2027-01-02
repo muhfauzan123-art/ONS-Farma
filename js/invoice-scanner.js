@@ -796,18 +796,23 @@
     let rawQty = 0;
     let qtyConfident = false;
     let detectedUnit = '';
+    const parseQtyToken = (tok) => {
+      const s = String(tok || '').trim();
+      if (!s) return 0;
+      if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, '')) || 0;
+      return Math.round(Number(s.replace(',', '.')) || 0);
+    };
     const unitWordPat = '(?:BOX|KOTAK|KTK|DUS|CARTON|STRIP|STR|BLISTER|TUBE|BOTOL|BTL|FLS|VIAL|AMPUL|SACHET|PCS|TAB(?:LET)?|KAP(?:SUL|LET)?)';
-    const unitRx = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(${unitWordPat})\\b`, 'i');
-    const qtyExplicit = qtyScope.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*(\\d+)(?:\\s*${unitWordPat}\\b)?`, 'i'));
+    const unitRx = new RegExp(`(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d+)?)\\s*(${unitWordPat})\\b`, 'i');
+    const qtyExplicit = qtyScope.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d+)(?:\\s*(${unitWordPat})\\b)?`, 'i'));
     const unitMatch = qtyScope.match(unitRx);
 
     if (qtyExplicit) {
-      rawQty = Number(qtyExplicit[1] || 0);
+      rawQty = parseQtyToken(qtyExplicit[1]);
       qtyConfident = rawQty > 0;
-      const rawUnitPart = qtyScope.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*\\d+\\s*(${unitWordPat})\\b`, 'i'));
-      detectedUnit = ((rawUnitPart && rawUnitPart[1]) || (unitMatch ? unitMatch[2] : '') || '').toUpperCase();
+      detectedUnit = String(qtyExplicit[2] || (unitMatch ? unitMatch[2] : '') || '').toUpperCase();
     } else if (unitMatch) {
-      rawQty = Math.round(Number(String(unitMatch[1]).replace(',', '.')) || 0);
+      rawQty = parseQtyToken(unitMatch[1]);
       qtyConfident = rawQty > 0;
       detectedUnit = String(unitMatch[2] || '').toUpperCase();
     } else {
@@ -954,7 +959,8 @@
         matchedItemsCount: 0,
         unmatchedLines: [],
         unitConversions: [],
-        autoPpn11: false
+        autoPpn11: false,
+        autoPpnRate: 0
       }
     };
     if (!text) return result;
@@ -993,7 +999,7 @@
       result.header.status_bayar = 'BELUM_LUNAS';
     }
 
-    const discM = text.match(/(?:DISKON\s*(?:FAKTUR|PBF|TOTAL)?|POTONGAN)\s*[:.]?\s*(?:RP\.?\s*)?([\d.,]{3,})/i);
+    const discM = text.match(/(?:DISKON\s*(?:FAKTUR|PBF|TOTAL)?|POTONGAN)\s*[:.]?\s*(?:RP\.?\s*)?([\d.,]{3,})(?![\d.,]|\s*%)/i);
     if (discM) result.header.diskon_pbf = parseIdMoney(discM[1]);
 
     const ppnM = text.match(/PPN(?:\s*MASUKAN)?(?:\s*\(?\s*\d+\s*%\s*\)?)?\s*[:.]?\s*RP\.?\s*([\d.,]+)/i)
@@ -1002,7 +1008,9 @@
       const parsedPpn = parseIdMoney(ppnM[1]);
       if (parsedPpn > 0) result.header.ppn_masukan = parsedPpn;
     }
-    if (!result.header.ppn_masukan && /PPN\s*(?:11|12)\s*%/i.test(text)) {
+    const ppnRateM = text.match(/PPN\s*(11|12)\s*%/i);
+    if (!result.header.ppn_masukan && ppnRateM) {
+      result.meta.autoPpnRate = Number(ppnRateM[1]);
       result.meta.autoPpn11 = true;
     }
 
