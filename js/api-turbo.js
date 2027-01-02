@@ -405,9 +405,18 @@
     const writeBootLite = () => {
       if (action !== 'boot.getState') return;
       try {
+        const liteKey = _bootLiteKey(data, scopeTagOverride);
         const liteStr = _buildBootLiteEntry(val, tsNow);
         if (liteStr && liteStr.length <= 280000) {
-          localStorage.setItem(_bootLiteKey(data, scopeTagOverride), liteStr);
+          _evictOldestSwrCache(MAX_SWR_LS_ENTRIES - 1, 0, liteKey);
+          try {
+            localStorage.setItem(liteKey, liteStr);
+          } catch (qe) {
+            if (_isQuotaError(qe)) {
+              _evictOldestSwrCache(Math.floor(MAX_SWR_LS_ENTRIES / 2), 4, liteKey);
+              try { localStorage.setItem(liteKey, liteStr); } catch (_) {}
+            }
+          }
         }
       } catch (_) {}
     };
@@ -417,7 +426,17 @@
     try {
       const str = JSON.stringify(entry);
       if (str.length <= 280000) {
-        localStorage.setItem(key, str);
+        _evictOldestSwrCache(MAX_SWR_LS_ENTRIES - 1, 0, key);
+        try {
+          localStorage.setItem(key, str);
+        } catch (qe) {
+          if (_isQuotaError(qe)) {
+            _evictOldestSwrCache(Math.floor(MAX_SWR_LS_ENTRIES / 2), 4, key);
+            localStorage.setItem(key, str);
+          } else {
+            throw qe;
+          }
+        }
         if (action === 'boot.getState') {
           try { localStorage.removeItem(_bootLiteKey(data, scopeTagOverride)); } catch (_) {}
         }
@@ -509,6 +528,44 @@
     global.addEventListener('storage', _syncEpochFromStorageEvent);
   }
 
+  const MAX_SWR_LS_ENTRIES = 24;
+
+  function _readSwrTimestamp(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return 0;
+      const m = /^\s*\{\s*"ts"\s*:\s*(\d+(?:\.\d+)?)/.exec(raw);
+      if (m) return Number(m[1]) || 0;
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed.ts === 'number') ? parsed.ts : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function _evictOldestSwrCache(maxKeep, extraEvictCount, protectKey) {
+    try {
+      const prefix = 'ons_swr_';
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(prefix) === 0 && k !== protectKey) {
+          keys.push(k);
+        }
+      }
+      const keepLimit = (typeof maxKeep === 'number' && maxKeep >= 0) ? maxKeep : MAX_SWR_LS_ENTRIES;
+      const overflow = Math.max(0, keys.length - keepLimit);
+      const toEvict = Math.max(overflow, Number(extraEvictCount) || 0);
+      if (toEvict <= 0) return;
+      const items = keys.map((k) => ({ key: k, ts: _readSwrTimestamp(k) }));
+      items.sort((a, b) => a.ts - b.ts);
+      const lim = Math.min(toEvict, items.length);
+      for (let j = 0; j < lim; j++) {
+        try { localStorage.removeItem(items[j].key); } catch (_) {}
+      }
+    } catch (e) {}
+  }
+
   function _pruneOldEpochCache() {
     try {
       const prefix = 'ons_swr_';
@@ -522,12 +579,13 @@
       }
       toRemove.forEach((k) => localStorage.removeItem(k));
     } catch (e) {}
+    _evictOldestSwrCache(MAX_SWR_LS_ENTRIES, 0);
   }
 
   async function callApi(action, data, opts) {
     const o = opts || {};
     const actName = String(action || '').trim();
-    const _previewWriteActionRe = /^(auth\.(logoutAll|changeCredentials)|pos\.(checkout|voidReturn|syncOfflineQueue)|kasir\.(openShift|closeShift|arusKas)|shift\.(open|close)|stok\.(addBatch|saveOpname|opnameSave|adjustStock|recallBatch)|obat\.(save|delete|bulkImport|updateBatch|updatePrices)|pengadaan\.(spSave|spDelete|spApprove|fakturSave|fakturCancel|returBar)|sp\.(save|cancel|delete)|pbf\.(save|delete)|finance\.(saveJurnal|payHutangPbf|transferKas|lockPeriod)|piutang\.pay|billing\.(gen|genBatch|generate|submitProof|verify|verifyPayment|cancel|ubahNominal|reminderRun)|discount\.(save|delete)|konsinyasi\.(settle|returnUnsold)|cabang\.(transferSend|transferReceive)|pemeriksaan\.(save|delete|markWaSent|waSent)|klinis\.(save|erxApprove)|resep\.copySave|member\.(save|delete)|dokter\.(save|delete)|users?\.(save|delete|changeCredentials)|profil\.save|settings\.(save|saveSecret)|struk\.saveTemplate|coldchain\.log|doc\.(scanTemplate|createDraft|approve|signAndIssue|deleteDraft)|omni\.(save|updateStatus)|crm\.(save|sync|toggleOptOut|blastWa|optOut)|notif\.processQueue|audit\.saveChecklist|sync\.saveSharedState|db\.auditAndRepair|backup\.driveSnapshot|system\.(factoryReset|drainQueue|seedStarterCatalog|setupTriggers)|migrasi\.run)$/i;
+    const _previewWriteActionRe = /^(auth\.(logoutAll|changeCredentials)|pos\.(checkout|voidReturn|syncOfflineQueue)|kasir\.(openShift|closeShift|arusKas)|shift\.(open|close)|stok\.(addBatch|saveOpname|opnameSave|adjustStock|recallBatch)|obat\.(save|delete|bulkImport|updateBatch|updatePrices)|pengadaan\.(spSave|spDelete|spApprove|fakturSave|fakturCancel|returBar)|sp\.(save|cancel|delete)|pbf\.(save|delete)|finance\.(saveJurnal|payHutangPbf|transferKas|lockPeriod)|piutang\.pay|billing\.(gen|genBatch|genForSelected|generate|submitProof|verify|verifyPayment|cancel|ubahNominal)|reminder\.run|discount\.(save|delete)|konsinyasi\.(settle|returnUnsold)|cabang\.(transferSend|transferReceive|transferCancel)|pemeriksaan\.(save|delete|markWaSent|waSent)|klinis\.(save|erxApprove|issueErxToken)|resep\.copySave|member\.(save|delete)|dokter\.(save|delete)|users?\.(save|delete|changeCredentials)|profil\.save|settings\.(save|saveSecret)|struk\.saveTemplate|coldchain\.log|doc\.(scanTemplate|createDraft|approve|signAndIssue|deleteDraft)|omni\.(save|updateStatus)|crm\.(save|sync|toggleOptOut|blastWa|optOut)|notif\.processQueue|audit\.saveChecklist|sync\.saveSharedState|db\.auditAndRepair|backup\.driveSnapshot|system\.(factoryReset|drainQueue|seedStarterCatalog|setupTriggers)|migrasi\.run)$/i;
     const _previewAllowedAuthPublicRe = /^(?:auth\.(?:login|logout|me|check|ping|erxLinkPreview|erxSubmitDoctor)|public\.trackOrder)$/i;
     const _isPreviewSubCallWrite = (c) => {
       if (!c || typeof c !== 'object') return false;
@@ -684,7 +742,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.200.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.201.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -745,7 +803,9 @@
           if (o.isWrite) {
             bumpClientEpoch();
             if (sameAuthScope && !global._isScreenLocked && typeof global._onApiWriteSuccess === 'function') {
-              try { global._onApiWriteSuccess(action, data || {}, json.data); } catch (_) {}
+              try { global._onApiWriteSuccess(action, data || {}, json.data); } catch (err) {
+                console.warn('[ONSApi] callback error:', err);
+              }
             }
           } else if (action !== 'batch' && sameAuthScope && !global._isScreenLocked && _cacheGen === callGen && _writeEpoch === callEpoch) {
             setCachedRead(action, data, json.data, callScopeTag);
@@ -763,7 +823,9 @@
                 if (sAct === 'boot.getState' && typeof global.applyBootPayload === 'function') {
                   global.applyBootPayload(sVal);
                 }
-              } catch (_) {}
+              } catch (err) {
+                console.warn('[ONSApi] callback error:', err);
+              }
             });
           }
 
@@ -941,7 +1003,9 @@
                       try { setCachedRead(j.action, j.data, r.data, batchScopeTag); } catch (_) {}
                     }
                   } else if (sameAuthScope && !global._isScreenLocked && typeof global._onApiWriteSuccess === 'function') {
-                    try { global._onApiWriteSuccess(j.action, j.data || {}, r.data); } catch (_) {}
+                    try { global._onApiWriteSuccess(j.action, j.data || {}, r.data); } catch (err) {
+                      console.warn('[ONSApi] callback error:', err);
+                    }
                   }
                   j.resolve(r.data);
                 } else {

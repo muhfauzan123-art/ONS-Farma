@@ -683,7 +683,65 @@
   }
 
   function saveDb(db) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+    if (typeof localStorage === 'undefined' || !localStorage || typeof localStorage.setItem !== 'function') {
+      return;
+    }
+    const write = (payloadObj) => localStorage.setItem(STORAGE_KEY, JSON.stringify(payloadObj));
+    try {
+      write(db);
+      return;
+    } catch (e) {
+      const isQuota = Boolean(
+        e && (
+          e.name === 'QuotaExceededError' ||
+          e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+          e.code === 22 ||
+          e.code === 1014 ||
+          /quota|storage.*full|exceeded/i.test(String(e.message || ''))
+        )
+      );
+      if (db && typeof db === 'object') {
+        const pruneCaps = {
+          audit_log: 1500,
+          mutasi_stok: 1500,
+          antrian_notif: 1000,
+          reminder_log: 1000
+        };
+        const pruned = Object.assign({}, db);
+        let didPrune = false;
+        Object.keys(pruneCaps).forEach((k) => {
+          if (Array.isArray(pruned[k]) && pruned[k].length > pruneCaps[k]) {
+            pruned[k] = pruned[k].slice(0, pruneCaps[k]);
+            didPrune = true;
+          }
+        });
+        if (didPrune) {
+          try {
+            write(pruned);
+            Object.keys(pruneCaps).forEach((k) => {
+              if (Array.isArray(db[k]) && pruned[k] !== db[k]) db[k] = pruned[k];
+            });
+            if (typeof console !== 'undefined' && console && typeof console.warn === 'function') {
+              console.warn('[ONSDemoEngine] Penyimpanan browser penuh; log lama dipangkas otomatis agar data tetap tersimpan.');
+            }
+            return;
+          } catch (retryErr) {
+            e = retryErr;
+          }
+        }
+      }
+      if (typeof console !== 'undefined' && console && typeof console.error === 'function') {
+        console.error('[ONSDemoEngine] Gagal menyimpan DB demo ke localStorage:', e);
+      }
+      const errOut = new Error(
+        isQuota
+          ? 'Penyimpanan browser (localStorage) penuh. Hapus log lama atau ekspor lalu reset data demo.'
+          : ('Gagal menyimpan data demo ke localStorage: ' + (e && e.message ? e.message : String(e)))
+      );
+      errOut.statusCode = 507;
+      errOut.code = 507;
+      throw errOut;
+    }
   }
 
   function maskRow(row, role, entity, opts) {
@@ -2874,7 +2932,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.200.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.201.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -3587,7 +3645,7 @@
         branch_stock_compare: hasBootPerm('gudang:transfer') ? _computeBranchCompareDemo(db, '') : null,
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.200.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.201.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -7398,13 +7456,14 @@
     }
 
     if (action === 'resep.copyList') {
-      return { items: (db.copy_resep || []).filter(matchListBranch).slice() };
+      return { items: (db.copy_resep || []).filter(matchListBranch).slice(0, 120) };
     }
 
     if (action === 'resep.copySave') {
       const cItems = Array.isArray(d.items) ? d.items : [];
       if (!d.nama_pasien || !cItems.length) throw new Error('Nama pasien dan minimal 1 item obat wajib diisi untuk Salinan Resep (p.c.c).');
       if (!Array.isArray(db.copy_resep)) db.copy_resep = [];
+      const profCopy = _getDemoStoreProfile(db, cabang);
       const hasDispenseInfo = cItems.some((it) => it && (it.qty_ambil !== undefined || it.qty_resep !== undefined || it.qty_sisa !== undefined || it.flag !== undefined));
       let computedStatusSerah = d.status_serah || 'DET_ORIG';
       if (hasDispenseInfo) {
@@ -7439,7 +7498,7 @@
         status_serah: computedStatusSerah,
         tanda_iterasi: String(d.tanda_iterasi || '').trim(),
         apoteker_nama: d.apoteker_nama || userNama,
-        no_sipa: d.no_sipa || '-',
+        no_sipa: d.no_sipa || (profCopy && profCopy.sipa_pemilik) || '-',
         no_invoice_pos: d.no_invoice_pos || '',
         catatan: d.catatan || 'Salinan resep tebus sebagian (p.c.c)'
       };
@@ -7549,6 +7608,7 @@
       (db.tagihan || []).forEach((t) => { if (t.ID) billCabMap[String(t.ID)] = String(t.cabang_id || 'ONS-01').trim(); });
       const histItems = (db.pembayaran || [])
         .filter((p) => !brF || brF === 'ALL' || (String(p.cabang_id || billCabMap[String(p.ID_Tagihan)] || 'ONS-01').trim() || 'ONS-01') === brF)
+        .slice(0, 150)
         .map((p) => Object.assign({}, p, { Sig: p.NoKwitansi ? btoa(p.NoKwitansi).slice(0, 12).toUpperCase() : '' }));
       return { items: histItems };
     }
@@ -8540,7 +8600,7 @@
         if (f.status && String(r.Status) !== String(f.status)) return false;
         if (f.id_pasien && String(r.ID_Pasien) !== String(f.id_pasien)) return false;
         return true;
-      }).map((r) => {
+      }).slice(0, 200).map((r) => {
         const normP = _normDemoTagihanPeriode(r.Periode);
         return (normP && normP !== r.Periode) ? Object.assign({}, r, { Periode: normP }) : r;
       });
@@ -8747,13 +8807,20 @@
         });
         return Math.min(nom, totCut);
       };
+      const seenKeysBatch = new Set();
+      (db.tagihan || []).forEach((t) => {
+        if (String(t.Status || '').toUpperCase() !== 'BATAL') {
+          seenKeysBatch.add(String(t.ID_Pasien || '').trim().toUpperCase() + '|' + _normDemoTagihanPeriode(t.Periode));
+        }
+      });
       let created = 0;
       const createdBatchRows = [];
       perList.forEach((per) => {
         const normPer = _normDemoTagihanPeriode(per) || String(per);
         db.members.filter((m) => _matchBillBrDemo(m, writeBrBatch)).forEach((m) => {
-          const dup = db.tagihan.some((t) => t.ID_Pasien === m.id_member && _normDemoTagihanPeriode(t.Periode) === normPer && t.Status !== 'BATAL');
-          if (dup) return;
+          const dupKeyBatch = String(m.id_member || '').trim().toUpperCase() + '|' + normPer;
+          if (seenKeysBatch.has(dupKeyBatch)) return;
+          seenKeysBatch.add(dupKeyBatch);
           const rowCab = (m.cabang_id && String(m.cabang_id).trim()) ? String(m.cabang_id).trim() : (writeBrBatch !== 'ALL' ? writeBrBatch : 'ONS-01');
           const cut = calcCutBatch(m.id_member, katBatch, nomBatch, per, rowCab);
           const netto = Math.max(0, nomBatch - cut);
@@ -8962,12 +9029,13 @@
         eBrNom.statusCode = 403;
         throw eBrNom;
       }
-      const tRow = (db.tagihan || []).find((t) => String(t.ID) === cleanId && t.Status !== 'BATAL' && t.Status !== 'MENUNGGU_VERIFIKASI');
-      if (!tRow) {
-        const eNF = new Error('Tagihan tidak ditemukan atau tidak dapat diubah.');
-        eNF.statusCode = 404;
-        throw eNF;
+      const curBillStNomD = String(targetNomRow.Status || '').trim().toUpperCase();
+      if (curBillStNomD === 'BATAL' || curBillStNomD === 'MENUNGGU_VERIFIKASI') {
+        const eStNom = new Error('Tagihan berstatus ' + curBillStNomD + ' tidak dapat diubah nominalnya.');
+        eStNom.statusCode = 409;
+        throw eStNom;
       }
+      const tRow = targetNomRow;
       const activeDiscNomD = (db.potongan || []).filter((p) => String(p.Aktif || '').toUpperCase() === 'YA');
       const perYmNomD = _normDemoTagihanPeriode(tRow.Periode) || String(tRow.Periode || '').trim().slice(0, 7);
       const matchesPotNomD = (pot) => {
@@ -9086,7 +9154,14 @@
           _assertDemoPeriodNotLocked(db, _witaMonthDemo(nowDt) || nowIso.slice(0, 7), cabLock);
         });
       }
+      const buktiUrlSub = String((d && d.bukti_url) || '').trim();
+      if (buktiUrlSub && !/^(?:https?:\/\/|demo:\/\/)/i.test(buktiUrlSub)) {
+        const eBuktiUrl = new Error('URL bukti pembayaran harus diawali https://, http://, atau demo://.');
+        eBuktiUrl.statusCode = 400;
+        throw eBuktiUrl;
+      }
       const subMetaDemo = _resolveDemoBillingMetodeAndAkun(d.metode, d.target_akun);
+      const payRowsSub = [];
       let rem = nomPay;
       bills.forEach((b, idx) => {
         if (rem <= 0) return;
@@ -9094,25 +9169,28 @@
         const alloc = idx === bills.length - 1 ? rem : Math.min(rem, sisa);
         if (alloc <= 0) return;
         rem -= alloc;
-        db.pembayaran.unshift({
+        const pRowSub = {
           ID: 'PAY-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
           cabang_id: resolveSubCab(b),
           GrupBayar: grup,
           ID_Tagihan: b.ID,
           NominalBayar: alloc,
           Metode: subMetaDemo.metode,
-          BuktiURL: d.bukti_url || 'demo://bukti-transfer',
+          BuktiURL: buktiUrlSub || 'demo://bukti-transfer',
           NoKwitansi: '',
           TglBayar: nowIso,
           Status: 'MENUNGGU_VERIFIKASI',
-          Verifikator: ''
-        });
+          Verifikator: '',
+          Catatan: d.catatan || ''
+        };
+        payRowsSub.push(pRowSub);
+        db.pembayaran.unshift(pRowSub);
         if (!canAutoVerify) b.Status = 'MENUNGGU_VERIFIKASI';
       });
       db.epoch = Number(db.epoch || 1) + 1;
       saveDb(db);
       if (canAutoVerify) return handleAction('billing.verifyPayment', { grup_bayar: grup, keputusan: 'TERIMA', metode: subMetaDemo.metode, target_akun: subMetaDemo.target_akun, cabang_id: billCabsSub[0] || d.cabang_id || '' }, tokenPayload);
-      return { grup_bayar: grup, status: 'MENUNGGU_VERIFIKASI' };
+      return { grup_bayar: grup, rows: payRowsSub, status: 'MENUNGGU_VERIFIKASI' };
     }
     if (action === 'billing.verifyPayment') {
       const pays = db.pembayaran.filter((p) => p.GrupBayar === d.grup_bayar);
@@ -9145,7 +9223,12 @@
       const billCab = billCabsVer[0];
       if (d.keputusan === 'TOLAK') {
         const tIdsTolak = pays.map((p) => p.ID_Tagihan);
-        pays.forEach((p) => { p.Status = 'DITOLAK'; p.Verifikator = userNama; p.TglVerifikasi = nowIso; });
+        pays.forEach((p) => {
+          p.Status = 'DITOLAK';
+          p.Verifikator = userNama;
+          p.TglVerifikasi = nowIso;
+          p.Catatan = d.alasan || p.Catatan || 'Bukti transfer tidak valid';
+        });
         const stillPendingByTagD = {};
         (db.pembayaran || []).forEach((p) => {
           if (p.GrupBayar !== d.grup_bayar && String(p.Status || '').toUpperCase() === 'MENUNGGU_VERIFIKASI' && p.ID_Tagihan) {
@@ -9163,7 +9246,7 @@
         });
         db.epoch = Number(db.epoch || 1) + 1;
         saveDb(db);
-        return { keputusan: 'TOLAK', jurnal_entries: [] };
+        return { grup_bayar: d.grup_bayar, keputusan: 'TOLAK', jurnal_entries: [] };
       }
       const activeBillByIdD = {};
       matchedBillsVer.forEach((t) => {
@@ -9339,7 +9422,10 @@
       return { candidates: cands };
     }
     if (action === 'reminder.run') {
-      const prev = handleAction('reminder.preview', d, tokenPayload);
+      const prevArgs = (!d.cabang_id && _demoRouterBranch)
+        ? Object.assign({}, d, { cabang_id: _demoRouterBranch })
+        : d;
+      const prev = handleAction('reminder.preview', prevArgs, tokenPayload);
       let skippedNoPhone = 0;
       const validList = (prev.candidates || []).filter((c) => {
         const digits = String(c.HP_Pasien || '').replace(/[^0-9]/g, '');
@@ -9814,13 +9900,49 @@
         'SURAT_PESANAN', 'PEMBELIAN_PBF', 'MUTASI_STOK'
       ];
       const MIG_TARGET_DB_KEY = {
-        MASTER_OBAT: { dbKey: 'master_obat', keyCol: 'id_obat' },
-        STOK_BATCH: { dbKey: 'stok_batch', keyCol: 'id_batch' },
-        SUPPLIER_PBF: { dbKey: 'supplier_pbf', keyCol: 'id_pbf' },
-        MEMBER_PRB_KRONIS: { dbKey: 'members', keyCol: 'id_member' },
-        SURAT_PESANAN: { dbKey: 'surat_pesanan', keyCol: 'id_sp' },
-        PEMBELIAN_PBF: { dbKey: 'faktur_pbf', keyCol: 'id_beli' },
-        MUTASI_STOK: { dbKey: 'mutasi_stok', keyCol: 'id_mutasi' }
+        MASTER_OBAT: { dbKey: 'master_obat', keyCol: 'id_obat', hasBranchCol: false },
+        STOK_BATCH: { dbKey: 'stok_batch', keyCol: 'id_batch', hasBranchCol: true },
+        SUPPLIER_PBF: { dbKey: 'supplier_pbf', keyCol: 'id_pbf', hasBranchCol: false },
+        MEMBER_PRB_KRONIS: { dbKey: 'members', keyCol: 'id_member', hasBranchCol: true },
+        SURAT_PESANAN: { dbKey: 'surat_pesanan', keyCol: 'id_sp', hasBranchCol: true },
+        PEMBELIAN_PBF: { dbKey: 'faktur_pbf', keyCol: 'id_beli', hasBranchCol: true },
+        MUTASI_STOK: { dbKey: 'mutasi_stok', keyCol: 'id_mutasi', hasBranchCol: true }
+      };
+      const _normMigPhone = (raw) => {
+        let s = String(raw == null ? '' : raw).replace(/[^0-9+]/g, '');
+        if (!s) return '';
+        if (s.indexOf('+62') === 0) s = s.slice(1);
+        if (s.indexOf('08') === 0) s = '62' + s.slice(1);
+        if (s.indexOf('8') === 0 && s.length >= 9) s = '62' + s;
+        return s;
+      };
+      const _normMigDriveThumb = (url) => {
+        const s = String(url || '').trim();
+        const m = s.match(/\/file\/d\/([A-Za-z0-9_-]+)/) || s.match(/[?&]id=([A-Za-z0-9_-]+)/);
+        if (m && m[1]) return 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w400';
+        return s;
+      };
+      const _isMigNonEmpty = (v) => v !== '' && v !== null && v !== undefined && (typeof v !== 'string' || v.trim() !== '');
+      const defBrMig = _demoDefBranch();
+      const reqTargetCabMig = (d && d.cabang_id && String(d.cabang_id).trim() && String(d.cabang_id).trim().toUpperCase() !== 'ALL')
+        ? String(d.cabang_id).trim()
+        : ((role !== 'Pemilik' && cabang && String(cabang).toUpperCase() !== 'ALL') ? String(cabang).trim() : defBrMig);
+      const _normMigRow = (meta, row) => {
+        const out = Object.assign({}, row);
+        if (out.no_hp) out.no_hp = _normMigPhone(out.no_hp);
+        if (out.kontak_wa) out.kontak_wa = _normMigPhone(out.kontak_wa);
+        if (out.email_pbf) out.email_pbf = String(out.email_pbf).trim().toLowerCase();
+        if (out.foto_faktur_url) out.foto_faktur_url = _normMigDriveThumb(out.foto_faktur_url);
+        if (out.golongan_bpom !== undefined && out.golongan_bpom !== null && String(out.golongan_bpom).trim() !== '') {
+          out.golongan_bpom = String(out.golongan_bpom).trim().toUpperCase();
+        }
+        if (out.status_aktif !== undefined && out.status_aktif !== null && String(out.status_aktif).trim() !== '') {
+          out.status_aktif = String(out.status_aktif).trim().toUpperCase();
+        }
+        if (meta.hasBranchCol && (!out.cabang_id || String(out.cabang_id).trim() === '')) {
+          out._migDefaultCab = reqTargetCabMig;
+        }
+        return out;
       };
       const sheetMap = (d && d.sheet_map && typeof d.sheet_map === 'object' && !Array.isArray(d.sheet_map))
         ? d.sheet_map
@@ -9833,11 +9955,19 @@
           throw eMig;
         }
       });
+      const rawLimitMig = Number(d && d.batch_limit);
+      const limitRowsMig = (Number.isFinite(rawLimitMig) && rawLimitMig > 0) ? Math.floor(rawLimitMig) : 2500;
+      const rawOffsetMig = Number((d && d.offset) || 0);
+      const offsetMig = (Number.isFinite(rawOffsetMig) && rawOffsetMig > 0) ? Math.floor(rawOffsetMig) : 0;
       const srcPayloads = (d && d.source_data && typeof d.source_data === 'object') ? d.source_data : null;
       const isDryRun = action === 'migrasi.preview';
       const summary = [];
       const runResults = [];
       const checkpoints = [];
+      const warningsMig = [];
+      let maxTotalRowsMig = 0;
+      let maxSliceLenMig = 0;
+      let anyHasMoreMig = false;
       targetSheets.forEach((tSh) => {
         const meta = MIG_TARGET_DB_KEY[tSh];
         const srcName = String(sheetMap[tSh] || tSh);
@@ -9856,8 +9986,9 @@
           const idxByK = {};
           let skipped = 0;
           let dupCount = 0;
-          rawSrcRows.forEach((row) => {
-            if (!row || typeof row !== 'object') { skipped++; return; }
+          rawSrcRows.forEach((rawRow) => {
+            if (!rawRow || typeof rawRow !== 'object') { skipped++; return; }
+            const row = _normMigRow(meta, rawRow);
             const kVal = String(row[meta.keyCol] || '').trim();
             if (!kVal) { skipped++; return; }
             if (Object.prototype.hasOwnProperty.call(idxByK, kVal)) {
@@ -9865,32 +9996,55 @@
               const base = Object.assign({}, deduped[idxByK[kVal]]);
               Object.keys(row).forEach((rk) => {
                 const rv = row[rk];
-                if (rv !== '' && rv !== null && rv !== undefined && (typeof rv !== 'string' || rv.trim() !== '')) base[rk] = rv;
+                if (_isMigNonEmpty(rv)) base[rk] = rv;
               });
               deduped[idxByK[kVal]] = base;
             } else {
               idxByK[kVal] = deduped.length;
-              deduped.push(Object.assign({}, row));
+              deduped.push(row);
             }
           });
+          const uniqueTotal = deduped.length;
+          if (uniqueTotal > maxTotalRowsMig) maxTotalRowsMig = uniqueTotal;
+          const rowsToApply = isDryRun ? deduped : deduped.slice(offsetMig, offsetMig + limitRowsMig);
+          if (!isDryRun && rowsToApply.length > maxSliceLenMig) maxSliceLenMig = rowsToApply.length;
+          const nextOffsetSheet = isDryRun ? uniqueTotal : (offsetMig + rowsToApply.length);
+          const sheetHasMore = !isDryRun && nextOffsetSheet < uniqueTotal;
+          if (sheetHasMore) {
+            anyHasMoreMig = true;
+            warningsMig.push('Sheet ' + srcName + ' memiliki ' + uniqueTotal + ' baris unik dari ' + rawSrcRows.length + ' baris sumber (batch offset ' + offsetMig + ', limit ' + limitRowsMig + '). Lanjutkan dengan offset=' + nextOffsetSheet + '.');
+          }
           let insCnt = 0;
           let updCnt = 0;
-          deduped.forEach((row) => {
+          rowsToApply.forEach((row) => {
             const kVal = String(row[meta.keyCol] || '').trim();
+            const migDefCab = row._migDefaultCab;
             if (existingMap[kVal]) {
               updCnt++;
               if (!isDryRun) {
                 const targetRow = existingMap[kVal];
                 Object.keys(row).forEach((rk) => {
+                  if (rk === '_migDefaultCab') return;
                   const rv = row[rk];
-                  if (rv !== '' && rv !== null && rv !== undefined && (typeof rv !== 'string' || rv.trim() !== '')) {
+                  if (_isMigNonEmpty(rv)) {
                     targetRow[rk] = rv;
                   }
                 });
+                if (meta.hasBranchCol && (!targetRow.cabang_id || String(targetRow.cabang_id).trim() === '')) {
+                  targetRow.cabang_id = migDefCab || reqTargetCabMig;
+                }
               }
             } else {
               insCnt++;
-              if (!isDryRun) targetArr.push(row);
+              if (!isDryRun) {
+                const insRow = Object.assign({}, row);
+                delete insRow._migDefaultCab;
+                if (meta.hasBranchCol && (!insRow.cabang_id || String(insRow.cabang_id).trim() === '')) {
+                  insRow.cabang_id = migDefCab || reqTargetCabMig;
+                }
+                targetArr.push(insRow);
+                existingMap[kVal] = insRow;
+              }
             }
           });
           summary.push({
@@ -9899,12 +10053,22 @@
             duplikat_sumber_dibersihkan: dupCount, dilewati: skipped
           });
           runResults.push({
-            target_sheet: tSh, total_sumber: rawSrcRows.length, total_rows: deduped.length,
-            inserted: insCnt, updated: updCnt, duplikat_sumber_dibersihkan: dupCount
+            target_sheet: tSh, total_sumber: rawSrcRows.length, total_rows: uniqueTotal,
+            offset: offsetMig, next_offset: nextOffsetSheet, has_more: sheetHasMore, terpotong: sheetHasMore,
+            inserted: insCnt, updated: updCnt, duplikat_sumber_dibersihkan: offsetMig === 0 ? dupCount : 0
           });
-          checkpoints.push({ target_sheet: tSh, status: 'COMMITTED', inserted: insCnt, updated: updCnt });
+          checkpoints.push({ target_sheet: tSh, status: 'COMMITTED', inserted: insCnt, updated: updCnt, next_offset: nextOffsetSheet });
         } else {
           const totalDbRows = targetArr.length;
+          if (totalDbRows > maxTotalRowsMig) maxTotalRowsMig = totalDbRows;
+          const sliceLenDb = isDryRun ? totalDbRows : Math.max(0, Math.min(totalDbRows - offsetMig, limitRowsMig));
+          if (!isDryRun && sliceLenDb > maxSliceLenMig) maxSliceLenMig = sliceLenDb;
+          const nextOffsetDb = isDryRun ? totalDbRows : (offsetMig + sliceLenDb);
+          const hasMoreDb = !isDryRun && nextOffsetDb < totalDbRows;
+          if (hasMoreDb) {
+            anyHasMoreMig = true;
+            warningsMig.push('Sheet ' + srcName + ' memiliki ' + totalDbRows + ' baris unik (batch offset ' + offsetMig + ', limit ' + limitRowsMig + '). Lanjutkan dengan offset=' + nextOffsetDb + '.');
+          }
           summary.push({
             target_sheet: tSh, source_sheet: srcName,
             total_sumber: totalDbRows, akan_ditambah: 0, akan_diperbarui: totalDbRows,
@@ -9912,9 +10076,10 @@
           });
           runResults.push({
             target_sheet: tSh, total_sumber: totalDbRows, total_rows: totalDbRows,
-            inserted: 0, updated: totalDbRows, duplikat_sumber_dibersihkan: 0
+            offset: offsetMig, next_offset: nextOffsetDb, has_more: hasMoreDb, terpotong: hasMoreDb,
+            inserted: 0, updated: sliceLenDb, duplikat_sumber_dibersihkan: 0
           });
-          checkpoints.push({ target_sheet: tSh, status: 'COMMITTED', inserted: 0, updated: totalDbRows });
+          checkpoints.push({ target_sheet: tSh, status: 'COMMITTED', inserted: 0, updated: sliceLenDb, next_offset: nextOffsetDb });
         }
       });
       if (isDryRun) {
@@ -9924,9 +10089,34 @@
           dry_run_summary: summary
         };
       }
+      if (runResults.some((r) => r.target_sheet === 'STOK_BATCH')) {
+        const idsByBranchMig = {};
+        (db.stok_batch || []).forEach((b) => {
+          if (!b || !b.id_obat) return;
+          const rawCabB = String(b.cabang_id || '').trim();
+          const bId = (rawCabB && rawCabB.toUpperCase() !== 'ALL') ? rawCabB : reqTargetCabMig;
+          if (!idsByBranchMig[bId]) idsByBranchMig[bId] = new Set();
+          idsByBranchMig[bId].add(String(b.id_obat));
+        });
+        Object.keys(idsByBranchMig).forEach((bId) => {
+          const oidListBr = Array.from(idsByBranchMig[bId]);
+          if (oidListBr.length) _syncDemoMasterStockAndEd(db, oidListBr, bId);
+        });
+      }
       db.epoch = Number(db.epoch || 1) + 1;
       saveDb(db);
-      return { ok: true, results: runResults, checkpoints, warnings: [] };
+      const nextOffsetMig = offsetMig + maxSliceLenMig;
+      return {
+        ok: true,
+        offset: offsetMig,
+        total_rows: maxTotalRowsMig,
+        next_offset: nextOffsetMig,
+        has_more: anyHasMoreMig,
+        terpotong: anyHasMoreMig,
+        results: runResults,
+        checkpoints,
+        warnings: warningsMig
+      };
     }
 
     if (action === 'finance.summary') {
@@ -10707,17 +10897,26 @@
       return { ok: true, item: maskRow(kl, role) };
     }
     if (action === 'omni.list') {
+      const rawLimOmni = Number((d && d.limit) || 100);
+      const safeLimOmni = (Number.isFinite(rawLimOmni) && rawLimOmni > 0) ? Math.floor(rawLimOmni) : 100;
       return {
-        items: (db.omnichannel_orders || []).filter(matchListBranch).map((r) => Object.assign({}, r, {
-          channel: r.channel || r.sumber || 'Online',
-          sumber: r.sumber || r.channel || 'Online',
-          alamat: r.alamat || r.alamat_kirim || '',
-          alamat_kirim: r.alamat_kirim || r.alamat || '',
-          ongkir: Number(r.ongkir !== undefined ? r.ongkir : (r.biaya_kirim || 0)),
-          biaya_kirim: Number(r.biaya_kirim !== undefined ? r.biaya_kirim : (r.ongkir || 0)),
-          catatan: r.catatan || r.catatan_resep || '',
-          catatan_resep: r.catatan_resep || r.catatan || ''
-        }))
+        items: (db.omnichannel_orders || [])
+          .filter((r) => {
+            if (!matchListBranch(r)) return false;
+            if (d && d.status && r.status_order !== d.status) return false;
+            return true;
+          })
+          .slice(0, safeLimOmni)
+          .map((r) => Object.assign({}, r, {
+            channel: r.channel || r.sumber || 'Online',
+            sumber: r.sumber || r.channel || 'Online',
+            alamat: r.alamat || r.alamat_kirim || '',
+            alamat_kirim: r.alamat_kirim || r.alamat || '',
+            ongkir: Number(r.ongkir !== undefined ? r.ongkir : (r.biaya_kirim || 0)),
+            biaya_kirim: Number(r.biaya_kirim !== undefined ? r.biaya_kirim : (r.ongkir || 0)),
+            catatan: r.catatan || r.catatan_resep || '',
+            catatan_resep: r.catatan_resep || r.catatan || ''
+          }))
       };
     }
     if (action === 'omni.save') {
@@ -11246,11 +11445,11 @@
         const isOut = String(c.opt_out || '').trim().toUpperCase() === 'YA' || String(c.status_aktif || '').trim().toUpperCase() === 'OPT_OUT';
         if (!isOut) return;
         if (c.id_kontak) optOutByIdD.add(String(c.id_kontak));
-        const cCabD = String(c.cabang_id || 'ONS-01').trim() || 'ONS-01';
+        const cCabD = String(c.cabang_id || _demoDefBranch()).trim() || _demoDefBranch();
+        const cCabKeyD = cCabD.toUpperCase() === 'ALL' ? 'ALL' : cCabD;
         const hpD = _demoHp62(c.no_wa_62 || c.no_wa || c.no_wa_08 || '');
         if (hpD) {
-          optOutByCabWaD.add(cCabD + '|' + hpD);
-          optOutByCabWaD.add(hpD);
+          optOutByCabWaD.add(cCabKeyD + '|' + hpD);
         }
       });
       const sentByRefD = {};
@@ -11258,11 +11457,11 @@
       (db.antrian_notif || []).forEach((q) => {
         if (String(q.status || 'ANTRI').toUpperCase() === 'ANTRI') {
           const evD = String(q.event || q.jenis_event || '');
-          const qCabD = String(q.cabang_id || 'ONS-01').trim() || 'ONS-01';
+          const qCabD = String(q.cabang_id || _demoDefBranch()).trim() || _demoDefBranch();
           const qWaD = _demoHp62(q.tujuan || q.no_hp || '');
           const refD = String(q.ref_id || q.referensi_id || '');
           if (/^(?:CRM_BLAST|REMINDER_)/i.test(evD)) {
-            if ((refD && optOutByIdD.has(refD)) || (qWaD && (optOutByCabWaD.has(qCabD + '|' + qWaD) || optOutByCabWaD.has(qWaD)))) {
+            if ((refD && optOutByIdD.has(refD)) || (qWaD && (optOutByCabWaD.has(qCabD + '|' + qWaD) || optOutByCabWaD.has('ALL|' + qWaD)))) {
               q.status = 'DIBATALKAN_OPT_OUT';
               q.respon = 'Dibatalkan otomatis: kontak memilih Opt-Out WA';
               q.dikirim_pada = nowIso;
@@ -12109,7 +12308,7 @@
           if (updDiff !== 0) return updDiff;
           return String(b.id_periksa || '').localeCompare(String(a.id_periksa || ''));
         });
-      return { items };
+      return { items: items.slice(0, 300) };
     }
 
     if (action === 'pemeriksaan.save') {
@@ -12368,7 +12567,7 @@
         saran_apoteker: String(d.saran_apoteker !== undefined && d.saran_apoteker !== null ? d.saran_apoteker : ((existing && existing.saran_apoteker) || '')).trim(),
         tgl_kontrol: String(d.tgl_kontrol !== undefined ? d.tgl_kontrol : ((existing && existing.tgl_kontrol) || '')).trim().slice(0, 10),
         biaya_cek: biaya,
-        petugas: d.petugas || userNama,
+        petugas: d.petugas || (existing && existing.petugas) || userNama,
         wa_terkirim: d.queue_wa && waNorm ? ('ANTRIAN_FONNTE (' + _witaStampDemo(nowDt) + ')') : (d.wa_terkirim !== undefined ? (d.wa_terkirim || 'BELUM') : ((existing && existing.wa_terkirim) || 'BELUM')),
         updated_at: nowIso
       };

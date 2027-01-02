@@ -1,12 +1,12 @@
 /**
- * Service Worker PWA - Apotek ONS Farma Enterprise v18.200.0
+ * Service Worker PWA - Apotek ONS Farma Enterprise v18.201.0
  * Aturan Emas /gas-pwa-github:
  * - Path aset selalu relatif (./)
  * - Jangan pernah cache endpoint Google Apps Script (script.google.com / script.googleusercontent.com)
  * - Selalu sajikan UI instan dari cache untuk pengalaman bebas lag (<50ms)
  */
 
-const CACHE_VER = '18.200.0';
+const CACHE_VER = '18.201.0';
 // SW refresh stamp: ensure updated CSS bundle is refetched cleanly on active clients
 const CACHE_NAME = 'ons-farma-pwa-v' + CACHE_VER;
 // Precache tepat sesuai URL ber-versi (?v=...) yang dimuat index.html (menghilangkan double-download 100%)
@@ -57,8 +57,14 @@ self.addEventListener('install', (event) => {
           )
         )
       )
-    ).then(() => self.skipWaiting())
+    ).then(() => {})
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {

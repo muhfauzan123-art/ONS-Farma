@@ -16314,6 +16314,19 @@ S. 2 dd 1 tab p.c
   let _presensiMemCache = null;
   let _presensiLsWriteFailed = false;
   let _presensiLastSyncedRef = null;
+  const _hrLsWarnedKeys = {};
+  function _warnHrLsQuotaOnce(label, err) {
+    const k = String(label || 'hr');
+    if (_hrLsWarnedKeys[k]) return;
+    _hrLsWarnedKeys[k] = true;
+    const msg = 'Penyimpanan lokal browser penuh: cadangan lokal ' + k + ' tidak dapat disimpan. Data tetap diproses melalui memori & server.';
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('[ONS HR]', msg, err);
+    }
+    if (typeof global.toast === 'function') {
+      try { global.toast(msg, 'warn'); } catch (_) {}
+    }
+  }
   let _jadwalLastSyncedRef = null;
   let _jadwalMemWeekIdx = null;
   let _jadwalMemPeriode = '';
@@ -16650,7 +16663,7 @@ S. 2 dd 1 tab p.c
           return copy;
         })
       : list;
-    try { localStorage.setItem(JADWAL_KEY, JSON.stringify(stampedList)); } catch (_) {}
+    try { localStorage.setItem(JADWAL_KEY, JSON.stringify(stampedList)); } catch (err) { _warnHrLsQuotaOnce('jadwal kerja', err); }
     if (stJdw && stJdw.sharedSync && typeof stJdw.sharedSync === 'object') {
       stJdw.sharedSync.jadwal_kerja = Array.isArray(stampedList) ? stampedList.map(_cloneJadwalRow) : stampedList;
       _jadwalLastSyncedRef = stJdw.sharedSync.jadwal_kerja;
@@ -16674,7 +16687,7 @@ S. 2 dd 1 tab p.c
           return { ok: false, error: err };
         }
         if (res && Array.isArray(res.items) && (res.items.length > 0 || (isAllJdw && Array.isArray(stampedList) && stampedList.length === 0))) {
-          try { localStorage.setItem(JADWAL_KEY, JSON.stringify(res.items)); } catch (_) {}
+          try { localStorage.setItem(JADWAL_KEY, JSON.stringify(res.items)); } catch (err) { _warnHrLsQuotaOnce('jadwal kerja', err); }
           if (stJdw && stJdw.sharedSync) {
             stJdw.sharedSync.jadwal_kerja = res.items.map(_cloneJadwalRow);
             _jadwalLastSyncedRef = stJdw.sharedSync.jadwal_kerja;
@@ -16826,8 +16839,9 @@ S. 2 dd 1 tab p.c
             localStorage.setItem(PRESENSI_KEY, JSON.stringify(copyShared));
             _presensiLsWriteFailed = false;
           }
-        } catch (_) {
+        } catch (err) {
           _presensiLsWriteFailed = true;
+          _warnHrLsQuotaOnce('log presensi', err);
         }
       }
       return copyShared.map((x) => (x && typeof x === 'object' ? Object.assign({}, x) : x));
@@ -17061,8 +17075,9 @@ S. 2 dd 1 tab p.c
         localStorage.setItem(PRESENSI_KEY, raw);
         _presensiLsWriteFailed = false;
       }
-    } catch (_) {
+    } catch (err) {
       _presensiLsWriteFailed = true;
+      _warnHrLsQuotaOnce('log presensi', err);
     }
     if (!skipSync && typeof global.onsSyncSharedList === 'function') {
       const targetAppendRow = (syncViaAppendKasir && activeLogId)
@@ -17115,8 +17130,9 @@ S. 2 dd 1 tab p.c
               localStorage.setItem(PRESENSI_KEY, JSON.stringify(cloned));
               _presensiLsWriteFailed = false;
             }
-          } catch (_) {
+          } catch (err) {
             _presensiLsWriteFailed = true;
+            _warnHrLsQuotaOnce('log presensi', err);
           }
           if (stPresSave && stPresSave.sharedSync) {
             stPresSave.sharedSync.presensi_logs = cloned.slice();
@@ -24149,7 +24165,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.200.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.201.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
