@@ -1474,7 +1474,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.198.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.199.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3925,7 +3925,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.198.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.199.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -5240,6 +5240,7 @@
       tier_harga: p.tier_harga || 'UMUM',
       channel: p.channel || '',
       metode_bayar: p.metode_bayar || '',
+      metode_dp: p.metode_dp || '',
       detail_split: p.detail_split || '',
       redeem_poin: Number(p.redeem_poin || 0),
       tgl_transaksi: p.tgl_transaksi || '',
@@ -5753,9 +5754,10 @@
         const isPaid = stUp === 'LUNAS' || stUp === 'SELESAI';
         const rawDp = (p.dp_bayar !== undefined && p.dp_bayar !== null && p.dp_bayar !== '') ? p.dp_bayar : p.tunai_diterima;
         const dpPaid = isPaid ? gt : Math.min(gt, Math.max(0, Number(rawDp || 0)));
-        const dpMethod = String(p.metode_dp || '').trim().toUpperCase();
+        const dpMethod = String(p.metode_dp || 'TUNAI').trim().toUpperCase();
         if (dpPaid > 0) {
-          if (dpMethod === 'QRIS' || dpMethod === 'TRANSFER' || dpMethod === 'EDC' || dpMethod === 'DEBIT') {
+          const isNonCashDp = /QRIS|E-?WALLET|WALLET|GOPAY|OVO|DANA|SHOPEE|TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT|NON[\s_-]*TUNAI|BRANKAS|KAS[\s_-]*02|KAS[\s_-]*UTAMA|VAULT|CEK|VIRTUAL|\bVA\b/.test(dpMethod);
+          if (isNonCashDp) {
             nonTunaiToday += dpPaid;
           } else {
             tunaiToday += dpPaid;
@@ -10813,8 +10815,11 @@
       }).filter(Boolean);
       const prof = S().getStoreProfile ? S().getStoreProfile() : {};
       const mem = (S().AppState.members || []).find((m) => m.id_member === trx.id_member);
-      const stTrxUp = String(trx.status_trx || 'LUNAS').toUpperCase();
-      const dibayarRe = (trx.tunai_diterima !== undefined && trx.tunai_diterima !== '' && trx.tunai_diterima !== null) ? Number(trx.tunai_diterima) : Number(trx.grand_total || 0);
+      const stTrxUp = String(trx.status_trx || 'LUNAS').trim().toUpperCase();
+      const metReUp = String(trx.metode_bayar || 'TUNAI').trim().toUpperCase();
+      const grandRe = Number(trx.grand_total || 0);
+      const rawDibayarRe = (trx.tunai_diterima !== undefined && trx.tunai_diterima !== '' && trx.tunai_diterima !== null) ? Number(trx.tunai_diterima) : grandRe;
+      const dibayarRe = ((metReUp === 'PIUTANG' || metReUp === 'TEMPO') && (stTrxUp === 'LUNAS' || stTrxUp === 'SELESAI') && rawDibayarRe < grandRe) ? grandRe : rawDibayarRe;
       const strukStatusRe = stTrxUp === 'VOID'
         ? 'VOID / DIBATALKAN'
         : (stTrxUp === 'BATAL_RETUR'
@@ -11333,9 +11338,10 @@
           <div><label class="font-semibold block mb-1">Nama Penanggung Jawab *</label><input id="posPiutangNama" class="ons-input text-xs" value="${S().esc(cart.pelanggan_nama || (member && member.nama_pasien) || '')}" placeholder="Nama pasien / klinik mitra"/></div>
           <div><label class="font-semibold block mb-1">Tgl Jatuh Tempo *</label><input id="posPiutangJt" type="date" class="ons-input font-mono-num text-xs" value="${S().witaYmd ? S().witaYmd(14) : (S().localYmd ? S().localYmd(14) : toLocalYmd_(new Date(Date.now() + 14 * 86400000)))}"/></div>
           <div><label class="font-semibold block mb-1">DP / Uang Muka Sekarang (Rp)</label><input id="posPiutangDp" type="text" inputmode="numeric" value="${S().formatDots(0)}" oninput="window.updatePosPiutangSisa(${total});" class="ons-input ons-currency-input font-mono-num text-xs"/></div>
+          <div><label class="font-semibold block mb-1">Metode DP</label><select id="posPiutangMetodeDp" aria-label="Metode DP" class="ons-select text-xs"><option value="TUNAI">Tunai (Laci Kasir)</option><option value="QRIS">QRIS</option><option value="TRANSFER_BANK">Transfer Bank</option></select></div>
           <div><label class="font-semibold block mb-1">Batas Plafon Kredit (Rp)</label><input id="posPiutangPlafon" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num text-xs ${seeCost ? '' : 'opacity-70 cursor-not-allowed'}" value="${S().formatDots(Number(cfgPos.default_plafon_kredit || 2000000))}" ${seeCost ? '' : 'readonly disabled title="Hanya Pemilik/APJ yang dapat mengubah batas plafon kredit"'}/></div>
+          <div><label class="font-semibold block mb-1">Catatan Tempo</label><input id="posPiutangNote" class="ons-input text-xs" placeholder="Tagihan akhir bulan / resep kronis"/></div>
         </div>
-        <div><label class="font-semibold block mb-1">Catatan Tempo</label><input id="posPiutangNote" class="ons-input text-xs" placeholder="Tagihan akhir bulan / resep kronis"/></div>
         <div class="flex justify-between items-center font-bold pt-1">
           <span style="color:var(--ons-text-soft)">Sisa Piutang Dicatat (BELUM_LUNAS):</span>
           <span id="posPiutangSisaSpan" class="font-mono-num text-amber-600 text-sm">${S().rp(total)}</span>
@@ -11711,6 +11717,9 @@
     const piutangNama = ((document.getElementById('posPiutangNama') || {}).value || '').trim();
     const piutangJt = ((document.getElementById('posPiutangJt') || {}).value || '').trim();
     const piutangDp = Math.min(grandTotal, Math.max(0, window.parseNumber ? window.parseNumber((document.getElementById('posPiutangDp') || {}).value || 0) : Number((document.getElementById('posPiutangDp') || {}).value || 0)));
+    const piutangMetodeDp = metode === 'PIUTANG'
+      ? (String((document.getElementById('posPiutangMetodeDp') || {}).value || 'TUNAI').trim().toUpperCase() || 'TUNAI')
+      : '';
     const defaultPlafon = Math.max(0, Number(cfgChk.default_plafon_kredit || 2000000));
     const piutangPlafon = seeCostChk
       ? (window.parseNumber ? window.parseNumber((document.getElementById('posPiutangPlafon') || {}).value || defaultPlafon) : Number((document.getElementById('posPiutangPlafon') || {}).value || defaultPlafon))
@@ -11799,6 +11808,7 @@
       pajak_ppn: Number(cart.pajak_ppn || 0),
       id_order: cart.id_order || '',
       metode_bayar: metode,
+      ...(metode === 'PIUTANG' ? { metode_dp: piutangMetodeDp } : {}),
       detail_split: detailSplit,
       redeem_poin: redeemPoin,
       subtotal: cart.items.reduce((s, it) => s + it.harga_jual * it.qty, 0),
@@ -11941,6 +11951,10 @@
       } catch (_) {
         _recTglDisplay = _recIso.slice(0, 19).replace('T', ' ') + ' WITA';
       }
+      const srvSale = (!queuedOffline && res && res.penjualan) ? res.penjualan : null;
+      const pickSrvNum = (field, fallbackVal) => (srvSale && srvSale[field] !== undefined && srvSale[field] !== null && srvSale[field] !== '' && Number.isFinite(Number(srvSale[field])))
+        ? Number(srvSale[field])
+        : fallbackVal;
       buildAndShowStrukModal({
         NAMA_TOKO: (prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase(),
         ALAMAT_TOKO: [prof.alamat_usaha, prof.kota].filter(Boolean).join(', ') || 'Jl. Kesehatan Raya No. 88',
@@ -11957,14 +11971,14 @@
         CHANNEL: snapChannel,
         STATUS: statusStrukVal,
         ITEM: itemsCopy,
-        SUBTOTAL: snapSubtotal,
-        DISKON: snapDiskonTotal,
+        SUBTOTAL: pickSrvNum('subtotal', snapSubtotal),
+        DISKON: pickSrvNum('diskon_total', snapDiskonTotal),
         TUSLAH: snapTots.biayaServis,
         EMBALASE: snapTots.biayaEmbalase,
         ONGKIR: snapTots.ongkosKirim,
         BIAYA_LAIN: snapTots.biayaLainnya,
-        PEMBULATAN: snapTots.pembulatan,
-        PPN: Number((res && res.penjualan && res.penjualan.pajak_ppn) || snapPajakPpn || 0),
+        PEMBULATAN: pickSrvNum('pembulatan', snapTots.pembulatan),
+        PPN: pickSrvNum('pajak_ppn', Number(snapPajakPpn || 0)),
         TOTAL: srvGrand,
         DIBAYAR: dibayarVal,
         KEMBALI: kembaliVal,

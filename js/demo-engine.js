@@ -2874,7 +2874,7 @@
     const witaMonthNow = _witaMonthDemo(nowDt) || witaToday.slice(0, 7);
     const nowIso = nowDt.toISOString();
 
-    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.198.0') + '-DEMO', epoch: db.epoch };
+    if (action === 'ping') return { app: 'Apotek ONS Farma Enterprise', version: ((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.199.0') + '-DEMO', epoch: db.epoch };
 
     if (action === 'batch' && d && Array.isArray(d.calls)) {
       if (d.calls.length === 0) return { calls: [] };
@@ -3587,7 +3587,7 @@
         branch_stock_compare: hasBootPerm('gudang:transfer') ? _computeBranchCompareDemo(db, '') : null,
         shared_sync: _filterDemoSharedSync(db, role, userId, tokenPayload, activeBr),
         schema_sync: {
-          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.198.0',
+          app_version: (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.199.0',
           stamp: 'DEMO_SYNCED',
           synced_at: nowIso,
           sheets_total: 37,
@@ -4497,8 +4497,10 @@
           if (d.id_member && d.id_member !== 'UMUM') return String(p.id_member) === String(d.id_member);
           return custNameKey && String(p.nama_pelanggan || '').trim().toLowerCase() === custNameKey;
         }).reduce((sum, p) => sum + Math.max(0, Number(p.sisa_piutang || 0)), 0);
-        if (plafon > 0 && (openDebt + estBill) > plafon && !isSupv && !verifiedDemoPinName) {
-          throw new Error('Limit piutang/tempo terlampaui (Terpakai Rp ' + openDebt.toLocaleString('id-ID') + ', baru Rp ' + estBill.toLocaleString('id-ID') + ', plafon Rp ' + plafon.toLocaleString('id-ID') + '). Diperlukan otorisasi PIN APJ.');
+        const dpForDebtDemo = (d.dp_bayar !== undefined && d.dp_bayar !== '') ? Math.max(0, Number(d.dp_bayar)) : 0;
+        const newDebtDemo = Math.max(0, estBill - Math.min(estBill, dpForDebtDemo));
+        if (plafon > 0 && (openDebt + newDebtDemo) > plafon && !isSupv && !verifiedDemoPinName) {
+          throw new Error('Limit piutang/tempo terlampaui (Terpakai Rp ' + openDebt.toLocaleString('id-ID') + ', piutang baru Rp ' + newDebtDemo.toLocaleString('id-ID') + ', plafon Rp ' + plafon.toLocaleString('id-ID') + '). Diperlukan otorisasi PIN APJ.');
         }
       }
 
@@ -4596,7 +4598,8 @@
             if (!b || b.id_obat !== it.id_obat) return false;
             if ((String(b.cabang_id || defBrNegD).trim() || defBrNegD) !== String(cabang)) return false;
             const stUp = String(b.status_batch || 'AKTIF').toUpperCase();
-            if (stUp === 'DIBATALKAN' || stUp === 'BATAL' || stUp === 'RETUR_PBF' || stUp.indexOf('KARANTINA') !== -1 || stUp.indexOf('RECALL') !== -1) return false;
+            if (stUp === 'DIBATALKAN' || stUp === 'BATAL' || stUp === 'RETUR_PBF' || stUp === 'RETUR_KONSINYASI' || stUp.indexOf('KARANTINA') !== -1 || stUp.indexOf('RECALL') !== -1) return false;
+            if (/^(YA|TRUE|1)$/i.test(String(b.is_konsinyasi || ''))) return false;
             const edNorm = _normalizeDateIsoDemo(b.tgl_kadaluarsa) || '9999-12-31';
             if (edNorm < isoToday && String(b.id_batch || '').indexOf('BT-NEG-') !== 0) return false;
             return true;
@@ -4738,6 +4741,7 @@
         total_hpp: totalHpp,
         estimasi_margin: Math.round(netInvoiceRevPost - totalHpp),
         poin_didapat: poinDidapat,
+        poin_dipakai: effRedeemPoin,
         status_trx: (isPiutang && finalSisa > 0) ? 'BELUM_LUNAS' : 'LUNAS',
         offline_sync_id: syncKey,
         catatan: String(d.catatan || '').trim()
@@ -6997,6 +7001,8 @@
 
       const shiftCashJrns = [];
       const dpJrnByInv = {};
+      const dpAnyJrnByInv = {};
+      const dpNonCashJrns = [];
       const payJrnByInv = {};
       const seenShiftJrnIdsDemo = new Set();
       const _DEMO_SHIFT_DRAWER_ALLOWED = new Set([
@@ -7018,7 +7024,9 @@
         );
         if (!_DEMO_SHIFT_DRAWER_ALLOWED.has(jt) && !isPoctReversal) return;
         const akArgD = (rawRefJ && /\[AKUN:/i.test(rawRefJ)) ? rawRefJ : (j.id_akun || rawRefJ);
-        if (!_isDemoCashDrawerJournalRow(j.metode, akArgD, jt)) return;
+        const isDpJrnRow = jt === 'MASUK_PIUTANG' && baseRefInv && katStrJ.indexOf('DP Piutang POS') === 0;
+        const isCashDrawerJrn = _isDemoCashDrawerJournalRow(j.metode, akArgD, jt);
+        if (!isCashDrawerJrn && !isDpJrnRow) return;
         const jRawTs = String(j.tanggal || '').trim();
         if (!jRawTs) return;
         if (/^\d{4}-\d{2}-\d{2}$/.test(jRawTs)) {
@@ -7034,6 +7042,18 @@
           if (seenShiftJrnIdsDemo.has(jIdStr)) return;
           seenShiftJrnIdsDemo.add(jIdStr);
         }
+        if (isDpJrnRow) {
+          dpAnyJrnByInv[baseRefInv] = true;
+          if (!isCashDrawerJrn) {
+            const akTagMatch = rawRefJ.toUpperCase().match(/\[AKUN:([^\]]+)\]/);
+            const metTagDp = String(j.metode || '').trim() ? _resolveDemoCashAccountTag(j.metode) : '';
+            const effDpTag = (metTagDp && metTagDp !== 'KAS-01')
+              ? metTagDp
+              : ((akTagMatch && akTagMatch[1]) ? akTagMatch[1].trim() : _resolveDemoCashAccountTag(akArgD || j.metode));
+            dpNonCashJrns.push({ baseRefInv, nomJ, tag: effDpTag });
+            return;
+          }
+        }
         if (kvDrawerCount > 0) {
           if ((jIdStr && (cdDrawerJrnIdSet.has(jIdStr) || cdDrawerRefSet.has(jIdStr))) || (baseRefInv && cdDrawerRefSet.has(baseRefInv))) return;
         }
@@ -7046,6 +7066,7 @@
 
       const skipReturJrnInvSet = {};
       const thisShiftPiutangInvSet = {};
+      const activeShiftPiutangInvSet = {};
       (db.penjualan || []).forEach((t) => {
         if ((String(t.cabang_id || 'ONS-01').trim() || 'ONS-01') !== String(shiftBranch)) return;
         if (row && t.shift_id && String(t.shift_id) !== 'SHF-AKTIF') {
@@ -7081,14 +7102,21 @@
         if (m === 'PIUTANG' || m === 'TEMPO') {
           if (invKey) {
             thisShiftPiutangInvSet[invKey] = true;
-            if (!dpJrnByInv[invKey] && !payJrnByInv[invKey] && Number(t.tunai_diterima || 0) > 0) {
+            if (!dpAnyJrnByInv[invKey] && !payJrnByInv[invKey] && Number(t.tunai_diterima || 0) > 0) {
               skipReturJrnInvSet[invKey] = true;
             }
           }
           if (stUp === 'RETUR' || stUp === 'VOID' || stUp === 'BATAL_RETUR') return;
-          if (!invKey || (!dpJrnByInv[invKey] && !cdDrawerInRefSet.has(invKey))) {
-            const dpTunai = Math.min(g, Math.max(0, Number(t.tunai_diterima || 0)));
-            if (dpTunai > 0) calcTunai += dpTunai;
+          if (invKey) activeShiftPiutangInvSet[invKey] = true;
+          if (!invKey || (!dpAnyJrnByInv[invKey] && !cdDrawerInRefSet.has(invKey))) {
+            const dpAmt = Math.min(g, Math.max(0, Number(t.tunai_diterima || 0)));
+            if (dpAmt > 0) {
+              const dpTag = _resolveDemoCashAccountTag(t.metode_dp || 'TUNAI');
+              if (dpTag === 'WALLET-01') calcQris += dpAmt;
+              else if (dpTag === 'BANK-01') calcTransfer += dpAmt;
+              else if (dpTag === 'KAS-02') { /* brankas non-laci */ }
+              else calcTunai += dpAmt;
+            }
           }
           return;
         }
@@ -7133,6 +7161,11 @@
         } else if (j.jt === 'KELUAR_LAINNYA' && j.isPoctReversal) {
           calcTunai -= j.nomJ;
         }
+      });
+      dpNonCashJrns.forEach((j) => {
+        if (!j.baseRefInv || !activeShiftPiutangInvSet[j.baseRefInv]) return;
+        if (j.tag === 'WALLET-01') calcQris += j.nomJ;
+        else if (j.tag === 'BANK-01') calcTransfer += j.nomJ;
       });
 
       let modal = 0;
@@ -7226,6 +7259,12 @@
       if (role !== 'Pemilik' && target.cabang_id && String(target.cabang_id) !== cabang) {
         throw new Error('AKSES DITOLAK: Data piutang milik cabang lain.');
       }
+      const pStDemo = String(target.status_piutang || '').trim().toUpperCase();
+      if (pStDemo === 'BATAL_RETUR' || pStDemo === 'DIBATALKAN') {
+        const eSt = new Error('Piutang berstatus ' + pStDemo + ' tidak dapat dibayar.');
+        eSt.statusCode = 409;
+        throw eSt;
+      }
       const sisa = Math.max(0, Number(target.sisa_piutang || 0));
       if (nom > sisa) throw new Error('Nominal bayar melebihi sisa piutang (' + sisa + ').');
       _assertDemoPeriodNotLocked(db, witaMonthNow, target.cabang_id || cabang);
@@ -7247,6 +7286,20 @@
         }
         metPiutang = 'TUNAI';
         akTagPiutang = 'KAS-01';
+      } else if (reqAkunUp) {
+        const normReqAkun = /^(TUNAI|CASH|KAS_TUNAI|KAS_LACI|KAS-01)$/.test(reqAkunUp) ? 'KAS-01'
+          : (/^(TRANSFER|TRANSFER_BANK|BANK|BANK-01)$/.test(reqAkunUp) ? 'BANK-01'
+            : (/^(QRIS|WALLET|E-?WALLET|WALLET-01)$/.test(reqAkunUp) ? 'WALLET-01'
+              : (/^(BRANKAS|VAULT|KAS_UTAMA|KAS-02)$/.test(reqAkunUp) ? 'KAS-02' : reqAkunUp)));
+        const expectedTagFromAkun = _resolveDemoCashAccountTag(normReqAkun);
+        akTagPiutang = normReqAkun;
+        if (!reqMetRaw) {
+          metPiutang = normReqAkun === 'KAS-01' ? 'TUNAI' : (expectedTagFromAkun === 'WALLET-01' ? 'QRIS' : (expectedTagFromAkun === 'KAS-02' ? 'KAS_UTAMA' : 'TRANSFER_BANK'));
+        } else if (normReqAkun === 'KAS-01' && !_DEMO_NON_CASH_OR_VAULT_RE.test(reqMetUp)) {
+          metPiutang = 'TUNAI';
+        } else {
+          metPiutang = reqMetRaw;
+        }
       } else if (isDrawerCashPay) {
         metPiutang = 'TUNAI';
         akTagPiutang = 'KAS-01';
@@ -10004,6 +10057,8 @@
           ongkos_kirim: oldOngkirDPre,
           biaya_lainnya: oldLainDPre,
           pembulatan: oldBulatDPre,
+          poin_didapat: Math.max(0, Number(trx.poin_didapat || 0)),
+          poin_dipakai: Math.max(0, Number(trx.poin_dipakai || 0)),
           estimasi_margin: (trx.estimasi_margin !== undefined && trx.estimasi_margin !== '') ? Number(trx.estimasi_margin) : null,
           detail_split: origSplitBeforeRet,
           tunai_diterima: Number(trx.tunai_diterima || 0),
@@ -10231,17 +10286,28 @@
 
       let demoUpdatedMemberPoin = null;
       const curTrxPoinEar = Number(trx.poin_didapat || 0);
-      if (trx.id_member && trx.id_member !== 'UMUM' && curTrxPoinEar > 0) {
-        const pDed = isFull ? curTrxPoinEar : Math.max(0, Math.min(curTrxPoinEar, curTrxPoinEar - Math.floor(nextGrand / 10000)));
+      const poinDipakaiOrigDemo = (isCompletingPartialDemo && preSnapDemo && preSnapDemo.poin_dipakai !== undefined && preSnapDemo.poin_dipakai !== null)
+        ? Math.max(0, Number(preSnapDemo.poin_dipakai || 0))
+        : Math.max(0, Number(trx.poin_dipakai || 0));
+      const poinRestoreDemo = isFull ? poinDipakaiOrigDemo : 0;
+      if (trx.id_member && trx.id_member !== 'UMUM' && (curTrxPoinEar > 0 || poinRestoreDemo > 0)) {
+        const pDed = curTrxPoinEar > 0
+          ? (isFull ? curTrxPoinEar : Math.max(0, Math.min(curTrxPoinEar, curTrxPoinEar - Math.floor(nextGrand / 10000))))
+          : 0;
         const mem = db.members.find((m) => m.id_member === trx.id_member && (String(m.cabang_id || 'ONS-01').trim() || 'ONS-01') === trxCabVoid);
-        if (mem && pDed > 0) {
-          mem.poin_loyalitas = Math.max(0, Number(mem.poin_loyalitas || 0) - pDed);
+        if (mem && (pDed > 0 || poinRestoreDemo > 0)) {
+          mem.poin_loyalitas = Math.max(0, Number(mem.poin_loyalitas || 0) - pDed + poinRestoreDemo);
           demoUpdatedMemberPoin = mem.poin_loyalitas;
         }
         if (!isFull && pDed > 0) trx.poin_didapat = Math.max(0, curTrxPoinEar - pDed);
       }
-      if (isCompletingPartialDemo && trx.id_member && trx.id_member !== 'UMUM') {
-        trx.poin_didapat = Math.max(curTrxPoinEar, Math.floor(nextGrand / 10000));
+      if (isCompletingPartialDemo) {
+        trx.poin_didapat = (preSnapDemo && preSnapDemo.poin_didapat !== undefined && preSnapDemo.poin_didapat !== null)
+          ? Math.max(0, Number(preSnapDemo.poin_didapat || 0))
+          : curTrxPoinEar;
+        if (preSnapDemo && preSnapDemo.poin_dipakai !== undefined && preSnapDemo.poin_dipakai !== null) {
+          trx.poin_dipakai = poinDipakaiOrigDemo;
+        }
       }
 
       let nominalReversal = refundGross;

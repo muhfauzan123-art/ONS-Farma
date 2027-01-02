@@ -5893,10 +5893,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const netProfit = ebitFin - pajakFin;
     const fakKonsMapFin = _buildFakturKonsinyasiMapFin(st);
     const activeBatches = (st.stokBatch || []).filter((b) => inFinBranch(b) && !_isExcludedFinBatchStatus(b) && Number(b.qty_sisa || 0) > 0);
+    const obHppAvgMapFin = Object.create(null);
+    (st.masterObat || []).forEach((o) => { if (o && o.id_obat) obHppAvgMapFin[String(o.id_obat)] = Math.max(0, Number(o.hpp_avg || 0)); });
+    const _batchHppValFin = (b) => {
+      const h = Number((b && b.hpp_beli) || 0);
+      return h > 0 ? h : (obHppAvgMapFin[String((b && b.id_obat) || '')] || 0);
+    };
     const valuasiAsetStok = activeBatches.filter((b) => !_isKonsinyasiBatchFin(b, fakKonsMapFin))
-      .reduce((s, b) => s + Number(b.qty_sisa || 0) * Number(b.hpp_beli || 0), 0);
+      .reduce((s, b) => s + Number(b.qty_sisa || 0) * _batchHppValFin(b), 0);
     const valuasiKonsinyasi = activeBatches.filter((b) => _isKonsinyasiBatchFin(b, fakKonsMapFin))
-      .reduce((s, b) => s + Number(b.qty_sisa || 0) * Number(b.hpp_beli || 0), 0);
+      .reduce((s, b) => s + Number(b.qty_sisa || 0) * _batchHppValFin(b), 0);
 
     const payMethodMap = { TUNAI: 0, NON_TUNAI: 0, PIUTANG: 0 };
     const nonCashAliases = new Set([
@@ -5919,7 +5925,14 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       } else if (m === 'PIUTANG' || m === 'TEMPO') {
         const rawDp = Number(p.dp_bayar || p.tunai_diterima || 0);
         const dpCash = Math.min(tot, Math.max(0, Number.isFinite(rawDp) ? rawDp : 0));
-        payMethodMap.TUNAI += dpCash;
+        if (dpCash > 0) {
+          const metDp = String(p.metode_dp || 'TUNAI').trim().toUpperCase();
+          if (nonCashAliases.has(metDp) || /QRIS|WALLET|TRANSFER|BANK|EDC|DEBIT|KREDIT|NON[\s_-]?TUNAI|GOPAY|OVO|DANA|SHOPEE|GIRO|CEK|VIRTUAL|BCA|MANDIRI|BNI|BRI/.test(metDp)) {
+            payMethodMap.NON_TUNAI += dpCash;
+          } else {
+            payMethodMap.TUNAI += dpCash;
+          }
+        }
         payMethodMap.PIUTANG += Math.max(0, tot - dpCash);
       } else if (nonCashAliases.has(m) || /QRIS|WALLET|TRANSFER|BANK|EDC|DEBIT|KREDIT|NON[\s_-]?TUNAI|GOPAY|OVO|DANA|SHOPEE/.test(m)) {
         payMethodMap.NON_TUNAI += tot;
@@ -9291,6 +9304,11 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       const tgl = rawTgl ? _localYmdFin(rawTgl) : '';
       return !tgl || tgl === todayIso;
     });
+    const _isGenericDrawerRefFin = (val) => {
+      const up = String(val || '').trim().toUpperCase();
+      return !up || up === 'MANUAL' || up === String(shiftBranch || '').trim().toUpperCase() || /^(?:KAS|BANK|WALLET|VAULT)[-_]?0?\d*$/i.test(up);
+    };
+    const cdDrawerInRefSet = {};
     const drawerDedupeKeys = new Set();
     todayDrawerTx.forEach((tx) => {
       [tx.id_jurnal, tx.jurnal_id].forEach((k) => {
@@ -9299,7 +9317,15 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       });
       const txRef = String(tx.referensi_id || tx.ref_id || '').replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
       if (txRef) drawerDedupeKeys.add(txRef.toUpperCase());
+      const tpCd = String(tx.tipe || tx.jenis || '').toUpperCase().trim();
+      if (tpCd === 'IN' || tpCd === 'MASUK') {
+        [tx.id, tx.ref_id, tx.referensi_id].forEach((rk) => {
+          const rks = String(rk || '').replace(/\s*\[AKUN:[^\]]+\]/gi, '').trim();
+          if (rks && !_isGenericDrawerRefFin(rks)) cdDrawerInRefSet[rks.toUpperCase()] = true;
+        });
+      }
     });
+    const dpAnyJrnByInv = {};
     const dpJrnByInv = {};
     const payJrnByInv = {};
     const seenShiftJrnIds = {};
@@ -9333,6 +9359,24 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         isPoctReversalJrn
       );
       if (!isAllowedShiftJrnType) return;
+      const rawJ = String(j.tanggal || j.created_at || '').trim();
+      const jMs = _parseShiftDateMs(rawJ);
+      if (effectiveStartMs > 0) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(rawJ) && isAllowedShiftJrnType) {
+          if (!effStartYmd || rawJ < effStartYmd || rawJ > endRangeYmd) return;
+          if (!allowDateOnlySameDay && rawJ === effStartYmd) return;
+        } else if (!Number.isFinite(jMs) || jMs < effectiveStartMs) {
+          return;
+        }
+      } else {
+        const jTgl = _localYmdFin(rawJ);
+        if (!jTgl || jTgl !== todayIso) return;
+      }
+      const nomJ = Math.max(0, Number(j.nominal || 0));
+      if (nomJ <= 0) return;
+      if (jt === 'MASUK_PIUTANG' && baseRefInv && katStrJ.indexOf('DP Piutang POS') === 0) {
+        dpAnyJrnByInv[baseRefInv.toUpperCase()] = true;
+      }
       const refStr = String(j.referensi_id || '').trim();
       const akIdDirect = String(j.id_akun || '').trim().toUpperCase();
       const akM = refStr.match(/\[AKUN:\s*([A-Z0-9_-]+)\s*\]/i);
@@ -9353,21 +9397,6 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       } else if (isNonCashOrVault || (explicitAkId !== 'KAS-01' && !isCashMethodName)) {
         return;
       }
-      const rawJ = String(j.tanggal || j.created_at || '').trim();
-      const jMs = _parseShiftDateMs(rawJ);
-      if (effectiveStartMs > 0) {
-        if (/^\d{4}-\d{2}-\d{2}$/.test(rawJ) && isAllowedShiftJrnType) {
-          if (!effStartYmd || rawJ < effStartYmd || rawJ > endRangeYmd) return;
-          if (!allowDateOnlySameDay && rawJ === effStartYmd) return;
-        } else if (!Number.isFinite(jMs) || jMs < effectiveStartMs) {
-          return;
-        }
-      } else {
-        const jTgl = _localYmdFin(rawJ);
-        if (!jTgl || jTgl !== todayIso) return;
-      }
-      const nomJ = Math.max(0, Number(j.nominal || 0));
-      if (nomJ <= 0) return;
       const jId = String(j.id_jurnal || '').trim();
       if (jId) {
         const jIdUp = jId.toUpperCase();
@@ -9444,7 +9473,12 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         }
         if (!isValid) return;
         const dpCash = Math.min(tot, Math.max(0, Number(p.dp_bayar || p.tunai_diterima || 0)));
-        if (!invKey || !dpJrnByInv[invKey]) sisTunai += dpCash;
+        if (dpCash > 0 && (!invKey || (!dpAnyJrnByInv[invKey.toUpperCase()] && !cdDrawerInRefSet[invKey.toUpperCase()]))) {
+          const metDp = String(p.metode_dp || 'TUNAI').trim().toUpperCase();
+          if (/QRIS|WALLET|EWALLET|GOPAY|OVO|DANA|SHOPEE/.test(metDp)) sisQris += dpCash;
+          else if (/TRANSFER|BANK|EDC|DEBIT|KREDIT|NON[\s_-]?TUNAI|GIRO|CEK|VIRTUAL|BCA|MANDIRI|BNI|BRI/.test(metDp)) sisTransfer += dpCash;
+          else sisTunai += dpCash;
+        }
         sisPiutang += Math.max(0, tot - dpCash);
         return;
       }
@@ -12192,8 +12226,14 @@ S. 2 dd 1 tab p.c
     const fakKonsMapKeu = _buildFakturKonsinyasiMapFin(st);
     const isKonsSt = (b) => _isKonsinyasiBatchFin(b, fakKonsMapKeu);
     const activeBatches = (st.stokBatch || []).filter((b) => inFinBranch(b) && !_isExcludedFinBatchStatus(b) && Number(b.qty_sisa || 0) > 0);
-    const persediaanMilik = activeBatches.filter((b) => !isKonsSt(b)).reduce((s, b) => s + (Number(b.qty_sisa || 0) * Number(b.hpp_beli || 0)), 0);
-    const persediaanKonsTitipan = activeBatches.filter((b) => isKonsSt(b)).reduce((s, b) => s + (Number(b.qty_sisa || 0) * Number(b.hpp_beli || 0)), 0);
+    const obHppAvgMapKeu = Object.create(null);
+    (st.masterObat || []).forEach((o) => { if (o && o.id_obat) obHppAvgMapKeu[String(o.id_obat)] = Math.max(0, Number(o.hpp_avg || 0)); });
+    const _batchHppValKeu = (b) => {
+      const h = Number((b && b.hpp_beli) || 0);
+      return h > 0 ? h : (obHppAvgMapKeu[String((b && b.id_obat) || '')] || 0);
+    };
+    const persediaanMilik = activeBatches.filter((b) => !isKonsSt(b)).reduce((s, b) => s + (Number(b.qty_sisa || 0) * _batchHppValKeu(b)), 0);
+    const persediaanKonsTitipan = activeBatches.filter((b) => isKonsSt(b)).reduce((s, b) => s + (Number(b.qty_sisa || 0) * _batchHppValKeu(b)), 0);
     const totalAktiva = kasTotal + piutangUsaha + persediaanMilik;
     const utangPbfOpen = (st.fakturPbf || []).filter((f) => inFinBranch(f) && _isRegularActiveFakturBeli(f)).reduce((s, f) => s + Math.max(0, Number(f.sisa_hutang || 0)), 0)
       + _readFinLocalList(MANUAL_UTANG_KEY).filter((u) => inFinBranch(u)).reduce((s, u) => s + Math.max(0, Number(u.sisa_utang || 0)), 0);
@@ -23986,7 +24026,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.198.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.199.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">

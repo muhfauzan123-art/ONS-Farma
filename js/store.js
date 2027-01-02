@@ -5057,7 +5057,8 @@
     if (Number(s.KEMBALI || 0) > 0) lines.push('Kembali     : ' + rp(s.KEMBALI));
     if (Number(s.POIN || 0) > 0) lines.push('Poin Member : +' + s.POIN + ' poin');
     lines.push('----------------------------------------');
-    const strukUrl = s.QR_URL || (typeof window !== 'undefined' && window.location ? (window.location.origin + window.location.pathname + '?nota=' + encodeURIComponent(s.NOTA || '') + '&tot=' + encodeURIComponent(String(s.TOTAL || 0))) : '');
+    const fallbackSig = String(s.STRUK_SIG || s.sig || '').trim();
+    const strukUrl = s.QR_URL || (typeof window !== 'undefined' && window.location ? (window.location.origin + window.location.pathname + '?nota=' + encodeURIComponent(s.NOTA || '') + (fallbackSig ? ('&sig=' + encodeURIComponent(fallbackSig)) : '') + '&tot=' + encodeURIComponent(String(s.TOTAL || 0))) : '');
     if (strukUrl) {
       lines.push('*Buka Link Struk Digital:*');
       lines.push(strukUrl);
@@ -5111,7 +5112,17 @@
       const met = String(p.metode_bayar || 'TUNAI').toUpperCase();
       if (met === 'TUNAI') tunai += gt;
       else if (met === 'QRIS') qris += gt;
-      else if (met === 'PIUTANG' || met === 'TEMPO') piutangHariIni += gt;
+      else if (met === 'PIUTANG' || met === 'TEMPO') {
+        const dpPaid = Math.min(gt, Math.max(0, Number(p.tunai_diterima || 0)));
+        const sisaPiutang = Math.max(0, gt - dpPaid);
+        piutangHariIni += sisaPiutang;
+        if (dpPaid > 0) {
+          const dpMet = String(p.metode_dp || 'TUNAI').trim().toUpperCase();
+          if (/QRIS|E-?WALLET|WALLET|GOPAY|OVO|DANA|SHOPEE/.test(dpMet)) qris += dpPaid;
+          else if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT|NON[\s_-]*TUNAI|BRANKAS|KAS[\s_-]*02|KAS[\s_-]*UTAMA|VAULT|CEK|VIRTUAL|\bVA\b/.test(dpMet)) transfer += dpPaid;
+          else tunai += dpPaid;
+        }
+      }
       else if (met === 'SPLIT') {
         const sp = parseSplitPaymentParts(p.detail_split, gt);
         tunai += sp.cashPart;
@@ -5609,7 +5620,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.198.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.199.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
