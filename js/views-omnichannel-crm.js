@@ -585,7 +585,7 @@
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
-            <a href="./index.html?katalog=1" target="_blank" class="ons-btn ons-btn-ghost text-xs">&#128722; Etalase Publik (?katalog=1)</a>
+            <a href="./index.html?katalog=1" target="_blank" class="ons-btn ons-btn-ghost text-xs">Etalase Publik (?katalog=1)</a>
             <button onclick="ONSViewsOmniCrm.copyKatalogLink()" class="ons-btn ons-btn-ghost text-xs">Salin Link Order</button>
             <button onclick="ONSViewsOmniCrm.openNewOmniOrderModal()" class="ons-btn ons-btn-primary text-xs">+ Catat Pesanan Masuk</button>
           </div>

@@ -320,7 +320,7 @@
                 <span class="ons-pub-emerald text-emerald-800 dark:text-emerald-400">TOTAL BAYAR:</span>
                 <span class="ons-pub-emerald text-emerald-800 dark:text-emerald-400 text-lg">${S().rp(grandTot)}</span>
               </div>
-              <div class="ons-pub-muted flex justify-between text-[11px] text-slate-700 dark:text-slate-400 pt-1">
+              <div class="ons-pub-muted flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[11px] text-slate-700 dark:text-slate-400 pt-1">
                 <span>Diterima (${S().esc(metodeBayar)}): ${S().rp(dibayarRp)}</span>
                 ${kembaliRp > 0 ? `<span class="ons-pub-emerald text-emerald-800 dark:text-emerald-300 font-bold">Kembalian: ${S().rp(kembaliRp)}</span>` : `<span class="${statusNotaCls} font-bold">${statusNotaLabel === 'LUNAS' ? 'Lunas' : S().esc(statusNotaLabel)}</span>`}
               </div>
@@ -1439,7 +1439,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.194.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.195.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3890,7 +3890,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.194.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.195.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
