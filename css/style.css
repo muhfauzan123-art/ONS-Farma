@@ -3173,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.197.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.198.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12763,7 +12763,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.197.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.198.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12802,7 +12802,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.197.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.198.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13672,7 +13672,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.197.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.198.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -14842,4 +14842,323 @@ html.dark .ons-ws-modal :is(.ons-ws-header, .ons-ws-topbar).is-danger {
 html.dark .ons-modal-box :is(.ons-ws-header, .ons-ws-topbar).is-danger :is(h1, h2, h3),
 html.dark .ons-ws-modal :is(.ons-ws-header, .ons-ws-topbar).is-danger :is(h1, h2, h3) {
   color: #FDA4AF !important;
+}
+
+/* ==========================================================================
+   EYE-COMFORT COLOR, TYPOGRAPHY & HIERARCHY ELEVATION PASS (v18.198.0)
+   Calibrated for 8-14h daily pharmacy shifts (soft canvas, refined ink,
+   Plus Jakarta Sans display + Inter body/tables, tabular numerals, calm depth).
+   Intentionally excludes left sidebar & print/thermal/etiket/A4 preview zones.
+   ========================================================================== */
+
+/* 1. Comfortable Surface & Ink Tokens (Light Daylight & Shift Malam Dark) */
+:root {
+  --ons-bg-canvas: #F3F6FA;
+  --ons-bg-card: #FFFFFF;
+  --ons-bg-subtle: #EDF2F7;
+  --ons-border: #DDE5EF;
+  --ons-border-strong: #C5D1E0;
+  --ons-text-main: #111C2D;
+  --ons-text-muted: #2F4057;
+  --ons-text-soft: #52627A;
+  --ons-primary: #1D4ED8;
+  --ons-primary-hover: #1E40AF;
+  --ons-primary-tint: #EEF4FF;
+  --ons-secondary: #047857;
+  --ons-emerald-tint: #ECF8F3;
+  --ons-amber-tint: #FEF7E8;
+  --ons-red-tint: #FFF1F3;
+}
+html.dark {
+  --ons-bg-canvas: #0D1526;
+  --ons-bg-card: #141F35;
+  --ons-bg-subtle: #1B2842;
+  --ons-border: #243451;
+  --ons-border-strong: #32466A;
+  --ons-text-main: #E6EDF7;
+  --ons-text-muted: #C2D0E4;
+  --ons-text-soft: #96AAC6;
+}
+
+/* Soft porcelain daylight canvas & warm navy shift-malam canvas */
+html:not(.dark),
+html:not(.dark) body,
+html:not(.dark) #mainViewSlot {
+  background-color: #F3F6FA !important;
+  color: #111C2D;
+}
+html.dark,
+html.dark body,
+html.dark #mainViewSlot {
+  background-color: #0D1526 !important;
+  color: #E6EDF7;
+}
+
+/* 2. Refined Typographic Pairing (Plus Jakarta Sans headings, Inter reading) */
+body {
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+#mainViewSlot :is(h1, h2, h3, h4),
+.ons-modal-box :is(h1, h2, h3),
+.ons-login-title,
+.ons-auth-brand-title,
+.ons-btn,
+.ons-dash-tab-btn,
+.ons-subnav-active,
+.ons-topbar-crest {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+}
+#mainViewSlot :is(h1, h2):not(.ons-dash-hero *):not(#profHeroBanner *) {
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.28 !important;
+}
+#mainViewSlot .ons-dash-hero :is(h1, h2) {
+  font-weight: 700 !important;
+  letter-spacing: -0.022em !important;
+  line-height: 1.22 !important;
+}
+#mainViewSlot h3,
+.ons-modal-box h3 {
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  line-height: 1.32;
+}
+#mainViewSlot .ons-table,
+.ons-modal-box .ons-table {
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.48;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+#mainViewSlot :is(.ons-kpi-value, .ons-cockpit-val, .ons-glance-tile-value),
+.ons-modal-box :is(.ons-kpi-value, .ons-cockpit-val, .ons-glance-tile-value) {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.028em !important;
+  font-variant-numeric: tabular-nums lining-nums !important;
+  line-height: 1.18 !important;
+}
+html:not(.dark) #mainViewSlot :is(.ons-kpi-value, .ons-cockpit-val):not(.ons-dash-hero *):not(#profHeroBanner *) {
+  color: #111C2D;
+}
+#mainViewSlot :is(.ons-kpi-label, .ons-cockpit-label, .ons-glance-tile-label):not(.ons-dash-hero *):not(#profHeroBanner *),
+.ons-modal-box :is(.ons-kpi-label, .ons-cockpit-label, .ons-glance-tile-label) {
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.005em !important;
+  text-transform: none !important;
+  line-height: 1.38 !important;
+}
+html:not(.dark) #mainViewSlot :is(.ons-kpi-label, .ons-cockpit-label, .ons-glance-tile-label):not(.ons-dash-hero *):not(#profHeroBanner *) {
+  color: #52627A !important;
+}
+html.dark #mainViewSlot :is(.ons-kpi-label, .ons-cockpit-label, .ons-glance-tile-label):not(.ons-dash-hero *):not(#profHeroBanner *) {
+  color: #96AAC6 !important;
+}
+
+/* 3. Gentle Single-Hue Depth on Hero Banner & Login Showcase (Royal Blue, Zero Black) */
+html:not(.dark) .ons-dash-hero {
+  background: linear-gradient(135deg, #1E3A8A 0%, #1D4ED8 58%, #2563EB 100%) !important;
+  border-color: #1E40AF !important;
+  box-shadow: 0 4px 18px -6px rgba(30, 58, 138, 0.34) !important;
+}
+html.dark .ons-dash-hero {
+  background: linear-gradient(135deg, #172554 0%, #1E3A8A 62%, #1D4ED8 100%) !important;
+  border-color: rgba(96, 165, 250, 0.28) !important;
+  box-shadow: 0 6px 22px -8px rgba(0, 0, 0, 0.55) !important;
+}
+html:not(.dark) .ons-auth-showcase {
+  background: linear-gradient(160deg, #1E3A8A 0%, #1E40AF 55%, #1D4ED8 100%) !important;
+}
+html.dark .ons-auth-showcase {
+  background: linear-gradient(160deg, #0F172A 0%, #172554 62%, #1E3A8A 100%) !important;
+}
+html:not(.dark) .ons-login-stage {
+  background-color: #ECF1F7 !important;
+}
+
+/* 4. Harmonized Category Sub-Menu Title Boxes (Calm Saturation, Refined Breathing Room) */
+@media screen {
+  #mainViewSlot .ons-subhero-banner {
+    padding: 0.95rem 1.2rem !important;
+    border-radius: 14px !important;
+    background: #EEF4FF !important;
+    border-color: #C7DBFE !important;
+    box-shadow: 0 1px 2px rgba(29, 78, 216, 0.05) !important;
+  }
+  #mainViewSlot .ons-subhero-banner:is(.is-persediaan, .is-keuangan, .is-crm) {
+    background: #ECF8F3 !important;
+    border-color: #B3E5CE !important;
+  }
+  #mainViewSlot .ons-subhero-banner:is(.is-retur) {
+    background: #FFF1F3 !important;
+    border-color: #FBCBD3 !important;
+  }
+  #mainViewSlot .ons-subhero-banner:is(.is-tertolak, .is-pembelian) {
+    background: #FEF7E8 !important;
+    border-color: #F7DBA0 !important;
+  }
+  #mainViewSlot .ons-subhero-banner:is(.is-settings, .is-users) {
+    background: #EDF9F8 !important;
+    border-color: #A7DFD9 !important;
+  }
+  html.dark #mainViewSlot .ons-subhero-banner {
+    background: rgba(30, 58, 138, 0.22) !important;
+    border-color: rgba(96, 165, 250, 0.28) !important;
+  }
+  html.dark #mainViewSlot .ons-subhero-banner:is(.is-persediaan, .is-keuangan, .is-crm) {
+    background: rgba(6, 78, 59, 0.24) !important;
+    border-color: rgba(52, 211, 153, 0.28) !important;
+  }
+  html.dark #mainViewSlot .ons-subhero-banner:is(.is-retur) {
+    background: rgba(136, 19, 55, 0.24) !important;
+    border-color: rgba(251, 113, 133, 0.28) !important;
+  }
+  html.dark #mainViewSlot .ons-subhero-banner:is(.is-tertolak, .is-pembelian) {
+    background: rgba(120, 53, 15, 0.24) !important;
+    border-color: rgba(251, 191, 36, 0.28) !important;
+  }
+  html.dark #mainViewSlot .ons-subhero-banner:is(.is-settings, .is-users) {
+    background: rgba(17, 94, 89, 0.24) !important;
+    border-color: rgba(45, 212, 191, 0.28) !important;
+  }
+}
+
+/* 5. Softer Grounded Cards, Elevated Tables & Restful Hover */
+html:not(.dark) #mainViewSlot :is(.ons-card, .ons-kpi-card, .ons-cockpit-card) {
+  background: #FFFFFF !important;
+  border-color: #DDE5EF !important;
+  box-shadow: 0 1px 2px rgba(17, 28, 45, 0.035), 0 2px 8px -4px rgba(17, 28, 45, 0.04) !important;
+}
+html.dark #mainViewSlot :is(.ons-card, .ons-kpi-card, .ons-cockpit-card) {
+  background: #141F35 !important;
+  border-color: #243451 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+}
+#mainViewSlot :is(.ons-kpi-card, .ons-cockpit-card) {
+  padding: 1.05rem 1.2rem !important;
+}
+html:not(.dark) #mainViewSlot .ons-table thead th,
+html:not(.dark) .ons-modal-box .ons-table thead th {
+  background: #F4F7FB !important;
+  color: #41526B !important;
+  border-bottom-color: #CFD9E6 !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.015em !important;
+  text-transform: none !important;
+}
+html.dark #mainViewSlot .ons-table thead th,
+html.dark .ons-modal-box .ons-table thead th {
+  background: #101A2E !important;
+  color: #B4C4DC !important;
+  border-bottom-color: #293A59 !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+}
+html:not(.dark) #mainViewSlot .ons-table tbody td,
+html:not(.dark) .ons-modal-box .ons-table tbody td {
+  color: #1E2D42;
+  border-bottom-color: #EBF0F6 !important;
+}
+html:not(.dark) #mainViewSlot .ons-table tbody tr:hover td,
+html:not(.dark) .ons-modal-box .ons-table tbody tr:hover td {
+  background-color: #F6F9FD !important;
+}
+html.dark #mainViewSlot .ons-table tbody tr:hover td,
+html.dark .ons-modal-box .ons-table tbody tr:hover td {
+  background-color: rgba(36, 52, 81, 0.45) !important;
+}
+
+/* 6. Comfortable Form Labels, Controls & Calm Focus Halo */
+#mainViewSlot label:not(.ons-btn):not(.ons-dash-hero *):not(#profHeroBanner *),
+.ons-modal-box label:not(.ons-btn) {
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2C3E57;
+  letter-spacing: 0.002em;
+}
+html.dark #mainViewSlot label:not(.ons-btn):not(.ons-dash-hero *):not(#profHeroBanner *),
+html.dark .ons-modal-box label:not(.ons-btn) {
+  color: #CBD5E1;
+}
+html:not(.dark) #mainViewSlot :is(.ons-input, .ons-select),
+html:not(.dark) .ons-modal-box :is(.ons-input, .ons-select) {
+  background-color: #FFFFFF;
+  color: #111C2D;
+  border-color: #C5D1E0 !important;
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 13.5px;
+}
+html:not(.dark) #mainViewSlot :is(.ons-input, .ons-select)::placeholder,
+html:not(.dark) .ons-modal-box :is(.ons-input, .ons-select)::placeholder {
+  color: #7A8AA3;
+}
+html.dark #mainViewSlot :is(.ons-input, .ons-select),
+html.dark .ons-modal-box :is(.ons-input, .ons-select) {
+  background-color: #0F172A;
+  color: #E6EDF7;
+  border-color: #2E4062 !important;
+  font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 13.5px;
+}
+
+/* 7. Polished Topbar, Subnav, Active Tabs & Mobile Nav Harmony */
+html:not(.dark) .ons-topbar,
+html:not(.dark) .ons-subnav-bar,
+html:not(.dark) .ons-mobile-bottom {
+  background: #FFFFFF !important;
+  border-color: #DDE5EF !important;
+}
+html.dark .ons-topbar,
+html.dark .ons-subnav-bar,
+html.dark .ons-mobile-bottom {
+  background: #101A2E !important;
+  border-color: #243451 !important;
+}
+html:not(.dark) #mainViewSlot .ons-dash-tab-nav {
+  background: #FFFFFF !important;
+  border-color: #DDE5EF !important;
+}
+html.dark #mainViewSlot .ons-dash-tab-nav {
+  background: #141F35 !important;
+  border-color: #243451 !important;
+}
+html:not(.dark) #mainViewSlot .ons-dash-tab-btn:not(.is-active):hover {
+  background: #F1F5FB !important;
+  color: #1E40AF !important;
+}
+html.dark #mainViewSlot .ons-dash-tab-btn:not(.is-active):hover {
+  background: #1B2842 !important;
+  color: #93C5FD !important;
+}
+html:not(.dark) #mainViewSlot .ons-dash-tab-btn.is-active,
+html:not(.dark) .ons-tab-btn.active,
+html:not(.dark) .ons-subnav-chip.active,
+html:not(.dark) .ons-md-tab.active,
+html:not(.dark) .ons-pos-chip.is-active,
+html:not(.dark) .ons-dosage-cat-pill.is-active {
+  background: #E2EEFF !important;
+  border-color: #A8C9FE !important;
+  color: #1E3A8A !important;
+}
+html:not(.dark) .ons-btn-primary {
+  background: linear-gradient(180deg, #1D4ED8 0%, #1E40AF 100%) !important;
+  border-color: #1E40AF !important;
+  box-shadow: 0 1px 2px rgba(29, 78, 216, 0.24) !important;
+}
+html:not(.dark) .ons-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1E40AF 0%, #1E3A8A 100%) !important;
+}
+html:not(.dark) .ons-btn-emerald {
+  background: linear-gradient(180deg, #047857 0%, #065F46 100%) !important;
+  border-color: #065F46 !important;
+  box-shadow: 0 1px 2px rgba(4, 120, 87, 0.22) !important;
+}
+html:not(.dark) .ons-btn-emerald:hover:not(:disabled) {
+  background: linear-gradient(180deg, #065F46 0%, #064E3B 100%) !important;
 }
