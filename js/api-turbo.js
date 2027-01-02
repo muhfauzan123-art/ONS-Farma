@@ -684,7 +684,7 @@
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.199.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.200.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -981,21 +981,52 @@
   /**
    * Offline Emergency POS Queue Manager (v18.136.0: Terikat scope user & cabang agar aman di PC kasir bersama)
    */
+  const OFFLINE_Q_CORRUPT_BACKUP_KEY = 'ons_offline_queue_corrupt_backup';
+  const OFFLINE_Q_LEASE_KEY = 'ons_offline_queue_flush_lease_v1';
+  const OFFLINE_Q_LEASE_TTL_MS = 30000;
+  let _lastCorruptQueueWarnRaw = null;
+
   function _readRawOfflineQueue() {
+    let raw = null;
     try {
-      const parsed = JSON.parse(localStorage.getItem(OFFLINE_Q_KEY) || '[]');
+      raw = localStorage.getItem(OFFLINE_Q_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
-    } catch (e) { return []; }
+    } catch (e) {
+      if (raw && raw !== _lastCorruptQueueWarnRaw) {
+        _lastCorruptQueueWarnRaw = raw;
+        try { localStorage.setItem(OFFLINE_Q_CORRUPT_BACKUP_KEY, raw); } catch (_) {}
+        try { console.warn('[ONSApi] Antrean offline corrupt; raw data dicadangkan ke ' + OFFLINE_Q_CORRUPT_BACKUP_KEY, e); } catch (_) {}
+        try {
+          if (typeof global.toast === 'function') {
+            global.toast('Data antrean offline rusak & dicadangkan ke penyimpanan pemulihan. Periksa transaksi terakhir Anda.', 'warn');
+          }
+        } catch (_) {}
+      }
+      return [];
+    }
+  }
+
+  function _hasValidOfflineSyncId(it) {
+    return Boolean(it && it.offline_sync_id !== undefined && it.offline_sync_id !== null && String(it.offline_sync_id).trim() !== '');
+  }
+
+  function _missingIdQueueSig(it) {
+    return String((it && it.saved_at) || '') + '|' + String((it && it.no_invoice) || '') + '|' + String((it && it.grand_total) || 0) + '|' + String((it && it._queued_uid) || '');
   }
 
   function _matchesCurrentOfflineScope(it) {
     if (!it || typeof it !== 'object') return false;
+    if (it._unscoped_queue) return false;
     const ses = getSession() || (global._isScreenLocked && typeof global._getLockedOfflineScope === 'function' ? global._getLockedOfflineScope() : null);
     if (!ses || !ses.user) return false;
     const curUid = String(ses.user.id_user || ses.user.username || '').trim();
     const curBr = String(ses.cabang_id || (ses.user && ses.user.cabang_id) || '').trim();
-    if (it._queued_uid && curUid && String(it._queued_uid) !== curUid) return false;
-    if (it._queued_branch && curBr && curBr.toUpperCase() !== 'ALL' && String(it._queued_branch) !== curBr) return false;
+    const qUid = String(it._queued_uid || '').trim();
+    const qBr = String(it._queued_branch || '').trim();
+    if (!qUid || qUid === '__UNSCOPED__' || !curUid || qUid !== curUid) return false;
+    if (!qBr || qBr === '__UNSCOPED__' || !curBr || (curBr.toUpperCase() !== 'ALL' && qBr !== curBr)) return false;
     return true;
   }
 
@@ -1014,14 +1045,17 @@
     }
     const q = _readRawOfflineQueue();
     const sesNow = getSession();
-    const qUid = (txPayload && txPayload._queued_uid) || (sesNow && sesNow.user ? String(sesNow.user.id_user || sesNow.user.username || '').trim() : '');
-    const qBr = (txPayload && txPayload._queued_branch) || (sesNow ? String(sesNow.cabang_id || (sesNow.user && sesNow.user.cabang_id) || '').trim() : '') || String((txPayload && txPayload.cabang_id) || '').trim();
+    const qUid = String((txPayload && txPayload._queued_uid) || (sesNow && sesNow.user ? (sesNow.user.id_user || sesNow.user.username || '') : '')).trim();
+    const qBr = String((txPayload && txPayload._queued_branch) || (sesNow ? (sesNow.cabang_id || (sesNow.user && sesNow.user.cabang_id) || '') : '') || ((txPayload && txPayload.cabang_id) || '')).trim();
+    const isUnscoped = !qUid || !qBr;
     const item = Object.assign({
       offline_sync_id: 'OFF-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-      saved_at: new Date().toISOString(),
-      _queued_uid: qUid,
-      _queued_branch: qBr
-    }, txPayload);
+      saved_at: new Date().toISOString()
+    }, txPayload, {
+      _queued_uid: qUid || '__UNSCOPED__',
+      _queued_branch: qBr || '__UNSCOPED__'
+    });
+    if (isUnscoped) item._unscoped_queue = true;
     if (Object.prototype.hasOwnProperty.call(item, 'supervisor_pin')) {
       if (item.supervisor_pin && !item.requires_supervisor_reauth) item.requires_supervisor_reauth = true;
       delete item.supervisor_pin;
@@ -1066,7 +1100,32 @@
 
   let _isFlushingOfflineQueue = false;
 
-  async function flushOfflineQueue(opts) {
+  function _acquireOfflineFlushLease(owner) {
+    try {
+      const now = Date.now();
+      const raw = localStorage.getItem(OFFLINE_Q_LEASE_KEY);
+      if (raw) {
+        const cur = JSON.parse(raw);
+        if (cur && cur.owner && cur.owner !== owner && Number(cur.expires_at || 0) > now) return false;
+      }
+      localStorage.setItem(OFFLINE_Q_LEASE_KEY, JSON.stringify({ owner, expires_at: now + OFFLINE_Q_LEASE_TTL_MS }));
+      const verify = JSON.parse(localStorage.getItem(OFFLINE_Q_LEASE_KEY) || '{}');
+      return Boolean(verify && verify.owner === owner);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function _releaseOfflineFlushLease(owner) {
+    try {
+      const raw = localStorage.getItem(OFFLINE_Q_LEASE_KEY);
+      if (!raw) return;
+      const cur = JSON.parse(raw);
+      if (cur && cur.owner === owner) localStorage.removeItem(OFFLINE_Q_LEASE_KEY);
+    } catch (_) {}
+  }
+
+  async function _flushOfflineQueueCore(opts) {
     if (_isLocalBackupPreviewActive()) return { synced: 0, failed: 0, skippedPreview: true };
     if (_isFlushingOfflineQueue) return { synced: 0, failed: 0, busy: true };
     const snapshot = getOfflineQueue(false);
@@ -1090,59 +1149,104 @@
     if (!sendable.length) {
       return { synced: 0, failed: 0, skipped_reauth: skippedReauth, skipped_exhausted: skippedExhausted };
     }
-    const sendItems = sendable.map((it) => {
-      if (it && it.requires_supervisor_reauth && supPin) {
-        return Object.assign({}, it, { supervisor_pin: supPin });
+    const validSendable = [];
+    const sentMissingSigs = new Map();
+    sendable.forEach((it) => {
+      if (_hasValidOfflineSyncId(it)) validSendable.push(it);
+      else {
+        const sig = _missingIdQueueSig(it);
+        sentMissingSigs.set(sig, (sentMissingSigs.get(sig) || 0) + 1);
       }
-      return it;
     });
-    const branches = Array.from(new Set(sendItems.map((it) => String((it && it._queued_branch) || '').trim()).filter(Boolean)));
-    const flushCallOpts = { isWrite: true, token: flushToken };
-    if (branches.length === 1) flushCallOpts.cabang_id = branches[0];
-    const snapshotIds = new Set(sendable.map((it) => String(it.offline_sync_id)));
+    const snapshotIds = new Set(validSendable.map((it) => String(it.offline_sync_id)));
     _isFlushingOfflineQueue = true;
     try {
-      const res = await callApi('pos.syncOfflineQueue', { items: sendItems }, flushCallOpts);
-      const postFlushSes = getSession();
-      if (_sessionAuthEpoch !== flushAuthEpoch || !postFlushSes || postFlushSes.token !== flushToken) {
-        return { synced: 0, failed: 0, skipped_auth_changed: true, skipped_reauth: skippedReauth, skipped_exhausted: skippedExhausted };
-      }
-      // CRITICAL FIX: server mengembalikan hasil PER NOTA ({ synced: [{ offline_sync_id, ok, error }] }) tanpa throw bila 1 nota gagal.
-      // Hanya nota ok:true yang boleh dihapus dari antrean; nota yang ditolak (stok kurang, PIN APJ, dll) TETAP disimpan + diberi catatan error.
-      const results = Array.isArray(res && res.synced) ? res.synced : [];
       const okIds = new Set();
       const failedMap = {};
-      results.forEach((r) => {
-        if (!r || r.offline_sync_id === undefined || r.offline_sync_id === null || r.offline_sync_id === '') return;
-        const id = String(r.offline_sync_id);
-        if (r.ok) okIds.add(id);
-        else failedMap[id] = String(r.error || 'Ditolak server');
-      });
+      if (validSendable.length > 0) {
+        const sendItems = validSendable.map((it) => {
+          if (it && it.requires_supervisor_reauth && supPin) {
+            return Object.assign({}, it, { supervisor_pin: supPin });
+          }
+          return it;
+        });
+        const branches = Array.from(new Set(sendItems.map((it) => String((it && it._queued_branch) || '').trim()).filter(Boolean)));
+        const flushCallOpts = { isWrite: true, token: flushToken };
+        if (branches.length === 1) flushCallOpts.cabang_id = branches[0];
+        const res = await callApi('pos.syncOfflineQueue', { items: sendItems }, flushCallOpts);
+        const postFlushSes = getSession();
+        if (_sessionAuthEpoch !== flushAuthEpoch || !postFlushSes || postFlushSes.token !== flushToken) {
+          return { synced: 0, failed: 0, skipped_auth_changed: true, skipped_reauth: skippedReauth, skipped_exhausted: skippedExhausted };
+        }
+        // CRITICAL FIX: server mengembalikan hasil PER NOTA ({ synced: [{ offline_sync_id, ok, error }] }) tanpa throw bila 1 nota gagal.
+        // Hanya nota ok:true yang boleh dihapus dari antrean; nota yang ditolak (stok kurang, PIN APJ, dll) TETAP disimpan + diberi catatan error.
+        const results = Array.isArray(res && res.synced) ? res.synced : [];
+        results.forEach((r) => {
+          if (!r || r.offline_sync_id === undefined || r.offline_sync_id === null || String(r.offline_sync_id).trim() === '') return;
+          const id = String(r.offline_sync_id);
+          if (r.ok) okIds.add(id);
+          else failedMap[id] = String(r.error || 'Ditolak server');
+        });
+      }
       const nowIso = new Date().toISOString();
       const remainingQ = [];
+      const errors = [];
       _readRawOfflineQueue().forEach((it) => {
+        if (!_hasValidOfflineSyncId(it)) {
+          const sig = _missingIdQueueSig(it);
+          const rem = sentMissingSigs.get(sig) || 0;
+          if (rem > 0) {
+            sentMissingSigs.set(sig, rem - 1);
+            const missingErr = 'ID sinkronisasi offline hilang (offline_sync_id tidak tersedia)';
+            it.sync_error = missingErr;
+            it.sync_attempts = Number(it.sync_attempts || 0) + 1;
+            it.last_sync_at = nowIso;
+            errors.push({ offline_sync_id: '', error: missingErr });
+          }
+          remainingQ.push(it);
+          return;
+        }
         const id = String(it.offline_sync_id);
         if (!snapshotIds.has(id)) {
           remainingQ.push(it);
           return;
         }
         if (okIds.has(id)) return;
-        if (Object.prototype.hasOwnProperty.call(failedMap, id)) {
-          it.sync_error = failedMap[id];
-          it.sync_attempts = Number(it.sync_attempts || 0) + 1;
-          it.last_sync_at = nowIso;
-        }
+        const errMsg = Object.prototype.hasOwnProperty.call(failedMap, id)
+          ? failedMap[id]
+          : 'Server tidak mengembalikan status sinkronisasi untuk nota ini';
+        it.sync_error = errMsg;
+        it.sync_attempts = Number(it.sync_attempts || 0) + 1;
+        it.last_sync_at = nowIso;
+        errors.push({ offline_sync_id: id, error: errMsg });
         remainingQ.push(it);
       });
       try { _writeOfflineQueueSafe(remainingQ); } catch (wErr) {
         return { synced: okIds.size, failed: 0, error: wErr.message, skipped_reauth: skippedReauth, skipped_exhausted: skippedExhausted };
       }
-      const errors = Object.keys(failedMap).map((id) => ({ offline_sync_id: id, error: failedMap[id] }));
       return { synced: okIds.size, failed: errors.length, errors, skipped_reauth: skippedReauth, skipped_exhausted: skippedExhausted };
     } catch (e) {
       return { synced: 0, failed: 0, error: e.message };
     } finally {
       _isFlushingOfflineQueue = false;
+    }
+  }
+
+  async function flushOfflineQueue(opts) {
+    if (_isLocalBackupPreviewActive()) return { synced: 0, failed: 0, skippedPreview: true };
+    if (_isFlushingOfflineQueue) return { synced: 0, failed: 0, busy: true };
+    if (typeof navigator !== 'undefined' && navigator && navigator.locks && typeof navigator.locks.request === 'function') {
+      return navigator.locks.request('ons_offline_queue_flush_v1', { ifAvailable: true }, async (lock) => {
+        if (!lock) return { synced: 0, failed: 0, busy: true };
+        return _flushOfflineQueueCore(opts);
+      });
+    }
+    const leaseOwner = 'tab-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    if (!_acquireOfflineFlushLease(leaseOwner)) return { synced: 0, failed: 0, busy: true };
+    try {
+      return await _flushOfflineQueueCore(opts);
+    } finally {
+      _releaseOfflineFlushLease(leaseOwner);
     }
   }
 

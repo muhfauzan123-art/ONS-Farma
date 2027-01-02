@@ -90,10 +90,11 @@
 
     // 3. Partial fallback nama/kode produk aktif
     const isPureNum = /^\d+$/.test(code);
+    const allowCodePartial = code.length >= 5;
     const allowNamePartial = !isPureNum && code.length >= 4;
     const partial = activeList.find((o) =>
-      String(o.barcode_ean || '').toLowerCase().includes(low) ||
-      String(o.kode_kfa || '').toLowerCase().includes(low) ||
+      (allowCodePartial && String(o.barcode_ean || '').toLowerCase().includes(low)) ||
+      (allowCodePartial && String(o.kode_kfa || '').toLowerCase().includes(low)) ||
       (allowNamePartial && String(o.nama_dagang || '').toLowerCase().includes(low))
     );
     if (partial) return { obat: partial, batch: null, matchedBy: 'PARTIAL', code };
@@ -380,22 +381,29 @@
       return;
     }
 
+    const MAX_PREVIEW_LABELS = 24;
     const labelCopies = {};
     list.forEach((o) => { labelCopies[o.id_obat] = list.length === 1 ? 6 : 2; });
+    let previewDebounceTimer = null;
 
-    const renderLabelsGrid = () => {
+    const buildStickerCards = (capLimit) => {
       const showPrice = !(document.getElementById('lblShowPrice') && !document.getElementById('lblShowPrice').checked);
       const showRak = !(document.getElementById('lblShowRak') && !document.getElementById('lblShowRak').checked);
       const prof = S.getStoreProfile ? S.getStoreProfile() : {};
       const storeShort = String(prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase().slice(0, 24);
       const cards = [];
+      let totalCount = 0;
 
       list.forEach((o) => {
         const copies = Math.max(0, Math.min(40, Number(labelCopies[o.id_obat] || 0)));
+        if (!copies) return;
+        totalCount += copies;
+        if (capLimit && cards.length >= capLimit) return;
         const codeVal = String(o.kode_kfa || o.barcode_ean || o.id_obat || 'OBT001').trim();
         const svgBarcode = renderCode128SvgString(codeVal, 165, 36)
           || `<div style="font-family:monospace;font-weight:700;font-size:11px;border:1px solid #000;padding:3px 6px;">${S.esc(codeVal)}</div>`;
-        for (let c = 0; c < copies; c++) {
+        const renderN = capLimit ? Math.min(copies, capLimit - cards.length) : copies;
+        for (let c = 0; c < renderN; c++) {
           cards.push(`<div class="ons-barcode-sticker" style="border:1px dashed #64748B;border-radius:8px;padding:7px 9px;background:#FFFFFF;color:#0F172A;display:inline-block;vertical-align:top;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid;">
             <div style="display:flex;flex-direction:column;justify-content:space-between;gap:3px;">
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:9px;font-weight:700;color:#475569;">
@@ -413,24 +421,39 @@
         }
       });
 
+      return { cards, totalCount };
+    };
+
+    const renderLabelsGrid = () => {
+      const { cards, totalCount } = buildStickerCards(MAX_PREVIEW_LABELS);
       const zone = document.getElementById('onsBarcodePrintPreview');
       if (zone) {
+        const notice = totalCount > cards.length
+          ? `<div class="mb-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] font-semibold text-amber-800 dark:text-amber-300">Menampilkan ${cards.length} dari ${totalCount} stiker pada pratinjau agar tetap ringan. Saat dicetak, seluruh ${totalCount} stiker akan ikut tercetak.</div>`
+          : '';
         zone.innerHTML = cards.length
-          ? `<div class="ons-barcode-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;">${cards.join('')}</div>`
+          ? `${notice}<div class="ons-barcode-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;">${cards.join('')}</div>`
           : '<div class="text-center py-6 text-xs text-slate-500">Pilih minimal 1 salinan stiker di atas.</div>';
       }
     };
 
     global.__setBarcodeCopyCount = (idObat, val) => {
       labelCopies[idObat] = Math.max(0, Math.min(40, Number(val || 0)));
-      renderLabelsGrid();
+      if (previewDebounceTimer) clearTimeout(previewDebounceTimer);
+      previewDebounceTimer = setTimeout(() => {
+        previewDebounceTimer = null;
+        renderLabelsGrid();
+      }, 150);
     };
     global.__refreshBarcodeLabelsPreview = renderLabelsGrid;
     global.__printBarcodeStickersNow = () => {
-      const zone = document.getElementById('onsBarcodePrintPreview');
-      if (!zone) return;
+      const { cards } = buildStickerCards(0);
+      if (!cards.length) {
+        if (typeof global.toast === 'function') global.toast('Pilih minimal 1 salinan stiker untuk dicetak.', 'warn');
+        return;
+      }
       const printStyle = '<style>@page{margin:8mm;}@media print{body{margin:0;padding:0;background:#fff;}} .ons-barcode-grid{display:block !important;font-size:0;} .ons-barcode-sticker{display:inline-block !important;vertical-align:top;width:190px;margin:4px;box-sizing:border-box;break-inside:avoid !important;page-break-inside:avoid !important;}</style>';
-      S.printHtmlZone(`${printStyle}<div style="padding:4px;font-family:Inter,Arial,sans-serif;">${zone.innerHTML}</div>`);
+      S.printHtmlZone(`${printStyle}<div style="padding:4px;font-family:Inter,Arial,sans-serif;"><div class="ons-barcode-grid">${cards.join('')}</div></div>`);
     };
 
     S.openModal(`<div class="p-6 space-y-4 text-xs">

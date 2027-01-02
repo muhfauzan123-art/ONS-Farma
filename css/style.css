@@ -3173,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.199.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.200.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12763,7 +12763,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.199.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.200.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12802,7 +12802,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.199.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.200.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13672,7 +13672,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.199.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.200.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -14845,7 +14845,7 @@ html.dark .ons-ws-modal :is(.ons-ws-header, .ons-ws-topbar).is-danger :is(h1, h2
 }
 
 /* ==========================================================================
-   EYE-COMFORT COLOR, TYPOGRAPHY & HIERARCHY ELEVATION PASS (v18.199.0)
+   EYE-COMFORT COLOR, TYPOGRAPHY & HIERARCHY ELEVATION PASS (v18.200.0)
    Calibrated for 8-14h daily pharmacy shifts (soft canvas, refined ink,
    Plus Jakarta Sans display + Inter body/tables, tabular numerals, calm depth).
    Intentionally excludes left sidebar & print/thermal/etiket/A4 preview zones.
@@ -15161,4 +15161,13 @@ html:not(.dark) .ons-btn-emerald {
 }
 html:not(.dark) .ons-btn-emerald:hover:not(:disabled) {
   background: linear-gradient(180deg, #065F46 0%, #064E3B 100%) !important;
+}
+html:not(.dark) #mainViewSlot .ons-dash-tab-btn.is-active .ons-dash-tab-badge,
+html:not(.dark) #mainViewSlot .ons-dash-tab-btn.active .ons-dash-tab-badge,
+html:not(.dark) #mainViewSlot .ons-dash-tab-btn.is-active span[class*="rounded-full"],
+html:not(.dark) #mainViewSlot .ons-dash-tab-btn.active span[class*="rounded-full"],
+html:not(.dark) #mainViewSlot .ons-dash-tab-btn.is-active .ons-dash-pill-cnt,
+html:not(.dark) #mainViewSlot .ons-dash-tab-btn.active .ons-dash-pill-cnt {
+  background: rgba(29, 78, 216, 0.14) !important;
+  color: #1E3A8A !important;
 }

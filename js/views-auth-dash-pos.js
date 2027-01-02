@@ -71,7 +71,7 @@
       const sig = hashParams.get('sig') || qSig || '';
       root.innerHTML = `<div class="min-h-screen flex items-center justify-center p-4" style="background:linear-gradient(135deg,#09202A,#0F172A);">
         <div class="ons-card max-w-lg w-full p-6 text-center space-y-4">
-          <img src="${S().esc(usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-14 h-14 mx-auto rounded-xl shadow object-cover bg-white"/>
+          <img src="${S().esc(S().safeUrl ? S().safeUrl(usahaLogo, './icons/ons-farma-app-icon.png') : usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-14 h-14 mx-auto rounded-xl shadow object-cover bg-white"/>
           <h1 class="text-xl font-bold">Verifikasi Keaslian ${isKw ? 'Kwitansi Pembayaran' : 'Dokumen Resmi Apotek'}</h1>
           <p class="text-xs font-semibold" style="color:var(--ons-text-soft)">${S().esc(usahaNama)} &bull; ${S().esc(prof.no_sia || '')}</p>
           <p class="text-sm" style="color:var(--ons-text-soft)">Memeriksa tanda tangan kriptografis HMAC-SHA256 secara langsung...</p>
@@ -418,7 +418,7 @@
       root.innerHTML = `<div class="min-h-screen flex items-center justify-center p-4" style="background:linear-gradient(135deg,#09202A,#0B1C30);">
         <div class="ons-card max-w-xl w-full p-6 space-y-4">
           <div class="flex items-center gap-3">
-            <img src="${S().esc(usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-11 h-11 rounded-lg object-cover bg-white border"/>
+            <img src="${S().esc(S().safeUrl ? S().safeUrl(usahaLogo, './icons/ons-farma-app-icon.png') : usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-11 h-11 rounded-lg object-cover bg-white border"/>
             <div>
               <h1 class="text-lg font-bold">Mini-Portal E-Resep Dokter Mitra ${S().esc(usahaNama)}</h1>
               <p id="erxTokenStatusLine" class="text-xs font-mono-num" style="color:var(--ons-text-soft)">Memverifikasi tanda tangan kriptografis token E-Resep...</p>
@@ -508,7 +508,7 @@
         <header class="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-3">
           <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
-              <img id="pubKatLogo" src="${S().esc(usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-10 h-10 rounded-xl object-cover bg-white border shrink-0"/>
+              <img id="pubKatLogo" src="${S().esc(S().safeUrl ? S().safeUrl(usahaLogo, './icons/ons-farma-app-icon.png') : usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-10 h-10 rounded-xl object-cover bg-white border shrink-0"/>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <h1 id="pubKatTitle" class="font-extrabold text-base leading-tight truncate">E-Apotek Publik ${S().esc(shortUsaha)}</h1>
@@ -1474,7 +1474,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.199.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.200.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -1493,7 +1493,7 @@
 
             <div class="ons-auth-brand">
               <div class="ons-auth-logo-wrap">
-                <img src="${S().esc(usahaLogo)}" alt="Logo ${S().esc(usahaNama)}" class="ons-auth-logo-img"/>
+                <img src="${S().esc(S().safeUrl ? S().safeUrl(usahaLogo, './icons/ons-farma-app-icon.png') : usahaLogo)}" alt="Logo ${S().esc(usahaNama)}" class="ons-auth-logo-img"/>
               </div>
               <div class="ons-auth-brand-text">
                 <h1 class="ons-auth-brand-title">${S().esc(usahaNama)}</h1>
@@ -3295,7 +3295,7 @@
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3.5 min-w-0">
           <div class="flex items-start gap-3 sm:gap-3.5 min-w-0">
             <div class="relative shrink-0 pt-0.5">
-              <img src="${S().esc(fotoPem && S().getRole() === 'Pemilik' ? fotoPem : usahaLogo)}" alt="${S().esc(usahaNama)}" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border-2 border-white/40 dark:border-slate-500/60 shadow-lg object-cover bg-white/95 dark:bg-slate-800/90 p-0.5"/>
+              <img src="${S().esc(S().safeUrl ? S().safeUrl(fotoPem && S().getRole() === 'Pemilik' ? fotoPem : usahaLogo, './icons/ons-farma-app-icon.png') : (fotoPem && S().getRole() === 'Pemilik' ? fotoPem : usahaLogo))}" alt="${S().esc(usahaNama)}" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border-2 border-white/40 dark:border-slate-500/60 shadow-lg object-cover bg-white/95 dark:bg-slate-800/90 p-0.5"/>
               <span class="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full ${activeShift ? 'bg-emerald-400' : 'bg-amber-400'} border-2 border-[#0A192F]" title="${activeShift ? 'Shift Kasir Terbuka' : 'Shift Belum Dibuka'}"></span>
             </div>
             <div class="flex-1 min-w-0 space-y-1">
@@ -3925,7 +3925,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.199.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.200.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -3975,6 +3975,16 @@
   function renderDashboardPenjualanTab(st, cabId, seeCost, nowDt, range, validSales, returSales, canPos, canObat) {
     const isPkpDash = typeof S().resolveEffectiveStatusPkp === 'function' ? (S().resolveEffectiveStatusPkp() === 'PKP') : false;
     const _saleNetOmz = (p) => (typeof S().calcSaleNetOmzet === 'function' ? S().calcSaleNetOmzet(p, isPkpDash) : Number((p && p.grand_total) || 0));
+    const _retNetOmz = (p) => {
+      const nom = _calcPosTrxReturNominal(st, p);
+      if (!isPkpDash || nom <= 0) return nom;
+      const gt = Number((p && p.grand_total) || 0);
+      const ppn = (typeof S().calcSalePpn === 'function') ? S().calcSalePpn(p, isPkpDash) : 0;
+      if (gt > 0 && ppn > 0 && ppn < gt) {
+        return Math.max(0, Math.round(nom * ((gt - ppn) / gt)));
+      }
+      return Math.max(0, nom - Math.round((nom * 11) / 111));
+    };
     const todayWitaYmd = toLocalYmd_(nowDt);
     const curWitaYr = Number(todayWitaYmd.slice(0, 4)) || nowDt.getFullYear();
     const curWitaMo = Number(todayWitaYmd.slice(5, 7)) || (nowDt.getMonth() + 1);
@@ -3988,7 +3998,7 @@
       const vList = validSales.filter((p) => toLocalYmd_(p.tanggal).startsWith(prefix));
       const allRList = returSales.filter((p) => toLocalYmd_(p.tgl_retur || p.tanggal).startsWith(prefix));
       const netSales = vList.reduce((s, p) => s + _saleNetOmz(p), 0);
-      const retNominal = allRList.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
+      const retNominal = allRList.reduce((s, p) => s + _retNetOmz(p), 0);
       const netProfit = vList.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpDash), 0);
       return {
         sales: dashSalesNetRetur ? netSales : (netSales + retNominal),
@@ -4010,7 +4020,7 @@
     const rValid = validSales.filter((p) => _inDashRange(p.tanggal, range));
     const rRetur = returSales.filter((p) => _inDashRange(p.tgl_retur || p.tanggal, range));
     const rNetSales = rValid.reduce((s, p) => s + _saleNetOmz(p), 0);
-    const rTotalRetur = rRetur.reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
+    const rTotalRetur = rRetur.reduce((s, p) => s + _retNetOmz(p), 0);
     const rGrossSales = rNetSales + rTotalRetur;
     const rTotalSales = dashSalesNetRetur ? rNetSales : rGrossSales;
     const rTotalProfit = seeCost ? rValid.reduce((s, p) => s + _calcPosTrxLaba(st, p, isPkpDash), 0) : 0;
@@ -4029,7 +4039,7 @@
       const bReturNominal = dashSalesNetRetur ? 0 : rRetur.filter((p) => {
         const y = toLocalYmd_(p.tgl_retur || p.tanggal);
         return y >= bk.startYmd && y <= bk.endYmd;
-      }).reduce((s, p) => s + _calcPosTrxReturNominal(st, p), 0);
+      }).reduce((s, p) => s + _retNetOmz(p), 0);
       return {
         label: bk.label,
         shortLabel: bk.shortLabel,
@@ -4070,10 +4080,10 @@
     });
     const top10Cust = Object.values(custMap).sort((a, b) => b.total - a.total).slice(0, 10);
 
-    // Analisis Jam Ramai (Peak Hours 08:00 - 22:00)
+    // Analisis Jam Ramai (Inti 08:00 - 22:00 + jam 00-07 & 23 bila ada transaksi)
     const hourlyCounts = {};
     const hourlyOmzets = {};
-    for (let h = 8; h <= 22; h++) {
+    for (let h = 0; h < 24; h++) {
       hourlyCounts[h] = 0;
       hourlyOmzets[h] = 0;
     }
@@ -4095,22 +4105,28 @@
         const m = /(?:T| )(\d{2}):/.exec(rawDt);
         if (m) h = Number(m[1]);
       }
-      if (h !== null && h >= 8 && h <= 22) {
+      if (h !== null && h >= 0 && h <= 23) {
         hourlyCounts[h] = (hourlyCounts[h] || 0) + 1;
         hourlyOmzets[h] = (hourlyOmzets[h] || 0) + _saleNetOmz(p);
       }
     });
 
+    const offHours = [0, 1, 2, 3, 4, 5, 6, 7, 23];
+    const displayHours = [];
+    for (let h = 0; h < 24; h++) {
+      if ((h >= 8 && h <= 22) || hourlyCounts[h] > 0) displayHours.push(h);
+    }
+
     let peakHour = 8;
     let maxHourTrx = 0;
-    for (let h = 8; h <= 22; h++) {
+    for (let h = 0; h < 24; h++) {
       if (hourlyCounts[h] > maxHourTrx) {
         maxHourTrx = hourlyCounts[h];
         peakHour = h;
       }
     }
 
-    // Pembagian 2 Shift Operasional: Pagi (08:00 - 15:00) & Sore (15:00 - 22:00)
+    // Pembagian Shift Operasional: Pagi (08:00 - 15:00), Sore (15:00 - 22:00), & Luar Jam (23:00 - 07:59 bila ada)
     const pagiHours = [8, 9, 10, 11, 12, 13, 14];
     const soreHours = [15, 16, 17, 18, 19, 20, 21, 22];
 
@@ -4119,6 +4135,9 @@
 
     const shiftSore = soreHours.reduce((s, h) => s + hourlyCounts[h], 0);
     const shiftSoreOmzet = soreHours.reduce((s, h) => s + hourlyOmzets[h], 0);
+
+    const shiftOff = offHours.reduce((s, h) => s + hourlyCounts[h], 0);
+    const shiftOffOmzet = offHours.reduce((s, h) => s + hourlyOmzets[h], 0);
 
     return `<div class="space-y-5">
       <!-- Sub-Hero Executive Banner Penjualan -->
@@ -4325,23 +4344,26 @@
           </div>
         </div>
 
-        <!-- Shift Breakdown Cards (2 Shift Operasional Apotek + Visual Proporsi) -->
+        <!-- Shift Breakdown Cards (2 Shift Operasional Apotek + Luar Jam bila ada transaksi) -->
         ${(() => {
-          const totalShiftTrx = shiftPagi + shiftSore;
+          const totalShiftTrx = shiftPagi + shiftSore + shiftOff;
           const pagiPct = totalShiftTrx > 0 ? Math.round((shiftPagi / totalShiftTrx) * 100) : 50;
-          const sorePct = 100 - pagiPct;
+          const sorePct = totalShiftTrx > 0 ? (shiftOff > 0 ? Math.round((shiftSore / totalShiftTrx) * 100) : (100 - pagiPct)) : 50;
+          const offPct = totalShiftTrx > 0 && shiftOff > 0 ? Math.max(0, 100 - pagiPct - sorePct) : 0;
           return totalShiftTrx > 0 ? `<div class="space-y-1">
-            <div class="flex items-center justify-between text-xs font-bold">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
               <span class="text-blue-700 dark:text-sky-400">Shift Pagi ${pagiPct}% (${shiftPagi} nota)</span>
               <span class="text-emerald-700 dark:text-emerald-400">Shift Sore ${sorePct}% (${shiftSore} nota)</span>
+              ${shiftOff > 0 ? `<span class="text-amber-700 dark:text-amber-400">Luar Jam ${offPct}% (${shiftOff} nota)</span>` : ''}
             </div>
             <div class="h-2 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800">
               <div class="h-full bg-blue-600 transition-all" style="width:${pagiPct}%"></div>
               <div class="h-full bg-emerald-600 transition-all" style="width:${sorePct}%"></div>
+              ${shiftOff > 0 ? `<div class="h-full bg-amber-500 transition-all" style="width:${offPct}%"></div>` : ''}
             </div>
           </div>` : '';
         })()}
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 ${shiftOff > 0 ? 'lg:grid-cols-3' : ''} gap-3 text-xs">
           <div class="ons-cockpit-card flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
@@ -4368,31 +4390,45 @@
               <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
             </span>
           </div>
+          ${shiftOff > 0 ? `<div class="ons-cockpit-card flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                <span>Luar Jam (23:00 &ndash; 07:59)</span>
+              </div>
+              <div class="text-xl sm:text-2xl font-extrabold font-mono-num mt-1" style="color:var(--ons-text-main)">${shiftOff} <span class="text-xs font-normal" style="color:var(--ons-text-soft)">nota</span> &bull; <span class="text-amber-700 dark:text-amber-400 font-bold">${S().rp(shiftOffOmzet)}</span></div>
+              <div class="text-xs mt-0.5" style="color:var(--ons-text-soft)">Transaksi dini hari / lembur malam</div>
+            </div>
+            <span class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+          </div>` : ''}
         </div>
 
-        <!-- Heatmap Hourly Bars 15-Kolom Sejajar (Pagi 08-14: Biru Langit, Sore 15-22: Hijau Zamrud) -->
+        <!-- Heatmap Hourly Bars (Pagi 08-14, Sore 15-22, plus jam 00-07 / 23 bila nonzero) -->
         <div class="pt-1">
           <div class="ons-dash-chart-scroll">
-            <div class="grid gap-1.5 items-end h-36 pt-6 pb-2.5 px-2.5 rounded-xl border min-w-[440px]" style="grid-template-columns:repeat(15,minmax(24px,1fr));background:var(--ons-bg-subtle);border-color:var(--ons-border)">
+            <div class="grid gap-1.5 items-end h-36 pt-6 pb-2.5 px-2.5 rounded-xl border min-w-[440px]" style="grid-template-columns:repeat(${displayHours.length},minmax(24px,1fr));background:var(--ons-bg-subtle);border-color:var(--ons-border)">
               ${(() => {
                 const bars = [];
                 const maxRef = Math.max(1, maxHourTrx);
-                for (let h = 8; h <= 22; h++) {
+                displayHours.forEach((h) => {
                   const cnt = hourlyCounts[h] || 0;
                   const omz = hourlyOmzets[h] || 0;
                   const heightPct = cnt > 0 ? Math.max(12, Math.round((cnt / maxRef) * 100)) : 6;
                   const isPeak = cnt > 0 && cnt === maxHourTrx;
+                  const isOff = h < 8 || h === 23;
+                  const shiftLbl = isOff ? 'Luar Jam' : (h < 15 ? 'Shift Pagi' : 'Shift Sore');
                   const barColor = isPeak
                     ? 'bg-amber-500 ring-2 ring-amber-400/70 shadow-sm'
-                    : (h < 15 ? 'bg-sky-500' : 'bg-emerald-500');
+                    : (isOff ? 'bg-amber-600' : (h < 15 ? 'bg-sky-500' : 'bg-emerald-500'));
                   bars.push(`
-                    <div class="flex flex-col items-center h-full justify-end group relative ${h === 15 ? 'border-l pl-1' : ''}" style="${h === 15 ? 'border-color:var(--ons-border)' : ''}" title="Jam ${String(h).padStart(2, '0')}:00 (${h < 15 ? 'Shift Pagi' : 'Shift Sore'}) &bull; ${cnt} Transaksi &bull; Omzet ${S().rp(omz)}">
+                    <div class="flex flex-col items-center h-full justify-end group relative ${h === 15 ? 'border-l pl-1' : ''}" style="${h === 15 ? 'border-color:var(--ons-border)' : ''}" title="Jam ${String(h).padStart(2, '0')}:00 (${shiftLbl}) &bull; ${cnt} Transaksi &bull; Omzet ${S().rp(omz)}">
                       <span class="text-xs font-mono-num font-bold mb-1 ${cnt > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition" style="color:var(--ons-text-main)">${cnt}</span>
                       <div class="w-full max-w-[22px] rounded-t-md transition-all ${barColor}" style="height:${heightPct}%;opacity:${cnt > 0 ? '0.95' : '0.24'}"></div>
                       <span class="text-xs font-mono-num mt-1.5 font-semibold ${isPeak ? 'text-amber-700 dark:text-amber-400 font-extrabold' : ''}" style="${isPeak ? '' : 'color:var(--ons-text-soft)'}">${String(h).padStart(2, '0')}</span>
                     </div>
                   `);
-                }
+                });
                 return bars.join('');
               })()}
             </div>
@@ -12211,7 +12247,12 @@
     const qList = API().getOfflineQueue() || [];
     const qItem = qList.find((x) => x && String(x.offline_sync_id) === String(offlineSyncId));
     if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Hapus nota offline ' + offlineSyncId + ' dari antrean? Nota ini TIDAK akan tercatat di server dan stok/poin lokal akan dipulihkan.'))) return;
-    API().discardOfflineQueueItem(offlineSyncId);
+    const removed = API().discardOfflineQueueItem(offlineSyncId);
+    if (!removed) {
+      global.openOfflineQueueModal();
+      global.renderActiveView();
+      return false;
+    }
     const st = S().AppState;
     if (qItem && Array.isArray(qItem.items)) {
       const qBr = qItem.cabang_id || qItem._queued_branch || (st && st.cabangId);
@@ -12699,6 +12740,7 @@
       const st = S().AppState;
       let trx = (st.penjualan || []).find((p) => p && p.no_invoice === noInvoice) || {};
       let items = _getPosItemsForTrx(st, trx);
+      let fetchedSigWa = '';
       if (!items.length && !(trx && trx._offlinePendingSync) && API() && typeof API().callApi === 'function') {
         try {
           const detReq = {};
@@ -12706,6 +12748,7 @@
           if (noInvoice) detReq.no_invoice = noInvoice;
           const res = await API().callApi('pos.details', detReq);
           if (res && res.penjualan && (!trx || !trx.id_transaksi)) trx = Object.assign({}, trx, res.penjualan);
+          if (res) fetchedSigWa = String(res.struk_sig || (res.penjualan && res.penjualan.struk_sig) || '').trim();
           if (res && Array.isArray(res.items) && res.items.length) items = res.items;
         } catch (_) {}
       }
@@ -12740,6 +12783,12 @@
           ]
         : [];
       const prof = S().getStoreProfile ? S().getStoreProfile() : {};
+      const trxSigWa = !(trx && trx._offlinePendingSync)
+        ? String((trx && (trx.struk_sig || trx.STRUK_SIG || trx.sig)) || fetchedSigWa || '').trim()
+        : '';
+      const digitalStrukWaUrl = trxSigWa
+        ? _buildDigitalStrukQrUrl(noInvoice, trxSigWa, trx.grand_total || 0, false)
+        : '';
       const lines = [
         '*STRUK DIGITAL - ' + String(prof.nama_usaha || 'APOTEK ONS FARMA').toUpperCase() + '*',
         'No. Nota : ' + (noInvoice || '-'),
@@ -12753,6 +12802,7 @@
         ...waSummaryBlock,
         'TOTAL BAYAR : *' + S().rp(trx.grand_total || 0) + '*',
         'Status      : ' + (trx.status_trx || 'LUNAS'),
+        ...(digitalStrukWaUrl ? ['Link Struk  : ' + digitalStrukWaUrl] : []),
         '--------------------------------',
         '_Terima kasih telah berbelanja di ' + (prof.nama_usaha || 'Apotek ONS Farma') + '. Semoga lekas sembuh._'
       ];

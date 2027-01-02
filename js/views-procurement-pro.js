@@ -1,13 +1,4 @@
 
-  function generateSpNumber(gol) {
-    const stMod = (typeof globalThis !== 'undefined' && globalThis.ONSStore) ? globalThis.ONSStore : null;
-    const dYmd = (stMod && stMod.localYmd) ? stMod.localYmd(0) : new Date().toISOString().slice(0, 10);
-    const dStr = dYmd.slice(2, 10).replace(/-/g, '');
-    const g = String(gol || 'REGULER').toUpperCase();
-    const pfx = g === 'NARKOTIKA' ? 'SP-NARK' : (g === 'PSIKOTROPIKA' ? 'SP-PSI' : (g === 'PREKURSOR' ? 'SP-PREK' : (g === 'OOT' ? 'SP-OOT' : 'SP-REG')));
-    return pfx + '/' + dStr + '/' + String(Math.floor(100 + Math.random() * 900));
-  }
-
 /**
  * ONS Farma Enterprise v16.3 - Procurement Pro, Surat Pesanan A4, Stock Flow & Price Decision Analyzer
  * Ekstensi modular untuk Surat Pesanan (Manual + Preview/Cetak A4), Alur Obat Masuk/Keluar,
@@ -78,6 +69,23 @@
     const w = new Date(dt.getTime() + 8 * 3600000);
     const pad = (n) => String(n).padStart(2, '0');
     return `${w.getUTCFullYear()}-${pad(w.getUTCMonth() + 1)}-${pad(w.getUTCDate())}`;
+  }
+
+  function generateSpNumber(gol) {
+    const stMod = S();
+    const dYmd = (stMod && stMod.localYmd) ? stMod.localYmd(0) : _witaYmdSpFallback(0);
+    const dStr = dYmd.slice(2, 10).replace(/-/g, '');
+    const g = String(gol || 'REGULER').toUpperCase();
+    const pfx = g === 'NARKOTIKA' ? 'SP-NARK' : (g === 'PSIKOTROPIKA' ? 'SP-PSI' : (g === 'PREKURSOR' ? 'SP-PREK' : (g === 'OOT' ? 'SP-OOT' : 'SP-REG')));
+    let randNum;
+    if (typeof global.crypto !== 'undefined' && typeof global.crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      global.crypto.getRandomValues(buf);
+      randNum = (buf[0] % 900000) + 100000;
+    } else {
+      randNum = Math.floor(100000 + Math.random() * 900000);
+    }
+    return pfx + '/' + dStr + '/' + String(randNum);
   }
 
   // ==========================
@@ -292,7 +300,7 @@
     return {
       id_sp: spEditingId || 'DRAFT-LIVE',
       no_sp: String(spDraftNoSp || '').trim() || '(Otomatis Saat Simpan)',
-      tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
+      tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0)),
       id_pbf: pbf.id_pbf || spDraftPbfId || '',
       nama_pbf: pbf.nama_pbf || (spDraftPbfId ? spDraftPbfId : 'Belum Memilih Supplier PBF'),
       alamat_pbf: spDraftAlamatPbf || pbfMeta.alamat || '',
@@ -1465,11 +1473,13 @@
     const baseApjSipa = prof.sipa_pemilik || prof.no_sipa || '-';
     const baseApjStra = prof.stra_pemilik || prof.no_stra || '-';
     const baseCity = prof.kota || '-';
-    const spTanggalFormatted = S().formatTgl(sp.tanggal || sp.tgl_sp || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)));
+    const spTanggalFormatted = S().formatTgl(sp.tanggal || sp.tgl_sp || (S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0)));
     const pbfMeta = _resolveSpPbfExtra(pbf, sp);
     const totalBaseQty = items.reduce((s, it) => {
       const q = Number(it.qty || it.qty_pesan || it.qty_order || 0);
-      return s + (Number.isFinite(q) ? q : 0);
+      const f = _resolveSpItemFaktor(it);
+      const base = Number.isFinite(q) ? (q * f) : 0;
+      return s + (base > 0 ? base : 0);
     }, 0);
 
     const apotekName = cfg.kop_title || baseApotekName;
@@ -2431,7 +2441,7 @@
     const isAllSpMode = String((st && st.cabangId) || '').trim().toUpperCase() === 'ALL';
     const activeBranchesSp = isAllSpMode ? _getActiveNonAllBranchesSp(st) : [];
     const selSpCab = (spDraftCabangId && activeBranchesSp.includes(spDraftCabangId)) ? spDraftCabangId : '';
-    if (!spDraftTanggal) spDraftTanggal = (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    if (!spDraftTanggal) spDraftTanggal = (S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0));
     if (!spDraftDueDate && spDraftPayMethod !== 'TUNAI') spDraftDueDate = computeSpDueFromPbf(spDraftPbfId, spDraftTanggal);
     if (!spDraftPemesan) spDraftPemesan = prof.nama_pemilik || prof.nama_apj || (st.user && (st.user.nama_lengkap || st.user.nama)) || 'Apoteker Penanggung Jawab';
     const isEdit = Boolean(spEditingId);
@@ -2781,7 +2791,7 @@
       { key: 'catatan', label: 'Catatan', type: 'wrap', width: 24 }
     ];
     if (seeCostExp) cols.push({ key: 'total', label: 'Total', type: 'currency', sum: true, width: 18 });
-    S().exportDataset(fmt || 'xlsx', 'Daftar Pesanan Pembelian (SP)', `pesanan-pembelian-${S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)}`, cols, rows, { sheetName: 'PesananPembelian' });
+    S().exportDataset(fmt || 'xlsx', 'Daftar Pesanan Pembelian (SP)', `pesanan-pembelian-${S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0)}`, cols, rows, { sheetName: 'PesananPembelian' });
   };
 
   global.openSpDraftModal = () => {
@@ -2942,7 +2952,7 @@
       nama_pbf: pbf.nama_pbf || spDraftPbfId || 'PBF Reguler',
       alamat_pbf: spDraftAlamatPbf || '',
       no_sp: spDraftNoSp,
-      tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
+      tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0)),
       golongan_sp: spDraftGol || 'REGULER',
       metode_pembayaran: spDraftPayMethod || 'KREDIT',
       tgl_jatuh_tempo: spDraftDueDate || '',
@@ -2969,7 +2979,7 @@
     const savedTgtCab = String(d.target_cabang_id || '').trim();
     spDraftCabangId = (savedTgtCab && savedTgtCab.toUpperCase() !== 'ALL') ? savedTgtCab : '';
     spDraftNoSp = d.no_sp || '';
-    spDraftTanggal = d.tanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    spDraftTanggal = d.tanggal || (S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0));
     spDraftPbfId = d.id_pbf || '';
     spDraftAlamatPbf = String(d.alamat_pbf || '').trim();
     spDraftGol = d.golongan_sp || 'REGULER';
@@ -3044,7 +3054,7 @@
     spDraftCabangId = (reqCab && reqCab.toUpperCase() !== 'ALL') ? reqCab : '';
     spDraftGol = String(golSp || 'REGULER').toUpperCase();
     spDraftNoSp = generateSpNumber(spDraftGol);
-    spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
+    spDraftTanggal = S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0);
     spDraftPbfId = matchedPbf.id_pbf || '';
     spDraftAlamatPbf = '';
     spDraftPayMethod = 'KREDIT';
@@ -3074,7 +3084,7 @@
     spDraftCabangId = '';
     spDraftGol = 'REGULER';
     spDraftNoSp = generateSpNumber('REGULER');
-    spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
+    spDraftTanggal = S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0);
     spDraftPbfId = (pbfs[0] && pbfs[0].id_pbf) || '';
     spDraftAlamatPbf = '';
     spDraftPayMethod = 'KREDIT';
@@ -3100,7 +3110,7 @@
     const editSpCab = String(sp.cabang_id || '').trim();
     spDraftCabangId = (editSpCab && editSpCab.toUpperCase() !== 'ALL') ? editSpCab : '';
     spDraftNoSp = sp.no_sp || '';
-    spDraftTanggal = (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10));
+    spDraftTanggal = (S().normalizeDateIso ? S().normalizeDateIso(sp.tanggal || sp.tgl_sp) : '') || (S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0));
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
     spDraftAlamatPbf = String(sp.alamat_pbf || '').trim();
     spDraftGol = String(sp.golongan_sp || 'REGULER').toUpperCase();
@@ -3502,7 +3512,7 @@
         metode_pembayaran: spDraftPayMethod || 'KREDIT',
         tgl_jatuh_tempo: spDraftPayMethod === 'TUNAI' ? '' : spDraftDueDate,
         pemesan: spDraftPemesan,
-        tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10)),
+        tanggal: spDraftTanggal || (S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0)),
         items: spDraftItems,
         create_doc: false,
         catatan: spDraftCatatan
@@ -3576,7 +3586,7 @@
     spDraftCabangId = (dupSpCab && dupSpCab.toUpperCase() !== 'ALL') ? dupSpCab : '';
     spDraftGol = String(sp.golongan_sp || 'REGULER').toUpperCase();
     spDraftNoSp = generateSpNumber(spDraftGol);
-    spDraftTanggal = S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10);
+    spDraftTanggal = S().localYmd ? S().localYmd(0) : _witaYmdSpFallback(0);
     spDraftPbfId = (pbf && pbf.id_pbf) || sp.id_pbf || ((st.supplierPbf[0] && st.supplierPbf[0].id_pbf) || '');
     spDraftAlamatPbf = String(sp.alamat_pbf || '').trim();
     spDraftPayMethod = String(sp.metode_pembayaran || 'KREDIT').toUpperCase();

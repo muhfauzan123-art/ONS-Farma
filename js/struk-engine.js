@@ -320,7 +320,9 @@
   // - Nilai yang diawali '//' atau persis '-' / '=' diberi penanda \uE094 agar baris tersebut tidak dianggap komentar/garis.
   const DATA_MARK = '\uE094';
   function _protectDataValue(v) {
-    const escaped = String(v === undefined || v === null ? '' : v).replace(/\{\{/g, '\uE092').replace(/\}\}/g, '\uE093');
+    const escaped = String(v === undefined || v === null ? '' : v)
+      .replace(/[\uE090-\uE094]/g, '')
+      .replace(/\{\{/g, '\uE092').replace(/\}\}/g, '\uE093');
     return escaped.split(/\r?\n/).map((ln) => {
       const t = ln.trim();
       return (/^\/\//.test(t) || t === '-' || t === '=' || /^\[/.test(t)) ? (DATA_MARK + ln) : ln;
@@ -643,8 +645,10 @@
         pushBytes([0x1B, 0x61, 0x00, 0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
         pushStr((p.char === '=' ? '=' : '-').repeat(cols) + '\n');
       } else if (p.type === 'lr') {
-        pushBytes([0x1B, 0x61, 0x00, 0x1B, 0x45, p.bold ? 0x01 : 0x00, 0x1D, 0x21, 0x00]);
-        formatLrFixedLines(p.left, p.right, cols).forEach((ln) => pushStr(ln + '\n'));
+        const sizeByte = p.dbl ? 0x11 : (p.tall ? 0x01 : 0x00);
+        const effCols = p.dbl ? Math.max(8, Math.floor(cols / 2)) : cols;
+        pushBytes([0x1B, 0x61, 0x00, 0x1B, 0x45, p.bold ? 0x01 : 0x00, 0x1D, 0x21, sizeByte]);
+        formatLrFixedLines(p.left, p.right, effCols).forEach((ln) => pushStr(ln + '\n'));
       } else if (p.type === 'qr') {
         const qv = p.value || norm.QR_URL || norm.URL_VERIFIKASI || '';
         pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
@@ -714,11 +718,21 @@
     for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     const b64 = btoa(bin);
     const href = 'rawbt:base64,' + b64;
+    if (href.length > 16000) {
+      if (typeof global.toast === 'function') {
+        global.toast('Data struk terlalu panjang untuk tautan RawBT Android (' + href.length + ' karakter). Dialihkan ke unduh PNG.', 'warn');
+      }
+      if (typeof document !== 'undefined' && typeof downloadStrukPng === 'function') {
+        try { downloadStrukPng(templateText, data, lebarMm); } catch (_) {}
+      }
+      return false;
+    }
     const a = document.createElement('a');
     a.href = href;
     document.body.appendChild(a);
     a.click();
     a.remove();
+    return true;
   }
 
   function _wrapPngCanvasLines(ctx, text, maxW) {
@@ -959,8 +973,16 @@
             const startX = (logicalW - barW) / 2;
             const topY = y - 12;
             ctx.fillStyle = '#0f172a';
-            for (let bi = 0; bi < bits.length; bi++) {
-              if (bits[bi] === '1') ctx.fillRect(startX + bi * modW, topY, Math.ceil(modW), 26);
+            let bi = 0;
+            while (bi < bits.length) {
+              if (bits[bi] === '1') {
+                let bj = bi + 1;
+                while (bj < bits.length && bits[bj] === '1') bj++;
+                ctx.fillRect(startX + bi * modW, topY, (bj - bi) * modW, 26);
+                bi = bj;
+              } else {
+                bi++;
+              }
             }
             ctx.font = '700 10px monospace';
             ctx.textAlign = 'center';
@@ -995,7 +1017,12 @@
     const url = canvas.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'Struk_' + ((norm && norm.NOTA) || Date.now()) + '.png';
+    const safeNota = String((norm && norm.NOTA) || Date.now())
+      .replace(/[\\\/:*?"<>|\x00-\x1F]+/g, '_')
+      .replace(/\.{2,}/g, '_')
+      .replace(/^[._\s]+|[._\s]+$/g, '')
+      .slice(0, 80) || String(Date.now());
+    a.download = 'Struk_' + safeNota + '.png';
     document.body.appendChild(a);
     a.click();
     a.remove();

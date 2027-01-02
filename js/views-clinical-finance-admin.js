@@ -1603,7 +1603,10 @@
       } else if (mode === 'USIA' && _hasNonEmptyProp(stIn, 'beratKg') && !_isNonNegNum(rawBerat)) {
         missingField = 'beratKg';
         missingMessage = 'Masukkan berat badan valid (> 0 kg)';
-      } else if ((needTinggi || (mode === 'BB' && _hasNonEmptyProp(stIn, 'tinggiCm'))) && !_isPosNum(rawTinggi)) {
+      } else if (needTinggi && !_isPosNum(rawTinggi)) {
+        missingField = 'tinggiCm';
+        missingMessage = 'Masukkan tinggi badan valid (> 0 cm)';
+      } else if (mode === 'BB' && _hasNonEmptyProp(stIn, 'tinggiCm') && !_isPosNum(rawTinggi)) {
         missingField = 'tinggiCm';
         missingMessage = 'Masukkan tinggi badan valid (> 0 cm)';
       } else if ((needUsia || _hasNonEmptyProp(stIn, 'usiaTahun')) && !_isNonNegNum(rawUsiaTh)) {
@@ -1785,6 +1788,14 @@
     const cappedReasons = [];
     let fixedDoseNote = '';
 
+    const _calcVolMlFloor = (doseMgVal) => {
+      if (!(concMg > 0 && concVol > 0 && doseMgVal > 0)) return 0;
+      const rawMl = (doseMgVal * concVol) / concMg;
+      return bTk === 'DROP'
+        ? Math.floor(rawMl * 100 + 1e-9) / 100
+        : Math.round(rawMl * 10) / 10;
+    };
+
     if (mode !== 'INFUS' && mode !== 'GINJAL') {
       if (isSpecialZinc) {
         if (freq > 0) {
@@ -1793,7 +1804,7 @@
           doseDailyMaxMg = doseDailyMinMg;
           doseSingleMinMg = _roundDoseMg(doseDailyMinMg / freq);
           doseSingleMaxMg = doseSingleMinMg;
-          volSingleMinMl = (concMg > 0 && concVol > 0) ? Math.round(((doseSingleMinMg * concVol) / concMg) * 10) / 10 : 0;
+          volSingleMinMl = _calcVolMlFloor(doseSingleMinMg);
           volSingleMaxMl = volSingleMinMl;
         }
       } else if (isFixedDoseMl) {
@@ -1819,7 +1830,7 @@
         doseSingleMaxMg = bsaSingle;
         doseDailyMinMg = _roundDoseMg(bsaSingle * freq);
         doseDailyMaxMg = doseDailyMinMg;
-        volSingleMinMl = (concMg > 0 && concVol > 0) ? Math.round(((doseSingleMinMg * concVol) / concMg) * 10) / 10 : 0;
+        volSingleMinMl = _calcVolMlFloor(doseSingleMinMg);
         volSingleMaxMl = volSingleMinMl;
       } else if (mode === 'USIA' && usiaTh >= 0 && freq > 0) {
         let ageDose = null;
@@ -1848,7 +1859,7 @@
         doseSingleMaxMg = ageSingle;
         doseDailyMinMg = _roundDoseMg(ageSingle * freq);
         doseDailyMaxMg = doseDailyMinMg;
-        volSingleMinMl = (concMg > 0 && concVol > 0) ? Math.round(((doseSingleMinMg * concVol) / concMg) * 10) / 10 : 0;
+        volSingleMinMl = _calcVolMlFloor(doseSingleMinMg);
         volSingleMaxMl = volSingleMinMl;
       } else if (mode === 'BB' && bb > 0 && _isPosNum(rawDMin) && _isPosNum(rawDMax) && Number(rawDMax) >= Number(rawDMin) && freq > 0) {
         if (isDailyCalc) {
@@ -1913,8 +1924,9 @@
     const spoonMin = volSingleMinMl > 0 ? _formatSpoonHelper(volSingleMinMl, bTk) : '-';
     const spoonMax = volSingleMaxMl > 0 ? _formatSpoonHelper(volSingleMaxMl, bTk) : '-';
 
-    const totalVolumeNeededMl = (volSingleMaxMl > 0 && freq > 0 && durasi > 0) ? Math.round(volSingleMaxMl * freq * durasi) : 0;
-    const botolCount = (bSize > 0 && totalVolumeNeededMl > 0) ? Math.max(1, Math.ceil(totalVolumeNeededMl / bSize)) : 0;
+    const rawTotalVolMl = (volSingleMaxMl > 0 && freq > 0 && durasi > 0) ? (volSingleMaxMl * freq * durasi) : 0;
+    const totalVolumeNeededMl = rawTotalVolMl > 0 ? Math.ceil(rawTotalVolMl - 1e-9) : 0;
+    const botolCount = (bSize > 0 && rawTotalVolMl > 0) ? Math.max(1, Math.ceil((rawTotalVolMl - 1e-9) / bSize)) : 0;
 
     const canCalcRenal = sCr > 0 && (isPediatricRenal ? tb > 0 : bb > 0);
     const crCl = canCalcRenal
@@ -1923,11 +1935,13 @@
         : Math.round(((Math.max(0, 140 - effectiveAgeYears) * bb) / (72 * sCr)) * (isFemale ? 0.85 : 1.0) * 10) / 10)
       : 0;
 
-    let gfrStage = 'Stage 1 (Normal)';
-    let gfrBadgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-300';
-    let gfrAdvice = 'Fungsi ginjal normal. Gunakan dosis standar.';
+    let gfrStage = 'Belum Dihitung';
+    let gfrBadgeClass = 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600';
+    let gfrAdvice = 'Lengkapi data berat badan/tinggi badan (anak) dan serum kreatinin (> 0) untuk menghitung estimasi fungsi ginjal.';
 
-    if (crCl >= 90) {
+    if (!canCalcRenal) {
+      // tetap Belum Dihitung (netral)
+    } else if (crCl >= 90) {
       gfrStage = 'Stage 1 (Normal)';
       gfrBadgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-300';
       gfrAdvice = 'Fungsi ginjal normal. Gunakan dosis standar tanpa penyesuaian khusus.';
@@ -2718,8 +2732,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     let totalBahanRp = 0;
     const ingRows = racikanState.ingredients.map((ing, idx) => {
       const ob = st.masterObat.find((o) => o.id_obat === ing.id_obat);
-      const dosisMg = Math.max(0.1, Number(ing.dosis_mg || 1));
-      const kekuatanMg = Math.max(0.1, Number(ing.kekuatan_mg || 1));
+      const dosisMg = Math.max(0.001, Number(ing.dosis_mg || 1));
+      const kekuatanMg = Math.max(0.001, Number(ing.kekuatan_mg || 1));
       const exactTabs = (Math.max(1, Number(racikanState.jumlahBungkus || 1)) * dosisMg) / kekuatanMg;
       const bulat = _ceilRacikanTabs(exactTabs);
       const price1 = ob ? Number(ob.harga_jual_1 !== undefined && ob.harga_jual_1 !== '' ? ob.harga_jual_1 : (ob.harga_umum || 0)) : 0;
@@ -3222,8 +3236,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const jmlBungkus = Math.max(1, Number(racikanState.jumlahBungkus || 1));
     racikanState.ingredients.forEach((ing, idx) => {
       const ob = (st.masterObat || []).find((o) => o.id_obat === ing.id_obat) || {};
-      const dosis = Math.max(0.1, Number(ing.dosis_mg || 1));
-      const kekuatan = Math.max(0.1, Number(ing.kekuatan_mg || 1));
+      const dosis = Math.max(0.001, Number(ing.dosis_mg || 1));
+      const kekuatan = Math.max(0.001, Number(ing.kekuatan_mg || 1));
       const exactTabs = (jmlBungkus * dosis) / kekuatan;
       const bulat = _ceilRacikanTabs(exactTabs);
       const h1 = Number(ob.harga_jual_1 !== undefined && ob.harga_jual_1 !== '' ? ob.harga_jual_1 : (ob.harga_umum || 0));
@@ -3532,16 +3546,24 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     });
     const precheckUsedMap = Object.assign(Object.create(null), usedBaseMap);
     const preparedIngs = [];
+    let invalidDoseMsg = '';
     nonEmptyIngs.forEach((ing) => {
-      const dosisMg = Math.max(0.1, Number(ing.dosis_mg || 1));
-      const kekuatanMg = Math.max(0.1, Number(ing.kekuatan_mg || 1));
-      const qtyBulat = _ceilRacikanTabs((Math.max(1, Number(racikanState.jumlahBungkus || 1)) * dosisMg) / kekuatanMg);
+      if (invalidDoseMsg) return;
       const obat = (st.masterObat || []).find((o) => o.id_obat === ing.id_obat);
+      const labelName = (obat && obat.nama_dagang) || ing.nama || ing.id_obat;
+      const rawDosis = Number(ing.dosis_mg);
+      const rawKek = Number(ing.kekuatan_mg);
+      if (!Number.isFinite(rawDosis) || rawDosis <= 0 || !Number.isFinite(rawKek) || rawKek <= 0) {
+        invalidDoseMsg = 'Dosis dan kekuatan sediaan harus lebih dari 0 mg untuk: ' + labelName;
+        return;
+      }
+      const dosisMg = Math.max(0.001, rawDosis);
+      const kekuatanMg = Math.max(0.001, rawKek);
+      const qtyBulat = _ceilRacikanTabs((Math.max(1, Number(racikanState.jumlahBungkus || 1)) * dosisMg) / kekuatanMg);
       const rawSell = typeof S().getSellableStok === 'function' ? S().getSellableStok(ing.id_obat) : Number((obat && obat.stok) || 0);
       const reservedOther = _getReservedOtherCartsQty(ing.id_obat, targetCartIdx);
       const avail = Math.max(0, rawSell - reservedOther);
       const curUsed = precheckUsedMap[ing.id_obat] || 0;
-      const labelName = (obat && obat.nama_dagang) || ing.nama || ing.id_obat;
       if (!allowNeg && (curUsed + qtyBulat) > avail) {
         skippedNames.push(labelName);
         return;
@@ -3549,6 +3571,10 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       precheckUsedMap[ing.id_obat] = curUsed + qtyBulat;
       preparedIngs.push({ ing, qtyBulat, obat, labelName });
     });
+    if (invalidDoseMsg) {
+      global.toast(invalidDoseMsg, 'err');
+      return;
+    }
     if (skippedNames.length) {
       global.toast('Racikan dibatalkan, stok tidak cukup untuk: ' + skippedNames.join(', '), 'warn');
       return;
@@ -4736,7 +4762,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       if (!_inFinBranchRec(j, st)) return;
       const jtUp = String(j.jenis_trx || '').toUpperCase();
       const refUp = String(j.referensi_id || '').toUpperCase();
-      if (jtUp.includes('PENYESUAIAN_STOK') || refUp.includes('[AKUN:NON_KAS_STOK]') || String(j.metode || '').toUpperCase() === 'NON_KAS_STOK') return;
+      if (jtUp.includes('PENYESUAIAN_STOK') || refUp.includes('[AKUN:NON_KAS_STOK]') || String(j.metode || '').toUpperCase() === 'NON_KAS_STOK' || jtUp === 'TRANSFER_KAS') return;
       const akId = _resolveJurnalAkunId(j, accounts);
       const isMasuk = jtUp.includes('MASUK');
       const delta = isMasuk ? Number(j.nominal || 0) : -Number(j.nominal || 0);
@@ -8382,6 +8408,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         confirmText: 'Ya, Batal Terbit'
       });
       if (!ok) return;
+    } else {
+      return global.toast('Dialog konfirmasi tidak tersedia. Pembatalan tagihan dihentikan demi keamanan.', 'err');
     }
     _billingVerifySubmitting = true;
     try {
@@ -9234,9 +9262,8 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       return Date.parse(iso);
     };
     const _witaYmdFromMs = (ms) => {
-      if (!Number.isFinite(ms)) return '';
-      const d = new Date(ms + (8 * 3600 * 1000));
-      return isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+      if (!Number.isFinite(ms) || ms <= 0) return '';
+      return _localYmdFin(ms);
     };
     const startMs = shiftStartTs ? _parseShiftDateMs(shiftStartTs) : NaN;
     const shiftStartYmd = Number.isFinite(startMs) ? (_witaYmdFromMs(startMs) || _localYmdFin(shiftStartTs)) : '';
@@ -9374,9 +9401,6 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }
       const nomJ = Math.max(0, Number(j.nominal || 0));
       if (nomJ <= 0) return;
-      if (jt === 'MASUK_PIUTANG' && baseRefInv && katStrJ.indexOf('DP Piutang POS') === 0) {
-        dpAnyJrnByInv[baseRefInv.toUpperCase()] = true;
-      }
       const refStr = String(j.referensi_id || '').trim();
       const akIdDirect = String(j.id_akun || '').trim().toUpperCase();
       const akM = refStr.match(/\[AKUN:\s*([A-Z0-9_-]+)\s*\]/i);
@@ -9409,11 +9433,16 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         if (seenTransferKeys[trfKey]) return;
         seenTransferKeys[trfKey] = true;
       }
-      if (jt === 'MASUK_PIUTANG' && baseRefInv) {
-        if (katStrJ.indexOf('DP Piutang POS') === 0) dpJrnByInv[baseRefInv] = true;
-        else payJrnByInv[baseRefInv] = true;
+      const baseRefUp = baseRefInv ? baseRefInv.toUpperCase() : '';
+      if (jt === 'MASUK_PIUTANG' && baseRefUp) {
+        if (katStrJ.indexOf('DP Piutang POS') === 0) {
+          dpJrnByInv[baseRefUp] = true;
+          dpAnyJrnByInv[baseRefUp] = true;
+        } else {
+          payJrnByInv[baseRefUp] = true;
+        }
       }
-      shiftCashJrns.push({ jt, nomJ, baseRefInv, kategori: katStrJ, isPoctReversal: isPoctReversalJrn });
+      shiftCashJrns.push({ jt, nomJ, baseRefInv: baseRefUp, kategori: katStrJ, isPoctReversal: isPoctReversalJrn });
     });
 
     const allToday = (st.penjualan || []).filter((p) => {
@@ -9461,19 +9490,20 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
     const thisShiftPiutangInvSet = {};
     allToday.forEach((p) => {
       const invKey = String(p.no_invoice || '').trim();
+      const invKeyUp = invKey ? invKey.toUpperCase() : '';
       const met = String(p.metode_bayar || 'TUNAI').toUpperCase();
       const tot = Number(p.grand_total || 0);
       const isValid = _isValidSaleFin(p);
       if (met === 'PIUTANG' || met === 'TEMPO') {
-        if (invKey) {
-          thisShiftPiutangInvSet[invKey] = true;
-          if (!dpJrnByInv[invKey] && !payJrnByInv[invKey] && Number(p.dp_bayar || p.tunai_diterima || 0) > 0) {
-            skipReturJrnInvSet[invKey] = true;
+        if (invKeyUp) {
+          thisShiftPiutangInvSet[invKeyUp] = true;
+          if (!dpJrnByInv[invKeyUp] && !payJrnByInv[invKeyUp] && Number(p.dp_bayar || p.tunai_diterima || 0) > 0) {
+            skipReturJrnInvSet[invKeyUp] = true;
           }
         }
         if (!isValid) return;
         const dpCash = Math.min(tot, Math.max(0, Number(p.dp_bayar || p.tunai_diterima || 0)));
-        if (dpCash > 0 && (!invKey || (!dpAnyJrnByInv[invKey.toUpperCase()] && !cdDrawerInRefSet[invKey.toUpperCase()]))) {
+        if (dpCash > 0 && (!invKeyUp || (!dpAnyJrnByInv[invKeyUp] && !cdDrawerInRefSet[invKeyUp]))) {
           const metDp = String(p.metode_dp || 'TUNAI').trim().toUpperCase();
           if (/QRIS|WALLET|EWALLET|GOPAY|OVO|DANA|SHOPEE/.test(metDp)) sisQris += dpCash;
           else if (/TRANSFER|BANK|EDC|DEBIT|KREDIT|NON[\s_-]?TUNAI|GIRO|CEK|VIRTUAL|BCA|MANDIRI|BNI|BRI/.test(metDp)) sisTransfer += dpCash;
@@ -9482,7 +9512,7 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
         sisPiutang += Math.max(0, tot - dpCash);
         return;
       }
-      if (invKey) skipReturJrnInvSet[invKey] = true;
+      if (invKeyUp) skipReturJrnInvSet[invKeyUp] = true;
       if (!isValid) return;
       if (_isCashDrawerMethodNameFin(met)) {
         sisTunai += tot;
@@ -9505,18 +9535,19 @@ _Semoga cepat sembuh. Hubungi Apotek ONS Farma bila ada pertanyaan lebih lanjut.
       }
     });
     shiftCashJrns.forEach((j) => {
+      const jRefUp = j.baseRefInv ? String(j.baseRefInv).toUpperCase() : '';
       if (j.jt === 'KELUAR_RETUR_POS') {
-        if (j.baseRefInv && skipReturJrnInvSet[j.baseRefInv]) return;
+        if (jRefUp && skipReturJrnInvSet[jRefUp]) return;
         sisTunai -= j.nomJ;
       } else if (j.jt === 'MASUK_PIUTANG') {
         if (j.kategori.indexOf('DP Piutang POS') === 0) {
-          if (!j.baseRefInv || !thisShiftPiutangInvSet[j.baseRefInv] || !dpJrnByInv[j.baseRefInv]) return;
+          if (!jRefUp || !thisShiftPiutangInvSet[jRefUp] || !dpJrnByInv[jRefUp]) return;
         }
         sisTunai += j.nomJ;
       } else if (j.jt === 'MASUK_LAYANAN_KLINIS' || j.jt === 'MASUK_PIUTANG_TAGIHAN' || j.jt === 'MASUK_TRANSFER_KAS' || j.jt === 'TRANSFER_KAS' || j.jt === 'MASUK_LAINNYA' || j.jt === 'MASUK_RETUR_PBF' || j.jt === 'MASUK_RETUR_PEMBELIAN_PBF') {
         sisTunai += j.nomJ;
       } else if (j.jt === 'KELUAR_OPERASIONAL') {
-        if (j.baseRefInv && skipReturJrnInvSet[j.baseRefInv] && /^Retur\b/i.test(j.kategori)) return;
+        if (jRefUp && skipReturJrnInvSet[jRefUp] && /^Retur\b/i.test(j.kategori)) return;
         sisTunai -= j.nomJ;
       } else if ((j.jt === 'KELUAR_LAINNYA' && j.isPoctReversal) || j.jt === 'KELUAR_TRANSFER_KAS' || j.jt === 'KELUAR_PEMBELIAN_PBF' || j.jt === 'KELUAR_PEMBAYARAN_PBF' || j.jt === 'KELUAR_HUTANG_PBF' || j.jt === 'KELUAR_PEMBAYARAN_UTANG') {
         sisTunai -= j.nomJ;
@@ -12055,6 +12086,15 @@ S. 2 dd 1 tab p.c
     const sq = lapStokSearchQ.trim().toLowerCase();
     const seeCostStok = S().canSeeFinancialCost ? S().canSeeFinancialCost() : false;
     const showValuasi = lapStokMode === 'nilai' && seeCostStok;
+    const fakKonsMapPers = _buildFakturKonsinyasiMapFin(st);
+    const activeBatchesByObatPers = new Map();
+    (st.stokBatch || []).forEach((b) => {
+      if (!b || !_inFinBranchRec(b, st) || _isExcludedFinBatchStatus(b) || Number(b.qty_sisa || 0) <= 0) return;
+      const oid = String(b.id_obat || '');
+      if (!oid) return;
+      if (!activeBatchesByObatPers.has(oid)) activeBatchesByObatPers.set(oid, []);
+      activeBatchesByObatPers.get(oid).push(b);
+    });
     let totalSaldoAkhir = 0;
     let totalStokMasuk = 0;
     let totalStokKeluar = 0;
@@ -12111,13 +12151,34 @@ S. 2 dd 1 tab p.c
       });
       const inQty = pembelian + retur_penjualan + pindah_masuk + opname_pos;
       const outQty = retur_pembelian + penjualan + pindah_keluar + opname_neg;
-      const hpp = Number(o.hpp_terakhir || o.hpp_avg || 0);
+      const fallbackHpp = Number(o.hpp_avg || 0) > 0 ? Number(o.hpp_avg) : Number(o.hpp_terakhir || 0);
+      const allObatActiveBatches = activeBatchesByObatPers.get(String(o.id_obat)) || [];
+      let hpp = fallbackHpp;
+      let saldoAkhir = Math.max(0, sAkhir * fallbackHpp);
+      if (allObatActiveBatches.length > 0) {
+        const ownedBatches = allObatActiveBatches.filter((b) => !_isKonsinyasiBatchFin(b, fakKonsMapPers));
+        if (ownedBatches.length === 0) {
+          saldoAkhir = 0;
+        } else {
+          let ownedQty = 0;
+          let ownedVal = 0;
+          ownedBatches.forEach((b) => {
+            const qB = Number(b.qty_sisa || 0);
+            const hB = Number(b.hpp_beli || 0);
+            const hUse = hB > 0 ? hB : (Number(o.hpp_avg || 0) > 0 ? Number(o.hpp_avg) : fallbackHpp);
+            ownedQty += qB;
+            ownedVal += qB * hUse;
+          });
+          hpp = ownedQty > 0 ? (ownedVal / ownedQty) : fallbackHpp;
+          const postDeltaVal = Number(postDeltaByObat[String(o.id_obat)] || 0);
+          saldoAkhir = postDeltaVal === 0 ? Math.max(0, ownedVal) : Math.max(0, (ownedQty - postDeltaVal) * hpp);
+        }
+      }
       totalStokMasuk += inQty;
       totalStokKeluar += outQty;
       totalSaldoMasuk += inQty * hpp;
       totalSaldoKeluar += outQty * hpp;
       const sAwal = Math.max(0, sAkhir - pembelian + retur_pembelian + penjualan - retur_penjualan - pindah_masuk + pindah_keluar - opname_pos + opname_neg);
-      const saldoAkhir = Math.max(0, sAkhir * hpp);
       totalSaldoAkhir += saldoAkhir;
       return {
         id_obat: o.id_obat, nama: o.nama_dagang, satuan: o.satuan_dasar || 'Unit',
@@ -12731,6 +12792,8 @@ S. 2 dd 1 tab p.c
         let returPasien = 0;
         let transferKeluar = 0;
         let musnah = 0;
+        let returPbf = 0;
+        let opnameAdj = 0;
         const pbfRefs = new Set();
         const resepRefs = new Set();
         itemMuts.forEach((m) => {
@@ -12751,6 +12814,7 @@ S. 2 dd 1 tab p.c
               keluar -= q; // barang kembali dari pasien / void POS mengurangi keluar
             } else if (jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) {
               musnah -= q; // surplus opname/penyesuaian mengimbangi selisih/pemusnahan
+              opnameAdj += q;
             } else if (jm.includes('TRANSFER_MASUK')) {
               transferMasuk += q;
             } else {
@@ -12764,6 +12828,8 @@ S. 2 dd 1 tab p.c
               transferKeluar += Math.abs(q);
             } else if (jm.includes('RECALL') || jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR') || jm.includes('MUSNAH') || jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) {
               musnah += Math.abs(q);
+              if (jm.includes('RETUR_PBF') || jm.includes('KONSINYASI_RETUR')) returPbf += Math.abs(q);
+              else if (jm.includes('OPNAME') || jm.includes('PENYESUAIAN')) opnameAdj += q;
             } else {
               keluar += Math.abs(q);
               if (m.referensi_id && jm.includes('PENJUALAN')) resepRefs.add(String(m.referensi_id).split(' ')[0]);
@@ -12783,7 +12849,9 @@ S. 2 dd 1 tab p.c
           masuk = 0;
         }
         const sAkhir = Math.max(0, sNow - deltaAfter);
-        const sAwal = Math.max(0, sAkhir - masuk - transferMasuk - returPasien + keluar + musnah + transferKeluar);
+        const rawSAwal = sAkhir - masuk - transferMasuk - returPasien + keluar + musnah + transferKeluar;
+        const sAwal = Math.max(0, rawSAwal);
+        const selisihSaldo = rawSAwal < 0 ? rawSAwal : 0;
         return {
           kode: o.kode_kfa,
           nama: o.nama_dagang,
@@ -12796,6 +12864,9 @@ S. 2 dd 1 tab p.c
           keluar,
           transfer_keluar: transferKeluar,
           musnah,
+          retur_pbf: returPbf,
+          opname_adj: opnameAdj,
+          selisih_saldo: selisihSaldo,
           akhir: sAkhir,
           sumber_pbf: Array.from(pbfRefs).join(', '),
           tujuan_resep: Array.from(resepRefs).join(', ')
@@ -12840,10 +12911,14 @@ S. 2 dd 1 tab p.c
         satuan: r.satuan,
         awal: Number(r.stok_awal || 0),
         masuk: Number(r.pemasukan_pbf || 0),
+        retur_pasien: Number(r.retur_pasien || 0),
         transfer_masuk: Number(r.transfer_masuk || 0),
         keluar: Number(r.pengeluaran_resep || 0),
         transfer_keluar: Number(r.transfer_keluar || 0),
         musnah: Number(r.pemusnahan || 0),
+        retur_pbf: Number(r.retur_pbf || 0),
+        opname_adj: Number(r.opname_adj || 0),
+        selisih_saldo: Number(r.selisih_saldo || 0),
         akhir: Number(r.stok_akhir || 0),
         sumber_pbf: r.sumber_pbf || '',
         tujuan_resep: r.tujuan_resep || ''
@@ -13194,7 +13269,7 @@ S. 2 dd 1 tab p.c
       const getDeadBatchHpp = (b, ob) => {
         const hasExplicit = b && b.hpp_beli !== undefined && b.hpp_beli !== null && b.hpp_beli !== '';
         const parsed = hasExplicit ? Number(b.hpp_beli) : NaN;
-        return Number.isFinite(parsed) ? parsed : Number((ob && ob.hpp_avg) || 0);
+        return (Number.isFinite(parsed) && parsed >= 0) ? parsed : Number((ob && ob.hpp_avg) || 0);
       };
       const totalValuasiDead = deadBatches.reduce((acc, b) => {
         const ob = st.masterObat.find((m) => m.id_obat === b.id_obat);
@@ -14036,9 +14111,21 @@ S. 2 dd 1 tab p.c
   };
 
   global.exportSipnapExcel = (fmt) => {
+    const cfgExp = S().getStoreSettings ? S().getStoreSettings() : {};
+    if (!(S().canSeeFinancialCost && S().canSeeFinancialCost()) && cfgExp.lock_kasir_export !== false) {
+      if (global.toast) global.toast('Ekspor Laporan SIPNAP dikunci untuk peran non-supervisor.', 'warn');
+      return false;
+    }
     const st = S().AppState;
     const periode = sipnapMonth || _localYmdFin().slice(0, 7);
     const rows = _getSipnapRows(st).map((r, idx) => Object.assign({ no: idx + 1 }, r));
+    const isAllBranchSipnap = String(st.cabangId || '').trim().toUpperCase() === 'ALL';
+    const selisihCount = rows.filter((r) => Number(r.selisih_saldo || 0) !== 0).length;
+    if (isAllBranchSipnap && global.toast) {
+      global.toast('Peringatan: Ekspor SIPNAP menggabungkan Semua Cabang (ALL). Pelaporan resmi Kemenkes wajib per-cabang.', 'warn');
+    } else if (selisihCount > 0 && global.toast) {
+      global.toast(`Perhatian: ${selisihCount} sediaan memiliki selisih saldo (mutasi tidak seimbang dengan stok akhir). Periksa kolom Selisih Saldo.`, 'warn');
+    }
     const prof = typeof S().getStoreProfile === 'function' ? S().getStoreProfile() : {};
     const apotekName = prof.nama_usaha || 'Apotek ONS Farma';
     const dStamp = _localYmdFin();
@@ -14047,18 +14134,20 @@ S. 2 dd 1 tab p.c
       { key: 'kode', label: 'Kode KFA', type: 'text', width: 16 },
       { key: 'nama', label: 'Nama Obat (Narkotika/Psikotropika)', type: 'wrap', width: 32 },
       { key: 'gol', label: 'Golongan', type: 'status', width: 16 },
+      { key: 'satuan', label: 'Satuan', type: 'text', width: 12 },
       { key: 'awal', label: 'Stok Awal', type: 'int', sum: true, width: 13 },
       { key: 'masuk', label: 'Masuk PBF', type: 'int', sum: true, width: 13 },
       { key: 'transfer_masuk', label: 'Transfer Masuk', type: 'int', sum: true, width: 14 },
       { key: 'keluar', label: 'Keluar Resep', type: 'int', sum: true, width: 14 },
       { key: 'transfer_keluar', label: 'Transfer Keluar', type: 'int', sum: true, width: 14 },
-      { key: 'musnah', label: 'Pemusnahan', type: 'int', sum: true, width: 14 },
+      { key: 'musnah', label: 'Pemusnahan/Retur', type: 'int', sum: true, width: 16 },
+      { key: 'selisih_saldo', label: 'Selisih Saldo', type: 'int', sum: true, width: 13 },
       { key: 'akhir', label: 'Stok Akhir', type: 'int', sum: true, width: 13 },
       { key: 'sumber_pbf', label: 'Faktur PBF', type: 'text', width: 22 },
       { key: 'tujuan_resep', label: 'Ref. Resep', type: 'text', width: 22 }
     ], rows, {
       sheetName: 'SIPNAP_Kemenkes',
-      subtitle: `Periode ${periode} • Cabang ${st.cabangId || 'ONS-01'} • Golongan ${sipnapGolFilter} • Dicetak ${S().formatTgl(new Date().toISOString(), true)}`,
+      subtitle: `Periode ${periode} • Cabang ${st.cabangId || 'ONS-01'} • Golongan ${sipnapGolFilter}${selisihCount > 0 ? ` • PERINGATAN: ${selisihCount} item selisih saldo` : ''} • Dicetak ${S().formatTgl(new Date().toISOString(), true)}`,
       emptyMessage: 'Belum ada item golongan Narkotika/Psikotropika/OOT di Master Obat.'
     });
   };
@@ -14768,7 +14857,7 @@ S. 2 dd 1 tab p.c
     const hppRef = _getAnlHppRef(o);
     const targetRatio = Math.min(0.85, Math.max(0.05, anlHargaTargetMarkup / 100));
     const hargaJual = Number(o.harga_jual_1 !== undefined && o.harga_jual_1 !== '' ? o.harga_jual_1 : (o.harga_umum || 0));
-    const rawTarget = hppRef > 0 ? (hppRef / (1 - targetRatio)) : hargaJual;
+    const rawTarget = hppRef > 0 ? (hppRef * (1 + targetRatio)) : hargaJual;
     const rekomendasiHarga = hppRef > 0 ? Math.ceil(rawTarget / 100) * 100 : hargaJual;
     return { hppRef, hargaJual, rekomendasiHarga };
   }
@@ -17241,25 +17330,29 @@ S. 2 dd 1 tab p.c
     const totalMenitTerlambat = activeLogs.reduce((s, l) => s + Number(l.menit_terlambat || 0), 0);
     const totalJamLembur = Math.round(activeLogs.reduce((s, l) => s + Number(l.jam_lembur || 0), 0) * 100) / 100;
 
+    const _nonNegFin = (v) => { const n = Number(v); return (Number.isFinite(n) && n > 0) ? n : 0; };
     let upahDasar = 0;
     let upahDasarDesc = '';
     if (cfg.metode_gaji === 'PER_JAM') {
-      upahDasar = Math.round(totalJamKerja * Number(cfg.tarif_per_jam || 0));
-      upahDasarDesc = `${totalJamKerja.toFixed(2)} Jam Masuk @ ${S().rp(cfg.tarif_per_jam)}/jam`;
+      const tJam = _nonNegFin(cfg.tarif_per_jam);
+      upahDasar = Math.round(totalJamKerja * tJam);
+      upahDasarDesc = `${totalJamKerja.toFixed(2)} Jam Masuk @ ${S().rp(tJam)}/jam`;
     } else if (cfg.metode_gaji === 'PER_SHIFT') {
-      upahDasar = Math.round(hariHadir * Number(cfg.tarif_per_shift || 0));
-      upahDasarDesc = `${hariHadir} Shift Hadir @ ${S().rp(cfg.tarif_per_shift)}/shift`;
+      const tShift = _nonNegFin(cfg.tarif_per_shift);
+      upahDasar = Math.round(hariHadir * tShift);
+      upahDasarDesc = `${hariHadir} Shift Hadir @ ${S().rp(tShift)}/shift`;
     } else {
-      upahDasar = Number(cfg.gaji_pokok_bulanan || 0);
+      upahDasar = _nonNegFin(cfg.gaji_pokok_bulanan);
       upahDasarDesc = 'Gaji Pokok Bulanan Tetap';
     }
+    upahDasar = _nonNegFin(upahDasar);
 
-    const tunjanganHadir = Math.round(hariHadir * Number(cfg.tunjangan_kehadiran_per_hari || 0));
-    const tunjanganProfesi = Number(cfg.tunjangan_profesi || 0);
-    const upahLembur = Math.round(totalJamLembur * Number(cfg.tarif_lembur_per_jam || 0));
-    const potonganTerlambat = Math.round(totalMenitTerlambat * Number(cfg.denda_terlambat_per_menit || 0));
-    const potonganKasbon = Number(overrides && overrides.potongan_kasbon || 0);
-    const bonusInsentif = Number(overrides && overrides.bonus_insentif || 0);
+    const tunjanganHadir = Math.round(hariHadir * _nonNegFin(cfg.tunjangan_kehadiran_per_hari));
+    const tunjanganProfesi = _nonNegFin(cfg.tunjangan_profesi);
+    const upahLembur = Math.round(totalJamLembur * _nonNegFin(cfg.tarif_lembur_per_jam));
+    const potonganTerlambat = Math.round(totalMenitTerlambat * _nonNegFin(cfg.denda_terlambat_per_menit));
+    const potonganKasbon = _nonNegFin(overrides && overrides.potongan_kasbon);
+    const bonusInsentif = _nonNegFin(overrides && overrides.bonus_insentif);
 
     const totalPendapatan = upahDasar + tunjanganHadir + tunjanganProfesi + upahLembur + bonusInsentif;
     const totalPotongan = potonganTerlambat + potonganKasbon;
@@ -19571,6 +19664,24 @@ S. 2 dd 1 tab p.c
     const customStatus = isKasirClockOut ? '' : String(document.getElementById('editPrsStatus')?.value || '').trim();
     const alasan = document.getElementById('editPrsAlasan')?.value || '';
 
+    const normShiftEdit = String(shift || 'PAGI').trim().toUpperCase();
+    const origShiftEdit = String(l.shift || 'PAGI').trim().toUpperCase();
+    const selfIdEdit = String(l.id_presensi || l.id || targetKey || '').trim();
+    const editUid = String(l.id_user || '').trim();
+    const editTgl = _presensiRowYmd(l) || String(l.tgl || '').trim();
+    const dupEditPrs = (!isKasirClockOut && normShiftEdit !== origShiftEdit) ? logs.find((x) => {
+      if (!x || x === l) return false;
+      const xId = String(x.id_presensi || x.id || '').trim();
+      if (selfIdEdit && xId === selfIdEdit) return false;
+      const xUid = String(x.id_user || '').trim();
+      const xTgl = _presensiRowYmd(x) || String(x.tgl || '').trim();
+      const xShift = String(x.shift || 'PAGI').trim().toUpperCase();
+      return editUid && editTgl && xUid === editUid && xTgl === editTgl && xShift === normShiftEdit;
+    }) : null;
+    if (dupEditPrs) {
+      return global.toast(`Presensi ${l.nama || editUid} pada ${editTgl} shift ${normShiftEdit} sudah tercatat. Pilih shift lain atau edit baris yang sudah ada.`, 'warn');
+    }
+
     let fotoDataUrl = l.foto_presensi || '';
     let fotoNama = l.foto_nama || '';
     if (isKasirClockOut) {
@@ -19579,9 +19690,13 @@ S. 2 dd 1 tab p.c
       if (fotoFile && typeof S().compressImageFile === 'function') {
         try {
           const compressed = await S().compressImageFile(fotoFile, 140, 0.55);
-          if (typeof compressed === 'string' && compressed && compressed.length <= 3000) {
-            fotoDataUrl = compressed;
-            fotoNama = String(fotoFile.name || 'checkout.jpg');
+          if (typeof compressed === 'string' && compressed) {
+            if (compressed.length <= 3000) {
+              fotoDataUrl = compressed;
+              fotoNama = String(fotoFile.name || 'checkout.jpg');
+            } else {
+              global.toast('Ukuran foto check-out melebihi batas penyimpanan (3 KB setelah kompresi) sehingga tidak dilampirkan.', 'warn');
+            }
           }
         } catch (_) {}
       }
@@ -19871,6 +19986,9 @@ S. 2 dd 1 tab p.c
     }
     const staffList = _getStaffList();
     const selUser = idUser ? (staffList.find((u) => u.id_user === idUser) || staffList[0]) : staffList[2] || staffList[0];
+    if (!selUser) {
+      return global.toast('Belum ada data staf terdaftar untuk kalkulasi payroll.', 'warn');
+    }
     const targetPeriod = periodeBulan || _witaYmNowFin();
 
     const p = _calculateStaffPayroll(selUser.id_user, targetPeriod);
@@ -20014,6 +20132,11 @@ S. 2 dd 1 tab p.c
     }
     const p = _calculateStaffPayroll(idUser, periodeBulan);
     const prof = S().getStoreProfile ? S().getStoreProfile() : {};
+    const refPrefixSlip = `PAY-${p.id_user}-${p.periode}`;
+    const isPostedPayroll = ((S().AppState && S().AppState.jurnalKeuangan) || []).some((j) =>
+      String(j.referensi_id || '').indexOf(refPrefixSlip) === 0 &&
+      String(j.jenis_trx || '').indexOf('KELUAR') !== -1
+    );
 
     const html = `
       <div style="font-family:Arial,sans-serif;border:2px solid #0050CA;padding:28px;max-width:720px;margin:auto;font-size:12px;background:#fff;color:#0F172A;">
@@ -20029,7 +20152,7 @@ S. 2 dd 1 tab p.c
           <div style="text-align:right;font-size:11px;color:#64748B;">
             Tanggal Cetak: ${_witaLocaleDateFin()}<br/>
             SIA: ${S().esc(prof.no_sia || prof.nomor_sia || 'SIA-ONS-2026-001')}<br/>
-            Status: <b style="color:#0D9488;">LUNAS</b>
+            Status: <b style="color:${isPostedPayroll ? '#0D9488' : '#D97706'};">${isPostedPayroll ? 'LUNAS' : 'ESTIMASI / DRAFT'}</b>
           </div>
         </div>
 
@@ -24026,7 +24149,7 @@ S. 2 dd 1 tab p.c
       ${(() => {
         const schSync = (S().AppState && S().AppState.schemaSync) || (vLinks && vLinks.schema_sync) || null;
         const schInSync = schSync && schSync.in_sync !== false;
-        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.199.0');
+        const schVer = (schSync && schSync.app_version) || ((window.ONS_CONFIG && window.ONS_CONFIG.APP_VERSION) || '18.200.0');
         const schColsTxt = (schSync && schSync.sheets_total) ? `${schSync.sheets_total} Tabel` : '37 Tabel';
         return `<div class="ons-card p-5 lg:col-span-12 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -25842,6 +25965,7 @@ S. 2 dd 1 tab p.c
       a.href = url;
       a.download = downloadName;
       a.target = '_blank';
+      a.rel = 'noopener noreferrer';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -30045,11 +30169,19 @@ S. 2 dd 1 tab p.c
         return el.value;
       };
 
+      const clampNum = (val, min, max, fallback, roundInt) => {
+        if (val === undefined) return undefined;
+        let n = Number(val);
+        if (!Number.isFinite(n)) n = fallback;
+        if (roundInt) n = Math.round(n);
+        return Math.min(max, Math.max(min, n));
+      };
+
       const updated = {
         allow_negative_stock: getVal('cfg_allow_negative_stock', false, true),
         cegah_penjualan_rugi: getVal('cfg_cegah_penjualan_rugi', false, true),
         cegah_jual_piutang_macet: getVal('cfg_cegah_jual_piutang_macet', false, true),
-        tempo_piutang_hari: getVal('cfg_tempo_piutang_hari', true, false),
+        tempo_piutang_hari: clampNum(getVal('cfg_tempo_piutang_hari', true, false), 1, 180, 30, true),
 
         pembulatan_kasir: getVal('cfg_pembulatan_kasir', true, false),
         arah_pembulatan: getVal('cfg_arah_pembulatan', false, false),
@@ -30058,13 +30190,13 @@ S. 2 dd 1 tab p.c
 
         blind_cash_count: getVal('cfg_blind_cash_count', false, true),
         blind_stock_opname: getVal('cfg_blind_stock_opname', false, true),
-        max_active_shifts: getVal('cfg_max_active_shifts', true, false),
-        idle_lock_minutes: getVal('cfg_idle_lock_minutes', true, false),
-        max_kasir_discount_pct: getVal('cfg_max_kasir_discount_pct', true, false),
+        max_active_shifts: clampNum(getVal('cfg_max_active_shifts', true, false), 1, 5, 2, true),
+        idle_lock_minutes: clampNum(getVal('cfg_idle_lock_minutes', true, false), 0, 1440, 15, true),
+        max_kasir_discount_pct: clampNum(getVal('cfg_max_kasir_discount_pct', true, false), 0, 100, 10, false),
         lock_kasir_export: getVal('cfg_lock_kasir_export', false, true),
 
-        min_ed_terima_bulan: getVal('cfg_min_ed_terima_bulan', true, false),
-        min_ed_jual_bulan: getVal('cfg_min_ed_jual_bulan', true, false),
+        min_ed_terima_bulan: clampNum(getVal('cfg_min_ed_terima_bulan', true, false), 1, 36, 6, true),
+        min_ed_jual_bulan: clampNum(getVal('cfg_min_ed_jual_bulan', true, false), 1, 12, 3, true),
 
         pos_show_embalase: getVal('cfg_pos_show_embalase', false, true),
         pos_show_tuslah: getVal('cfg_pos_show_tuslah', false, true),

@@ -329,8 +329,9 @@
       : (Number(rec.imt_bmi || 0) > 0 ? Number(rec.imt_bmi) : '');
     let statusBmi = '';
     if (imtBmi) {
-      // Kemenkes RI P2PTM: <18.5 Kurus, 18.5-25.0 Normal, 25.1-27.0 Gemuk Ringan, >27.0 Obesitas
-      if (imtBmi < 18.5) statusBmi = 'KURUS';
+      if (usia > 0 && usia < 18) {
+        statusBmi = 'PERLU_KURVA_ANAK';
+      } else if (imtBmi < 18.5) statusBmi = 'KURUS';
       else if (imtBmi <= 25.0) statusBmi = 'NORMAL';
       else if (imtBmi <= 27.0) statusBmi = 'OVERWEIGHT';
       else statusBmi = 'OBESITAS';
@@ -340,7 +341,7 @@
     if (!hasCrossedBp && (statusTensi === 'KRISIS_HIPERTENSI' || sistol >= 180 || diastol >= 120)) {
       redFlagReasons.push('Tekanan darah >=180/120 mmHg (Krisis Hipertensi). Rujuk segera ke dokter/IGD.');
     }
-    if (!hasCrossedBp && ((sistol > 0 && sistol < 80) || (diastol > 0 && diastol < 50)) && !(sistol >= 130 || diastol >= 80)) {
+    if (!hasCrossedBp && sistol > 0 && diastol > 0 && (sistol < 80 || diastol < 50) && !(sistol >= 130 || diastol >= 80)) {
       redFlagReasons.push('Hipotensi berat (<80/50 mmHg). Evaluasi kondisi klinis/IGD segera.');
     }
     if (nadi > 0 && nadi < 45) {
@@ -390,7 +391,7 @@
       pulse_pressure: pulsePressure,
       imt_bmi: imtBmi,
       status_bmi: statusBmi,
-      bmi_asia_warn: !!(imtBmi && imtBmi >= 23.0 && imtBmi <= 25.0),
+      bmi_asia_warn: !(usia > 0 && usia < 18) && !!(imtBmi && imtBmi >= 23.0 && imtBmi <= 25.0),
       tingkat_risiko: tingkatRisiko,
       red_flag_reasons: redFlagReasons
     };
@@ -414,7 +415,8 @@
       RENDAH: { label: 'Di Bawah Normal', tone: 'bpom-terbatas', hex: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
       KURUS: { label: 'BB Kurang (Kurus)', tone: 'bpom-terbatas', hex: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
       OVERWEIGHT: { label: 'Gemuk Ringan (25.1–27)', tone: 'bpom-terbatas', hex: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30' },
-      OBESITAS: { label: 'Obesitas (>27.0)', tone: 'bpom-keras', hex: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30' }
+      OBESITAS: { label: 'Obesitas (>27.0)', tone: 'bpom-keras', hex: 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30' },
+      PERLU_KURVA_ANAK: { label: 'Evaluasi Kurva IMT/U (<18 th)', tone: 'bpom-terbatas', hex: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' }
     };
     return map[c] || { label: c || '-', tone: 'bpom-bebas', hex: 'bg-slate-500/10 text-slate-600 dark:text-slate-300 border-slate-500/25' };
   }
@@ -475,7 +477,7 @@
       if (idx >= 0) return hist[idx + 1] || null;
     }
     const curMs = _parsePemTsMs(rec.tanggal || rec.created_at);
-    return hist.find((x) => _parsePemTsMs(x.tanggal || x.created_at) < curMs) || hist[0] || null;
+    return (curMs > 0 ? hist.find((x) => _parsePemTsMs(x.tanggal || x.created_at) < curMs) : null) || null;
   }
 
   function _deltaItem(curVal, prevVal, precision, ceilingForImprovement) {
@@ -508,10 +510,20 @@
         tone: ds === 0 && dd === 0 ? 'flat' : (loweredFromHigh ? 'good' : (roseIntoHigh ? 'bad' : 'info'))
       };
     }
-    const gCeil = String(cur.gula_jenis || 'GDS').toUpperCase() === 'GDP' ? 100 : 140;
-    const dg = _deltaItem(cur.gula_darah, prev.gula_darah, 0, gCeil);
-    if (dg) out.gula = dg;
-    const dk = _deltaItem(cur.kolesterol_total, prev.kolesterol_total, 0, 200);
+    const normGulaJenis = (raw) => {
+      const u = String(raw || 'GDS').trim().toUpperCase();
+      return (u === 'GDP' || u === 'GD2PP') ? u : 'GDS';
+    };
+    const curGJ = normGulaJenis(cur.gula_jenis);
+    const prevGJ = normGulaJenis(prev.gula_jenis);
+    if (curGJ === prevGJ) {
+      const gCeil = curGJ === 'GDP' ? 100 : 140;
+      const dg = _deltaItem(cur.gula_darah, prev.gula_darah, 0, gCeil);
+      if (dg) out.gula = dg;
+    }
+    const curUsia = Number(cur.usia_tahun || 0);
+    const isYouthCur = curUsia > 0 && curUsia < 20;
+    const dk = _deltaItem(cur.kolesterol_total, prev.kolesterol_total, 0, isYouthCur ? 170 : 200);
     if (dk) out.kolesterol = dk;
     const auCeil = _normGenderPem(cur.jenis_kelamin) === 'P' ? 6.0 : 7.0;
     const dau = _deltaItem(cur.asam_urat, prev.asam_urat, 1, auCeil);
@@ -2423,7 +2435,7 @@
     const rawTgl = String(savedRec.tanggal || '').trim();
     const snapTgl = /^\d{4}-\d{2}-\d{2}T/.test(rawTgl)
       ? ((S() && S().localYmd) ? S().localYmd(rawTgl) : rawTgl.slice(0, 10))
-      : (rawTgl ? rawTgl.slice(0, 10) : ((S() && S().localYmd) ? S().localYmd(0) : new Date().toISOString().slice(0, 10)));
+      : (rawTgl ? rawTgl.slice(0, 10) : ((S() && S().localYmd) ? S().localYmd(0) : ((_witaClockPem(new Date()) || {}).ymd || '')));
     const hasTd = Boolean(Number(savedRec.tensi_sistol || 0) > 0 && Number(savedRec.tensi_diastol || 0) > 0);
     const snap = {
       tgl: snapTgl,
@@ -2599,7 +2611,8 @@
     if (typeof window !== 'undefined' && window.open) {
       window.open(url, '_blank', 'noopener');
     }
-    const localStamp = (S() && S().localDateTime) ? S().localDateTime() : new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const _witaNowPem1 = _witaClockPem(new Date());
+    const localStamp = (S() && S().localDateTime) ? S().localDateTime() : (_witaNowPem1 ? (_witaNowPem1.ymd + ' ' + _witaNowPem1.hm) : '');
     try {
       const res = await API().callApi('pemeriksaan.markWaSent', { id_periksa: idPeriksa, via: 'WA_ME' }, { isWrite: true });
       const sentStamp = (res && res.wa_terkirim) || ('TERKIRIM_WA (' + localStamp + ')');
@@ -2699,7 +2712,8 @@
       const rec = (S().AppState.pemeriksaanPasien || []).find((x) => x.id_periksa === idPeriksa);
       if (rec) {
         rec.no_wa = wa62;
-        const localStamp = (S() && S().localDateTime) ? S().localDateTime() : new Date().toISOString().slice(0, 16).replace('T', ' ');
+        const _witaNowPem2 = _witaClockPem(new Date());
+        const localStamp = (S() && S().localDateTime) ? S().localDateTime() : (_witaNowPem2 ? (_witaNowPem2.ymd + ' ' + _witaNowPem2.hm) : '');
         rec.wa_terkirim = (res && res.wa_terkirim) || ('TERKIRIM_WA (' + localStamp + ')');
       }
       _waModalOverride = null;
@@ -2948,7 +2962,7 @@
           ${_hasValidBpPem(rec) ? `<tr>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">Tekanan Darah (Tensi)</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.tensi_sistol)}/${S().esc(rec.tensi_diastol)} mmHg ${rec.nadi_bpm ? ('(Nadi: ' + S().esc(rec.nadi_bpm) + ' bpm)') : ''}</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;">&lt; 120/80 mmHg</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;">&lt; 120/80 mmHg${rec.nadi_bpm ? ' (Nadi 60 - 100 bpm)' : ''}</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;color:${stEv.status_tensi === 'KRISIS_HIPERTENSI' ? '#DC2626' : '#0F172A'};">${S().esc(metaStatusBadge(rec.status_tensi || stEv.status_tensi).label)}</td>
           </tr>` : ''}
           ${(Number(rec.nadi_bpm || 0) > 0 && !_hasValidBpPem(rec)) ? `<tr>
@@ -2966,7 +2980,7 @@
           ${Number(rec.kolesterol_total || 0) > 0 ? `<tr>
             <td style="padding:5px 8px;border:1px solid #94A3B8;">Kolesterol Total</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(rec.kolesterol_total)} mg/dL</td>
-            <td style="padding:5px 8px;border:1px solid #94A3B8;">&lt; 200 mg/dL</td>
+            <td style="padding:5px 8px;border:1px solid #94A3B8;">${stEv.is_youth_lipid ? '&lt; 170 mg/dL (Usia &lt;20 th)' : '&lt; 200 mg/dL'}</td>
             <td style="padding:5px 8px;border:1px solid #94A3B8;font-weight:700;">${S().esc(metaStatusBadge(rec.status_kolesterol || stEv.status_kolesterol).label)}</td>
           </tr>` : ''}
           ${Number(rec.asam_urat || 0) > 0 ? `<tr>

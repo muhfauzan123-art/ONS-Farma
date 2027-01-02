@@ -4,7 +4,7 @@
   const u16=(v,o)=>v.getUint16(o,true),u32=(v,o)=>v.getUint32(o,true);
   function decodeXml(s){return String(s??'').replace(/&#(x?[0-9a-f]+);|&(amp|lt|gt|quot|apos);/gi,(m,num,named)=>{if(num){const n=num[0].toLowerCase()==='x'?parseInt(num.slice(1),16):parseInt(num,10);return (Number.isFinite(n)&&n>=0&&n<=0x10FFFF)?String.fromCodePoint(n):'\uFFFD';}return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[named.toLowerCase()];});}
   function attr(src,name){const m=String(src).match(new RegExp('(?:^|\\s)'+name.replace(':','\\:')+'\\s*=\\s*["\\\']([^"\\\']*)["\\\']','i'));return m?decodeXml(m[1]):'';}
-  const MAX_ENTRY_BYTES=50*1024*1024,MAX_TOTAL_BYTES=100*1024*1024,MAX_COL_INDEX=16383;
+  const MAX_ENTRY_BYTES=50*1024*1024,MAX_TOTAL_BYTES=100*1024*1024,MAX_COL_INDEX=16383,MAX_ZIP_ENTRIES=256,MAX_ROWS=50000,MAX_TOTAL_CELLS=500000;
   function sizeLimitErr(msg){const err=new Error(msg);err.code='XLSX_SIZE_LIMIT';return err;}
   async function inflate(bytes,budget){
     if(typeof DecompressionStream==='undefined')throw new Error('Browser ini belum mendukung pembacaan XLSX offline. Gunakan CSV atau browser Chrome/Edge terbaru.');
@@ -45,6 +45,7 @@
     for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--){if(u32(view,i)===0x06054b50){eocd=i;break;}}
     if(eocd<0)throw new Error('File bukan XLSX/ZIP yang valid.');
     const count=u16(view,eocd+10),central=u32(view,eocd+16),entries=new Map();
+    if(count>MAX_ZIP_ENTRIES)throw sizeLimitErr('Jumlah bagian dalam file XLSX melebihi batas aman (maks 256 entri).');
     if(central>=bytes.length)throw new Error('File XLSX rusak atau terpotong.');
     let p=central;
     for(let n=0;n<count;n++){
@@ -71,9 +72,14 @@
   function parseShared(xml){if(!xml)return[];return [...xml.matchAll(/<(?:\w+:)?si\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?si>)/gi)].map(m=>extractText(m[1]));}
   function parseSheet(xml,shared){
     const rows=[]; if(!xml)return rows;
-    for(const rm of xml.matchAll(/<(?:\w+:)?row\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?row>)/gi)){
+    let nextRow=0,totalCells=0;
+    for(const rm of xml.matchAll(/<(?:\w+:)?row\b([^>]*?)(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?row>)/gi)){
+      const rAttr=attr(rm[1]||'','r'),parsedR=rAttr?parseInt(rAttr,10):NaN;
+      const rowIdx=(Number.isInteger(parsedR)&&parsedR>=1)?(parsedR-1):nextRow;
+      if(rowIdx>=MAX_ROWS)throw sizeLimitErr('Jumlah baris XLSX melebihi batas aman (maks 50.000 baris).');
+      nextRow=rowIdx+1;
       const row=[];let nextCol=0;
-      const rowBody=rm[1]||'';
+      const rowBody=rm[2]||'';
       for(const cm of rowBody.matchAll(/<(?:\w+:)?c\b([^>]*?)(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?c>)/gi)){
         const attrs=cm[1]||'',body=cm[2]||'',ref=attr(attrs,'r'),type=attr(attrs,'t');let value='';
         const vm=body.match(/<(?:\w+:)?v\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?v>)/i),inline=extractText(body);
@@ -88,8 +94,13 @@
         if(idx>MAX_COL_INDEX)throw new Error('Indeks kolom XLSX melebihi batas Excel (maks 16384 kolom).');
         row[idx]=value;nextCol=idx+1;
       }
-      while(row.length&&row[row.length-1]===undefined)row.pop();for(let i=0;i<row.length;i++)if(row[i]===undefined)row[i]='';rows.push(row);
+      while(row.length&&row[row.length-1]===undefined)row.pop();
+      totalCells+=row.length;
+      if(totalCells>MAX_TOTAL_CELLS)throw sizeLimitErr('Jumlah sel XLSX melebihi batas aman (maks 500.000 sel).');
+      for(let i=0;i<row.length;i++)if(row[i]===undefined)row[i]='';
+      rows[rowIdx]=row;
     }
+    for(let r=0;r<rows.length;r++)if(!rows[r])rows[r]=[];
     return rows;
   }
   function normalizeTarget(target){let raw=String(target||'').replace(/^\//,'');if(!raw.startsWith('xl/'))raw='xl/'+raw;const parts=raw.split('/'),out=[];for(const p of parts){if(!p||p==='.')continue;if(p==='..')out.pop();else out.push(p);}return out.join('/');}

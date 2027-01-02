@@ -1790,7 +1790,7 @@
       alerts.push({ level: 'WARN', msg: `INTERAKSI MODERAT (FDA Limit): Amlodipine meningkatkan kadar Simvastatin. Batasi dosis Simvastatin maksimal 20 mg/hari.` });
     }
     if (/ciprofloxacin|levofloxacin|tetracycline|doxycycline/.test(zatJoined) && /antasida|aluminium|magnesium|zinc|ferro|kalsium/.test(zatJoined)) {
-      alerts.push({ level: 'WARN', msg: `INTERAKSI ABSORPSI KHELASI: Beri jeda minimal 2-4 jam antara Antibiotik KuinoIon/Tetrasiklin dengan Antasida/Zat Besi/Zinc.` });
+      alerts.push({ level: 'WARN', msg: `INTERAKSI ABSORPSI KHELASI: Beri jeda minimal 2-4 jam antara Antibiotik Kuinolon/Tetrasiklin dengan Antasida/Zat Besi/Zinc.` });
     }
     if (/captopril|lisinopril|valsartan|candesartan|ramipril/.test(zatJoined) && /ibuprofen|mefenam|meloxicam|diclofenac/.test(zatJoined)) {
       alerts.push({ level: 'WARN', msg: `INTERAKSI ANTIHIPERTENSI + NSAID: NSAID menurunkan efek ACEi/ARB & membebani fungsi ginjal pada pemakaian rutin.` });
@@ -5109,11 +5109,22 @@
         : (Math.max(0, gt - ppn) - hpp);
       omzet += gt;
       totalLaba += laba;
-      const met = String(p.metode_bayar || 'TUNAI').toUpperCase();
-      if (met === 'TUNAI') tunai += gt;
-      else if (met === 'QRIS') qris += gt;
-      else if (met === 'PIUTANG' || met === 'TEMPO') {
-        const dpPaid = Math.min(gt, Math.max(0, Number(p.tunai_diterima || 0)));
+      const met = String(p.metode_bayar || 'TUNAI').trim().toUpperCase();
+      const stUp = String(p.status_trx || 'LUNAS').trim().toUpperCase();
+      const isCreditUnpaid = stUp === 'BELUM_LUNAS' || stUp === 'BELUM LUNAS' || stUp === 'TEMPO' || stUp === 'PIUTANG' || stUp === 'CICIL' || stUp === 'SEBAGIAN' || stUp === 'DP' || stUp === 'DP / TEMPO' || stUp === 'TEMPO / PIUTANG';
+      if (met === 'TUNAI' && !isCreditUnpaid) tunai += gt;
+      else if (met === 'QRIS' && !isCreditUnpaid) qris += gt;
+      else if (met === 'SPLIT') {
+        const sp = parseSplitPaymentParts(p.detail_split, gt);
+        tunai += sp.cashPart;
+        qris += sp.qrisPart;
+        transfer += sp.transferPart;
+        const remSplit = Math.max(0, gt - sp.cashPart - sp.qrisPart - sp.transferPart);
+        if (remSplit > 0) piutangHariIni += remSplit;
+      } else if (met === 'PIUTANG' || met === 'TEMPO' || isCreditUnpaid) {
+        const isPaid = stUp === 'LUNAS' || stUp === 'SELESAI';
+        const rawDp = (p.dp_bayar !== undefined && p.dp_bayar !== null && p.dp_bayar !== '') ? p.dp_bayar : p.tunai_diterima;
+        const dpPaid = isPaid ? gt : Math.min(gt, Math.max(0, Number(rawDp || 0)));
         const sisaPiutang = Math.max(0, gt - dpPaid);
         piutangHariIni += sisaPiutang;
         if (dpPaid > 0) {
@@ -5122,12 +5133,6 @@
           else if (/TRANSFER|BANK|EDC|BCA|MANDIRI|BNI|BRI|GIRO|DEBIT|KREDIT|NON[\s_-]*TUNAI|BRANKAS|KAS[\s_-]*02|KAS[\s_-]*UTAMA|VAULT|CEK|VIRTUAL|\bVA\b/.test(dpMet)) transfer += dpPaid;
           else tunai += dpPaid;
         }
-      }
-      else if (met === 'SPLIT') {
-        const sp = parseSplitPaymentParts(p.detail_split, gt);
-        tunai += sp.cashPart;
-        qris += sp.qrisPart;
-        transfer += sp.transferPart;
       } else {
         transfer += gt;
       }
@@ -5620,7 +5625,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.199.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.200.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {

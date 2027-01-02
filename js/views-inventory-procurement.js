@@ -16430,7 +16430,7 @@
                     ${Number(grnHeader.ppn_masukan || 0) > 0 ? `<button type="button" onclick="window.applyGrnPpn(false)" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-500/15" style="color:var(--ons-text-soft)">0</button>` : ''}
                   </span>
                 </div>
-                <input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.ppn_masukan)}" oninput="window.maskNumberInput(this); window.setGrnField('ppn_masukan', window.parseNumber(this.value), false)" onchange="window.setGrnField('ppn_masukan', window.parseNumber(this.value), true)"/>
+                <input id="grnPpnMasukanInp" type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.ppn_masukan)}" oninput="window.maskNumberInput(this); window.setGrnField('ppn_masukan', window.parseNumber(this.value), false)" onchange="window.setGrnField('ppn_masukan', window.parseNumber(this.value), true)"/>
               </div>
               <div><label class="font-semibold block mb-1">Cashback / Potongan (Rp)</label><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.cashback)}" oninput="window.maskNumberInput(this); window.setGrnField('cashback', window.parseNumber(this.value), false)" onchange="window.setGrnField('cashback', window.parseNumber(this.value), true)"/></div>
               <div><label class="font-semibold block mb-1">Biaya Lainnya / Ongkir (Rp)</label><input type="text" inputmode="numeric" class="ons-input ons-currency-input font-mono-num" value="${S().formatDots(grnHeader.biaya_lainnya)}" oninput="window.maskNumberInput(this); window.setGrnField('biaya_lainnya', window.parseNumber(this.value), false)" onchange="window.setGrnField('biaya_lainnya', window.parseNumber(this.value), true)"/></div>` : `
@@ -16447,6 +16447,12 @@
                   <option value="BELUM_LUNAS" ${grnHeader.status_bayar !== 'LUNAS' ? 'selected' : ''}>KREDIT / BELUM LUNAS (Catat ke Hutang Dagang PBF)</option>
                   <option value="LUNAS" ${grnHeader.status_bayar === 'LUNAS' ? 'selected' : ''}>TUNAI / LUNAS (Bayar Langsung Kas/Transfer)</option>
                 </select>
+                ${(() => {
+                  const _rGrn = S().getRole ? S().getRole() : ((st.user && st.user.role) || 'Kasir');
+                  return (_rGrn !== 'Pemilik' && _rGrn !== 'APJ' && grnHeader.status_bayar === 'LUNAS')
+                    ? '<div class="text-[10.5px] font-semibold text-amber-700 dark:text-amber-300 mt-1">Pembayaran TUNAI / LUNAS oleh staf non-supervisor wajib otorisasi PIN APJ / Pemilik saat menyimpan.</div>'
+                    : '';
+                })()}
               </div>`}
             </div>
 
@@ -18166,6 +18172,9 @@
   };
   global.toggleGrnDiskonMode = () => {
     grnHeader.diskon_mode = grnHeader.diskon_mode === 'PCT' ? 'RP' : 'PCT';
+    if (Number(grnHeader.ppn_rate) > 0 && typeof global.applyGrnPpn === 'function') {
+      global.applyGrnPpn(true, Number(grnHeader.ppn_rate), { skipRender: true });
+    }
     global.renderActiveView();
   };
   global.setGrnTempoDays = (days) => {
@@ -18175,9 +18184,19 @@
     global.renderActiveView();
   };
   global.setGrnField = (k, v, rerender) => {
+    const prevVal = grnHeader[k];
     grnHeader[k] = ['diskon_pbf', 'ppn_masukan', 'cashback', 'biaya_lainnya', 'tempo_hari', 'diskon_pct'].includes(k)
       ? (window.parseNumber ? window.parseNumber(v) : Number(v || 0))
       : v;
+    if (k === 'ppn_masukan' && Number(grnHeader.ppn_masukan || 0) !== Number(prevVal || 0)) {
+      grnHeader.ppn_rate = 0;
+    } else if (['jenis_faktur', 'diskon_pbf', 'diskon_pct', 'diskon_mode'].includes(k) && Number(grnHeader.ppn_rate) > 0 && typeof global.applyGrnPpn === 'function') {
+      global.applyGrnPpn(true, Number(grnHeader.ppn_rate), { skipRender: true });
+      if (!rerender && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+        const elPpn = document.getElementById('grnPpnMasukanInp');
+        if (elPpn) elPpn.value = S().formatDots(grnHeader.ppn_masukan);
+      }
+    }
     if (k === 'cabang_id' && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
       const grnCabEl = document.getElementById('grnCabangInp');
       if (grnCabEl) grnCabEl.value = String(grnHeader.cabang_id || '').trim();
@@ -18212,11 +18231,12 @@
       }
     }
   };
-  global.applyGrnPpn = (enable, rate) => {
+  global.applyGrnPpn = (enable, rate, opts) => {
+    const skipRender = Boolean(opts && opts.skipRender);
     if (!enable) {
       grnHeader.ppn_masukan = 0;
       grnHeader.ppn_rate = 0;
-      global.renderActiveView();
+      if (!skipRender) global.renderActiveView();
       return;
     }
     const effRate = (Number(rate) === 12 || Number(rate) === 11)
@@ -18231,7 +18251,7 @@
     const isInclTax = String(grnHeader.jenis_faktur || '').toUpperCase() === 'SUDAH_PAJAK';
     const rateDec = effRate / 100;
     grnHeader.ppn_masukan = isInclTax ? (dpp - Math.round(dpp / (1 + rateDec))) : Math.round(dpp * rateDec);
-    global.renderActiveView();
+    if (!skipRender) global.renderActiveView();
   };
   global.applyGrnPpn11 = (enable) => global.applyGrnPpn(enable, Number(grnHeader.ppn_rate) === 12 ? 12 : 11);
   global.unlinkGrnSp = () => {
@@ -18294,6 +18314,9 @@
       qty_dasar: 20,
       hpp_unit: Number(o.hpp_terakhir || o.hpp_avg || 5000)
     });
+    if (Number(grnHeader.ppn_rate) > 0 && typeof global.applyGrnPpn === 'function') {
+      global.applyGrnPpn(true, Number(grnHeader.ppn_rate), { skipRender: true });
+    }
     global.renderActiveView();
   };
   function _resolveGrnOcrUnitFactor(o, detectedUnit) {
@@ -18387,7 +18410,13 @@
           item.hpp_unit = 0;
         }
       }
+      if (Number(grnHeader.ppn_rate) > 0 && typeof global.applyGrnPpn === 'function') {
+        global.applyGrnPpn(true, Number(grnHeader.ppn_rate), { skipRender: true });
+      }
       return global.renderActiveView();
+    }
+    if (['qty_dasar', 'hpp_unit', 'diskon_item', 'is_bonus'].includes(key) && Number(grnHeader.ppn_rate) > 0 && typeof global.applyGrnPpn === 'function') {
+      global.applyGrnPpn(true, Number(grnHeader.ppn_rate), { skipRender: true });
     }
     if (document.getElementById('knsGrnItemsTableBody')) {
       if (key === 'tgl_kadaluarsa') {
@@ -18430,7 +18459,13 @@
     global.renderActiveView();
   };
   global.removeGrnItemRow = (idx) => {
-    if (grnItems.length > 1) { grnItems.splice(idx, 1); global.renderActiveView(); }
+    if (grnItems.length > 1) {
+      grnItems.splice(idx, 1);
+      if (Number(grnHeader.ppn_rate) > 0 && typeof global.applyGrnPpn === 'function') {
+        global.applyGrnPpn(true, Number(grnHeader.ppn_rate), { skipRender: true });
+      }
+      global.renderActiveView();
+    }
   };
 
   function _updateGrnScanProgressDom(pct, txt) {
@@ -19215,10 +19250,31 @@
         if (!Number.isFinite(rawQ) || rawQ < 1 || !Number.isInteger(rawQ)) {
           throw new Error('Qty dasar harus berupa bilangan bulat positif (>= 1).' + (grnItems.length > 1 ? ' (Baris #' + (i + 1) + ')' : ''));
         }
-        if (Number(it.hpp_unit || 0) < 0) throw new Error('HPP / Unit pada baris #' + (i + 1) + ' tidak valid.');
-        if (it.is_bonus !== true && Number(it.hpp_unit || 0) === 0) {
+        const rawHppIt = Number(it.hpp_unit || 0);
+        if (!Number.isFinite(rawHppIt) || rawHppIt < 0) throw new Error('HPP / Unit pada baris #' + (i + 1) + ' tidak valid.');
+        const rawDiskonIt = Number(it.diskon_item || 0);
+        if (!Number.isFinite(rawDiskonIt) || rawDiskonIt < 0) throw new Error('Diskon item pada baris #' + (i + 1) + ' tidak boleh negatif.');
+        if (it.is_bonus !== true && rawHppIt === 0) {
           zeroHppNonBonus.push(`Baris #${i + 1} (${it.nama_dagang || it.id_obat})`);
         }
+      }
+      if (!Number.isFinite(Number(grnHeader.diskon_pbf || 0)) || Number(grnHeader.diskon_pbf || 0) < 0) {
+        throw new Error('Diskon Faktur PBF tidak boleh negatif.');
+      }
+      if (!Number.isFinite(Number(grnHeader.diskon_pct || 0)) || Number(grnHeader.diskon_pct || 0) < 0 || Number(grnHeader.diskon_pct || 0) > 100) {
+        throw new Error('Diskon Faktur PBF (%) harus antara 0 sampai 100.');
+      }
+      if (!Number.isFinite(Number(grnHeader.ppn_masukan || 0)) || Number(grnHeader.ppn_masukan || 0) < 0) {
+        throw new Error('PPN Masukan tidak boleh negatif.');
+      }
+      if (!Number.isFinite(Number(grnHeader.cashback || 0)) || Number(grnHeader.cashback || 0) < 0) {
+        throw new Error('Cashback / Potongan tidak boleh negatif.');
+      }
+      if (!Number.isFinite(Number(grnHeader.biaya_lainnya || 0)) || Number(grnHeader.biaya_lainnya || 0) < 0) {
+        throw new Error('Biaya Lainnya / Ongkir tidak boleh negatif.');
+      }
+      if (Number(grnHeader.ppn_rate) > 0 && typeof global.applyGrnPpn === 'function') {
+        global.applyGrnPpn(true, Number(grnHeader.ppn_rate), { skipRender: true });
       }
       const totalBruto = grnItems.reduce((s, it) => s + Math.max(0, (Number(it.qty_dasar || 0) * Number(it.hpp_unit || 0)) - Number(it.diskon_item || 0)), 0);
       const diskonTotal = grnHeader.diskon_mode === 'PCT'
@@ -19267,6 +19323,34 @@
       const zeroHppWarnTxt = zeroHppNonBonus.length ? (`\n\nPERINGATAN HPP Rp 0 (NON-BONUS): ` + zeroHppNonBonus.join(', ') + '. Jika ini barang promo/gratis, aktifkan tombol "+ Bonus". Tetap simpan sebagai non-bonus Rp 0?') : '';
       const totalPromptTxt = seeCostGrnSubmit ? (', Total ' + S().rp(netto)) : '';
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Penerimaan Barang:\nSimpan Faktur ' + grnHeader.no_faktur_pbf.trim() + ' (' + grnItems.length + ' item' + totalPromptTxt + ') dan masukkan ke stok FEFO?' + edWarnTxt + zeroHppWarnTxt))) return false;
+      const curRoleGrn = S().getRole ? S().getRole() : ((stGrnCur.user && stGrnCur.user.role) || 'Kasir');
+      const isSupvGrn = curRoleGrn === 'Pemilik' || curRoleGrn === 'APJ';
+      const statusBayarSubmit = jenisPenerimaan === 'KONSINYASI' ? 'KONSINYASI' : (grnHeader.status_bayar || 'BELUM_LUNAS');
+      let grnSupPin = '';
+      if (!isSupvGrn && jenisPenerimaan !== 'KONSINYASI' && statusBayarSubmit === 'LUNAS') {
+        if (typeof window.onsPromptDialog !== 'function') {
+          global.toast('Dialog otorisasi PIN Supervisor tidak tersedia. Pembayaran faktur TUNAI / LUNAS diblokir.', 'warn');
+          return false;
+        }
+        const isDemoGrn = Boolean(API() && typeof API().isDemoMode === 'function' && API().isDemoMode());
+        const pinAnsGrn = await window.onsPromptDialog({
+          tone: 'primary',
+          title: 'Otorisasi PIN Supervisor (Faktur Tunai)',
+          message: `Pembayaran/pelunasan faktur <b>${S().esc(grnHeader.no_faktur_pbf.trim())}</b> secara <b>TUNAI / LUNAS</b> oleh peran <b>${S().esc(curRoleGrn)}</b> memerlukan PIN Supervisor (APJ / Pemilik).${isDemoGrn ? ' <span class="text-blue-600 font-semibold">(Demo PIN: 123456)</span>' : ''}`,
+          defaultValue: '',
+          placeholder: isDemoGrn ? 'PIN 6 digit (Demo: 123456)' : 'Masukkan PIN Supervisor / APJ',
+          inputType: 'password',
+          inputMode: 'numeric',
+          maxLength: 12,
+          confirmText: 'Verifikasi & Simpan',
+          cancelText: 'Batal'
+        });
+        grnSupPin = String(pinAnsGrn || '').trim();
+        if (!grnSupPin) {
+          global.toast('Penyimpanan faktur TUNAI / LUNAS dibatalkan karena PIN Supervisor belum diisi.', 'warn');
+          return false;
+        }
+      }
       const res = await API().callApi('pengadaan.fakturSave', {
         cabang_id: grnCabangId,
         id_sp: grnHeader.id_sp || '',
@@ -19286,7 +19370,8 @@
         biaya_lainnya: Number(grnHeader.biaya_lainnya || 0),
         netto_hutang: jenisPenerimaan === 'KONSINYASI' ? 0 : netto,
         jenis_penerimaan: jenisPenerimaan,
-        status_bayar: jenisPenerimaan === 'KONSINYASI' ? 'KONSINYASI' : (grnHeader.status_bayar || 'BELUM_LUNAS'),
+        status_bayar: statusBayarSubmit,
+        ...(grnSupPin ? { supervisor_pin: grnSupPin } : {}),
         catatan: grnHeader.catatan || '',
         items_hpp_net: true,
         items: (() => {
@@ -19639,8 +19724,23 @@
     const pbfs = st.supplierPbf || [];
     if (!returFormState.supplier && pbfs[0]) returFormState.supplier = pbfs[0].nama_pbf;
     const activeBatches = (st.stokBatch || []).filter((b) => _inInvBranchRec(b, st) && _getReturBatchQtyInfo(b).ok);
-    const matchingBatches = activeBatches.filter((b) => !returFormState.supplier || !b.id_pbf || b.id_pbf === returFormState.supplier);
-    const poolBatches = matchingBatches.length ? matchingBatches : activeBatches;
+    const selSupLow = String(returFormState.supplier || '').trim().toLowerCase();
+    const selectedPbf = pbfs.find((p) => p && (
+      (p.nama_pbf && String(p.nama_pbf).trim().toLowerCase() === selSupLow) ||
+      (p.id_pbf && String(p.id_pbf).trim().toLowerCase() === selSupLow)
+    )) || null;
+    const matchPbfKeys = new Set();
+    if (selSupLow) matchPbfKeys.add(selSupLow);
+    if (selectedPbf) {
+      if (selectedPbf.id_pbf) matchPbfKeys.add(String(selectedPbf.id_pbf).trim().toLowerCase());
+      if (selectedPbf.nama_pbf) matchPbfKeys.add(String(selectedPbf.nama_pbf).trim().toLowerCase());
+    }
+    const poolBatches = matchPbfKeys.size
+      ? activeBatches.filter((b) => {
+        const bPbf = String((b && b.id_pbf) || '').trim().toLowerCase();
+        return !bPbf || matchPbfKeys.has(bPbf);
+      })
+      : activeBatches;
     const totalReturRp = seeCostRetur ? (returFormState.items || []).reduce((s, it) => s + (Number(it.qty_retur || 0) * Number(it.harga_retur || 0)), 0) : 0;
     const pkpRetForm = _getReturPkpPpnInfo(returFormState.items || [], st);
 
@@ -19733,15 +19833,15 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="font-bold text-xs">Pilih Batch Stok Aktif untuk Diretur (${poolBatches.length} batch tersedia)</div>
             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <select id="returAddBatchSel" class="ons-select text-xs w-full sm:w-72">
-                ${poolBatches.map((b) => {
+              <select id="returAddBatchSel" class="ons-select text-xs w-full sm:w-72" ${poolBatches.length ? '' : 'disabled'}>
+                ${poolBatches.length ? poolBatches.map((b) => {
                   const ob = (st.masterObat || []).find((m) => m.id_obat === b.id_obat) || {};
                   const info = _getReturBatchQtyInfo(b);
                   const qtyTag = info.isKarantina ? info.label : `Sisa ${info.maxQty}`;
                   return `<option value="${S().esc(b.id_batch)}">${S().esc(ob.nama_dagang || b.id_obat)} | ${S().esc(b.no_batch)} | ED ${S().esc(S().formatEd(b.tgl_kadaluarsa))} (${S().esc(qtyTag)})</option>`;
-                }).join('')}
+                }).join('') : '<option value="">-- Tidak ada batch aktif untuk supplier ini --</option>'}
               </select>
-              <button type="button" onclick="window.addBatchToReturForm()" class="ons-btn ons-btn-primary text-xs">+ Tambah Produk</button>
+              <button type="button" onclick="window.addBatchToReturForm()" class="ons-btn ons-btn-primary text-xs" ${poolBatches.length ? '' : 'disabled'}>+ Tambah Produk</button>
             </div>
           </div>
 
@@ -20023,7 +20123,7 @@
       }
       const noBar = returFormState.no_bar || ('BAR-' + (returFormState.tanggal || (S().localYmd ? S().localYmd(0) : new Date().toISOString().slice(0, 10))).replace(/-/g, '') + '-' + String(Date.now()).slice(-3));
       const pkpConfirmNote = (pkpRetSubmit.isPkp && pkpRetSubmit.hasTaxedBatch)
-        ? `\n\nCatatan PKP (Nota Retur): Termasuk batch ex-PPN. Est. pembalikan PPN Masukan (~${pkpRetSubmit.ratePct}%): ${seeCostRetur ? S().rp(pkpRetSubmit.estPpnReversal) : '*** Terbatas'}.`
+        ? `\n\nCatatan PKP (Nota Retur): Termasuk batch ex-PPN. Est. pembalikan PPN Masukan (~${pkpRetSubmit.ratePct}%): ${seeCostRetur ? S().rp(pkpRetSubmit.estPpnReversal) : '*** Terbatas'} (dicatat sebagai referensi informasional untuk pelaporan e-Faktur).`
         : '';
       if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction({ tone: 'danger', title: 'Konfirmasi Retur Pembelian ke PBF', plainText: 'Konfirmasi Retur Pembelian ke PBF (' + returFormState.metode + '):\nProses retur ' + returFormState.items.length + ' item produk (No. BAR: ' + noBar + ')?' + pkpConfirmNote, confirmText: 'Ya, Proses Retur' }))) return;
       const fullAlasan = `${returFormState.alasan} [${returFormState.metode}] ${returFormState.catatan || ''}`.trim();
@@ -22024,6 +22124,9 @@
       const fallbackHpp = Number((ob && (ob.hpp_terakhir || ob.hpp_avg)) || 0);
       grnItems[idx].hpp_unit = Number(grnItems[idx].prev_hpp) > 0 ? Number(grnItems[idx].prev_hpp) : fallbackHpp;
     }
+    if (Number(grnHeader.ppn_rate) > 0 && typeof global.applyGrnPpn === 'function') {
+      global.applyGrnPpn(true, Number(grnHeader.ppn_rate), { skipRender: true });
+    }
     global.renderActiveView();
   };
 
@@ -23303,7 +23406,7 @@
   </div>
 </div>
 ${el.outerHTML}
-<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.199.0')} | Rahasia &amp; Terbatas</div>
+<div class="print-footer">Dokumen ini digenerate oleh Sistem Apotek ONS Farma Digital v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || (global.APP_CONFIG && global.APP_CONFIG.APP_VERSION) || '18.200.0')} | Rahasia &amp; Terbatas</div>
 <div class="no-print">
   <button class="btn-print" onclick="window.print()">Cetak / Simpan PDF</button>
   <button class="btn-close" onclick="window.close()">&times; Tutup</button>
@@ -23311,6 +23414,7 @@ ${el.outerHTML}
 </body>
 </html>`);
     w.document.close();
+    try { w.opener = null; } catch(e){}
     setTimeout(function() { try { w.focus(); } catch(e){} }, 300);
   };
 

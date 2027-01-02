@@ -353,7 +353,11 @@
       st.activeCartIdx = st.carts.length - 1;
       return applyToCart(newCart);
     }
-    if (currentCart && currentCart.items.length > 0 && typeof window.onsConfirmAction === 'function') {
+    if (currentCart && currentCart.items.length > 0) {
+      if (typeof window.onsConfirmAction !== 'function') {
+        if (global.toast) global.toast('Semua 4 keranjang kasir sedang terisi dan dialog konfirmasi tidak tersedia. Kosongkan salah satu keranjang terlebih dahulu.', 'err');
+        return;
+      }
       return window.onsConfirmAction({
         tone: 'warning',
         title: 'Ganti Isi Keranjang Aktif?',
@@ -442,6 +446,7 @@
         no_wa: wa,
         channel: document.getElementById('omChannel')?.value || 'WhatsApp Apotek',
         alamat: 'Ambil Langsung di Apotek',
+        alamat_kirim: 'Ambil Langsung di Apotek',
         ongkir: 0,
         total_estimasi: estTotal,
         catatan: document.getElementById('omCatatan')?.value || '',
@@ -616,7 +621,7 @@
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
-            <a href="./index.html?katalog=1" target="_blank" class="ons-btn ons-btn-ghost text-xs">Etalase Publik (?katalog=1)</a>
+            <a href="./index.html?katalog=1" target="_blank" rel="noopener noreferrer" class="ons-btn ons-btn-ghost text-xs">Etalase Publik (?katalog=1)</a>
             <button onclick="ONSViewsOmniCrm.copyKatalogLink()" class="ons-btn ons-btn-ghost text-xs">Salin Link Order</button>
             <button onclick="ONSViewsOmniCrm.openNewOmniOrderModal()" class="ons-btn ons-btn-primary text-xs">+ Catat Pesanan Masuk</button>
           </div>
@@ -1527,9 +1532,18 @@
                 const stUp = String(q.status || 'ANTRI').trim().toUpperCase();
                 const isSent = stUp === 'TERKIRIM' || stUp === 'SENT';
                 const isFailed = stUp === 'GAGAL' || stUp === 'TUNDA_TOKEN_KOSONG' || stUp === 'FAILED' || stUp === 'ERROR';
+                const isCancelled = stUp === 'BATAL_OPT_OUT' || stUp === 'DIBATALKAN' || stUp === 'BATAL' || stUp === 'CANCELLED';
                 const isPending = stUp === 'ANTRI' || stUp === 'PROSES' || stUp === 'PENDING';
-                const statusBadgeCls = isSent ? 'bpom-bebas' : (isFailed ? 'bpom-keras' : 'bpom-terbatas');
-                const statusLabel = stUp === 'TUNDA_TOKEN_KOSONG' ? 'TUNDA (TOKEN KOSONG)' : (stUp || 'ANTRI');
+                const statusBadgeCls = isSent
+                  ? 'bpom-bebas'
+                  : (isCancelled
+                    ? (stUp === 'BATAL_OPT_OUT'
+                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                      : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200')
+                    : (isFailed ? 'bpom-keras' : 'bpom-terbatas'));
+                const statusLabel = stUp === 'TUNDA_TOKEN_KOSONG'
+                  ? 'TUNDA (TOKEN KOSONG)'
+                  : (stUp === 'BATAL_OPT_OUT' ? 'BATAL (OPT-OUT)' : (stUp === 'DIBATALKAN' ? 'DIBATALKAN' : (stUp || 'ANTRI')));
                 return `
                   <tr>
                     <td class="text-xs font-mono-num whitespace-nowrap text-slate-600 dark:text-slate-400">
@@ -1553,10 +1567,12 @@
                       ${S().esc((q.pesan || q.catatan_error || '-').slice(0, 65))}
                     </td>
                     <td class="text-right">
-                      <a href="${S().esc(waHref(q.tujuan, q.pesan))}" target="_blank" rel="noopener" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1" title="Buka WhatsApp jika pengiriman otomatis terkendala">
+                      ${isCancelled
+                        ? `<span class="text-xs italic text-slate-400">${stUp === 'BATAL_OPT_OUT' ? 'Opt-Out (Diblokir)' : 'Dibatalkan'}</span>`
+                        : `<a href="${S().esc(waHref(q.tujuan, q.pesan))}" target="_blank" rel="noopener noreferrer" class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 inline-flex items-center gap-1" title="Buka WhatsApp jika pengiriman otomatis terkendala">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                         <span>Buka WA</span>
-                      </a>
+                      </a>`}
                     </td>
                   </tr>
                 `;
@@ -1887,6 +1903,19 @@
     const isPreviewMode = _isPreviewReadOnlyOmni(false);
     const isReadOnlyTrf = isAllBranchMode || isPreviewMode;
     const allList = _getTeleRefillList();
+    const _normWaDigits = (raw) => {
+      const d = String(raw || '').replace(/[^0-9]/g, '');
+      if (!d) return '';
+      if (d.startsWith('62')) return d;
+      if (d.startsWith('0')) return '62' + d.slice(1);
+      return '62' + d;
+    };
+    const optOutWaSet = new Set();
+    (((S() && S().AppState && S().AppState.crmKontak) || [])).forEach((c) => {
+      if (!c || String(c.status_aktif || '').trim().toUpperCase() !== 'OPT_OUT') return;
+      const d62 = _normWaDigits(c.no_wa_62 || c.no_wa_08 || c.no_wa);
+      if (d62) optOutWaSet.add(d62);
+    });
     const today = toWitaYmdCrm_(0);
     const todayMs = _parseWitaDateMsCrm(today);
 
@@ -2003,7 +2032,7 @@
               { id: 'H0', lbl: 'Habis Hari Ini (' + computed.filter(p => p.statusGroup === 'H0').length + ')', dot: 'bg-rose-500' },
               { id: 'OVERDUE', lbl: 'Terlewat (' + overdueCount + ')', dot: 'bg-red-600' },
               { id: 'AMAN', lbl: 'Aman (' + safeCount + ')', dot: 'bg-emerald-500' },
-              { id: 'INVALID', lbl: 'Jadwal Invalid (' + computed.filter(p => p.statusGroup === 'INVALID').length + ')', dot: 'bg-slate-500' }
+              { id: 'INVALID', lbl: 'Jadwal Invalid (' + computed.filter(p => p.statusGroup === 'INVALID').length + ')', dot: 'bg-slate-400' }
             ].map(f => `
               <button type="button" onclick="ONSViewsOmniCrm.setTeleRefillFilter('${f.id}')" class="ons-btn ${teleRefillFilterStatus === f.id ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-1.5 px-3 inline-flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full ${teleRefillFilterStatus === f.id ? 'bg-white' : f.dot} shrink-0"></span>
@@ -2068,11 +2097,13 @@
                   : (p.sisaHari === 0 ? 'hari ini' : (p.sisaHari < 0 ? 'beberapa hari lalu' : ('dalam ' + p.sisaHari + ' hari lagi (tgl ' + p.tgl_habis + ')')));
                 const reminderMsg = 'Halo Ibu/Bpk ' + p.nama_pasien + ', salam sehat dari ' + usahaNama + '. Berdasarkan pemantauan apotek kami, persediaan obat rutin Anda (' + p.nama_obat + ' - ' + p.aturan_pakai + ') diperkirakan habis ' + timingText + '. Mohon jangan lewatkan jadwal kontrol dan penyiapan obat kembali agar kondisi kesehatan tetap optimal. Kami siap membantu penyiapan obat Anda langsung di apotek. Terima kasih.';
                 const waUrl = waHref(p.no_wa, reminderMsg);
+                const pWaDigits = _normWaDigits(p.no_wa);
+                const isOptOutTrf = Boolean(pWaDigits && optOutWaSet.has(pWaDigits));
 
                 return `
                   <tr>
                     <td>
-                      <div class="font-bold text-xs text-slate-900 dark:text-slate-100">${S().esc(p.nama_pasien)}</div>
+                      <div class="font-bold text-xs text-slate-900 dark:text-slate-100">${S().esc(p.nama_pasien)}${isOptOutTrf ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-xs font-bold">OPT-OUT</span>' : ''}</div>
                       <div class="text-xs font-mono-num text-slate-500">${S().esc(p.no_wa)} &bull; <span class="text-teal-700 dark:text-teal-300 font-semibold">${S().esc(p.status_prb || 'Rutin')}</span></div>
                     </td>
                     <td>
@@ -2086,10 +2117,12 @@
                     </td>
                     <td class="text-right">
                       <div class="flex items-center justify-end gap-1.5">
-                        <a href="${S().esc(waUrl)}" target="_blank" rel="noopener" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 shadow-sm inline-flex items-center gap-1" title="Kirim Pesan WhatsApp Personal">
+                        ${isOptOutTrf
+                          ? `<button type="button" disabled class="ons-btn ons-btn-ghost text-xs py-1 px-2.5 opacity-50 cursor-not-allowed inline-flex items-center gap-1" title="Pasien telah memilih Opt-Out dari pesan WhatsApp"><span>Opt-Out WA</span></button>`
+                          : `<a href="${S().esc(waUrl)}" target="_blank" rel="noopener noreferrer" class="ons-btn ons-btn-emerald text-xs py-1 px-2.5 shadow-sm inline-flex items-center gap-1" title="Kirim Pesan WhatsApp Personal">
                           <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
                           <span>Kirim WA H-3</span>
-                        </a>
+                        </a>`}
                         <button type="button" onclick="ONSViewsOmniCrm.renewTeleRefill('${S().escJs(p.id)}')" ${isReadOnlyTrf ? 'disabled' : ''} class="ons-btn ons-btn-ghost text-xs py-1 px-2 ${isReadOnlyTrf ? 'opacity-50 cursor-not-allowed' : ''}" title="${isPreviewMode ? 'Nonaktif saat Pratinjau Backup Lokal' : 'Catat Penebusan Baru (+30 Hari)'}">+30 Hari</button>
                         <button type="button" onclick="ONSViewsOmniCrm.deleteTeleRefill('${S().escJs(p.id)}')" ${isReadOnlyTrf ? 'disabled' : ''} aria-label="Hapus Pasien Terapi Rutin" class="ons-btn ons-btn-danger text-xs py-1 px-2 ${isReadOnlyTrf ? 'opacity-50 cursor-not-allowed' : ''}" title="${isPreviewMode ? 'Nonaktif saat Pratinjau Backup Lokal' : 'Hapus'}">&times;</button>
                       </div>
@@ -2485,7 +2518,7 @@
       document.querySelectorAll('#blastManualListWrap a[data-wa-phone]').forEach((a) => {
         const nama = a.getAttribute('data-wa-name') || 'Pasien';
         const phone = a.getAttribute('data-wa-phone') || '';
-        const msg = rawTpl.replace(/\{nama\}/gi, nama);
+        const msg = rawTpl.replace(/\{nama\}/gi, () => nama);
         a.href = waHref(phone, msg);
       });
     },

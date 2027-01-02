@@ -183,8 +183,8 @@
       }
     }
 
-    // 4. Named months: "15 Agu 2028", "15-Agu-2028" or "Sep 2028"
-    m = s.match(/\b(?:(\d{1,2})(?:\s*[- ]\s*|\s+))?([A-Za-z]{3,9})[-\s,]+(20\d{2}|\d{2})\b/);
+    // 4. Named months: "15 Agu 2028", "15-Agu-2028", "15/SEP/2028" or "Sep 2028"
+    m = s.match(/\b(?:(\d{1,2})(?:\s*[-\/ ]\s*|\s+))?([A-Za-z]{3,9})[-\/\s,]+(20\d{2}|\d{2})\b/);
     if (m) {
       const mo = MONTH_MAP[m[2].toLowerCase()];
       if (mo) {
@@ -200,15 +200,22 @@
       }
     }
 
-    // 5. MM/YYYY or MM-YYYY
-    m = s.match(/\b(\d{1,2})[-\/](20\d{2})\b/);
+    // 4b. YYYY-MM / YYYY/MM / YYYY.MM
+    m = s.match(/\b(20\d{2})[-\/.](0?[1-9]|1[0-2])\b/);
+    if (m) {
+      const y = Number(m[1]), mo = Number(m[2]);
+      if (y >= 2020 && y <= 2045 && mo >= 1 && mo <= 12) return `${y}-${pad2(mo)}-${lastDayOfMonth(y, mo)}`;
+    }
+
+    // 5. MM/YYYY, MM-YYYY or MM.YYYY
+    m = s.match(/\b(\d{1,2})[-\/.](20\d{2})\b/);
     if (m) {
       const mo = Number(m[1]), y = Number(m[2]);
       if (mo >= 1 && mo <= 12 && y >= 2020 && y <= 2045) return `${y}-${pad2(mo)}-${lastDayOfMonth(y, mo)}`;
     }
 
-    // 6. MM/YY (farmasi ED cetak kemasan: e.g., ED 09/28 atau bare 09/28)
-    m = s.match(/(?:ED|EXP|KADALUARSA)[:.\s-]*(\d{1,2})[-\/](\d{2})\b/i) || s.match(/\b(0?[1-9]|1[0-2])[-\/](2[4-9]|[3-4]\d)\b/);
+    // 6. MM/YY, MM-YY or MM.YY (farmasi ED cetak kemasan: e.g., ED 09/28, 09.28 atau bare 09/28)
+    m = s.match(/(?:ED|EXP|KADALUARSA)[:.\s-]*(\d{1,2})[-\/.](\d{2})\b/i) || s.match(/\b(0?[1-9]|1[0-2])[-\/.](2[4-9]|[3-4]\d)\b/);
     if (m) {
       const mo = Number(m[1]), yy = Number(m[2]);
       if (mo >= 1 && mo <= 12 && yy >= 24 && yy <= 45) return `${2000 + yy}-${pad2(mo)}-${lastDayOfMonth(2000 + yy, mo)}`;
@@ -755,7 +762,7 @@
 
     // 1. Tanggal Kadaluarsa (ED)
     let tglEd = '';
-    const edTagged = cleanChunk.match(/(?:ED|EXP(?:\.?\s*DATE)?|KADALUARSA|EXPIRY)\s*[:.#-]?\s*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.](?:20)?\d{2}|\d{1,2}[-\/]\d{2,4}|(?:\d{1,2}\s+)?[A-Za-z]{3,9}[-\s]+20\d{2})/i);
+    const edTagged = cleanChunk.match(/(?:ED|EXP(?:\.?\s*DATE)?|KADALUARSA|EXPIRY)\s*[:.#-]?\s*(\d{4}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.](?:20)?\d{2}|\d{4}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{2,4}|(?:\d{1,2}[-\/\s]+)?[A-Za-z]{3,9}[-\/\s]+(?:20)?\d{2})/i);
     if (edTagged) tglEd = normalizeDateStr(edTagged[1]);
     if (!tglEd) {
       const anyDates = cleanChunk.match(/\b(?:20\d{2}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.]20\d{2})\b/g) || [];
@@ -842,10 +849,19 @@
 
     // 4. Ekstrak Harga Beli / HPP per unit dasar
     // Bersihkan tanggal, batch & qty agar angka pada tanggal tidak terbaca sebagai rupiah
-    let moneyScope = cleanChunk
+    let moneyScope = edTagged ? cleanChunk.replace(edTagged[0], ' ') : cleanChunk;
+    moneyScope = moneyScope
       .replace(/\b(?:20\d{2}[-\/.]\d{1,2}[-\/.]\d{1,2}|\d{1,2}[-\/.]\d{1,2}[-\/.](?:20)?\d{2})\b/g, ' ')
-      .replace(/\b(?:0?[1-9]|1[0-2])[-\/](?:20\d{2}|2[4-9]|[3-4]\d)\b/g, ' ')
-      .replace(/\b\d+\s*(?:mg|ml|mcg|gr)\b/gi, ' ');
+      .replace(/\b(?:20\d{2}[-\/.](?:0?[1-9]|1[0-2])|(?:0?[1-9]|1[0-2])[-\/.](?:20\d{2}|2[4-9]|[3-4]\d))\b/g, ' ')
+      .replace(/\b(?:\d{1,2}[-\/\s]+)?(?:jan(?:uari|uary)?|feb(?:ruari|ruary)?|peb|mar(?:et|ch)?|apr(?:il)?|mei|may|jun(?:i|e)?|jul(?:i|y)?|agu(?:stus)?|ags|aug(?:ust)?|sep(?:t(?:ember)?)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?|nop|des(?:ember)?|dec(?:ember)?)[-\/\s,]+(?:20)?\d{2}\b/gi, ' ')
+      .replace(/\b\d+(?:[.,]\d+)?\s*(?:mcg|mg|ml|gr|g|iu)\b/gi, ' ');
+    if (matchedObat && matchedObat.kode_kfa) {
+      const kfaStr = String(matchedObat.kode_kfa).trim();
+      if (kfaStr.length >= 3) {
+        const escKfa = kfaStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        moneyScope = moneyScope.replace(new RegExp('\\b' + escKfa + '\\b', 'gi'), ' ');
+      }
+    }
     if (noBatch) {
       const escBatch = String(noBatch).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       moneyScope = moneyScope.replace(new RegExp(escBatch, 'gi'), ' ');
@@ -906,9 +922,11 @@
         hppUnit = Math.max(1, Math.round(one.val / multiplier));
         rawHppUnit = Math.max(1, Math.round(one.val));
       } else {
-        // Heuristik: jika nominalnya jauh lebih besar dibanding estimasi HPP * 1.6 (atau tagged TOTAL), anggap total baris
+        // Heuristik: bandingkan terhadap estimasi harga kemasan (refHpp * multiplier) vs total baris (rawQty * refHpp * multiplier)
         const refHpp = matchedObat ? Number(matchedObat.hpp_terakhir || matchedObat.hpp_avg || 1000) : 1000;
-        if (one.isTotalTagged || (qtyDasar > 1 && one.val >= refHpp * Math.max(2, qtyDasar * 0.45))) {
+        const estPack = refHpp * multiplier;
+        const estTotal = rawQty * estPack;
+        if (one.isTotalTagged || (rawQty > 1 && one.val >= Math.max(estPack * 1.5, estTotal * 0.65))) {
           hppUnit = Math.max(1, Math.round(one.val / qtyDasar));
           rawHppUnit = Math.max(1, Math.round(one.val / rawQty));
         } else {
