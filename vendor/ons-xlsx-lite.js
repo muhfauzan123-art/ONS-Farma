@@ -4,10 +4,37 @@
   const u16=(v,o)=>v.getUint16(o,true),u32=(v,o)=>v.getUint32(o,true);
   function decodeXml(s){return String(s??'').replace(/&#(x?[0-9a-f]+);|&(amp|lt|gt|quot|apos);/gi,(m,num,named)=>{if(num){const n=num[0].toLowerCase()==='x'?parseInt(num.slice(1),16):parseInt(num,10);return (Number.isFinite(n)&&n>=0&&n<=0x10FFFF)?String.fromCodePoint(n):'\uFFFD';}return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"}[named.toLowerCase()];});}
   function attr(src,name){const m=String(src).match(new RegExp('(?:^|\\s)'+name.replace(':','\\:')+'\\s*=\\s*["\\\']([^"\\\']*)["\\\']','i'));return m?decodeXml(m[1]):'';}
-  async function inflate(bytes){
+  const MAX_ENTRY_BYTES=50*1024*1024,MAX_TOTAL_BYTES=100*1024*1024,MAX_COL_INDEX=16383;
+  function sizeLimitErr(msg){const err=new Error(msg);err.code='XLSX_SIZE_LIMIT';return err;}
+  async function inflate(bytes,budget){
     if(typeof DecompressionStream==='undefined')throw new Error('Browser ini belum mendukung pembacaan XLSX offline. Gunakan CSV atau browser Chrome/Edge terbaru.');
     let last;
-    for(const format of ['deflate-raw','deflate']){try{return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format))).arrayBuffer());}catch(e){last=e;}}
+    for(const format of ['deflate-raw','deflate']){
+      let reader=null;
+      try{
+        reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format)).getReader();
+        const chunks=[];let entrySize=0;
+        while(true){
+          const step=await reader.read();
+          if(step.done)break;
+          const chunk=step.value;
+          entrySize+=chunk.byteLength;
+          if(entrySize>MAX_ENTRY_BYTES||((budget?budget.total:0)+entrySize)>MAX_TOTAL_BYTES){
+            try{await reader.cancel();}catch(_){}
+            throw sizeLimitErr('Ukuran isi file XLSX melebihi batas aman (maks 50 MB per bagian / 100 MB total).');
+          }
+          chunks.push(chunk);
+        }
+        const out=new Uint8Array(entrySize);let off=0;
+        for(const c of chunks){out.set(c,off);off+=c.byteLength;}
+        if(budget)budget.total+=entrySize;
+        return out;
+      }catch(e){
+        if(reader){try{await reader.cancel();}catch(_){}}
+        if(e&&e.code==='XLSX_SIZE_LIMIT')throw e;
+        last=e;
+      }
+    }
     throw last||new Error('Data XLSX terkompresi tidak dapat dibaca.');
   }
   async function unzip(buffer){
@@ -33,10 +60,10 @@
       const compressed=bytes.slice(start,start+size);
       entries.set(name,{method,compressed});p+=46+nameLen+extraLen+commentLen;
     }
-    const cache=new Map();
-    return async name=>{name=String(name).replace(/^\//,'');if(cache.has(name))return cache.get(name);const e=entries.get(name);if(!e)return null;const data=e.method===0?e.compressed:e.method===8?await inflate(e.compressed):(()=>{throw new Error('Metode kompresi XLSX tidak didukung.');})();const text=td.decode(data);cache.set(name,text);return text;};
+    const cache=new Map(),budget={total:0};
+    return async name=>{name=String(name).replace(/^\//,'');if(cache.has(name))return cache.get(name);const e=entries.get(name);if(!e)return null;let data;if(e.method===0){if(e.compressed.byteLength>MAX_ENTRY_BYTES||(budget.total+e.compressed.byteLength)>MAX_TOTAL_BYTES)throw sizeLimitErr('Ukuran isi file XLSX melebihi batas aman (maks 50 MB per bagian / 100 MB total).');budget.total+=e.compressed.byteLength;data=e.compressed;}else if(e.method===8){data=await inflate(e.compressed,budget);}else{throw new Error('Metode kompresi XLSX tidak didukung.');}const text=td.decode(data);cache.set(name,text);return text;};
   }
-  function colIndex(ref){const m=String(ref).match(/^([A-Z]+)/i);if(!m)return 0;let n=0;for(const ch of m[1].toUpperCase())n=n*26+ch.charCodeAt(0)-64;return n-1;}
+  function colIndex(ref){const m=String(ref).match(/^([A-Z]+)/i);if(!m)return 0;let n=0;for(const ch of m[1].toUpperCase()){n=n*26+ch.charCodeAt(0)-64;if(n-1>MAX_COL_INDEX)throw new Error('Indeks kolom XLSX melebihi batas Excel (maks 16384 kolom).');}return Math.max(0,n-1);}
   function extractText(src){
     const clean=String(src||'').replace(/<(?:\w+:)?rPh\b[^>]*?(?:\/\s*>|>[\s\S]*?<\/(?:\w+:)?rPh>)/gi,'');
     return [...clean.matchAll(/<(?:\w+:)?t\b[^>]*?(?:\/\s*>|>([\s\S]*?)<\/(?:\w+:)?t>)/gi)].map(x=>decodeXml(x[1]??'')).join('');
@@ -54,10 +81,11 @@
         const raw=(vm&&vm[1]!==undefined)?decodeXml(vm[1]):inline;
         if(type==='e'){value=raw&&raw.trim()?raw.trim():'#ERROR!';}
         else if(type==='s'){value=raw!==''?(shared[Number(raw)]??''):'';}
-        else if(type==='b'){value=raw==='1'?'TRUE':'FALSE';}
+        else if(type==='b'){value=(raw==='1'||String(raw).toLowerCase()==='true')?'TRUE':'FALSE';}
         else if(fm&&(!vm||(type!=='str'&&raw===''))){const fTxt=fm[1]!==undefined?decodeXml(fm[1]).trim():'';value=fTxt?(fTxt.startsWith('=')?fTxt:'='+fTxt):'=FORMULA';}
         else{value=raw;}
         const idx=ref?colIndex(ref):nextCol;
+        if(idx>MAX_COL_INDEX)throw new Error('Indeks kolom XLSX melebihi batas Excel (maks 16384 kolom).');
         row[idx]=value;nextCol=idx+1;
       }
       while(row.length&&row[row.length-1]===undefined)row.pop();for(let i=0;i<row.length;i++)if(row[i]===undefined)row[i]='';rows.push(row);
@@ -67,9 +95,9 @@
   function normalizeTarget(target){let raw=String(target||'').replace(/^\//,'');if(!raw.startsWith('xl/'))raw='xl/'+raw;const parts=raw.split('/'),out=[];for(const p of parts){if(!p||p==='.')continue;if(p==='..')out.pop();else out.push(p);}return out.join('/');}
   async function read(buffer){
     const get=await unzip(buffer),workbook=await get('xl/workbook.xml');if(!workbook)throw new Error('Workbook XLSX tidak ditemukan.');
-    const relXml=await get('xl/_rels/workbook.xml.rels')||'',rels={};for(const m of relXml.matchAll(/<(?:\w+:)?Relationship\b([^>]*?)\/?\s*>/gi))rels[attr(m[1],'Id')]=normalizeTarget(attr(m[1],'Target'));
+    const relXml=await get('xl/_rels/workbook.xml.rels')||'',rels=Object.create(null);for(const m of relXml.matchAll(/<(?:\w+:)?Relationship\b([^>]*?)\/?\s*>/gi)){const rIdMatch=m[1].match(/(?:^|\s)(?:\w+:)?id\s*=\s*["']([^"']*)["']/i);const relId=attr(m[1],'Id')||(rIdMatch?decodeXml(rIdMatch[1]):'');if(relId)rels[relId]=normalizeTarget(attr(m[1],'Target'));}
     const shared=parseShared(await get('xl/sharedStrings.xml'));
-    const sheets=[];for(const m of workbook.matchAll(/<(?:\w+:)?sheet\b([^>]*?)\/?\s*>/gi)){const name=attr(m[1],'name')||`Sheet ${sheets.length+1}`,rid=attr(m[1],'r:id'),path=rels[rid];if(path)sheets.push({name,rows:parseSheet(await get(path),shared)});}
+    const sheets=[];for(const m of workbook.matchAll(/<(?:\w+:)?sheet\b([^>]*?)\/?\s*>/gi)){const name=attr(m[1],'name')||`Sheet ${sheets.length+1}`,rid=attr(m[1],'r:id')||attr(m[1],'id'),path=rels[rid];if(path)sheets.push({name,rows:parseSheet(await get(path),shared)});}
     if(!sheets.length){let i=1;while(true){const xml=await get(`xl/worksheets/sheet${i}.xml`);if(!xml)break;sheets.push({name:`Sheet ${i}`,rows:parseSheet(xml,shared)});i++;}}
     return sheets;
   }

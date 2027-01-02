@@ -89,10 +89,12 @@
     }
 
     // 3. Partial fallback nama/kode produk aktif
+    const isPureNum = /^\d+$/.test(code);
+    const allowNamePartial = !isPureNum && code.length >= 4;
     const partial = activeList.find((o) =>
       String(o.barcode_ean || '').toLowerCase().includes(low) ||
       String(o.kode_kfa || '').toLowerCase().includes(low) ||
-      String(o.nama_dagang || '').toLowerCase().includes(low)
+      (allowNamePartial && String(o.nama_dagang || '').toLowerCase().includes(low))
     );
     if (partial) return { obat: partial, batch: null, matchedBy: 'PARTIAL', code };
 
@@ -394,7 +396,8 @@
         const svgBarcode = renderCode128SvgString(codeVal, 165, 36)
           || `<div style="font-family:monospace;font-weight:700;font-size:11px;border:1px solid #000;padding:3px 6px;">${S.esc(codeVal)}</div>`;
         for (let c = 0; c < copies; c++) {
-          cards.push(`<div class="ons-barcode-sticker" style="border:1px dashed #64748B;border-radius:8px;padding:7px 9px;background:#FFFFFF;color:#0F172A;display:flex;flex-direction:column;justify-content:space-between;gap:3px;page-break-inside:avoid;">
+          cards.push(`<div class="ons-barcode-sticker" style="border:1px dashed #64748B;border-radius:8px;padding:7px 9px;background:#FFFFFF;color:#0F172A;display:inline-block;vertical-align:top;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid;">
+            <div style="display:flex;flex-direction:column;justify-content:space-between;gap:3px;">
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:9px;font-weight:700;color:#475569;">
               <span>${S.esc(storeShort)}</span>
               ${showRak ? `<span>${S.esc(o.rak_lokasi || 'RAK')}</span>` : ''}
@@ -405,6 +408,7 @@
               <span>${S.esc(codeVal)}</span>
               ${showPrice ? `<span style="color:#0050CA;">${S.rp(o.harga_umum)}/${S.esc(o.satuan_dasar || 'Tab')}</span>` : ''}
             </div>
+            </div>
           </div>`);
         }
       });
@@ -412,7 +416,7 @@
       const zone = document.getElementById('onsBarcodePrintPreview');
       if (zone) {
         zone.innerHTML = cards.length
-          ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;">${cards.join('')}</div>`
+          ? `<div class="ons-barcode-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;">${cards.join('')}</div>`
           : '<div class="text-center py-6 text-xs text-slate-500">Pilih minimal 1 salinan stiker di atas.</div>';
       }
     };
@@ -425,7 +429,8 @@
     global.__printBarcodeStickersNow = () => {
       const zone = document.getElementById('onsBarcodePrintPreview');
       if (!zone) return;
-      S.printHtmlZone(`<div style="padding:10px;font-family:Inter,Arial,sans-serif;">${zone.innerHTML}</div>`);
+      const printStyle = '<style>@page{margin:8mm;}@media print{body{margin:0;padding:0;background:#fff;}} .ons-barcode-grid{display:block !important;font-size:0;} .ons-barcode-sticker{display:inline-block !important;vertical-align:top;width:190px;margin:4px;box-sizing:border-box;break-inside:avoid !important;page-break-inside:avoid !important;}</style>';
+      S.printHtmlZone(`${printStyle}<div style="padding:4px;font-family:Inter,Arial,sans-serif;">${zone.innerHTML}</div>`);
     };
 
     S.openModal(`<div class="p-6 space-y-4 text-xs">

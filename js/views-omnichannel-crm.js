@@ -482,6 +482,11 @@
     const curIdx = flowOrder.indexOf(normCurStatus);
     const selesaiIdx = flowOrder.indexOf('SELESAI');
     const nextSuggested = (curIdx >= 0 && curIdx < selesaiIdx) ? flowOrder[curIdx + 1] : (normCurStatus || flowOrder[0]);
+    const isTerminalCur = normCurStatus === 'SELESAI' || normCurStatus === 'BATAL';
+    const curRoleOmni = (S() && typeof S().getRole === 'function')
+      ? S().getRole()
+      : String(((S() && S().AppState && S().AppState.user) || {}).role || '');
+    const isSupOmni = curRoleOmni === 'Pemilik' || curRoleOmni === 'APJ';
     const metodeLabel = !_isPickupKurir(ord.kurir) ? ('Kirim (' + S().esc(ord.kurir) + ')') : 'Ambil di Apotek';
     S().openModal(`<div class="p-6 space-y-4 text-sm">
       <div class="flex justify-between items-center">
@@ -494,16 +499,20 @@
       </div>
       <div>
         <label class="text-xs font-bold block mb-1">Status Baru</label>
-        <select id="updOmStatus" class="ons-select w-full">
+        <select id="updOmStatus" class="ons-select w-full" data-cur-status="${S().esc(normCurStatus)}" ${isTerminalCur && !isSupOmni ? 'disabled' : ''}>
           ${flowOrder.map((st) => `<option value="${st}" ${st === nextSuggested ? 'selected' : ''}>${st.replace(/_/g, ' ')}</option>`).join('')}
         </select>
       </div>
+      ${isTerminalCur ? (isSupOmni ? `<div>
+        <label class="text-xs font-bold block mb-1 text-amber-700 dark:text-amber-300">Alasan Membuka / Mengubah Status ${S().esc(normCurStatus)} *</label>
+        <textarea id="updOmAlasan" rows="2" class="ons-textarea w-full text-xs" placeholder="Wajib diisi jika status diubah dari ${S().esc(normCurStatus)} (audit Pemilik/APJ)..."></textarea>
+      </div>` : `<div class="p-2.5 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">Status pesanan sudah final (<b>${S().esc(normCurStatus)}</b>). Hanya Pemilik atau APJ yang berwenang membuka kembali pesanan ini.</div>`) : ''}
       <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
         <input id="updOmSendWa" type="checkbox" checked class="w-4 h-4"/> Antrikan Notifikasi Update Status ke WhatsApp Pelanggan
       </label>
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="ONSStore.closeModal()" class="ons-btn ons-btn-ghost text-xs">Batal</button>
-        <button onclick="ONSViewsOmniCrm.submitUpdateOmni('${S().escJs(ord.id_order)}')" class="ons-btn ons-btn-emerald text-xs">Simpan Status</button>
+        <button onclick="ONSViewsOmniCrm.submitUpdateOmni('${S().escJs(ord.id_order)}')" ${isTerminalCur && !isSupOmni ? 'disabled' : ''} class="ons-btn ons-btn-emerald text-xs ${isTerminalCur && !isSupOmni ? 'opacity-50 cursor-not-allowed' : ''}">Simpan Status</button>
       </div>
     </div>`, '500px');
   }
@@ -513,13 +522,35 @@
     return withOmniLock('submitUpdateOmni:' + idOrder, async () => {
       _setOmniBtnsBusy('submitUpdateOmni', true);
       try {
+        const ord = (S().AppState.omnichannelOrders || []).find((x) => x.id_order === idOrder);
+        const curSt = _normalizeOmniStatus((ord && ord.status_order) || ((document.getElementById('updOmStatus') || {}).getAttribute && document.getElementById('updOmStatus').getAttribute('data-cur-status')) || '');
         const stBaru = (document.getElementById('updOmStatus') || {}).value || '';
+        const normNext = _normalizeOmniStatus(stBaru);
+        const alasanEl = document.getElementById('updOmAlasan');
+        const alasan = String((alasanEl && alasanEl.value) || '').trim();
+        const isReopeningTerminal = (curSt === 'SELESAI' || curSt === 'BATAL') && normNext !== curSt;
+        if (isReopeningTerminal) {
+          const curRoleOmni = (S() && typeof S().getRole === 'function')
+            ? S().getRole()
+            : String(((S() && S().AppState && S().AppState.user) || {}).role || '');
+          if (curRoleOmni !== 'Pemilik' && curRoleOmni !== 'APJ') {
+            global.toast('Akses ditolak: hanya Pemilik/APJ yang dapat mengubah status pesanan ' + curSt + '.', 'err');
+            return;
+          }
+          if (!alasan) {
+            global.toast('Alasan wajib diisi untuk mengubah status pesanan yang sudah ' + curSt + '.', 'err');
+            if (alasanEl && typeof alasanEl.focus === 'function') alasanEl.focus();
+            return;
+          }
+        }
         if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi: Perbarui status pesanan menjadi "' + stBaru + '"?'))) return;
-        const res = await API().callApi('omni.updateStatus', {
+        const payload = {
           id_order: idOrder,
           status_order: document.getElementById('updOmStatus')?.value || stBaru,
           kirim_wa: Boolean(document.getElementById('updOmSendWa')?.checked)
-        }, { isWrite: true });
+        };
+        if (alasan) payload.alasan = alasan;
+        const res = await API().callApi('omni.updateStatus', payload, { isWrite: true });
         const arr = S().AppState.omnichannelOrders || [];
         const idx = arr.findIndex((x) => x.id_order === idOrder);
         if (idx >= 0 && res && res.item) arr[idx] = res.item;
@@ -1971,7 +2002,8 @@
               { id: 'H3', lbl: 'Segera Habis H-3 (' + computed.filter(p => p.statusGroup === 'H3').length + ')', dot: 'bg-amber-500' },
               { id: 'H0', lbl: 'Habis Hari Ini (' + computed.filter(p => p.statusGroup === 'H0').length + ')', dot: 'bg-rose-500' },
               { id: 'OVERDUE', lbl: 'Terlewat (' + overdueCount + ')', dot: 'bg-red-600' },
-              { id: 'AMAN', lbl: 'Aman (' + safeCount + ')', dot: 'bg-emerald-500' }
+              { id: 'AMAN', lbl: 'Aman (' + safeCount + ')', dot: 'bg-emerald-500' },
+              { id: 'INVALID', lbl: 'Jadwal Invalid (' + computed.filter(p => p.statusGroup === 'INVALID').length + ')', dot: 'bg-slate-500' }
             ].map(f => `
               <button type="button" onclick="ONSViewsOmniCrm.setTeleRefillFilter('${f.id}')" class="ons-btn ${teleRefillFilterStatus === f.id ? 'ons-btn-primary' : 'ons-btn-ghost'} text-xs py-1.5 px-3 inline-flex items-center gap-1.5">
                 <span class="w-2 h-2 rounded-full ${teleRefillFilterStatus === f.id ? 'bg-white' : f.dot} shrink-0"></span>

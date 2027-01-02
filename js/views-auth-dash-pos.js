@@ -182,8 +182,8 @@
         const rawLogo = pApotek.logo_usaha_url || usahaLogo;
         const safeMedia = S().normalizeMediaUrl ? S().normalizeMediaUrl(rawLogo) : rawLogo;
         const logoUrl = (S().safeUrl && S().safeUrl(safeMedia)) || './icons/ons-farma-app-icon.png';
-        const waNum = pApotek.wa_usaha || pApotek.wa_admin || pApotek.telepon_usaha || prof.wa_usaha || '628110000990';
-        const waKonsul = S().buildWaUrl ? S().buildWaUrl(waNum, `Halo Apoteker ${namaApotek}, saya pasien Nota ${notaNo} ingin konsultasi aturan pakai obat.`) : ('https://wa.me/?text=' + encodeURIComponent(`Halo Apoteker ${namaApotek}, saya ingin konsultasi Nota ${notaNo}`));
+        const waNum = pApotek.wa_usaha || pApotek.wa_admin || pApotek.telepon_usaha || prof.wa_usaha || '';
+        const waKonsul = (waNum && S().buildWaUrl) ? S().buildWaUrl(waNum, `Halo Apoteker ${namaApotek}, saya pasien Nota ${notaNo} ingin konsultasi aturan pakai obat.`) : '';
 
         const grandTot = Number(trx.TOTAL != null ? trx.TOTAL : (trx.grand_total != null ? trx.grand_total : totParam));
         const subTot = Number(trx.SUBTOTAL != null ? trx.SUBTOTAL : (trx.subtotal != null ? trx.subtotal : grandTot));
@@ -337,10 +337,10 @@
 
             <!-- Tombol Aksi Pasien -->
             <div class="no-print grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <a href="${S().esc(waKonsul)}" target="_blank" rel="noopener" class="ons-btn ons-pub-wa-btn text-white text-xs font-bold py-2.5 px-3 rounded-xl text-center shadow flex items-center justify-center gap-1.5" style="background:linear-gradient(135deg, #047857 0%, #065F46 100%);">
+              ${waKonsul ? `<a href="${S().esc(waKonsul)}" target="_blank" rel="noopener" class="ons-btn ons-pub-wa-btn text-white text-xs font-bold py-2.5 px-3 rounded-xl text-center shadow flex items-center justify-center gap-1.5" style="background:linear-gradient(135deg, #047857 0%, #065F46 100%);">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
                 <span>Konsultasi Apoteker (WA)</span>
-              </a>
+              </a>` : `<span class="ons-btn ons-btn-ghost text-xs font-semibold py-2.5 px-3 rounded-xl text-center opacity-60 cursor-not-allowed border border-slate-300 dark:border-slate-700">WA Apotek Belum Diatur</span>`}
               <button type="button" onclick="window.print()" class="ons-btn ons-btn-ghost ons-pub-print-btn text-xs font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 <span>Cetak / Simpan PDF</span>
@@ -465,9 +465,9 @@
       const pubCabang = (search.get('cabang') || search.get('branch') || '').trim() || defaultPubCabang;
       const pubCartStorageKey = 'ons_pub_cart_v1__' + pubCabang;
       const shortUsaha = String(usahaNama || 'ONS Farma').replace(/^Apotek\s+/i, '');
-      const waInitNum = String(prof.wa_usaha || '628110000990').replace(/[^0-9]/g, '');
-      const waConsultInit = S().buildWaUrl ? S().buildWaUrl(waInitNum, `Halo Apoteker ${usahaNama}, saya ingin konsultasi keluhan & ketersediaan obat.`) : 'https://wa.me/';
-      const waResepInit = S().buildWaUrl ? S().buildWaUrl(waInitNum, `Halo Apoteker ${usahaNama}, saya ingin menebus resep dokter. Berikut saya lampirkan foto resepnya:`) : 'https://wa.me/';
+      const waInitNum = String(prof.wa_usaha || '').replace(/[^0-9]/g, '');
+      const waConsultInit = (waInitNum && S().buildWaUrl) ? S().buildWaUrl(waInitNum, `Halo Apoteker ${usahaNama}, saya ingin konsultasi keluhan & ketersediaan obat.`) : '';
+      const waResepInit = (waInitNum && S().buildWaUrl) ? S().buildWaUrl(waInitNum, `Halo Apoteker ${usahaNama}, saya ingin menebus resep dokter. Berikut saya lampirkan foto resepnya:`) : '';
 
       const safeGetLs = (k, fallback) => {
         try {
@@ -523,7 +523,7 @@
                 <button type="button" onclick="window.clearPublicSearch()" title="Bersihkan Pencarian" aria-label="Bersihkan Pencarian" class="absolute right-1.5 text-xs px-1 opacity-60 hover:opacity-100">&times;</button>
               </div>
               <button type="button" onclick="window.openPublicTrackModal()" class="ons-btn ons-btn-ghost text-xs py-2">Lacak Pesanan${savedRecent.length ? ` <span class="ml-1 px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-bold">${savedRecent.length}</span>` : ''}</button>
-              <a id="pubKatConsultWa" target="_blank" rel="noopener" href="${S().esc(waConsultInit)}" class="ons-btn ons-btn-emerald text-xs py-2">Tanya Apoteker (WA)</a>
+              <a id="pubKatConsultWa" target="_blank" rel="noopener" ${waConsultInit ? `href="${S().esc(waConsultInit)}"` : 'aria-disabled="true"'} class="ons-btn ons-btn-emerald text-xs py-2${waConsultInit ? '' : ' hidden'}">Tanya Apoteker (WA)</a>
               <button type="button" id="pubDarkBtn" onclick="window.togglePublicDarkMode()" class="ons-btn ons-btn-ghost text-xs py-2 px-2.5" title="Ganti Tema Terang / Malam">${S().AppState.darkMode ? 'Terang' : 'Malam'}</button>
               <a href="./index.html" class="ons-btn ons-btn-ghost text-xs py-2">Login Staf</a>
             </div>
@@ -542,7 +542,7 @@
                 <div id="pubKatHoursLine" class="text-xs" style="color:var(--ons-text-soft)">SIA: ${S().esc(prof.no_sia || '-')} &bull; SIPA: ${S().esc(prof.sipa_pemilik || '-')} &bull; ${S().esc(prof.jam_operasional || 'Senin - Minggu 07.00 - 22.00 WITA')}</div>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <a id="pubKatResepWaCta" target="_blank" rel="noopener" href="${S().esc(waResepInit)}" class="ons-btn ons-btn-emerald text-xs py-2 px-3.5 font-bold">Tebus Resep</a>
+                <a id="pubKatResepWaCta" target="_blank" rel="noopener" ${waResepInit ? `href="${S().esc(waResepInit)}"` : 'aria-disabled="true"'} class="ons-btn ons-btn-emerald text-xs py-2 px-3.5 font-bold${waResepInit ? '' : ' hidden'}">Tebus Resep</a>
                 <button type="button" onclick="window.openPublicTrackModal()" class="ons-btn ons-btn-ghost text-xs py-2 px-3.5 font-semibold border" style="border-color:var(--ons-border)">Lacak Pesanan</button>
                 <button type="button" onclick="window.copyPublicStoreUrl()" class="ons-btn ons-btn-ghost text-xs py-2 px-2.5" title="Salin Link Etalase">Salin Link</button>
               </div>
@@ -652,7 +652,7 @@
         cabang: pubCabang,
         nama: usahaNama,
         alamat: prof.alamat_usaha || '',
-        wa_admin: waInitNum || '628110000990',
+        wa_admin: waInitNum || '',
         nama_pemilik: prof.nama_pemilik || 'Apoteker Penanggung Jawab',
         sipa_pemilik: prof.sipa_pemilik || '',
         no_sia: prof.no_sia || '',
@@ -788,7 +788,7 @@
         global._pubCart.forEach((c, idx) => { cartMap[c.id_obat] = { qty: c.qty, idx }; });
 
         g.innerHTML = items.length ? items.map((o) => {
-          const askWa = S().buildWaUrl ? S().buildWaUrl(ap.wa_admin || '628110000990', `Halo Apoteker ${ap.nama || usahaNama}, saya mau tanya ketersediaan / dosis obat: ${o.nama_dagang} (${o.zat_aktif}).`) : 'https://wa.me/';
+          const askWa = (ap.wa_admin && S().buildWaUrl) ? S().buildWaUrl(ap.wa_admin, `Halo Apoteker ${ap.nama || usahaNama}, saya mau tanya ketersediaan / dosis obat: ${o.nama_dagang} (${o.zat_aktif}).`) : '';
           const stok = Number(o.stok_tersedia || 0);
           const gol = String(o.golongan_bpom || 'BEBAS').toUpperCase();
           const butuhResep = Boolean(o.butuh_resep || ['KERAS', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].includes(gol));
@@ -817,7 +817,7 @@
               <div class="flex items-center gap-1 shrink-0">
                 <button type="button" onclick="window.openPublicProductModal('${S().escJs(o.id_obat)}')" class="ons-btn ons-btn-ghost text-xs py-1.5 px-2" title="Lihat Detail Obat &amp; Aturan Aman">Detail</button>
                 ${stok <= 0
-                  ? `<a target="_blank" rel="noopener" href="${S().esc(askWa)}" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5">Tanya Restok</a>`
+                  ? (askWa ? `<a target="_blank" rel="noopener" href="${S().esc(askWa)}" class="ons-btn ons-btn-emerald text-xs py-1.5 px-2.5">Tanya Restok</a>` : `<span class="ons-btn ons-btn-ghost text-xs py-1.5 px-2.5 opacity-60 cursor-not-allowed">Stok Habis</span>`)
                   : (inCart
                     ? `<div class="flex items-center gap-1 rounded-lg border px-1 py-0.5" style="border-color:var(--ons-border);background:var(--ons-bg-subtle)">
                         <button type="button" onclick="window.stepPublicCartQty(${inCart.idx}, -1)" class="ons-btn ons-btn-ghost text-xs px-2 py-0.5 min-h-0 h-7">-</button>
@@ -833,7 +833,7 @@
           <p class="text-xs" style="color:var(--ons-text-soft)">Coba kata kunci lain atau tanyakan ketersediaan langsung ke Apoteker kami via WhatsApp.</p>
           <div class="flex justify-center gap-2 pt-1">
             <button type="button" onclick="window.setPublicCatalogFilter('SEMUA');window.setPublicCategoryPill('SEMUA');window.clearPublicSearch();" class="ons-btn ons-btn-ghost text-xs">Reset Filter</button>
-            <a target="_blank" rel="noopener" href="${S().esc(waConsultInit)}" class="ons-btn ons-btn-emerald text-xs">Tanya Apoteker (WA)</a>
+            ${(ap.wa_admin && S().buildWaUrl) ? `<a target="_blank" rel="noopener" href="${S().esc(S().buildWaUrl(ap.wa_admin, `Halo Apoteker ${ap.nama || usahaNama}, saya ingin konsultasi keluhan & ketersediaan obat.`))}" class="ons-btn ons-btn-emerald text-xs">Tanya Apoteker (WA)</a>` : (waConsultInit ? `<a target="_blank" rel="noopener" href="${S().esc(waConsultInit)}" class="ons-btn ons-btn-emerald text-xs">Tanya Apoteker (WA)</a>` : '')}
           </div>
         </div>`;
       };
@@ -842,7 +842,7 @@
         const ob = global._pubCatalogItems.find((x) => x.id_obat === idObat);
         if (!ob) return;
         const ap = global._pubApotekMeta || {};
-        const askWa = S().buildWaUrl ? S().buildWaUrl(ap.wa_admin || '628110000990', `Halo Apoteker ${ap.nama || usahaNama}, saya ingin tanya dosis/aturan pakai obat: ${ob.nama_dagang} (${ob.zat_aktif}).`) : 'https://wa.me/';
+        const askWa = (ap.wa_admin && S().buildWaUrl) ? S().buildWaUrl(ap.wa_admin, `Halo Apoteker ${ap.nama || usahaNama}, saya ingin tanya dosis/aturan pakai obat: ${ob.nama_dagang} (${ob.zat_aktif}).`) : '';
         const gol = String(ob.golongan_bpom || 'BEBAS').toUpperCase();
         const butuhResep = Boolean(ob.butuh_resep || ['KERAS', 'PREKURSOR', 'OOT', 'PSIKOTROPIKA', 'NARKOTIKA'].includes(gol));
         const bpomExplain = gol.includes('BEBAS') && !gol.includes('TERBATAS')
@@ -887,8 +887,8 @@
             <div class="flex flex-wrap items-center gap-2 pt-1">
               ${stok > 0
                 ? `<button type="button" onclick="window.addToPublicCart('${S().escJs(ob.id_obat)}');window.ONSStore.closeModal();" class="ons-btn ons-btn-primary flex-1 py-2.5 font-bold">${existing ? ('Tambah Lagi (' + existing.qty + ' di keranjang)') : '+ Tambah ke Keranjang'}</button>`
-                : `<a target="_blank" rel="noopener" href="${S().esc(askWa)}" class="ons-btn ons-btn-emerald flex-1 py-2.5 font-bold text-center">Tanya Jadwal Restok via WA</a>`}
-              <a target="_blank" rel="noopener" href="${S().esc(askWa)}" class="ons-btn ons-btn-ghost py-2.5 font-semibold">Tanya Apoteker</a>
+                : (askWa ? `<a target="_blank" rel="noopener" href="${S().esc(askWa)}" class="ons-btn ons-btn-emerald flex-1 py-2.5 font-bold text-center">Tanya Jadwal Restok via WA</a>` : `<span class="ons-btn ons-btn-ghost flex-1 py-2.5 font-semibold text-center opacity-60 cursor-not-allowed">Stok Kosong (WA Belum Diatur)</span>`)}
+              ${askWa ? `<a target="_blank" rel="noopener" href="${S().esc(askWa)}" class="ons-btn ons-btn-ghost py-2.5 font-semibold">Tanya Apoteker</a>` : ''}
             </div>
           </div>`, { mode: 'spotlight', maxWidth: '540px' });
       };
@@ -1045,7 +1045,7 @@
           const o = res && res.order;
           if (!o) throw new Error('Data pesanan tidak tersedia.');
           const { stOrder, meta: stMeta, steps, curIdx } = _getOmniTrackProgress(o);
-          const askStatusWa = S().buildWaUrl ? S().buildWaUrl(ap.wa_admin || '628110000990', `Halo Apoteker ${ap.nama || usahaNama}, saya ingin menanyakan progres pesanan *${o.no_order}*.`) : 'https://wa.me/';
+          const askStatusWa = (ap.wa_admin && S().buildWaUrl) ? S().buildWaUrl(ap.wa_admin, `Halo Apoteker ${ap.nama || usahaNama}, saya ingin menanyakan progres pesanan *${o.no_order}*.`) : '';
           box.innerHTML = `
             <div class="p-3.5 rounded-xl border space-y-3" style="background:var(--ons-bg-subtle);border-color:var(--ons-border)">
               <div class="flex items-center justify-between gap-2">
@@ -1069,14 +1069,14 @@
               </div>
               <div class="flex flex-wrap gap-2">
                 ${o.no_invoice_pos ? `<a href="./index.html?nota=${encodeURIComponent(o.no_invoice_pos)}&sig=${encodeURIComponent(o.struk_sig || '')}&tot=${Number(o.total_estimasi || 0)}" class="ons-btn ons-btn-primary flex-1 text-center py-2 font-bold">Lihat Nota Digital</a>` : ''}
-                <a target="_blank" rel="noopener" href="${S().esc(askStatusWa)}" class="ons-btn ons-btn-emerald flex-1 text-center py-2 font-bold">Tanya Status via WA</a>
+                ${askStatusWa ? `<a target="_blank" rel="noopener" href="${S().esc(askStatusWa)}" class="ons-btn ons-btn-emerald flex-1 text-center py-2 font-bold">Tanya Status via WA</a>` : ''}
               </div>
             </div>`;
         } catch (err) {
-          const askStatusWa = S().buildWaUrl ? S().buildWaUrl(ap.wa_admin || '628110000990', `Halo Apoteker ${ap.nama || usahaNama}, saya ingin cek status pesanan *${noOrd}*.`) : 'https://wa.me/';
+          const askStatusWa = (ap.wa_admin && S().buildWaUrl) ? S().buildWaUrl(ap.wa_admin, `Halo Apoteker ${ap.nama || usahaNama}, saya ingin cek status pesanan *${noOrd}*.`) : '';
           box.innerHTML = `<div class="p-3 rounded-xl border border-red-500/40 bg-red-500/10 space-y-2">
             <div class="font-semibold text-red-600">${S().esc(err.message)}</div>
-            <a target="_blank" rel="noopener" href="${S().esc(askStatusWa)}" class="ons-btn ons-btn-emerald w-full text-center py-2 font-bold">Cek Manual ke WhatsApp Apoteker</a>
+            ${askStatusWa ? `<a target="_blank" rel="noopener" href="${S().esc(askStatusWa)}" class="ons-btn ons-btn-emerald w-full text-center py-2 font-bold">Cek Manual ke WhatsApp Apoteker</a>` : `<div class="text-[11px] opacity-75">Nomor WhatsApp apotek belum dikonfigurasi.</div>`}
           </div>`;
         }
       };
@@ -1131,7 +1131,8 @@
             hasRx ? '_*Pesanan memuat Obat Keras: mohon verifikasi foto resep dokter bersama Apoteker._' : '',
             catatanRaw ? `Catatan: ${catatanRaw}` : ''
           ].filter(Boolean).join('\n');
-          const waOrderUrl = S().buildWaUrl ? S().buildWaUrl(ap.wa_admin || prof.wa_usaha || '628110000990', waSummary) : 'https://wa.me/';
+          const waOrderNum = ap.wa_admin || prof.wa_usaha || '';
+          const waOrderUrl = (waOrderNum && S().buildWaUrl) ? S().buildWaUrl(waOrderNum, waSummary) : '';
           const box = document.getElementById('pubOrderSuccessBox');
           if (box) {
             box.classList.remove('hidden');
@@ -1139,7 +1140,7 @@
               <div>Tim Farmasi ${S().esc(ap.nama || usahaNama)} siap menyiapkan obat untuk diambil di apotek. Total: <b>${S().rp(finalTotal)}</b></div>
               ${hasRx ? '<div class="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">Mohon lampirkan foto resep dokter di chat WhatsApp untuk verifikasi APJ.</div>' : ''}
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
-                <a target="_blank" rel="noopener" href="${S().esc(waOrderUrl)}" class="ons-btn ons-btn-emerald py-2 font-bold text-center">Kirim Rincian ke WhatsApp Apotek (Gratis)</a>
+                ${waOrderUrl ? `<a target="_blank" rel="noopener" href="${S().esc(waOrderUrl)}" class="ons-btn ons-btn-emerald py-2 font-bold text-center">Kirim Rincian ke WhatsApp Apotek (Gratis)</a>` : `<span class="ons-btn ons-btn-ghost py-2 text-center opacity-70 cursor-not-allowed">WA Apotek Belum Diatur</span>`}
                 <button type="button" onclick="window.openPublicTrackModal('${S().escJs(res.no_order)}','${S().escJs(wa)}')" class="ons-btn ons-btn-ghost py-2 font-bold">Lacak Status Pesanan</button>
               </div>`;
           }
@@ -1200,6 +1201,7 @@
           if (cartChanged) {
             global._pubCart = reconciledCart;
             global.renderPublicCartUi();
+            if (typeof global.toast === 'function') global.toast('Keranjang diperbarui sesuai stok & harga terbaru.', 'warn');
           }
         }
         if (res && res.apotek) {
@@ -1228,10 +1230,26 @@
             openEl.innerHTML = liveOpen ? 'BUKA &bull; ONLINE OPEN' : 'PRE-ORDER WA';
           }
           if (waTopEl && S().buildWaUrl) {
-            waTopEl.href = S().buildWaUrl(ap.wa_admin || '628110000990', `Halo Apoteker ${ap.nama || usahaNama}, saya ingin konsultasi keluhan & ketersediaan obat.`);
+            if (ap.wa_admin) {
+              waTopEl.href = S().buildWaUrl(ap.wa_admin, `Halo Apoteker ${ap.nama || usahaNama}, saya ingin konsultasi keluhan & ketersediaan obat.`);
+              waTopEl.removeAttribute('aria-disabled');
+              waTopEl.classList.remove('hidden');
+            } else {
+              waTopEl.removeAttribute('href');
+              waTopEl.setAttribute('aria-disabled', 'true');
+              waTopEl.classList.add('hidden');
+            }
           }
           if (waRxEl && S().buildWaUrl) {
-            waRxEl.href = S().buildWaUrl(ap.wa_admin || '628110000990', `Halo Apoteker ${ap.nama || usahaNama}, saya ingin menebus resep dokter. Berikut saya lampirkan foto resepnya:`);
+            if (ap.wa_admin) {
+              waRxEl.href = S().buildWaUrl(ap.wa_admin, `Halo Apoteker ${ap.nama || usahaNama}, saya ingin menebus resep dokter. Berikut saya lampirkan foto resepnya:`);
+              waRxEl.removeAttribute('aria-disabled');
+              waRxEl.classList.remove('hidden');
+            } else {
+              waRxEl.removeAttribute('href');
+              waRxEl.setAttribute('aria-disabled', 'true');
+              waRxEl.classList.add('hidden');
+            }
           }
         }
         renderCategoryPills();
@@ -1456,7 +1474,7 @@
     const timeInfo = _formatLoginTimeWita(nowDt);
     const isDark = !!(S().AppState && S().AppState.darkMode);
     const gasConfigured = !!(global.ONS_CONFIG && global.ONS_CONFIG.GAS_URL && global.ONS_CONFIG.GAS_URL.indexOf('GANTI_DENGAN_ID') === -1);
-    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.196.0';
+    const appVer = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.197.0';
     const multiBranch = !!(S().isMultiBranchEnabled && S().isMultiBranchEnabled());
     const branches = (S().getActiveBranches && S().getActiveBranches()) || ['ONS-01'];
 
@@ -3907,7 +3925,7 @@
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <span>Pusat Kendali &amp; Status Sistem</span>
               </h3>
-              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.196.0')} STABLE</span>
+              <span class="badge-bpom bpom-bebas font-mono-num text-[10px]">v${S().esc((global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.197.0')} STABLE</span>
             </div>
             <div class="text-[11px] leading-relaxed space-y-1.5" style="color:var(--ons-text-soft)">
               <div class="flex items-center justify-between gap-2 py-1 border-b" style="border-color:var(--ons-border)">
@@ -8696,7 +8714,12 @@
   };
 
   global.posAddFirstMatch = () => {
-    const rawQ = String(S().AppState.posSearchQ || '').trim();
+    if (_posSearchDebounceTimer) {
+      clearTimeout(_posSearchDebounceTimer);
+      _posSearchDebounceTimer = null;
+    }
+    const inpLive = document.getElementById('posSearchInput');
+    const rawQ = String(S().AppState.posSearchQ || (inpLive && inpLive.value) || '').trim();
     if (!rawQ) return;
     const q = rawQ.toLowerCase();
     let targetOb = null;
@@ -10885,6 +10908,7 @@
   };
 
   global.openPosVoidReturnModal = async (noInvoice, nominal) => {
+    if (_posVoidSubmitting) return;
     _activeVoidRequestId = 'VOID-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
     _activeVoidRequestFp = '';
     const st = S().AppState;
@@ -12228,7 +12252,7 @@
         return;
       }
     }
-    const res = await API().flushOfflineQueue(ephemeralPin ? { supervisorPin: ephemeralPin } : undefined);
+    const res = await API().flushOfflineQueue(ephemeralPin ? { supervisorPin: ephemeralPin, manual: true } : { manual: true });
     ephemeralPin = '';
     if (res && res.error) {
       global.toast('Gagal menyinkronkan antrean offline: ' + String(res.error), 'err');

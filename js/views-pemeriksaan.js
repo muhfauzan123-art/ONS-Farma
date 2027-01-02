@@ -440,8 +440,8 @@
     if (!r) return '';
     if (r.id_member && String(r.id_member).trim()) return 'MBR:' + String(r.id_member).trim().toUpperCase();
     const wa = S().normalizeWa62 ? S().normalizeWa62(r.no_wa) : '';
-    if (wa) return 'WA:' + wa;
     const nm = String(r.nama_pasien || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (wa) return nm ? ('WA:' + wa + '|NM:' + nm) : ('WA:' + wa);
     return nm ? ('NM:' + nm) : '';
   }
 

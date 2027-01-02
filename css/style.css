@@ -3173,7 +3173,7 @@ html.dark .ons-pos-ledger {
 }
 
 /* ==========================================================================
-   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.196.0)
+   W-01 LOGIN PORTAL — CALM EXECUTIVE ENTERPRISE SAAS (v18.197.0)
    ========================================================================== */
 .ons-login-stage {
   position: relative;
@@ -12763,7 +12763,7 @@ html.dark .ons-dosage-card-form {
 }
 
 /* ==========================================================================
-   v18.196.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
+   v18.197.0 APP-WIDE TAILWIND RESPONSIVE UTILITY POLYFILLS
    ========================================================================== */
 .items-stretch { align-items: stretch; }
 @media (min-width: 640px) {
@@ -12802,7 +12802,7 @@ html.dark .ons-dosage-card-form {
   .\32xl\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
-/* v18.196.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
+/* v18.197.0 ENTERPRISE SAAS VISUAL COMFORT, COLOR & MOBILE ERGONOMICS */
 
 /* 1. Primary CTA vs Deep Navy Active Tab (Sidebar Untouched) */
 :is(#mainViewSlot, .ons-modal-box) .ons-btn-primary {
@@ -13672,7 +13672,7 @@ html.dark .ons-pos-hist-rekap-tile {
 }
 
 /* ==========================================================================
-   v18.196.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
+   v18.197.0 DROPDOWN PORTAL ALIASES, SP EDIT/ZOOM & MOBILE TAP POLISH
    ========================================================================== */
 .ons-dd-item {
   width: 100%;
@@ -14644,12 +14644,12 @@ html:not(.dark) .ons-auth-live-lbl { color: #DBEAFE; }
 
 /* Micro-text floor for the whole app shell (topbar, catalog, login). Thermal/print/A4 previews keep their scale. */
 @media screen {
-  #appRoot .text-\[9px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
-  #appRoot .text-\[9\.5px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
-  #appRoot .text-\[10px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
-  #appRoot .text-\[10\.5px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
-  #appRoot .text-\[11px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
-  #appRoot .text-\[11\.5px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *) {
+  #appRoot .text-\[9px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, .ons-etiket-box, .ons-etiket-box *, .ons-kop-paper, .ons-kop-paper *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+  #appRoot .text-\[9\.5px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, .ons-etiket-box, .ons-etiket-box *, .ons-kop-paper, .ons-kop-paper *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+  #appRoot .text-\[10px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, .ons-etiket-box, .ons-etiket-box *, .ons-kop-paper, .ons-kop-paper *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+  #appRoot .text-\[10\.5px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, .ons-etiket-box, .ons-etiket-box *, .ons-kop-paper, .ons-kop-paper *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+  #appRoot .text-\[11px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, .ons-etiket-box, .ons-etiket-box *, .ons-kop-paper, .ons-kop-paper *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *),
+  #appRoot .text-\[11\.5px\]:not(.ons-barcode-sticker, .ons-barcode-sticker *, .ons-shelf-talker, .ons-shelf-talker *, .ons-thermal-paper, .ons-thermal-paper *, .ons-thermal-paper-box, .ons-thermal-paper-box *, .ons-etiket-box, .ons-etiket-box *, .ons-kop-paper, .ons-kop-paper *, #spA4PaperSheet, #spA4PaperSheet *, .ons-suhu-a4-sheet, .ons-suhu-a4-sheet *) {
     font-size: 12px !important;
     line-height: 1.4 !important;
   }
@@ -14828,4 +14828,18 @@ html.dark .ons-ws-modal :is(.ons-ws-header, .ons-ws-topbar) {
 html.dark .ons-modal-box :is(.ons-ws-header, .ons-ws-topbar) :is(h1, h2, h3):not(.text-red-700):not(.text-red-600):not(.text-rose-700):not(.text-rose-600),
 html.dark .ons-ws-modal :is(.ons-ws-header, .ons-ws-topbar) :is(h1, h2, h3):not(.text-red-700):not(.text-red-600):not(.text-rose-700):not(.text-rose-600) {
   color: #93C5FD !important;
+}
+.ons-modal-box :is(.ons-ws-header, .ons-ws-topbar).is-danger,
+.ons-ws-modal :is(.ons-ws-header, .ons-ws-topbar).is-danger {
+  background: #FFF1F2 !important;
+  border-bottom-color: #FECDD3 !important;
+}
+html.dark .ons-modal-box :is(.ons-ws-header, .ons-ws-topbar).is-danger,
+html.dark .ons-ws-modal :is(.ons-ws-header, .ons-ws-topbar).is-danger {
+  background: rgba(136, 19, 55, 0.28) !important;
+  border-bottom-color: rgba(251, 113, 133, 0.34) !important;
+}
+html.dark .ons-modal-box :is(.ons-ws-header, .ons-ws-topbar).is-danger :is(h1, h2, h3),
+html.dark .ons-ws-modal :is(.ons-ws-header, .ons-ws-topbar).is-danger :is(h1, h2, h3) {
+  color: #FDA4AF !important;
 }

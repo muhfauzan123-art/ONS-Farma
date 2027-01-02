@@ -1019,8 +1019,9 @@
 
   function ceilToStep(val, step) {
     const n = Math.ceil(Number(val || 0));
-    if (!step || step <= 1) return Math.max(0, n);
-    return Math.max(step, Math.ceil(n / step) * step);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    if (!step || step <= 1) return n;
+    return Math.ceil(n / step) * step;
   }
 
   // ==========================
@@ -1058,7 +1059,9 @@
     const hargaUmum = hargaJual1;
 
     const marginRp = hargaJual1 - hppRef;
-    const marginPct = hargaJual1 > 0 ? Math.round(((marginRp) / hargaJual1) * 1000) / 10 : -100;
+    const marginPct = hargaJual1 > 0
+      ? Math.round(((marginRp) / hargaJual1) * 1000) / 10
+      : (hppRef === 0 ? null : -100);
     const markupPct = hppRef > 0 ? Math.round(((marginRp) / hppRef) * 1000) / 10 : 0;
 
     const targetRatio = Math.min(0.85, Math.max(0.05, targetPct / 100));
@@ -1088,7 +1091,7 @@
       label = 'SARAN NAIK (< Target ' + targetPct + '%)';
       tone = 'bpom-prekursor';
       needsAction = true;
-    } else if (isAlerted && marginPct < targetPct + 4) {
+    } else if (isAlerted && marginPct !== null && marginPct < targetPct + 4) {
       status = 'PANTAU';
       label = 'PANTAU (HPP Naik, Margin Tipis)';
       tone = 'bpom-keras';
@@ -1181,7 +1184,12 @@
       const ra = rank[a.calc.status] !== undefined ? rank[a.calc.status] : 9;
       const rb = rank[b.calc.status] !== undefined ? rank[b.calc.status] : 9;
       if (ra !== rb) return ra - rb;
-      return a.calc.marginPct - b.calc.marginPct;
+      const ma = a.calc.marginPct;
+      const mb = b.calc.marginPct;
+      if (ma === null && mb === null) return 0;
+      if (ma === null) return 1;
+      if (mb === null) return -1;
+      return ma - mb;
     });
 
     const needAdjustItems = evaluated.filter((x) => x.calc.needsAction && x.calc.saranUmum > x.calc.hargaUmum);
@@ -1224,13 +1232,13 @@
       <div class="ons-card p-4 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b" style="border-color:var(--ons-border)">
           <div class="flex flex-wrap items-center gap-2 text-xs">
-            <span class="font-bold">Target Margin Laba:</span>
+            <span class="font-bold">Target Gross Margin (dari Harga Jual):</span>
             ${[15, 20, 25, 30, 35].map((pct) => `<button type="button" onclick="window.setPriceTargetMargin(${pct})" class="px-2.5 py-1 rounded-lg font-bold border transition-all ${priceTargetMargin === pct ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-300 dark:border-slate-600'}">${pct}%</button>`).join('')}
-            <input type="number" min="1" max="85" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0" value="${priceTargetMargin}" onchange="window.setPriceTargetMargin(this.value)" title="Target Margin % Custom"/>
+            <input type="number" min="1" max="85" class="ons-input w-20 text-xs font-mono-num py-1 min-h-0" value="${priceTargetMargin}" onchange="window.setPriceTargetMargin(this.value)" title="Target Gross Margin % Custom"/>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
-            <select class="ons-select text-xs w-full sm:w-48" onchange="window.setPriceHppBasis(this.value)" aria-label="Basis HPP">
-              <option value="LAST" ${priceHppBasis === 'LAST' ? 'selected' : ''}>Basis: HPP Terakhir Faktur</option>
+            <select class="ons-select text-xs w-full sm:w-52" onchange="window.setPriceHppBasis(this.value)" aria-label="Basis HPP">
+              <option value="LAST" ${priceHppBasis === 'LAST' ? 'selected' : ''}>Basis: HPP Terakhir Faktur (Default)</option>
               <option value="AVG" ${priceHppBasis === 'AVG' ? 'selected' : ''}>Basis: HPP Rata-Rata</option>
             </select>
             <select class="ons-select text-xs w-full sm:w-44" onchange="window.setPriceRoundStep(this.value)" aria-label="Pembulatan Harga">
@@ -1302,8 +1310,10 @@
                       ${calc.valid2 ? `<div class="text-xs text-emerald-600">${S().rp(calc.hargaJual2)} <span class="text-xs">/${S().esc(calc.sat2)}</span></div>` : ''}
                       ${calc.valid3 ? `<div class="text-xs text-indigo-600 dark:text-indigo-400">${S().rp(calc.hargaJual3)} <span class="text-xs">/${S().esc(calc.sat3)}</span></div>` : ''}
                       ${seeCost
-                        ? `<div class="text-xs ${calc.marginPct < priceTargetMargin ? 'text-red-600 font-bold' : 'text-emerald-600'}">Margin 1: ${calc.marginPct}%</div>`
-                        : `<div class="text-xs text-slate-400">Margin 1: *** Terbatas</div>`}
+                        ? (calc.marginPct === null
+                          ? `<div class="text-xs text-slate-400">Gross Margin 1: - (belum ada harga)</div>`
+                          : `<div class="text-xs ${calc.marginPct < priceTargetMargin ? 'text-red-600 font-bold' : 'text-emerald-600'}">Gross Margin 1: ${calc.marginPct}% &bull; Markup: ${calc.markupPct}%</div>`)
+                        : `<div class="text-xs text-slate-400">Gross Margin 1: *** Terbatas</div>`}
                     </td>
                     <td>
                       ${seeCost ? `
@@ -3445,7 +3455,7 @@
         const o = (S().AppState.masterObat || []).find((m) => m.id_obat === it.id_obat);
         const itemGol = o && typeof global.resolveObatJenisSp === 'function'
           ? global.resolveObatJenisSp(o)
-          : (it.jenis_sp || (typeof global.resolveObatJenisSp === 'function' && it.golongan_bpom ? global.resolveObatJenisSp(it) : 'REGULER'));
+          : (it.jenis_sp || (typeof global.resolveObatJenisSp === 'function' && it.golongan_bpom ? global.resolveObatJenisSp(it) : (it.golongan_bpom || 'REGULER')));
         if (itemGol !== spDraftGol) {
           throw new Error(`Pelanggaran Regulasi BPOM: Obat "${it.nama_dagang}" terdeteksi golongan ${itemGol}, TIDAK BOLEH dicampur ke dalam SP ${spDraftGol}. Harap hapus item tersebut dan terbitkan SP tersendiri.`);
         }
@@ -4639,12 +4649,14 @@
       cancelText: 'Tidak'
     });
     if (!confirmed) return;
-    const supPinBulk = await _promptSupervisorPinForSpPro(selectedList, 'Menghapus massal');
+    let supPinBulk = await _promptSupervisorPinForSpPro(selectedList, 'Menghapus massal');
     if (supPinBulk === null) return;
 
     let successCount = 0;
     let firstErrMsg = '';
-    for (const sp of selectedList) {
+    let retriedPin = false;
+    for (let idx = 0; idx < selectedList.length; ) {
+      const sp = selectedList[idx];
       try {
         const delPayload = { id_sp: sp.id_sp };
         if (supPinBulk) delPayload.supervisor_pin = supPinBulk;
@@ -4652,9 +4664,25 @@
         spSelectedIds.delete(sp.id_sp);
         spPreviewBatchIds = spPreviewBatchIds.filter((bid) => bid !== sp.id_sp);
         successCount++;
+        idx++;
       } catch (err) {
-        if (!firstErrMsg) firstErrMsg = (err && err.message) ? String(err.message) : String(err || 'Gagal hapus');
+        const errMsg = (err && err.message) ? String(err.message) : String(err || 'Gagal hapus');
+        const errStatus = Number((err && (err.status || err.httpStatus)) || 0);
+        if (!firstErrMsg) firstErrMsg = errMsg;
         console.error('Failed to delete SP:', sp.id_sp, err);
+        const isPinErr = /pin\b/i.test(errMsg) && !/nonaktif|terkunci|blokir/i.test(errMsg);
+        const isAuthErr = isPinErr || errStatus === 401 || errStatus === 403 || /akses ditolak|otorisasi|unauthorized|sesi.*habis|token.*tidak valid/i.test(errMsg);
+        if (isPinErr && supPinBulk && !retriedPin && typeof window.onsPromptDialog === 'function') {
+          retriedPin = true;
+          const retryAns = await _promptSupervisorPinForSpPro(selectedList.slice(idx), 'PIN salah — coba ulang hapus massal');
+          const cleanRetry = retryAns === null ? '' : String(retryAns).trim();
+          if (cleanRetry && cleanRetry !== supPinBulk) {
+            supPinBulk = cleanRetry;
+            continue;
+          }
+        }
+        if (isAuthErr) break;
+        idx++;
       }
     }
     const delTone = successCount === 0 ? 'err' : (successCount < selectedList.length ? 'warn' : 'ok');
@@ -4857,9 +4885,14 @@
       return false;
     }
     const parsedPrice = _parseValidPricePro(val);
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0 || (['harga_jual_1', 'harga_umum'].includes(field) && parsedPrice <= 0)) {
+    const oTier = (S().AppState.masterObat || []).find((m) => m.id_obat === idObat);
+    const calcTier = oTier ? computePriceDecision(oTier) : null;
+    const isActiveTier2 = Boolean(calcTier && calcTier.valid2 && (field === 'harga_jual_2' || field === 'harga_sedang'));
+    const isActiveTier3 = Boolean(calcTier && calcTier.valid3 && (field === 'harga_jual_3' || field === 'harga_besar'));
+    const mustBePositive = ['harga_jual_1', 'harga_umum'].includes(field) || isActiveTier2 || isActiveTier3;
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0 || (mustBePositive && parsedPrice <= 0)) {
       _restorePriceDraftInputDom(idObat, field, inputEl);
-      if (typeof global.toast === 'function') global.toast('Nominal harga harus berupa angka valid (> 0 untuk Harga 1).', 'err');
+      if (typeof global.toast === 'function') global.toast('Nominal harga harus berupa angka valid (> 0 untuk Harga 1 dan satuan bertingkat aktif).', 'err');
       return false;
     }
     if (!priceDraftEdits[idObat]) priceDraftEdits[idObat] = {};
@@ -4963,11 +4996,17 @@
         h3 = Math.max(Number(calc.hargaJual3 || 0), Number(calc.saranHarga3 || 0), scaledH3, h2, h1);
       }
     }
-    if (!Number.isFinite(h1) || h1 <= 0 || !Number.isFinite(h2) || h2 < 0 || !Number.isFinite(h3) || h3 < 0) {
-      if (typeof global.toast === 'function') global.toast('Nominal harga jual harus berupa angka valid (> 0 untuk Harga 1).', 'err');
+    if (!Number.isFinite(h1) || h1 <= 0 || !Number.isFinite(h2) || h2 < 0 || (calc.valid2 && h2 <= 0) || !Number.isFinite(h3) || h3 < 0 || (calc.valid3 && h3 <= 0)) {
+      if (typeof global.toast === 'function') global.toast('Nominal harga jual harus berupa angka valid (> 0 untuk Harga 1 dan satuan bertingkat aktif).', 'err');
       return false;
     }
-    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perubahan Harga:\nPerbarui harga jual obat "' + o.nama_dagang + '" (' + calc.sat1 + ') menjadi ' + S().rp(h1) + '?'))) return;
+    const isBelowHpp = Number(calc.hppRef || 0) > 0 && h1 < Number(calc.hppRef || 0);
+    if (isBelowHpp && typeof window.onsConfirmAction !== 'function') {
+      if (typeof global.toast === 'function') global.toast(`Peringatan: Harga jual baru (${S().rp(h1)}) di bawah HPP (${S().rp(calc.hppRef)}). Diperlukan konfirmasi untuk menyimpan rugi.`, 'warn');
+      return false;
+    }
+    const belowHppWarn = isBelowHpp ? `\n\nPERINGATAN RUGI: Harga jual baru (${S().rp(h1)}) di BAWAH HPP (${S().rp(calc.hppRef)}). Lanjutkan simpan rugi?` : '';
+    if (typeof window.onsConfirmAction === 'function' && !(await window.onsConfirmAction('Konfirmasi Perubahan Harga:\nPerbarui harga jual obat "' + o.nama_dagang + '" (' + calc.sat1 + ') menjadi ' + S().rp(h1) + '?' + belowHppWarn))) return;
     const payload = {
       id_obat: idObat,
       harga_jual_1: h1,

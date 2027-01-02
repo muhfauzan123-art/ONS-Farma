@@ -11,10 +11,19 @@
     codes.forEach((code,index)=>{checksum+=code*(index+1);});
     return BARS[104]+codes.map(code=>BARS[code]).join('')+BARS[checksum%103]+BARS[106];
   }
+  function normOpts(options={}){
+    const rw=Number(options.width),rh=Number(options.height),rm=options.margin===undefined||options.margin===null||options.margin===''?3:Number(options.margin),rf=Number(options.fontSize);
+    return {
+      moduleWidth:Number.isFinite(rw)&&rw>0?rw:1.5,
+      height:Number.isFinite(rh)&&rh>0?rh:38,
+      margin:Number.isFinite(rm)&&rm>=0?rm:3,
+      fontSize:Number.isFinite(rf)&&rf>0?rf:11
+    };
+  }
   function render(target,value,options={}){
     const el=typeof target==='string'?document.querySelector(target):target;
     if(!el) throw new Error('Elemen barcode tidak ditemukan.');
-    const bits=encode(value), moduleWidth=Number(options.width)||1.5, height=Number(options.height)||38, margin=Number(options.margin??3), fontSize=Number(options.fontSize)||11;
+    const bits=encode(value),{moduleWidth,height,margin,fontSize}=normOpts(options);
     const quiet=10, totalModules=bits.length+quiet*2, width=totalModules*moduleWidth+margin*2, textHeight=options.displayValue===false?0:fontSize+5;
     el.setAttribute('xmlns','http://www.w3.org/2000/svg'); el.setAttribute('viewBox',`0 0 ${width} ${height+textHeight+margin*2}`); el.setAttribute('role','img'); el.setAttribute('aria-label',`Barcode ${value}`); el.innerHTML='';
     const ns='http://www.w3.org/2000/svg';
@@ -25,7 +34,7 @@
   }
   function toSvg(value,options={}){
     const text=String(value??'');
-    const bits=encode(text), moduleWidth=Number(options.width)||1.5, height=Number(options.height)||38, margin=Number(options.margin??3), fontSize=Number(options.fontSize)||11;
+    const bits=encode(text),{moduleWidth,height,margin,fontSize}=normOpts(options);
     const quiet=10, totalModules=bits.length+quiet*2, width=totalModules*moduleWidth+margin*2, textHeight=options.displayValue===false?0:fontSize+5, totalH=height+textHeight+margin*2;
     const escAttr=(s)=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const rects=[]; let i=0; while(i<bits.length){if(bits[i]==='1'){let j=i+1;while(j<bits.length&&bits[j]==='1')j++;rects.push(`<rect x="${margin+(quiet+i)*moduleWidth}" y="${margin}" width="${(j-i)*moduleWidth}" height="${height}" fill="#000"/>`);i=j;}else i++;}

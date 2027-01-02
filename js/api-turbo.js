@@ -527,7 +527,7 @@
   async function callApi(action, data, opts) {
     const o = opts || {};
     const actName = String(action || '').trim();
-    const _previewWriteActionRe = /^(auth\.(logoutAll|changeCredentials)|pos\.(checkout|voidReturn|syncOfflineQueue)|kasir\.(openShift|closeShift|arusKas)|shift\.(open|close)|stok\.(addBatch|saveOpname|opnameSave|adjustStock|recallBatch)|obat\.(save|delete|bulkImport|updateBatch|updatePrices)|pengadaan\.(spSave|spDelete|spApprove|fakturSave|fakturCancel|returBar)|sp\.(save|cancel|delete)|pbf\.(save|delete)|finance\.(saveJurnal|payHutangPbf|transferKas|lockPeriod)|piutang\.pay|billing\.(gen|genBatch|generate|submitProof|verify|cancel|ubahNominal|reminderRun)|discount\.(save|delete)|konsinyasi\.(settle|returnUnsold)|cabang\.(transferSend|transferReceive)|pemeriksaan\.(save|delete|markWaSent|waSent)|klinis\.(save|erxApprove)|resep\.copySave|member\.(save|delete)|dokter\.(save|delete)|users?\.(save|delete|changeCredentials)|profil\.save|settings\.(save|saveSecret)|struk\.saveTemplate|coldchain\.log|doc\.(scanTemplate|createDraft|approve|signAndIssue|deleteDraft)|omni\.(save|updateStatus)|crm\.(save|sync|toggleOptOut|blastWa|optOut)|notif\.processQueue|audit\.saveChecklist|sync\.saveSharedState|db\.auditAndRepair|backup\.driveSnapshot|system\.(factoryReset|drainQueue|seedStarterCatalog|setupTriggers)|migrasi\.run)$/i;
+    const _previewWriteActionRe = /^(auth\.(logoutAll|changeCredentials)|pos\.(checkout|voidReturn|syncOfflineQueue)|kasir\.(openShift|closeShift|arusKas)|shift\.(open|close)|stok\.(addBatch|saveOpname|opnameSave|adjustStock|recallBatch)|obat\.(save|delete|bulkImport|updateBatch|updatePrices)|pengadaan\.(spSave|spDelete|spApprove|fakturSave|fakturCancel|returBar)|sp\.(save|cancel|delete)|pbf\.(save|delete)|finance\.(saveJurnal|payHutangPbf|transferKas|lockPeriod)|piutang\.pay|billing\.(gen|genBatch|generate|submitProof|verify|verifyPayment|cancel|ubahNominal|reminderRun)|discount\.(save|delete)|konsinyasi\.(settle|returnUnsold)|cabang\.(transferSend|transferReceive)|pemeriksaan\.(save|delete|markWaSent|waSent)|klinis\.(save|erxApprove)|resep\.copySave|member\.(save|delete)|dokter\.(save|delete)|users?\.(save|delete|changeCredentials)|profil\.save|settings\.(save|saveSecret)|struk\.saveTemplate|coldchain\.log|doc\.(scanTemplate|createDraft|approve|signAndIssue|deleteDraft)|omni\.(save|updateStatus)|crm\.(save|sync|toggleOptOut|blastWa|optOut)|notif\.processQueue|audit\.saveChecklist|sync\.saveSharedState|db\.auditAndRepair|backup\.driveSnapshot|system\.(factoryReset|drainQueue|seedStarterCatalog|setupTriggers)|migrasi\.run)$/i;
     const _previewAllowedAuthPublicRe = /^(?:auth\.(?:login|logout|me|check|ping|erxLinkPreview|erxSubmitDoctor)|public\.trackOrder)$/i;
     const _isPreviewSubCallWrite = (c) => {
       if (!c || typeof c !== 'object') return false;
@@ -660,12 +660,31 @@
             redirect: 'follow'
           }, reqTimeoutMs);
 
-          const json = await resp.json();
+          let json;
+          try {
+            json = await resp.json();
+          } catch (parseErr) {
+            if (!(parseErr instanceof SyntaxError)) throw parseErr;
+            const httpErr = new Error(
+              resp && !resp.ok
+                ? `Server mengembalikan respons HTTP ${resp.status || 500} (bukan JSON). Coba lagi beberapa saat.`
+                : 'Respons server bukan format JSON yang valid (kemungkinan batas kuota atau halaman error HTML GAS).'
+            );
+            httpErr.code = (resp && resp.status) ? resp.status : 500;
+            httpErr.statusCode = httpErr.code;
+            throw httpErr;
+          }
+          if (resp && !resp.ok && (!json || json.ok === undefined)) {
+            const httpErr = new Error((json && json.error) || `Server mengembalikan error HTTP ${resp.status || 500}.`);
+            httpErr.code = (resp && resp.status) ? resp.status : 500;
+            httpErr.statusCode = httpErr.code;
+            throw httpErr;
+          }
           _lastLatencyMs = Math.round(performance.now() - t0);
           const doc = typeof document !== 'undefined' ? document : (global.document || null);
           const badge = doc && typeof doc.getElementById === 'function' ? doc.getElementById('apiLatencyBadge') : null;
           if (badge) {
-            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.196.0';
+            const verStr = (global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) ? ('v' + global.ONS_CONFIG.APP_VERSION) : 'v18.197.0';
             const hitTag = json.meta && json.meta.cached ? ' • CACHE' : (json.meta && json.meta.l1_hits ? (' • L1×' + json.meta.l1_hits) : '');
             badge.textContent = verStr + ' • ' + _lastLatencyMs + 'ms' + hitTag;
           }
@@ -781,7 +800,7 @@
     setSession(null);
     clearCachedReads();
     if (global._isScreenLocked && typeof global.logoutFromPinLock === 'function') {
-      global.logoutFromPinLock(msg);
+      global.logoutFromPinLock(msg, true);
       return;
     }
     if (typeof global.logoutUser === 'function') {
@@ -911,7 +930,7 @@
               }, batchCallOpts);
               const list = (batchRes && batchRes.calls) || [];
               const postSes = getSession();
-              const sameAuthScope = !batchHadToken || (Boolean(postSes && postSes.token) && _getCacheScopeTag() === batchScopeTag);
+              const sameAuthScope = !batchHadToken || (Boolean(postSes && postSes.token) && _getCacheScopeTag() === batchScopeTag && batchAuthEpoch === _sessionAuthEpoch);
               let sawUnauthorized = false;
               jobs.forEach((j, idx) => {
                 const r = list[idx];
@@ -1056,12 +1075,20 @@
       return { synced: 0, failed: 0 };
     }
     const supPin = (opts && opts.supervisorPin) ? String(opts.supervisorPin).trim() : '';
+    const isManual = Boolean(opts && (opts.manual || opts.includeExhausted));
+    const flushAuthEpoch = _sessionAuthEpoch;
+    const flushToken = sesNow.token;
     // v18.139: nota yang wajib otorisasi ulang supervisor TIDAK dikirim tanpa PIN supervisor —
     // tetap di antrean dan tidak menambah sync_attempts.
-    const sendable = snapshot.filter((it) => !(it && it.requires_supervisor_reauth && !supPin));
-    const skippedReauth = snapshot.length - sendable.length;
+    const sendable = snapshot.filter((it) => {
+      if (it && it.requires_supervisor_reauth && !supPin) return false;
+      if (!isManual && Number((it && it.sync_attempts) || 0) >= 5) return false;
+      return true;
+    });
+    const skippedReauth = snapshot.filter((it) => it && it.requires_supervisor_reauth && !supPin).length;
+    const skippedExhausted = isManual ? 0 : snapshot.filter((it) => !(it && it.requires_supervisor_reauth && !supPin) && Number((it && it.sync_attempts) || 0) >= 5).length;
     if (!sendable.length) {
-      return { synced: 0, failed: 0, skipped_reauth: skippedReauth };
+      return { synced: 0, failed: 0, skipped_reauth: skippedReauth, skipped_exhausted: skippedExhausted };
     }
     const sendItems = sendable.map((it) => {
       if (it && it.requires_supervisor_reauth && supPin) {
@@ -1069,10 +1096,17 @@
       }
       return it;
     });
+    const branches = Array.from(new Set(sendItems.map((it) => String((it && it._queued_branch) || '').trim()).filter(Boolean)));
+    const flushCallOpts = { isWrite: true, token: flushToken };
+    if (branches.length === 1) flushCallOpts.cabang_id = branches[0];
     const snapshotIds = new Set(sendable.map((it) => String(it.offline_sync_id)));
     _isFlushingOfflineQueue = true;
     try {
-      const res = await callApi('pos.syncOfflineQueue', { items: sendItems }, { isWrite: true });
+      const res = await callApi('pos.syncOfflineQueue', { items: sendItems }, flushCallOpts);
+      const postFlushSes = getSession();
+      if (_sessionAuthEpoch !== flushAuthEpoch || !postFlushSes || postFlushSes.token !== flushToken) {
+        return { synced: 0, failed: 0, skipped_auth_changed: true, skipped_reauth: skippedReauth, skipped_exhausted: skippedExhausted };
+      }
       // CRITICAL FIX: server mengembalikan hasil PER NOTA ({ synced: [{ offline_sync_id, ok, error }] }) tanpa throw bila 1 nota gagal.
       // Hanya nota ok:true yang boleh dihapus dari antrean; nota yang ditolak (stok kurang, PIN APJ, dll) TETAP disimpan + diberi catatan error.
       const results = Array.isArray(res && res.synced) ? res.synced : [];
@@ -1101,10 +1135,10 @@
         remainingQ.push(it);
       });
       try { _writeOfflineQueueSafe(remainingQ); } catch (wErr) {
-        return { synced: okIds.size, failed: 0, error: wErr.message, skipped_reauth: skippedReauth };
+        return { synced: okIds.size, failed: 0, error: wErr.message, skipped_reauth: skippedReauth, skipped_exhausted: skippedExhausted };
       }
       const errors = Object.keys(failedMap).map((id) => ({ offline_sync_id: id, error: failedMap[id] }));
-      return { synced: okIds.size, failed: errors.length, errors, skipped_reauth: skippedReauth };
+      return { synced: okIds.size, failed: errors.length, errors, skipped_reauth: skippedReauth, skipped_exhausted: skippedExhausted };
     } catch (e) {
       return { synced: 0, failed: 0, error: e.message };
     } finally {

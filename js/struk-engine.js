@@ -524,16 +524,61 @@
     return `<div id="thermalPaperRender" data-cols="${cols}" data-mm="${mm}" style="width:${maxWidthPx}px;max-width:100%;margin:0 auto;background:#ffffff;color:#0f172a;padding:14px 12px;border:1px solid #cbd5e1;border-top:3px solid #0050ca;border-radius:4px;box-shadow:0 10px 24px -14px rgba(15,23,42,0.28);font-family:'JetBrains Mono','Courier New',monospace;">${parts.join('')}</div>`;
   }
 
+  function wrapThermalLines(text, maxCols) {
+    const raw = String(text || '');
+    const lim = Math.max(4, Number(maxCols) || 32);
+    if (!raw) return [''];
+    if (raw.length <= lim) return [raw];
+    const words = raw.split(/\s+/);
+    const out = [];
+    let cur = '';
+    for (const w of words) {
+      if (!w) continue;
+      if (w.length > lim) {
+        if (cur) { out.push(cur); cur = ''; }
+        for (let i = 0; i < w.length; i += lim) {
+          const piece = w.slice(i, i + lim);
+          if (piece.length === lim && i + lim < w.length) out.push(piece);
+          else cur = piece;
+        }
+      } else {
+        const cand = cur ? (cur + ' ' + w) : w;
+        if (cand.length <= lim) cur = cand;
+        else { out.push(cur); cur = w; }
+      }
+    }
+    if (cur) out.push(cur);
+    return out.length ? out : [''];
+  }
+
+  function sanitizeEscPosText(s) {
+    let out = String(s || '')
+      .replace(/\u00D7/g, 'x')
+      .replace(/\u2022/g, '*')
+      .replace(/\u00B0/g, ' deg')
+      .replace(/[\u2013\u2014]/g, '-')
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/\u2264/g, '<=')
+      .replace(/\u2265/g, '>=')
+      .replace(/\u00BD/g, '1/2');
+    if (typeof out.normalize === 'function') {
+      out = out.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+    }
+    return out.replace(/[^\x20-\x7E\n]/g, ' ');
+  }
+
   function formatLrFixedLines(left, right, cols) {
     const l = String(left || '');
     const r = String(right || '');
-    if (!r) return [l];
-    if (l.length + 1 + r.length <= cols) {
-      return [l + ' '.repeat(cols - l.length - r.length) + r];
+    const lim = Math.max(4, Number(cols) || 32);
+    if (!r) return wrapThermalLines(l, lim);
+    if (l.length + 1 + r.length <= lim) {
+      return [l + ' '.repeat(lim - l.length - r.length) + r];
     }
-    // Jika gabungan melebihi lebar kertas thermal, bungkus rapi jadi 2 baris agar tidak terpotong di tengah kata
-    const padRight = r.length < cols ? (' '.repeat(cols - r.length) + r) : r;
-    return [l, padRight];
+    const leftLines = wrapThermalLines(l, lim);
+    const rightLines = wrapThermalLines(r, lim).map((rn) => (rn.length < lim ? (' '.repeat(lim - rn.length) + rn) : rn));
+    return leftLines.concat(rightLines);
   }
 
   function formatPlainText(templateText, data, lebarMm) {
@@ -546,10 +591,11 @@
       const p = parseLineDirective(raw);
       if (p.type === 'comment' || p.type === 'cut' || p.type === 'logo') continue;
       if (p.type === 'feed') { out.push(''); continue; }
+      const effCols = p.dbl ? Math.max(8, Math.floor(cols / 2)) : cols;
       if (p.type === 'hr') {
         out.push((p.char === '=' ? '=' : '-').repeat(cols));
       } else if (p.type === 'lr') {
-        formatLrFixedLines(p.left, p.right, cols).forEach((ln) => out.push(ln));
+        formatLrFixedLines(p.left, p.right, effCols).forEach((ln) => out.push(ln));
       } else if (p.type === 'box') {
         if (p.value) out.push('[ ' + p.value + ' ]');
       } else if (p.type === 'qr') {
@@ -559,14 +605,15 @@
         const bv = p.value || norm.NOTA || '';
         if (bv) out.push('Ref: ' + bv);
       } else if (p.text.trim()) {
-        if (p.align === 'center' && p.text.length < cols) {
-          const pad = Math.floor((cols - p.text.length) / 2);
-          out.push(' '.repeat(pad) + p.text);
-        } else if (p.align === 'right' && p.text.length < cols) {
-          out.push(' '.repeat(cols - p.text.length) + p.text);
-        } else {
-          out.push(p.text);
-        }
+        wrapThermalLines(p.text, effCols).forEach((ln) => {
+          if (p.align === 'center' && ln.length < effCols) {
+            out.push(' '.repeat(Math.floor((effCols - ln.length) / 2)) + ln);
+          } else if (p.align === 'right' && ln.length < effCols) {
+            out.push(' '.repeat(effCols - ln.length) + ln);
+          } else {
+            out.push(ln);
+          }
+        });
       }
     }
     return out.join('\n');
@@ -580,7 +627,7 @@
     const chunks = [];
     const enc = new TextEncoder();
     const pushBytes = (arr) => chunks.push(new Uint8Array(arr));
-    const pushStr = (s) => chunks.push(enc.encode(String(s || '').replace(/[^\x20-\x7E\n]/g, ' ')));
+    const pushStr = (s) => chunks.push(enc.encode(sanitizeEscPosText(s)));
 
     // ESC @ Init
     pushBytes([0x1B, 0x40]);
@@ -627,10 +674,10 @@
           }
         }
       } else if (p.type === 'bar') {
-        const bv = String(p.value || norm.NOTA || '').replace(/[^\x20-\x7E]/g, '').slice(0, 32);
+        const bv = sanitizeEscPosText(p.value || norm.NOTA || '').replace(/\n/g, '').slice(0, 32);
         pushBytes([0x1B, 0x61, 0x01, 0x1B, 0x45, 0x00, 0x1D, 0x21, 0x00]);
         if (bv) {
-          const codeB = '{B' + bv;
+          const codeB = '{B' + bv.replace(/\{/g, '{{');
           const bBytes = Array.from(enc.encode(codeB));
           pushBytes([0x1D, 0x48, 0x02, 0x1D, 0x68, 48, 0x1D, 0x77, 0x02, 0x1D, 0x6B, 0x49, bBytes.length]);
           pushBytes(bBytes);
@@ -643,8 +690,9 @@
         const alignByte = p.align === 'center' ? 0x01 : (p.align === 'right' ? 0x02 : 0x00);
         const boldByte = p.bold ? 0x01 : 0x00;
         const sizeByte = p.dbl ? 0x11 : (p.tall ? 0x01 : 0x00);
+        const effCols = p.dbl ? Math.max(8, Math.floor(cols / 2)) : cols;
         pushBytes([0x1B, 0x61, alignByte, 0x1B, 0x45, boldByte, 0x1D, 0x21, sizeByte]);
-        pushStr(p.text + '\n');
+        wrapThermalLines(sanitizeEscPosText(p.text), effCols).forEach((ln) => pushStr(ln + '\n'));
       }
     }
 

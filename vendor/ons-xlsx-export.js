@@ -37,7 +37,7 @@
     return concat([localBytes,centralBytes,eocd]);
   }
 
-  function xml(value){return String(value??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');}
+  function xml(value){return String(value??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');}
   function columnName(index){let result='';for(let n=index+1;n;n=Math.floor((n-1)/26))result=String.fromCharCode(65+(n-1)%26)+result;return result;}
   function cell(value,style=STYLE.DEFAULT,type,formula){return {v:value,s:style,t:type,f:formula};}
   function cellXml(value,rowIndex,colIndex){
@@ -48,10 +48,17 @@
       const valTag=(typeof c.v==='number'&&Number.isFinite(c.v))?`<v>${Number(c.v)}</v>`:'';
       return `<c r="${ref}"${style}><f>${xml(c.f)}</f>${valTag}</c>`;
     }
+    if(c.v instanceof Date&&!Number.isNaN(c.v.getTime())){
+      const serial=(c.v.getTime()-Date.UTC(1899,11,30))/86400000;
+      const dStyle=Number.isInteger(c.s)&&c.s>0?` s="${c.s}"`:` s="${STYLE.DATE}"`;
+      return `<c r="${ref}"${dStyle}><v>${serial}</v></c>`;
+    }
     if(c.t==='n'){const n=Number(c.v);if(Number.isFinite(n))return `<c r="${ref}"${style}><v>${n}</v></c>`;}
     else if(typeof c.v==='number'&&Number.isFinite(c.v))return `<c r="${ref}"${style}><v>${c.v}</v></c>`;
     if(c.t==='b'||typeof c.v==='boolean')return `<c r="${ref}"${style} t="b"><v>${c.v?1:0}</v></c>`;
-    return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xml(c.v)}</t></is></c>`;
+    let strVal=String(c.v);
+    if(/^[=+\-@\t\r]/.test(strVal)&&!/^[+-]?\d+(?:[.,]\d+)?$/.test(strVal.trim())&&strVal.trim()!=='-')strVal="'"+strVal;
+    return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xml(strVal)}</t></is></c>`;
   }
   function paneXml(freezeRows=0,freezeCols=0){
     if(!freezeRows&&!freezeCols)return '';
@@ -61,7 +68,7 @@
     return `<pane ${attrs.join(' ')}/>`;
   }
   function sheetXml(sheet){
-    const rows=sheet.rows||[],maxCols=Math.max(1,...rows.map(r=>r.length)),maxRows=Math.max(1,rows.length),rowHeights=sheet.rowHeights||{};
+    const rows=sheet.rows||[];let maxCols=1;for(let i=0;i<rows.length;i++){const len=(rows[i]&&rows[i].length)||0;if(len>maxCols)maxCols=len;}const maxRows=Math.max(1,rows.length),rowHeights=sheet.rowHeights||{};
     const rowXml=rows.map((row,r)=>{
       const cells=row.map((v,c)=>cellXml(v,r,c)).join(''),height=rowHeights[r+1],attrs=height?` ht="${height}" customHeight="1"`:'';
       return `<row r="${r+1}"${attrs}>${cells}</row>`;
@@ -145,7 +152,7 @@ ${cols?`<cols>${cols}</cols>`:''}
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/>
 </styleSheet>`;}
-  function uniqueSheetNames(sheets){const used=new Set();return sheets.map((s,i)=>{const base=String((s&&s.name)||`Sheet ${i+1}`).replace(/[\[\]:*?\/\\]/g,' ').trim()||`Sheet ${i+1}`;let cand=base.slice(0,31),n=1;while(used.has(cand.toLowerCase())){const suf=` (${++n})`;cand=base.slice(0,31-suf.length)+suf;}used.add(cand.toLowerCase());return cand;});}
+  function uniqueSheetNames(sheets){const used=new Set();return sheets.map((s,i)=>{const base=String((s&&s.name)||`Sheet ${i+1}`).replace(/[\[\]:*?\/\\]/g,' ').trim().replace(/^'+|'+$/g,'').trim()||`Sheet ${i+1}`;let cand=base.slice(0,31).replace(/^'+|'+$/g,'')||`Sheet ${i+1}`,n=1;while(used.has(cand.toLowerCase())){const suf=` (${++n})`;cand=(base.slice(0,31-suf.length).replace(/^'+|'+$/g,'')||`Sheet ${i+1}`)+suf;}used.add(cand.toLowerCase());return cand;});}
   function workbookXml(sheets){const names=uniqueSheetNames(sheets);return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="15000"/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${xml(names[i])}" sheetId="${i+1}" r:id="rId${i+1}"${s.hidden?' state="hidden"':''}/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`;}
   function workbookRels(sheets){return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;}

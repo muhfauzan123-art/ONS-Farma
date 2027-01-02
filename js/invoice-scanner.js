@@ -800,11 +800,12 @@
       const s = String(tok || '').trim();
       if (!s) return 0;
       if (/^\d{1,3}([.,]\d{3})+$/.test(s)) return Number(s.replace(/[.,]/g, '')) || 0;
-      return Math.round(Number(s.replace(',', '.')) || 0);
+      const n = Number(s.replace(',', '.'));
+      return Number.isFinite(n) && n > 0 ? n : 0;
     };
     const unitWordPat = '(?:BOX|KOTAK|KTK|DUS|CARTON|STRIP|STR|BLISTER|TUBE|BOTOL|BTL|FLS|VIAL|AMPUL|SACHET|PCS|TAB(?:LET)?|KAP(?:SUL|LET)?)';
     const unitRx = new RegExp(`(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d+)?)\\s*(${unitWordPat})\\b`, 'i');
-    const qtyExplicit = qtyScope.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d+)(?:\\s*(${unitWordPat})\\b)?`, 'i'));
+    const qtyExplicit = qtyScope.match(new RegExp(`(?:QTY|JUMLAH|JML)\\s*[:=]?\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d+)?)(?:\\s*(${unitWordPat})\\b)?`, 'i'));
     const unitMatch = qtyScope.match(unitRx);
 
     if (qtyExplicit) {
@@ -828,11 +829,16 @@
     if (!rawQty || rawQty <= 0) rawQty = 1;
 
     const { baseUnit, multiplier } = resolveUnitFactor(matchedObat, detectedUnit);
+    const exactQtyDasar = rawQty * multiplier;
+    const isNonIntQty = Math.abs(exactQtyDasar - Math.round(exactQtyDasar)) > 1e-6;
+    const qtyDasar = Math.max(1, Math.round(exactQtyDasar));
     let unitNote = qtyConfident ? baseUnit : `${baseUnit} (perlu cek qty)`;
     if (detectedUnit && multiplier > 1) {
-      unitNote = `${rawQty} ${detectedUnit} -> ${rawQty * multiplier} ${baseUnit}`;
+      unitNote = `${rawQty} ${detectedUnit} -> ${qtyDasar} ${baseUnit}`;
     }
-    const qtyDasar = Math.max(1, rawQty * multiplier);
+    if (isNonIntQty) {
+      unitNote += ` (dibulatkan dari ${Number(exactQtyDasar.toFixed(4))}, perlu cek qty!)`;
+    }
 
     // 4. Ekstrak Harga Beli / HPP per unit dasar
     // Bersihkan tanggal, batch & qty agar angka pada tanggal tidak terbaca sebagai rupiah
@@ -930,7 +936,7 @@
       qty_dasar: qtyDasar,
       hpp_unit: Math.max(0, Math.round(hppUnit)),
       raw_hpp_unit: Math.max(0, Math.round(rawHppUnit)),
-      unit_note: detectedUnit && multiplier > 1 ? unitNote : ''
+      unit_note: ((detectedUnit && multiplier > 1) || isNonIntQty) ? unitNote : ''
     };
   }
 
@@ -1002,14 +1008,15 @@
     const discM = text.match(/(?:DISKON\s*(?:FAKTUR|PBF|TOTAL)?|POTONGAN)\s*[:.]?\s*(?:RP\.?\s*)?([\d.,]{3,})(?![\d.,]|\s*%)/i);
     if (discM) result.header.diskon_pbf = parseIdMoney(discM[1]);
 
-    const ppnM = text.match(/PPN(?:\s*MASUKAN)?(?:\s*\(?\s*\d+\s*%\s*\)?)?\s*[:.]?\s*RP\.?\s*([\d.,]+)/i)
-      || text.match(/PPN(?:\s*MASUKAN)?(?:\s*\(?\s*\d+\s*%\s*\)?)?\s*[:.]\s*([\d.,]{3,})/i);
+    const ppnM = text.match(/PPN(?:\s*MASUKAN)?(?:\s*\(?\s*\d+\s*%\s*\)?)?\s*[:.=]?\s*RP\.?\s*([\d.,]+)/i)
+      || text.match(/PPN(?:\s*MASUKAN)?(?:\s*\(?\s*\d+\s*%\s*\)?)?\s*[:.=]\s*([\d.,]+)/i);
+    const ppnExplicitlyFound = Boolean(ppnM);
     if (ppnM) {
       const parsedPpn = parseIdMoney(ppnM[1]);
       if (parsedPpn > 0) result.header.ppn_masukan = parsedPpn;
     }
     const ppnRateM = text.match(/PPN\s*(11|12)\s*%/i);
-    if (!result.header.ppn_masukan && ppnRateM) {
+    if (!ppnExplicitlyFound && ppnRateM) {
       result.meta.autoPpnRate = Number(ppnRateM[1]);
       result.meta.autoPpn11 = true;
     }

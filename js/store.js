@@ -381,8 +381,18 @@
     return Math.round(n).toLocaleString('id-ID');
   }
 
+  function _shouldSkipNumberMask(inputEl) {
+    if (!inputEl) return true;
+    if (inputEl.getAttribute && inputEl.getAttribute('data-allow-negative') === '1') return true;
+    const stepAttr = String((inputEl.getAttribute && inputEl.getAttribute('step')) || '').trim().toLowerCase();
+    if (!stepAttr) return false;
+    if (stepAttr === 'any' || stepAttr.includes('.')) return true;
+    const stepNum = Number(stepAttr);
+    return Number.isFinite(stepNum) && stepNum > 0 && stepNum % 1 !== 0;
+  }
+
   function maskNumberInput(inputEl) {
-    if (!inputEl) return;
+    if (_shouldSkipNumberMask(inputEl)) return;
     const oldVal = inputEl.value;
     const selStart = inputEl.selectionStart !== null ? inputEl.selectionStart : oldVal.length;
     const digitsBeforeCursor = (oldVal.slice(0, selStart).match(/\d/g) || []).length;
@@ -400,15 +410,18 @@
     inputEl.dataset.rawNumber = String(numVal);
 
     // Kembalikan posisi kursor secara logis agar tidak melompat ke akhir input
-    let newCursor = formatted.length;
-    let countedDigits = 0;
-    for (let i = 0; i < formatted.length; i++) {
-      if (/\d/.test(formatted[i])) {
-        countedDigits++;
-      }
-      if (countedDigits >= digitsBeforeCursor) {
-        newCursor = i + 1;
-        break;
+    let newCursor = 0;
+    if (digitsBeforeCursor > 0) {
+      newCursor = formatted.length;
+      let countedDigits = 0;
+      for (let i = 0; i < formatted.length; i++) {
+        if (/\d/.test(formatted[i])) {
+          countedDigits++;
+        }
+        if (countedDigits >= digitsBeforeCursor) {
+          newCursor = i + 1;
+          break;
+        }
       }
     }
     try {
@@ -424,6 +437,7 @@
 
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('input', (e) => {
+      if (e && e.isComposing) return;
       const t = e.target;
       if (!t || t.tagName !== 'INPUT') return;
       if (
@@ -491,7 +505,7 @@
   function safeUrl(url, fallback) {
     const s = normalizeMediaUrl(url);
     if (!s) return fallback || '';
-    if (s.startsWith('./') || s.startsWith('/') || /^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)) {
+    if (s.startsWith('./') || (s.startsWith('/') && !s.startsWith('//')) || /^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)) {
       return s;
     }
     return fallback || '';
@@ -1091,7 +1105,7 @@
       return perms.includes('users') || perms.includes(compound);
     }
     if (viewId === 'konsinyasi') {
-      return perms.includes('konsinyasi') || perms.includes(compound) || perms.includes('faktur:konsinyasi-' + subTab) || perms.some((p) => String(p).startsWith('konsinyasi:')) || perms.some((p) => String(p).startsWith('faktur:konsinyasi'));
+      return perms.includes('konsinyasi') || perms.includes(compound) || perms.includes('faktur:konsinyasi-' + subTab);
     }
     if (viewId === 'faktur') {
       if (subTab === 'retur') return perms.includes('faktur') || perms.includes('faktur:retur');
@@ -1103,28 +1117,29 @@
     }
     if (compound === 'kontak:supplier' || compound === 'obat:supplier') {
       if (perms.includes('obat:supplier') || perms.includes('kontak:supplier')) return true;
-      return canSeeFinancialCost() && (hasMod('kontak') || hasMod('obat'));
+      return canSeeFinancialCost() && (perms.includes('kontak') || perms.includes('obat'));
     }
     if (viewId === 'kontak') {
-      return hasMod('kontak') || perms.includes('obat:' + subTab) || hasMod('obat') || hasMod('pos');
+      if (perms.includes('kontak') || perms.includes(compound) || perms.includes('obat:' + subTab) || perms.includes('obat')) return true;
+      return subTab === 'pelanggan' && (perms.includes('pos') || perms.includes('pos:kasir') || perms.includes('pos:riwayat'));
     }
     if (viewId === 'gudang') {
       return perms.includes('gudang') || perms.includes(compound) || ((subTab === 'batch' || subTab === 'coldchain') && perms.includes('gudang:daftar'));
     }
     if (viewId === 'obat') {
       if (subTab === 'dokter') {
-        return canSeeFinancialCost() || perms.includes('obat') || perms.includes('obat:dokter') || perms.includes('kontak:dokter');
+        return perms.includes('obat') || perms.includes('obat:dokter') || perms.includes('kontak:dokter');
       }
       if (subTab === 'pelanggan' || subTab === 'sales') {
-        return canSeeFinancialCost() || perms.includes('obat') || perms.includes(compound) || perms.includes('kontak:' + subTab);
+        return perms.includes('obat') || perms.includes(compound) || perms.includes('kontak:' + subTab);
       }
-      return perms.includes('obat') || perms.includes(compound) || perms.includes('obat:obat');
+      return perms.includes('obat') || perms.includes(compound) || (subTab === 'obat' && perms.includes('obat:obat'));
     }
     if (viewId === 'finance') {
       return perms.includes('finance') || perms.includes(compound);
     }
     if (viewId === 'sipnap') {
-      return perms.includes('sipnap') || perms.includes(compound) || (subTab === 'deadstock' && (perms.includes('sipnap:persediaan') || hasMod('sipnap')));
+      return perms.includes('sipnap') || perms.includes(compound) || (subTab === 'deadstock' && perms.includes('sipnap:persediaan'));
     }
     if (viewId === 'settings') {
       return perms.includes('settings') || perms.includes(compound);
@@ -1135,8 +1150,14 @@
     if (viewId === 'dashboard' || viewId === 'pos' || viewId === 'analisis') {
       return perms.includes(viewId) || perms.includes(compound);
     }
-    if (viewId === 'klinis' || viewId === 'pemeriksaan' || viewId === 'crm-wa') {
-      return hasMod(viewId);
+    if (viewId === 'klinis') {
+      return perms.includes('klinis') || perms.includes('klinis:soap') || perms.includes(compound);
+    }
+    if (viewId === 'pemeriksaan') {
+      return perms.includes('pemeriksaan') || perms.includes('pemeriksaan:semua') || perms.includes(compound);
+    }
+    if (viewId === 'crm-wa') {
+      return perms.includes('crm-wa') || perms.includes('crm-wa:kontak') || perms.includes(compound);
     }
     return perms.includes(viewId) || perms.includes(compound);
   }
@@ -2137,6 +2158,7 @@
     setTimeout(() => {
       try {
         if (!document.body || !document.body.contains || !document.body.contains(container)) return;
+        if (typeof document.querySelector === 'function' && document.querySelector('.ons-confirm-overlay:not([data-closing="1"])')) return;
         if (typeof global.onsEnhanceA11y === 'function') global.onsEnhanceA11y(container);
         if (typeof container.contains === 'function' && !container.contains(document.activeElement)) {
           const target = container.querySelector('input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),button:not([disabled])');
@@ -2156,6 +2178,11 @@
   }
 
   function openModal(html, widthOrOpts = 'full') {
+    const isObj = typeof widthOrOpts === 'object' && widthOrOpts !== null;
+    if (_modalLock && !(isObj && widthOrOpts.force === true)) {
+      try { if (typeof showToast === 'function') showToast('Transaksi sedang diproses. Mohon tunggu hingga selesai.', 'info'); } catch (_) {}
+      return false;
+    }
     const prevEl = (typeof document !== 'undefined') ? document.activeElement : null;
     const prevRoot = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
       ? document.getElementById('onsModalRoot')
@@ -2166,7 +2193,6 @@
       : ((prevEl && (!hasPrevContains || !prevRoot.contains(prevEl))) ? prevEl : _modalPrevFocus);
     closeModal({ force: true, preserveFocus: true });
     _modalPrevFocus = keepPrevFocus || null;
-    const isObj = typeof widthOrOpts === 'object' && widthOrOpts !== null;
     const isSpotlight = isObj && widthOrOpts.mode === 'spotlight';
     const maxWidth = isObj ? (widthOrOpts.maxWidth || '680px') : (typeof widthOrOpts === 'string' && widthOrOpts !== 'full' ? widthOrOpts : '680px');
     const back = document.createElement('div');
@@ -2174,7 +2200,7 @@
     back.style.zIndex = '10040';
     if (isSpotlight) {
       back.className = 'ons-modal-backdrop is-spotlight';
-      back.innerHTML = `<div class="ons-modal-box" role="dialog" aria-modal="true" style="max-width:${maxWidth};">${html}</div>`;
+      back.innerHTML = `<div class="ons-modal-box" role="dialog" aria-modal="true" style="max-width:${esc(maxWidth)};">${html}</div>`;
       back.addEventListener('click', (e) => {
         if (e.target === back) closeModal();
       });
@@ -3873,6 +3899,10 @@
       }
       const numCoerced = _coerceNumericExportVal(val, h._type);
       if (numCoerced !== null) return numCoerced;
+      if (val instanceof Date) {
+        const c = _witaClock(val);
+        return c ? _cleanExportDateStr(c.ymd + (c.hms && c.hms !== '00:00:00' ? (' ' + c.hms) : '')) : formatTgl(val, false);
+      }
       if (h._type === 'date' && typeof val === 'string') return _cleanExportDateStr(val);
       if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(val.trim())) return _cleanExportDateStr(val);
       return val;
@@ -4280,18 +4310,40 @@
     async _writeBytesChunked(uint8Arr) {
       if (!this.characteristic) return;
       const props = this.characteristic.properties || {};
-      const useNoResp = typeof this.characteristic.writeValueWithoutResponse === 'function'
+      let useNoResp = typeof this.characteristic.writeValueWithoutResponse === 'function'
         && (props.writeWithoutResponse || !props.write);
+      const hasWithResp = typeof this.characteristic.writeValueWithResponse === 'function';
+      let fellBackToWithResp = false;
+      const delayMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       try {
         for (let i = 0; i < uint8Arr.length; i += 20) {
           const chunk = uint8Arr.slice(i, i + 20);
-          if (useNoResp) await this.characteristic.writeValueWithoutResponse(chunk);
-          else if (typeof this.characteristic.writeValueWithResponse === 'function') await this.characteristic.writeValueWithResponse(chunk);
-          else await this.characteristic.writeValue(chunk);
+          if (useNoResp) {
+            try {
+              await this.characteristic.writeValueWithoutResponse(chunk);
+            } catch (chunkErr) {
+              if (!fellBackToWithResp && hasWithResp) {
+                fellBackToWithResp = true;
+                useNoResp = false;
+                await this.characteristic.writeValueWithResponse(chunk);
+              } else {
+                throw chunkErr;
+              }
+            }
+            if (useNoResp && i + 20 < uint8Arr.length) await delayMs(20);
+          } else if (hasWithResp) {
+            await this.characteristic.writeValueWithResponse(chunk);
+          } else {
+            await this.characteristic.writeValue(chunk);
+          }
         }
       } catch (err) {
         this.characteristic = null;
         this.deviceName = '';
+        this._device = null;
+        if (typeof global.renderActiveView === 'function') {
+          try { global.renderActiveView(); } catch (_) {}
+        }
         throw err;
       }
     },
@@ -5557,7 +5609,7 @@
     });
     return {
       app: 'ONS_FARMA_DIGITAL',
-      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.196.0',
+      schema_version: (typeof global !== 'undefined' && global.ONS_CONFIG && global.ONS_CONFIG.APP_VERSION) || '18.197.0',
       exported_at: new Date().toISOString(),
       apotek: prof.nama_usaha || 'Apotek ONS Farma',
       counts: {
@@ -5675,32 +5727,63 @@
       _syncDarkModeDom(AppState.darkMode);
       AppState.multiCabangAktif = Object.prototype.hasOwnProperty.call(parsed.storage, MULTI_BRANCH_KEY) && String(parsed.storage[MULTI_BRANCH_KEY]) === '1';
     } else if (typeof localStorage !== 'undefined') {
+      const prevSnapshot = new Map();
       const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (
-          k &&
-          /^(ons_|ONS_)/.test(k) &&
-          !_isProtectedBackupStorageKey(k) &&
-          k !== DARK_KEY &&
-          k !== 'ons_farma_v10_demo_db' &&
-          !Object.prototype.hasOwnProperty.call(parsed.storage, k)
-        ) {
-          toRemove.push(k);
+        if (k && /^(ons_|ONS_)/.test(k) && !_isProtectedBackupStorageKey(k)) {
+          prevSnapshot.set(k, localStorage.getItem(k));
+          if (
+            k !== DARK_KEY &&
+            k !== 'ons_farma_v10_demo_db' &&
+            !Object.prototype.hasOwnProperty.call(parsed.storage, k)
+          ) {
+            toRemove.push(k);
+          }
         }
       }
-      toRemove.forEach((k) => { localStorage.removeItem(k); });
+      const targetKeys = Object.keys(parsed.storage).filter((k) => /^(ons_|ONS_)/.test(k) && !_isProtectedBackupStorageKey(k));
+      targetKeys.forEach((k) => {
+        if (!prevSnapshot.has(k)) {
+          const curVal = localStorage.getItem(k);
+          if (curVal !== null) prevSnapshot.set(k, curVal);
+        }
+      });
 
-      Object.keys(parsed.storage).forEach((k) => {
-        if (/^(ons_|ONS_)/.test(k) && !_isProtectedBackupStorageKey(k)) {
+      try {
+        toRemove.forEach((k) => { localStorage.removeItem(k); });
+        targetKeys.forEach((k) => {
           if (parsed.storage[k] !== null && parsed.storage[k] !== undefined) {
             localStorage.setItem(k, String(parsed.storage[k]));
             keysRestored++;
           } else {
             localStorage.removeItem(k);
           }
-        }
-      });
+        });
+      } catch (storageErr) {
+        try {
+          targetKeys.forEach((k) => {
+            if (!prevSnapshot.has(k)) localStorage.removeItem(k);
+          });
+          prevSnapshot.forEach((val, k) => {
+            try { localStorage.setItem(k, val); } catch (_) {}
+          });
+        } catch (_) {}
+        const isQuota = Boolean(
+          storageErr && (
+            storageErr.name === 'QuotaExceededError' ||
+            storageErr.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+            storageErr.code === 22 ||
+            storageErr.code === 1014 ||
+            /quota/i.test(String(storageErr.message || ''))
+          )
+        );
+        const restoreErr = new Error(isQuota
+          ? 'Penyimpanan browser (localStorage) penuh saat memulihkan backup. Data lama telah dikembalikan utuh.'
+          : 'Gagal memulihkan backup ke penyimpanan lokal (' + String((storageErr && storageErr.message) || storageErr) + '). Data lama telah dikembalikan utuh.');
+        restoreErr.code = isQuota ? 507 : 500;
+        throw restoreErr;
+      }
       AppState.darkMode = localStorage.getItem(DARK_KEY) === '1';
       _syncDarkModeDom(AppState.darkMode);
       AppState.multiCabangAktif = localStorage.getItem(MULTI_BRANCH_KEY) === '1';
@@ -6648,7 +6731,10 @@ window.onsAnimateTab = function(containerEl) {
         consumeEvt();
         var cBtn = modal.querySelector('#ons-prompt-cancel, #ons-confirm-cancel');
         if (cBtn) cBtn.click();
-        else modal.remove();
+        else {
+          try { if (typeof modal._onsForceCancel === 'function') modal._onsForceCancel(); } catch (_) {}
+          modal.remove();
+        }
         return;
       }
       if (document.getElementById('headerAlertPopover') && typeof window.closeHeaderAlerts === 'function') {
@@ -6656,10 +6742,7 @@ window.onsAnimateTab = function(containerEl) {
         window.closeHeaderAlerts();
         return;
       }
-      var openModal = document.querySelector('.ons-modal-backdrop')
-                   || document.querySelector('.ons-modal[style*="flex"]')
-                   || document.querySelector('[id*="modal"][style*="flex"]')
-                   || document.querySelector('[id*="Modal"][style*="flex"]');
+      var openModal = document.querySelector('#onsModalRoot, .ons-modal-backdrop, .ons-modal[style*="flex"]');
       if (openModal) {
         consumeEvt();
         if (window.ONSStore && typeof window.ONSStore.isModalLocked === 'function' && window.ONSStore.isModalLocked()) return;
